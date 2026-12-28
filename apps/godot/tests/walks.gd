@@ -26,6 +26,8 @@ const JUMP := 0.083
 const FOOT_JUMP := 0.05
 const SWEEPS := 1.2
 const HEAD_JUMP := 0.045
+# Those who are low get up for a jump at the same time, and have less speed for their feet to go along with, in metres
+const LOW_MORE := 0.008
 const SETTLED := 90
 # As slow as with a stick that's hardly pushed, in m/s, and how suddenly a foot may change its speed then, in m/s from one frame to the next
 const SLOW := 0.6
@@ -41,13 +43,15 @@ const JUMPS := 40
 func run() -> void:
 	for named: StringName in EveryWay.sets():
 		var gait := String(named).get_slice(" ", 0)
-		if gait != "walk" and gait != "run": continue
+		if gait not in ["walk", "run", "sneak", "crawl"]: continue
 		for style in EveryWay.styles(named):
 			_feet(named, style)
-			_arms(named, style)
+			# Those are where the ground is
+			if gait != "crawl": _arms(named, style)
 			_goes_on(named, style)
 			if gait == "walk": _slowly(named, style)
-	for way: Vector2 in [Vector2(0, STEEP), Vector2(0, -STEEP), Vector2(STEEP, 0)]: for named: StringName in [&"walk", &"run"]: _on_a_slope(named, way)
+	for way: Vector2 in [Vector2(0, STEEP), Vector2(0, -STEEP), Vector2(STEEP, 0)]: for named: StringName in [&"walk", &"run", &"crouch", &"sneak", &"fours", &"crawl"]:
+		for style in (Poses.ways_of(named).size() if Sneaks.SETS.has(named) else 1): _on_a_slope(named, style, way)
 	for named: StringName in [&"jump", &"hover", &"fly", &"soar", &"fall"]: for style in Poses.ways_of(named).size(): _arms(named, style)
 
 static func _someone(named: StringName, style: int) -> EveryWay:
@@ -119,8 +123,8 @@ func _slowly(named: StringName, style: int) -> void:
 	one.animal.free()
 
 # Feet go along with the ground, which climbs by so much to the left and ahead
-func _on_a_slope(named: StringName, climb: Vector2) -> void:
-	var one := _someone(named, 0)
+func _on_a_slope(named: StringName, style: int, climb: Vector2) -> void:
+	var one := _someone(named, style)
 	var animal := one.animal
 	one.state.ground = Vector3(-climb.x, 1.0, -climb.y).normalized()
 	var level := Animal.GAP + Animal.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
@@ -136,8 +140,8 @@ func _on_a_slope(named: StringName, climb: Vector2) -> void:
 				var above := at.y - climb.dot(Vector2(at.x, at.z)) - level
 				deepest = minf(deepest, above)
 				if animal.pose.hop < DOWN: closest = minf(closest, absf(above))
-	is_true(deepest > -OFF_SLOPE, "%s on a slope of %s: a foot is %.1f cm in the ground" % [named, climb, -deepest * 100.0])
-	is_true(closest < OFF_SLOPE, "%s on a slope of %s: feet are %.1f cm off the ground" % [named, climb, closest * 100.0])
+	is_true(deepest > -OFF_SLOPE, "%s on a slope of %s: a foot is %.1f cm in the ground" % [one.title, climb, -deepest * 100.0])
+	is_true(closest < OFF_SLOPE, "%s on a slope of %s: feet are %.1f cm off the ground" % [one.title, climb, closest * 100.0])
 	animal.free()
 
 func _arms(named: StringName, style: int) -> void:
@@ -191,7 +195,7 @@ func _goes_on(named: StringName, style: int) -> void:
 	var one := _someone(named, style)
 	var animal := one.animal
 	var speed := one.state.speed
-	var other := RUN if speed == WALK else WALK
+	var other: float = { WALK: RUN, EveryWay.SNEAKS: EveryWay.SNEAKS / 2.0, EveryWay.CRAWLS: EveryWay.CRAWLS / 2.0 }.get(speed, WALK)
 	var before: Array[Vector3] = []
 	var most := [0.0, 0.0, 0.0]
 	var when := ["", "", ""]
@@ -246,6 +250,7 @@ func _goes_on(named: StringName, style: int) -> void:
 					when[kind] = "%s at %d" % [part, i]
 		before = now
 	is_true(most[0] < JUMP, "%s: a paw jumps %.1f cm when it %s" % [one.title, most[0] * 100.0, when[0]])
-	is_true(most[1] < FOOT_JUMP, "%s: a foot jumps %.1f cm when it %s" % [one.title, most[1] * 100.0, when[1]])
-	is_true(most[2] < HEAD_JUMP, "%s: the head jumps %.1f cm when it %s" % [one.title, most[2] * 100.0, when[2]])
+	var more := LOW_MORE if Sneaks.SETS.has(named) else 0.0
+	is_true(most[1] < FOOT_JUMP + more, "%s: a foot jumps %.1f cm when it %s" % [one.title, most[1] * 100.0, when[1]])
+	is_true(most[2] < HEAD_JUMP + more, "%s: the head jumps %.1f cm when it %s" % [one.title, most[2] * 100.0, when[2]])
 	animal.free()

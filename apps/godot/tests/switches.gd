@@ -19,7 +19,7 @@ const LISTED := 100000
 const DOES: Array[StringName] = [
 	&"idle", &"walk", &"run", &"turn", &"jump", &"jump walking", &"jump running", &"fall", &"sit", &"dangle", &"lie", &"lieLeft", &"lieBack", &"lieRight", &"sleep", &"dance", &"pat", &"hug",
 	&"float", &"swim", &"sink", &"wade", &"splash", &"splash ring", &"splash wading", &"hover", &"fly", &"soar", &"lamp", &"rod", &"stick", &"ball", &"type", &"sit typing", &"ring", &"burn",
-	&"rain", &"blizzard", &"warm", &"wonders",
+	&"rain", &"blizzard", &"warm", &"wonders", &"crouch", &"sneak", &"fours", &"crawl",
 ]
 
 class One extends RefCounted:
@@ -57,12 +57,16 @@ class One extends RefCounted:
 		state.is_typing = false
 		state.above = 0.0
 		state.depth = 0.0
+		state.low = 0
 		state.place = &""
 		state.rain = &"none"
 		animal.position.y = 0.0
 		# Nobody flies onto the ground faster than they can run there
 		if what not in [&"fly", &"soar"]: state.speed = minf(state.speed, RUN)
 		match what:
+			&"crouch", &"sneak", &"fours", &"crawl":
+				state.low = Sneaks.CRAWLS if what in [&"fours", &"crawl"] else Sneaks.CROUCHES
+				speed = { &"sneak": EveryWay.SNEAKS, &"crawl": EveryWay.CRAWLS }.get(what, 0.0)
 			&"walk": speed = WALK
 			&"run": speed = RUN
 			&"jump", &"jump walking", &"jump running", &"splash", &"splash ring", &"splash wading":
@@ -172,6 +176,11 @@ const MOST_LANDING: Array[float] = [7.0, 7.0, 4.0, 4.0, 3.4, 3.2, 3.0]
 const MOST_ROLLING: Array[float] = [6.0, 6.0, 3.6, 3.6, 3.4, 3.4, 3.4]
 const PUSHES_OFF: Array[StringName] = [&"jump", &"jump walking", &"jump running", &"splash", &"splash ring", &"splash wading"]
 
+# On paws, players get up before they jump, and before water carries them
+const COMES_BETWEEN: Dictionary[StringName, Array] = {
+	&"fours": PUSHES_OFF + [&"float", &"swim"], &"crawl": PUSHES_OFF + [&"float", &"swim"], &"sneak": [&"float", &"swim"], &"crouch": [&"float", &"swim"],
+}
+
 var _usual := {}
 
 func run() -> void:
@@ -181,7 +190,7 @@ func run() -> void:
 	for what in does: _usual[what] = _usually(what)
 	var found: Array[Dictionary] = []
 	for from in does: for to in does:
-		if from == to and from not in Animal.EMOTE_SECONDS: continue
+		if (from == to and from not in Animal.EMOTE_SECONDS) or to in COMES_BETWEEN.get(from, []): continue
 		if only and StringName(from) not in Array(only) and StringName(to) not in Array(only): continue
 		found.append_array(_from_to(from, to))
 	if OS.get_environment("LIST"):

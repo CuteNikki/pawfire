@@ -5,6 +5,8 @@ extends Node3D
 
 # How high above the middle of their head their name is, in metres, for those without long ears
 const LABEL_HEIGHT := 0.635
+# How far ahead of the feet the head of someone who is low is, for each metre that it's further down
+const AHEAD_OF_FEET := 1.7
 # How long the mouth still moves after a voice was heard, in seconds
 const MOUTH_SECONDS := 0.15
 # How long it shows what someone caught or cooked, in seconds
@@ -24,6 +26,8 @@ const BUBBLES_END := 26.0
 const PALER := 12.0
 # Whoever has their feet this high isn't going under anymore, in metres
 const OUT_OF_WATER := 0.15
+# From how deep on a hot spring is one to relax in, in metres
+const SOAKS_IN := 0.15
 # What someone does in words, as that's easier to tell than to see. Whoever dances, sits or hugs needs none.
 const ACTS: Dictionary[StringName, String] = {
 	&"wave": "waves", &"yes": "agrees", &"no": "disagrees", &"shrug": "shrugs", &"bow": "bows", &"kiss": "blows a kiss",
@@ -148,7 +152,9 @@ func _burn() -> void:
 	_tail_fire = null
 
 func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
-func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows(), 0)
+func label_spot() -> Vector3:
+	var spot := animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows() - animal.ducks(), 0)
+	return spot + animal.basis.z * animal.ducks() * AHEAD_OF_FEET if animal.ducks() else spot
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")
@@ -214,6 +220,17 @@ func _find_slope(to: Pose) -> void:
 	# Whether there's ground all around them, which has room for their shadow
 	var deck := _planks_below(land, at)
 	_state.is_on_ground = not _is_on_top(land, at) and (not deck or _to_edge(deck, at) >= REACH)
+
+# How much higher than the slope below their feet the ground is where paws of someone on all fours go
+func _feel_ground(to: Pose) -> void:
+	var land := Here.land
+	for is_left: bool in [true, false]:
+		var spot := Vector3(Sneaks.PAW_AT.x if is_left else -Sneaks.PAW_AT.x, 0.0, Sneaks.PAW_AT.y)
+		spot.y = -(spot.x * _state.ground.x + spot.z * _state.ground.z) / _state.ground.y
+		var at := to.place() + spot.rotated(Vector3.UP, to.yaw)
+		var higher: float = Surfaces.surface_at(land, at.x, at.z, to.y, Movement.STEP_HEIGHT).height - at.y
+		# Beyond an edge a paw stays in the air
+		_state.paws[0 if is_left else 1] = higher if absf(higher) < Movement.STEP_HEIGHT else 0.0
 
 # How much what someone is on goes up for each metre towards x and z. What there is to stand on is level, unlike the island itself, and
 # bridges go up along their planks.
@@ -293,6 +310,7 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 	_state.speed = to.speed
 	_state.grounded = to.grounded
 	_state.flies = to.flies
+	_state.low = to.low
 	_state.ducked = _ducked
 	_state.time = time
 	_state.moment = moment
@@ -324,24 +342,29 @@ func _look_around(to: Pose) -> void:
 	_is_in_fire = Movement.is_in_fire(land, spot) and Here.burns_near(to.x, to.z)
 	if _is_in_fire: animal.burn()
 	# Once they are, they come up a little now and then, but not out of the water
-	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.WADE_DEPTH / 2)
+	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.SWIM_DEPTH - 0.005)
 	var is_sinking := not to.grounded and is_low and land.is_deep(to.x, to.z, to.y)
 	var is_floating := animal.has_floatie and to.y <= -Movement.FLOAT_DEPTH and land.terrain_height(to.x, to.z) < -Movement.FLOAT_DEPTH
+	_state.is_deep = not animal.has_floatie and land.is_deep(to.x, to.z, to.y)
+	_state.swims = _state.is_deep and to.grounded and to.y <= -Movement.WADE_DEPTH
 	# Swimming, all of them gets wet
-	var depth := INF if is_sinking or is_floating else maxf(0.0, maxf(-to.y, land.in_spring(to.x, to.y, to.z)))
+	var depth := INF if is_sinking or is_floating or _state.swims else maxf(0.0, maxf(-to.y, land.in_spring(to.x, to.y, to.z)))
 	_state.dangling = animal.emote == &"sit" and Edges.dangles(spot, to.yaw)
 	if _state.dangling:
 		_state.is_on_ground = false
 		_state.ground = Vector3.UP
 	else: _find_slope(to)
+	if to.low == Sneaks.CRAWLS: _feel_ground(to)
 	_state.above = -1.0 if depth > 0 else (0.0 if to.grounded else maxf(0.0, to.y - Surfaces.surface_at(land, to.x, to.z, to.y, 0.0).height))
 	_state.sinking = is_sinking
 	_state.depth = depth
 	_state.splashes = to.grounded and puddles != null and puddles.is_in(to.x, to.z, puddles_full)
 	_state.sheltered = _is_sheltered(spot)
 	_state.rain = &"none" if rain < POURS else (&"roof" if _state.sheltered else &"falls")
-	_state.place = &"" if depth > 0.0 or is_floating or not to.grounded else _what_place(to, _state.sheltered)
-	_state.floating = is_floating
+	if not to.grounded or _state.floating: _state.place = &""
+	elif land.in_spring(to.x, to.y, to.z) > SOAKS_IN: _state.place = &"" if to.speed > STILL else &"spring"
+	else: _state.place = &"" if depth > 0.0 else _what_place(to, _state.sheltered)
+	_state.floating = is_floating or _state.swims
 	_state.ahead = _room_ahead(to) if animal.is_jumping() else INF
 
 # How far ahead of their feet their head can get before it's in something
@@ -365,7 +388,7 @@ func _is_sheltered(spot: Vector3) -> bool:
 	return _has_roof
 
 # Whether they have no paw left to hold something
-func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0
+func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
 
 # What can be heard of them right now, for `Noises`
 func hear_all() -> void:

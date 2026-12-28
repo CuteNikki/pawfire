@@ -35,6 +35,8 @@ const LEGS_AHEAD := Vector2(0.45, 1.15)
 const LEG_KICKS := Vector2(0.45, 0.72)
 ## And less than that by this much of how far out it is, as a hem is closer there.
 const LESS_ASIDE := 0.6
+## How much wider it is all around for those who crouch, in metres.
+const LOW_WIDER := 0.055
 ## Longer steps would make the spring overshoot more and more, and after a longer time than this it's where it should be.
 const LONGEST_STEP := 1.0 / 60.0
 const FORGETS := 0.25
@@ -49,6 +51,8 @@ var legs := Vector4.ZERO
 ## Where it begins to hang: the x and z of the way up there, how high that is now, and how high it is on someone who stands. All 0 for
 ## what lies in no lap.
 var waist := Vector4.ZERO
+## How low its owner is on their feet, from 0 to 1, whose knees need more room then.
+var low := 0.0
 ## Whether any of that is different from what's shown.
 var is_new := false
 
@@ -97,7 +101,7 @@ func update(pose: Joints, speed: float, turning: float, rising: float, stride: f
 	# The ends of a scarf are too far up for that
 	var push := free * minf(1.0 / _moves, LEGS_PUSH) if _from else 0.0
 	hem.x += (pose.left_leg_out - pose.right_leg_out) * LEGS_ASIDE * push
-	hem.w += (absf(pose.left_leg_out) + absf(pose.right_leg_out)) * LEGS_WIDER * push
+	hem.w += ((absf(pose.left_leg_out) + absf(pose.right_leg_out)) * LEGS_WIDER + low * LOW_WIDER) * push
 	var lap := smoothstep(LEGS_AHEAD.x, LEGS_AHEAD.y, -(pose.left_leg + pose.right_leg) / 2.0) * pose.rest
 	legs = Vector4(lap, _ahead(pose.left_leg), _ahead(pose.right_leg), _moves)
 	if _from and lap > 0.0:

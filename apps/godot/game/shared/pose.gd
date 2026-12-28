@@ -14,6 +14,8 @@ var grounded := true
 var flies := false
 # In which way they walk, run or fly this time, from 1 on, or 0 if their game doesn't say, see `Outing`
 var gait := 0
+# How low they are: standing at 0, crouched at 1 and on all fours at 2. Older games never say so.
+var low := 0
 
 static func from(sent: Dictionary) -> Pose:
 	var pose := Pose.new()
@@ -25,6 +27,7 @@ static func from(sent: Dictionary) -> Pose:
 	pose.grounded = sent.grounded
 	pose.flies = sent.get("flies", false)
 	pose.gait = int(sent.get("gait", 0))
+	pose.low = int(sent.get("low", 0))
 	return pose
 
 static func at(place: Vector3, faces := 0.0, pace := 0.0, stands := true, is_flying := false) -> Pose:
@@ -47,6 +50,7 @@ func copy(other: Pose) -> void:
 	grounded = other.grounded
 	flies = other.flies
 	gait = other.gait
+	low = other.low
 
 func place() -> Vector3: return Vector3(x, y, z)
 
@@ -55,4 +59,5 @@ func to_message() -> Dictionary:
 	var sent := { x = snappedf(x, 0.001), y = snappedf(y, 0.001), z = snappedf(z, 0.001), yaw = snappedf(yaw, 0.001), speed = snappedf(speed, 0.001), grounded = grounded }
 	if flies: sent.flies = true
 	if gait: sent.gait = gait
+	if low: sent.low = low
 	return sent

@@ -160,6 +160,7 @@ func emote(_name: String, _move := "") -> void: pass
 func stop_emote() -> void: pass
 func current_emote() -> String: return ""
 func jump() -> void: pass
+func sink(_is_down: bool) -> void: pass
 func snowball() -> void: pass
 func set_light(_on: bool) -> void: pass
 func take_offer() -> void: pass

@@ -63,6 +63,10 @@ const SITS_ON: Array[Vector2] = [Vector2(0, 0), Vector2(0, -0.1), Vector2(0.1, -
 ## Those who sit or stand: how high the middle of their head is, how wide the rest is, and how far ahead and how high legs are.
 const SITS_HEAD := 0.72
 const STANDS_HEAD := 0.8
+## How far ahead and how high it is halfway up from a crouch or from all fours, and how much of it has to have room, in metres: as they walk
+## around, heads touch things as well.
+const RISES_HEAD := Vector2(0.24, 0.74)
+const RISES_WIDE := 0.32
 const WIDE := 0.2
 const LEGS_TO := 0.22
 const LEGS_HIGH := 0.25
@@ -516,6 +520,7 @@ static func _shape_of(animal: Animal, kind: StringName) -> Shape:
 		&"lie": how = "belly"
 		&"lieBack": how = "back"
 		&"lieLeft", &"lieRight", &"sleep": how = "side"
+		&"rise": how = "rise"
 	return _shape_for(how, animal.look.species, animal._hat, animal.has_floatie)
 
 
@@ -536,6 +541,13 @@ static func _make_shape(how: String, species: String, hat: String, has_ring: boo
 	var up := maxf(EARS[species].x, CharacterShapes.on_head(Vector3.UP, hat).length())
 	var aside := EARS[species].y
 	if has_ring: _add_round(shape, Vector2.ZERO, SwimRing.RADIUS + SwimRing.THICKNESS, 0.0, SwimRing.HEIGHT + SwimRing.THICKNESS)
+	if how == "rise":
+		# Only their head is somewhere else than before
+		_add_ball(shape, Vector3(0, RISES_HEAD.y, RISES_HEAD.x), RISES_WIDE)
+		_add_ball(shape, Vector3(0, STANDS_HEAD, 0), RISES_WIDE)
+		shape.firm = shape.columns.size()
+		_add_box(shape, Vector2(-aside, 0), Vector2(aside, 0), STANDS_HEAD, STANDS_HEAD + up)
+		return shape
 	if how in ["sit", "stand", "aside"]:
 		var head := SITS_HEAD if how == "sit" else STANDS_HEAD
 		var less := TOUCHES if how == "aside" else 0.0

@@ -11,6 +11,7 @@ var heard := { ada = [], bee = [] }
 var sounds := { ada = [], bee = [] }
 
 const ADAS_WALK := 9
+const ADAS_LOW := 2
 
 func run() -> void:
 	for argument in OS.get_cmdline_user_args(): if argument.begins_with("--spots="): spots = JSON.parse_string(argument.trim_prefix("--spots="))
@@ -143,11 +144,14 @@ func move_and_dance() -> void:
 		turned = (Time.get_ticks_msec() - began) / 500.0
 		var walks := Pose.at(Vector3(from.x + sin(turned) * 0.2, from.y, from.z), turned, 0.4)
 		walks.gait = ADAS_WALK
+		walks.low = ADAS_LOW
 		ada.tell_pose(walks)
 		await process_frame
 	ada.tell_pose(Pose.at(from.place(), turned), true)
 	await until(func() -> bool: return bee.motions[ada.you].poses[-1].speed == 0, "the last step arrives")
 	is_true(bee.motions[ada.you].poses.any(func(pose: Pose) -> bool: return pose.gait == ADAS_WALK), "and in which way she walked")
+	is_true(bee.motions[ada.you].poses.any(func(pose: Pose) -> bool: return pose.low == ADAS_LOW), "and that she was on all fours")
+	is_equal(bee.motions[ada.you].poses[-1].low, 0, "until she stood up")
 	await seconds(0.5)
 	var motion: RemoteMotion = bee.motions[ada.you]
 	var shown := motion.at(bee.clock.playback_time())

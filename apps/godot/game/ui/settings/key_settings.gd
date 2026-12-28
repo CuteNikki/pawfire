@@ -6,10 +6,10 @@ const NAMES := {
 	&"forward": "Walk forward", &"left": "Walk left", &"back": "Walk back", &"right": "Walk right", &"run": "Run", &"jump": "Jump", &"emotes": "Emotes",
 	&"interact": "Interact", &"offer": "Use what is in front of you", &"accept": "Accept a hug or food", &"light": "Lantern or torch",
 	&"snowball": "Make or throw a snowball", &"chat": "Chat", &"talk": "Talk to those nearby", &"party": "Talk to your party", &"players": "See who is here",
-	&"map": "Map", &"photo": "Hide everything for a screenshot", &"fly": "Fly", &"sink": "Go down while flying", &"hide": "Be invisible",
+	&"map": "Map", &"photo": "Hide everything for a screenshot", &"fly": "Fly", &"sink": "Crouch, or down while flying", &"hide": "Be invisible",
 }
 # Only those who look after the game can do these
-const FOR_STAFF := [&"fly", &"sink", &"hide"]
+const FOR_STAFF := [&"fly", &"hide"]
 const HOW := "Pick one to change it. The arrow keys always walk, too."
 
 var _picking := &""
@@ -65,7 +65,7 @@ func render() -> Variant:
 		SettingsPage.switch("Show keys on buttons", &"show_keys", "Small reminders of which key does the same as a button."),
 		rows,
 		ControlsSettings.list([
-			["Mouse", "Look around"], ["Scroll", "Zoom"], ["Press the wheel", "Show your cursor"], ["Tap " + _walk_keys(), "Turn on the spot"], ["1 to 6", "Quick emotes"], ["1 to 9", "Pick from an open wheel"], ["Right click", "Go back"],
+			["Mouse", "Look around"], ["Scroll", "Zoom"], ["Press the wheel", "Show your cursor"], ["Tap " + _walk_keys(), "Turn on the spot"], ["Hold or press %s again" % Keys.name_for(&"sink"), "Crawl"], ["1 to 6", "Quick emotes"], ["1 to 9", "Pick from an open wheel"], ["Right click", "Go back"],
 			["/", "Write a command"], ["Tab", "Fill in a name or command in the chat"], ["Backspace", "Write to everyone again"], ["Arrows, + and -", "Move and zoom the map"], ["Esc", "Menu, or go back"],
 		] + ([["F11", "Fullscreen on and off"]] if WindowMode.can_change() else [])),
 	], {

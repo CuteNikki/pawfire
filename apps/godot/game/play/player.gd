@@ -7,6 +7,23 @@ extends RefCounted
 const EYE_HEIGHT := 0.85
 const EYES_SIT := 0.72
 const EYES_LIE := 0.42
+# And at those who crouch or are on all fours
+const EYES_LOW: Array[float] = [EYE_HEIGHT, 0.68, 0.52]
+# How fast those sneak and crawl, in m/s
+const LOW_SPEEDS: Array[float] = [Movement.WALK_SPEED, 1.4, 0.8]
+const CROUCHES := 1
+const CRAWLS := 2
+# How long the button is held until someone who crouches gets down on all fours, in seconds
+const CRAWLS_AFTER := 0.4
+# How deep water can be for either, in metres, where whoever has a floatie stands up sooner to swim, and how long someone can be in the air without getting up, in seconds
+const CROUCHES_IN := 0.25
+const CRAWLS_IN := 0.06
+const LOW_IN_AIR := 0.25
+# How fast heads get ahead of the feet on the way down, and how fast those go back who have something in front of it, in m/s, and how
+# often to look whether there's room to stand up, in seconds
+const HEADS_GO := 1.5
+const GOES_BACK := Movement.SLIP_SPEED
+const LOOKS_UP := 0.1
 # How close someone has to be to do something together, in metres, and how far they can go before that ends
 const NEAR := 2.5
 const FAR := 3.0
@@ -77,6 +94,10 @@ const LEAN := 0.4
 const DRIFT := 1.4
 # How far above the sand they come back, in metres
 const WASHED_UP := 0.5
+# How long they're told that they can't swim for much longer, in seconds, and how hard they still jump in water up to their chin, as a
+# part of the usual speed: about half as high
+const TIRED_SECONDS := 4.0
+const LEAPS_IN_WATER := 0.72
 # From how far away someone goes to the fire to cook, where they stand for that, and how far from others, in metres
 const COOK_OFFERED := 3.0
 const COOK_AT := 1.5
@@ -124,6 +145,9 @@ var heading: Variant = null
 var is_calm := false
 # How long they have been in deep water, in seconds, or below 0
 var sinking := -1.0
+# Whether they swam a moment ago, and know that they can't for much longer
+var _swam := false
+var _was_warned := false
 # Whether they fly, as those who look after the game can (&"up"), or are on their way down from that (&"landing")
 var flight := &""
 # How much longer they have their paws in the snow, in seconds, and stay where they are
@@ -160,6 +184,15 @@ var _patting: Avatar = null
 var _pat_side := 1.0
 # How fast they turn when they're calm, in radians a second
 var _spin := 0.0
+# How low they are, see `Pose.low`, for how long the button for that has been held, and for how long they have been in the air
+var _low := 0
+var _held_low := -1.0
+var _in_air := 0.0
+# How far ahead of their feet their head is, whether they would like to stand up as soon as there's room, and how soon to look for that
+var _head_ahead := 0.0
+var _gets_up := false
+var _looks_up := 0.0
+var _ran := false
 # How they turn around while they sit or lie
 var _scoots := Scoots.new()
 var _tap_keys := 0
@@ -189,6 +222,7 @@ func pose() -> Pose:
 	_pose.speed = speed
 	_pose.grounded = body.grounded
 	_pose.flies = flight == &"up"
+	_pose.low = _low
 	return _pose
 
 func tell() -> void: session.tell_pose(pose(), true)
@@ -200,7 +234,7 @@ func is_busy() -> bool: return me.angler.is_fishing or me.skewer.phase != &""
 # Where the camera looks at
 func eyes(low_as := -1.0) -> Vector3:
 	var emote := emote_now()
-	var high := low_as if low_as >= 0 else (EYES_LIE if Animal.is_lying(emote) else (EYES_SIT if emote == &"sit" else EYE_HEIGHT))
+	var high := low_as if low_as >= 0 else (EYES_LIE if Animal.is_lying(emote) else (EYES_SIT if emote == &"sit" else EYES_LOW[_low]))
 	# The camera doesn't go under with them
 	return Vector3(body.x, (body.y if sinking < 0 else maxf(body.y, -Movement.WADE_DEPTH)) + high, body.z)
 
@@ -213,6 +247,7 @@ func move_to(to: Pose) -> void:
 	body.grounded = to.grounded
 	yaw = to.yaw
 	speed = 0.0
+	_low = 0
 	sinking = -1.0
 	_seat = {}
 	_looks = {}
@@ -246,6 +281,7 @@ static func _mixed_dance() -> int: return Protocol.DANCE_MOVES.size() + randi() 
 func emote(picked: StringName, move := "") -> void:
 	# On a bench there's only room to sit
 	if not is_playing or (table.sits and Animal.is_lasting(picked)): return
+	if is_swimming() and (picked == &"sit" or Animal.is_lying(picked)): return
 	var now := emote_now()
 	var dance := me.animal.dance()
 	var is_same := picked == now and (not move or (dance != null and dance.seed_ == Protocol.DANCE_MOVES.find(move)))
@@ -332,7 +368,14 @@ func _settle_at(place: Dictionary, what: StringName) -> void:
 		act(what)
 		return
 	stop_emote()
-	_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = act.bind(what) }
+	_step_to(place, act.bind(what))
+
+func _step_to(place: Dictionary, then: Callable) -> void:
+	_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = then }
+
+# Where whoever is low can stand up, which is mostly right there, or nowhere if there's something above them all around
+func _place_to_stand() -> Dictionary:
+	return RestingSpots.new(Here.land, _things(), body, yaw, me.animal).find(&"rise")
 
 func _resting_spots(way: float) -> RestingSpots:
 	var others: Array[Animal] = []
@@ -405,6 +448,15 @@ func _choose(picked: StringName) -> void:
 
 func act(what: StringName, dance: Choreography = null, other := "") -> void:
 	leave_plans(false, true, true, true)
+	if _low and what != &"sit" and not Animal.is_lying(what):
+		var place := _place_to_stand()
+		if not place:
+			me.warn("No room to stand up", WARNS)
+			return
+		if place.x != body.x or place.z != body.z or place.yaw != yaw:
+			_step_to(place, act.bind(what, dance, other))
+			return
+	_low = 0
 	# Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first, or the last steps
 	# would end an emote that lasts until the player moves.
 	if not controls.direction():
@@ -726,11 +778,21 @@ func is_in_water() -> bool:
 	if Here.land.in_spring(body.x, body.y, body.z) > LIES_IN: return true
 	return is_floating() or (body.y < -LIES_IN and Here.land.terrain_height(body.x, body.z) < 0)
 
+# Whether they swim without a floatie
+func is_swimming() -> bool: return sinking < 0 and body.grounded and not me.animal.has_floatie and Movement.is_deep_at(Here.land, body.x, body.y, body.z)
+
+# Whether their paws are all busy with that, or they are going under
+func is_out_of_depth() -> bool: return sinking >= 0 or is_swimming()
+
+# How deep the water is around them, in the sea or a spring, in metres
+func _deep() -> float: return maxf(-body.y, Here.land.in_spring(body.x, body.y, body.z))
+
 # Out of their depth: they struggle, go under, and wash up on the beach nearby
 func _sink(seconds: float) -> void:
 	var land := Here.land
 	controls.take_jump()
 	sinking += seconds
+	_low = 0
 	var target := -Movement.WADE_DEPTH - 0.04 - Poses.sink_depth(sinking, Movement.SINK_DEPTH - Movement.WADE_DEPTH)
 	body.y += (target - body.y) * (1 - exp(-14 * seconds))
 	if land.terrain_height(body.x, body.z) > -Movement.SINK_DEPTH:
@@ -746,6 +808,7 @@ func _sink(seconds: float) -> void:
 	var from_z := body.z
 	var shore := land.shore_near(from_x, from_z)
 	sinking = -1.0
+	me.animal.swimming.rest()
 	body.stand()
 	body.x = shore.x
 	body.z = shore.z
@@ -795,6 +858,7 @@ func be_ghost(hidden: bool, flying: bool) -> void:
 func _soar(seconds: float) -> void:
 	# On phones, every tap gives a little push
 	if controls.take_jump(): _drift.y = Movement.FLIGHT_SPEED
+	controls.take_sink()
 	var pushed := controls.direction()
 	var ahead := Vector2(sin(orbit.yaw), cos(orbit.yaw))
 	var way := Vector3(pushed.x * ahead.y + pushed.y * ahead.x, controls.lift(), pushed.y * ahead.y - pushed.x * ahead.x).limit_length(1.0)
@@ -810,6 +874,7 @@ func _soar(seconds: float) -> void:
 	body.rise = 0.0
 	if way.x or way.z: yaw += angle_difference(yaw, atan2(way.x, way.z)) * (1 - exp(-10 * seconds))
 	if way: me.animal.stop_looping()
+	_low = 0
 	speed = Vector2(_drift.x, _drift.z).length()
 	leave_plans()
 
@@ -835,6 +900,63 @@ func _is_tapping(way: float, seconds: float) -> bool:
 	_tap_keys = keys
 	return taps
 
+# Up and down between standing, crouching and all fours. Returns whether they jump.
+func _get_low(seconds: float, jumps: bool) -> bool:
+	var was := _low
+	var runs := controls.means_to_run()
+	var sinks := controls.take_sink() and body.grounded
+	_in_air = 0.0 if body.grounded else _in_air + seconds
+	if sinks and (Animal.is_lasting(emote_now()) or _seat): stop_emote()
+	if sinks:
+		_held_low = 0.0
+		_seat = {}
+		var goes_on := _low == CROUCHES and not _gets_up and _lowest(true) == CRAWLS
+		_gets_up = _low and not _gets_up and not goes_on
+		if goes_on: _low = CRAWLS
+		elif not _low: _low = CROUCHES
+	elif _held_low >= 0.0:
+		_held_low += seconds
+		if not controls.holds_sink(): _held_low = -1.0
+		elif _held_low >= CRAWLS_AFTER:
+			_held_low = -1.0
+			if _low == CROUCHES: _low = _lowest(true)
+	if jumps or (runs and not _ran) or is_touching() or _patting: _gets_up = true
+	_ran = runs
+	if _low: _low = mini(_low, _lowest())
+	if _low and _gets_up: _get_up(seconds)
+	if not _low: _gets_up = false
+	if _low != was: tell()
+	# Getting up from all fours comes first
+	return jumps and not _low and was != CRAWLS
+
+# Nobody stands up into something, but with a step away from it, or later if they're on their way
+func _get_up(seconds: float) -> void:
+	_looks_up -= seconds
+	if _looks_up > 0.0 or _seat: return
+	_looks_up = LOOKS_UP
+	var place := _place_to_stand()
+	if not place:
+		if not controls.direction():
+			me.warn("No room to stand up", WARNS)
+			_gets_up = false
+	elif place.x == body.x and place.z == body.z and place.yaw == yaw: _low = 0
+	elif not controls.direction() and not is_touching() and not _patting: _step_to(place, func() -> void: _seat = {})
+
+# How low they can get right here, with what they have. `asks` is whether they want to know why not any lower.
+func _lowest(asks := false) -> int:
+	if _in_air > LOW_IN_AIR or is_floating(): return 0
+	var depth := Here.land.in_spring(body.x, body.y, body.z)
+	if Here.land.terrain_height(body.x, body.z) < 0: depth = maxf(depth, -body.y)
+	if depth > (CRAWLS_IN if me.animal.has_floatie else CROUCHES_IN): return 0
+	var why := ""
+	if depth > CRAWLS_IN: why = "Too deep to crawl"
+	elif me.animal.has_floatie: why = "Your floatie is in the way"
+	elif me.animal.has_lamp or is_busy() or me.angler.phase or me.thrower.phase: why = "You need both paws to crawl"
+	elif asks and not Headroom.has_room(Here.land, _things(), body, yaw, CRAWLS): why = "No room to crawl here"
+	if not why: return CRAWLS
+	if asks: me.warn(why, WARNS)
+	return CROUCHES
+
 func _turn_to(way: float) -> void:
 	heading = way
 	is_calm = false
@@ -859,11 +981,14 @@ func walk(seconds: float) -> void:
 		_sink(seconds)
 		return
 	if table.sits:
+		_low = 0
+		controls.take_sink()
 		_stay(seconds)
 		return
 	scooping = maxf(0.0, scooping - seconds)
 	if scooping > 0:
 		controls.take_jump()
+		controls.take_sink()
 		if heading != null: yaw += angle_difference(yaw, heading) * (1 - exp(-14 * seconds))
 		return
 	var pushed := controls.direction()
@@ -880,6 +1005,7 @@ func walk(seconds: float) -> void:
 		# Getting up comes first
 		stop_emote()
 		jumps = false
+	jumps = _get_low(seconds, jumps)
 	# Whoever takes over the wheel has changed their mind
 	if is_steering or jumps: leave_plans(false, false, true)
 	if _patting: _before = _remember()
@@ -901,14 +1027,32 @@ func walk(seconds: float) -> void:
 		goes *= maxf(0.0, cos(angle_difference(yaw, way_back)))
 	var before_x := body.x
 	var before_z := body.z
+	if _swam: goes *= 1.0 - Swimming.SLOWER * me.animal.swimming.tired()
 	_intent.x = goes.x
 	_intent.z = goes.y
-	_intent.run = controls.runs()
+	if _low and body.grounded:
+		_intent.x *= LOW_SPEEDS[_low] / Movement.WALK_SPEED
+		_intent.z *= LOW_SPEEDS[_low] / Movement.WALK_SPEED
+	_intent.run = controls.runs() and not _low
 	_intent.jump = jumps or _hops
 	_intent.floats = me.animal.has_floatie
+	_intent.swims = not me.animal.swimming.is_over()
+	_intent.leaps = lerpf(1.0, LEAPS_IN_WATER, clampf(_deep() / Movement.WADE_DEPTH, 0.0, 1.0))
 	_intent.is_cold = not Here.burns_near(body.x, body.z)
 	Movement.step(Here.land, body, _intent, seconds, Here.extras.in_season(StringName(world.season_seen())))
-	if body.y <= -Movement.WADE_DEPTH and Here.land.is_deep(body.x, body.z, body.y):
+	if is_swimming():
+		if not _swam:
+			# Both paws are needed for that
+			leave_plans()
+			_let_go(Vector2(body.x, body.z))
+			if emote_now(): stop_emote()
+		_swam = true
+		if me.animal.swimming.is_tired() and not _was_warned:
+			_was_warned = true
+			me.warn("You're getting tired, swim back!", TIRED_SECONDS)
+	else: _swam = false
+	if not me.animal.swimming.is_tired(): _was_warned = false
+	if Movement.is_deep_at(Here.land, body.x, body.y, body.z) and not me.animal.has_floatie and me.animal.swimming.is_over():
 		sinking = 0.0
 		body.grounded = false
 		leave_plans()
@@ -916,7 +1060,14 @@ func walk(seconds: float) -> void:
 		heading = null
 		me.animal.stop_looping()
 		return
+	var faced := yaw
 	_turn_around(seconds, is_moving, way, way_back)
+	_head_ahead = move_toward(_head_ahead, Headroom.AHEAD[_low], HEADS_GO * seconds)
+	if _low and body.grounded and not Headroom.make_room(Here.land, _things(), body, yaw, _low, _head_ahead, GOES_BACK * seconds):
+		# Between two things there's no way on, nor around
+		body.x = before_x
+		body.z = before_z
+		yaw = faced
 	if is_moving or not body.grounded: me.animal.stop_looping()
 	if seconds > 0: speed = Exact.hypot(body.x - before_x, body.z - before_z) / seconds
 
@@ -1045,7 +1196,7 @@ func find_offer() -> void:
 
 # A free seat to play at, for those who have nothing else to do
 func _find_seat() -> Dictionary:
-	var is_occupied: bool = me.angler.phase or me.skewer.phase or _errand or _seat or sinking >= 0 or flight
+	var is_occupied: bool = me.angler.phase or me.skewer.phase or _errand or _seat or is_out_of_depth() or flight
 	if not is_playing or is_occupied or not body.grounded or is_touching(): return {}
 	return table.find_seat(body.place())
 
@@ -1086,7 +1237,7 @@ func _find_meal() -> Dictionary:
 		return { kind = &"takeOffDone" if skewer.stage == &"golden" else &"takeOff", spot = above }
 	var land := Here.land
 	var fire := land.fire_near(body.x, body.z)
-	var is_occupied: bool = skewer.phase or me.angler.is_fishing or _errand or _seat or sinking >= 0
+	var is_occupied: bool = skewer.phase or me.angler.is_fishing or _errand or _seat or is_out_of_depth()
 	if Exact.hypot(body.x - fire.x, body.z - fire.z) > COOK_OFFERED or not body.grounded or is_occupied or is_touching(): return {}
 	var burns := Here.burns_near(body.x, body.z)
 	if burns and Movement.is_in_fire(land, body.place()): return {}
@@ -1143,7 +1294,7 @@ func take_offer() -> void:
 # Where the player's line would go: into the water ahead, if they're standing or sitting still. A Vector2, or null.
 func _find_fish() -> Variant:
 	var emote := emote_now()
-	var is_settled := body.grounded and speed < 0.1 and sinking < 0
+	var is_settled := body.grounded and speed < 0.1 and not is_out_of_depth()
 	var is_occupied: bool = me.angler.phase or me.skewer.phase or _errand or _seat or _before or heading != null
 	if not is_playing or not is_settled or is_occupied or (emote and emote != &"sit"): return null
 	return _fish_towards(yaw)
@@ -1156,7 +1307,7 @@ func _fish_towards(way: float) -> Variant:
 
 # Where to throw back a catch, if there's water close by
 func _find_water() -> Variant:
-	if not is_playing or sinking >= 0 or is_touching() or Animal.is_lying(emote_now()) or body.y > THROWS_FROM: return null
+	if not is_playing or is_out_of_depth() or is_touching() or Animal.is_lying(emote_now()) or body.y > THROWS_FROM: return null
 	for turned in AROUND:
 		var spot: Variant = _fish_towards(yaw + turned)
 		if spot != null: return spot
@@ -1182,7 +1333,7 @@ func _cast() -> void:
 
 # Which way there's snow to make one of, for someone who has their paws free, or null
 func _snow_way() -> Variant:
-	if table.sits or me.thrower.phase or is_busy() or me.angler.phase or sinking >= 0 or not body.grounded: return null
+	if table.sits or me.thrower.phase or is_busy() or me.angler.phase or is_out_of_depth() or not body.grounded: return null
 	# Both where everyone is and in what this player sees, which they can choose
 	for season: String in [session.season(), world.season_seen()]:
 		if not Here.land.has_snow(season, body.place()): return null
@@ -1205,7 +1356,7 @@ func aimed() -> Dictionary:
 
 # Makes a snowball, or throws the one they have
 func snowball() -> void:
-	if not is_playing or sinking >= 0 or scooping > 0 or table.sits: return
+	if not is_playing or is_out_of_depth() or scooping > 0 or table.sits: return
 	if me.thrower.is_ready:
 		var thrown := aimed()
 		var way := atan2(thrown.velocity.x, thrown.velocity.z)

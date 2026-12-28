@@ -11,6 +11,9 @@ const ARROWS: Dictionary[int, StringName] = { KEY_UP: &"forward", KEY_DOWN: &"ba
 var stick: TouchStick
 var _held: Dictionary[int, bool] = {}
 var _jumped := false
+# The same for getting down, and whether a button for that is held
+var _sank := false
+var _sinks := false
 # Pressing the stick starts a run that lasts until it's let go of
 var _sprints := false
 # With the setting for that, a press starts to run and another one ends it
@@ -32,8 +35,10 @@ func input(event: InputEvent) -> bool:
 	_held[code] = true
 	var jumps := code == Keys.of(&"jump")
 	if jumps and not event.echo: _jumped = true
+	var sinks := code == Keys.of(&"sink")
+	if sinks and not event.echo: _sank = true
 	if code == Keys.of(&"run") and not event.echo: _toggle()
-	return jumps or _way_of(code) != &""
+	return jumps or sinks or _way_of(code) != &""
 
 func _press_button(event: InputEventJoypadButton) -> bool:
 	if not event.pressed or Pad.mode != &"play": return false
@@ -44,7 +49,9 @@ func _press_button(event: InputEventJoypadButton) -> bool:
 	return true
 
 # A key let go of in another window is never heard of here
-func let_go() -> void: _held.clear()
+func let_go() -> void:
+	_held.clear()
+	_sinks = false
 
 # Nor is one let go of in a text field. On some keyboards, the slash that starts a command needs Shift.
 func type() -> void:
@@ -79,9 +86,12 @@ func _holds_run() -> bool: return _is_held(&"run") or _pulls_trigger()
 # Whether they hold what makes them run, and so mean to go at once instead of only turning
 func hurries() -> bool: return Settings.of(&"run") != &"toggle" and _holds_run()
 
+# The same, however they run, but not for those who only push their stick all the way
+func means_to_run() -> bool: return runs() and not stick.runs
+
 # Up at 1 and down at -1, for those who fly
 func lift() -> float:
-	var by_key := float(_is_held(&"jump")) - float(_is_held(&"sink"))
+	var by_key := float(_is_held(&"jump")) - float(holds_sink())
 	if by_key or Pad.mode != &"play": return by_key
 	return float(Pad.held.get(&"south", false)) - float(Pad.held.get(&"east", false))
 
@@ -92,6 +102,19 @@ func take_jump() -> bool:
 	var jumped := _jumped
 	_jumped = false
 	return jumped
+
+# For buttons that aren't keys, once they are pressed and once they are let go of
+func sink(is_down: bool) -> void:
+	_sinks = is_down
+	if is_down: _sank = true
+
+func holds_sink() -> bool: return _is_held(&"sink") or _sinks
+
+# Whether that was pressed since the last time this was asked
+func take_sink() -> bool:
+	var sank := _sank
+	_sank = false
+	return sank
 
 # How many of the keys for a direction are held
 func directions() -> int:
