@@ -9,9 +9,10 @@ const NOW := {
 const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
 const BLOCKED := "You blocked {name}. Unblock them first"
+const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 const FAILED := "That didn't work. Try again in a moment."
 # The commands that are about someone at the camp
-const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
+const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
@@ -133,6 +134,33 @@ static func _set_seed(wanted: Variant) -> void:
 	elif not about.code: tell("Only owners can, at camps of their own", "error")
 	elif _may_change(): Ui.game.change_details(about.merged({ seed = wanted }, true))
 
+# Says which camp this is, or goes to the one with that code
+static func _set_camp(code: String) -> void:
+	var state := UiState.the
+	var about := state.about()
+	if not code: tell("This is %s, and its code is %s" % [about.name, about.code] if about.code else "This is %s, which has no code" % about.name)
+	elif code == about.get("code"): tell("You're at this camp already")
+	else:
+		Ui.root.menu.join({ code = code, name = "" })
+		# The menu says itself what went wrong
+		if state.is_in_menu(): return
+		while state.is_moving: await state.changed
+		# What went wrong comes right after
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		if state.error: tell(state.error, "error")
+
+static func _copy_invite() -> void:
+	var code: Variant = UiState.the.about().get("code")
+	if not code:
+		tell("This camp has no code, so there's nothing to invite with", "error")
+		return
+	DisplayServer.clipboard_set(Ui.game.invite_to(code))
+	tell("Copied the link to this camp. Its code is " + code)
+
+static func _set_volume(to: Dictionary, percent: Variant) -> void:
+	if percent != null: Ui.game.set_volume(to.id, percent)
+	Ui.game.add_about(to.id, to.name, "You hear {name} at %d%%" % Ui.game.volume_of(to.id))
+
 # Does something about someone, and says how it went
 static func _about(one: Dictionary, does: Callable, done: String) -> void:
 	if await does.call(one.id): Ui.game.add_about(one.id, one.name, done)
@@ -211,6 +239,12 @@ static func send(line: String) -> Dictionary:
 		"party":
 			set_party(asked.action, asked.get("to", {}))
 			return stays if asked.action == "list" else done
+		"camp":
+			_set_camp(asked.code)
+			return done if asked.code else stays
+		"volume":
+			_set_volume(asked.to, asked.percent)
+			return stays if asked.percent == null else done
 		"partychat": return _to_party(asked.text, line)
 		"": return _to_party(line, line) if UiState.the.to_party else _write(line, line, UiState.the.whisper_to, false)
 		"whisper": return _write(asked.text, line, asked.to, true)
@@ -234,6 +268,21 @@ static func _do(asked: Dictionary) -> void:
 		"emote": Ui.game.emote(asked.emote, asked.move)
 		"light": Ui.game.set_light(not state.light)
 		"floatie": Ui.game.toggle_floatie()
+		"snowball": Ui.game.snowball()
+		"cook": Ui.game.cook(asked.food)
+		"invite": _copy_invite()
+		"afk": Ui.game.set_away(not state.players.get(state.you, {}).get("afk", false))
+		"me":
+			if Ui.game.is_barred("chat"): return
+			if state.ghost.hidden: tell(UNSEEN, "error")
+			else: Ui.game.say_action(Texts.clean_text(asked.text, Protocol.MAX_CHAT_LENGTH))
+		"roll", "flip":
+			if state.ghost.hidden: tell(UNSEEN, "error")
+			else: Ui.game.roll("dice" if asked.name == "roll" else "coin")
+		# These need the chat out of their way first
+		"map": Ui.root.menu.open_map.call_deferred()
+		"players": Ui.root.hud.show_players.call_deferred()
+		"photo": state.change.call_deferred({ &"is_photo": true })
 		"pat", "hug":
 			if Ui.game.relation_to(asked.to.id) == "blocked": Ui.game.add_about(asked.to.id, asked.to.name, BLOCKED, "error")
 			else: Ui.game.touch_someone(asked.name, asked.to.id)
@@ -276,7 +325,7 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 		if to and to.get("friend") and not state.players.has(to.id): Ui.game.say_to_friend(message, to.friend)
 		elif to: Ui.game.whisper(message, to.id)
 		elif not state.ghost.hidden: Ui.game.say(message)
-		else: tell("Nobody sees you right now, so you can't write to everyone", "error")
+		else: tell(UNSEEN, "error")
 	return { text = "", closes = true }
 
 # --- Suggestions
@@ -308,11 +357,12 @@ static func complete(picked: Dictionary, typed: String, rest: String) -> Diction
 			set_party(asked.action, asked.get("to", {}))
 			return write.call("", 0, asked.action != "list")
 		# Only written, as it's worth another look
-		"person": return write.call("%s@%s" % [picked.command, picked.someone.name])
+		"person": return write.call("%s@%s%s" % [picked.command, picked.someone.name, " " if picked.command.to_lower().begins_with("/volume") else ""])
 		"time": set_time(Commands.times[picked.word].change)
 		"zone": set_time({ zone = picked.zone })
 		"emote": Ui.game.emote(picked.word)
 		"dance": Ui.game.emote("dance", picked.word)
+		"food": Ui.game.cook(picked.word)
 		"weather": set_weather(picked.word)
 		"season": set_season(picked.word)
 		"rule": return write.call("/gamerules %s " % picked.rule)

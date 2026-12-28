@@ -24,6 +24,7 @@ func run() -> void:
 	is_equal(ada.players[bee.you].look, bee.look, "what the other one looks like")
 	is_equal([ada.camp.about.code, ada.camp.mayChange, ada.tables.size()], [null, true, 4], "everyone's camp")
 	await talk()
+	await do_things()
 	await change_the_sky()
 	await move_and_dance()
 	await play_a_game()
@@ -111,6 +112,20 @@ func talk() -> void:
 	ada.measure_delay()
 	await until(func() -> bool: return ada.delay() >= 0, "how long an answer takes")
 	is_true(ada.delay() < 500, "which isn't long")
+
+func do_things() -> void:
+	ada.say_action("waves at @bee")
+	await until(func() -> bool: return bee.chat.lines[-1].tone == "action", "sees what she does")
+	is_equal([last_line(bee), last_line(ada)], ["Ada waves at @Bee", "Ada waves at @Bee"], "with her name in it")
+	for of: String in ["dice", "coin"]:
+		ada.roll(of)
+		await until(func() -> bool: return bee.chat.lines[-1].tone == of and ada.chat.lines[-1].tone == of, "everyone sees the " + of)
+		is_equal(last_line(ada), last_line(bee), "and the same side of it")
+	is_true(last_line(bee) in ["Ada flipped a coin: heads", "Ada flipped a coin: tails"], "which is one of two")
+	ada.set_afk(true)
+	await until(func() -> bool: return bee.players[ada.you].get("afk", false), "sees that she's away")
+	ada.set_afk(false)
+	await until(func() -> bool: return not bee.players[ada.you].afk, "and back")
 
 func change_the_sky() -> void:
 	var wanted := []

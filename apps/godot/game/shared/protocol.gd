@@ -16,6 +16,7 @@ class_name Protocol
 #   emote: one that goes on until they move, for those who join in the middle of it, or null
 #   dance: which one it is while they dance, or null
 #   floatie, light, snowball: whether they have one
+#   afk: whether they said that they are away for a while. Older servers don't say.
 #   fishing: { x, z }, where their bobber floats while they fish, or null
 #   carries: what hangs on their rod, see Fish, or null
 #   snack: what they have on a stick, see Cooking, or null
@@ -27,14 +28,15 @@ class_name Protocol
 #   move { pose }
 #   emote { emote: null to stop, seed?, to?: whom they open their arms for }
 #   touch { touch, to, seed? }: a hug only happens if `to` has their arms open for this player
-#   look { look }, floatie { on }, light { on }, details { details: see Camps }
+#   look { look }, floatie { on }, light { on }, afk { on }, details { details: see Camps }
 #   time { hour?, moves?, zone? }, weather { change }, season { change: a season, "stop" or "go" }, rule { rule, value }
 #   cast { at: { x, z } }, reel, release { at }
 #   cook { food: one of Cooking.FOODS, or "catch" for what hangs on their rod }, kindle, take, eat, offer { to }, accept { from }
 #   snowball, throw { from, velocity: { x, y, z } }, splat { to }
 #   sit-down { table, seat, game }, get-up, play { move, at: how many moves there were before }, give-up, next-game { game }
 #   ping, respawn
-#   chat { text, to? }, party-chat { text }, friend-chat { to: the friendship's id, text }
+#   roll { of: "dice" or "coin" }
+#   chat { text, to?, action?: whether it's what they do, never with `to` }, party-chat { text }, friend-chat { to: the friendship's id, text }
 #   ghost { hidden?, flying? }, go-to { to }, bring { who }, look-into { report }, announce { text }
 #
 # What the server sends:
@@ -44,7 +46,7 @@ class_name Protocol
 #   about { about }, joined { player }, left { id }, pings { pings: { id: ms } }
 #   moves { time, moves: [[number, Pose]] }: those who are far away aren't in every one of them
 #   emote { id, emote, dance, to?, seed? }: dances also go to the dancer, who learns when theirs began, and hugs to both
-#   look { id, look }, floatie { id, on }, light { id, on }
+#   look { id, look }, floatie { id, on }, light { id, on }, afk { id, on }
 #   time { id: null if the clock was only put right, campTime, set: whether to another time, rather than stopping or going on }
 #   weather { id, campWeather, campTime, change }
 #   season { id: null if it began by itself, campSeason, change }
@@ -56,7 +58,8 @@ class_name Protocol
 #   fire { fire, lit }, table { table, state }, played { table, move, until }
 #   snowball { id, on }: one's own only comes back if they couldn't, throw { id, from, velocity }, splat { id, to }
 #   offer { id, to }: only the two of them hear about it
-#   chat { id, name, text, to? }: with `to` it's a whisper, which also goes back to the one who sent it
+#   roll { id, name, of, side: from 1 on, where the first one of a coin is heads }: also one's own
+#   chat { id, name, text, to?, action? }: with `to` it's a whisper, which also goes back to the one who sent it
 #   whisper-closed { to }, friend-chat { friend, name: always the friend's, text, sent }, friend-missed { friend, why: "away" or
 #       "closed" }
 #   friends { news }, party { party, invites, news }, party-chat { id, name, text }
@@ -97,8 +100,8 @@ const BROWSER_BYTES := 16
 # What tells the server who a guest is, for what isn't sent through the game's connection
 const BROWSER_HEADER := "Pawfire-Browser"
 
-const CLIENT_EVENTS: Array[String] = ["join", "menu", "move", "emote", "touch", "look", "floatie", "light", "details", "time", "weather", "season", "rule", "cast", "reel", "release", "cook", "kindle", "take", "eat", "offer", "accept", "snowball", "throw", "splat", "sit-down", "get-up", "ping", "play", "give-up", "next-game", "respawn", "chat", "party-chat", "friend-chat", "ghost", "go-to", "bring", "look-into", "announce"]
-const SERVER_EVENTS: Array[String] = ["pong", "welcome", "about", "joined", "left", "pings", "moves", "emote", "look", "floatie", "light", "time", "weather", "season", "camp", "rule", "fishing", "bite", "catch", "release", "snack", "fire", "table", "played", "snowball", "throw", "splat", "offer", "chat", "whisper-closed", "friend-chat", "friend-missed", "friends", "party", "party-chat", "party-voice", "follow", "voice", "correct", "role", "ghost", "bars", "measure", "reports", "announcement"]
+const CLIENT_EVENTS: Array[String] = ["join", "menu", "move", "emote", "touch", "look", "floatie", "light", "afk", "details", "time", "weather", "season", "rule", "cast", "reel", "release", "cook", "kindle", "take", "eat", "offer", "accept", "snowball", "throw", "splat", "sit-down", "get-up", "ping", "play", "give-up", "next-game", "respawn", "roll", "chat", "party-chat", "friend-chat", "ghost", "go-to", "bring", "look-into", "announce"]
+const SERVER_EVENTS: Array[String] = ["pong", "welcome", "about", "joined", "left", "pings", "moves", "emote", "look", "floatie", "light", "afk", "time", "weather", "season", "camp", "rule", "fishing", "bite", "catch", "release", "snack", "fire", "table", "played", "snowball", "throw", "splat", "offer", "roll", "chat", "whisper-closed", "friend-chat", "friend-missed", "friends", "party", "party-chat", "party-voice", "follow", "voice", "correct", "role", "ghost", "bars", "measure", "reports", "announcement"]
 
 static var browser_pattern := RegEx.create_from_string("^[\\da-f]{%d}$" % (BROWSER_BYTES * 2))
 

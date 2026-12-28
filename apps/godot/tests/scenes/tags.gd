@@ -18,11 +18,13 @@ func _ready() -> void:
 	tags[1].tell("Pufferfish! 28 cm", 99)
 	tags[2].tell("Pufferfish! 28 cm\nYour biggest one so far", 99)
 	tags[3].tell("You can't reach this from here, so walk around the table first", 99, &"warning")
-	tags[4].say([{ text = "psst", mention = false }], 99, true)
-	tags[5].say([{ text = SAID, mention = false }], 99, true)
-	tags[6].say([{ text = "Hello ", mention = false }, { text = "@Mochi", mention = true }], 99, false)
-	tags[6].say([{ text = "Yes", mention = false }], 99, true)
-	tags[7].say([{ text = SAID, mention = false }], 99, false)
+	tags[4].say([{ text = "psst", mention = false }], 99, &"whisper")
+	tags[5].say([{ text = SAID, mention = false }], 99, &"whisper")
+	tags[6].say([{ text = "Hello ", mention = false }, { text = "@Mochi", mention = true }], 99)
+	tags[6].say([{ text = "Yes", mention = false }], 99, &"whisper")
+	tags[7].say([{ text = SAID, mention = false }], 99)
 	tags[7].tell("Marshmallow?", 99)
+	tags[0].is_afk = true
+	tags[2].say(Mentions.action("Player 2", "looks at the stars", []), 99)
 	await get_tree().create_timer(0.5).timeout
 	print("SHOT")

@@ -31,6 +31,8 @@ const BOWS := 2.75
 const HUG_PATIENCE := 1.0
 # How long it shows what someone offers, and that an empty hook came up, in seconds
 const OFFER_SECONDS := 4.0
+# And of what a dice or a coin shows
+const ROLL_SECONDS := 5.0
 const MISSED_SECONDS := 2.0
 # What others do is seen this much later than where they are, in ms
 const OTHERS_WAIT := 50.0
@@ -375,6 +377,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"look": if others.has(id): others[id].set_look(event.look)
 		"floatie": if others.has(id): others[id].animal.has_floatie = event.on
 		"light": if others.has(id): others[id].lamp.on = event.on
+		"afk": if others.has(id): others[id].tag.is_afk = event.on
 		"fishing": _for_other(id, now, func(one: Avatar) -> void:
 			if event.at: one.angler.cast(Vector2(event.at.x, event.at.z))
 			# What came up already is theirs to keep
@@ -401,7 +404,11 @@ func _hear(event: Dictionary, now: float) -> void:
 		"offer": _hear_offer(event, now)
 		"chat":
 			var one: Avatar = everyone.get(id)
-			if one: one.say(event.text, event.get("to") != null, session.players.values())
+			if one and event.get("action"): one.say_action(event.text, session.players.values())
+			elif one: one.say(event.text, event.get("to") != null, session.players.values())
+		"roll":
+			var one: Avatar = everyone.get(id)
+			if one: one.tag.tell("Rolled a " + Session.side_of(event) if event.of == "dice" else Session.side_of(event).capitalize(), ROLL_SECONDS)
 		"typing": if others.has(id): others[id].is_typing = event.on
 		"ghost": player.be_ghost(event.hidden, event.flying)
 		"correct": _correct(event)
@@ -421,6 +428,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone[session.you] = me
 	me.animal.set_who(session.you)
 	me.called = session.my_name
+	me.tag.is_afk = session.myself().get("afk", false)
 	causes.arrive(session.you, _vector(session.players[session.you].pose), session.now())
 	_follow_session(&"lit")
 	for at in session.tables.size(): scene.boards.set_table(at, session.tables[at])

@@ -3,7 +3,8 @@ class_name ChatGroups
 # picture once.
 
 static func is_same_sender(a: Dictionary, b: Dictionary) -> bool:
-	if not a.from or not b.from: return false
+	# What someone does has their name in it
+	if not a.from or not b.from or b.tone == "action": return false
 	return a.from.player == b.from.player and a.from.name == b.from.name and a.title == b.title and a.tone == b.tone
 
 # Puts lines together that follow one another from the same person to the same people. What the game says stays apart.
