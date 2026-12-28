@@ -622,7 +622,7 @@ export class Camp {
       case 'chat':
         this.stopTyping(member);
         if (!member.chats.take(this.now())) return;
-        this.say(member, event.text, event.to);
+        this.say(member, event);
         return;
       case 'typing':
         // Whoever writes to someone else now has stopped writing to the first one
@@ -892,11 +892,14 @@ export class Camp {
     return other !== undefined && (!other.hidden || other.whispersTo.has(from));
   }
 
-  private say({ player: { id, name }, send, hidden, whispersTo }: Member, text: string, to: string | undefined) {
+  private say(
+    { player: { id, name }, send, hidden, whispersTo }: Member,
+    { text, to, action }: Extract<ClientEvent, { type: 'chat' }>,
+  ) {
     if (to === undefined) {
       // They would give away that they are here
       if (hidden) return;
-      this.broadcast({ type: 'chat', id, name, text });
+      this.broadcast({ type: 'chat', id, name, text, ...(action && { action }) });
       return;
     }
     const other = this.members.get(to);

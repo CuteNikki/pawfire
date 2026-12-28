@@ -194,8 +194,8 @@ export type ClientEvent =
   | { type: 'next-game'; game: GameName }
   /** Goes back to the fire in the middle, such as when they are stuck. */
   | { type: 'respawn' }
-  /** `to` is for a whisper, which only that player gets. */
-  | { type: 'chat'; text: string; to?: string | undefined }
+  /** `to` is for a whisper, which only that player gets. An `action` is what they do, such as "looks at the stars", for everyone. */
+  | { type: 'chat'; text: string; to?: string | undefined; action?: true | undefined }
   /** They began to write something like that, or stopped again. Sending it does that too. */
   | { type: 'typing'; on: boolean; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
@@ -305,7 +305,7 @@ export type ServerEvent =
   /** Someone offers what's on their stick, which only the two of them hear about. */
   | { type: 'offer'; id: string; to: string }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
-  | { type: 'chat'; id: string; name: string; text: string; to?: string }
+  | { type: 'chat'; id: string; name: string; text: string; to?: string; action?: true }
   /** Someone else writes something, or doesn't anymore. If it's a whisper, only the one who gets it hears that. */
   | { type: 'typing'; id: string; on: boolean }
   /** That player doesn't take whispers, or not from them. */
@@ -512,7 +512,8 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       const { to } = event;
       // A whisper with something wrong with it must never become a message to everyone
       if (!text || (to !== undefined && typeof to !== 'string')) return null;
-      return { type: 'chat', text, to };
+      if (event.action !== undefined && (event.action !== true || to !== undefined)) return null;
+      return { type: 'chat', text, to, action: event.action };
     }
     case 'typing': {
       const { on, to } = event;

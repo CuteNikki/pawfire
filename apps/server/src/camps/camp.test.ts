@@ -223,6 +223,18 @@ test('chat reaches everyone, but not as a flood', () => {
   expect(chats()).toBe(6);
 });
 
+test('what someone does is told apart from what they say', () => {
+  const { camp, join } = setup();
+  join('anna');
+  const ben = join('ben');
+  camp.handle('anna', { type: 'chat', text: 'looks at the stars', action: true });
+  camp.handle('anna', { type: 'chat', text: 'hi' });
+  expect(ben.slice(-2)).toEqual([
+    { type: 'chat', id: 'anna', name: 'anna', text: 'looks at the stars', action: true },
+    { type: 'chat', id: 'anna', name: 'anna', text: 'hi' },
+  ]);
+});
+
 test('a camp fills up, with everyone on a free spot of their own', () => {
   const { camp, join } = setup();
   const inboxes = Array.from({ length: HUB_PLAYERS }, (_, i) => join(`p${i}`, NOWHERE));
