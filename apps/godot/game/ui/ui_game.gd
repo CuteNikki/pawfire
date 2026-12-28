@@ -131,6 +131,8 @@ func bring(_player: String) -> void: pass
 func announce(_text: String) -> void: pass
 
 # --- The chat
+# Whether they write something that others at the camp will get, everyone or only `_player`
+func write(_on: bool, _player: String) -> void: pass
 func say(_text: String) -> void: pass
 func whisper(_text: String, _player: String) -> void: pass
 func say_to_friend(_text: String, _friend: String) -> void: pass

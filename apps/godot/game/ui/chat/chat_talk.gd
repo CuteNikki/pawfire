@@ -169,6 +169,14 @@ static func set_party(action: String, to := {}) -> void:
 
 # --- Sending
 
+# Whether others see that the player writes `text`: { on, to: the id of the only one who does, or "" }. Not for commands, nor for
+# friends elsewhere and the party, whom it isn't above their heads for.
+static func who_sees(text: String) -> Dictionary:
+	var state := UiState.the
+	var to: String = state.whisper_to.get("id", "")
+	var is_on: bool = text.strip_edges() and not text.begins_with("/") and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to))
+	return { on = is_on, to = to if is_on else "" }
+
 # What comes of a typed line: { text: what stays in the field, closes: whether the chat is done }
 static func send(line: String) -> Dictionary:
 	var asked := Commands.read(line, others(), circle())

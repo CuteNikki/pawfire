@@ -154,6 +154,12 @@ func say(text: String, is_whisper: bool, people: Array) -> void:
 	tag.say(Mentions.split(text, people), NameTag.reading_time(text), is_whisper)
 	animal.talk(minf(3.0, 0.6 + text.length() * 0.05))
 
+# Shows three dots where their next message will be
+var is_typing := false:
+	set(on):
+		is_typing = on
+		tag.is_typing = on
+
 # How loud their microphone is, from 0 to 1, or below 0 if it's off
 func show_voice(level: float, is_talking := false, is_silenced := false) -> void:
 	talks = level >= 0.0 and is_talking
@@ -262,6 +268,7 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_state.time = time
 	_state.moment = moment
 	_state.view = view
+	_state.is_typing = is_typing
 	animal.update(_state, seconds)
 	_burn()
 

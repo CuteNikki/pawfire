@@ -154,6 +154,7 @@ func bring(player: String) -> void: session.bring(player)
 func announce(text: String) -> void: session.announce(text)
 
 # --- The chat
+func write(on: bool, player: String) -> void: session.write(on, player)
 func say(text: String) -> void: session.say(text)
 func whisper(text: String, player: String) -> void: session.say(text, player)
 func say_to_friend(text: String, friend: String) -> void: session.say_to_friend(text, friend)
