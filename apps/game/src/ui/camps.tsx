@@ -23,7 +23,7 @@ import { listCamps, makeCamp, NO_SUCH_CAMP, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { isInMenu, useStore } from '@/store';
+import { useStore } from '@/store';
 
 import { CampDetails } from './camp-details';
 import { SkySettings } from './camp-settings';
@@ -40,12 +40,12 @@ const REFRESH = 5000;
 /** On the way to a camp, whether it's from another one or not. */
 export const useBusy = () => useStore(({ phase, moving }) => moving || phase === 'joining');
 
-/** What went wrong since this shows, in the menu that the game opens with, where the chat is behind it on phones. */
+/** What went wrong since this shows, as the chat may be behind the menu. */
 export function useWrong() {
   const [since] = useState(() => useStore.getState().chat.at(-1)?.key ?? -1);
   return useStore((state) => {
     const last = state.chat.at(-1);
-    if (!isInMenu(state) || !last || last.key <= since || last.tone !== 'error') return null;
+    if (!last || last.key <= since || last.tone !== 'error') return null;
     return last.parts.map(({ text }) => text).join('');
   });
 }

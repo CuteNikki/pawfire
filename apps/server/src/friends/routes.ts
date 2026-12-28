@@ -55,9 +55,10 @@ export function friendRoutes(friends: Friends, visitors: Visitors): Routes {
       }),
     },
     '/api/friends/:id/block': {
-      POST: about(async (account, id) =>
-        (await friends.blockTie(account, id)) ? answer({}) : answer({ error: 'no such friend' }, 404),
-      ),
+      POST: about(async (account, id) => {
+        const result = await friends.blockTie(account, id);
+        return result === 'gone' ? answer({ error: 'no such friend' }, 404) : answer({ result });
+      }),
     },
     '/api/privacy': {
       PUT: onlyFrom(

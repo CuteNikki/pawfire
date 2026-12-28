@@ -389,6 +389,12 @@ export class ModerationStore {
     return { name: cleanName(row?.name), look: parseSavedLook(row?.look) };
   }
 
+  async discordOf(account: string) {
+    const sql = await this.database.get();
+    const [row]: { discord_id: string }[] = await sql`SELECT discord_id FROM accounts WHERE id = ${account}`;
+    return row?.discord_id ?? null;
+  }
+
   async nameOf(account: string) {
     const sql = await this.database.get();
     const [row]: { name: string | null }[] =

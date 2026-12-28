@@ -62,6 +62,9 @@ export async function send(method: string, address: string, body?: unknown, head
   }
 }
 
+/** Why someone can't be blocked. */
+const IS_STAFF = '{name} looks after the game, so nobody can block them. If they misuse that, report them';
+
 /** The number of the last question, as an older answer may come later. */
 let asked = 0;
 
@@ -99,7 +102,12 @@ export const acceptFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('PUT', 
 export const dropFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('DELETE', `${ADDRESS}/${id}`);
 /** To the camp the player is at. */
 export const inviteFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('POST', `${ADDRESS}/${id}/invite`);
-export const blockFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('POST', `${ADDRESS}/${id}/block`);
+export async function blockFriend({ id, name, look }: Pick<Acquaintance, 'id' | 'name' | 'look'>) {
+  const answer = await send('POST', `${ADDRESS}/${id}/block`);
+  await readFriends();
+  if (answer?.['result'] === 'staff') addAbout(whoIs(null, name, look), IS_STAFF, 'error');
+  return answer !== null && answer['result'] !== 'staff';
+}
 export const unblock = ({ id }: Pick<Acquaintance, 'id'>) => change('DELETE', `/api/blocks/${id}`);
 
 /** Whether the player has an account. Tells them if they need one. */
@@ -149,6 +157,7 @@ export async function blockPlayer(player: string, name: string) {
     useStore.setState({ whisperTo: null });
   if (result === 'blocked') addAbout(who, 'You blocked {name}');
   else if (result === 'guest') addAbout(who, 'You blocked {name} for a day, as they play without an account');
+  else if (result === 'staff') addAbout(who, IS_STAFF, 'error');
   else addAbout(who, result ? "{name} isn't here anymore" : FAILED, 'error');
 }
 

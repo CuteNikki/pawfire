@@ -136,9 +136,9 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
       : []),
     ...(hasAccounts
       ? [
-          isBlocked
-            ? { id: 'unblock' as const, label: 'Unblock', icon: Undo2 }
-            : { id: 'block' as const, label: 'Block', icon: Ban },
+          ...(isBlocked ? [{ id: 'unblock' as const, label: 'Unblock', icon: Undo2 }] : []),
+          // Those who look after the game can only be reported
+          ...(!isBlocked && !theirs ? [{ id: 'block' as const, label: 'Block', icon: Ban }] : []),
           { id: 'report' as const, label: 'Report', icon: Flag },
         ]
       : []),

@@ -469,6 +469,9 @@ describe.skipIf(!url)('moderation', () => {
     expect(forMods.some((one) => 'since' in one)).toBe(false);
     expect(await moderation.dropGameModerator(visitorOf('mod'), people.anna)).toBe(false);
     expect(await store.isGameModerator('discord anna')).toBe(true);
+    expect(
+      await Promise.all((['dev', 'mod', 'anna', 'ben'] as const).map((who) => moderation.isStaff(people[who]))),
+    ).toEqual([true, true, true, false]);
     expect(await moderation.dropGameModerator(visitorOf('dev'), people.anna)).toBe(true);
     expect(anna.heard.at(-1)).toMatchObject({ type: 'role', role: null });
     expect(mod.heard.at(-1)).toMatchObject({ type: 'game-moderator', on: false, name: 'anna', by: 'dev' });

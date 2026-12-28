@@ -120,7 +120,9 @@ export async function reportPlayer(player: string, name: string, why: Because) {
   const answer = await send('POST', '/api/reports', { player, ...why }, { [BROWSER_HEADER]: readBrowser() });
   const result = answer?.['result'] as ReportResult | undefined;
   if (result === 'done') {
-    addAbout(who, 'Thank you, a game moderator will look at what {name} did. You can also block them');
+    const isStaff = Boolean(useStore.getState().players[player]?.role);
+    const thanks = 'Thank you, a game moderator will look at what {name} did';
+    addAbout(who, isStaff ? thanks : `${thanks}. You can also block them`);
     return;
   }
   const problems = { gone: "{name} isn't here anymore", often: 'You have just reported {name}' };

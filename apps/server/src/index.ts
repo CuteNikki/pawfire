@@ -120,6 +120,7 @@ function forgetAccount(account: string) {
 
 /** Everyone at a camp, by their ids. */
 const sockets = new Map<string, Socket>();
+if (friends && moderation) friends.isStaff = (account) => moderation.isStaff(account);
 if (moderation) {
   moderation.onVoice = (account) => parties?.renew(account);
   moderation.onListening = (player) => sockets.get(player)?.data.giveVoice?.();
@@ -230,7 +231,8 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
       if (!moderation?.roleOf(id)) close(CLOSE_BLOCKED, 'The owner does not want them there');
     };
     const isHidden = () => camp.isHidden(id);
-    friends?.enter({ ...who, account: visitor?.id ?? null, camp, send, remove, isHidden }).catch(cantTell);
+    const isStaff = () => Boolean(moderation?.roleOf(id));
+    friends?.enter({ ...who, account: visitor?.id ?? null, camp, send, remove, isHidden, isStaff }).catch(cantTell);
     const partyOf = visitor?.id ?? guestOf(browser);
     if (partyOf) parties?.enter(partyOf);
   });
@@ -250,7 +252,16 @@ async function wait(socket: Socket, { name, look }: Extract<ClientEvent, { type:
   if (socket.readyState !== WebSocket.OPEN) return;
   moderation?.wait({ ...who, visitor, send, close: (code, reason) => socket.close(code, reason) });
   socket.data.waits = true;
-  friends?.enter({ ...who, account: visitor?.id ?? null, camp: null, send, remove: () => {} }).catch(cantTell);
+  friends
+    ?.enter({
+      ...who,
+      account: visitor?.id ?? null,
+      camp: null,
+      send,
+      remove: () => {},
+      isStaff: () => Boolean(visitor?.role),
+    })
+    .catch(cantTell);
   const partyOf = visitor?.id ?? guestOf(browser);
   if (partyOf) parties?.wait(partyOf);
 }

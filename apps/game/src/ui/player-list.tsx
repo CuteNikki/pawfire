@@ -73,21 +73,23 @@ function PlayerActions({
       >
         {asked ?? 'Invite to party'}
       </Button>
-      <Button
-        variant='outline'
-        size='sm'
-        className='font-bold'
-        onClick={() => {
-          if (relation !== 'blocked') {
-            ask('block');
-            return;
-          }
-          void unblockPlayer(id, name);
-          onDone();
-        }}
-      >
-        {relation === 'blocked' ? 'Unblock' : 'Block'}
-      </Button>
+      {(!theirs || relation === 'blocked') && (
+        <Button
+          variant='outline'
+          size='sm'
+          className='font-bold'
+          onClick={() => {
+            if (relation !== 'blocked') {
+              ask('block');
+              return;
+            }
+            void unblockPlayer(id, name);
+            onDone();
+          }}
+        >
+          {relation === 'blocked' ? 'Unblock' : 'Block'}
+        </Button>
+      )}
       <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('report')}>
         Report
       </Button>

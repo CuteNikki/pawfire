@@ -71,8 +71,8 @@ export type AskResult =
   | 'closed'
   | 'full';
 
-/** What came of blocking someone. For guests it lasts a day. */
-export type BlockResult = 'blocked' | 'guest' | 'gone';
+/** What came of blocking someone. For guests it lasts a day, and nobody can block those who look after the whole game. */
+export type BlockResult = 'blocked' | 'guest' | 'gone' | 'staff';
 
 /** What came of turning someone's voice off or on. Guests have none. */
 export type MuteResult = 'done' | 'guest' | 'gone';

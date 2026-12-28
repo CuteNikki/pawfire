@@ -28,6 +28,8 @@ interface Visit extends Traces {
   remove: () => void;
   /** Whether nobody sees them right now, as those who look after the game can have it. */
   isHidden?: () => boolean;
+  /** Whether they look after the whole game right now. */
+  isStaff?: () => boolean;
 }
 
 interface Present extends Visit {
@@ -71,6 +73,8 @@ export class Friends {
   onBlocked: (account: string, who: string) => void = () => {};
   /** Hears when others may see more or less of an account than before. */
   onSeen: (account: string) => void = () => {};
+  /** Whether an account looks after the whole game: nobody can block those, but everyone can report them. */
+  isStaff: (account: string) => Promise<boolean> = () => Promise.resolve(false);
   /** Whether someone is in an account's party, or has been invited to it. */
   isInParty: (account: string, other: string) => boolean = () => false;
   /** Everyone in someone's party, with the ids they go by there. */
@@ -265,6 +269,8 @@ export class Friends {
   }
 
   private hasBlocked({ account }: Present, other: Present) {
+    // It counts again once they don't look after the game anymore
+    if (other.isStaff?.()) return false;
     return account !== null && (other.blockers.has(account) || this.passing.has(account, other));
   }
 
@@ -357,6 +363,7 @@ export class Friends {
     for (const visit of this.visits.values()) {
       if (!camp || visit.camp !== camp) continue;
       if (visit.account !== null && muted?.has(visit.account)) answer.muted.push(visit.player);
+      if (visit.isStaff?.()) continue;
       const passing = this.passing.find(account, visit);
       // As a guest, they are still whose account it was
       const id = blocks.get(visit.account ?? '') ?? (passing?.account ? blocks.get(passing.account) : passing?.id);
@@ -478,24 +485,21 @@ export class Friends {
   async block(account: string, player: string): Promise<BlockResult> {
     const other = this.neighbor(account, player);
     if (!other || other.account === account) return 'gone';
-    if (other.account !== null) {
-      await this.blockAccount(account, other.account);
-      return 'blocked';
-    }
+    if (other.account !== null) return this.blockAccount(account, other.account);
     this.passing.add(account, other, this.visits.values());
     this.sendAway(account);
     if (other.who) this.onBlocked(account, other.who);
     return 'guest';
   }
 
-  /** Blocks a friend, or someone who asks to be one. False if they are neither. */
-  async blockTie(account: string, id: string) {
+  /** Blocks a friend, or someone who asks to be one. */
+  async blockTie(account: string, id: string): Promise<BlockResult> {
     const other = (await this.store.of(account)).find((one) => one.id === id);
-    if (other) await this.blockAccount(account, other.account);
-    return other !== undefined;
+    return other ? this.blockAccount(account, other.account) : 'gone';
   }
 
   private async blockAccount(account: string, other: string) {
+    if (await this.isStaff(other)) return 'staff';
     await this.store.block(account, other);
     this.part(account, other);
     for (const visit of this.visits.values()) {
@@ -506,6 +510,7 @@ export class Friends {
     this.sendAway(account);
     this.tell(other, null);
     this.onBlocked(account, other);
+    return 'blocked';
   }
 
   /** Has everyone leave someone's camp whom they have just blocked. */

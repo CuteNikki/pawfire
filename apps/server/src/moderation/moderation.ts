@@ -441,10 +441,15 @@ export class Moderation {
     return 'done';
   }
 
-  private async roleFor(whom: Whom): Promise<Role | null> {
+  private async roleFor(whom: Pick<Whom, 'discordId'>): Promise<Role | null> {
     if (whom.discordId === null) return null;
     if (this.developers.has(whom.discordId)) return 'developer';
     return (await this.store.isGameModerator(whom.discordId)) ? 'moderator' : null;
+  }
+
+  /** Whether an account looks after the whole game. */
+  async isStaff(account: string) {
+    return (await this.roleFor({ discordId: await this.store.discordOf(account) })) !== null;
   }
 
   private async nameOf({ id }: Visitor) {

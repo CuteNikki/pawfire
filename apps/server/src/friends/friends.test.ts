@@ -72,12 +72,14 @@ describe.skipIf(!url)('friends', () => {
     player: string = who,
     traces: Partial<Traces> = {},
     isHidden = () => false,
+    isStaff = () => false,
   ) {
     const heard: (FriendNews | null)[] = [];
     const seen = { removed: false };
     await friends.enter({
       ...tracesOf(who, player, traces),
       isHidden,
+      isStaff,
       look: randomLook(),
       name: who,
       camp,
@@ -251,10 +253,32 @@ describe.skipIf(!url)('friends', () => {
     await visit('anna', annas);
     const ben = await visit('ben', annas);
     await friends.ask(people.ben, 'anna');
-    expect(await friends.blockTie(people.cleo, await idOf('anna', 'asking'))).toBe(false);
-    expect(await friends.blockTie(people.anna, await idOf('anna', 'asking'))).toBe(true);
+    expect(await friends.blockTie(people.cleo, await idOf('anna', 'asking'))).toBe('gone');
+    expect(await friends.blockTie(people.anna, await idOf('anna', 'asking'))).toBe('blocked');
     expect(ben.seen.removed).toBe(true);
     expect(await names('anna')).toEqual({ ...none, blocked: ['ben'] });
+  });
+
+  test('nobody can block those who look after the game, and it counts again once they no longer do', async () => {
+    let isStaff = false;
+    friends.isStaff = (account) => Promise.resolve(isStaff && account === people.ben);
+    await visit('anna', annas);
+    const ben = await visit('ben', annas, 'ben', {}, undefined, () => isStaff);
+    await befriend('anna', 'ben');
+    isStaff = true;
+    expect(await friends.block(people.anna, 'ben')).toBe('staff');
+    expect(await friends.blockTie(people.anna, await idOf('anna', 'friends'))).toBe('staff');
+    expect(ben.seen.removed).toBe(false);
+    expect(await names('anna')).toEqual({ ...none, friends: ['ben'] });
+
+    // From before they did
+    isStaff = false;
+    expect(await friends.block(people.anna, 'ben')).toBe('blocked');
+    expect(Object.keys((await friends.of(people.anna)).unheard)).toEqual(['ben']);
+    isStaff = true;
+    expect((await friends.of(people.anna)).unheard).toEqual({});
+    isStaff = false;
+    expect(Object.keys((await friends.of(people.anna)).unheard)).toEqual(['ben']);
   });
 
   test('guests are blocked for a day, by their browser and their address', async () => {
