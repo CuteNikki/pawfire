@@ -18,6 +18,8 @@ const WAITS := 6.0
 const AROUND := 3.0
 # How big a snowball is for the water, where 1 is a character, how much snow falls out of a tree that one hits, and how far below
 const SNOW_PLOP := 0.25
+# How close to the ground of a puddle one has to end to fall into it, in metres
+const SNOW_ON_GROUND := 0.2
 const OFF_BRANCHES := 2.2
 const BELOW_BRANCHES := 0.5
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
@@ -513,7 +515,7 @@ func _splat(id: String, to: String) -> void:
 	heaven.flying.burst(animal.head_top(), 1.0, way)
 
 func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
-	if on == &"water":
+	if on == &"water" or Here.land.in_spring(at.x, Here.land.terrain_height(at.x, at.z), at.z) > 0 or (on == &"solid" and at.y < Here.land.terrain_height(at.x, at.z) + SNOW_ON_GROUND and scene.nature.puddles.is_in(at.x, at.z)):
 		scene.nature.splashes.plop(at.x, at.z, SNOW_PLOP)
 		return
 	if scene.things.douse(at) >= 0: noises.hiss(at)
