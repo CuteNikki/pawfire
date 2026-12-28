@@ -5,8 +5,19 @@ const LEVELS := 3
 # Everything a corner has several numbers of
 const OWN := CharacterShapes.OWN_BYTES
 const JOINTS := 4
+# Where a bow is another one, by where ears are
+const ASIDE := { bunny = "-bunny", monkey = "-aside", dog = "-aside", otter = "-aside", deer = "-aside", axolotl = "-aside" }
 # In metres. Ears move, so they need a bit of room under a hat, and a bit of one looks like a mistake.
 const ROOM := 0.01
+# The most that ears do, and for how many frames
+const EAR_MOVES := [
+	{ rising = 0.0, tilting = 0.0, nodding = 0.0, turning = 0.0, soaked = 0.0, ducked = 0.0, wind = 0.0, shaking = 0.0 },
+	{ rising = 6.0 }, { rising = -6.0 }, { nodding = 6.0 }, { nodding = -6.0 }, { tilting = 6.0 }, { tilting = -6.0 },
+	{ turning = 8.0 }, { turning = -8.0 }, { soaked = 1.0 }, { ducked = 1.0 }, { wind = 1.0 }, { shaking = 1.0 },
+]
+const MOVING := 40
+# How much something faces ahead to be its front
+const FRONT := 0.5
 const CLEARLY := 0.09
 # How far a name is above whatever is on top of a head
 const NAME_GAP := 0.05
@@ -15,6 +26,28 @@ const HIGH := 2.0
 const EARS := 22
 const TAIL := 7
 const BEHIND_TAIL := 11
+# The two halves of each arm in the shapes
+const LEFT_ARM: Array[int] = [14, 16]
+const RIGHT_ARM: Array[int] = [17, 19]
+# Where an arm hangs beside a body, and how much of it is within its sleeve, from low to high and to the front and back, in metres
+const BESIDE := [0.17, 0.31]
+const ALONG_ARM := [-0.18, -0.06]
+const AROUND := 0.02
+# How well it's known how far something stands off
+const RIGHT := 0.003
+const LEFT_LEG := 4
+const RIGHT_LEG := 5
+const WAIST := 6
+# For how many seconds someone sits in each way
+const SITS_FOR := 8
+# Where a sole's soft parts are, seen from below, and how far around that no cloth may be
+const SOLE_AT := Vector2(0.105, 0.03)
+const SOLE_SIZE := Vector2(0.066, 0.082)
+# How far off the shapes for further away may be, in metres: much less than a pixel there
+const ROUGH: Array[float] = [0.0005, 0.0005, 0.003]
+# How far around a neck a coat is, and how much a chin goes up for whoever looks up, in metres
+const NECK_WIDE := 0.13
+const LOOKS_UP := 0.02
 # Where a tail comes out of any clothes
 const TAIL_OUT := -0.14
 
@@ -32,10 +65,60 @@ func run() -> void:
 		for level in LEVELS:
 			for clothes: String in Looks.CLOTHES: if clothes != "none": fits_under("%s-body-%d" % [species, level], clothes)
 			for hat: String in Looks.HATS: if CharacterShapes.covers(hat): fits_under("%s-covered-%d" % [species, level], hat)
+	mouths()
 	joins()
 	sits()
 	ears()
+	bows()
 	names()
+	beside()
+	feet()
+	soles_free()
+	closes()
+
+# Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
+func mouths() -> void:
+	var picture: Image = (load("res://made/characters/faces.res") as Texture2D).get_image()
+	if picture.is_compressed(): picture.decompress()
+	var size := FaceCells.CELL / FaceCells.SMALL
+	var columns := FaceCells.COLUMNS * FaceCells.SMALL
+	var taken: Dictionary[int, String] = {}
+	for kind in Looks.MOUTHS:
+		for species: String in ["cat", "mouse"]:
+			for shape in FaceCells.OWN_MOUTHS + FaceCells.PLAIN_MOUTHS:
+				var cell := FaceCells.mouth(shape, kind, species)
+				var what := "%s of a %s with %s" % [shape, species, kind]
+				if shape in FaceCells.OWN_MOUTHS and species == "cat":
+					is_true(cell not in taken, "%s looks like %s" % [what, taken.get(cell, "")])
+					taken[cell] = what
+				var one := picture.get_region(Rect2i(Vector2i(cell % columns, cell / columns) * size, size))
+				var used := one.get_used_rect()
+				is_true(used.has_area() and Rect2i(Vector2i.ZERO, size).grow(-1).encloses(used), "%s isn't within its cell: %s" % [what, used])
+				if species == "cat": is_drawn(one, what, 2 if kind == "pout" and shape == "smile" else 1)
+				# The line down from a nose ends there, so it has to come up to it
+				if kind not in ["smile", "underbite"]:
+					var end := floori((0.5 - (-18.4 - FaceCells.MOUTH_AT.y) / FaceCells.MOUTH_SPAN.y) * size.y)
+					is_true(range(end + 1).any(func(y: int) -> bool: return one.get_pixel(size.x / 2, y).a > 0.5), "%s hangs below its nose" % what)
+
+# A line goes around all that's colored, and it's all in one piece, or as many as there are
+func is_drawn(one: Image, what: String, pieces: int) -> void:
+	var size := one.get_size()
+	var solid: Dictionary[Vector2i, bool] = {}
+	for y in size.y: for x in size.x: if one.get_pixel(x, y).a > 0.5: solid[Vector2i(x, y)] = true
+	var open := 0
+	for spot in solid:
+		if one.get_pixelv(spot).b > 0.5: continue
+		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: if spot + way not in solid: open += 1
+	is_equal(open, 0, "%s has a gap in its line" % what)
+	var found := 0
+	while solid:
+		found += 1
+		var next: Array[Vector2i] = [solid.keys()[0]]
+		solid.erase(next[0])
+		while next:
+			var spot: Vector2i = next.pop_back()
+			for y in range(-1, 2): for x in range(-1, 2): if solid.erase(spot + Vector2i(x, y)): next.append(spot + Vector2i(x, y))
+	is_equal(found, pieces, "pieces of %s" % what)
 
 func wearing(what: Dictionary) -> Dictionary:
 	return { species = "cat", clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true)
@@ -135,7 +218,7 @@ func sits() -> void:
 		var open: bool = CharacterShapes.info.hats[hat].open
 		for species: String in Looks.SPECIES:
 			var on := CharacterShapes.hat_on({ hat = hat, species = species })
-			is_equal(on, hat + "-wool" if open and species == "sheep" else hat, "%s of a %s" % [hat, species])
+			is_equal(on, hat + "-wool" if open and species == "sheep" else hat + ASIDE.get(species, "") if hat == "ribbon" else hat, "%s of a %s" % [hat, species])
 			is_true(on in CharacterShapes.info.crowns, "nobody knows how high %s is" % on)
 		if open: is_true(top_of(hat, "sheep") > top_of(hat, "cat"), "%s is as low on wool as on fur" % hat)
 
@@ -177,12 +260,180 @@ func ears() -> void:
 			is_true(above < -ROOM or above > CLEARLY, "ears of a %s are %.3f above its %s" % [species, above, hat])
 	animal.queue_free()
 
+# However ears move, a bow at the foot of one stays in front of it
+func bows() -> void:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(3).next))
+	root.add_child(animal)
+	for species: String in Looks.SPECIES:
+		var look := { species = species, hat = "ribbon" }
+		animal.set_look(animal.look.merged(look, true))
+		var bow := known["hat-%s-1" % CharacterShapes.hat_on(look)]
+		var middle := Vector3.ZERO
+		for at in bow.positions: middle += at / bow.positions.size()
+		var faces := PackedVector3Array()
+		var out := middle.normalized()
+		for i in range(0, bow.index.size(), 3):
+			var corners := bow.index.slice(i, i + 3)
+			if bow.normals[corners[0]].dot(out) > FRONT: for corner in corners: faces.append(bow.positions[corner])
+		var shape := TriangleMesh.new()
+		shape.create_from_faces(faces)
+		var through := {}
+		for moved: Dictionary in EAR_MOVES:
+			for what: String in EAR_MOVES[0]: animal._ears.set(what, moved.get(what, EAR_MOVES[0][what]))
+			for frame in MOVING:
+				animal._ears.update(&"open", &"cat", 0.0, 1, frame / 60.0, 1.0 / 60.0)
+				if frame % 5 == 0 and cuts(animal, known["%s-bare-1" % species], shape): through[moved.keys()[0] if moved.size() == 1 else "rest"] = true
+		is_true(through.is_empty(), "an ear of a %s comes through its bow: %s" % [species, through.keys()])
+	animal.queue_free()
+
+# Whether an ear comes through something on a head
+func cuts(animal: Animal, head: CharacterPart, shape: TriangleMesh) -> bool:
+	var bones := animal._skeleton
+	for i in animal._ears.turns.size(): bones.set_bone_pose_rotation(Animal.EARS + i, animal._ears.turns[i])
+	var back := bones.get_bone_global_pose(Animal.HEAD).affine_inverse()
+	var turned: Array[Transform3D] = []
+	for bind in animal._skin.get_bind_count():
+		turned.append(back * bones.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+	var at: Dictionary[int, Vector3] = {}
+	for i in head.positions.size():
+		if head.joints[i * JOINTS] < EARS: continue
+		at[i] = Vector3.ZERO
+		for j in range(i * JOINTS, (i + 1) * JOINTS): at[i] += turned[head.joints[j]] * head.positions[i] * head.weights[j]
+	for i in head.index.size():
+		var from := head.index[i]
+		var to := head.index[i - i % 3 + (i + 1) % 3]
+		if from in at and to in at and shape.intersect_segment(at[from], at[to]): return true
+	return false
+
 # A name is above whatever is on a head, but not far off
 func names() -> void:
 	for hat: String in Looks.HATS:
 		if hat == "none": continue
 		for species: String in Looks.SPECIES:
 			var taller: float = CharacterShapes.info.hats[hat].taller[species]
-			var gap := Avatar.LABEL_HEIGHT + taller - Animal.HEAD_AT.y - top_of(hat, species)
+			var gap := Avatar.LABEL_HEIGHT + taller - top_of(hat, species)
 			is_true(gap > NAME_GAP, "the name of a %s is %.3f above its %s" % [species, gap, hat])
 			is_true(taller >= 0.0 and taller < 0.4, "%s makes a %s %.3f taller" % [hat, species, taller])
+
+# Bodies end where they stand
+func feet() -> void:
+	var soles: float = CharacterShapes.info.soles
+	for species: String in Looks.SPECIES:
+		var lowest := INF
+		var body: CharacterPart = known["%s-body-0" % species]
+		for i in body.positions.size(): if body.joints[i * JOINTS] not in LEFT_ARM + RIGHT_ARM: lowest = minf(lowest, body.positions[i].y)
+		is_true(absf(lowest - soles) < 0.002, "a %s ends %.3f from its soles" % [species, lowest - soles])
+
+# Whichever way someone sits or lies, no cloth is in front of their soles. All animals have the same feet, and both are alike.
+func soles_free() -> void:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(3).next))
+	var ways: Array[Callable] = [Poses.sit, Poses.lie, Poses.lie_on_side, Poses.lie_on_back]
+	for some: Array in Fidgets.SITTING: for way: Callable in some: if way not in ways: ways.append(way)
+	is_true(ways.size() > 30, "only %d ways to sit" % ways.size())
+	# Many of them are the same for the legs and the waist
+	var bent: Dictionary[Array, String] = {}
+	for way in ways: for i in SITS_FOR * 10:
+		var pose := Joints.new()
+		way.call(pose, i / 10.0, 1.0)
+		for leg: float in [pose.left_leg, pose.right_leg]: bent[[snappedf(leg, 0.02), snappedf(pose.leg_spread, 0.02), snappedf(pose.chest_lean, 0.03), snappedf(pose.chest_twist, 0.03), snappedf(pose.chest_sway, 0.03)]] = way.get_method()
+	var to_hips := Transform3D(Basis.IDENTITY, -Animal.HIPS_AT)
+	for level in LEVELS:
+		var foot := foot_of(known["cat-body-%d" % level])
+		for clothes: String in Looks.CLOTHES:
+			if clothes == "none": continue
+			var cloth: CharacterPart = known["clothes-%s-%d" % [clothes, level]]
+			var near: Array[int] = []
+			for i in cloth.positions.size():
+				var at := cloth.positions[i]
+				if cloth.joints[i * JOINTS] not in LEFT_ARM + RIGHT_ARM and at.z > 0.0 and at.y < 0.45 and at.x > -0.06: near.append(i)
+			var most := 0.0
+			var how := ""
+			for one: Array in bent:
+				animal.pose = Joints.new()
+				animal.pose.rest = 1.0
+				animal.pose.leg_spread = one[1]
+				var leg := animal._leg(1.0, one[0])
+				var bones: Dictionary[int, Transform3D] = {
+					0: to_hips,
+					LEFT_LEG: leg * Transform3D(Basis.IDENTITY, -Animal.LEG_AT),
+					RIGHT_LEG: animal._leg(-1.0, one[0]) * Transform3D(Basis.IDENTITY, -Animal.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
+					WAIST: Transform3D(Basis(Animal._turned(one[2], one[3], one[4])), Animal.CHEST_AT - Animal.HIPS_AT) * Transform3D(Basis.IDENTITY, -Animal.CHEST_AT),
+				}
+				# As seen from the foot
+				var back := bones[LEFT_LEG].affine_inverse()
+				for joint in bones: bones[joint] = back * bones[joint]
+				for i in near:
+					var at := Vector3.ZERO
+					for k in range(i * JOINTS, (i + 1) * JOINTS): if cloth.weights[k] > 0.0: at += bones[cloth.joints[k]] * cloth.positions[i] * cloth.weights[k]
+					if Vector2((at.x - SOLE_AT.x) / SOLE_SIZE.x, (at.z - SOLE_AT.y) / SOLE_SIZE.y).length() > 1.0: continue
+					var sole := foot.intersect_ray(Vector3(at.x, -1.0, at.z), Vector3.UP)
+					if sole and sole.position.y - at.y > most:
+						most = sole.position.y - at.y
+						how = "%s, legs at %.2f" % [bent[one], one[0]]
+			is_true(most < ROUGH[level], "%s-%d is %.4f in front of a sole: %s" % [clothes, level, most, how])
+	animal.free()
+
+# Only a left leg
+func foot_of(body: CharacterPart) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for i in range(0, body.index.size(), 3):
+		var three := body.index.slice(i, i + 3)
+		if Array(three).all(func(corner: int) -> bool: return body.joints[corner * JOINTS] == LEFT_LEG): for corner in three: faces.append(body.positions[corner])
+	var foot := TriangleMesh.new()
+	foot.create_from_faces(faces)
+	return foot
+
+# A raincoat goes on up into the head all around, with room to look up, so no fur of the neck shows above its collar
+func closes() -> void:
+	var up := Animal.HEAD_AT
+	for level in LEVELS:
+		var coat: CharacterPart = known["clothes-raincoat-%d" % level]
+		var top := -INF
+		for at in coat.positions: top = maxf(top, at.y)
+		for species: String in Looks.SPECIES:
+			var head: CharacterPart = known["%s-bare-%d" % [species, level]]
+			var faces := PackedVector3Array()
+			for corner in head.index: faces.append(head.positions[corner] + up)
+			var shape := TriangleMesh.new()
+			shape.create_from_faces(faces)
+			var most := -INF
+			for i in 24:
+				var from := Vector3(0, up.y - 0.35, 0) + Vector3.BACK.rotated(Vector3.UP, i / 24.0 * TAU) * NECK_WIDE
+				var chin := shape.intersect_ray(from, Vector3.UP)
+				if chin: most = maxf(most, chin.position.y)
+			is_true(top - most > LOOKS_UP, "a raincoat ends %.3f above the chin of a %s at level %d" % [top - most, species, level])
+
+# How far clothes stand off beside an arm is what's known about them, for arms to hang down next to them and not in them
+func beside() -> void:
+	for clothes: String in Looks.CLOTHES:
+		var off: Dictionary = CharacterShapes.info.besideArm[clothes]
+		var measured := { body = 0.0, sleeve = 0.0 }
+		if clothes != "none":
+			measured.body = stands_off("clothes-%s-0" % clothes, false, BESIDE)
+			measured.sleeve = stands_off("clothes-%s-0" % clothes, true, ALONG_ARM)
+		for what: String in measured: is_true(absf(measured[what] - off[what]) < RIGHT, "the %s of %s stands off by %.4f and not %.4f" % [what, clothes, measured[what], off[what]])
+
+# At most, to the side, and for an arm on the side that faces the body
+func stands_off(name: String, is_arm: bool, heights: Array) -> float:
+	var cloth := solid(known[name], is_arm)
+	if not cloth: return 0.0
+	var fur := solid(known["cat-body-0"], is_arm)
+	var side := Vector3.LEFT if is_arm else Vector3.RIGHT
+	var most := 0.0
+	for up in 12: for along in 7:
+		var from := Vector3(0.0, lerpf(heights[0], heights[1], up / 11.0), lerpf(-AROUND, AROUND, along / 6.0)) + side
+		var on := cloth.intersect_ray(from, -side)
+		var below := fur.intersect_ray(from, -side)
+		if on and below: most = maxf(most, (on.position - below.position).dot(side))
+	return most
+
+# Only an arm of it, which is around the middle there, or only all the rest
+func solid(part: CharacterPart, is_arm: bool) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for i in range(0, part.index.size(), 3):
+		var joint := part.joints[part.index[i] * JOINTS]
+		if joint in LEFT_ARM if is_arm else joint not in LEFT_ARM + RIGHT_ARM: for k in 3: faces.append(part.positions[part.index[i + k]])
+	if not faces: return null
+	var shape := TriangleMesh.new()
+	shape.create_from_faces(faces)
+	return shape

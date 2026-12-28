@@ -14,6 +14,8 @@ const float BEHIND = 0.025;
 const int HEAD = 2;
 const int NECKWEAR = 3;
 const int HAT = 5;
+// One that lies so close to the head that its line would sink into it
+const int CLOSE_HAT = 9;
 const float HEAD_BEHIND = 0.045;
 const float HAT_BEHIND = 0.045;
 
@@ -24,6 +26,7 @@ void vertex() {
 	float behind = piece == HAT ? HAT_BEHIND : (piece == HEAD ? HEAD_BEHIND : BEHIND);
 	// Not below it, where that would be in the ground it stands or lies on
 	behind *= smoothstep(-0.8, -0.3, normalize(mat3(MODEL_MATRIX) * NORMAL).y);
+	if (piece == CLOSE_HAT) behind = 0.0;
 	if (piece == NECKWEAR) behind = -hangs_nearer(CUSTOM1.xyz);
 	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 further = PROJECTION_MATRIX * (seen - vec4(0.0, 0.0, behind, 0.0));

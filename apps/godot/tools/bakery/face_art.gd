@@ -13,6 +13,7 @@ const INK := Color(0, 0, 0)
 const MOUTH := Color(1, 0, 0)
 const TONGUE := Color(0, 1, 0)
 const TOOTH := Color(0, 0, 0)
+const MOUTH_COLORS: Dictionary[String, Color] = { mouth = MOUTH, tongue = TONGUE, tooth = TOOTH }
 const NOSE := Color(0, 0, 0)
 const BLUSH := Color(1, 0, 0)
 const FRECKLE := Color(0, 1, 0)
@@ -130,98 +131,6 @@ static func _arc(art: Sketch, x: float, y: float, height: float, up: bool) -> vo
 	art.begin()
 	art.half(x, y, 7.6, height, up)
 	art.stroke(LINE, 2.7)
-
-
-## The cat's smile, `size` times as wide as usual.
-static func _lips(art: Sketch, look: Dictionary, size: float) -> void:
-	if look.mouth == "fang" and look.species in ["bunny", "mouse"]:
-		# Two front teeth, side by side
-		for side in SIDES:
-			var x := 0.0 if side == 1.0 else -2.7 * size
-			var to := x + 2.7 * size
-			art.begin()
-			art.move_to(x + 0.9, -24.6)
-			art.line_to(to - 0.9, -24.6)
-			art.quad(to, -24.6, to, -23.7)
-			art.line_to(to, -19.9)
-			art.quad(to, -19.0, to - 0.9, -19.0)
-			art.line_to(x + 0.9, -19.0)
-			art.quad(x, -19.0, x, -19.9)
-			art.line_to(x, -23.7)
-			art.quad(x, -24.6, x + 0.9, -24.6)
-			art.close()
-			art.fill(TOOTH)
-			art.stroke(LINE, 1.2)
-	elif look.mouth == "fang":
-		# One little tooth, on its left
-		art.begin()
-		art.move_to(2.6 * size, -20.4)
-		art.line_to(4.4 * size, -24.6)
-		art.line_to(6.6 * size, -20.0)
-		art.close()
-		art.fill(TOOTH)
-		art.stroke(LINE, 1.2)
-	art.begin()
-	match look.mouth:
-		"smile":
-			art.move_to(-7.4 * size, -18.8)
-			art.quad(0.0, -25.4, 7.4 * size, -18.8)
-		"smirk":
-			# Up on one side
-			art.move_to(-5.4 * size, -19.6)
-			art.quad(-3.4 * size, -22.2, 0.0, -18.6)
-			art.quad(6.0 * size, -23.4, 10.4 * size, -15.4)
-		_:
-			art.move_to(-8.4 * size, -17.6)
-			art.quad(-4.8 * size, -23.0, 0.0, -18.4)
-			art.quad(4.8 * size, -23.0, 8.4 * size, -17.6)
-	art.stroke(LINE, 2.0)
-
-
-## A tongue that sticks out, `size` times as far as usual.
-static func _tongue(art: Sketch, size: float) -> void:
-	art.begin()
-	art.move_to(2.6 - 3.0 * size, -19.0)
-	art.line_to(2.6 + 3.0 * size, -20.4)
-	art.curve(2.6 + 3.4 * size, -20.4 - 8.1 * size, 2.6 - 2.6 * size, -20.4 - 8.1 * size, 2.6 - 3.0 * size, -19.0)
-	art.fill(TONGUE)
-	art.stroke(LINE, 1.5)
-
-
-## Colors an open mouth, which is the path there is, with a tongue lying in the bottom of it.
-static func _fill_mouth(art: Sketch, bottom: float, width: float, height: float) -> void:
-	art.fill(MOUTH)
-	art.save()
-	art.clip()
-	art.oval(0.0, bottom, width, height, TONGUE)
-	art.restore()
-	art.stroke(LINE, 1.6)
-
-
-## The smile, with a mouth open under the middle of it, as deep as given.
-static func _opened(art: Sketch, look: Dictionary, size: float, depth: float) -> void:
-	art.begin()
-	if look.mouth == "smile":
-		# The same curve all the way across, open below
-		var wide := 5.4 * size
-		art.move_to(-wide, -19.4)
-		art.quad(0.0, -21.0, wide, -19.4)
-		art.curve(wide * 0.9, -19.4 - depth * 1.4, -wide * 0.9, -19.4 - depth * 1.4, -wide, -19.4)
-		_fill_mouth(art, -19.4 - depth, wide * 0.8, depth * 0.5)
-		return
-	var side := 4.5 * size
-	art.move_to(-side, -20.5)
-	art.quad(-2.4 * size, -20.7, 0.0, -18.4)
-	art.quad(2.4 * size, -20.7, side, -20.5)
-	art.curve(side, -20.5 - depth * 1.33, -side, -20.5 - depth * 1.33, -side, -20.5)
-	_fill_mouth(art, -20.5 - depth, side * 0.8, depth * 0.5)
-	_lips(art, look, size)
-
-
-static func _round_mouth(art: Sketch, width: float, height: float) -> void:
-	art.begin()
-	art.ellipse(0.0, -18.4 - height, width, height)
-	_fill_mouth(art, -18.4 - height * 2.0, width * 0.8, height * 0.7)
 
 
 static func _stripe(art: Sketch, color: Color, x: float, y: float, width: float, length: float, angle: float) -> void:
@@ -382,45 +291,17 @@ static func lashes(art: Sketch, kind: String, angle: float) -> void:
 	art.stroke(LINE, 1.9)
 
 
-## `kind` is one of the player's mouths, or `teeth` for the two front teeth of some.
-static func mouth(art: Sketch, shape: String, kind: String) -> void:
-	var look := {"mouth": "fang" if kind == "teeth" else kind, "species": "bunny" if kind == "teeth" else "cat"}
-	var small := 0.62 if kind == "tiny" else 1.0
-	match shape:
-		"ouch":
-			# Lips pressed together, trembling
-			art.begin()
-			art.move_to(-7.5, -22.4)
-			for i in 5:
-				var x := -7.5 + i * 3.0
-				art.quad(x + 1.5, -25.2 if i % 2 else -18.4, x + 3.0, -22.4 if i == 4 else -21.8)
-			art.stroke(LINE, 2.0)
-		"wail":
-			# Wide open, with corners that hang down and a lip that trembles
-			art.begin()
-			art.move_to(-7.6, -26.4)
-			art.curve(-6.4, -17.4, 6.4, -17.4, 7.6, -26.4)
-			art.quad(5.4, -29.2, 3.6, -26.8)
-			art.quad(1.8, -24.6, 0.0, -26.8)
-			art.quad(-1.8, -29.2, -3.6, -26.8)
-			art.quad(-5.4, -24.6, -7.6, -26.4)
-			_fill_mouth(art, -28.4, 5.0, 3.4)
-		"smile":
-			if kind == "tongue": _tongue(art, 0.62)
-			_lips(art, look, small)
-		"grin": _opened(art, look, small, 6.0 * small)
-		"laugh": _opened(art, look, 1.3 * small, 9.5 * small)
-		"talk": _opened(art, look, 0.9 * small, 4.0 * small)
-		"oh": _round_mouth(art, 2.3, 2.7)
-		"yawn": _round_mouth(art, 4.4, 5.4)
-		"pout":
-			art.begin()
-			art.move_to(-4.2, -22.0)
-			art.quad(0.0, -17.6, 4.2, -22.0)
-			art.stroke(LINE, 2.0)
-		"blep":
-			_tongue(art, 1.0)
-			_lips(art, look, small)
+## All mouths in all shapes, each from the inside out, as Pawfire draws them: see `tools/bakery/mouths.ts`.
+static func mouth(art: Sketch, layers: Array) -> void:
+	for layer: Dictionary in layers:
+		art.save()
+		if "within" in layer:
+			art.take(layer.within)
+			art.clip()
+		art.take(layer.path)
+		if "fill" in layer: art.fill(MOUTH_COLORS[layer.fill])
+		if "line" in layer: art.stroke(LINE, layer.line)
+		art.restore()
 
 
 ## A cat's nose, with a line down to the lips, which a plain smile stays clear of.

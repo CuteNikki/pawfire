@@ -36,6 +36,10 @@ const CHEST_AT := Vector3(0, 0.33, 0)
 const HEAD_AT := Vector3(0, 0.795, 0.01)
 const ARM_AT := Vector3(0.112, 0.425, 0)
 const LEG_AT := Vector3(0.1, 0.18, 0)
+## Whoever sits with their feet up has them further ahead, as with bent knees, or they'd be in the belly and cloth would come through
+## the soles: from which angle on, and by how much for each radian further, in metres.
+const FEET_UP := -1.36
+const FEET_AHEAD := 0.11
 const ARM_LENGTH := 0.2
 ## Where the paw begins.
 const WRIST := -0.12
@@ -50,7 +54,7 @@ const RIGHT_SHOULDER := Vector3(-0.112, 0.095, 0)
 # than deep, as in `neckwearField` of Pawfire
 const TUBES := {
 	collar = [Vector4(0.493, 0.139, 0.018, 1.04)],
-	bandana = [Vector4(0.487, 0.15, 0.032, 1.09)],
+	bandana = [Vector4(0.487, 0.158, 0.031, 1.07)],
 	scarf = [Vector4(0.501, 0.158, 0.035, 1.07), Vector4(0.457, 0.17, 0.034, 1.08)],
 	bow = [Vector4(0.487, 0.132, 0.021, 1.04)],
 }
@@ -58,9 +62,6 @@ const NOWHERE := Vector4(0, 0, -9, 0)
 
 ## Room for the drawn line under whatever touches the ground.
 const GAP := 0.012
-const SOLES := 0.022
-## Puts the soles just off the ground.
-const STAND := GAP - SOLES
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
 const SINK := 0.02
 ## The layer of characters. Fires and lamps leave it out of their `light_cull_mask`, as `game/light.gdshaderinc` has their light on
@@ -391,6 +392,7 @@ func _init(first_look: Dictionary, level := 0) -> void:
 	_blinks = Rounds.new(blinks, BLINK_EVERY)
 	_paint.shader = preload("res://game/characters/character.gdshader")
 	_paint.set_shader_parameter(&"bell_middle", BELL_MIDDLE)
+	_paint.set_shader_parameter(&"soles", CharacterShapes.info.soles)
 	_face = Face.new(_paint)
 	_paint.next_pass = line() if has_lines else null
 	_mesh.material_override = _paint
@@ -765,6 +767,10 @@ func head_place() -> Transform3D: return global_transform * _head
 func hips_place() -> Transform3D: return global_transform * _hips
 
 
+## How high above its soles the middle of its head is while it stands, in metres.
+static func head_height() -> float: return GAP + HEAD_AT.y - float(CharacterShapes.info.soles)
+
+
 ## A bone's place in the world, such as that of the tip of its tail.
 func bone_place(bone: int) -> Transform3D: return global_transform * _skeleton.get_bone_global_pose(bone)
 
@@ -1068,7 +1074,7 @@ func _apply() -> void:
 	var squash := pose.squash + landing + sin(_bounce * 22.0) * 0.09 * exp(-_bounce * 7.0)
 	_hips_size = Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0)
 	# Squashed from its soles up, which stay where they are
-	_hips.origin = Vector3(pose.shift, STAND + pose.hop + SOLES + (HIPS_AT.y - SOLES) * (1.0 + squash), pose.surge)
+	_hips.origin = Vector3(pose.shift, GAP + pose.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
 	_chest_turn = _turned(pose.chest_lean, pose.chest_twist, pose.chest_sway)
 	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
 	_head_turn = _turned(pose.nod + pose.look_nod, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
@@ -1091,7 +1097,7 @@ func _apply() -> void:
 func _leg(side: float, swing: float) -> Transform3D:
 	var planting := 1.0 - maxf(pose.rest, pose.loose)
 	var turned := Quaternion(Basis.from_euler(Vector3(swing, pose.leg_spread * side, 0.0), EULER_ORDER_YXZ))
-	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y, 0.0)
+	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y, pose.rest * maxf(0.0, FEET_UP - swing) * FEET_AHEAD)
 	if planting < 0.01: return Transform3D(Basis(turned), at)
 	var back := _hips_turn.inverse()
 	# Where the leg would be if the hips were straight up
@@ -1374,18 +1380,21 @@ func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 	if not bend: elbow = _elbow(paw, bend)
 	var wrist := paw + (elbow - paw).normalized() * WRIST_TO_PAW
 	var upper := STRETCH if is_left else STRETCH + 2
-	_show_joint(upper, first, elbow * 2.0 / 3.0, elbow * 4.0 / 3.0 + (wrist - elbow) * 2.0 / 3.0, 1.0 / 3.0)
-	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, (elbow * 2.0 + wrist) / 3.0, elbow * 2.0 / 3.0 + (wrist - elbow) * 4.0 / 3.0, 2.0 / 3.0)
-	_show_joint(upper + 1, first, wrist, wrist - elbow, 1.0)
+	# Only what's right above the paw gets longer, or a short sleeve would reach the paw
+	var reach := (wrist.length() * 2.0 + elbow.length() + wrist.distance_to(elbow)) / 3.0
+	var usual := minf(1.0, -WRIST / reach)
+	_show_joint(upper, first, elbow, wrist, 1.0 / 3.0, usual / 3.0)
+	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, elbow, wrist, 2.0 / 3.0, usual * 2.0 / 3.0)
+	_show_joint(upper + 1, first, elbow, wrist, 1.0, 1.0)
 
 
-# One of the joints of an arm, seen from its shoulder, which itself is turned by `first`: where it is, which way the arm goes there, and
-# how much of the way to the wrist that is
-func _show_joint(joint: int, first: Quaternion, at: Vector3, way: Vector3, along: float) -> void:
-	var turn := Quaternion(Vector3.DOWN, way.normalized())
+# One of the joints of an arm, seen from its shoulder, which itself is turned by `first`: how much of the way to the wrist it is in the
+# shape, and how much right now
+func _show_joint(joint: int, first: Quaternion, elbow: Vector3, wrist: Vector3, shaped: float, along: float) -> void:
+	var turn := Quaternion(Vector3.DOWN, (elbow * (1.0 - 2.0 * along) + wrist * along).normalized())
 	var back := first.inverse()
 	_skeleton.set_bone_pose_rotation(joint, back * turn)
-	_skeleton.set_bone_pose_position(joint, back * (at - turn * Vector3(0.0, WRIST * along, 0.0)))
+	_skeleton.set_bone_pose_position(joint, back * (_along_arm(elbow, wrist, along) - turn * Vector3(0.0, WRIST * shaped, 0.0)))
 
 
 ## The corner that an arm goes around in a curve, seen from its shoulder.

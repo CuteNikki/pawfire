@@ -3,8 +3,8 @@ extends Node3D
 # Someone at the camp: their character, what they do with their paws, and what floats above their head (avatar.ts). It stays in the
 # middle of the world, and what's in it moves.
 
-# How high above their feet their name is, in metres, for those without long ears
-const LABEL_HEIGHT := 1.42
+# How high above the middle of their head their name is, in metres, for those without long ears
+const LABEL_HEIGHT := 0.635
 # How long the mouth still moves after a voice was heard, in seconds
 const MOUTH_SECONDS := 0.15
 # How long it shows what someone caught or cooked, in seconds
@@ -130,7 +130,7 @@ func _burn() -> void:
 	_tail_fire = null
 
 func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
-func label_spot() -> Vector3: return animal.position + Vector3(0, LABEL_HEIGHT + taller(), 0)
+func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller(), 0)
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")

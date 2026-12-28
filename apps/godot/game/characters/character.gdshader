@@ -16,6 +16,7 @@ const int BELL = 4;
 const int HAT = 5;
 const int CLOTHES = 6;
 const int GLASSES = 8;
+const int CLOSE_HAT = 9;
 
 // What an animal has on its body whatever the pattern
 const int RINGED = 1;
@@ -29,12 +30,16 @@ const int DYE_PRINTED = 1;
 const int DYE_MARK = 2;
 const int DYE_WOVEN = 3;
 const int DYE_DARK = 5;
+const int DYE_RIBBED = 6;
 
 const float ARM_LENGTH = 0.2;
 const float NECK_HEIGHT = 0.487;
 const vec3 HORNS = vec3(0.71569, 0.50888, 0.27468);
 // As if a head were an egg: the muzzle and the ears would bend the edge of the shade into odd shapes
 const vec3 EGG = vec3(0.13, 0.09, 0.09);
+
+// How high up the soles are where a body was sculpted
+uniform float soles;
 
 // All colors are linear
 uniform sampler2D faces : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -114,6 +119,7 @@ void vertex() {
 	own = CUSTOM0.xyz;
 	spot = CUSTOM1.xyz;
 	piece = int(CUSTOM0.w + 0.01) / 8;
+	if (piece == CLOSE_HAT) piece = HAT;
 	dye = int(CUSTOM0.w + 0.01) % 8;
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
@@ -127,6 +133,17 @@ void vertex() {
 float below(float edge, float value) {
 	float soft = max(fwidth(value), 1e-5);
 	return 1.0 - smoothstep(edge - soft, edge + soft, value);
+}
+
+// How much longer an arm is right now where a spot is, for what's at some height on it
+float longer(float height) {
+	vec3 x = dFdx(stands_at);
+	vec3 y = dFdy(stands_at);
+	vec2 change = vec2(dFdx(height), dFdy(height));
+	float both = dot(x, y);
+	float area = dot(x, x) * dot(y, y) - both * both;
+	float steep = change.x * change.x * dot(y, y) - 2.0 * change.x * change.y * both + change.y * change.y * dot(x, x);
+	return clamp(sqrt(max(area, 0.0) / max(steep, 1e-20)), 1.0, 3.0);
 }
 
 float ball(vec3 p, vec3 middle, vec3 size) {
@@ -165,7 +182,7 @@ vec3 body_color(vec3 p, float aside) {
 	float to_light = melt(ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)), ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
 	to_light = min(to_light, distance(p, tail_end.xyz) - tail_end.w);
 	// Feet and the tip of the tail, unless that is light
-	float to_paws = max(p.y - 0.1, -0.16 - p.z);
+	float to_paws = max(p.y - soles - 0.078, -0.16 - p.z);
 	if (tail_end.w == 0.0 && kind == 0) to_paws = min(to_paws, max(0.4 - p.y, p.z + 0.3));
 	float to_beans = to_paw(vec2(abs(p.x) - 0.105, p.z - 0.032) / 1.2);
 	// Three strokes across the back that end in a point, and rings around the tail
@@ -197,12 +214,12 @@ vec3 body_color(vec3 p, float aside) {
 		ball(p, vec3(0.0, 0.3, -0.42), vec3(0.12, 0.1, 0.12)));
 	// A tail with colors of its own keeps them
 	if (kind == RINGED || kind == BARE) to_spots = max(to_spots, -0.2 - p.z);
-	return fur_color(to_light, to_bands, to_marks, to_paws, to_spots, to_beans, p.y < 0.077);
+	return fur_color(to_light, to_bands, to_marks, to_paws, to_spots, to_beans, p.y < soles + 0.055);
 }
 
 vec3 arm_color(vec3 p, float aside) {
 	float outward = p.x * aside;
-	float to_bands = min(abs(p.y + 0.07), abs(p.y + 0.115)) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
+	float to_bands = min(abs(p.y + 0.07), abs(p.y + 0.115)) * longer(p.y) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
 	// On the palm, which faces ahead and down, with the toes towards the tip
 	vec3 q = p - vec3(0.0, -ARM_LENGTH, 0.006);
 	float to_beans = to_paw(vec2(q.x, dot(q, vec3(0.0, -0.893, -0.45))));
@@ -212,7 +229,8 @@ vec3 arm_color(vec3 p, float aside) {
 }
 
 // The same numbers as in `face_cells.gd`
-const vec2 CELLS = vec2(10.0, 9.0);
+const vec2 CELLS = vec2(10.0, 7.0);
+const vec2 SMALL_CELLS = CELLS * 2.0;
 const vec2 EYE_SPAN = vec2(52.0, 39.76);
 const vec2 MOUTH_SPAN = vec2(30.0, 22.94);
 const vec2 CHEEK_SPAN = vec2(60.0, 45.88);
@@ -226,12 +244,14 @@ const vec3 WET = vec3(0.83137, 0.94510, 1.0);
 const vec3 TEAR = vec3(0.74902, 0.90980, 1.0);
 
 // How much of each of its colors is in a spot of a cell, this many degrees from its middle
-vec4 cell(int number, vec2 at, vec2 span, vec2 dx, vec2 dy) {
+vec4 cell_of(vec2 cells, int number, vec2 at, vec2 span, vec2 dx, vec2 dy) {
 	vec2 place = vec2(at.x, -at.y) / span;
 	if (number < 0 || abs(place.x) > 0.49 || abs(place.y) > 0.49) return vec4(0.0);
-	vec2 size = 1.0 / (span * CELLS);
-	return textureGrad(faces, (vec2(float(number % 10), float(number / 10)) + 0.5 + place) / CELLS, dx * size, dy * size);
+	vec2 size = 1.0 / (span * cells);
+	int columns = int(cells.x);
+	return textureGrad(faces, (vec2(float(number % columns), float(number / columns)) + 0.5 + place) / cells, dx * size, dy * size);
 }
+vec4 cell(int number, vec2 at, vec2 span, vec2 dx, vec2 dy) { return cell_of(CELLS, number, at, span, dx, dy); }
 // Lays the colors of a cell over the fur: those of its red, green and blue, and of what is none of them
 void lay(inout vec3 fur, vec4 parts, vec3 red, vec3 green, vec3 blue, vec3 black) {
 	if (parts.a < 0.004) return;
@@ -298,7 +318,7 @@ vec3 head_color(vec3 ear) {
 			fur = mix(fur, linear(TEAR), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(36.2, -17.6), vec2(2.5, 3.4))));
 			fur = mix(fur, linear(WHITE), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(35.6, -16.8), vec2(0.9, 1.1))));
 		}
-		lay(fur, cell(mouth_cell, angles - vec2(0.0, -24.0), MOUTH_SPAN, dx, dy), MOUTH, TONGUE, mouth_line, WHITE);
+		lay(fur, cell_of(SMALL_CELLS, mouth_cell, angles - vec2(0.0, -24.0), MOUTH_SPAN, dx, dy), MOUTH, TONGUE, mouth_line, WHITE);
 		// As thick for everyone, however big their nose
 		if (nose_line) fur = mix(fur, linear(mouth_line), 1.0 - smoothstep(-soft, soft, max(abs(angles.x) - 1.0, abs(angles.y + 16.7) - 1.7)));
 		vec2 grown = (angles - vec2(0.0, -15.8)) / nose.yz - vec2(0.0, 1.8);
@@ -307,6 +327,37 @@ vec3 head_color(vec3 ear) {
 	// Only out of the top of a hat
 	float inner = below(0.0, ear.x) * step(hat_line.x + spot.z * hat_line.y, spot.y);
 	return mix(fur, inner_ear, inner);
+}
+
+// How `around()` changes, without the jump there is where it begins
+float turned(vec3 change, float laid) {
+	return (spot.z * change.x - spot.x * change.z) / max(dot(spot.xz, spot.xz), 1e-6) / TAU * laid;
+}
+// How much of a print is where a spot is on its sheet, by how that changes from pixel to pixel. Its dots stay round and its stripes as
+// wide as they are, however long an arm gets and however wide a belly is: they're measured in the world, by how far it is there right
+// now for one step across the sheet, and for one up it.
+float printed(int print, vec2 sheet, vec2 sheet_x, vec2 sheet_y, float size) {
+	vec3 x = dFdx(stands_at);
+	vec3 y = dFdy(stands_at);
+	float area = sheet_x.x * sheet_y.y - sheet_x.y * sheet_y.x;
+	area = abs(area) < 1e-14 ? 1e-14 : area;
+	vec3 across = (x * sheet_y.y - y * sheet_x.y) / area;
+	vec3 up = (y * sheet_x.x - x * sheet_y.x) / area;
+	// From the middle of the closest stripe or dot, in metres
+	vec3 far;
+	float wide;
+	if (print == 1) {
+		vec3 along = across / max(length(across), 1e-6);
+		far = (up - along * dot(up, along)) * (mod(sheet.y, 0.062) - 0.031);
+		wide = 0.0125 * size;
+	} else {
+		vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.074) - 0.037;
+		far = (across * (cell.x + cell.y) + up * (cell.x - cell.y)) * 0.5;
+		wide = 0.0117 * size;
+	}
+	vec3 way = far / max(length(far), 1e-6);
+	float soft = max(abs(dot(way, x)) + abs(dot(way, y)), 1e-6);
+	return 1.0 - smoothstep(wide - soft, wide + soft, length(far));
 }
 
 // How long something with a print is laid out around the middle, for the print to fit in a whole number of times and have no seam
@@ -323,12 +374,16 @@ float curl(vec4 tube, float higher) {
 
 vec3 cloth_paint() {
 	float up = spot.y + curl(neck_top, spot.y - neck_top.x) - curl(neck_bottom, neck_bottom.x - spot.y);
-	// Laid out flat: metres around the neck, and up
-	float stripe = abs(mod(around(spot, 0.12, 0.052) + up, 0.052) - 0.026) - 0.009;
-	vec2 sheet = vec2(around(spot, 0.15, 0.044), up);
-	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
-	float marked = cloth_print > 1 ? length(cell) - 0.0095 : (cloth_print > 0 ? stripe : 1.0);
-	return mix(cloth_color, cloth_mark, below(0.0, marked));
+	if (cloth_print == 0) return cloth_color;
+	// Laid out flat: metres around the neck, and up. Stripes go aslant.
+	bool dots = cloth_print > 1;
+	float each = dots ? 0.044 : 0.052;
+	float laid = round(TAU * (dots ? 0.15 : 0.12) / each) * each;
+	vec2 sheet = vec2(atan(spot.x, spot.z) / TAU * laid, up);
+	vec2 sheet_x = vec2(turned(dFdx(spot), laid), dFdx(up));
+	vec2 sheet_y = vec2(turned(dFdy(spot), laid), dFdy(up));
+	mat2 lies = (dots ? mat2(1.0) : mat2(vec2(1.0), vec2(-1.0, 1.0))) * ((dots ? 0.074 : 0.062) / each);
+	return mix(cloth_color, cloth_mark, printed(cloth_print, lies * sheet, lies * sheet_x, lies * sheet_y, dots ? 0.574 : 0.72));
 }
 
 // A seam, a slit that ends in a round hole, and a shine
@@ -349,15 +404,20 @@ vec3 fabric(vec3 dyed, vec3 mark, int print, float radius, float size) {
 	// Rings from the middle out, as straw is laid
 	float strand = below(0.0, abs(mod(length(spot.xz) - spot.y * 0.6, 0.034) - 0.017) - 0.0022);
 	bool above = piece == HAT && normalize(spot).y > 0.8;
-	vec2 sheet = above ? spot.xz / size : vec2(around(spot, radius / size, 0.074), spot.y / size);
-	float stripe = abs(mod(spot.y / size, 0.062) - 0.031) - 0.0125;
-	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.074) - 0.037;
-	float marked = below(0.0, print > 1 ? length(cell) - 0.0165 : (print > 0 ? stripe : 1.0));
 	if (dye == DYE_OWN) return own;
+	// Knitted ribs
+	if (dye == DYE_RIBBED) return dyed * (0.8 - 0.16 * below(0.0, abs(mod(around(spot, radius, 0.022), 0.022) - 0.011) - 0.003));
 	if (dye == DYE_MARK) return mark;
 	if (dye == DYE_DARK) return dyed * 0.78;
 	if (dye == DYE_WOVEN) return mix(own, own * 0.84, strand);
-	return dye == DYE_PRINTED ? mix(dyed, mark, marked) : dyed;
+	if (dye != DYE_PRINTED || print == 0) return dyed;
+	vec3 x = dFdx(spot);
+	vec3 y = dFdy(spot);
+	float laid = max(round(TAU * radius / size / 0.074), 1.0) * 0.074;
+	vec2 sheet = above && print > 1 ? spot.xz / size : vec2(atan(spot.x, spot.z) / TAU * laid, spot.y / size);
+	vec2 sheet_x = above && print > 1 ? x.xz / size : vec2(turned(x, laid), x.y / size);
+	vec2 sheet_y = above && print > 1 ? y.xz / size : vec2(turned(y, laid), y.y / size);
+	return mix(dyed, mark, printed(print, sheet, sheet_x, sheet_y, size));
 }
 
 void fragment() {
