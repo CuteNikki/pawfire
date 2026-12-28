@@ -5,6 +5,8 @@ import { mkdirSync } from 'node:fs';
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
 /** How much longer legs are than in Pawfire, in metres: cloth cut through the feet of whoever sat. Everything else follows from it. */
 Reflect.set(globalThis, 'longerLegs', 0.025);
+/** And monkeys have a tail with a round curl at its end. */
+Reflect.set(globalThis, 'curledTails', true);
 const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
 const GAME = `${PAWFIRE}/apps/game/src/game`;
 const OUT = `${import.meta.dir}/../../raw/characters`;
