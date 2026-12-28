@@ -151,7 +151,7 @@ func backs() -> void:
 	for neck: String in Looks.NECKWEAR:
 		look.neck = neck
 		var animal := Animal.new(look, 0)
-		is_equal(animal._mesh.get_instance_shader_parameter(&"back_out").x == 0.0, neck != "none", "whether a cape is below a %s" % neck)
+		is_equal(animal._mesh.get_instance_shader_parameter(&"back_out").x <= 0.0, neck != "none", "whether a cape is below a %s" % neck)
 		animal.free()
 	look.neck = "none"
 	look.clothes = "none"

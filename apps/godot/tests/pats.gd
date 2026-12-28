@@ -37,8 +37,8 @@ const ROOM_AFTER := 0.6
 const GRAZES := 0.04
 # How many pairs of hats may be so wide that only another angle works
 const FEW := 4
-# How far off a head a paw can get while that one turns around, in metres
-const STRAYS := 0.09
+# How far off a head a paw can get while that one turns around, in metres, at whatever moment of its breathing and bobbing
+const STRAYS := 0.092
 # How far up on the head the paw is at least, in radians from its middle: at its side, and not under its chin
 const UP := -0.1
 # How far anybody's shape may change, as nobody is pressed flat for a pat, and how high up feet may be, in metres
@@ -47,6 +47,13 @@ const ON_TOES := 0.03
 
 # How far apart two with rings are at least, in metres, so that those only touch
 const RINGS := { "whom": 0.5, "one": 0.5, "both": 0.67 }
+
+# How many moments those with rings begin at, and how far apart those are, in seconds, for what they do by themselves to be different in each
+const MOMENTS := 8
+const MOMENT := 1.37
+
+# How much later than usual it is for those who are made
+var _later := 0.0
 
 func run() -> void:
 	var n := 0
@@ -84,7 +91,10 @@ func run() -> void:
 	# And two who pat each other, at once or one after the other. Whoever does that later than this walks to a place of their own first.
 	for late: float in [0.0, 0.4, 1.0, 1.6, 2.5]: for hats: Array in [["none", "none"], ["straw", "none"], ["mushroom", "witch"]]: for angle: float in [Pats.SIDE, -Pats.SIDE]: _each_other(late, hats, angle)
 	for when: float in [0.6, 1.0, 1.8]: for hats: Array in [["none", "none"], ["straw", "none"], ["none", "witch"]]: for angle: float in [Pats.SIDE, -Pats.SIDE]: _sits_instead(when, hats, angle)
-	for late: float in [0.0, 1.0]: for rings: int in [1, 2]: for floats: bool in [false, true]: _each_other(late, ["none", "none"], Pats.SIDE, rings, floats)
+	for i in MOMENTS:
+		_later = i * MOMENT
+		for late: float in [0.0, 1.0]: for rings: int in [1, 2]: for floats: bool in [false, true]: _each_other(late, ["none", "none"], Pats.SIDE, rings, floats)
+	_later = 0.0
 	# With things on their faces, from where those aren't in the way
 	for glasses: String in Looks.GLASSES: if glasses != "none": _faces({ glasses = glasses })
 	for face: String in Looks.FACES: if face != "none": _faces({ face = face })
@@ -471,4 +481,5 @@ func _make(species: String, hat: String, who: String) -> Animal:
 	var animal := Animal.new(Looks.random_look(PawRandom.new(4).next).merged({ species = species, hat = hat, clothes = "none", neck = "none" }, true))
 	root.add_child(animal)
 	animal.set_who(who)
+	animal._time += _later
 	return animal
