@@ -379,13 +379,16 @@ const sculptThing = (field: Field, cell = 0.0125, high = HIGH[1]) =>
 const ARM_LOW: Vector = [-0.14, -0.31, -0.14];
 const ARM_HIGH: Vector = [0.14, 0.12, 0.14];
 const sculptArm = (field: Field) => markLine(sculpt(field, ARM_LOW, ARM_HIGH, 0.0115), field, OUTLINE_WIDTH);
+/** How far up behind a hem the line below it may reach, in metres. */
+const HEM_COVERS = 0.004;
 /**
  * The line below the hem of what stands so far off the body, or off an arm. What's sewn on there gets none along its upper edge, as
- * that's higher than the line is.
+ * that's higher than the line is. Thin cloth hardly covers it, so for that `low` says how high up the hem is: from a little above it on,
+ * there's none.
  */
-const hem = (around: Field, by: number) =>
+const hem = (around: Field, by: number, low = Infinity) =>
   rim(
-    around,
+    (x, y, z) => around(x, y, z) - max(0, y - low - HEM_COVERS),
     keep(BODY, (_, y) => y - 0.25),
     by,
     LOW,
@@ -440,7 +443,8 @@ const top =
     waistMore * (1 - step(y, waist));
 /** Where bands end, between two rows of the dots there may be. */
 const [SHIRT_NECK, SHIRT_CUFF] = [0.469, -0.062];
-const SHIRT = between(top(0.01, SHIRT_NECK, 0.005), 0.185, COLLAR, 0.012, dip);
+const SHIRT_HEM = 0.185;
+const SHIRT = between(top(0.01, SHIRT_NECK, 0.005), SHIRT_HEM, COLLAR, 0.012, dip);
 /** Short, and a bit wider where it ends. */
 const SHIRT_SLEEVE = between(
   (x, y, z) =>
@@ -538,7 +542,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     covers: { body: SHIRT, arm: SHIRT_SLEEVE },
     body: () => {
       const [cloth, neck] = cutAtNeck(sculptThing(SHIRT), SHIRT_NECK);
-      return [piece(cloth, 'printed'), piece(neck, 'mark'), hem(SHIRT, 0.005)];
+      return [piece(cloth, 'printed'), piece(neck, 'mark'), hem(SHIRT, 0.005, SHIRT_HEM)];
     },
     sleeve: () => {
       const [cuff, cloth] = cutAt(sculptArm(SHIRT_SLEEVE), SHIRT_CUFF);
