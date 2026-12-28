@@ -291,6 +291,32 @@ export function markFolds(geometry: THREE.BufferGeometry, around: Field) {
   return geometry.setAttribute('fold', new THREE.BufferAttribute(folds, 1));
 }
 
+/**
+ * For something thin, such as cloth: how far out its drawn line may go for being just as far from the shape everywhere, by
+ * its own measure, which is less from front to back for what's flat. Straight out from every corner, the line of a thin edge
+ * would be ragged, and sink into what's behind it here and there.
+ */
+export function markLine(geometry: THREE.BufferGeometry, field: Field, width: number) {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const folds = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    let [near, far] = [0, width];
+    for (let tries = 0; tries < 12; tries++) {
+      const out = (near + far) / 2;
+      const away = field(
+        position.getX(i) + normal.getX(i) * out,
+        position.getY(i) + normal.getY(i) * out,
+        position.getZ(i) + normal.getZ(i) * out,
+      );
+      if (away < width) near = out;
+      else far = out;
+    }
+    folds[i] = 1 - near / width;
+  }
+  return geometry.setAttribute('fold', new THREE.BufferAttribute(folds, 1));
+}
+
 /** Works out a number for every corner of a mesh, such as how far it is from a patch of another color. */
 export function measure(geometry: THREE.BufferGeometry, name: string, ...fields: Field[]) {
   const position = geometry.getAttribute('position');

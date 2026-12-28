@@ -187,6 +187,8 @@ export type ClientEvent =
   | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined }
+  /** They began to write something like that, or stopped again. Sending it does that too. */
+  | { type: 'typing'; on: boolean; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
   | { type: 'party-chat'; text: string }
   /** To a friend, wherever they are: `to` is the friendship's id. */
@@ -295,6 +297,8 @@ export type ServerEvent =
   | { type: 'offer'; id: string; to: string }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
+  /** Someone else writes something, or doesn't anymore. If it's a whisper, only the one who gets it hears that. */
+  | { type: 'typing'; id: string; on: boolean }
   /** That player doesn't take whispers, or not from them. */
   | { type: 'whisper-closed'; to: string }
   /** A friend wrote, wherever they are, or they did themselves if it was `sent`. The `name` is always the friend's. */
@@ -486,6 +490,11 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       // A whisper with something wrong with it must never become a message to everyone
       if (!text || (to !== undefined && typeof to !== 'string')) return null;
       return { type: 'chat', text, to };
+    }
+    case 'typing': {
+      const { on, to } = event;
+      if (typeof on !== 'boolean' || (to !== undefined && typeof to !== 'string')) return null;
+      return { type: 'typing', on, to };
     }
     case 'party-chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';

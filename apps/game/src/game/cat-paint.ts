@@ -5,7 +5,7 @@ import { CLOTH_PATTERNS, type Look, type Species, type Whiskers } from '@campfir
 import { ARM_LENGTH, BELL_MIDDLE, earsAside, NECK_HEIGHT, tailOf } from './cat-shapes';
 import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
 import { drawLayers, LOW_MOUTHS, mouthKind, mouthLayers, SHOWS_TONGUE, type MouthShape } from './mouths';
-import { drawn, EDGE, RIM, SOFTER, softToon } from './toon';
+import { drawn, drawNearer, EDGE, RIM, SOFTER, softToon } from './toon';
 import { hatEdge } from './wardrobe';
 
 const INK = '#33242e';
@@ -1161,6 +1161,7 @@ export class CatPaint {
 
   private paintCloth(shader: THREE.WebGLProgramParametersWithUniforms) {
     this.paintSpots(shader, PAINTS.cloth);
+    drawNearer(shader);
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM);
   }
 

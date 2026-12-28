@@ -66,10 +66,13 @@ interface Member {
   flies: boolean;
   /** Whom they whispered to while nobody saw them, by their ids. */
   whispersTo: Set<string>;
+  /** Who sees that they are writing: everyone, or the one with that id. */
+  typesTo: 'everyone' | { id: string } | null;
   send: (event: ServerEvent) => void;
   ping: Ping | null;
   distance: DistanceBudget;
   chats: RateLimit;
+  typing: RateLimit;
   emotes: RateLimit;
   looks: RateLimit;
   /** In which turn they joined, and in which one they last moved. */
@@ -92,6 +95,8 @@ interface Member {
 const PATIENCE = [3500, 11_000] as const;
 /** How often someone can change how they look, with the window in ms. Clients send it once they've settled on one. */
 const LOOKS = { most: 10, window: 5000 };
+/** How often someone can begin to write, with the window in ms. */
+const TYPING = { most: 6, window: 6000 };
 /** How many snowballs someone can make, with the window in ms. It takes them a moment each time. */
 const SNOW = { most: 8, window: 5000 };
 /** A reel that comes this late may only have been slow to get here, in ms. */
@@ -358,11 +363,13 @@ export class Camp {
       mayChange,
       hidden,
       whispersTo: new Set(),
+      typesTo: null,
       flies: false,
       send,
       ping,
       distance: new DistanceBudget(now),
       chats: new RateLimit(5, 5000, now),
+      typing: new RateLimit(TYPING.most, TYPING.window, now),
       emotes: new RateLimit(8, 3000, now),
       looks: new RateLimit(LOOKS.most, LOOKS.window, now),
       since: this.turn - 1,
@@ -429,6 +436,7 @@ export class Camp {
     if (!member || member.player.role === null) return;
     if (hidden !== undefined && hidden !== member.hidden) {
       this.dropLine(member);
+      this.stopTyping(member);
       this.tables.getUp(id);
       if (hidden) this.broadcast({ type: 'left', id }, id);
       member.hidden = hidden;
@@ -603,8 +611,14 @@ export class Camp {
         if (member.emotes.take(this.now())) this.touch(player, event);
         return;
       case 'chat':
+        this.stopTyping(member);
         if (!member.chats.take(this.now())) return;
         this.say(member, event.text, event.to);
+        return;
+      case 'typing':
+        // Whoever writes to someone else now has stopped writing to the first one
+        this.stopTyping(member);
+        if (event.on && member.typing.take(this.now())) this.startTyping(member, event.to);
     }
   }
 
@@ -880,6 +894,25 @@ export class Camp {
     if (!other || to === id || !this.reaches(id, to)) return;
     if (hidden) whispersTo.add(to);
     for (const tell of [send, other.send]) tell({ type: 'chat', id, name, text, to });
+  }
+
+  private startTyping(member: Member, to: string | undefined) {
+    const { id } = member.player;
+    if (member.hidden || to === id || (to !== undefined && !this.reaches(id, to))) return;
+    member.typesTo = to === undefined ? 'everyone' : { id: to };
+    this.tellTyping(member, true);
+  }
+
+  private stopTyping(member: Member) {
+    if (!member.typesTo) return;
+    this.tellTyping(member, false);
+    member.typesTo = null;
+  }
+
+  private tellTyping({ player: { id }, typesTo }: Member, on: boolean) {
+    const event: ServerEvent = { type: 'typing', id, on };
+    if (typesTo === 'everyone') this.broadcast(event, id);
+    else if (typesTo) this.members.get(typesTo.id)?.send(event);
   }
 
   private touch(player: Player, { touch, to, seed }: Extract<ClientEvent, { type: 'touch' }>) {

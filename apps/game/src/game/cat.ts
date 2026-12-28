@@ -83,7 +83,7 @@ import type { Field } from './sculpt';
 import { DONE, snack, snackingFace, type Snacking } from './skewer';
 import { Pelted, playInSnow, snowyFace, type Snowing } from './snow';
 import { Tail } from './tail';
-import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
+import { jointOutline, neckOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
 import { earRoom, garmentShape, hatShape, headWith, sleeveShape, TAIL_OUT, THICKNESS } from './wardrobe';
 import { Wet } from './wet';
 import { WHOLE_FROM, WholeCat, type WholePart } from './whole-cat';
@@ -504,7 +504,7 @@ export class Cat {
     this.floatie.setColor(CLOTH_PAINTS[look.floatie].color);
     this.neckwear.clear();
     if (look.neck !== 'none') {
-      this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, outline));
+      this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, neckOutline));
       if (look.neck === 'collar') this.neckwear.add(this.bell);
     }
     this.dress(look);

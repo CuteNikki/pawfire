@@ -1332,6 +1332,11 @@ export class Game {
           ...this.others.values(),
         ]);
         break;
+      case 'typing': {
+        const other = this.others.get(event.id);
+        if (other) other.isTyping = event.on;
+        break;
+      }
       case 'ghost':
         this.hidden = event.hidden;
         // Until they are down, the server lets them fall from as high as they are
@@ -1957,6 +1962,11 @@ export class Game {
     this.me.thrower.stop();
     this.send({ type: 'cast', at: spot });
     this.me.angler.cast(spot);
+  }
+
+  /** Shows on the player themselves that they are writing something. */
+  set isTyping(on: boolean) {
+    this.me.isTyping = on;
   }
 
   private setFloatie(on: boolean) {

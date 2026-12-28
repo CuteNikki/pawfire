@@ -38,23 +38,41 @@ function makeBubble(words: Words, kind: Kind) {
   return element;
 }
 
+/** Three dots, for a message that isn't there yet. */
+function makeDots() {
+  const element = document.createElement('div');
+  element.className = 'player-bubble player-typing';
+  element.append(...Array.from({ length: 3 }, () => document.createElement('span')));
+  return element;
+}
+
 /** What someone says, above their head: the last few messages, the newest at the bottom, and below them a remark. */
 export class Bubbles {
   private said: Bubble[] = [];
   private remark: Bubble | null = null;
+  /** Where the next message will be, while they write it. */
+  private dots: HTMLElement | null = null;
 
   /** They go right above `below`. */
   constructor(private below: Element) {}
 
   get areShown() {
-    return this.said.length > 0 || this.remark !== null;
+    return this.said.length > 0 || this.remark !== null || this.dots !== null;
   }
 
   say(words: Words, seconds: number, whispered: boolean) {
     if (this.said.length === MOST) this.said.shift()?.element.remove();
     const element = makeBubble(words, whispered ? 'whisper' : 'usual');
-    (this.remark?.element ?? this.below).before(element);
+    (this.dots ?? this.remark?.element ?? this.below).before(element);
     this.said.push({ element, left: seconds });
+  }
+
+  /** Whether they are writing something. */
+  set areTyping(on: boolean) {
+    if (on === (this.dots !== null)) return;
+    this.dots?.remove();
+    this.dots = on ? makeDots() : null;
+    if (this.dots) (this.remark?.element ?? this.below).before(this.dots);
   }
 
   /** Something short about what they do, such as what they caught. There's only one, so the next takes its place. */
