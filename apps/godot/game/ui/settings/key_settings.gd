@@ -29,7 +29,9 @@ func _pick(action: StringName, news: String) -> void:
 # Before anything else hears about it, such as the menu, which Escape closes
 func _input(event: InputEvent) -> void:
 	if not _picking: return
-	if event is InputEventMouseButton and event.pressed: _pick(&"", HOW)
+	if event is InputEventMouseButton and event.pressed:
+		_pick(&"", HOW)
+		if event.button_index == MOUSE_BUTTON_RIGHT: get_viewport().set_input_as_handled()
 	if not event is InputEventKey: return
 	get_viewport().set_input_as_handled()
 	if not event.pressed or event.echo: return
@@ -63,7 +65,7 @@ func render() -> Variant:
 		SettingsPage.switch("Show keys on buttons", &"show_keys", "Small reminders of which key does the same as a button."),
 		rows,
 		ControlsSettings.list([
-			["Mouse", "Look around"], ["Scroll", "Zoom"], ["Press the wheel", "Show your cursor"], ["Tap " + _walk_keys(), "Turn on the spot"], ["1 to 6", "Quick emotes"], ["1 to 9", "Pick from an open wheel"], ["Right click", "Close a wheel"],
+			["Mouse", "Look around"], ["Scroll", "Zoom"], ["Press the wheel", "Show your cursor"], ["Tap " + _walk_keys(), "Turn on the spot"], ["1 to 6", "Quick emotes"], ["1 to 9", "Pick from an open wheel"], ["Right click", "Go back"],
 			["/", "Write a command"], ["Tab", "Fill in a name or command in the chat"], ["Backspace", "Write to everyone again"], ["Arrows, + and -", "Move and zoom the map"], ["Esc", "Menu, or go back"],
 		] + ([["F11", "Fullscreen on and off"]] if WindowMode.can_change() else [])),
 	], {

@@ -34,6 +34,15 @@ const GOES_OUT := 6.0
 # How much lower flames burn in heavy rain and in heavy snow, as a share of their height
 const LOWER_IN_RAIN := 0.34
 const LOWER_IN_SNOW := 0.2
+# How far from the middle of a fire and how high above the ground a snowball still falls into it, in metres: they end where its
+# stones are
+const EMBERS_WIDE := 0.95
+const EMBERS_HIGH := 1.1
+# How long its steam goes up, in seconds, how far down the flames go for it, and how soon they are down and up again
+const STEAMS := 3.0
+const DUCKS := 0.45
+const DUCKS_IN := 0.12
+const DUCKS_FOR := 1.4
 # The eyes of whoever is on a dock or a bridge are at least this far above where it begins, in metres
 const ON_DECK := 0.3
 # What may be in the way of the camera, and from how far away nobody can be behind it. All that's lower than 0.7 m stays whole.
@@ -67,6 +76,8 @@ var is_made := false
 var _flames_paint: ShaderMaterial
 var _height := 1.0
 var _hissing := -1
+# What fell into a fire just now, by its number: since when it steams, as in `Hisses`, how much, and on which side
+var _doused: Dictionary[int, Vector4] = {}
 var season := &"summer":
 	set(value):
 		season = value
@@ -142,7 +153,9 @@ func update(seconds: float, camera: Camera3D, eyes: Vector3, dark: float) -> voi
 	for i in fires.size():
 		var fire := fires[i]
 		fire.glow = clampf(fire.glow + (seconds / CATCHES if Here.is_lit(i) else -seconds / GOES_OUT), 0, 1)
-		if fire.glow == melted[i]: continue
+		if fire.glow == melted[i]:
+			if _doused.has(i): _show_fire(i)
+			continue
 		melted[i] = fire.glow
 		_show_fire(i)
 		if melts: melts.call(i, fire.at.x, fire.at.z, fire.glow)
@@ -253,7 +266,30 @@ func _show_fire(i: int) -> void:
 	var fire := fires[i]
 	paints.set_burning(i, fire.glow)
 	var foot := fire.at + Vector3.DOWN * (LIGHT_ABOVE - FLAMES_ABOVE)
-	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow, 0.0001)), foot))
+	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow * (1.0 - _ducked(i)), 0.0001)), foot))
+
+
+# A snowball ended at a spot. Returns the number of the fire it fell into, which hisses and steams, or -1 if there's none that burns.
+func douse(at: Vector3) -> int:
+	for i in fires.size():
+		var fire := fires[i]
+		var away := at - (fire.at + Vector3.DOWN * LIGHT_ABOVE)
+		if fire.glow < 0.5 or absf(away.y) > EMBERS_HIGH or Vector2(away.x, away.z).length() > EMBERS_WIDE: continue
+		_doused[i] = Vector4(fposmod(SharedTime.exact, SharedTime.STARTS_OVER), 1.0, atan2(away.x, away.z), 0.0)
+		_hissing = -1
+		return i
+	return -1
+
+
+# How long ago something fell into a fire, in seconds
+func _since_doused(i: int) -> float: return fposmod(SharedTime.exact - _doused[i].x, SharedTime.STARTS_OVER)
+
+
+# How far down its flames are because of that, as a share of their height
+func _ducked(i: int) -> float:
+	if not _doused.has(i): return 0.0
+	var since := _since_doused(i)
+	return DUCKS * smoothstep(0.0, DUCKS_IN, since) * (1.0 - smoothstep(DUCKS_IN, DUCKS_FOR, since))
 
 
 # How high flames burn in rain and snow, as a share of their height
@@ -267,11 +303,15 @@ func _fall_into_fires() -> void:
 	if height != _height:
 		_height = height
 		_flames_paint.set_shader_parameter(&"height", height)
+	for i: int in _doused.keys(): if _since_doused(i) > STEAMS: _doused.erase(i)
 	var turn := Hisses.round_of(SharedTime.exact)
 	if turn == _hissing: return
 	_hissing = turn
 	var hisses := PackedVector4Array()
 	for i in fires.size():
+		if _doused.has(i):
+			hisses.append(_doused[i])
+			continue
 		var hiss := Hisses.at(fires[i].at.x, fires[i].at.z, turn, rain, snow)
 		hisses.append(Vector4(fposmod(hiss.from, SharedTime.STARTS_OVER), hiss.strength * fires[i].glow, hiss.turn, 0.0))
 	_flames_paint.set_shader_parameter(&"hisses", hisses)

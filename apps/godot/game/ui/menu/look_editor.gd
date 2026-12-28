@@ -36,7 +36,7 @@ func _open(tab: String, piece: String) -> void:
 # Changes one part of the look
 static func _changer(part: String) -> Callable: return func(value: String) -> void: Ui.game.change_look({ part: value })
 
-static func _swatches(label: String, paints: Dictionary, part: String, is_off := false) -> Dictionary: return Picks.swatches(label, paints, UiState.the.look[part], _changer(part), is_off)
+static func _swatches(label: String, names: Dictionary, part: String, is_off := false) -> Dictionary: return Picks.swatches(label, names, part, _changer(part), is_off)
 static func _words(label: String, names: Dictionary, part: String, is_off := false, columns := 3) -> Dictionary: return Picks.words(label, names, UiState.the.look[part], _changer(part), is_off, columns)
 
 # What it's made of, its color, what's printed on it, and the color of that
@@ -86,7 +86,7 @@ func render() -> Variant:
 		]
 		"Eyes": content = [
 			_words("Shape", LookNames.EYE_SHAPES, "eyeShape"),
-			Picks.swatches("Color", LookNames.EYES, look.eyes, Ui.game.set_eyes),
+			Picks.swatches("Color", LookNames.EYES, "eyes", Ui.game.set_eyes),
 			_swatches("Other eye", LookNames.EYES, "otherEye"),
 			_words("Lashes", LookNames.LASHES, "lashes"),
 			_words("Brows", LookNames.BROWS, "brows"),

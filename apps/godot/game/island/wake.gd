@@ -10,8 +10,8 @@ const POINTS := 160
 # Half as wide as a wake is around whoever makes it, and how much that grows in a second, in metres
 const WIDTH := 0.27
 const SPREAD := 0.24
-# The front of a wake, going around whoever makes it: how far ahead, and how wide there, up to 1
-const BOW: Array[Vector2] = [Vector2(0, 1), Vector2(0.1, 0.9), Vector2(0.2, 0.68), Vector2(0.27, 0.35), Vector2(0.29, 0)]
+# The front of a wake goes around whoever makes it, in half a circle with so many corners
+const BOW := 10
 # How many points to both sides of one tell which way the trail goes there, for round corners
 const ROUND := 4
 
@@ -23,6 +23,7 @@ var alongs := PackedFloat32Array()
 var way := Vector2.ZERO
 var strength := 0.0
 var height := 0.0
+var width := WIDTH
 var shape := ArrayMesh.new()
 
 func _init(material: Material, its_height: float) -> void:
@@ -69,7 +70,7 @@ func update(seconds: float, head := Vector2.INF) -> void:
 		var after := places[i + ROUND] if i + ROUND < count else (head if head != Vector2.INF else places[count - 1])
 		var towards := after - before
 		towards = towards.normalized() if towards.length() > 0.001 else way
-		var half := WIDTH + SPREAD * ages[i]
+		var half := width + SPREAD * ages[i]
 		for side: int in [-1, 1]:
 			var at := places[i] + Vector2(-towards.y, towards.x) * half * side
 			corners.append(Vector3(at.x, height, at.y))
@@ -77,10 +78,11 @@ func update(seconds: float, head := Vector2.INF) -> void:
 			wakes.append_array([half * side, half, ages[i] / LIFE, 0.0 if _crosses(at, i) else strengths[i]])
 			far.append(Vector2(alongs[i], 0))
 	if head != Vector2.INF:
-		for one in BOW:
-			var half := WIDTH * one.y
+		for i in BOW + 1:
+			var front := Vector2.from_angle(i * PI / 2 / BOW) * width
+			var half := front.x
 			for side: int in [-1, 1]:
-				var at := head + way * one.x + Vector2(-way.y, way.x) * half * side
+				var at := head + way * front.y + Vector2(-way.y, way.x) * half * side
 				corners.append(Vector3(at.x, height, at.y))
 				wakes.append_array([half * side, half, 0, strength])
 				far.append(Vector2(alongs[-1], 0))
@@ -95,5 +97,5 @@ func update(seconds: float, head := Vector2.INF) -> void:
 func _crosses(at: Vector2, i: int) -> bool:
 	for k in range(maxi(0, i - 24), mini(places.size(), i + 25), 2):
 		if k == i: continue
-		if places[k].distance_squared_to(at) < ((WIDTH + SPREAD * ages[k]) * 0.94) ** 2: return true
+		if places[k].distance_squared_to(at) < ((width + SPREAD * ages[k]) * 0.94) ** 2: return true
 	return false

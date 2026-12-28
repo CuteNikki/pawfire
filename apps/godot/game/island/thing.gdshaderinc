@@ -56,8 +56,11 @@ const int WRITING = 24;
 // The widest line there is, in metres, which a corner has as 1
 const float WIDEST = 0.02;
 const vec3 INK = vec3(0.02415763, 0.01444384, 0.02955684);
-// Lines are gone once they are thinner than this share of a pixel
+// Lines are gone once they are thinner than this share of a pixel. Up to there they flickered, as pixels either have a black line or
+// not: so from `WHOLE` pixels on, they get thinner and take on the color of wood, which most things have.
 const float THINNEST = 0.35;
+const float WHOLE = 1.1;
+const vec3 WOOD = vec3(0.19, 0.10, 0.055);
 const float USUAL_LINE = 0.011;
 const vec3 HOT = vec3(1.0, 0.25415209, 0.04231141);
 const vec3 COLD = vec3(0.02315337, 0.01599629, 0.01850022);
@@ -74,6 +77,8 @@ global uniform float lines;
 varying vec3 tint;
 varying flat vec4 does;
 varying flat int kind;
+// How much of a line is still ink
+varying float inked;
 #ifdef CLOTH
 #include "res://game/sky/wind.gdshaderinc"
 global uniform float air_time;
@@ -173,6 +178,7 @@ const vec3 TIED = vec3(0.0, 0.3, 0.0);
 // Where a corner is after the wind, and how wide the line there is. Of what stands closer than a pixel, nothing is left.
 void vertex() {
 	kind = int(CUSTOM0.a + 0.5);
+	inked = 1.0;
 	does = KINDS[kind];
 	tint = CUSTOM0.rgb;
 #ifdef CLOTH
@@ -257,7 +263,8 @@ void vertex() {
 		float away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 		float pixel = 2.0 * away * fineness / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		// Back in the thing itself: other corners of the same triangle may still be close enough
-		if (pixel * THINNEST < USUAL_LINE) VERTEX += NORMAL * CUSTOM0.r * WIDEST;
+		inked = smoothstep(THINNEST, WHOLE, USUAL_LINE / pixel);
+		VERTEX += NORMAL * CUSTOM0.r * WIDEST * inked;
 		// Nothing is left of a triangle with all of its corners in one spot
 		if (lines == 0.0) VERTEX = vec3(0.0);
 	}
@@ -340,8 +347,8 @@ void fragment() {
 	if (does.y > 0.0) SEE_THROUGH(does.y, does.z);
 #endif
 	if (kind >= LINE && kind <= LINE_STAYS) {
-		paint = vec3(0.0);
-		glow = INK;
+		paint = WOOD * (1.0 - inked);
+		glow = INK * inked;
 	} else if (kind == SHINES || kind == SHINES_STAYS) {
 		paint = vec3(0.0);
 		glow = tint;

@@ -99,6 +99,9 @@ func jump_in(at: Vector3, depth: float, strength: float) -> void:
 func snow(at: Vector3, what: StringName) -> void:
 	Sounds.play_at(SNOW_SOUNDS[what], at, SNOWBALL if what == &"breaks" or what == &"hits" else USUAL)
 
+# A snowball that fell into a fire: any of the recordings, the same one for everyone
+func hiss(at: Vector3) -> void: Sounds.play_take(&"hiss_in_snow", roundi((at.x + at.z) * 100.0), 0.0, at, SNOWBALL)
+
 # Someone else's snowball comes `from` somewhere, and is `closest` in a moment. The first `skip` seconds of it are over.
 func comes(closest: Vector3, from: Vector3, skip: float) -> void:
 	Sounds.play_from(&"snow_comes", from, Sounds.fading(Sounds.the().ears.position.distance_to(closest), PASSING), 1.0, skip)

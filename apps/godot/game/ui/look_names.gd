@@ -1,25 +1,26 @@
 class_name LookNames
-# What the options for a character are called, and their colors
+# What the options for a character are called, with those colors that are only there to be picked
 
 const COATS := {
-	&"snow": ["Snow", "#fbf6ee"], &"cream": ["Cream", "#f3dcb8"], &"honey": ["Honey", "#e5b36c"], &"ginger": ["Ginger", "#ea8f48"],
-	&"rose": ["Rose", "#eeb0b4"], &"cinnamon": ["Cinnamon", "#b8693f"], &"cocoa": ["Cocoa", "#7b5142"], &"smoke": ["Smoke", "#a9adb8"],
-	&"slate": ["Slate", "#6b7183"], &"midnight": ["Midnight", "#413d50"],
+	"snow": "Snow", "cream": "Cream", "honey": "Honey", "ginger": "Ginger", "rose": "Rose", "cinnamon": "Cinnamon", "cocoa": "Cocoa", "smoke": "Smoke", "slate": "Slate", "midnight": "Midnight",
+	"#f4b183": "Apricot", "#99472f": "Rust", "#5b3a30": "Chestnut", "#25222c": "Raven", "#9cc3e0": "Sky", "#a9d8b8": "Mint", "#c3aede": "Lilac", "#f08bb4": "Bubblegum", "#f5e08a": "Lemon",
 }
 const EYES := {
-	&"ink": ["Ink", "#4a3540"], &"amber": ["Amber", "#d98a2b"], &"leaf": ["Leaf", "#6a9f45"], &"sea": ["Sea", "#3f8fc4"],
-	&"violet": ["Violet", "#8d6bc9"], &"berry": ["Berry", "#c4517a"],
+	"ink": "Ink", "amber": "Amber", "leaf": "Leaf", "sea": "Sea", "violet": "Violet", "berry": "Berry",
+	"#e9b93c": "Gold", "#b55a34": "Copper", "#8c7a3a": "Hazel", "#2f8f6b": "Emerald", "#62c2a4": "Mint", "#6db7ea": "Sky", "#35508f": "Navy", "#b49be8": "Lavender", "#ec7fa5": "Rose", "#c23b3f": "Ruby", "#7b4a35": "Cocoa", "#8f9bab": "Silver", "#26222b": "Night",
 }
 const NOSES := {
-	&"pink": ["Pink", "#e58a94"], &"coral": ["Coral", "#d9635c"], &"mauve": ["Mauve", "#a8708c"], &"cocoa": ["Cocoa", "#7a4a3c"],
-	&"ink": ["Ink", "#3a2a33"],
+	"pink": "Pink", "coral": "Coral", "mauve": "Mauve", "cocoa": "Cocoa", "ink": "Ink",
+	"#f0a987": "Peach", "#c4517a": "Berry", "#6b7183": "Slate", "#1f1a22": "Raven",
 }
 const CLOTHS := {
-	&"cherry": ["Cherry", "#d14b4b"], &"pumpkin": ["Pumpkin", "#e8833a"], &"sun": ["Sun", "#f2c14e"], &"pine": ["Pine", "#4f8a5b"],
-	&"lagoon": ["Lagoon", "#4aa3a0"], &"denim": ["Denim", "#4d75b3"], &"plum": ["Plum", "#8a5a9e"], &"petal": ["Petal", "#ee9dae"],
-	&"chalk": ["Chalk", "#f5efe4"], &"coal": ["Coal", "#46414b"],
+	"cherry": "Cherry", "pumpkin": "Pumpkin", "sun": "Sun", "pine": "Pine", "lagoon": "Lagoon", "denim": "Denim", "plum": "Plum", "petal": "Petal", "chalk": "Chalk", "coal": "Coal",
+	"#7d2f3d": "Wine", "#a8553a": "Brick", "#a5c14a": "Lime", "#a6dcc0": "Mint", "#8fc3ea": "Sky", "#2e3f69": "Navy", "#b9a2dc": "Lavender", "#c8447c": "Berry", "#7a523f": "Cocoa",
 }
-const BLUSHES := { &"pink": ["Pink", "#f0696e"], &"peach": ["Peach", "#f58a4e"], &"berry": ["Berry", "#d14b86"], &"lilac": ["Lilac", "#a06fd0"] }
+const BLUSHES := {
+	"pink": "Pink", "peach": "Peach", "berry": "Berry", "lilac": "Lilac",
+	"#f7a3b5": "Rose", "#e0483f": "Red", "#f0b23c": "Gold", "#6cc5a1": "Mint", "#6bb3e6": "Sky",
+}
 const LIGHTS := { &"lantern": "Lantern", &"torch": "Torch" }
 const SPECIES := {
 	&"cat": "Cat", &"dog": "Dog", &"fox": "Fox", &"bunny": "Bunny", &"bear": "Bear", &"redPanda": "Red panda", &"raccoon": "Raccoon",
@@ -30,10 +31,22 @@ const PATTERNS := {
 	&"mittens": "Mittens", &"mask": "Mask",
 }
 const CHEEKS := { &"none": "None", &"blush": "Blush", &"rosy": "Rosy", &"freckles": "Freckles", &"hearts": "Hearts", &"lines": "Lines" }
-const WHISKERS := { &"none": "None", &"short": "Short", &"long": "Long", &"curly": "Curly", &"droopy": "Droopy", &"dots": "Dots" }
-const EYE_SHAPES := { &"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly" }
-const LASHES := { &"none": "None", &"short": "Short", &"long": "Long" }
-const BROWS := { &"none": "None", &"dots": "Dots", &"lines": "Lines" }
+const WHISKERS := {
+	&"none": "None", &"short": "Short", &"long": "Long", &"curly": "Curly", &"droopy": "Droopy", &"dots": "Dots", &"wide": "Wide", &"wavy": "Wavy",
+	&"bent": "Bent", &"single": "Single", &"bushy": "Bushy", &"moustache": "Moustache", &"walrus": "Walrus",
+}
+const EYE_SHAPES := {
+	&"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly",
+	&"shiny": "Shiny", &"tilted": "Tilted", &"droopy": "Droopy", &"tired": "Tired", &"fierce": "Fierce", &"cartoon": "Cartoon",
+	&"tiny": "Tiny", &"heart": "Hearts", &"star": "Stars", &"swirl": "Dizzy",
+}
+const LASHES := {
+	&"none": "None", &"short": "Short", &"long": "Long", &"winged": "Winged", &"curled": "Curled", &"full": "Full", &"lower": "Lower", &"doll": "Doll",
+}
+const BROWS := {
+	&"none": "None", &"dots": "Dots", &"lines": "Lines", &"thick": "Thick", &"bushy": "Bushy", &"arched": "Arched",
+	&"worried": "Worried", &"cross": "Stern", &"raised": "Raised", &"notched": "Notched", &"wavy": "Wavy",
+}
 const MOUTHS := {
 	&"cat": "Cat", &"smile": "Smile", &"fang": "Fang", &"smirk": "Smirk", &"tiny": "Tiny", &"tongue": "Tongue",
 	&"fangs": "Fangs", &"grin": "Grin", &"underbite": "Underbite", &"blep": "Blep", &"wobbly": "Wobbly", &"pout": "Pout",

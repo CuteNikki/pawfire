@@ -8,6 +8,9 @@ func run() -> void:
 		is_equal(Looks.parse_look(one.value), or_empty(one.look), "look %s" % str(one.value))
 		is_equal(Looks.parse_saved_look(one.value), or_empty(one.saved), "saved look %s" % str(one.value))
 		if one.known: is_equal(Looks.known_look(one.value), one.known, "known look %s" % str(one.value))
+	# One that says nothing about a part would leave the player's own there
+	for species: String in Presets.ALL: for one: Dictionary in Presets.ALL[species]: is_equal(Looks.parse_look(one.look), one.look, "all of the preset " + one.name)
+	for one: Array in wanted.older: is_equal(Looks.older_look(one[0]), one[1], "look for an older server")
 	for one: Array in wanted.lyings: is_equal([one[0], Looks.lie_down(one[0]), Looks.is_lying(one[0]), Looks.is_lasting(one[0])], one, "lying")
 	for one: Dictionary in wanted.catches:
 		var caught := Fish.pick_catch(PawRandom.new(int(one.seed)).next)
@@ -40,7 +43,7 @@ func run() -> void:
 		is_equal(SnowballRules.can_throw(at(one.from), at(one.velocity), at(one.from) + Vector3(0, one.since - SnowballRules.HIGH, 0)), one.can, "can throw")
 	var constants: Dictionary = wanted.constants
 	var mine := {
-		LOOKS_VERSION = Looks.VERSION, EMOTES = Looks.EMOTES, EMOTE_SECONDS = Looks.EMOTE_SECONDS, SPECIES_COATS = Looks.SPECIES_COATS, HAT_COLORS = Looks.HAT_COLORS, GLASSES_COLORS = Looks.GLASSES_COLORS, FACE_COLORS = Looks.FACE_COLORS, CLOTHES_COLORS = Looks.CLOTHES_COLORS, BACK_COLORS = Looks.BACK_COLORS,
+		LOOKS_VERSION = Looks.VERSION, COAT_COLORS = Looks.COAT_COLORS, EYE_COLORS = Looks.EYE_COLORS, NOSE_COLORS = Looks.NOSE_COLORS, BLUSH_COLORS = Looks.BLUSH_COLORS, CLOTH_COLORS = Looks.CLOTH_COLORS, EMOTES = Looks.EMOTES, EMOTE_SECONDS = Looks.EMOTE_SECONDS, SPECIES_COATS = Looks.SPECIES_COATS, HAT_COLORS = Looks.HAT_COLORS, GLASSES_COLORS = Looks.GLASSES_COLORS, FACE_COLORS = Looks.FACE_COLORS, CLOTHES_COLORS = Looks.CLOTHES_COLORS, BACK_COLORS = Looks.BACK_COLORS,
 		CATCH_INFO = Fish.CATCH_INFO, FINDS = Collection.FINDS, TABLES = TableRules.TABLES, TABLE = TableRules.TABLE, EVERYONES_CAMP = Camps.EVERYONES_CAMP, LIMITS = GameRules.LIMITS, REASONS = Moderation.REASONS,
 		BAN_HOURS = Moderation.BAN_HOURS, MEASURES = Moderation.MEASURES, GAME_NAMES = BoardGames.GAME_NAMES, DANCE_MOVES = Protocol.DANCE_MOVES, HOLIDAYS = {},
 	}

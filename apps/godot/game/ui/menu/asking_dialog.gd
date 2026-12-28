@@ -38,7 +38,7 @@ func mounted() -> void:
 func close() -> void: UiState.the.change({ &"asking": {} })
 
 func _input(event: InputEvent) -> void:
-	if not UiState.the.asking or not event.is_action_pressed(&"ui_cancel"): return
+	if not UiState.the.asking or not Ui.goes_back(event, self): return
 	get_viewport().set_input_as_handled()
 	close()
 
@@ -53,6 +53,8 @@ func _start(asking: Dictionary) -> void:
 	if not asking:
 		Ui.give_back_cursor(self)
 		return
+	# Such as the list of players that it was asked in, which would lie on top
+	if UiPopover.opened: UiPopover.opened.close()
 	Ui.lend_cursor(self)
 	if Ui.device == &"touch": return
 	await get_tree().process_frame
@@ -74,7 +76,7 @@ func _take_measure() -> void:
 	_is_busy = true
 	rerender()
 	# The lists behind it are read again once it's gone, and have to know of it by then
-	await Ui.game.take_measure(_asking.target, _asking.name, { measure = _measure, reason = _reason, note = _note, hours = _hours if Moderation.is_ban(_measure) else null })
+	await Ui.game.take_measure(_asking.target, _asking.name, { measure = _measure, reason = _reason, note = _note, hours = _hours if Moderation.is_ban(_measure) else null }, _asking.get("look"))
 	close()
 
 func _camp() -> String: return _asking.get("camp", UiState.the.about().get("name", "your camp"))

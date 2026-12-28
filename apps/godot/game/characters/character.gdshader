@@ -59,14 +59,18 @@ uniform vec3 mouth_line;
 uniform vec3 nose_color;
 uniform vec3 blush;
 uniform vec3 whisker_line;
-// A cell, how big it is, and how far it's moved, or where it is
+uniform vec3 whisker_edge;
+uniform vec3 brow_line;
+// A cell, how big it is, and how far it's moved
 uniform vec4 left_eye = vec4(0.0, 1.0, 0.0, 0.0);
 uniform vec4 right_eye = vec4(1.0, 1.0, 0.0, 0.0);
-uniform vec4 left_lash = vec4(-1.0, 1.0, 0.0, 0.0);
-uniform vec4 right_lash = vec4(-1.0, 1.0, 0.0, 0.0);
-uniform vec3 brow;
-uniform int brow_kind;
-uniform bool is_scared;
+// A small cell, how far it turns down on the outside, and where it is
+uniform vec4 left_lash = vec4(-1.0, 0.0, 0.0, 0.0);
+uniform vec4 right_lash = vec4(-1.0, 0.0, 0.0, 0.0);
+uniform float lash_size = 1.0;
+// A small cell, how high up it is, and how far it turns down on the outside
+uniform vec3 left_brow = vec3(-1.0, 0.0, 0.0);
+uniform vec3 right_brow = vec3(-1.0, 0.0, 0.0);
 uniform bool has_tears;
 uniform int mouth_cell;
 uniform vec3 nose = vec3(-1.0, 1.0, 1.0);
@@ -74,6 +78,7 @@ uniform vec3 nose = vec3(-1.0, 1.0, 1.0);
 uniform bool nose_line;
 uniform int cheek_cell = -1;
 uniform int whisker_cell = -1;
+uniform vec2 whiskers_at = vec2(49.0, -23.0);
 uniform ivec2 fur_layers;
 uniform vec3 face_light;
 uniform vec3 face_dark;
@@ -129,10 +134,10 @@ void vertex() {
 	dye = int(CUSTOM0.w + 0.01) % 8;
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
-	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, spot, MODEL_MATRIX);
+	if (piece == NECKWEAR) VERTEX += on_neck(spot) + end_blown(VERTEX, spot, MODEL_MATRIX);
 	if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, spot, CUSTOM2.w, legs.w, MODEL_MATRIX);
 	else if (piece == BODY) VERTEX += below_lap(VERTEX, spot);
-	else if (piece == BACK) VERTEX += on_back(VERTEX, spot, CUSTOM2.w, MODEL_MATRIX);
+	else if (piece == BACK) VERTEX += on_back(VERTEX, NORMAL, spot, CUSTOM2.w, MODEL_MATRIX);
 	vec4 closer = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, hangs_nearer(spot), 0.0));
 	STEP_OUT;
 	if (piece == NECKWEAR && !IN_SHADOW_PASS) POSITION.z = closer.z / closer.w * POSITION.w;
@@ -238,9 +243,10 @@ vec3 arm_color(vec3 p, float aside) {
 }
 
 // The same numbers as in `face_cells.gd`
-const vec2 CELLS = vec2(10.0, 7.0);
+const vec2 CELLS = vec2(10.0, 8.0);
 const vec2 SMALL_CELLS = CELLS * 2.0;
-const vec2 EYE_SPAN = vec2(52.0, 39.76);
+const vec2 EYE_CELLS = CELLS * vec2(2.0, 1.0);
+const vec2 EYE_SPAN = vec2(26.0, 39.76);
 const vec2 MOUTH_SPAN = vec2(30.0, 22.94);
 const vec2 CHEEK_SPAN = vec2(60.0, 45.88);
 const float FUR_FAR = 16.0;
@@ -261,22 +267,28 @@ vec4 cell_of(vec2 cells, int number, vec2 at, vec2 span, vec2 dx, vec2 dy) {
 	return textureGrad(faces, (vec2(float(number % columns), float(number / columns)) + 0.5 + place) / cells, dx * size, dy * size);
 }
 vec4 cell(int number, vec2 at, vec2 span, vec2 dx, vec2 dy) { return cell_of(CELLS, number, at, span, dx, dy); }
+// For something that turns down on the outside by an angle
+vec2 turned_by(vec2 at, float angle) { return vec2(at.x * cos(angle) - at.y * sin(angle), at.x * sin(angle) + at.y * cos(angle)); }
 // Lays the colors of a cell over the fur: those of its red, green and blue, and of what is none of them
 void lay(inout vec3 fur, vec4 parts, vec3 red, vec3 green, vec3 blue, vec3 black) {
 	if (parts.a < 0.004) return;
 	vec3 color = parts.r * red + parts.g * green + parts.b * blue + max(parts.a - parts.r - parts.g - parts.b, 0.0) * black;
 	fur = mix(fur, linear(color / parts.a), parts.a);
 }
-float to_brow(vec2 at) {
-	if (brow_kind == 1 && !is_scared) {
-		vec2 q = at - vec2(26.5, brow.y - 2.6);
-		return oval(vec2(q.x * 0.96891 - q.y * 0.24740, q.x * 0.24740 + q.y * 0.96891), vec2(3.3, 2.2));
-	}
-	vec2 ends = is_scared ? vec2(22.0, 38.5) : vec2(23.0, 37.0);
-	float t = clamp((at.x - ends.x) / (ends.y - ends.x), 0.0, 1.0);
-	float y = mix(mix(brow.x, brow.y, t), mix(brow.y, brow.z, t), t);
-	float slope = 2.0 * mix(brow.y - brow.x, brow.z - brow.y, t) / (ends.y - ends.x);
-	return length(vec2(at.x - mix(ends.x, ends.y, t), (at.y - y) / sqrt(1.0 + slope * slope))) - 1.35;
+
+// Little arcs in rows on a head, as on a body: all over it but for the face. Fewer fit around the higher up a row is.
+float to_wool(vec2 angles) {
+	const float HIGH = 14.0;
+	const float BIG = 0.33;
+	float row = floor(angles.y / HIGH);
+	float middle = (row + 0.5) * HIGH;
+	float many = max(round(cos(radians(middle)) * 21.0), 3.0);
+	float at = (angles.x / 360.0 + 0.5) * many + row * 0.5;
+	float side = ((floor(at) + 0.5 - row * 0.5) / many - 0.5) * 360.0;
+	side = abs(side - 360.0 * round(side / 360.0));
+	if (middle < mix(42.0, 0.0, smoothstep(50.0, 90.0, side))) return 1.0;
+	vec2 curl = vec2((fract(at) - 0.5) / many * TAU * cos(radians(angles.y)), radians(angles.y - middle)) * BIG;
+	return max(abs(length(curl) - 0.02) - 0.0035, curl.y - 0.004);
 }
 
 vec3 head_color(vec3 ear) {
@@ -305,6 +317,7 @@ vec3 head_color(vec3 ear) {
 	fur = mix(fur, face_light, covers.x);
 	fur = mix(fur, face_dark, covers.y);
 	if (!pattern_under) fur = mix(mix(fur, pattern_color, covers.z), face_light, covers.w);
+	if (kind == WOOLLY) fur *= 1.0 - 0.13 * below(0.0, to_wool(angles)) * (1.0 - covers.x);
 	fur = mix(fur, spot.x > 0.0 ? left_ear : right_ear, below(0.0, ear.y));
 	fur = mix(fur, HORNS, below(0.0, ear.z));
 
@@ -315,13 +328,14 @@ vec3 head_color(vec3 ear) {
 		vec2 half_way = angles * side;
 		vec2 cheek = half_way - vec2(49.0, -23.0);
 		lay(fur, cell(cheek_cell, cheek, CHEEK_SPAN, dx, dy), blush, FRECKLE, blush, blush);
-		lay(fur, cell(whisker_cell, cheek, CHEEK_SPAN, dx, dy), whisker_line, whisker_line, whisker_line, whisker_line);
+		lay(fur, cell(whisker_cell, half_way - whiskers_at, CHEEK_SPAN, dx, dy), whisker_line, whisker_edge, whisker_line, whisker_line);
 		vec4 eye = is_left ? left_eye : right_eye;
 		vec4 lash = is_left ? left_lash : right_lash;
 		vec2 at = (angles - vec2(30.0 * side.x, -8.0) - eye.zw) / eye.y;
-		lay(fur, cell(int(eye.x), at, EYE_SPAN, dx, dy), is_left ? iris_left : iris_right, WHITE, eye_line, INK);
-		lay(fur, cell(int(lash.x), half_way - lash.zw, EYE_SPAN, dx, dy), eye_line, eye_line, eye_line, eye_line);
-		if (brow_kind > 0 || is_scared) fur = mix(fur, linear(eye_line), 1.0 - smoothstep(-soft, soft, to_brow(half_way)));
+		lay(fur, cell_of(EYE_CELLS, int(eye.x), at, EYE_SPAN, dx, dy), is_left ? iris_left : iris_right, WHITE, eye_line, INK);
+		lay(fur, cell_of(SMALL_CELLS, int(lash.x), turned_by((half_way - lash.zw) / lash_size, lash.y), MOUTH_SPAN, dx, dy), eye_line, eye_line, eye_line, eye_line);
+		vec3 brow = is_left ? left_brow : right_brow;
+		lay(fur, cell_of(SMALL_CELLS, int(brow.x), turned_by(half_way - vec2(30.0, brow.y), brow.z), MOUTH_SPAN, dx, dy), brow_line, brow_line, brow_line, brow_line);
 		if (has_tears) {
 			fur = mix(fur, linear(WET), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(30.0, -16.6), vec2(6.4, 2.6))));
 			fur = mix(fur, linear(TEAR), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(36.2, -17.6), vec2(2.5, 3.4))));

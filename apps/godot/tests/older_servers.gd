@@ -15,11 +15,16 @@ var look: Dictionary
 
 func run() -> void:
 	listener.listen(PORT, "127.0.0.1")
-	look = Looks.random_look(PawRandom.new(7).next).merged({ hat = "tiara", mouth = "fangs", glasses = "stars", clothes = "shirt" }, true)
+	# With colors that they know, as the others are in tests/looks.gd
+	look = Looks.older_look(Looks.random_look(PawRandom.new(7).next)).merged({ hat = "tiara", mouth = "fangs", glasses = "stars", clothes = "shirt" }, true)
 	var bare := Looks.older_look(look)
 	is_equal(bare, look.merged({ hat = "none", mouth = "fang" }, true), "only the hat and the mouth are what older servers don't let in")
 	is_equal(Looks.older_look(bare), bare, "and they know the rest")
 	for mouth in Looks.MOUTHS: is_true(Looks.older_look(look.merged({ mouth = mouth }, true)).mouth in ["cat", "smile", "fang", "smirk", "tiny", "tongue"], "they know a mouth like " + mouth)
+	for brows in Looks.BROWS: is_true(Looks.older_look(look.merged({ brows = brows }, true)).brows in ["none", "dots", "lines"], "and brows like " + brows)
+	for lashes in Looks.LASHES: is_true(Looks.older_look(look.merged({ lashes = lashes }, true)).lashes in ["none", "short", "long"], "and lashes like " + lashes)
+	for whiskers in Looks.WHISKERS: is_true(Looks.older_look(look.merged({ whiskers = whiskers }, true)).whiskers in ["none", "short", "long", "curly", "droopy", "dots"], "and whiskers like " + whiskers)
+	for shape in Looks.EYE_SHAPES: is_true(Looks.older_look(look.merged({ eyeShape = shape }, true)).eyeShape in ["round", "almond", "dreamy", "button", "slit", "sparkly"], "and eyes like " + shape)
 	for hat in Looks.HATS: is_true(Looks.older_look(look.merged({ hat = hat }, true)).hat in ["none", "beanie", "straw", "frog", "mushroom", "flowers", "santa"], "and a hat for " + hat)
 	for clothes in Looks.CLOTHES: is_true(Looks.older_look(look.merged({ clothes = clothes }, true)).clothes in ["none", "shirt", "sweater", "raincoat", "overalls"], "and clothes for " + clothes)
 

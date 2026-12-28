@@ -13,9 +13,11 @@ const TRAILS := 0.019
 const MOST_SPEED := 7.0
 const STEPS := 0.028
 const SWAYS := 0.16
-## And for each radian that a leg goes out to its side, how far to that one and how much wider all around.
-const LEGS_ASIDE := 0.05
+## And for each radian that a leg goes out to its side, how far to that one and how much wider all around, in metres. It pushes the hem
+## there at once and however stiff that is, up to this many times as far as something that easily moves.
+const LEGS_ASIDE := 0.125
 const LEGS_WIDER := 0.06
+const LEGS_PUSH := 4.0
 ## How far it's turned against the body, and how much wider it gets, for each radian a second.
 const TURNS := 0.05
 const TURNS_WIDER := 0.011
@@ -28,6 +30,11 @@ const MOST_RISING := 5.0
 const FLOATS_WIDER := 0.1
 ## With legs this far ahead someone begins to sit, and does.
 const LEGS_AHEAD := Vector2(0.45, 1.15)
+## A leg that kicks gets this far ahead below a hem, and one that's no further than the first isn't held back at all. Beyond that it
+## would come through the cloth.
+const LEG_KICKS := Vector2(0.45, 0.72)
+## And less than that by this much of how far out it is, as a hem is closer there.
+const LESS_ASIDE := 0.6
 ## Longer steps would make the spring overshoot more and more, and after a longer time than this it's where it should be.
 const LONGEST_STEP := 1.0 / 60.0
 const FORGETS := 0.25
@@ -47,6 +54,7 @@ var is_new := false
 
 var _moves := 0.0
 var _around := Vector4.ZERO
+var _swings := Vector4.ZERO
 var _from := 0.0
 var _speed := Vector4.ZERO
 var _hem_shown := Vector4.ZERO
@@ -70,32 +78,51 @@ func update(pose: Joints, speed: float, turning: float, rising: float, stride: f
 	var turned := clampf(turning, -MOST_TURNING, MOST_TURNING)
 	var rises := clampf(rising, -MOST_RISING, MOST_RISING)
 	var to := Vector4(
-		sin(stride) * walks * STEPS - (pose.sway + pose.chest_sway) * SWAYS + (pose.left_leg_out - pose.right_leg_out) * LEGS_ASIDE,
+		sin(stride) * walks * STEPS - (pose.sway + pose.chest_sway) * SWAYS,
 		-minf(speed, MOST_SPEED) * TRAILS + cos(stride * 2.0) * walks * STEPS * 0.4,
 		-turned * TURNS,
-		absf(turned) * TURNS_WIDER + (absf(pose.left_leg_out) + absf(pose.right_leg_out)) * LEGS_WIDER + (-rises * FALLS_WIDER if rises < 0.0 else -rises * RISES_CLOSER) + float(is_sinking) * FLOATS_WIDER
+		absf(turned) * TURNS_WIDER + (-rises * FALLS_WIDER if rises < 0.0 else -rises * RISES_CLOSER) + float(is_sinking) * FLOATS_WIDER
 	) * free
 	if seconds > FORGETS:
-		hem = to
+		_swings = to
 		_speed = Vector4.ZERO
 	else:
 		var steps := maxi(1, ceili(seconds / LONGEST_STEP))
 		var step := seconds / steps
 		var slowing := 2.0 * DAMPING * sqrt(FIRMNESS)
 		for i in steps:
-			_speed += ((to - hem) * FIRMNESS - _speed * slowing) * step
-			hem += _speed * step
+			_speed += ((to - _swings) * FIRMNESS - _speed * slowing) * step
+			_swings += _speed * step
+	hem = _swings
+	# The ends of a scarf are too far up for that
+	var push := free * minf(1.0 / _moves, LEGS_PUSH) if _from else 0.0
+	hem.x += (pose.left_leg_out - pose.right_leg_out) * LEGS_ASIDE * push
+	hem.w += (absf(pose.left_leg_out) + absf(pose.right_leg_out)) * LEGS_WIDER * push
 	var lap := smoothstep(LEGS_AHEAD.x, LEGS_AHEAD.y, -(pose.left_leg + pose.right_leg) / 2.0) * pose.rest
-	legs = Vector4(lap, -sin(pose.left_leg), -sin(pose.right_leg), _moves)
+	legs = Vector4(lap, _ahead(pose.left_leg), _ahead(pose.right_leg), _moves)
 	if _from and lap > 0.0:
 		var up := hips.basis.y.normalized()
 		waist = Vector4(up.x, up.z, up.dot(hips * (Vector3.UP * _from - Animal.HIPS_AT)), _from)
 	is_new = (legs - _legs_shown).length_squared() > ALMOST * ALMOST or (waist - _waist_shown).length_squared() > ALMOST * ALMOST or (hem - _hem_shown).length_squared() > ALMOST * ALMOST
 
 
+## How far ahead a leg is, and above 1 by how much it's raised higher than that.
+static func _ahead(leg: float) -> float: return -sin(leg) if leg > -PI / 2.0 else 1.0 - PI / 2.0 - leg
+
+
+## How far a leg that `swing`s ahead gets, in radians below 0, with this around it: whoever sits has it on their lap.
+func holds_back(swing: float, out: float, rest: float) -> float:
+	if not _from: return swing
+	var free := maxf(0.0, LEG_KICKS.x - maxf(0.0, out) * LESS_ASIDE)
+	if swing >= -free: return swing
+	var most := LEG_KICKS.y - LEG_KICKS.x
+	return lerpf(-free - most * tanh((-swing - free) / most), swing, rest)
+
+
 ## Nothing swings any more.
 func come_to_rest() -> void:
 	hem = Vector4.ZERO
+	_swings = Vector4.ZERO
 	_speed = Vector4.ZERO
 
 

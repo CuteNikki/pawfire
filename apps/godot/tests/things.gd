@@ -14,6 +14,17 @@ var problems := 0
 func _init() -> void:
 	_test.call_deferred()
 
+# One that's thrown at a fire falls into it, from every side, and one next to it doesn't
+func _snowball(things: Things, fire: int) -> void:
+	var foot := things.flames_at(fire) + Vector3.DOWN * Things.LIGHT_ABOVE
+	var falls := 0
+	for i in 8:
+		var from := foot + Vector3(sin(i * TAU / 8), 0.0, cos(i * TAU / 8)) * 2.6 + Vector3.UP * SnowballRules.HIGH
+		var ends := SnowballLanding.of(Here.land, from, SnowballRules.aim_at(from, foot + Vector3.UP * 0.2))
+		if things.douse(ends.place()) == fire: falls += 1
+	_check(falls == 8, "a snowball falls into a fire, %d of 8" % falls)
+	_check(things.douse(foot + Vector3(1.6, 0.0, 0.0)) == -1, "but not from next to it")
+
 func _test() -> void:
 	var lamps := Lamps.new()
 	var camera := Camera3D.new()
@@ -41,10 +52,12 @@ func _test() -> void:
 		Here.set_lit(small, true)
 		for i in 100: things.update(STEP, camera, EYES, 1)
 		_check(things.glow_of(small) == 1.0, "a fire catches")
+		_snowball(things, small)
 		Here.set_lit(small, false)
 		for i in 200: things.update(STEP, camera, EYES, 1)
 		_check(things.glow_of(small) == 0.0, "a fire goes out")
 		_check(things.glow_of(0) == 1.0, "the one in the middle doesn't")
+		_check(things.douse(things.flames_at(small)) == -1, "a snowball does nothing to one that's out")
 		for prop in Here.land.props:
 			for board in prop.boards: _board(board)
 			if prop.kind != &"log": continue

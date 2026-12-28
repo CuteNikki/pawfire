@@ -5,8 +5,9 @@ extends RefCounted
 ## How long it takes to begin and to end, in seconds.
 const EASES := 0.35
 const LEAST := 0.01
-## How often a second someone bobs along with a dance.
-const BEATS := 1.9
+## How far a heel comes up for someone who bobs along with a dance, in radians, and how far down its knees let it, in metres.
+const BOBS_HEEL := 0.45
+const BOBS_DOWN := 0.018
 ## How far to the side, down and up an arm points, in radians, and how far aside it stays at least, for what's ahead and what's high up.
 const POINTS_ASIDE := 1.4
 const POINTS_DOWN := 0.5
@@ -24,8 +25,9 @@ static func liveliness() -> float: return CALM if is_calm else 1.0
 
 
 ## Changes the pose of someone who stands or sits. `way` is where it is, in radians to their left and up, `time` for how long they
-## have been at it, and `lasts` for how long they will be, both in seconds.
-static func play(manner: StringName, pose: Joints, time: float, lasts: float, way: Vector2, is_standing: bool, has_free_paws: bool) -> void:
+## have been at it, and `lasts` for how long they will be, both in seconds. `beat` is how far the phrase of everybody who dances is, as in
+## `Choreography`, or below 0 without one.
+static func play(manner: StringName, pose: Joints, time: float, lasts: float, way: Vector2, is_standing: bool, has_free_paws: bool, beat := -1.0) -> void:
 	var much := Poses.held(0.0, lasts, time, EASES)
 	if much < LEAST: return
 	match manner:
@@ -40,7 +42,7 @@ static func play(manner: StringName, pose: Joints, time: float, lasts: float, wa
 		&"sniffs": _sniff(pose, time, much, has_free_paws)
 		&"dips": _dip(pose, time, much, is_standing)
 		&"braces": _brace(pose, time, much, way.x, is_standing, has_free_paws)
-		&"bobs": _bob(pose, time, much, is_standing, has_free_paws)
+		&"bobs": _bob(pose, beat if beat >= 0.0 else time, much, is_standing, has_free_paws)
 
 
 # Towards it, up on its toes
@@ -207,16 +209,23 @@ static func _brace(pose: Joints, time: float, much: float, way: float, is_standi
 
 # Along with whoever dances there, in the knees
 static func _bob(pose: Joints, time: float, much: float, is_standing: bool, has_free_paws: bool) -> void:
-	var beat := time * BEATS * PI
+	var beat := time * Dances.TEMPO * PI
 	var down := absf(sin(beat)) * much * liveliness()
 	var side := sin(beat) * much * liveliness()
-	pose.squash -= down * 0.05
+	pose.squash -= down * (0.02 if is_standing else 0.05)
 	pose.tilt += side * 0.09
 	pose.chest_sway += side * 0.05
 	pose.tail_wag += side * 0.35
-	if is_standing: pose.shift += side * 0.018
+	if is_standing:
+		pose.shift += side * 0.026
+		pose.rise -= down * BOBS_DOWN
+		# The foot that carries nothing is on its toes
+		pose.left_toes -= maxf(0.0, -side) * BOBS_HEEL
+		pose.right_toes -= maxf(0.0, side) * BOBS_HEEL
 	if not has_free_paws: return
-	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.65, -0.1 - down * 0.25, 1.4 + down * 0.3)
+	for is_left: bool in [true, false]:
+		var goes := side if is_left else -side
+		_raise_arm(pose, is_left, much, 0.65 + goes * 0.08, -0.1 - down * 0.15 - goes * 0.2, 1.3 + down * 0.15 + goes * 0.2)
 
 
 static func _tremble(pose: Joints, time: float, amount: float) -> void:

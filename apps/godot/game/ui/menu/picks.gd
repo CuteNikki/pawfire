@@ -4,14 +4,22 @@ class_name Picks
 static func _group(label: String, value: String, inner: Dictionary, is_off := false) -> Dictionary:
 	return H.column([H.row([H.label(label + ":", &"Bold"), H.label(value, &"MutedBold")], 4), inner], 6, { &"modulate": Color(1, 1, 1, 0.4 if is_off else 1.0) })
 
-# Colors, from one of LookNames' lists. They go by `on_pick`, with the name of the color.
-static func swatches(label: String, paints: Dictionary, value: String, on_pick: Callable, is_off := false) -> Dictionary:
+# The color of one part of the player's character: those that LookNames has names for, and at the end any other
+static func swatches(label: String, names: Dictionary, part: String, on_pick: Callable, is_off := false) -> Dictionary:
 	const COLUMNS := 10
-	var all: Array = paints.keys().map(func(option: String) -> Dictionary: return H.of(UiRound, {
-		&"paint": Color(paints[option][1]), &"is_picked": option == value, &"disabled": is_off, &"tooltip_text": paints[option][0], &"accessibility_name": paints[option][0],
+	const OWN := "Your own"
+	var value: String = UiState.the.look[part]
+	var paint := func(option: String) -> Color: return Looks.color_of(Looks.OPTIONS[part], option)
+	var all: Array = names.keys().map(func(option: String) -> Dictionary: return H.of(UiRound, {
+		&"paint": paint.call(option), &"is_picked": option == value, &"disabled": is_off, &"tooltip_text": names[option], &"accessibility_name": names[option],
 	}, null, { &"pressed": on_pick.bind(option) }))
-	for i in range(all.size(), COLUMNS): all.append(H.of(Control, { &"size_flags_horizontal": H.FILL }))
-	return _group(label, "-" if is_off else paints[value][0], H.grid(COLUMNS, all, 6), is_off)
+	var is_own := not names.has(value)
+	all.append(H.of(OwnColor, {
+		&"paint": paint.call(value) if is_own else Color.TRANSPARENT, &"is_picked": is_own, &"disabled": is_off, &"tooltip_text": "Mix your own", &"accessibility_name": "Mix your own",
+		&"mixer": { &"value": func() -> Color: return paint.call(UiState.the.look[part]), &"on_pick": on_pick },
+	}))
+	for i in range(all.size(), ceili(all.size() / float(COLUMNS)) * COLUMNS): all.append(H.of(Control, { &"size_flags_horizontal": H.FILL }))
+	return _group(label, "-" if is_off else OWN if is_own else names[value], H.grid(COLUMNS, all, 6), is_off)
 
 static func words(label: String, names: Dictionary, value: String, on_pick: Callable, is_off := false, columns := 3) -> Dictionary:
 	# Four of them only fit on a phone if they are smaller

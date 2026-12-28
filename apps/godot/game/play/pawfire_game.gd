@@ -132,7 +132,7 @@ func read_public_parties() -> Variant: return await session.party_calls.read_pub
 
 # --- Looking after the game or a camp
 func read_moderation() -> Dictionary: return await session.moderation.read()
-func take_measure(target: Dictionary, name: String, asked: Dictionary) -> bool: return await session.moderation.take_measure(target, name, asked)
+func take_measure(target: Dictionary, name: String, asked: Dictionary, look: Variant = null) -> bool: return await session.moderation.take_measure(target, name, asked, look)
 func lift_measure(id: String) -> bool: return await session.moderation.lift_measure(id)
 func close_report(id: String) -> bool: return await session.moderation.close_report(id)
 func read_report_sound(id: String) -> PackedByteArray: return await session.moderation.read_report_sound(id)

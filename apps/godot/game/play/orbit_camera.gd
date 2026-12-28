@@ -32,6 +32,15 @@ const FOLLOWS := 18.0
 const ABOVE_FLOOR := 0.45
 const ABOVE_SEA := 0.1
 const NEAR := 0.1
+# What's closer to it than this isn't drawn, in metres. Depth gets coarser with the distance, and the further away `near` is, the
+# finer it stays: from high up in the air, docks and logs flickered with what lies right below them. So it's one of these: the last
+# one that's no more than such a share of how high up the camera is and of how far away from the player. Shadows go along with it,
+# and would shimmer if it changed all the time.
+const NEARS: Array[float] = [NEAR, 0.25, 0.5, 1.0]
+const NEAR_OF_HEIGHT := 0.4
+const NEAR_OF_DISTANCE := 0.2
+# It only gets smaller again once it's this much too large, or it would go back and forth
+const NEAR_KEEPS := 1.15
 const FAR := Sea.ENDS
 
 # The sideways part of a drag goes here instead, in radians, to turn something else than the camera
@@ -55,6 +64,8 @@ var is_steady := false
 var looks_up := true
 # Whether something else has the mouse and the fingers
 var is_off := false
+# Whether something else takes it closer to things than it would get by itself, such as over a board
+var gets_closer := false
 # Where tests hold it, as [its place, what it looks at] in the world, or nothing
 var held: Array[Vector3] = []
 var spins := false
@@ -65,6 +76,8 @@ var _focus := Vector3.ZERO
 var _yaw := 0.0
 var _pitch := 0.3
 var _distance := 5.2
+var _near := NEAR
+var _shifted := Vector2.ZERO
 
 func _init() -> void:
 	camera.near = NEAR
@@ -164,12 +177,24 @@ func follow(target: Vector3, seconds: float, in_air := false) -> void:
 	_distance += (distance - _distance) * (1.0 if is_steady else 1.0 - exp(-ZOOMS * seconds))
 	var tilted := maxf(_pitch, PITCH_LOW)
 	var at := _focus + Vector3(sin(_yaw) * cos(tilted), sin(tilted), cos(_yaw) * cos(tilted)) * _distance
-	if Here.land: at.y = maxf(at.y, maxf(Here.land.floor_height(at.x, at.z, _focus.y) + ABOVE_FLOOR, ABOVE_SEA))
+	if Here.land:
+		var below := maxf(Here.land.floor_height(at.x, at.z, _focus.y), 0.0)
+		at.y = maxf(at.y, maxf(below + ABOVE_FLOOR, ABOVE_SEA))
+		_see_from(NEAR if gets_closer else minf((at.y - below) * NEAR_OF_HEIGHT, at.distance_to(_focus) * NEAR_OF_DISTANCE))
 	camera.look_at_from_position(at, _focus)
 	camera.rotate_object_local(Vector3.RIGHT, tilted - _pitch)
 
+# Has `near` at no more than `most`, see `NEARS`
+func _see_from(most: float) -> void:
+	var next := NEAR
+	for one in NEARS: if one <= most or (one <= _near and one <= most * NEAR_KEEPS): next = one
+	if next == _near: return
+	_near = next
+	shift(_shifted)
+
 # How far the picture is moved over, as a share of its height, for the character to stand next to a menu
 func shift(by: Vector2) -> void:
+	_shifted = by
 	# Half of the picture is as high as this at the distance of `near`
-	var half := NEAR * tan(deg_to_rad(camera.fov / 2.0))
-	camera.set_frustum(half * 2.0, Vector2(by.x, -by.y) * half * 2.0, NEAR, FAR) if by else camera.set_perspective(camera.fov, NEAR, FAR)
+	var half := _near * tan(deg_to_rad(camera.fov / 2.0))
+	camera.set_frustum(half * 2.0, Vector2(by.x, -by.y) * half * 2.0, _near, FAR) if by else camera.set_perspective(camera.fov, _near, FAR)

@@ -18,6 +18,8 @@ const WAITS := 6.0
 const AROUND := 3.0
 # How big a snowball is for the water, where 1 is a character, how much snow falls out of a tree that one hits, and how far below
 const SNOW_PLOP := 0.25
+# How close to the ground of a puddle one has to end to fall into it, in metres
+const SNOW_ON_GROUND := 0.2
 const OFF_BRANCHES := 2.2
 const BELOW_BRANCHES := 0.5
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
@@ -513,9 +515,10 @@ func _splat(id: String, to: String) -> void:
 	heaven.flying.burst(animal.head_top(), 1.0, way)
 
 func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
-	if on == &"water":
+	if on == &"water" or Here.land.in_spring(at.x, Here.land.terrain_height(at.x, at.z), at.z) > 0 or (on == &"solid" and at.y < Here.land.terrain_height(at.x, at.z) + SNOW_ON_GROUND and scene.nature.puddles.is_in(at.x, at.z)):
 		scene.nature.splashes.plop(at.x, at.z, SNOW_PLOP)
 		return
+	if scene.things.douse(at) >= 0: noises.hiss(at)
 	noises.snow(at, &"breaks")
 	heaven.flying.burst(at, 1.0, way)
 	if on == &"branches": heaven.flying.burst(at - Vector3(0, BELOW_BRANCHES, 0), OFF_BRANCHES)
@@ -737,6 +740,7 @@ func _use_paws(seconds: float) -> void:
 
 # Looks at the board while the player plays
 func _lean_over(seconds: float) -> void:
+	orbit.gets_closer = table.has_camera
 	table.look(seconds, view.is_posing(), orbit.camera)
 	if table.needs_cursor != _points_at_board:
 		_points_at_board = table.needs_cursor
@@ -833,6 +837,7 @@ func _find_walkers(seconds: float) -> void:
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
 		walker.steps = one.animal.steps()
+		walker.wide = 0.42 if one.is_afloat() else Splashes.WIDE
 		walker.feet_together = one.animal.feet_together
 		if not _visitor_of.has(id):
 			_visitor_of[id] = Visitor.new()

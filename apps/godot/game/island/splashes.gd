@@ -2,10 +2,10 @@ class_name Splashes
 extends Node3D
 # Rings and trails on the water, and drops in the air: splash.ts of Pawfire
 
-const RINGS := 28
+const RINGS := 160
 const DROPS := 320
 # How long a ring takes to fade, in seconds
-const RING_LIFE := 1.3
+const RING_LIFE := 1.5
 const GRAVITY := 9.0
 # How fast bubbles rise, in m/s, and how long they last on the water, in seconds
 const BUBBLE_SPEED := 0.9
@@ -18,10 +18,24 @@ const DROPS_FROM := {
 }
 # Just above the sea, for rings to lie on it
 const SURFACE := 0.015
-# How often someone who stands in the water makes a ring, in seconds, and how many a second whoever walks through a hot spring
-const EVERY := 1.5
-const RIPPLES := 5.0
-# How fast someone has to come down to make a splash, in m/s
+# Rings around someone who stands, sits or floats in the water: how often one starts, how long it lasts, both in seconds, how far
+# it gets beyond them, in metres, and how well it shows
+const CALM := { every = 1.05, lasts = 3.1, far = 0.85, shows = 0.62 }
+# And those of each step
+const STEP := { lasts = 1.7, far = 0.45, shows = 0.42 }
+# How wide someone is where the water ends, in metres, unless `visitors` has it
+const WIDE := 0.22
+# From this speed on, steps throw up drops, in m/s
+const FAST := 2.2
+# How far someone in a puddle can go until it's measured again how much of it is around them, in metres, and how far beyond its edge
+# rings may get
+const MEASURES := 0.08
+const OVER := 0.04
+# Nobody gets this far from one frame to the next, unless they were put somewhere else, in metres
+const APART := 2.0
+# From this size on, drops make a ring where they come down, in metres
+const BIG := 0.028
+# How fast someone has to come down to make a splash, or jump up, in m/s
 const HARD := 1.5
 # What a puddle does under one foot, and under all of someone who jumps into it: how many drops, how fast they fly up and to the
 # sides in m/s, how big they are, and how wide the ring gets, in metres
@@ -46,20 +60,26 @@ class Drop:
 
 class Seen:
 	extends RefCounted
-	var y := 0.0
+	var at := Vector3.ZERO
 	var is_wet := false
-	var is_warm := false
 	var next := 0.0
+	var steps := 0
+	# Whether they were on their way up, or down, so fast that the water notices
+	var leaps := false
+	var falls := false
+	# How far they are from the edge of the puddle they're in, or below 0, and where they were when that was measured
+	var room := -1.0
+	var measured := Vector3.INF
 
 var land: Land
+var puddles: Puddles
 # The share of all particles there are, from 0 to 1
 var share := 1.0
 var rings := MultiMeshInstance3D.new()
 var drops := MultiMeshInstance3D.new()
-# Where each ring is, and its age and its size
-var ring_places := PackedVector3Array()
-var ring_ages := PackedFloat32Array()
-var ring_sizes := PackedFloat32Array()
+# The clock of the rings, which grow by themselves, and when the last one is gone, in seconds
+var time := 0.0
+var ends := 0.0
 var flying: Array[Drop] = []
 var next_ring := 0
 var next_drop := 0
@@ -77,12 +97,9 @@ func make(its_land: Land) -> void:
 	wake_material.shader = preload("res://game/island/wake.gdshader")
 	# After the sea, which it lies on
 	wake_material.render_priority = -5
-	ring_places.resize(RINGS)
-	ring_ages.resize(RINGS)
-	ring_ages.fill(RING_LIFE)
-	ring_sizes.resize(RINGS)
 	for i in DROPS: flying.append(Drop.new())
 	_start(rings, _ring_shape(), RINGS, preload("res://game/island/ring.gdshader"))
+	_forget_rings()
 	rings.material_override.render_priority = -4
 	var ball := SphereMesh.new()
 	ball.radius = 1
@@ -98,7 +115,6 @@ func _start(node: MultiMeshInstance3D, shape: Mesh, count: int, shader: Shader) 
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.multimesh = MultiMesh.new()
 	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	node.multimesh.use_colors = true
 	node.multimesh.mesh = shape
 	node.multimesh.instance_count = count
 	# They are wherever someone is
@@ -106,13 +122,14 @@ func _start(node: MultiMeshInstance3D, shape: Mesh, count: int, shader: Shader) 
 	node.visible = false
 	add_child(node)
 
+# From within the inner of its two lines to a bit beyond the outer one, which is 1 from the middle. It faces up.
 func _ring_shape() -> ArrayMesh:
-	const PARTS := 28
+	const PARTS := 40
 	var places := PackedVector3Array()
 	for i in PARTS + 1:
 		var way := Vector3(cos(i * TAU / PARTS), 0, sin(i * TAU / PARTS))
-		places.append(way)
-		places.append(way * 0.86)
+		places.append(way * 0.5)
+		places.append(way * 1.12)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = places
@@ -120,13 +137,21 @@ func _ring_shape() -> ArrayMesh:
 	shape.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
 	return shape
 
-# A ring that grows to `size` metres, on the sea or on water that's higher up
-func ring(x: float, z: float, size: float, y := 0.0) -> void:
+# A ring that grows to `size` metres, on the sea or on water that's higher up. It starts `from` so far from its middle, or a quarter
+# of its size, and shows as well as `shows`, up to 1.
+func ring(x: float, z: float, size: float, y := 0.0, from := -1.0, lasts := RING_LIFE, shows := 0.85) -> void:
 	var i := next_ring % RINGS
 	next_ring += 1
-	ring_places[i] = Vector3(x, y + SURFACE, z)
-	ring_ages[i] = 0
-	ring_sizes[i] = size
+	var says := Basis(Vector3(size * 0.25 if from < 0 else from, size, shows), Vector3(time, lasts, 0), Vector3.ZERO)
+	rings.multimesh.set_instance_transform(i, Transform3D(says, Vector3(x, y + SURFACE, z)))
+	ends = maxf(ends, time + lasts)
+
+# None of them are there any longer, so their clock can start again, for it to stay exact
+func _forget_rings() -> void:
+	time = 0
+	ends = 0
+	next_ring = 0
+	for i in RINGS: rings.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3(-1, 0.5, 0), Vector3.ZERO), Vector3.ZERO))
 
 # One to throw into the air, or null if it's left out
 func _new_drop() -> Drop:
@@ -158,7 +183,7 @@ func struggle(at: Vector3, time: float, seconds: float) -> void:
 		var turn := randf() * TAU
 		var spot := Vector3(at.x + cos(turn) * 0.38, SURFACE, at.z + sin(turn) * 0.38)
 		spray(spot, 4, 1.9)
-		ring(spot.x, spot.z, 0.35)
+		if randf() < 0.3: ring(spot.x, spot.z, 0.5)
 	if time < GOES_DOWN or randf() > seconds * 14: return
 	var drop := _new_drop()
 	if not drop: return
@@ -182,23 +207,23 @@ func fling(at: Vector3, soaked: StringName, shaking: float, seconds: float) -> v
 		# Off along the way it turns
 		_throw(at + Vector3(dx * out, up, dz * out), Vector3((dx - dz * 0.6) * speed, shaking * (0.4 + randf() * 1.2), (dz + dx * 0.6) * speed), 0.012 + randf() * 0.014)
 
-# How high the water is at a spot: that of a hot spring, or the sea
+# How high the water is at a spot: that of a hot spring or a puddle, or the sea
 func _water_at(x: float, z: float) -> float:
 	var y := land.terrain_height(x, z)
 	var spring := land.in_spring(x, y, z)
-	return y + spring if spring > 0 else 0.0
+	return y + spring if spring > 0 else maxf(0.0, y)
 
 # Something falls into the water, as big as `size`, where 1 is an animal
 func plop(x: float, z: float, size: float) -> void:
-	plopped.emit(Vector3(x, _water_at(x, z), z), size)
-	_rise(x, z, size)
+	var at := Vector3(x, _water_at(x, z), z)
+	plopped.emit(at, size)
+	_rise(at, size)
 
-# The water makes room for what falls into it
-func _rise(x: float, z: float, size: float) -> void:
-	var y := _water_at(x, z)
-	ring(x, z, 1.3 * size, y)
-	ring(x, z, 0.75 * size, y)
-	spray(Vector3(x, y + SURFACE, z), roundi(22 * size), 1.2 + 2.2 * size)
+# The water makes room for what falls into it, which is so wide, in metres
+func _rise(at: Vector3, size: float, wide := 0.0) -> void:
+	ring(at.x, at.z, wide + 1.9 * size, at.y, wide + 0.2 * size, 1.4 + 1.2 * size, 0.95)
+	ring(at.x, at.z, wide + 1.1 * size, at.y, wide, 1.2 + 1.4 * size, 0.8)
+	spray(at + Vector3.UP * SURFACE, roundi(30 * size), 1.2 + 2.2 * size)
 
 # A foot comes down in a puddle, or all of someone, up to 1 for the hardest
 func puddle(at: Vector3, strength: float) -> void:
@@ -206,6 +231,9 @@ func puddle(at: Vector3, strength: float) -> void:
 	var up := lerpf(FOOT.up, JUMP.up, strength)
 	var out := lerpf(FOOT.out, JUMP.out, strength)
 	var big := lerpf(FOOT.big, JUMP.big, strength)
+	# Not over the ground around it
+	var room := puddles.depth_at(at.x, at.z) if puddles else -1.0
+	if room > 0: wide = minf(wide, room + OVER)
 	ring(at.x, at.z, wide, at.y)
 	if strength > 0.5: ring(at.x, at.z, wide * 0.55, at.y)
 	# Most of it is pushed away to the sides, and a little goes straight up
@@ -222,45 +250,91 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 		seen.erase(id)
 		_leave_wake(id)
 	for id: Variant in visitors:
-		var at: Vector3 = visitors[id].at
-		var speed: float = visitors[id].speed
-		# Most of them are nowhere near any
-		var wet := at.y < -0.02 and land.terrain_height(at.x, at.z) < -0.04
+		var who: Dictionary = visitors[id]
+		var at: Vector3 = who.at
+		var speed: float = who.speed
+		var steps: int = who.get("steps", 0)
 		var last: Seen = seen.get(id)
 		if not last:
 			last = Seen.new()
-			last.y = at.y
-			last.is_wet = wet
+			last.at = at
+			last.steps = steps
 			seen[id] = last
-		var falls := (last.y - at.y) / seconds if seconds > 0 else 0.0
-		if wet and not last.is_wet and falls > HARD:
-			var strength := minf(1, falls / 6)
-			jumped_in.emit(Vector3(at.x, 0, at.z), -land.terrain_height(at.x, at.z), strength)
-			_rise(at.x, at.z, strength)
+		elif last.at.distance_squared_to(at) > APART * APART:
+			last.at = at
+			_leave_wake(id)
+		# Most of them are nowhere near any
+		var ground := land.terrain_height(at.x, at.z)
 		var warm := land.in_spring(at.x, at.y, at.z)
-		if warm > 0 and not last.is_warm and falls > HARD:
-			var top := at + Vector3.UP * warm
-			jumped_in.emit(top, land.in_spring(at.x, land.terrain_height(at.x, at.z), at.z), minf(1, falls / 6))
-			puddle(top, minf(1, falls / 6))
-		var moving := speed > 0.1
-		# Starting a moment after it stops
-		last.next = 0.3 if moving else last.next - seconds
-		if warm > 0 and (last.next <= 0 or (moving and randf() < seconds * RIPPLES)):
-			ring(at.x, at.z, 0.3 if moving else 0.42, at.y + warm)
-			last.next = EVERY
-		if wet and at.y > -1:
-			if last.next <= 0:
-				ring(at.x, at.z, 0.42)
-				last.next = EVERY
-			if not wakes.has(id):
-				wakes[id] = Wake.new(wake_material, SURFACE)
-				add_child(wakes[id])
-			wakes[id].follow(Vector2(at.x, at.z), moving, seconds)
-			wakes[id].update(seconds, Vector2(at.x, at.z))
-		else: _leave_wake(id)
-		last.y = at.y
+		var wet := warm > 0 or (at.y < -0.02 and ground < -0.04)
+		var up := (at.y - last.at.y) / seconds if seconds > 0 else 0.0
+		var top := at.y + warm if warm > 0 else 0.0
+		var wide: float = who.get("wide", WIDE)
+		if wet:
+			var deep := land.in_spring(at.x, ground, at.z) if warm > 0 else -ground
+			_stir(last, Vector3(at.x, top, at.z), up, deep, wide)
+			var moving := speed > 0.1
+			# Each step makes one, and they go on by themselves a moment after it stops
+			if moving:
+				last.next = 0.25
+				if steps != last.steps: _wade(at, top, speed, wide)
+			elif at.y > -1:
+				last.next -= seconds
+				if last.next <= 0:
+					ring(at.x, at.z, wide + CALM.far * randf_range(0.85, 1.15), top, wide, CALM.lasts, CALM.shows)
+					last.next = CALM.every
+			if at.y > -1:
+				if wakes.has(id) and absf(wakes[id].height - top - SURFACE) > 0.01: _leave_wake(id)
+				if not wakes.has(id):
+					wakes[id] = Wake.new(wake_material, top + SURFACE)
+					add_child(wakes[id])
+				wakes[id].width = maxf(wide, Wake.WIDTH)
+				wakes[id].follow(Vector2(at.x, at.z), moving, seconds)
+				wakes[id].update(seconds, Vector2(at.x, at.z))
+			else: _leave_wake(id)
+		else:
+			_leave_wake(id)
+			if puddles and puddles.level > 0: _stir_puddle(last, at, speed, steps, seconds)
+		last.at = at
+		last.steps = steps
 		last.is_wet = wet
-		last.is_warm = warm > 0
+		last.leaps = up > HARD
+		last.falls = up < -HARD
+
+# Someone jumps into the water, or up and down in it, where it ends at `top` and is so deep
+func _stir(last: Seen, top: Vector3, up: float, deep: float, wide: float) -> void:
+	var strength := minf(1, absf(up) / 6)
+	if not last.is_wet and up < -HARD:
+		jumped_in.emit(top, deep, strength)
+		_rise(top, strength, wide)
+	# They take some of it along
+	elif last.is_wet and up > HARD and not last.leaps:
+		ring(top.x, top.z, wide + 0.7, top.y, wide, 1.9, 0.75)
+		spray(top, roundi(4 + 8 * strength), 1.2 + strength)
+	# Down again without having left it
+	elif last.is_wet and last.falls and up > -0.5:
+		ring(top.x, top.z, wide + 0.9, top.y, wide, 2.1, 0.8)
+		spray(top, 6, 1.4)
+
+# There's only so much room for rings in a puddle, and it's too shallow for a trail
+func _stir_puddle(last: Seen, at: Vector3, speed: float, steps: int, seconds: float) -> void:
+	if last.measured.distance_squared_to(at) > MEASURES * MEASURES or last.next <= 0:
+		last.measured = at
+		last.room = puddles.depth_at(at.x, at.z) if at.y < land.terrain_height(at.x, at.z) + 0.05 else -1.0
+	var room := last.room + OVER
+	if speed > 0.1: last.next = 0.25
+	else: last.next -= seconds
+	if last.room < Puddles.SHORE:
+		if last.next <= 0: last.next = CALM.every
+	elif speed > 0.1:
+		if steps != last.steps: ring(at.x, at.z, minf(room, WIDE + STEP.far), at.y, minf(room, WIDE) * 0.6, STEP.lasts, STEP.shows * 1.4)
+	elif last.next <= 0:
+		if room > WIDE * 1.2: ring(at.x, at.z, minf(room, WIDE + CALM.far * 0.8), at.y, WIDE * 0.8, CALM.lasts * 0.8, CALM.shows)
+		last.next = CALM.every
+
+func _wade(at: Vector3, top: float, speed: float, wide: float) -> void:
+	ring(at.x, at.z, wide + STEP.far, top, wide * 0.7, STEP.lasts, STEP.shows)
+	if speed > FAST: spray(Vector3(at.x, top + SURFACE, at.z), 3, 0.7 + speed * 0.18)
 
 # What's left of a trail fades on its own
 func _leave_wake(id: Variant) -> void:
@@ -274,18 +348,12 @@ func update(seconds: float) -> void:
 		if not old_wakes[i].is_gone(): continue
 		old_wakes[i].queue_free()
 		old_wakes.remove_at(i)
+	time += seconds
+	rings.visible = time < ends
+	if rings.visible: (rings.material_override as ShaderMaterial).set_shader_parameter("time", time)
+	elif ends > 0: _forget_rings()
+	else: time = 0
 	var shown := 0
-	for i in RINGS:
-		ring_ages[i] += seconds
-		var part := ring_ages[i] / RING_LIFE
-		if part >= 1: continue
-		var size := ring_sizes[i] * (0.25 + 0.75 * (1 - (1 - part) ** 2))
-		rings.multimesh.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3.ONE * size), ring_places[i]))
-		rings.multimesh.set_instance_color(shown, Color(1, 1, 1, 0.75 * (1 - part)))
-		shown += 1
-	rings.multimesh.visible_instance_count = shown
-	rings.visible = shown > 0
-	shown = 0
 	for drop in flying:
 		if drop.size <= 0: continue
 		if drop.bubble > 0:
@@ -297,7 +365,11 @@ func update(seconds: float) -> void:
 		else:
 			drop.speed.y -= GRAVITY * seconds
 			drop.at += drop.speed * seconds
-			if drop.at.y < maxf(0, land.terrain_height(drop.at.x, drop.at.z)): drop.size = 0
+			var ground := land.terrain_height(drop.at.x, drop.at.z)
+			if drop.at.y < maxf(0, ground):
+				# Back in the sea
+				if ground < -0.04 and drop.size > BIG: ring(drop.at.x, drop.at.z, 5 * drop.size + 0.08, 0.0, 0.02, 0.9, 0.6)
+				drop.size = 0
 		if drop.size <= 0: continue
 		drops.multimesh.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3.ONE * drop.size), drop.at))
 		shown += 1

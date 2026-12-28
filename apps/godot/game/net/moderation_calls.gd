@@ -65,8 +65,9 @@ func read() -> Dictionary:
 
 # Does something about someone who plays, or whom a report is about, and tells in the chat how it went. `target` is { player } or
 # { report }, and `asked` { measure, reason, note, hours: one of Moderation.BAN_HOURS, only for bans }.
-func take_measure(target: Dictionary, called: String, asked: Dictionary) -> bool:
-	var who := session.chat.who_is(target.get("player", ""), called)
+# `look` is that of whoever is nowhere to be seen, for their face next to it.
+func take_measure(target: Dictionary, called: String, asked: Dictionary, look: Variant = null) -> bool:
+	var who := session.chat.who_is(target.get("player", ""), called, look)
 	var answer := await session.api.send("POST", ADDRESS + "/measures", target.merged(asked).merged({ hours = null }))
 	if answer.get("result") == "done":
 		session.chat.add_about(who, DONE[asked.measure])
@@ -114,7 +115,8 @@ func report(player: String, called: String, reason: String, note: String) -> voi
 	var who := session.chat.who_is(player, called)
 	var answer := await session.api.send("POST", "/api/reports", { player = player, reason = reason, note = note }, session.api.as_guest())
 	if answer.get("result") == "done":
-		session.chat.add_about(who, "Thank you, a game moderator will look at what {name} did. You can also block them")
+		var is_staff: bool = session.players.get(player, {}).get("role") != null
+		session.chat.add_about(who, "Thank you, a game moderator will look at what {name} did" + ("" if is_staff else ". You can also block them"))
 		return
 	var problems := { gone = "{name} isn't here anymore", often = "You have just reported {name}" }
 	session.chat.add_about(who, problems.get(answer.get("result"), FriendCalls.FAILED), "error")

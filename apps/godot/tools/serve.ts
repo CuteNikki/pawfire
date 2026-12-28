@@ -1,6 +1,7 @@
 // bun tools/serve.ts: a Pawfire server of its own for the test, with the game at / and the Godot version at /godot/.
 // Voices go over a LiveKit of its own: signals through this server, sound straight to ports 7891 TCP and 7892 UDP.
-// Phones use https on 5174, this computer http://localhost:5175. Bots walk around with /bots?n=30.
+// Phones use https on 5174, this computer http://localhost:5175. Bots walk around with /bots?n=30. Whoever signs in picks who they are
+// (tools/accounts.ts), and what they have stays for the next time. With SHIFT=100, all ports are that much higher, for a second one.
 import { mkdtempSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import {
@@ -11,13 +12,19 @@ import {
   randomLook,
   SEND_RATE,
 } from '../../pawfire/packages/shared/src';
+import { DEVELOPERS, openDatabase, openDiscord, ways } from './accounts';
 import { openGame } from './files';
 
 const HERE = `${import.meta.dir}/../build`;
 const PAWFIRE = `${import.meta.dir}/../../pawfire`;
 const CERTIFICATE = `${PAWFIRE}/apps/game/node_modules/.phone`;
-const GAME = 3012;
-const VOICE = { signals: 7890, tcp: 7891, udp: 7892, name: 'pawfire-godot-voice', key: 'test' };
+const SHIFT = Number(process.env.SHIFT ?? 0);
+const AGAIN = SHIFT ? `-${SHIFT}` : '';
+const GAME = 3012 + SHIFT;
+const PORTS = { phones: 5174 + SHIFT, computer: 5175 + SHIFT, database: 5440 + SHIFT };
+const PUBLIC_URL = `http://localhost:${PORTS.computer}`;
+const DATABASE = `pawfire-godot-database${AGAIN}`;
+const VOICE = { signals: 7890 + SHIFT, tcp: 7891 + SHIFT, udp: 7892 + SHIFT, name: `pawfire-godot-voice${AGAIN}`, key: 'test' };
 
 // Nobody else gets the secret, which is another one each time
 const secret = crypto.randomUUID() + crypto.randomUUID();
@@ -38,22 +45,28 @@ Bun.spawn(
   { env: { ...process.env, LIVEKIT_CONFIG: JSON.stringify(config) }, stdout: 'inherit', stderr: 'inherit' },
 );
 
-// Started in an empty folder, or it would read the settings for developing, with accounts and a database
+const discord = openDiscord();
+// Started in an empty folder, or it would read the settings for developing, with their accounts and their database
 const game = Bun.spawn(['bun', `${PAWFIRE}/apps/server/src/index.ts`], {
   cwd: mkdtempSync(`${tmpdir()}/pawfire-godot-`),
-  env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(GAME), HOST: '127.0.0.1', GAME_FILES: `${HERE}/pawfire`, LIVEKIT_URL: 'ws://voice', LIVEKIT_API_KEY: VOICE.key, LIVEKIT_API_SECRET: secret },
+  env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(GAME), HOST: '127.0.0.1', GAME_FILES: `${HERE}/pawfire`, LIVEKIT_URL: 'ws://voice', LIVEKIT_INSIDE_URL: `ws://127.0.0.1:${VOICE.signals}`, LIVEKIT_API_KEY: VOICE.key, LIVEKIT_API_SECRET: secret,
+    DATABASE_URL: await openDatabase(DATABASE, PORTS.database), PUBLIC_URL, DEVELOPERS, DISCORD_CLIENT_ID: 'test', DISCORD_CLIENT_SECRET: 'test', DISCORD_URL: discord.url.origin,
+  },
   stdout: 'inherit',
   stderr: 'inherit',
 });
 const end = () => {
   game.kill();
   Bun.spawnSync(['docker', 'rm', '-f', VOICE.name], { stderr: 'ignore', stdout: 'ignore' });
+  // Stopped, not killed, for all of it to be written
+  Bun.spawnSync(['docker', 'stop', DATABASE], { stderr: 'ignore', stdout: 'ignore' });
   process.exit();
 };
 process.on('SIGINT', end);
 process.on('SIGTERM', end);
 
 const godot = openGame(`${HERE}/web`);
+const server = ways(`http://127.0.0.1:${GAME}`, PUBLIC_URL, discord.url.origin);
 
 const land = new Land(landOf(EVERYONES_CAMP));
 const NAMES = ['Maple', 'Biscuit', 'Pebble', 'Clover', 'Mochi', 'Ember', 'Willow', 'Pumpkin', 'Hazel', 'Noodle'];
@@ -132,10 +145,11 @@ async function fetchFor(request: Request, self: Bun.Server<Link>) {
   const { pathname, search, searchParams, protocol, host } = new URL(request.url);
   const isVoice = pathname.startsWith('/rtc');
   if (pathname === '/ws' || (isVoice && request.headers.get('Upgrade') === 'websocket')) {
-    // Browsers say who they are in the address, the program in a header
+    // For voices, browsers say who they are in the address, and the program in a header
     const Authorization = request.headers.get('Authorization');
+    const game = server.headersFor(request);
     const up = new WebSocket(`ws://127.0.0.1:${isVoice ? VOICE.signals : GAME}${pathname}${search}`, {
-      headers: Authorization ? { Authorization } : {},
+      headers: isVoice ? (Authorization ? { Authorization } : {}) : { Origin: game.get('Origin') ?? '', Cookie: game.get('Cookie') ?? '' },
     });
     up.binaryType = 'arraybuffer';
     if (self.upgrade(request, { data: { up, waiting: [], voice: `${protocol === 'https:' ? 'wss' : 'ws'}://${host}` } })) return;
@@ -148,13 +162,14 @@ async function fetchFor(request: Request, self: Bun.Server<Link>) {
   }
   if (pathname === '/godot') return Response.redirect('/godot/');
   if (pathname.startsWith('/godot/')) return godot(pathname.slice('/godot/'.length), request);
-  const from = await fetch(`http://127.0.0.1:${isVoice ? VOICE.signals : GAME}${pathname}${search}`, {
+  if (!isVoice) return server.ask(request);
+  const from = await fetch(`http://127.0.0.1:${VOICE.signals}${pathname}${search}`, {
     headers: { 'Accept-Encoding': 'identity', Authorization: request.headers.get('Authorization') ?? '' },
   });
   return new Response(from.body, { status: from.status, headers: from.headers });
 }
 
 const tls = { key: Bun.file(`${CERTIFICATE}/key.pem`), cert: Bun.file(`${CERTIFICATE}/cert.pem`) };
-Bun.serve<Link>({ port: 5174, hostname: '0.0.0.0', tls, fetch: fetchFor, websocket });
-Bun.serve<Link>({ port: 5175, hostname: 'localhost', fetch: fetchFor, websocket });
-console.log('Pawfire at http://localhost:5175/, Godot at http://localhost:5175/godot/, phones on https port 5174');
+Bun.serve<Link>({ port: PORTS.phones, hostname: '0.0.0.0', tls, fetch: fetchFor, websocket });
+Bun.serve<Link>({ port: PORTS.computer, hostname: 'localhost', fetch: fetchFor, websocket });
+console.log(`Pawfire at ${PUBLIC_URL}/, Godot at ${PUBLIC_URL}/godot/, phones on https port ${PORTS.phones}`);

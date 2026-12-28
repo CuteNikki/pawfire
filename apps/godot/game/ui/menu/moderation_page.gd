@@ -71,7 +71,7 @@ func _report(report: Dictionary) -> Dictionary:
 			], 4)),
 			People.buttons([
 				People.small("Join unseen", _look_into.bind(report.id)) if report.player and _is_at_camp() else null,
-				People.small("Do something", _ask.bind({ report = report.id }, report.name, { reason = report.reason })),
+				People.small("Do something", _ask.bind({ report = report.id }, report.name, { reason = report.reason, look = report.look })),
 			]),
 		],
 	}))
@@ -88,7 +88,7 @@ func _playing(one: Dictionary) -> Dictionary:
 		&"below": H.row([
 			People.small("Go to", _go_to.bind(one.player)) if _is_at_camp() else null,
 			People.small("Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player) }) if _is_at_camp() else null,
-			People.small("Warn or ban", _ask.bind({ player = one.player }, one.name), { &"is_off": not is_below }),
+			People.small("Warn or ban", _ask.bind({ player = one.player }, one.name, { look = one.look }), { &"is_off": not is_below }),
 		]) if one.player != state.you else null,
 	}))
 

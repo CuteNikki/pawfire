@@ -11,8 +11,11 @@ float hidden_at(vec3 seen_at, float closest, float wider) {
 	float ahead = seen_at.z;
 	// Wide enough for the player and what's around them
 	float aside = length(seen_at.xy / max(ahead, 0.01) - sight.xy / max(sight.z, 0.01));
-	float hidden = (1.0 - smoothstep(0.2 + wider, 0.26 + wider, aside)) * smoothstep(closest, closest * 2.2, sight.z - ahead);
-	return max(hidden, 1.0 - smoothstep(1.0 + wider * 5.0, 1.2 + wider * 5.0, length(seen_at)));
+	// Holes in a surface show the line around its other side, in metres, which has to be gone by then
+	float behind = wider > 0.0 ? 0.6 : 0.0;
+	float hidden = (1.0 - smoothstep(0.2 + wider, 0.26 + wider, aside)) * smoothstep(closest, closest * 2.2, sight.z - ahead + behind);
+	hidden = max(hidden, 1.0 - smoothstep(1.0 + wider * 5.0, 1.2 + wider * 5.0, length(seen_at) - behind));
+	return wider > 0.0 ? min(hidden * 2.0, 1.0) : hidden;
 }
 // With a soft edge of ever fewer dots
 float dots_at(vec2 at) { return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))); }

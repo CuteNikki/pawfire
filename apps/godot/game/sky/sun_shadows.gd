@@ -7,6 +7,8 @@ extends DirectionalLight3D
 # How far around the player there are shadows, in metres, and how far the fine ones go, whichever distance is picked
 const REACH := 26.0
 const FINE := 3.25
+# Fine shadows go over into the others within so many metres. It would be a line across them otherwise. How is in `light.gdshaderinc`.
+const CHANGES := 2.6
 const DISTANCES := { near = 0.6, usual = 1.0, far = 1.7 }
 # With fewer pixels to them, simple ones would be too coarse all the way
 const SIMPLE_REACH := 0.7
@@ -33,9 +35,11 @@ var reach := REACH
 var kind := ""
 # Where the shadow of something 1 m tall ended when it last turned
 var tip := Vector2.INF
+var _split := 0.0
 
 func _init() -> void:
 	directional_shadow_mode = MODE
+	directional_shadow_blend_splits = true
 	directional_shadow_fade_start = FADES
 	# The far sides of things cast them, as in three.js, so what's lit has none of its own on it
 	shadow_reverse_cull_face = true
@@ -66,6 +70,11 @@ func follow(way: Vector3, player: Vector3, camera: Camera3D) -> void:
 	var away := camera.global_position.distance_to(player)
 	var fine := pow(STEP, ceilf(log(away + FINE) / log(STEP)))
 	var farthest := pow(STEP, ceilf(log(away + reach) / log(STEP)))
+	# Godot has it that share of the way between where the camera sees first and last
+	var split := camera.near + fine / farthest * (farthest - camera.near)
+	if split != _split:
+		_split = split
+		RenderingServer.global_shader_parameter_set(&"shadow_split", Vector2(split, CHANGES))
 	if directional_shadow_max_distance == farthest and directional_shadow_split_1 == fine / farthest: return
 	directional_shadow_max_distance = farthest
 	directional_shadow_split_1 = fine / farthest

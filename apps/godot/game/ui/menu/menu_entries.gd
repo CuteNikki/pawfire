@@ -6,7 +6,8 @@ static func _high(columns: int) -> int: return 44 if Ui.is_small() else 48 if Ui
 # On the menu that the game opens with, and on the one while playing
 static func columns(is_home: bool) -> int:
 	const THREE := 570
-	if Ui.is_small(): return 3 if Ui.size.x >= THREE else 2
+	# Beside the character there's only half of it
+	if Ui.is_small(): return 3 if Ui.size.x >= (THREE * 1.4 if is_home and Ui.is_flat() else THREE) else 2
 	return 2 if Ui.is_low() and not is_home else 1
 
 # What most open the menu for

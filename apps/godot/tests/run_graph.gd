@@ -8,7 +8,8 @@ func run() -> void:
 	is_equal(RunGraph.known(&"work"), [&"processor"] as Array[StringName], "only what someone knows")
 	is_equal([RunGraph.end_of(&"ping"), RunGraph.end_of(&"work"), RunGraph.end_of(&"memory")], [15.0, 2.0, 500.0], "where they end")
 	RunGraph.note(10, { ping = 480.0 })
-	is_equal(RunGraph.end_of(&"ping"), 500.0, "with a spike")
+	is_equal(RunGraph.end_of(&"ping"), 15.0, "a spike doesn't flatten the rest")
+	is_true(RunGraph.pieces(&"ping", 15, Vector2(240, 32), 10)[0][10].y == RunGraph.THICK, "it reaches the top")
 	# Unknown for a while, and then again
 	for i in 5: RunGraph.note(11 + i, { ping = -1.0 })
 	RunGraph.note(16, { ping = 5.0 })
@@ -21,6 +22,12 @@ func run() -> void:
 	RunGraph.forget(&"ping")
 	RunGraph.note(201, { ping = 7.0 })
 	is_equal(RunGraph.pieces(&"ping", 10, Vector2(240, 32), 201).map(func(piece: PackedVector2Array) -> int: return piece.size()), [1], "forgotten")
+	RunGraph.clear()
+	# A slow start, and then for good
+	for i in 24: RunGraph.note(i, { ping = 900.0 if i < 3 else 18.0 + i % 5 })
+	is_equal(RunGraph.end_of(&"ping"), 30.0, "after a slow start")
+	for i in 8: RunGraph.note(24 + i, { ping = 200.0 })
+	is_equal(RunGraph.end_of(&"ping"), 200.0, "what lasts is no spike")
 	RunGraph.clear()
 	# However many frames there are, those of the last seconds are all there at any time
 	for rate: float in [30.0, 360.0, 1500.0]:

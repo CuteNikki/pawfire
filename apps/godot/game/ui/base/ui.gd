@@ -22,7 +22,9 @@ static var game := UiGame.new()
 # A phone, whichever way it's held
 static func is_small() -> bool: return size.x < 768 or size.y < 576
 # One that's held upright, or a window as narrow
-static func is_narrow() -> bool: return size.x < 768
+static func is_narrow() -> bool: return size.x < 768 and not is_flat()
+# One that's held on its side, with room next to a menu, but hardly any above and below
+static func is_flat() -> bool: return size.y < 480 and size.x > size.y * 1.5
 # The smallest of them
 static func is_tiny() -> bool: return size.x < 352
 # Laptops, where long menus don't fit in one column
@@ -40,3 +42,10 @@ static func sound(name: StringName) -> void: game.play_sound(name)
 # While something on the screen needs a cursor. Playing holds the mouse otherwise. Both may be called twice.
 static func lend_cursor(to: Object) -> void: HeldMouse.lend(to)
 static func give_back_cursor(from: Object) -> void: HeldMouse.give_back(from)
+
+# What goes back a step in a menu: Escape, or a right click on it, unless something is typed there, which a slip would lose
+static func goes_back(event: InputEvent, menu: Control) -> bool:
+	if event.is_action_pressed(&"ui_cancel"): return true
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_RIGHT: return false
+	var on := menu.get_viewport().gui_get_hovered_control()
+	return on != null and (on == menu or menu.is_ancestor_of(on)) and not on is LineEdit

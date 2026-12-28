@@ -108,6 +108,7 @@ func make_ground(its_land: Land, progress := Callable(), milliseconds := WORKS) 
 	splashes.name = "Splashes"
 	add_child(splashes)
 	splashes.make(land)
+	splashes.puddles = puddles
 	tell.call(0.6)
 	for kind: StringName in TREES: await _stand(_tree(kind, shapes), kind, 0, TREES[kind].tint, pause)
 	var rock := _rock("rock")

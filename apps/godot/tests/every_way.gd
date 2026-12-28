@@ -62,7 +62,7 @@ func _init(wears: Dictionary) -> void:
 	state.rain = &"none"
 
 # The names of all sets of ways, as `Poses.ways_of` has them
-static func sets() -> Array: return Poses.POSES.keys() + Gaits.SETS.keys() + Airs.SETS.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys()
+static func sets() -> Array: return Poses.POSES.keys() + [&"dance"] + Gaits.SETS.keys() + Airs.SETS.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys()
 
 # Those of a set, but for ways to walk and run that some animals share with everyone else
 static func styles(named: StringName) -> Array[int]:

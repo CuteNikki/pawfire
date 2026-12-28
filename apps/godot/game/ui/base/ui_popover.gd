@@ -58,13 +58,17 @@ func _place() -> void:
 	var by := anchor.get_global_rect()
 	var inner := _scroll.get_child(0) as Control
 	var wanted := maxf(width, inner.get_combined_minimum_size().x + room.get_minimum_size().x)
-	wanted = minf(wanted, size.x - EDGE * 2)
+	# It can't be narrower than that, and would stick out on one side
+	wanted = minf(maxf(wanted, _panel.get_combined_minimum_size().x), size.x - EDGE * 2)
 	var tall := inner.get_combined_minimum_size().y + room.get_minimum_size().y
 	var below := size.y - by.end.y - GAP - EDGE
 	var above := by.position.y - GAP - EDGE
 	var is_below := minf(tall, MOST_TALL) <= below or below >= above
 	var height := minf(minf(tall, MOST_TALL), below if is_below else above)
 	var at := Vector2(clampf(by.position.x if by.get_center().x < size.x / 2 else by.end.x - wanted, EDGE, size.x - EDGE - wanted), by.end.y + GAP if is_below else by.position.y - GAP - height)
+	# On phones it takes nearly all of the width
+	const NEARLY := 0.85
+	if wanted > size.x * NEARLY: at.x = (size.x - wanted) / 2
 	_panel.position = at.round()
 	_panel.size = Vector2(wanted, height).ceil()
 
@@ -72,7 +76,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed: close()
 
 func _input(event: InputEvent) -> void:
-	if not event.is_action_pressed(&"ui_cancel"): return
+	if not Ui.goes_back(event, self): return
 	get_viewport().set_input_as_handled()
 	close()
 
