@@ -66,11 +66,28 @@ var since := 0.0
 
 var _rounds: Dictionary[StringName, Rounds] = {}
 var _tails: Dictionary[StringName, Rounds] = {}
+## What the last `update` was asked for, and from when to when the answer stays the same.
+var _action := &""
+var _seed := 0
+var _lasts := false
+var _count := 0
+var _starts := 0.0
+var _ends := 0.0
+## The same for `wag`, with what the tail does then and whether it does that the other way around.
+var _tail_mood := &""
+var _tail_seed := 0
+var _tail_starts := 0.0
+var _tail_ends := 0.0
+var _tail_does := Callable()
+var _tail_turns := false
 
 
 ## `seed_` is who does it. What goes on for longer changes with the `time`, in seconds, and what doesn't is the same until
 ## the `count` of how many times they did it changes.
 func update(action: StringName, seed_: int, time: float, count: int) -> void:
+	if action == _action and seed_ == _seed and (time >= _starts and time < _ends if _lasts else count == _count):
+		if _lasts: since = time - _starts
+		return
 	var lasts := action in LENGTHS
 	var rounds: Rounds = _rounds.get(action)
 	if not rounds:
@@ -84,19 +101,32 @@ func update(action: StringName, seed_: int, time: float, count: int) -> void:
 	style = rounds.which
 	since = rounds.since if lasts else 0.0
 	side = SIDES.get(action, 1 if rounds.chance < 0.5 else -1)
+	_action = action
+	_seed = seed_
+	_lasts = lasts
+	_count = count
+	_starts = rounds.starts
+	_ends = rounds.ends
 
 
 ## What a tail does, on its own time, so that it doesn't always go with the same pose. Changes the pose. `beat` is what the
 ## tail moves to, which are its owner's steps while they walk.
 func wag(mood: StringName, pose: Joints, seed_: int, time: float, beat: float, effort := 0.0) -> void:
-	var rounds: Rounds = _tails.get(mood)
-	if not rounds:
-		var lengths := PackedFloat64Array()
-		lengths.resize(Poses.TAILS[mood].size())
-		rounds = Rounds.new(lengths, TAIL_LENGTHS)
-		_tails[mood] = rounds
-	rounds.at(seed_, time)
-	Poses.TAILS[mood][rounds.which].call(pose, beat, effort)
-	if rounds.chance < 0.5: return
+	if mood != _tail_mood or seed_ != _tail_seed or time < _tail_starts or time >= _tail_ends:
+		var rounds: Rounds = _tails.get(mood)
+		if not rounds:
+			var lengths := PackedFloat64Array()
+			lengths.resize(Poses.TAILS[mood].size())
+			rounds = Rounds.new(lengths, TAIL_LENGTHS)
+			_tails[mood] = rounds
+		rounds.at(seed_, time)
+		_tail_mood = mood
+		_tail_seed = seed_
+		_tail_starts = rounds.starts
+		_tail_ends = rounds.ends
+		_tail_does = Poses.TAILS[mood][rounds.which]
+		_tail_turns = rounds.chance >= 0.5
+	_tail_does.call(pose, beat, effort)
+	if not _tail_turns: return
 	pose.tail_swing = -pose.tail_swing
 	pose.tail_tip = -pose.tail_tip

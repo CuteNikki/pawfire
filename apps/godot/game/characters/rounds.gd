@@ -11,6 +11,9 @@ var which := 0
 var count := 0
 var chance := 0.0
 var since := 0.0
+## From when to when the one that's on is on, for those who keep what comes out of it that long.
+var starts := 0.0
+var ends := 0.0
 
 var _lengths: PackedFloat64Array
 var _gap: Vector2
@@ -65,6 +68,8 @@ func at(seed_: int, time: float) -> Rounds:
 	_from = _turns_from[index]
 	_until = _turns_from[index + 1] if index + 1 < _turns_from.size() else _long
 	since = passed - _from
+	starts = _began + _from
+	ends = _began + _until
 	count = now * _lengths.size() + index
 	return self
 

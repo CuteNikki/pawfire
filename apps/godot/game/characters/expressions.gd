@@ -228,6 +228,12 @@ static var FACES := {
 const ONGOING: Array[StringName] = [&"idle", &"walk", &"sit", &"lie", &"sleep", &"openArms", &"pat", &"patted"]
 
 var _rounds: Dictionary[StringName, Rounds] = {}
+## What `at` was asked for the last time, the answer, and from when to when it stays the same.
+var _mood := &""
+var _seed := 0
+var _beat: Beat
+var _starts := 0.0
+var _ends := 0.0
 
 
 ## Whether the face for a mood goes by the clock, or else by when the mood began.
@@ -237,16 +243,24 @@ static func is_ongoing(mood: StringName) -> bool:
 
 ## `seed_` is whose face it is, or which time it is that they do this, and `time` goes on by itself, in seconds.
 func at(mood: StringName, seed_: int, time: float) -> Beat:
+	if mood == _mood and seed_ == _seed and time >= _starts and time < _ends: return _beat
 	var acts: Array = FACES[mood].acts
 	var rounds: Rounds = _rounds.get(mood)
 	if not rounds:
 		rounds = Rounds.new(PackedFloat64Array(acts.map(_seconds_of)), FACES[mood].pause)
 		_rounds[mood] = rounds
 	rounds.at(seed_, time)
-	var left := rounds.since
+	_mood = mood
+	_seed = seed_
+	_ends = rounds.starts
 	for beat: Beat in acts[rounds.which]:
-		left -= beat.seconds
-		if left < 0.0: return beat
+		_starts = _ends
+		_ends += beat.seconds
+		_beat = beat
+		if time < _ends: return beat
+	_starts = _ends
+	_ends = rounds.ends
+	_beat = CALM
 	return CALM
 
 
