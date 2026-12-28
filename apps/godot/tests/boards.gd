@@ -278,6 +278,9 @@ func sits_down() -> void:
 		at_table.look(STEP, false, camera)
 	is_true(at_table.leans and at_table.is_inside and at_table.needs_cursor, "leans over it")
 	is_equal([told.size(), told[-1].turn, told[-1].looks, told[-1].promotes, told[-1].other], [1, "mine", "board", "", BEN], "what the panel shows")
+	# The picture is moved over to make room for the panel
+	var high := 2.0 * camera.near * tan(deg_to_rad(camera.fov / 2.0))
+	camera.set_frustum(high, Vector2(0, -high / 6.0), camera.near, camera.far)
 	# With the mouse: picked up, and put down there
 	session.sent.clear()
 	for cell: int in [12, 28]:
