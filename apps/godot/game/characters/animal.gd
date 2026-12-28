@@ -113,6 +113,12 @@ const SNORES_AFTER := 2.0
 const SHRUG := 0.05
 ## A head this high is easy to reach. Lower ones need some bending down.
 const EASY_REACH := 0.75
+# How far ahead and how high up the shoulder of someone is who leans over for a pat, and how far their paw gets from there, in metres
+const PATS_LEANING := 0.2
+const PATS_FROM := 0.5
+const PATS_REACH := 0.26
+# From how far to one side of straight ahead only the paw on that side pats, in radians
+const PATS_ASIDE := 0.35
 ## How far to its own side of someone's head a cat puts its paw. 0 is right on top.
 const PAT_SIDE := 0.9
 ## How long someone still enjoys a paw on their head once it's gone, in seconds.
@@ -886,6 +892,15 @@ func head_spot(from: Vector3) -> Vector3:
 	return place * CharacterShapes.on_head(place.basis.orthonormalized().transposed() * way, _hat)
 
 
+## Where someone who pats it from that spot in front of it has their paw: on top of its head if that's low enough, and otherwise as far up on
+## its side as an arm gets, which is never longer than an arm.
+func pat_spot(from: Vector3) -> Vector3:
+	var place := head_place().orthonormalized()
+	var top := place.affine_inverse() * head_spot(from)
+	var shoulder := place.affine_inverse() * (from + (place.origin - from).slide(Vector3.UP).normalized() * PATS_LEANING + Vector3.UP * PATS_FROM)
+	return place * CharacterShapes.on_head(_on_head_in_reach(Transform3D.IDENTITY, shoulder, top.normalized(), PATS_REACH).normalized(), _hat)
+
+
 ## Where its head ends in a direction from its middle, in the world.
 func surface_of_head(way: Vector3) -> Vector3: return head_place() * CharacterShapes.on_head(way, "none")
 
@@ -1063,8 +1078,10 @@ func _pose(state: State, seconds: float) -> Joints:
 		_takes.update(set_name, _seed, _time, count if does else _jumped)
 		style = _takes.style
 		side = _takes.side
-	# Waves with the paw that's free, and pats with the one on that side
-	if action == &"pat": side = -1 if way_to(reach_for) > 0.0 else 1
+	# Waves with the paw that's free, and pats with the one on that side. Straight ahead it's either, but always the same one.
+	if action == &"pat":
+		var aside := way_to(reach_for)
+		if absf(aside) > PATS_ASIDE: side = -1 if aside > 0.0 else 1
 	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
 	# With the paw that's free, as everything but a lamp is in the right one
 	elif waits: side = -1
@@ -1432,15 +1449,15 @@ func _spot_on_head(side: float) -> Vector3:
 
 
 ## Where the paw really gets, seen from the chest. Heads are big and arms are short: what's too far up is touched further down, as close as it gets.
-func _on_head_in_reach(head: Transform3D, shoulder: Vector3, way: Vector3) -> Vector3:
+func _on_head_in_reach(head: Transform3D, shoulder: Vector3, way: Vector3, reach := EASY_CHORD) -> Vector3:
 	var wanted := head * _beside_head(way)
-	if shoulder.distance_to(wanted) <= EASY_CHORD: return wanted
+	if shoulder.distance_to(wanted) <= reach: return wanted
 	var closest := (head.affine_inverse() * shoulder).normalized()
 	var near := 1.0
 	var far := 0.0
 	for time in REACH_TRIES:
 		var middle := (near + far) / 2.0
-		if shoulder.distance_to(head * _beside_head(way.lerp(closest, middle))) > EASY_CHORD: far = middle
+		if shoulder.distance_to(head * _beside_head(way.lerp(closest, middle))) > reach: far = middle
 		else: near = middle
 	return head * _beside_head(way.lerp(closest, near))
 

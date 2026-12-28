@@ -86,10 +86,11 @@ static var POSES: Dictionary[StringName, Array] = {
 	&"fly": FLYING,
 	&"soar": SOARING,
 	&"fall": FALLING,
-	&"sleep": [sleep, _sleep_2],
+	&"sleep": [sleep, _sleep_2, _sleep_3, _sleep_4],
 	&"dance": [_dance_1, _dance_2, _dance_3, _dance_4, _dance_5, _dance_6, _dance_7, _dance_8, _dance_9],
 	&"openArms": [open_arms, _open_arms_2, _open_arms_3],
-	&"pat": [_pat_1, _pat_2],
+	# Strokes and pats by turns, which is what `pats_until` and the sounds go by
+	&"pat": [_pat_1, _pat_2, _pat_3, _pat_4],
 	&"hug": [hug, _hug_2, _hug_3],
 	&"lie": [lie, _lie_2, _lie_3],
 	&"lieLeft": SIDE_TAKES,
@@ -383,11 +384,20 @@ static func _tail_guest_1(pose: Joints, time: float, _effort: float) -> void:
 ## Reaching for the head of someone to its right, and leaning away, or its own head would be in the way.
 static func reach_out(pose: Joints, time: float, _effort: float) -> void:
 	pose.right_reach = smooth(0.1, 0.5, time) * (1.0 - smooth(2.6, 2.95, time))
-	pose.sway = pose.right_reach * -0.2
-	pose.chest_sway = pose.right_reach * -0.23
+	pose.sway = pose.right_reach * -0.06
+	pose.chest_sway = pose.right_reach * -0.14
+	# With that shoulder over to them and its head out of the way
+	pose.hop = pose.right_reach * 0.02
+	pose.twist = pose.right_reach * 0.3
+	pose.chest_twist = pose.right_reach * 0.35
+	pose.head_turn = pose.right_reach * -0.5
+	pose.lean = pose.right_reach * 0.14
+	pose.chest_lean = pose.right_reach * 0.1
 	pose.tilt = pose.right_reach * -0.2
+	pose.nod = pose.right_reach * -0.2
 	pose.left_arm = 0.5
 	pose.left_arm_swing = 0.2
+	pose.left_elbow = 0.5
 	pose.tail_wag = sin(time * 5.0) * 0.3
 
 
@@ -446,8 +456,8 @@ static func sleep(pose: Joints, time: float, _effort: float) -> void:
 ## What a paw does for a pat, by which way of doing it that is, and how often it has done so.
 static func pats_until(style: int, time: float) -> int:
 	# Each stroke begins where the last one turned around
-	var turned := 0.5 if style == 0 else 0.0
-	return floori(((time - PATS_BEHIND) * (PATS_STROKE if style == 0 else PATS_PAT)) / PI - turned)
+	var turned := 0.5 if style % 2 == 0 else 0.0
+	return floori(((time - PATS_BEHIND) * (PATS_STROKE if style % 2 == 0 else PATS_PAT)) / PI - turned)
 
 
 # A spring in its step
@@ -711,6 +721,27 @@ static func _sleep_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_swing = sin(time * 9.0) * 0.25 * dream
 
 
+# A deep breath and a sigh every now and then, and its tail around itself
+static func _sleep_3(pose: Joints, time: float, _effort: float) -> void:
+	sleep(pose, time, 0.0)
+	var sigh := now_and_then(time, 8.0, 2.4)
+	pose.squash += sigh * 0.05
+	pose.chest_lean += sigh * -0.05
+	pose.nod += sigh * -0.06
+	pose.tail_swing = 0.35 + sin(time * 0.8) * 0.12
+	pose.tail_tip = 0.5
+
+
+# Kneading its pillow in a dream, one paw after the other
+static func _sleep_4(pose: Joints, time: float, _effort: float) -> void:
+	sleep(pose, time, 0.0)
+	var dream := now_and_then(time + 3.0, 9.0, 3.6)
+	var kneads := sin(time * 5.0) * dream
+	pose.right_arm_swing += kneads * 0.12
+	pose.left_arm_swing -= kneads * 0.12
+	pose.tail_tip = 0.3 + sin(time * 2.2) * 0.3 * dream
+
+
 # From one foot to the other
 static func _dance_1(pose: Joints, time: float, _effort: float) -> void:
 	var side := sin(beat_of(time) * 1.05)
@@ -907,13 +938,29 @@ static func _open_arms_3(pose: Joints, time: float, _effort: float) -> void:
 # Stroking
 static func _pat_1(pose: Joints, time: float, _effort: float) -> void:
 	reach_out(pose, time, 0.0)
-	pose.reach_side = sin(time * PATS_STROKE) * 0.09
+	pose.reach_side = sin(time * PATS_STROKE) * 0.06
 
 
 # Pat, pat, pat
 static func _pat_2(pose: Joints, time: float, _effort: float) -> void:
 	reach_out(pose, time, 0.0)
-	pose.reach_up = absf(sin(time * PATS_PAT)) * 0.09
+	pose.reach_up = absf(sin(time * PATS_PAT)) * 0.06
+
+
+# Round and round, as if to mess up its fur
+static func _pat_3(pose: Joints, time: float, _effort: float) -> void:
+	reach_out(pose, time, 0.0)
+	pose.reach_side = sin(time * PATS_STROKE) * 0.045
+	pose.reach_up = cos(time * PATS_STROKE) * 0.035
+	pose.hop += absf(sin(time * PATS_STROKE / 2.0)) * 0.015 * pose.right_reach
+
+
+# With one foot up and the other paw at its heart
+static func _pat_4(pose: Joints, time: float, _effort: float) -> void:
+	reach_out(pose, time, 0.0)
+	pose.reach_up = absf(sin(time * PATS_PAT)) * 0.045
+	Arms.left(pose, Arms.BELLY, pose.right_reach)
+	pose.left_leg = pose.right_reach * 0.55
 
 
 # Patting each other's back

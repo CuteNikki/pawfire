@@ -654,7 +654,7 @@ func _join_paws() -> void:
 		var other: Avatar = everyone.get(animal.other)
 		if not other or other.at().distance_to(one.at()) > Protocol.TOUCH_REACH: animal.stop_looping()
 		elif animal.emote == &"pat":
-			animal.reach_for = other.animal.head_spot(one.at())
+			animal.reach_for = other.animal.pat_spot(one.at())
 			if animal.emote_seconds < BOWS: other.animal.pat(one.at(), animal.is_patting())
 		elif other.animal.emote != &"hug" and animal.emote_seconds > HUG_PATIENCE: animal.stop_looping()
 
