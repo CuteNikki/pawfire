@@ -661,7 +661,7 @@ static func _brace(pose: Joints, time: float) -> void:
 	pose.lean = 0.14 + gust * 0.05
 	pose.chest_lean = 0.12 + gust * 0.03
 	pose.sway = sin(time * 2.7) * 0.03
-	pose.squash = -0.05 - gust * 0.015
+	pose.squash = -0.02 - gust * 0.01
 	pose.nod = -0.05
 	pose.leg_spread = 0.12
 	pose.right_leg = 0.16

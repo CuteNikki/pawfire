@@ -109,20 +109,21 @@ static func beat_of(time: float) -> float:
 	return time * PI * 2.0
 
 
-## Little jumps, `height` high, one for every half turn of `phase`: squashed on the ground, stretched on the way up
+## Little jumps, `height` high, one for every half turn of `phase`: a little lower on the ground, stretched on the way up
 ## and down. Returns how far up it is, up to 1.
 static func bounce(pose: Joints, phase: float, height: float) -> float:
 	# From -0.5 to 0.5, with the landing in the middle
 	var part: float = phase / PI - round(phase / PI)
 	if absf(part) < GROUNDED / 2.0:
 		pose.hop = 0.0
-		pose.squash -= cos((part / GROUNDED) * PI) * 0.1
+		pose.squash -= cos((part / GROUNDED) * PI) * 0.055
+		pose.chest_lean += cos((part / GROUNDED) * PI) * 0.05
 		return 0.0
 	# From 1 when it leaves the ground, to 0 at the top, and back
 	var fall := (0.5 - absf(part)) / (0.5 - GROUNDED / 2.0)
 	var up := 1.0 - fall * fall
 	pose.hop = up * height
-	pose.squash += fall * 0.06
+	pose.squash += fall * 0.04
 	return up
 
 
@@ -184,7 +185,7 @@ static func bound(pose: Joints, stride: float, effort: float) -> void:
 	var up := 0.0 if landed else 4.0 * time * (1.0 - time)
 	pose.hop = up * effort * 0.34
 	pose.surge = ((ahead if landed else 2.0 * time - 1.0)) * effort * 0.3
-	pose.squash = sin(time * PI) * -0.16 if landed else 0.09 * (1.0 - time)
+	pose.squash = sin(time * PI) * -0.06 if landed else 0.05 * (1.0 - time)
 	# The feet stay behind while they push, and reach ahead for the landing
 	pose.right_leg = 0.1 - ahead * 0.85
 	pose.left_leg = pose.right_leg
@@ -193,8 +194,10 @@ static func bound(pose: Joints, stride: float, effort: float) -> void:
 	pose.right_arm_swing = -0.15 + ahead * 0.75
 	pose.left_arm_swing = pose.right_arm_swing
 	pose.lean = effort * (0.16 - ahead * 0.1)
-	pose.chest_lean = 0.05 + ahead * 0.12
-	pose.nod = -0.1 - ahead * 0.06
+	# Its back takes the landing
+	var down := sin(time * PI) if landed else 0.0
+	pose.chest_lean = 0.05 + ahead * 0.12 + down * 0.18
+	pose.nod = -0.1 - ahead * 0.06 - down * 0.08
 	pose.tail_lift = 0.05 + up * 0.25
 
 
@@ -863,8 +866,9 @@ static func _dance_7(pose: Joints, time: float, _effort: float) -> void:
 	pose.twist = side * 0.55
 	pose.chest_twist = side * -1.0
 	pose.shift = side * 0.025
-	pose.squash = -0.02 - down * 0.09
-	pose.chest_lean = 0.04 + down * 0.12
+	pose.squash = -0.02 - down * 0.035
+	pose.leg_spread = down * 0.3
+	pose.chest_lean = 0.04 + down * 0.2
 	pose.nod = down * -0.12
 	pose.right_arm = 0.55
 	pose.left_arm = pose.right_arm
@@ -1110,15 +1114,20 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 	var over := LANDS + hard * LANDS_HARD
 	if time > over: return
 	var down := smooth(0.0, 0.07, time) * (1.0 - smooth(over * 0.25, over, time))
-	pose.squash -= down * (0.05 + hard * 0.07)
+	pose.squash -= down * (0.02 + hard * 0.03)
 	# Out of whatever they were folded to
 	pose.left_elbow = lerpf(pose.left_elbow, 0.35, down)
 	pose.right_elbow = lerpf(pose.right_elbow, 0.35, down)
 	pose.stretch *= 1.0 - down
 	pose.leg_spread += down * 0.2
 	if chance < 0.4 or hard < 0.25:
-		# Knees and arms take it
-		pose.chest_lean += down * (0.14 + hard * 0.16)
+		# One foot ahead, and its back and arms take it
+		pose.left_leg -= down * (0.25 + hard * 0.3)
+		pose.right_leg += down * (0.2 + hard * 0.3)
+		pose.lean += down * (0.06 + hard * 0.1)
+		pose.chest_lean += down * (0.12 + hard * 0.16)
+		# Its head stays up, but for a short nod
+		pose.nod += during(0.0, 0.3, time) * 0.14 - down * (0.08 + hard * 0.2)
 		pose.left_arm = lerpf(pose.left_arm, 0.95, down)
 		pose.right_arm = lerpf(pose.right_arm, 0.95, down)
 		pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.35, down)
@@ -1134,18 +1143,19 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 		pose.right_arm_swing -= wobble * 0.9
 	else:
 		# One paw on the ground, as a hero would
-		pose.squash -= down * 0.24
-		pose.lean += down * 0.7
-		pose.chest_lean += down * 0.48
+		pose.lean += down * 0.86
+		pose.chest_lean += down * 0.6
 		# With that shoulder down, as an arm is only as long as it is
-		pose.chest_sway += down * 0.12
-		pose.nod -= down * 0.95
+		pose.chest_sway += down * 0.3
+		pose.nod -= down * 1.16
 		pose.right_elbow = lerpf(pose.right_elbow, 0.05, down)
 		pose.left_arm = lerpf(pose.left_arm, 1.4, down)
 		pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.9, down)
 		pose.right_arm = lerpf(pose.right_arm, 0.1, down)
-		pose.right_arm_swing = lerpf(pose.right_arm_swing, -1.2, down)
-		pose.right_leg += down * 0.55
+		pose.right_arm_swing = lerpf(pose.right_arm_swing, -1.5, down)
+		pose.right_leg += down * 1.15
+		pose.left_leg -= down * 0.85
+		pose.hop -= down * 0.036
 
 
 ## Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose.
@@ -1462,7 +1472,7 @@ static func enjoy(pose: Joints, time: float, from: float, share: float) -> void:
 	# Not so far that their heads would touch
 	pose.lean += ahead * 0.1
 	pose.sway -= left * 0.1
-	pose.squash -= 0.08 * share
+	pose.squash -= 0.03 * share
 	raise(pose)
 	pose.tail_shake = lerpf(pose.tail_shake, 0.03, share)
 

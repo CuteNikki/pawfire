@@ -86,6 +86,8 @@ const FALLS_LANDS := 2.5
 const BLINKING: Array[StringName] = [&"open", &"wide", &"left", &"right", &"up"]
 ## How long a landing presses the cat down, and how long it has to fall for that, in seconds.
 const LANDING := 0.22
+## How much of its height a body can give or gain at most.
+const GIVES := 0.075
 const SHORT_FALL := 0.25
 ## After this many seconds in the air a landing can't get any harder.
 const LONG_FALL := 1.3
@@ -625,13 +627,14 @@ func _become(species: String) -> void:
 		if parent >= 0: _skeleton.set_bone_parent.call_deferred(bone, parent) if parent > bone else _skeleton.set_bone_parent(bone, parent)
 		return bone
 	add.call("hips", -1, HIPS_AT)
-	add.call("head", -1, NECK)
+	# On its own, not on the chest, so it keeps its shape whatever the body does
+	add.call("head", -1, HEAD_AT)
 	add.call("left arm", -1, LEFT_SHOULDER)
 	add.call("right arm", -1, RIGHT_SHOULDER)
 	add.call("left leg", HIPS, LEG_AT - HIPS_AT)
 	add.call("right leg", HIPS, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z) - HIPS_AT)
 	add.call("chest", HIPS, CHEST_AT - HIPS_AT)
-	for bone: int in [HEAD, LEFT_ARM, RIGHT_ARM]: _skeleton.set_bone_parent(bone, CHEST)
+	for bone: int in [LEFT_ARM, RIGHT_ARM]: _skeleton.set_bone_parent(bone, CHEST)
 	var spine: Array = CharacterShapes.info.tail
 	for i in Tail.PARTS:
 		add.call("tail %d" % i, TAIL + i - 1 if i else HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else HIPS_AT))
@@ -1403,10 +1406,14 @@ static func _turned(x: float, y: float, z: float) -> Quaternion:
 	return Quaternion(Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ))
 
 
+## How much shorter or taller a body really gets of what it's told to, which is never much: the rest is up to legs, backs and arms.
+static func _given(squash: float) -> float: return GIVES * tanh(squash / GIVES)
+
+
 func _apply() -> void:
 	_hips_turn = _turned(pose.lean, pose.twist + pose.roll, pose.sway)
-	var landing := sin(_landed / LANDING * PI) * -0.16 if _landed < LANDING else 0.0
-	var squash := pose.squash + landing + sin(_bounce * 22.0) * 0.09 * exp(-_bounce * 7.0)
+	var landing := sin(_landed / LANDING * PI) * -0.05 if _landed < LANDING else 0.0
+	var squash := _given(pose.squash + landing + sin(_bounce * 22.0) * 0.05 * exp(-_bounce * 7.0))
 	_hips_size = Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0)
 	# Squashed from its soles up, which stay where they are
 	_hips.origin = Vector3(pose.shift, GAP + pose.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
@@ -1654,13 +1661,20 @@ func _find_places() -> void:
 	_hips.basis = Basis(_hips_turn) * Basis.from_scale(_hips_size)
 	_chest = _hips * Transform3D(Basis(_chest_turn), CHEST_AT - HIPS_AT)
 	_head_at = _head.origin
-	_head = _chest * Transform3D(Basis(_head_turn), _head_at)
+	_head = Transform3D(Basis(_hips_turn * _chest_turn * _head_turn), _chest * _head_at)
+
+## Where its head is, seen from its chest: whatever gives there, the head doesn't.
+func _head_on_chest() -> Transform3D:
+	if _hips_size == Vector3.ONE: return Transform3D(Basis(_head_turn), _head_at)
+	return Transform3D(Basis(_chest_turn.inverse()) * Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn), _head_at)
+
 
 ## Where a chest is in a pose, seen from where someone stands on their feet.
 static func chest_of(joints: Joints) -> Transform3D:
 	var body := Basis(_turned(joints.lean, joints.twist + joints.roll, joints.sway))
-	var size := Basis.from_scale(Vector3(1.0 - joints.squash / 2.0, 1.0 + joints.squash, 1.0 - joints.squash / 2.0))
-	var at := Vector3(joints.shift, GAP + joints.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + joints.squash), joints.surge)
+	var squash := _given(joints.squash)
+	var size := Basis.from_scale(Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0))
+	var at := Vector3(joints.shift, GAP + joints.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), joints.surge)
 	return Transform3D(body * size, at) * Transform3D(Basis(_turned(joints.chest_lean, joints.chest_twist, joints.chest_sway)), CHEST_AT - HIPS_AT)
 
 
@@ -1700,7 +1714,7 @@ func _reached() -> Vector3:
 func _touch_head(is_left: bool, amount: float) -> void:
 	var side := 1.0 if is_left else -1.0
 	# Seen from the chest, as the arms are
-	var head := Transform3D(Basis(_head_turn), _head_at)
+	var head := _head_on_chest()
 	var shoulder := (_left_at if is_left else _right_at) + Vector3(side * HEAD_SHRUG.x, HEAD_SHRUG.y, 0.0) * amount
 	var usual := (_left_turn if is_left else _right_turn) * Vector3.DOWN * ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer))
 	var wanted := _on_head_in_reach(head, shoulder, _spot_on_head(side)) - shoulder
@@ -1735,7 +1749,7 @@ func _pass_head(is_left: bool) -> void:
 	var before := _left_turn if is_left else _right_turn
 	var usual := before * Vector3.DOWN * minf(ARM_LONGEST, ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer)))
 	if shoulder.y + usual.y < RAISED_FROM: return
-	var head := Transform3D(Basis(_head_turn), _head_at)
+	var head := _head_on_chest()
 	var back := head.affine_inverse()
 	var paw := usual
 	for time in PASS_TRIES:
@@ -1798,8 +1812,8 @@ func _lean_into_paw() -> void:
 func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3, bend: Vector3) -> Vector3:
 	var to_head := head.affine_inverse()
 	var from := to_head * shoulder
-	var reach := to_head.basis * (paw - shoulder)
-	var own := to_head.basis * bend
+	var reach := paw - shoulder
+	var own := bend
 	var skull: PackedFloat32Array = CharacterShapes.info.crowns["none"]
 	var widest := CharacterShapes.widest_head() + ARM_OUT
 	for time in BEND_TRIES:
@@ -1808,7 +1822,7 @@ func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3, bend: Vect
 		var elbow := _elbow(reach, own)
 		var wrist := reach + (elbow - reach).normalized() * WRIST_TO_PAW
 		for part: Vector3 in _arm_spots:
-			var on := from + elbow * part.x + wrist * part.y
+			var on := from + to_head.basis * (elbow * part.x + wrist * part.y)
 			var away := on.length()
 			if away >= widest: continue
 			var way := on / away
@@ -1817,8 +1831,8 @@ func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3, bend: Vect
 			most = inside * part.z
 			aside = way * most
 		if not most: break
-		own += aside
-	return head.basis * own
+		own += head.basis * aside
+	return own
 
 
 ## How much of the elbow and of the wrist each of `ARM_SPOTS` is, as in `_along_arm`, and how much the middle has to move to move it by 1:
@@ -1953,7 +1967,7 @@ func _onto_ring(shoulder: Vector3, usual: Vector3, out: Vector3) -> Vector3:
 
 ## The same, further to the front if it was lifted into the head: there's more room below a chin than below a cheek.
 func _beside_head_on_ring(shoulder: Vector3, paw: Vector3, side: float) -> Vector3:
-	var head := Transform3D(Basis(_chest_turn * _head_turn), _chest_turn * _head_at + Vector3.UP * (CHEST_OVER_RING - _ring_up))
+	var head := Transform3D(Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn), _chest_turn * _head_at + Vector3.UP * (CHEST_OVER_RING - _ring_up))
 	var back := head.affine_inverse()
 	for time in RING_TRIES:
 		var spot := back * (shoulder + paw)
@@ -2135,8 +2149,7 @@ func _show_bones() -> void:
 	var bones := _skeleton
 	bones.set_bone_pose(HIPS, _hips)
 	bones.set_bone_pose_rotation(CHEST, _chest_turn)
-	bones.set_bone_pose_position(HEAD, _head_at)
-	bones.set_bone_pose_rotation(HEAD, _head_turn)
+	bones.set_bone_pose(HEAD, _head)
 	bones.set_bone_pose(LEFT_LEG, _left_leg)
 	bones.set_bone_pose(RIGHT_LEG, _right_leg)
 	_show_arm(true, _left_longer, _left_bend)

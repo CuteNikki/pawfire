@@ -133,9 +133,13 @@ static func _back_off(pose: Joints, time: float, lasts: float, is_standing: bool
 
 # As small as possible
 static func _duck(pose: Joints, time: float, much: float, is_standing: bool, has_free_paws: bool) -> void:
-	pose.squash -= much * (0.13 if is_standing else 0.06)
-	pose.chest_lean += much * 0.2
-	pose.nod += much * 0.12
+	pose.squash -= much * 0.05
+	pose.chest_lean += much * 0.24
+	pose.nod += much * 0.08
+	if is_standing:
+		pose.lean += much * 0.1
+		pose.left_leg -= much * 0.35
+		pose.right_leg += much * 0.3
 	pose.tail_lift -= much * 0.25
 	pose.tail_puff = maxf(pose.tail_puff, much * 0.6)
 	_tremble(pose, time, much)
