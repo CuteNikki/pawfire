@@ -69,6 +69,9 @@ var pose_now := Callable()
 # What the next camp is instead of the server, such as the benchmark's
 var stand_in: Connection
 
+# Whether the player writes something that others at the camp will get
+var typing := Typing.new(_tell_typing)
+
 # "menu", "joining", "playing" or "reconnecting"
 var phase := "menu"
 # What went wrong, in words, or ""
@@ -218,6 +221,7 @@ func step() -> void:
 	if next: next.step()
 	lobby.step(now)
 	accounts.step(now)
+	typing.step(now)
 	if look_due_at > 0 and now >= look_due_at: show_look()
 
 func _notification(what: int) -> void:
@@ -387,8 +391,8 @@ func tell_followed(why := "") -> void:
 # --- What the server says
 
 func handle(event: Dictionary, arrived: float, line: int) -> void:
-	# Whoever is blocked talks to everyone else
-	if event.type == "chat" and friend_calls.relation_to(event.id) == "blocked": return
+	# Whoever is blocked talks to everyone else. That they stopped writing still counts, as they may have begun before.
+	if (event.type == "chat" or event.type == "typing" and event.on) and friend_calls.relation_to(event.id) == "blocked": return
 	play_sound_of(event)
 	match event.type:
 		"measure":
@@ -816,6 +820,9 @@ func change_season(change: String) -> void: change_sky({ type = "season", change
 # { rule, value }, see GameRules
 func change_rule(change: Dictionary) -> void: change_sky({ type = "rule" }.merged(change))
 
+# For everyone to see that the player writes something, or only for the player with the id `to`
+func write(on: bool, to := "") -> void: typing.write(on, to, ServerClock.here())
+func _tell_typing(on: bool, to: String) -> void: send({ type = "typing", on = on, to = to } if to else { type = "typing", on = on })
 # To everyone, or only to the player with the id `to`
 func say(text: String, to := "") -> void: send({ type = "chat", text = text, to = to } if to else { type = "chat", text = text })
 # What goes to friends and the party goes through this, as the menu has a connection of its own

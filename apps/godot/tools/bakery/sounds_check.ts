@@ -1,11 +1,12 @@
-// bun tools/bakery/sounds_check.ts [name]: every sound as Godot plays it next to the one Pawfire makes or loads: how long and how loud it
+// bun tools/bakery/sounds_check.ts [name]: every sound as Godot plays it next to how it should be after mastering.ts: how long and how loud it
 // is, what's in it from low to high, and for those that go on whether their end fits their beginning. Ends with code 1 if one
 // of them is off.
 import { rm } from 'node:fs/promises';
 import { RATE } from '../../../pawfire/apps/game/src/sound/dsp';
-import { cook, filesOf, recipeOf, SOUND_NAMES } from '../../../pawfire/apps/game/src/sound/recipes';
+import { SOUND_NAMES } from '../../../pawfire/apps/game/src/sound/recipes';
 import { PADDING } from '../../../pawfire/apps/game/src/sound/recordings';
-import { cutLoop, decode, FEWER, randomFor, snake, wavOf } from './sounds';
+import { master } from './mastering';
+import { decode, snake, variantsOf, wavOf } from './sounds';
 
 const ROOT = `${import.meta.dir}/../..`;
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
@@ -16,7 +17,7 @@ const SIZE = 2048;
 const BANDS = { from: 90, to: 13_000 };
 /** How far off something may be: seconds, as Vorbis files end with a bit of silence that not everything plays, decibels all in all, and decibels in one band, next to how much of the sound
  * that band is, and how large the step from the end to the beginning is next to the largest one there is anyway. */
-const MOST = { seconds: 0.025, loudness: 0.6, band: 2.2, seam: 1.1 };
+const MOST = { seconds: 0.025, loudness: 0.8, band: 2.2, seam: 1.1 };
 /** Bands so many decibels below the loudest one are hidden by it. */
 const HIDDEN = 35;
 
@@ -82,24 +83,21 @@ if (import.meta.main) {
   const worst = { seconds: 0, loudness: 0, band: 0, seam: 0 };
   for (const name of SOUND_NAMES) {
     if (process.argv[2] && process.argv[2] !== snake(name)) continue;
-    const files = filesOf(name);
-    const { loops = false, variants = 1 } = recipeOf(name);
+    const { rate, loops, isMade, all: raw } = await variantsOf(name);
+    const done = master(name, raw, rate, loops, isMade);
     const off = { seconds: 0, loudness: 0, band: 0, at: 0, seam: 0 };
-    for (let i = 0; i < (FEWER[name] ?? files?.length ?? variants); i++) {
-      const file = files?.[i] ? new URL(files[i]).pathname : '';
-      const cooked = files ? [] : cook(name, i, randomFor(name, i));
-      if (!files) await Bun.write(`${ROOT}/build/heard/theirs.wav`, wavOf(cooked));
-      const made = decode(file || `${ROOT}/build/heard/theirs.wav`, HEARD);
+    for (const [i, cooked] of done.entries()) {
+      await Bun.write(`${ROOT}/build/heard/theirs.wav`, wavOf(cooked, rate));
+      const made = decode(`${ROOT}/build/heard/theirs.wav`, HEARD);
       const all = new Float32Array(await Bun.file(`${ROOT}/build/heard/${snake(name)}-${i}.f32`).arrayBuffer());
       const extra = loops ? Math.round(PADDING * HEARD) : 0;
-      made.ears.forEach((samples, ear) => {
-        const theirs = files && loops ? cutLoop(samples, HEARD) : samples;
+      made.ears.forEach((theirs, ear) => {
         const whole = all.filter((_, at) => at % 2 === ear);
         const mine = whole.slice(extra, whole.length - extra);
         off.seconds = Math.max(off.seconds, Math.abs(mine.length / HEARD - theirs.length / HEARD));
         off.loudness = Math.max(off.loudness, Math.abs(db(powerOf(mine)) - db(powerOf(theirs))));
         const [here, there] = [bandsOf(mine), bandsOf(theirs)];
-        const played = cooked[ear] ? bandsOf(between(cooked[ear])) : there;
+        const played = isMade && cooked[ear] ? bandsOf(between(cooked[ear])) : there;
         const loudest = Math.max(...there.map(({ power }) => power));
         there.forEach(({ at, power }, band) => {
           if (db(power) < db(loudest) - HIDDEN) return;

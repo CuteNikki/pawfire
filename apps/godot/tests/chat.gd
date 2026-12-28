@@ -4,6 +4,7 @@ extends "res://tests/checks.gd"
 func run() -> void:
 	loudness()
 	field()
+	writing()
 
 func loudness() -> void:
 	var friend := func(id: String, player: Variant, member: Variant) -> Dictionary: return { id = id, player = player, member = member }
@@ -50,3 +51,35 @@ func field() -> void:
 	session.chat.go_along()
 	is_equal(session.chat.lines.size(), 0, "none of it goes along")
 	session.free()
+
+func writing() -> void:
+	var told := []
+	var typing := Typing.new(func(on: bool, to: String) -> void: told.append([on, to]))
+	typing.write(false, "", 0)
+	for time: float in [0, 1000]: typing.write(true, "", time)
+	for time: float in [2000, 6000]: typing.write(true, "b", time)
+	typing.step(10900)
+	is_equal(told, [[true, ""], [true, "b"]], "only told when something changes")
+	typing.step(11000)
+	is_equal(told[-1], [false, ""], "whoever pauses for long isn't writing anymore")
+	typing.write(true, "", 12000)
+	is_equal(told[-1], [true, ""], "until they go on")
+	var state := UiState.the
+	var before := [state.phase, state.players, state.whisper_to, state.to_party, state.bars]
+	state.phase = "playing"
+	state.players = { b = { id = "b", name = "Bee" } }
+	is_equal([ChatTalk.who_sees("hi"), ChatTalk.who_sees("  "), ChatTalk.who_sees("/help")].map(func(seen: Dictionary) -> bool: return seen.on), [true, false, false], "nothing and commands aren't messages")
+	state.whisper_to = { id = "b", name = "Bee" }
+	is_equal(ChatTalk.who_sees("psst"), { on = true, to = "b" }, "a whisper is only for one")
+	state.whisper_to = { id = "far", name = "Moss", friend = "far" }
+	is_equal(ChatTalk.who_sees("psst"), { on = false, to = "" }, "friends elsewhere don't see it")
+	state.whisper_to = {}
+	state.to_party = true
+	is_equal(ChatTalk.who_sees("hi").on, false, "nor does the party")
+	state.to_party = false
+	state.bars = { chat = { until = null } }
+	is_equal(ChatTalk.who_sees("hi").on, false, "nor anyone from those who may not write")
+	state.bars = {}
+	state.phase = "menu"
+	is_equal(ChatTalk.who_sees("hi").on, false, "nor from the menu")
+	for i in 5: state.set([&"phase", &"players", &"whisper_to", &"to_party", &"bars"][i], before[i])

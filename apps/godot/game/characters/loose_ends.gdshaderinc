@@ -15,6 +15,14 @@ const float ENDS_MOST = 0.1;
 const float STANDS = 0.25;
 const float LIES = 0.45;
 
+// How much closer to the camera than it is something is drawn that hangs down from the neck, in metres, for what lies under it not to
+// cut into its line. Up at the head it's where it is.
+const float HANGS_NEARER = 0.045;
+const float HANGS_FROM = 0.44;
+const float HANGS_TO = 0.475;
+
+float hangs_nearer(vec3 rest) { return HANGS_NEARER * (1.0 - smoothstep(HANGS_FROM, HANGS_TO, rest.y)); }
+
 // How far a corner is moved, by where it is, where it was before it was bent, and where the character is. Only ever away from the chest.
 vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
 	float loose = smoothstep(KNOT, LOOSE, rest.y) * smoothstep(0.08, 0.13, rest.z) * (1.0 - smoothstep(STANDS, LIES, distance(vertex, rest)));
