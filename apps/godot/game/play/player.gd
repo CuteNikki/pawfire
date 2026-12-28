@@ -50,6 +50,8 @@ const HANDING := 1.1
 const SAME_WAY_ROUND := 0.03
 # How often those who lie or sit look whether somebody is in them, and how close together two begin at the same time, in seconds
 const LOOKS_BESIDE := 0.5
+# For how long at most they look for a place to lie or sit in each frame, in millionths of a second
+const LOOKS_FOR := 1000
 const SAME_MOMENT := 0.7
 # Those who touch stand side by side as seen from the camera, or one would hide the other. At most this much of the way between
 # them, from 0 to 1, goes towards the camera or away from it.
@@ -143,6 +145,8 @@ var _seat := {}
 # What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
 var _before := {}
 var _looked_beside := 0.0
+# The place they look for right now: { kinds, spots, then }
+var _looks := {}
 # What was found out about where they turn to while they sit or lie: { asked, yaw }
 var _room := {}
 # Who they hand food to or get it from, and for how long they face each other: { other, left }
@@ -207,12 +211,14 @@ func move_to(to: Pose) -> void:
 	speed = 0.0
 	sinking = -1.0
 	_seat = {}
+	_looks = {}
 	_before = {}
 	heading = null
 
 # Drops everything they were about to do by themselves
 func leave_plans(keeps_errand := false, keeps_before := false, keeps_heading := false, keeps_hands := false) -> void:
 	_seat = {}
+	_looks = {}
 	if not keeps_errand: _errand = {}
 	if not keeps_before: _before = {}
 	if not keeps_heading: heading = null
@@ -268,26 +274,52 @@ func _rest(what: StringName) -> void:
 			what = StringName(Looks.lie_down(String(what)))
 		me.warn("No room to roll over", WARNS)
 		return
-	var place := _place_for(what, spots)
-	if not place and Animal.is_lying(what):
-		me.warn("No room to lie down here", WARNS)
-		if now == &"sit" or Animal.is_lying(now): return
-		what = &"sit"
-		place = _place_for(what, spots)
-	elif not place: me.warn("No room to sit here", WARNS)
-	if place: _settle_at(place, what)
+	var kinds: Array[StringName] = [what]
+	if Animal.is_lying(what) and not now: kinds.append(&"sit")
+	_look_for(kinds, spots, func(kind: StringName, place: Dictionary) -> void:
+		if kind != what or not place: me.warn("No room to sit here" if what == &"sit" else "No room to lie down here", WARNS)
+		if place: _settle_at(place, kind))
 
+# Has them look around for the closest place that has room for the first of `kinds` that finds one, and then calls `then` with that one and
+# the place, or with an empty one. That goes on for a few frames if it isn't easy, and ends if they do something else meanwhile.
+func _look_for(kinds: Array[StringName], spots: RestingSpots, then: Callable) -> void:
+	_looks = { kinds = kinds, spots = spots, then = then }
+	_begin_to_look()
+	_look_on()
+
+func _begin_to_look() -> void:
+	var spots: RestingSpots = _looks.spots
+	var kind: StringName = _looks.kinds[0]
+	# On an edge with their legs over it, if there's one
+	var seat := Edges.seat_nearby(body.place(), spots.yaw) if kind == &"sit" else {}
+	if seat and spots.fits(kind, seat): _found(seat)
+	else: spots.look_for(kind)
+
+func _look_on() -> void:
+	if not _looks or not (_looks.spots as RestingSpots).go_on(LOOKS_FOR): return
+	var place: Dictionary = _looks.spots.found
+	if place or _looks.kinds.size() == 1:
+		_found(place)
+		return
+	_looks.kinds.pop_front()
+	_begin_to_look()
+
+func _found(place: Dictionary) -> void:
+	var looks := _looks
+	_looks = {}
+	looks.then.call(looks.kinds[0], place)
+
+# Without anything to do there they only stand there
 func _settle_at(place: Dictionary, what: StringName) -> void:
+	if not what:
+		stop_emote()
+		_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = func() -> void: _seat = {} }
+		return
 	if Exact.hypot(place.x - body.x, place.z - body.z) <= ARRIVED and absf(angle_difference(yaw, place.yaw)) < SAME_WAY_ROUND:
 		act(what)
 		return
 	stop_emote()
 	_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = act.bind(what) }
-
-# On an edge with their legs over it, if there's one and that's what they are about to do
-func _place_for(what: StringName, spots: RestingSpots) -> Dictionary:
-	var seat := Edges.seat_nearby(body.place(), yaw) if what == &"sit" else {}
-	return seat if seat and spots.fits(what, seat) else spots.find(what)
 
 func _resting_spots(way: float) -> RestingSpots:
 	var others: Array[Animal] = []
@@ -304,7 +336,7 @@ func _give_way(seconds: float) -> void:
 	if _looked_beside > 0: return
 	_looked_beside = LOOKS_BESIDE
 	var emote := emote_now()
-	if table.sits or not body.grounded or is_in_water() or is_busy() or (emote != &"sit" and not Animal.is_lying(emote)): return
+	if _looks or table.sits or not body.grounded or is_in_water() or is_busy() or (emote != &"sit" and not Animal.is_lying(emote)): return
 	for id: String in _others:
 		var other := _others[id].animal
 		if other.emote != &"sit" and not Animal.is_lying(other.emote): continue
@@ -315,9 +347,10 @@ func _give_way(seconds: float) -> void:
 		if absf(before) > SAME_MOMENT and not is_stuck:
 			if before < 0: continue
 		elif session.you < id: continue
-		var place := _place_for(&"sit", _resting_spots(yaw))
-		if place: _settle_at(place, &"sit")
-		else: stop_emote()
+		# Where there's no room to sit they stand beside them
+		_look_for([&"sit", &""], _resting_spots(yaw), func(kind: StringName, place: Dictionary) -> void:
+			if place: _settle_at(place, kind)
+			else: stop_emote())
 		return
 
 # Joins the neighbor's dance, move for move
@@ -410,8 +443,8 @@ func _go_back(seconds: float) -> Dictionary:
 	var can_reach: bool = Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
 	if is_far and can_reach and _before.left > -BACK_SECONDS: return _before
 	if not is_far and not _before.get("has_room"):
-		_before.has_room = true
-		if not _finds_room_again(): return {}
+		if not _looks: _find_room_again()
+		return {}
 	heading = _before.yaw
 	is_calm = true
 	var resumes: bool = not is_far and _before.emote and not emote_now()
@@ -429,19 +462,20 @@ func _go_back(seconds: float) -> Dictionary:
 	act(before.emote, dance)
 	return {}
 
-# Someone else may be there by now. Returns whether they are where they go on.
-func _finds_room_again() -> bool:
+# Someone else may be there by now
+func _find_room_again() -> void:
 	var what: StringName = _before.emote
-	if not body.grounded or is_in_water() or (what != &"sit" and not Animal.is_lying(what)): return true
-	var spots := _resting_spots(_before.yaw)
-	var place := {}
-	for kind: StringName in ([what, &"sit"] if what != &"sit" else [what]):
-		_before.emote = kind
-		place = spots.find(kind)
-		if place: break
-	if not place: _before.emote = &""
-	else: _before.merge(place, true)
-	return not place or Exact.hypot(_before.x - body.x, _before.z - body.z) <= ARRIVED
+	_before.has_room = true
+	if not body.grounded or is_in_water() or (what != &"sit" and not Animal.is_lying(what)): return
+	_before.has_room = false
+	var kinds: Array[StringName] = [what]
+	if what != &"sit": kinds.append(&"sit")
+	kinds.append(&"")
+	_look_for(kinds, _resting_spots(_before.yaw), func(kind: StringName, place: Dictionary) -> void:
+		if not _before: return
+		_before.has_room = true
+		_before.emote = kind if place else &""
+		_before.merge(place, true))
 
 # Arrived. A hug starts once the server says so, for both at once.
 func _finish_errand() -> void:
@@ -820,6 +854,7 @@ func walk(seconds: float) -> void:
 	# Whoever takes over the wheel has changed their mind
 	if is_steering or jumps: leave_plans(false, false, true)
 	if _patting: _before = _remember()
+	_look_on()
 	_give_way(seconds)
 	var back := _go_back(seconds)
 	if _hands:
@@ -897,7 +932,7 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 		# They swing all of their body around, or their legs
 		var is_heading: bool = heading != null and facing == heading
 		facing = _room_to_turn(facing)
-		if is_heading: heading = facing
+		if is_heading and _room.get("is_known", true): heading = facing
 	if is_down and (facing != null or _scoots.is_on()): yaw = _scoots.turn(yaw, facing if facing != null else yaw, seconds, lies)
 	elif facing != null and (way_back != null or shows or pats_back or (heading != null and is_calm)):
 		var wanted := clampf(angle_difference(yaw, facing) * CALM_SLOWS, -CALM_SPEED, CALM_SPEED)
@@ -911,8 +946,14 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 
 # The closest to `way` that whoever sits or lies has room to turn to
 func _room_to_turn(way: float) -> float:
+	if absf(angle_difference(yaw, way)) <= SAME_WAY_ROUND: return way
 	if not _room or minf(absf(angle_difference(_room.asked, way)), absf(angle_difference(_room.yaw, way))) > SAME_WAY_ROUND:
-		_room = { asked = way, yaw = _resting_spots(yaw).turn_to(emote_now(), way) if absf(angle_difference(yaw, way)) > SAME_WAY_ROUND else way }
+		_room = { asked = way, yaw = way, spots = _resting_spots(yaw), is_known = false }
+		_room.spots.look_where_to_turn(emote_now(), way)
+	if not _room.is_known:
+		if not _room.spots.go_on(LOOKS_FOR): return yaw
+		_room.is_known = true
+		_room.yaw = _room.spots.found.yaw
 	return _room.yaw
 
 # On a bench at a table, or on the way onto it or off it

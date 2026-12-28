@@ -7,10 +7,14 @@ extends RefCounted
 ##   spots.fits(&"sleep")          # right where they are
 ##   spots.find(&"sleep")          # { x, z, yaw }, or empty if it's nowhere around
 ##
+##   spots.look_for(&"sleep")      # the same bit by bit, so that no frame has to wait for it
+##   if spots.go_on(1000): spots.found
+##
 ## Heights around them are only looked up once, in cells, as many places are tried.
 
 ## How far they go for it, in metres, in rings around where they are, and in how many ways each. There are so many ways to turn.
 const RINGS: Array[float] = [0.15, 0.3, 0.45, 0.6]
+const FURTHER: Array[float] = [0.8, 1.0]
 const AROUND := 12
 const TURNS := 16
 ## What turning all the way around counts for, in metres of walking.
@@ -26,6 +30,7 @@ const CELL := 0.1
 const REACH := 2.0
 const SIDE := 41
 const NEARBY := float(Land.NEARBY)
+const CORNERS := SIDE + 1
 const MIDDLE := 20
 ## How much lower or higher than the rest of them something can be to lie on, how much of a step it can be to get there, how far anything may get into them, and the ground, which
 ## is never quite even, and how much what's thin is taken for wider, so that it's in some cell, in metres.
@@ -65,6 +70,18 @@ const EARS: Dictionary[String, Vector2] = {
 	otter = Vector2(0.38, 0.41), deer = Vector2(0.49, 0.56), sheep = Vector2(0.38, 0.51), axolotl = Vector2(0.38, 0.57),
 }
 const EARS_WIDE := 0.24
+## How long tails are, from a body on, in metres. Those that aren't in here are in their fur. They may touch things, but nobody else.
+const TAILS: Dictionary[String, float] = {
+	cat = 0.45, dog = 0.42, fox = 0.52, redPanda = 0.56, raccoon = 0.5, monkey = 0.62, mouse = 0.42, otter = 0.43, axolotl = 0.43,
+}
+const TAIL_HIGH := 0.4
+## How far to their side arms get for those who lie on their belly or back, on their side, and who sit or stand, from where on they are, as
+## seen from the feet, and how high up.
+const ARMS_LIE := 0.37
+const ARMS_SIDE := 0.26
+const ARMS_SIT := 0.31
+const ARMS := Vector2(0.06, 0.34)
+const ARMS_HIGH := 0.3
 const BRIM_LOW := 0.05
 ## Others are looked at from this close, in metres. What's higher than this on them only hangs over what's below it.
 const NEAR := 2.5
@@ -81,11 +98,15 @@ class Shape:
 	var on: Array[Vector2] = []
 	## Only so many of the columns mind branches: whoever sits below a tree may touch it with their ears and hat.
 	var firm := 0
-	## The column that was in the way last, which most likely is the one next time as well.
-	var last := 0
+	## And only so many mind things. The others are tails, which only mind others.
+	var hard := 0
+	## In which order the columns are looked at: those that were in the way before move ahead, as they most likely are the next time as well.
+	var order := PackedInt32Array()
 
 ## The places to try, those that count the least first: how far away and which way that is, how often they turned, and what it counts for.
-static var _tries: Array[Vector4] = _in_order()
+static var _tries: Array[Vector4] = _in_order(RINGS)
+## The same for those who only stand up, as they have to get out of someone.
+static var _ways_out: Array[Vector4] = _in_order(RINGS + FURTHER)
 static var _shapes: Dictionary[String, Shape] = {}
 
 var land: Land
@@ -96,14 +117,28 @@ var one: Animal
 
 ## The middle of all cells, which are the same ones for everybody who's around there, or somebody would fit in and a step later wouldn't.
 var _middle: Vector2
+## What `go_on` found: { x, z, yaw }, or empty.
+var found := {}
+## What it's looking for: their shape, the places to try as x, z, which way they face and what it counts for, and how many it has tried.
+var _shape: Shape
+var _left: Array[Vector4] = []
+var _tried := 0
+var _is_narrow := false
+## Whether it only turns them, and there's no way to get to anywhere.
+var _only_turns := false
 var _props: Array[Prop] = []
 ## How far each of them reaches, squared.
 var _reaches := PackedFloat32Array()
+## The rocks, and how high those get at the corners between cells, as looking that up takes the longest. NAN is what nobody looked at yet.
+var _rocks: Array[Prop] = []
+var _corners := PackedFloat32Array()
 var _decks: Array[Deck] = []
 ## The tent they are in, whose cloth is above them.
 var _tent: Prop
 ## How much the ground goes up for each metre towards x and z in each place that's been tried, which they lie along there, and how high that is.
 var _places: Dictionary[Vector2, Vector3] = {}
+## Whether they get to each of them.
+var _ways: Dictionary[Vector2, bool] = {}
 ## Whether there's anything around that could be in the way.
 var _is_open := true
 var _has_others := false
@@ -118,13 +153,13 @@ var _taken := PackedFloat32Array()
 var _hangs := PackedFloat32Array()
 
 
-static func _in_order() -> Array[Vector4]:
+static func _in_order(rings: Array[float]) -> Array[Vector4]:
 	var all: Array[Vector4] = []
 	var half := TURNS / 2.0
 	for turn in range(1 - TURNS / 2, TURNS / 2 + 1):
 		var turning := absf(turn) / half * TURNING
 		all.append(Vector4(0, 0, turn, turning))
-		for far in RINGS: for way in AROUND: all.append(Vector4(far, way * TAU / AROUND, turn, far + turning))
+		for far in rings: for way in AROUND: all.append(Vector4(far, way * TAU / AROUND, turn, far + turning))
 	all.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.w < b.w)
 	return all
 
@@ -133,7 +168,12 @@ static func _in_order() -> Array[Vector4]:
 func _init(its_land: Land, its_things: Array[Prop], its_body: Body, its_yaw: float, its_one: Animal, others: Array[Animal] = [], soon := PackedVector3Array()) -> void:
 	land = its_land
 	things = its_things
-	body = its_body
+	# They may get elsewhere while it's still looking
+	body = Body.new()
+	body.x = its_body.x
+	body.y = its_body.y
+	body.z = its_body.z
+	body.grounded = its_body.grounded
 	yaw = its_yaw
 	one = its_one
 	_middle = (Vector2(body.x, body.z) / CELL).round() * CELL
@@ -150,16 +190,9 @@ func fits(kind: StringName, place := {}) -> bool:
 
 ## The closest to `way` that whoever sits or lies there already can turn to without a step, which is how they are if nothing is closer.
 func turn_to(kind: StringName, way: float) -> float:
-	var shape := _shape_of(one, kind)
-	var line := _line_for(kind)
-	var ways: Array[float] = []
-	if line: ways = [line.yaw, line.yaw + PI]
-	else: for turn in range(1 - TURNS, TURNS + 1): ways.append(way + turn * PI / TURNS)
-	ways.sort_custom(func(a: float, b: float) -> bool: return absf(angle_difference(way, a)) < absf(angle_difference(way, b)))
-	for to in ways:
-		if absf(angle_difference(way, to)) >= absf(angle_difference(way, yaw)): break
-		if _fits(shape, body.x, body.z, to, not line.is_empty()): return to
-	return yaw
+	look_where_to_turn(kind, way)
+	go_on()
+	return found.yaw
 
 
 ## Whether two who lie or sit are really in each other, rather than close.
@@ -188,37 +221,81 @@ static func _ahead(animal: Animal) -> Vector2: return Vector2(sin(animal.rotatio
 
 ## The closest place for it, or an empty one.
 func find(kind: StringName) -> Dictionary:
-	var shape := _shape_of(one, kind)
+	look_for(kind)
+	go_on()
+	return found
+
+
+## Begins to look for the closest place for it.
+func look_for(kind: StringName) -> void:
 	var line := _line_for(kind)
-	if line: return _find_along(line, shape)
-	if _fits(shape, body.x, body.z, yaw): return { x = body.x, z = body.z, yaw = yaw }
-	for place in _tries:
-		var x := body.x + sin(place.y) * place.x
-		var z := body.z + cos(place.y) * place.x
-		var way := yaw + place.z * TAU / TURNS
-		if _fits(shape, x, z, way) and _gets_to(x, z): return { x = x, z = z, yaw = way }
-	return {}
+	_begin(kind, not line.is_empty(), false)
+	if line: _list_along(line)
+	else: _left = _tries if kind else _ways_out
+
+
+## Begins to look for the closest to `way` that they can turn to where they are.
+func look_where_to_turn(kind: StringName, way: float) -> void:
+	var line := _line_for(kind)
+	_begin(kind, not line.is_empty(), true)
+	_left = []
+	var ways: Array[float] = []
+	if line: ways = [line.yaw, line.yaw + PI]
+	else: for turn in range(1 - TURNS, TURNS + 1): ways.append(way + turn * PI / TURNS)
+	var most := absf(angle_difference(way, yaw))
+	for to in ways:
+		var counts := absf(angle_difference(way, to))
+		if counts < most: _left.append(Vector4(body.x, body.z, to, counts))
+	_left.append(Vector4(body.x, body.z, yaw, most))
+	_sort_left()
+
+
+func _begin(kind: StringName, is_narrow: bool, only_turns: bool) -> void:
+	_shape = _shape_of(one, kind)
+	_is_narrow = is_narrow
+	_only_turns = only_turns
+	_tried = 0
+	found = {}
+
+
+func _sort_left() -> void: _left.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.w < b.w)
+
+
+## Goes on looking for about so many millionths of a second. Returns whether that's all, and `found` has it.
+func go_on(micro := INF) -> bool:
+	var ends := Time.get_ticks_usec() + micro
+	var is_listed := not is_same(_left, _tries) and not is_same(_left, _ways_out)
+	while _tried < _left.size():
+		var place := _left[_tried]
+		_tried += 1
+		var x := place.x
+		var z := place.y
+		var way := place.z
+		if not is_listed:
+			x = body.x + sin(place.y) * place.x
+			z = body.z + cos(place.y) * place.x
+			way = yaw + place.z * TAU / TURNS
+		# Nothing keeps them from staying the way they are
+		if (_only_turns and _tried == _left.size()) or ((_only_turns or _gets_to(x, z)) and _fits(_shape, x, z, way, _is_narrow)):
+			found = { x = x, z = z, yaw = way }
+			return true
+		if Time.get_ticks_usec() > ends: return false
+	return true
 
 
 ## On the middle of a log or a bench and along it, whichever way is closer to how they turn already.
-func _find_along(line: Dictionary, shape: Shape) -> Dictionary:
-	var least := INF
-	var best := {}
+func _list_along(line: Dictionary) -> void:
+	_left = []
 	var along := Vector2(sin(line.yaw), cos(line.yaw))
 	for turned: float in [0.0, PI]:
 		var way: float = line.yaw + turned
 		var turning := absf(angle_difference(yaw, way)) / PI * TURNING
-		for i in ALONG_STEPS * 2 - 1:
-			var step := ceilf(i / 2.0) * ALONG_STEP * (1.0 if i % 2 else -1.0)
-			for beside in ACROSS:
-				var x: float = line.x + along.x * step + along.y * beside
-				var z: float = line.z + along.y * step - along.x * beside
-				var far := Exact.hypot(x - body.x, z - body.z)
-				var counts := far + turning + absf(beside) * ACROSS_COUNTS
-				if counts >= least or far > RINGS[-1] or not _fits(shape, x, z, way, true) or not _gets_to(x, z): continue
-				least = counts
-				best = { x = x, z = z, yaw = way }
-	return best
+		for i in range(1 - ALONG_STEPS, ALONG_STEPS): for beside in ACROSS:
+			var x: float = line.x + along.x * i * ALONG_STEP + along.y * beside
+			var z: float = line.z + along.y * i * ALONG_STEP - along.x * beside
+			var far := Exact.hypot(x - body.x, z - body.z)
+			if far <= RINGS[-1]: _left.append(Vector4(x, z, way, far + turning + absf(beside) * ACROSS_COUNTS))
+	_sort_left()
 
 
 ## The log or bench they would lie along.
@@ -228,8 +305,10 @@ func _line_for(kind: StringName) -> Dictionary:
 
 func _gets_to(x: float, z: float) -> bool:
 	var way := Vector2(x - body.x, z - body.z)
-	var far := way.length()
-	return far < HERE or Movement.free_way(land, body, way / far, far, things) >= far
+	if way not in _ways:
+		var far := way.length()
+		_ways[way] = far < HERE or Movement.free_way(land, body, way / far, far, things) >= far
+	return _ways[way]
 
 
 # --- What's around
@@ -244,7 +323,10 @@ func _look_around() -> void:
 	for deck in land.decks:
 		var middle := deck.middle()
 		if Exact.hypot(middle.x - body.x, middle.z - body.z) < deck.length / 2 + deck.half + REACH: _decks.append(deck)
-	if not _props and not _decks: return
+	if not _props and not _decks and not _rocks: return
+	if _rocks:
+		_corners.resize(CORNERS * CORNERS)
+		_corners.fill(NAN)
 	_tent = Surfaces.tent_around(land, body.x, body.z, body.y)
 	_open_up()
 
@@ -261,6 +343,9 @@ func _open_up() -> void:
 func _add(prop: Prop) -> void:
 	var reach := Surfaces.reach_of(prop) + CELL * 2
 	if Exact.hypot(prop.x - body.x, prop.z - body.z) > reach + REACH: return
+	if prop.kind == &"rock":
+		_rocks.append(prop)
+		return
 	_props.append(prop)
 	_reaches.append(reach * reach)
 
@@ -302,6 +387,9 @@ func _look_at(cell: int, x: float, z: float) -> void:
 		else: solid = maxf(solid, Surfaces.solid_at(prop, x, z, body.y, THIN))
 		if prop.kind == &"pine": branches = minf(branches, Surfaces.hangs_at(prop, x, z))
 		elif prop.kind in Surfaces.OVERHANGS: above = minf(above, Surfaces.hangs_at(prop, x, z))
+	if _rocks:
+		var corner := cell + cell / SIDE
+		for at: int in [corner, corner + 1, corner + CORNERS, corner + CORNERS + 1]: solid = maxf(solid, _corners[at] if not is_nan(_corners[at]) else _look_at_corner(at))
 	var ground := land.floor_height(x, z, body.y + Surfaces.STEP_HEIGHT)
 	# Planks don't give way as the ground does
 	for deck in _decks: for out in Surfaces.AROUND_IT:
@@ -312,6 +400,15 @@ func _look_at(cell: int, x: float, z: float) -> void:
 	_solid[cell] = solid - body.y
 	_above[cell] = above - body.y
 	_branches[cell] = branches - body.y
+
+
+func _look_at_corner(corner: int) -> float:
+	var x := _middle.x + (corner % CORNERS - MIDDLE - 0.5) * CELL
+	var z := _middle.y + (corner / CORNERS - MIDDLE - 0.5) * CELL
+	var top := -INF
+	for rock in _rocks: top = maxf(top, Surfaces.rock_at(rock, x, z))
+	_corners[corner] = top
+	return top
 
 
 ## The slope there and how high up it is, which is INF if that means up onto something or down from it.
@@ -341,8 +438,8 @@ func _fits(shape: Shape, x: float, z: float, way: float, is_narrow := false) -> 
 	var slope := Vector2(_places[spot].x, _places[spot].y)
 	var ahead_x := sin(way)
 	var ahead_z := cos(way)
-	for i in range(-1, shape.columns.size()):
-		var n := shape.last if i < 0 else i
+	for i in shape.order.size():
+		var n := shape.order[i]
 		var column := shape.columns[n]
 		var out_x := column.x * ahead_z + column.y * ahead_x
 		var out_z := column.y * ahead_z - column.x * ahead_x
@@ -352,9 +449,10 @@ func _fits(shape: Shape, x: float, z: float, way: float, is_narrow := false) -> 
 		var level := up + slope.x * out_x + slope.y * out_z
 		var low := level + column.z
 		var high := level + column.w
-		if _solid[cell] > low + SOFT or _ground[cell] > low + UPHILL or _above[cell] < high or (n < shape.firm and _branches[cell] < high) \
+		if (n < shape.hard and (_solid[cell] > low + SOFT or _ground[cell] > low + UPHILL or _above[cell] < high or (n < shape.firm and _branches[cell] < high))) \
 			or (_has_others and (_taken[cell] > low + SOFT or _hangs[cell] < high)):
-			shape.last = n
+			shape.order[i] = shape.order[i / 2]
+			shape.order[i / 2] = n
 			return false
 	for i in shape.on.size() - (HEAD_ON.size() if is_narrow else 0):
 		var at := shape.on[i]
@@ -381,7 +479,10 @@ static func _shape_for(how: String, species: String, hat: String, has_ring: bool
 	var key := "%s %s %s %s" % [how, species, hat, has_ring]
 	if key not in _shapes:
 		_shapes[key] = _make_shape(how, species, hat, has_ring)
+		_shapes[key].hard = _shapes[key].columns.size()
+		_add_tail(_shapes[key], how, TAILS.get(species, 0.0))
 		if not _shapes[key].firm: _shapes[key].firm = _shapes[key].columns.size()
+		_shapes[key].order = range(_shapes[key].columns.size())
 	return _shapes[key]
 
 
@@ -400,11 +501,14 @@ static func _make_shape(how: String, species: String, hat: String, has_ring: boo
 		if brim > HEAD: _add_round(shape, Vector2.ZERO, brim, head, head + up)
 		if how == "sit":
 			_add_box(shape, Vector2(-WIDE, LEGS_FROM), Vector2(WIDE, LEGS_TO), 0.0, LEGS_HIGH)
+			_add_box(shape, Vector2(-ARMS_SIT, 0), Vector2(ARMS_SIT, 0), BRIM_LOW, ARMS_HIGH)
 			shape.on.assign(SITS_ON)
 		return shape
 	shape.on.assign(LIES_ON + HEAD_ON)
 	_add_box(shape, Vector2(-BODY_WIDE, BODY_FROM), Vector2(BODY_WIDE, BODY_TO), 0.0, BODY_HIGH)
 	_add_ball(shape, Vector3(0, HEAD_HIGH, HEAD_AHEAD), HEAD)
+	if how == "side": _add_box(shape, Vector2(-ARMS_SIDE, ARMS.x), Vector2(-ARMS_SIDE, ARMS.y), BRIM_LOW, ARMS_HIGH)
+	else: for side: float in [-1.0, 1.0]: _add_box(shape, Vector2(side * ARMS_LIE, ARMS.x), Vector2(side * ARMS_LIE, ARMS.y), BRIM_LOW, ARMS_HIGH)
 	if how == "belly":
 		# Its ears and its hat are on top, as they are for those who stand
 		_add_box(shape, Vector2(-aside, HEAD_AHEAD), Vector2(aside, HEAD_AHEAD), HEAD_HIGH / 2, HEAD_HIGH + up)
@@ -415,6 +519,13 @@ static func _make_shape(how: String, species: String, hat: String, has_ring: boo
 	if how == "back": _add_box(shape, Vector2(-aside, HEAD_AHEAD), Vector2(aside, HEAD_AHEAD + EARS_WIDE), HEAD_HIGH / 2, HEAD_HIGH * 1.5)
 	if brim > HEAD: _add_box(shape, Vector2(-brim, HEAD_AHEAD), Vector2(brim, HEAD_AHEAD + up), BRIM_LOW, HEAD_HIGH + brim)
 	return shape
+
+
+# On its belly it's up in the air, and on its back below it
+static func _add_tail(shape: Shape, how: String, long: float) -> void:
+	if not long: return
+	if how == "side": _add_box(shape, Vector2(BODY_WIDE, -BODY_WIDE), Vector2(BODY_WIDE + long, BODY_WIDE / 2), BRIM_LOW, TAIL_HIGH)
+	elif how != "belly": _add_box(shape, Vector2(-WIDE / 2, -WIDE - long), Vector2(WIDE / 2, -WIDE), BRIM_LOW, TAIL_HIGH)
 
 
 static func _add_box(shape: Shape, from: Vector2, to: Vector2, low: float, high: float) -> void:
