@@ -30,6 +30,7 @@ const int DYE_PRINTED = 1;
 const int DYE_MARK = 2;
 const int DYE_WOVEN = 3;
 const int DYE_DARK = 5;
+const int DYE_RIBBED = 6;
 
 const float ARM_LENGTH = 0.2;
 const float NECK_HEIGHT = 0.487;
@@ -131,6 +132,17 @@ float below(float edge, float value) {
 	return 1.0 - smoothstep(edge - soft, edge + soft, value);
 }
 
+// How much longer an arm is right now where a spot is, for what's at some height on it
+float longer(float height) {
+	vec3 x = dFdx(stands_at);
+	vec3 y = dFdy(stands_at);
+	vec2 change = vec2(dFdx(height), dFdy(height));
+	float both = dot(x, y);
+	float area = dot(x, x) * dot(y, y) - both * both;
+	float steep = change.x * change.x * dot(y, y) - 2.0 * change.x * change.y * both + change.y * change.y * dot(x, x);
+	return clamp(sqrt(max(area, 0.0) / max(steep, 1e-20)), 1.0, 3.0);
+}
+
 float ball(vec3 p, vec3 middle, vec3 size) {
 	vec3 q = (p - middle) / size;
 	return length(q) * (length(q) - 1.0) / max(length(q / size), 1e-4);
@@ -204,7 +216,7 @@ vec3 body_color(vec3 p, float aside) {
 
 vec3 arm_color(vec3 p, float aside) {
 	float outward = p.x * aside;
-	float to_bands = min(abs(p.y + 0.07), abs(p.y + 0.115)) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
+	float to_bands = min(abs(p.y + 0.07), abs(p.y + 0.115)) * longer(p.y) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
 	// On the palm, which faces ahead and down, with the toes towards the tip
 	vec3 q = p - vec3(0.0, -ARM_LENGTH, 0.006);
 	float to_beans = to_paw(vec2(q.x, dot(q, vec3(0.0, -0.893, -0.45))));
@@ -314,6 +326,37 @@ vec3 head_color(vec3 ear) {
 	return mix(fur, inner_ear, inner);
 }
 
+// How `around()` changes, without the jump there is where it begins
+float turned(vec3 change, float laid) {
+	return (spot.z * change.x - spot.x * change.z) / max(dot(spot.xz, spot.xz), 1e-6) / TAU * laid;
+}
+// How much of a print is where a spot is on its sheet, by how that changes from pixel to pixel. Its dots stay round and its stripes as
+// wide as they are, however long an arm gets and however wide a belly is: they're measured in the world, by how far it is there right
+// now for one step across the sheet, and for one up it.
+float printed(int print, vec2 sheet, vec2 sheet_x, vec2 sheet_y, float size) {
+	vec3 x = dFdx(stands_at);
+	vec3 y = dFdy(stands_at);
+	float area = sheet_x.x * sheet_y.y - sheet_x.y * sheet_y.x;
+	area = abs(area) < 1e-14 ? 1e-14 : area;
+	vec3 across = (x * sheet_y.y - y * sheet_x.y) / area;
+	vec3 up = (y * sheet_x.x - x * sheet_y.x) / area;
+	// From the middle of the closest stripe or dot, in metres
+	vec3 far;
+	float wide;
+	if (print == 1) {
+		vec3 along = across / max(length(across), 1e-6);
+		far = (up - along * dot(up, along)) * (mod(sheet.y, 0.062) - 0.031);
+		wide = 0.0125 * size;
+	} else {
+		vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.074) - 0.037;
+		far = (across * (cell.x + cell.y) + up * (cell.x - cell.y)) * 0.5;
+		wide = 0.0117 * size;
+	}
+	vec3 way = far / max(length(far), 1e-6);
+	float soft = max(abs(dot(way, x)) + abs(dot(way, y)), 1e-6);
+	return 1.0 - smoothstep(wide - soft, wide + soft, length(far));
+}
+
 // How long something with a print is laid out around the middle, for the print to fit in a whole number of times and have no seam
 float around(vec3 p, float radius, float each) {
 	float times = max(round(TAU * radius / each), 1.0);
@@ -354,15 +397,20 @@ vec3 fabric(vec3 dyed, vec3 mark, int print, float radius, float size) {
 	// Rings from the middle out, as straw is laid
 	float strand = below(0.0, abs(mod(length(spot.xz) - spot.y * 0.6, 0.034) - 0.017) - 0.0022);
 	bool above = piece == HAT && normalize(spot).y > 0.8;
-	vec2 sheet = above ? spot.xz / size : vec2(around(spot, radius / size, 0.074), spot.y / size);
-	float stripe = abs(mod(spot.y / size, 0.062) - 0.031) - 0.0125;
-	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.074) - 0.037;
-	float marked = below(0.0, print > 1 ? length(cell) - 0.0165 : (print > 0 ? stripe : 1.0));
 	if (dye == DYE_OWN) return own;
+	// Knitted ribs
+	if (dye == DYE_RIBBED) return dyed * (0.8 - 0.16 * below(0.0, abs(mod(around(spot, radius, 0.022), 0.022) - 0.011) - 0.003));
 	if (dye == DYE_MARK) return mark;
 	if (dye == DYE_DARK) return dyed * 0.78;
 	if (dye == DYE_WOVEN) return mix(own, own * 0.84, strand);
-	return dye == DYE_PRINTED ? mix(dyed, mark, marked) : dyed;
+	if (dye != DYE_PRINTED || print == 0) return dyed;
+	vec3 x = dFdx(spot);
+	vec3 y = dFdy(spot);
+	float laid = max(round(TAU * radius / size / 0.074), 1.0) * 0.074;
+	vec2 sheet = above && print > 1 ? spot.xz / size : vec2(atan(spot.x, spot.z) / TAU * laid, spot.y / size);
+	vec2 sheet_x = above && print > 1 ? x.xz / size : vec2(turned(x, laid), x.y / size);
+	vec2 sheet_y = above && print > 1 ? y.xz / size : vec2(turned(y, laid), y.y / size);
+	return mix(dyed, mark, printed(print, sheet, sheet_x, sheet_y, size));
 }
 
 void fragment() {
