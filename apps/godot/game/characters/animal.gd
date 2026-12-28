@@ -410,7 +410,7 @@ class State:
 	## The way the camera looks from, in radians around y.
 	var view := 0.0
 	## The walk it's on, or was on until it stopped.
-	var outing := Outing.new([])
+	var outing := Outing.new()
 
 signal snow_off
 
@@ -607,6 +607,13 @@ var _height_before := 0.0
 var _tilt_before := 0.0
 var _nod_before := 0.0
 var _turning := 0.0
+## The same without what a pose adds and nearly without a delay, where it faced before, and how much whoever sits or lies pushes themselves
+## around, from 0 to 1.
+var _turns := 0.0
+var _faced := 0.0
+var _scoots := 0.0
+const TURNS_AT_ONCE := 40.0
+const SCOOTS_BEGIN := 24.0
 var _rising := 0.0
 ## The same, but calmer.
 var _rises := 0.0
@@ -1332,7 +1339,7 @@ func update(state: State, seconds: float) -> void:
 	_feel_about(state, seconds)
 	_glance = 0.0
 	# Changes are smooth by themselves
-	var pace := SHAKES if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (GOES_WITH if _change or _gait.is_valid() else FOLLOWS)
+	var pace := SHAKES if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (GOES_WITH if _change or _gait.is_valid() or emote == &"dance" or _scoots else FOLLOWS)
 	_pace += (pace - _pace) * (1.0 - exp(-PACE_CHANGES * seconds))
 	var share := 1.0 - exp(-_pace * seconds)
 	_lags = (1.0 - share) * seconds / share if share else 0.0
@@ -1572,8 +1579,14 @@ func _pose(state: State, seconds: float) -> Joints:
 			_stopped_from = minf(1.0, _usual_speed / RUN_SPEED)
 		if action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
 		elif not does: take.call(to, _takes.since if action == &"idle" else _time, 0.0)
-	if does: Poses.perform(take, to, _takes.since if does == &"sit" else emote_seconds)
+	if does: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
+	var scoots := Scoots.push(_turns) if state.grounded and not state.floating and (does == &"sit" or is_lying(does)) else 0.0
+	_scoots += (scoots - _scoots) * (1.0 - exp(-SCOOTS_BEGIN * seconds))
+	if _scoots < 0.001: _scoots = 0.0
+	elif scoots:
+		if does == &"sit": Scoots.sit(to, _turns * side, _scoots)
+		else: Scoots.lie(to, _turns * side, rotation.y * side, _scoots)
 	if does == &"pat":
 		if _pats_longer: to.right_reach = Poses.reach_at(emote_seconds - _pats_longer)
 		_pat_steps = move_toward(_pat_steps, _pat_steps_to + _pat_closer, Pats.STEPS_AT * seconds)
@@ -1628,7 +1641,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		to.look_turn = before.y + _turned_to.y
 		to.look_nod = before.z + _turned_to.z
 		to.chest_lean = before.w + _turned_to.w
-	if attends: _react(to, still)
+	if attends: _react(to, still, state.time)
 	var enjoys := _bows() and still
 	# Whoever pats them back keeps its head at that paw until its own one comes up
 	var bows := minf(_bowed, Pats.BOWS_BACK * (1.0 - maxf(to.left_reach, to.right_reach))) if _pats_each_other and still and _offered < PAT_SECONDS else float(enjoys)
@@ -1684,7 +1697,7 @@ func _walk(take: Callable, to: Joints, outing: Outing, effort: float, seconds: f
 			_gait_before = _gait
 			_gait_changes = 1.0
 			# Nobody has to notice what only changes for a change
-			_gait_seconds = GAIT_CHANGES_ON_THE_WAY if outing != _gait_outing and outing.goes_on() else GAIT_CHANGES
+			_gait_seconds = GAIT_CHANGES_ON_THE_WAY if outing != _gait_outing and outing.goes_on else GAIT_CHANGES
 		_gait = take
 	_gait_outing = outing
 	if _gait_changes: _gait_pose.copy(to)
@@ -1727,12 +1740,13 @@ func _attend(to: Joints, still: bool) -> void:
 
 
 ## What it does about it.
-func _react(to: Joints, still: bool) -> void:
+func _react(to: Joints, still: bool, state_time: float) -> void:
 	var paws_free := not snacking and not fishing and not has_lamp
 	var eats := snacking != null and snacking.eats
 	var eyes := head_place().origin
 	var way := Vector2(way_to(notice.at), atan2(notice.at.y - eyes.y, Vector2(notice.at.x - eyes.x, notice.at.z - eyes.z).length()))
-	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, way, to.rest == 0.0, paws_free)
+	var beat := Choreography.beat_at(state_time / 1000.0) if state_time >= 0.0 else -1.0
+	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, way, to.rest == 0.0, paws_free, beat)
 	if notice.joy and still and not eats: Poses.rejoice(to, notice.time, notice.joy, to.rest == 0.0, paws_free)
 
 
@@ -1776,8 +1790,10 @@ func _apply() -> void:
 	var up := Vector3.UP.lerp(_hips_turn.inverse() * Vector3.UP, stands)
 	var left_lift := pose.left_lift - rise * stands
 	var right_lift := pose.right_lift - rise * stands
-	_left_leg = _leg(1.0, pose.left_leg, pose.left_leg_out, pose.left_leg_turn, left_lift)
-	_right_leg = _leg(-1.0, pose.right_leg, pose.right_leg_out, pose.right_leg_turn, right_lift)
+	var left_swing := _cloth.holds_back(pose.left_leg, pose.left_leg_out, 1.0 - stands) if _cloth else pose.left_leg
+	var right_swing := _cloth.holds_back(pose.right_leg, pose.right_leg_out, 1.0 - stands) if _cloth else pose.right_leg
+	_left_leg = _leg(1.0, left_swing, pose.left_leg_out, pose.left_leg_turn, left_lift)
+	_right_leg = _leg(-1.0, right_swing, pose.right_leg_out, pose.right_leg_turn, right_lift)
 	_left_foot = LegJoints.foot(1.0, up * _left_leg.basis * left_lift, pose.left_toes, pose.left_knee, pose.left_leg_out, stands)
 	_right_foot = LegJoints.foot(-1.0, up * _right_leg.basis * right_lift, pose.right_toes, pose.right_knee, pose.right_leg_out, stands)
 	if climbs and stands > 0.01:
@@ -2023,6 +2039,7 @@ func _settle(ground: Vector3) -> void:
 	var lift := GAP - SINK * pose.rest - low
 	# Nor does it hop when that begins or ends
 	_hips.origin.y += lift * (smoothstep(0.0, RESTS_FROM, pose.rest) if lift > 0.0 else pose.rest)
+	if _scoots: _hips.origin.y += Scoots.LIFTS * _scoots * float(not is_lying(emote))
 
 	var raised := head_low - CharacterShapes.lowest("head", trunk * Transform3D(Basis(_head_turn), _head.origin))
 	_head.origin += (_hips_turn * _chest_turn).inverse() * Vector3.UP * raised * pose.rest
@@ -2466,12 +2483,18 @@ func _swing_tail(state: State, seconds: float) -> void:
 		_yaw_before = yaw
 		_height_before = height
 		_turning = 0.0
+		_turns = 0.0
+		_faced = rotation.y
 		if _cloth: _cloth.come_to_rest()
 	var turning := angle_difference(_yaw_before, yaw) / seconds if seconds else 0.0
 	_rising = (height - _height_before) / seconds if seconds else 0.0
 	_yaw_before = yaw
 	_height_before = height
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
+	# Shaking off water is no turn
+	var turns := angle_difference(_faced, rotation.y) / seconds if seconds else 0.0
+	_faced = rotation.y
+	_turns += (turns - _turns) * (1.0 - exp(-TURNS_AT_ONCE * seconds))
 	_rises += (_rising - _rises) * (1.0 - exp(-12.0 * seconds))
 	# As it feels it: from ahead, behind or a side
 	if in_wind != 1.0 or state.sheltered or state.sinking: _feel_shelter(state, seconds)

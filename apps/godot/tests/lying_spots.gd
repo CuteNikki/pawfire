@@ -28,6 +28,7 @@ func run() -> void:
 		_lies(KINDS[n % KINDS.size()], hats, far, angle, how, n)
 	_keeps_its_way()
 	_next_to_things()
+	_on_and_under_things()
 
 func _open_spot() -> Vector2:
 	for far in range(5, 60): for i in 32:
@@ -124,3 +125,28 @@ func _next_to_things() -> void:
 		if seen > 400: break
 	is_true(seen > 50, "%d turns next to things" % seen)
 	for animal: Animal in [one, other]: animal.free()
+
+# Along a log rather than across it, and with a head that isn't inside of a post or a table, also without anyone around
+func _on_and_under_things() -> void:
+	var one := _make("none", "cat", "one")
+	var logs := 0
+	var turned := 0
+	for prop in land.props:
+		if prop.kind == &"log" and prop.y > 0.3:
+			var body := _body(Vector2(prop.x, prop.z))
+			body.y = Surfaces.surface_at(land, prop.x, prop.z, prop.y + 1.0, 0.0, things).height
+			if body.y < prop.y + 0.3: continue
+			logs += 1
+			var way := LyingSpots.way_for(land, things, body, prop.rotation, one, [])
+			is_true(absf(sin(way - prop.rotation)) > 0.9, "log %d: lies along it, not at %.1f" % [logs, way - prop.rotation])
+		elif prop.kind in [&"shelter", &"table", &"oak", &"post"] and prop.y > 0.3:
+			for i in 16:
+				var body := _body(Vector2(prop.x, prop.z) + Vector2.from_angle(i * TAU / 16) * (prop.radius + 0.35))
+				if not Movement.has_room(land, body, things): continue
+				var into := atan2(prop.x - body.x, prop.z - body.z)
+				var way := LyingSpots.way_for(land, things, body, into, one, [])
+				if way != into: turned += 1
+				var free := Movement.free_way(land, body, Vector2(sin(way), cos(way)), LyingSpots.HEAD_AHEAD, things)
+				is_true(free >= LyingSpots.HEAD_AHEAD, "%s: a head is %.2f m into it" % [prop.kind, LyingSpots.HEAD_AHEAD - free])
+	is_true(logs > 5 and turned > 50, "%d logs, and %d turned away from things" % [logs, turned])
+	one.free()

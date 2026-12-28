@@ -740,6 +740,7 @@ func _use_paws(seconds: float) -> void:
 
 # Looks at the board while the player plays
 func _lean_over(seconds: float) -> void:
+	orbit.gets_closer = table.has_camera
 	table.look(seconds, view.is_posing(), orbit.camera)
 	if table.needs_cursor != _points_at_board:
 		_points_at_board = table.needs_cursor

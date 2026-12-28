@@ -144,6 +144,8 @@ var _patting: Avatar = null
 var _pat_side := 1.0
 # How fast they turn when they're calm, in radians a second
 var _spin := 0.0
+# How they turn around while they sit or lie
+var _scoots := Scoots.new()
 var _tap_keys := 0
 var _tap_left := 0.0
 var _drift := Vector3.ZERO
@@ -812,13 +814,17 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 	if not is_moving: facing = way_back if way_back != null else (heading if heading != null else _facing())
 	# Nor does anyone whirl around who is being patted
 	var pats_back := _patting != null and emote_now() == &"pat"
-	if facing != null and (way_back != null or shows or pats_back or (heading != null and is_calm)):
+	var lies := Animal.is_lying(emote_now())
+	var is_down: bool = (lies or emote_now() == &"sit") and body.grounded and not is_floating()
+	if is_down and (facing != null or _scoots.is_on()): yaw = _scoots.turn(yaw, facing if facing != null else yaw, seconds, lies)
+	elif facing != null and (way_back != null or shows or pats_back or (heading != null and is_calm)):
 		var wanted := clampf(angle_difference(yaw, facing) * CALM_SLOWS, -CALM_SPEED, CALM_SPEED)
 		_spin += (wanted - _spin) * (1 - exp(-CALM_EASE * seconds))
 		yaw += _spin * seconds
 	else:
 		_spin = 0.0
 		if facing != null: yaw += angle_difference(yaw, facing) * (1 - exp(-10 * seconds))
+	if not is_down: _scoots.stop()
 	if heading != null and absf(angle_difference(yaw, heading)) < 0.01: heading = null
 
 # On a bench at a table, or on the way onto it or off it

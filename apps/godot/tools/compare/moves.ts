@@ -7,7 +7,7 @@ const packets = Array.from({ length: 60 }, (_, i) => {
     Math.floor(random() * 256),
     {
       x: (random() - 0.5) * 300, y: random() * 20 - 4, z: (random() - 0.5) * 300, yaw: (random() - 0.5) * 20, speed: random() * 12,
-      grounded: random() < 0.5, ...(random() < 0.3 && { flies: true, y: random() * 200 }),
+      grounded: random() < 0.5, ...(random() < 0.6 && { gait: 1 + Math.floor(random() * shared.GAITS) }), ...(random() < 0.3 && { flies: true, y: random() * 200 }),
     },
   ]);
   const time = Math.floor(random() * 1e9) + 0.25;

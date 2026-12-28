@@ -64,6 +64,8 @@ var is_steady := false
 var looks_up := true
 # Whether something else has the mouse and the fingers
 var is_off := false
+# Whether something else takes it closer to things than it would get by itself, such as over a board
+var gets_closer := false
 # Where tests hold it, as [its place, what it looks at] in the world, or nothing
 var held: Array[Vector3] = []
 var spins := false
@@ -178,7 +180,7 @@ func follow(target: Vector3, seconds: float, in_air := false) -> void:
 	if Here.land:
 		var below := maxf(Here.land.floor_height(at.x, at.z, _focus.y), 0.0)
 		at.y = maxf(at.y, maxf(below + ABOVE_FLOOR, ABOVE_SEA))
-		_see_from(minf((at.y - below) * NEAR_OF_HEIGHT, at.distance_to(_focus) * NEAR_OF_DISTANCE))
+		_see_from(NEAR if gets_closer else minf((at.y - below) * NEAR_OF_HEIGHT, at.distance_to(_focus) * NEAR_OF_DISTANCE))
 	camera.look_at_from_position(at, _focus)
 	camera.rotate_object_local(Vector3.RIGHT, tilted - _pitch)
 

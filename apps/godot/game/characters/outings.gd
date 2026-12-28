@@ -1,7 +1,7 @@
 class_name Outings
 extends RefCounted
-## Finds out when someone sets off for another walk, from where they are at which moment. What's up to chance about it comes from the spot they
-## stood on, which everyone knows exactly, however late: so they walk the same way on every screen, and nothing has to be sent for it.
+## Finds out when someone sets off for another walk, and in which way they do that. Whoever walks tells everyone the number of it. For those who
+## don't, as their game or the server is older, everyone finds it out like this: what's up to chance about it comes from the spot they stood on.
 
 ## Whoever stops for less than this only turned around or bumped into something, in ms.
 const SHORT := 800.0
@@ -10,17 +10,24 @@ const SHORT := 800.0
 const LONG := 20000.0
 const TURNS := 35000.0
 const TURNS_VARY := 0.3
-## How many of the last ones are remembered, as none may come twice in a row. More would hardly ever change anything.
-const KEPT := 40
+## How much it matters that someone's own ways to walk and to run aren't the same twice in a row, against those in bad weather and in the air.
+const OWN := 10
+## This much of it is all right, as the best of all would always be one of a few.
+const ENOUGH := 3
 ## Slower than this isn't moving at all, in m/s, and slower than this is standing: in steps, as others get to know it.
 const RESTS := 0.001
 const STANDS := 2
+const GAITS: Array[StringName] = [&"walk", &"run"]
+const OTHERS: Array[StringName] = [&"walk rain", &"run rain", &"walk storm", &"run storm", &"walk blizzard", &"run blizzard", &"fly", &"soar"]
+## Steps through all the numbers that come past every one of them.
+const STEPS: Array[int] = [1, 2, 4, 7, 8, 11, 13, 14]
 
-var outing := Outing.new([])
+var outing := Outing.new()
 ## A number for who it is, for not everyone to change at once: `Animal.who`.
 var who := 0
+## Which animal they are, as each has its own ways.
+var species := ""
 
-var _chances: PackedInt64Array
 var _is_new := true
 var _moves := false
 var _rested_at := Vector2.ZERO
@@ -57,9 +64,50 @@ func add(time: float, pose: Pose) -> Outing:
 static func _step(at: float) -> int: return MovePackets.rounded(snappedf(at, 0.001) * MovePackets.FLAT)
 
 
+# Another way than the last time, whatever they do then
 func _begin(about: Array, time: float) -> void:
 	_set_off = time
-	_add(Rounds.seed_of(about))
+	var first := Rounds.seed_of(about)
+	var best := 0
+	var least := INF
+	for i in Outing.GAITS:
+		var one := _nth(first, i)
+		var same := _same(one)
+		if same >= least: continue
+		best = one
+		least = same
+		if same <= ENOUGH: break
+	outing = Outing.new(best)
+
+
+# On the way it's only one with the same steps, or none
+func _change(first: int) -> void:
+	for i in Outing.GAITS:
+		var one := _nth(first, i)
+		if _same(one) >= OWN or not _keeps_step(one): continue
+		outing = Outing.new(one, true)
+		return
+
+
+# All the numbers, one after the other, in an order that comes from chance
+@warning_ignore("integer_division")
+static func _nth(chance: int, i: int) -> int: return 1 + (chance + i * STEPS[chance / Outing.GAITS % STEPS.size()]) % Outing.GAITS
+
+
+func _same(one: int) -> int:
+	var same := 0
+	if not outing.number: return same
+	for gait: StringName in GAITS:
+		if Outing.way_of(Gaits.of(gait, species), one) == outing.way(Gaits.of(gait, species)): same += OWN
+	for named: StringName in OTHERS: if Outing.way_of(named, one) == outing.way(named): same += 1
+	return same
+
+
+func _keeps_step(one: int) -> bool:
+	for gait: StringName in GAITS:
+		for number: int in [one, outing.number]:
+			if Outing.name_of(Gaits.of(gait, species), number) in Outing.OTHER_STEPS: return false
+	return true
 
 
 func _go_on(time: float) -> void:
@@ -67,7 +115,7 @@ func _go_on(time: float) -> void:
 	if turn == _turn: return
 	var is_known := _turn >= 0
 	_turn = turn
-	if is_known and time - _set_off >= LONG: _add(-1 - Rounds.seed_of([who, turn, "on"]))
+	if is_known and time - _set_off >= LONG: _change(Rounds.seed_of([who, turn, "on"]))
 
 
 # Whose turn it is comes a little earlier or later each time
@@ -75,8 +123,3 @@ func _turn_at(time: float) -> int:
 	var now := floori(time / TURNS)
 	return now if time >= (now + Rounds.chance_of([who, now, "turn"]) * TURNS_VARY) * TURNS else now - 1
 
-
-func _add(one: int) -> void:
-	_chances.append(one)
-	if _chances.size() > KEPT: _chances.remove_at(0)
-	outing = Outing.new(_chances.duplicate())
