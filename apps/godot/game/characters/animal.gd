@@ -242,6 +242,8 @@ const SAME_TAKE := 0.05
 const FOLDED := 0.5
 ## In thick clothes elbows stay bent this far, in radians, if that's how far they are folded.
 const KEEPS_BENT := 0.9
+## From when on somebody rests with all of their weight on the ground, with `rest` from 0 to 1.
+const RESTS_FROM := 0.35
 const CLOTH_TRIES := 6
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## Where someone with a lamp has time for something else than the weather and the fire.
@@ -1500,7 +1502,8 @@ func _settle(ground: Vector3) -> void:
 	# Over an edge there's nothing below them
 	low = lerpf(legs, low, pose.dangle)
 	var lift := GAP - SINK * pose.rest - low
-	_hips.origin.y += lift if lift > 0.0 else lift * pose.rest
+	# Nor does it hop when that begins or ends
+	_hips.origin.y += lift * (smoothstep(0.0, RESTS_FROM, pose.rest) if lift > 0.0 else pose.rest)
 
 	var raised := head_low - CharacterShapes.lowest("head", trunk * Transform3D(Basis(_head_turn), _head.origin))
 	_head.origin += (_hips_turn * _chest_turn).inverse() * Vector3.UP * raised * pose.rest
