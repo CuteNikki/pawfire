@@ -18,6 +18,8 @@ const MOST_TALL := 760
 const CHARACTER_TALL := 688
 # The menu that the game opens with
 const HOME := Vector2(416, 736)
+# As high as its list gets where there's room, for whoever looks after the whole game to have all of it in sight
+const HOME_LIST := 832
 const GAP := 12
 # How much darker the world gets behind the menu while playing
 const SHADE := 0.15
@@ -124,7 +126,7 @@ func _home() -> Dictionary:
 	return _frame(&"home", H.column([
 		H.of(TextureRect, { &"texture": UiIcon.logo(&"logo-dark" if Ui.is_dark else &"logo"), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 36 if Ui.is_small() else 48 if Ui.is_short() else 64) }) if not Ui.is_narrow() else null,
 		UiScroll.beside_bar(H.view(HomeList, { &"open": show_page, &"join": join }, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })),
-	], _gap()))
+	], _gap()), {} if Ui.is_narrow() else { &"most": Vector2(HOME.x, HOME_LIST) })
 
 # Between the title and what's below it
 func _gap() -> int:
