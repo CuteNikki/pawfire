@@ -96,9 +96,11 @@ test('what an older game does change counts', () => {
 });
 
 test('characters that look the same to an older game all stay', () => {
+  // Without what an older game doesn't know, so that only the hat makes a difference
+  const known = lookAt(FIRST_LOOKS, a);
   const [bare, crowned] = [
-    { ...a, hat: 'none', mouth: 'cat' },
-    { ...a, hat: 'tiara', mouth: 'cat' },
+    { ...known, hat: 'none', mouth: 'cat' },
+    { ...known, hat: 'tiara', mouth: 'cat' },
   ] as [Look, Look];
   const stored: Save = { ...base, look: bare, kept: [bare, crowned] };
   expect(lookAt(FIRST_LOOKS, crowned)).toEqual({ ...bare, hat: lookAt(FIRST_LOOKS, crowned).hat });
