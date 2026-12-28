@@ -60,11 +60,13 @@ uniform vec3 nose_color;
 uniform vec3 blush;
 uniform vec3 whisker_line;
 uniform vec3 brow_line;
-// A cell, how big it is, and how far it's moved, or where it is
+// A cell, how big it is, and how far it's moved
 uniform vec4 left_eye = vec4(0.0, 1.0, 0.0, 0.0);
 uniform vec4 right_eye = vec4(1.0, 1.0, 0.0, 0.0);
-uniform vec4 left_lash = vec4(-1.0, 1.0, 0.0, 0.0);
-uniform vec4 right_lash = vec4(-1.0, 1.0, 0.0, 0.0);
+// A small cell, how far it turns down on the outside, and where it is
+uniform vec4 left_lash = vec4(-1.0, 0.0, 0.0, 0.0);
+uniform vec4 right_lash = vec4(-1.0, 0.0, 0.0, 0.0);
+uniform float lash_size = 1.0;
 // A small cell, how high up it is, and how far it turns down on the outside
 uniform vec3 left_brow = vec3(-1.0, 0.0, 0.0);
 uniform vec3 right_brow = vec3(-1.0, 0.0, 0.0);
@@ -263,6 +265,8 @@ vec4 cell_of(vec2 cells, int number, vec2 at, vec2 span, vec2 dx, vec2 dy) {
 	return textureGrad(faces, (vec2(float(number % columns), float(number / columns)) + 0.5 + place) / cells, dx * size, dy * size);
 }
 vec4 cell(int number, vec2 at, vec2 span, vec2 dx, vec2 dy) { return cell_of(CELLS, number, at, span, dx, dy); }
+// For something that turns down on the outside by an angle
+vec2 turned_by(vec2 at, float angle) { return vec2(at.x * cos(angle) - at.y * sin(angle), at.x * sin(angle) + at.y * cos(angle)); }
 // Lays the colors of a cell over the fur: those of its red, green and blue, and of what is none of them
 void lay(inout vec3 fur, vec4 parts, vec3 red, vec3 green, vec3 blue, vec3 black) {
 	if (parts.a < 0.004) return;
@@ -311,12 +315,9 @@ vec3 head_color(vec3 ear) {
 		vec4 lash = is_left ? left_lash : right_lash;
 		vec2 at = (angles - vec2(30.0 * side.x, -8.0) - eye.zw) / eye.y;
 		lay(fur, cell_of(EYE_CELLS, int(eye.x), at, EYE_SPAN, dx, dy), is_left ? iris_left : iris_right, WHITE, eye_line, INK);
-		lay(fur, cell_of(SMALL_CELLS, int(lash.x), half_way - lash.zw, MOUTH_SPAN, dx, dy), eye_line, eye_line, eye_line, eye_line);
+		lay(fur, cell_of(SMALL_CELLS, int(lash.x), turned_by((half_way - lash.zw) / lash_size, lash.y), MOUTH_SPAN, dx, dy), eye_line, eye_line, eye_line, eye_line);
 		vec3 brow = is_left ? left_brow : right_brow;
-		vec2 turned = vec2(sin(brow.z), cos(brow.z));
-		at = half_way - vec2(30.0, brow.y);
-		at = vec2(at.x * turned.y - at.y * turned.x, at.x * turned.x + at.y * turned.y);
-		lay(fur, cell_of(SMALL_CELLS, int(brow.x), at, MOUTH_SPAN, dx, dy), brow_line, brow_line, brow_line, brow_line);
+		lay(fur, cell_of(SMALL_CELLS, int(brow.x), turned_by(half_way - vec2(30.0, brow.y), brow.z), MOUTH_SPAN, dx, dy), brow_line, brow_line, brow_line, brow_line);
 		if (has_tears) {
 			fur = mix(fur, linear(WET), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(30.0, -16.6), vec2(6.4, 2.6))));
 			fur = mix(fur, linear(TEAR), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(36.2, -17.6), vec2(2.5, 3.4))));

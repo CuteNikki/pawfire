@@ -33,7 +33,9 @@ const PATTERNS := {
 const CHEEKS := { &"none": "None", &"blush": "Blush", &"rosy": "Rosy", &"freckles": "Freckles", &"hearts": "Hearts", &"lines": "Lines" }
 const WHISKERS := { &"none": "None", &"short": "Short", &"long": "Long", &"curly": "Curly", &"droopy": "Droopy", &"dots": "Dots" }
 const EYE_SHAPES := { &"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly" }
-const LASHES := { &"none": "None", &"short": "Short", &"long": "Long" }
+const LASHES := {
+	&"none": "None", &"short": "Short", &"long": "Long", &"winged": "Winged", &"curled": "Curled", &"full": "Full", &"lower": "Lower", &"doll": "Doll",
+}
 const BROWS := {
 	&"none": "None", &"dots": "Dots", &"lines": "Lines", &"thick": "Thick", &"bushy": "Bushy", &"arched": "Arched",
 	&"worried": "Worried", &"cross": "Stern", &"raised": "Raised", &"notched": "Notched", &"wavy": "Wavy",

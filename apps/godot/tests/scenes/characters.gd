@@ -25,7 +25,7 @@ func other_look() -> Dictionary:
 	look.glassesColor = pick(Looks.ALL_CLOTHS)
 	look.neck = pick(["none", "collar", "bandana", "scarf"])
 	look.brows = pick(Looks.BROWS)
-	look.lashes = pick(["none", "short", "long"])
+	look.lashes = pick(Looks.LASHES)
 	look.cheeks = pick(["none"] + FaceCells.CHEEKS)
 	look.whiskers = pick(["none"] + FaceCells.WHISKERS)
 	return look

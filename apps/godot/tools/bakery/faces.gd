@@ -54,9 +54,9 @@ func features() -> void:
 	for shape in FaceCells.PLAIN_MOUTHS: small.append(mouth(shape, "cat"))
 	for kind in FaceCells.MOUTHS: for shape in FaceCells.OWN_MOUTHS: small.append(mouth(shape, kind))
 	for kind in FaceCells.TOOTHY: small.append(mouth("yawn", kind))
-	for kind in FaceCells.LASHES:
-		small.append(small_cell(Vector2.ZERO))
-		Art.lashes(small[-1], kind.trim_suffix("Closed"), 0.9 if kind.ends_with("Closed") else 0.0)
+	for kind in FaceCells.LASHES: for state in FaceCells.LASH_STATES:
+		small.append(small_cell(FaceCells.lash_at(kind, state)))
+		Art.lashes(small[-1], kind, state)
 	for kind in FaceCells.BROWS:
 		small.append(small_cell(Vector2.ZERO))
 		Art.brow(small[-1], kind)

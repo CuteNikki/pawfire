@@ -22,7 +22,9 @@ const CHEEK_AT := Vector2(49, -23)
 const EYES: Array[String] = [
 	"round", "almond", "dreamy", "button", "slit", "sparkly", "stars", "sleepyRound", "sleepySlit", "sleepyButton", "closed", "cozy", "happy", "squeezed",
 ]
-const LASHES: Array[String] = ["short", "long", "shortClosed", "longClosed"]
+const LASHES: Array[String] = ["short", "long", "winged", "curled", "full", "lower", "doll"]
+## Each of them for an eye that is open, one under a lid and a closed one.
+const LASH_STATES: Array[String] = ["open", "lid", "closed"]
 ## Those that are only raised on one side look like `lines`.
 const BROWS: Array[String] = ["dots", "lines", "thick", "bushy", "arched", "worried", "cross", "notched", "wavy"]
 ## Those that look the same whatever mouth someone has, and those that don't, for each of them. Only some have teeth to see in a
@@ -45,7 +47,7 @@ const FIRST_MOUTH := SMALL_FROM * SMALL * COLUMNS * SMALL
 const FIRST_OWN_MOUTH := FIRST_MOUTH + 5
 const FIRST_YAWN := FIRST_OWN_MOUTH + 65
 const FIRST_LASHES := FIRST_YAWN + 5
-const FIRST_BROW := FIRST_LASHES + 4
+const FIRST_BROW := FIRST_LASHES + 21
 
 ## The layers of the picture with what's on the fur of heads. Those that end in 2 leave the forehead free for a pattern.
 const FURS: Array[String] = [
@@ -68,7 +70,9 @@ static func mouth(shape: String, kind: String, species: String) -> int:
 	return FIRST_OWN_MOUTH + MOUTHS.find(kind) * OWN_MOUTHS.size() + OWN_MOUTHS.find(shape)
 
 
-static func lash(kind: String) -> int: return FIRST_LASHES + LASHES.find(kind)
+static func lash(kind: String, state: String) -> int: return FIRST_LASHES + LASHES.find(kind) * LASH_STATES.size() + LASH_STATES.find(state)
+## What's in the middle of its cell, from the corner or the middle of the eye.
+static func lash_at(kind: String, state: String) -> Vector2: return Vector2.ZERO if state == "closed" else { "full": Vector2(0, 7), "lower": Vector2(0, -8) }.get(kind, Vector2.ZERO)
 static func brow(kind: String) -> int: return FIRST_BROW + BROWS.find(kind)
 static func cheek(kind: String) -> int: return NONE if kind == "none" else FIRST_CHEEK + CHEEKS.find(kind)
 static func whiskers(kind: String) -> int: return NONE if kind == "none" else FIRST_WHISKERS + WHISKERS.find(kind)

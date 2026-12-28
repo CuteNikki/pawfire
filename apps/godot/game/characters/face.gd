@@ -10,6 +10,8 @@ const LIFTS: Dictionary[StringName, float] = {
 const BROWS_UP := 7.4
 const WORRIES: Dictionary[StringName, float] = {&"teary": 0.28, &"scared": 0.3}
 const SIZES: Dictionary[StringName, float] = {&"wide": 1.13, &"stars": 1.13, &"scared": 1.1, &"teary": 1.1}
+## Eyes that are smaller than others.
+const SMALLER: Dictionary[String, float] = {"button": 0.76}
 ## How far eyes move to look somewhere, in degrees.
 const GLANCES: Dictionary[StringName, Vector2] = {&"left": Vector2(3.4, 0), &"right": Vector2(-3.4, 0), &"up": Vector2(0, 3.4)}
 ## How big noses are.
@@ -24,7 +26,18 @@ const LIGHT_BROWS: Array[String] = ["redPanda", "raccoon"]
 ## Those in one curve, which goes along further down than the line from the nose.
 const LOW_MOUTHS: Array[String] = ["smile", "underbite"]
 const SHOWS_TONGUE: Array[String] = ["tongue", "blep"]
-const NOWHERE := Vector4(FaceCells.NONE, 1, 0, 0)
+const NOWHERE := Vector4(FaceCells.NONE, 0, 0, 0)
+## The outer corner of every eye, from its middle, where lashes begin.
+const CORNERS: Dictionary[String, Vector2] = {
+	"round": Vector2(7.05, 5.82), "button": Vector2(5.22, 4.31), "almond": Vector2(10, 3.8), "stars": Vector2(10, 3.8), "dreamy": Vector2(9, 3),
+	"sleepyRound": Vector2(9, -3), "sleepySlit": Vector2(9, -3), "sleepyButton": Vector2(9, -3),
+}
+## The lashes that go around an eye, and how far down on the outside and how high the lid is that they are on.
+const ALL_AROUND: Array[String] = ["full", "lower", "doll"]
+const LIDS: Dictionary[String, Vector2] = {
+	"almond": Vector2(0, 2.2), "stars": Vector2(0, 2.2), "dreamy": Vector2(0, 0), "sleepyRound": Vector2(0.18, -3.4), "sleepySlit": Vector2(0.18, -3.4),
+	"sleepyButton": Vector2(0.18, -3.4),
+}
 
 static var _furs: Texture2DArray
 static var _ears: Texture2DArray
@@ -98,6 +111,7 @@ func wear(eyes: StringName, mouth: StringName) -> void:
 		_place_eye(eyes, true)
 		_place_eye(eyes, false)
 		_place_brows(eyes)
+		_paint.set_shader_parameter(&"lash_size", _lashes_grow(eyes))
 		_paint.set_shader_parameter(&"has_tears", eyes == &"teary")
 	if mouth == _mouth: return
 	_mouth = mouth
@@ -114,31 +128,48 @@ func _place_eye(eyes: StringName, is_left: bool) -> void:
 	var size: float = SIZES.get(eyes, 1.0)
 	var glance: Vector2 = GLANCES.get(eyes, Vector2.ZERO)
 	var kind := shape
-	# At the outer corner, as if it were the left one
-	var corner := Vector2.ZERO
-	var closed := false
 	if eyes == &"winkLeft" or eyes == &"wink": eyes = &"open" if is_left == (eyes == &"wink") else &"happy"
-	if eyes in ARCS:
-		kind = eyes
-		corner = Vector2(37.2, ARCS[eyes])
-		closed = true
-	elif eyes == &"squeezed": kind = "squeezed"
-	elif eyes == &"sleepy":
-		kind = {"button": "sleepyButton", "slit": "sleepySlit"}.get(shape, "sleepyRound")
-		corner = Vector2(39, -11)
-	else:
-		if eyes == &"stars": kind = {"almond": "stars", "button": "button"}.get(shape, "sparkly")
-		elif shape == "dreamy" and size > 1.0: kind = "round"
-		if shape == "almond": corner = Vector2(30.0 + 10.0 * size, -8.0 + 3.8 * size)
-		elif shape == "dreamy" and size <= 1.0: corner = Vector2(39, -5)
-		else:
-			var small := size * (0.74 if shape == "button" else 1.0)
-			corner = Vector2(30.0 + 7.05 * small, -8.0 + 5.82 * small)
+	if eyes in ARCS or eyes == &"squeezed": kind = eyes
+	elif eyes == &"sleepy": kind = {"button": "sleepyButton", "slit": "sleepySlit"}.get(shape, "sleepyRound")
+	elif eyes == &"stars": kind = {"almond": "stars", "button": "button"}.get(shape, "sparkly")
+	# Wide awake, there's no heavy lid
+	elif shape == "dreamy" and size > 1.0: kind = "round"
 	_paint.set_shader_parameter(&"left_eye" if is_left else &"right_eye", Vector4(FaceCells.eye(kind, is_left), size, glance.x, glance.y))
-	var lash := NOWHERE
-	if _look.lashes != "none" and corner:
-		lash = Vector4(FaceCells.lash(_look.lashes + ("Closed" if closed else "")), 1.0, corner.x + glance.x * (1.0 if is_left else -1.0), corner.y + glance.y)
+	var lash := _lash_on(kind, eyes, size)
+	lash += Vector4(0, 0, glance.x * (1.0 if is_left else -1.0), glance.y)
 	_paint.set_shader_parameter(&"left_lash" if is_left else &"right_lash", lash)
+
+
+## Which lashes an eye like that has and where, as if it were the left one.
+func _lash_on(kind: String, eyes: StringName, size: float) -> Vector4:
+	var lashes: String = _look.lashes
+	var around := lashes in ALL_AROUND
+	var state := "open"
+	var at := FaceCells.EYE_AT
+	var down := 0.0
+	if lashes == "none" or eyes == &"squeezed": return NOWHERE
+	if eyes in ARCS:
+		# Whoever laughs has them where the arc ends
+		var laughs := eyes == &"happy"
+		if lashes == "lower" and laughs: return NOWHERE
+		state = "closed"
+		if around and laughs: lashes = "long"
+		if laughs or not around: at = Vector2(37.2, ARCS[eyes])
+	elif not around: at += CORNERS.get(kind, CORNERS.round) * size
+	else:
+		var lid: Vector2 = LIDS.get(kind, Vector2.ZERO)
+		# Those below stay where they are, whatever the lid does
+		if lashes == "lower": lid = Vector2(0, maxf(lid.y, 0.0))
+		elif kind in LIDS:
+			state = "lid"
+			down = lid.x
+			if eyes == &"sleepy": lashes = "full"
+		at += (FaceCells.lash_at(lashes, state) + Vector2(0, lid.y)) * _lashes_grow(eyes)
+	return Vector4(FaceCells.lash(lashes, state), down, at.x, at.y)
+
+
+## How big they are, which is smaller around small eyes.
+func _lashes_grow(eyes: StringName) -> float: return SIZES.get(eyes, 1.0) * (SMALLER.get(_look.eyeShape, 1.0) if _look.lashes in ALL_AROUND and eyes != &"sleepy" and eyes not in ARCS else 1.0)
 
 
 ## They go up and down with the eyes, and up in the middle for whoever is sad or scared.

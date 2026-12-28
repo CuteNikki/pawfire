@@ -15,7 +15,7 @@ const MORE_EYES: Array[String] = ["#e9b93c", "#b55a34", "#8c7a3a", "#2f8f6b", "#
 const NOSE_COLORS := { pink = "#e58a94", coral = "#d9635c", mauve = "#a8708c", cocoa = "#7a4a3c", ink = "#3a2a33" }
 const MORE_NOSES: Array[String] = ["#f0a987", "#c4517a", "#6b7183", "#1f1a22"]
 const EYE_SHAPES: Array[String] = ["round", "almond", "dreamy", "button", "slit", "sparkly"]
-const LASHES: Array[String] = ["none", "short", "long"]
+const LASHES: Array[String] = ["none", "short", "long", "winged", "curled", "full", "lower", "doll"]
 const BROWS: Array[String] = ["none", "dots", "lines", "thick", "bushy", "arched", "worried", "cross", "raised", "notched", "wavy"]
 const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue", "fangs", "grin", "underbite", "blep", "wobbly", "pout"]
 const CHEEKS: Array[String] = ["none", "blush", "rosy", "freckles", "hearts", "lines"]
@@ -206,6 +206,7 @@ const LATER := {
 # Servers from before these ignore every look with one, so nobody could join them: what comes closest there. Whatever is new to a
 # list goes here. This can go once there are no such servers.
 const OLDER := {
+	lashes = { winged = "short", curled = "long", full = "long", lower = "none", doll = "long" },
 	brows = { thick = "lines", bushy = "lines", arched = "lines", worried = "lines", cross = "lines", raised = "lines", notched = "lines", wavy = "lines" },
 	mouth = { fangs = "fang", grin = "smile", underbite = "fang", blep = "tongue", wobbly = "cat", pout = "tiny" },
 	hat = { party = "none", crown = "none", witch = "none", antennae = "none", sprout = "none", ribbon = "none", tiara = "none", bucket = "straw", headphones = "none", earmuffs = "none", chef = "none" },

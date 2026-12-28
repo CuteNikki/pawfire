@@ -280,17 +280,71 @@ static func eye(art: Sketch, kind: String, side: float) -> void:
 		_: _open_eye(art, {"eyeShape": kind}, x, 1.0)
 
 
-## Lashes around 0, 0, for the left eye, turned down by `angle` for closed ones, in radians.
-static func lashes(art: Sketch, kind: String, angle: float) -> void:
+## One of the lashes, from there on this far, this way in radians, bent up at its end.
+static func _lash(art: Sketch, from: Vector2, angle: float, length: float) -> void:
+	var to := Vector2.from_angle(angle) * length
+	art.move_to(from.x, from.y)
+	art.quad(from.x + to.x * 0.6, from.y + to.y * 0.3, from.x + to.x, from.y + to.y)
+
+
+## Lashes of the left eye. Most are around its outer corner, which is at 0, 0, and those all along it are around its middle.
+static func lashes(art: Sketch, kind: String, state: String) -> void:
+	# They hang down when it's closed
+	var closed := state == "closed"
+	var down := 0.9 if closed else 0.0
 	art.begin()
-	var all := [[0.0, 0.0, 0.45, 4.6]] if kind == "short" else [[0.6, -2.6, 0.12, 4.4], [0.0, 0.0, 0.55, 5.4], [-2.2, 2.2, 1.0, 4.6]]
-	for lash: Array in all:
-		var y: float = lash[1] * (0.4 if angle else 1.0)
-		var to_x: float = cos(lash[2] - angle) * lash[3]
-		var to_y: float = sin(lash[2] - angle) * lash[3]
-		art.move_to(lash[0], y)
-		art.quad(lash[0] + to_x * 0.6, y + to_y * 0.3, lash[0] + to_x, y + to_y)
+	match kind:
+		"short": _lash(art, Vector2.ZERO, 0.45 - down, 4.6)
+		"long": for lash: Array in [[0.6, -2.6, 0.12, 4.4], [0.0, 0.0, 0.55, 5.4], [-2.2, 2.2, 1.0, 4.6]]: _lash(art, Vector2(lash[0], lash[1] * (0.4 if closed else 1.0)), lash[2] - down, lash[3])
+		"winged":
+			# A drawn line that ends in a point
+			if closed:
+				art.move_to(-1.0, 1.3)
+				art.quad(3.4, 1.4, 8.4, 2.6)
+				art.quad(4.0, -1.8, -0.4, -1.3)
+			else:
+				art.move_to(-4.6, 3.4)
+				art.quad(0.6, 2.2, 7.8, 5.4)
+				art.quad(4.2, 0.2, 0.2, -2.6)
+				art.quad(-0.6, 1.2, -4.6, 3.4)
+			art.close()
+			art.fill(LINE)
+			return
+		"curled":
+			# Two big ones that curl up at the end
+			for lash: Array in [[0.4, -1.6, -0.25, 7.4], [-1.4, 1.6, 0.35, 7.8]]:
+				var from := Vector2(lash[0], lash[1] * (0.5 if closed else 1.0))
+				var out: Vector2 = Vector2.from_angle(lash[2] - down * 0.7) * lash[3]
+				var up := Vector2(-out.y, out.x) * 0.55
+				art.move_to(from.x, from.y)
+				art.curve(from.x + out.x * 0.5, from.y + out.y * 0.5, from.x + out.x * 1.05, from.y + out.y * 1.05, from.x + out.x * 0.86 + up.x, from.y + out.y * 0.86 + up.y)
+		"full", "lower", "doll": _lashes_around(art, kind, state)
 	art.stroke(LINE, 1.9)
+
+
+## All along an eye: how far around, 0 being at its top or bottom and 1 at its outer end, and how long.
+static func _lashes_around(art: Sketch, kind: String, state: String) -> void:
+	var above: Array = { "full": [[-0.42, 3.4], [-0.12, 3.8], [0.18, 4.2], [0.47, 4.6], [0.75, 4.8]], "doll": [[0.55, 4.0], [0.76, 4.8], [0.97, 4.4]] }.get(kind, [])
+	var below: Array = { "lower": [[0.08, 3.0], [0.36, 3.4], [0.62, 3.6]], "doll": [[0.42, 2.8], [0.68, 3.2]] }.get(kind, [])
+	match state:
+		"closed":
+			for lash: Array in above + (below if kind == "lower" else []):
+				var angle: float = lash[0] * PI / 2.0
+				_lash(art, Vector2(sin(angle) * 7.6, -cos(angle) * 4.0), angle - PI / 2.0, lash[1] * 0.85)
+			return
+		"lid":
+			for lash: Array in above:
+				# On the edge of a lid from its inner end over the middle to the outer one
+				var t: float = lash[0] * 0.5 + 0.5
+				var at := Vector2(-8.6, 4.0).lerp(Vector2(0.0, 10.0), t).lerp(Vector2(0.0, 10.0).lerp(Vector2(9.0, 3.0), t), t)
+				_lash(art, at, PI / 2.0 - lash[0] * 1.1, lash[1])
+		_:
+			for lash: Array in above:
+				var angle: float = lash[0] * PI / 2.0
+				_lash(art, Vector2(sin(angle) * EYE_WIDTH, cos(angle) * EYE_HEIGHT) * 0.97, PI / 2.0 - angle, lash[1])
+	for lash: Array in below:
+		var angle: float = lash[0] * PI / 2.0
+		_lash(art, Vector2(sin(angle) * EYE_WIDTH, -cos(angle) * EYE_HEIGHT) * 0.97, angle - PI / 2.0, lash[1])
 
 
 ## The left brow around where the ends of a thin one are, with its outer end at the right.
