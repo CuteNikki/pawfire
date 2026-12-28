@@ -1,6 +1,8 @@
 // bun tools/play.ts tools/shaders/record.ts --release --cold: writes down all shaders the game has the browser compile, into
 // made/shaders.bin, for tools/shaders/page.ts to do that earlier. Again whenever shaders or Godot's version change: what's outdated in
 // there does no harm, but takes time for nothing.
+import { isNeverDrawn } from './never';
+
 const [NOON, NIGHT] = [{ time: 'noon' }, { time: 'night' }];
 const SEASONS = ['spring', 'summer', 'fall', 'winter', 'valentines', 'easter', 'pride', 'halloween', 'christmas', 'newyear'];
 /** What everything that isn't about a season is recorded in. */
@@ -17,7 +19,7 @@ const skies = (shadows: string, resolution: string) =>
     ...['sunset', 'evening', 'sunrise', 'night'].map((time) => ({ time, weather: 'clear', aurora: 'on' })),
   ].map((sky) => ({ ...sky, season: USUAL, shadows, resolution }));
 /** What's changed one after the other while someone plays, in as many pages: everything that takes shaders of its own. */
-const TOURS: { isPhone: boolean; looks: { season: string; shadows: string; resolution: string }[] }[] = [
+const TOURS: { isPhone: boolean; looks: { season: string; shadows: string; resolution: string; time: string; weather: string; aurora?: string }[] }[] = [
   { isPhone: false, looks: through('fine', FULL) },
   { isPhone: false, looks: through('off', FULL) },
   { isPhone: false, looks: skies('fine', FULL) },
@@ -76,6 +78,8 @@ interface Heard {
 }
 /** What it's drawn for. */
 interface Use {
+  /** At which times the menu takes it. */
+  first: Set<string>;
   seasons: Set<string>;
   shadows: Set<boolean>;
   scaled: Set<boolean>;
@@ -95,46 +99,57 @@ export default async ({ open, sleep, bots }: any) => {
     const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, ...tour[0] })}`];
     const page = await open(`tour ${i}`, { init: LISTEN, args, ...(isPhone && PHONE) });
     const tell = (what: object) => page.evaluate((text: string) => (window as any).puppet(text), JSON.stringify(what));
-    const uses: { season: string; shadows: string; resolution: string; used: number[] }[] = [];
+    const uses: { season: string; shadows: string; resolution: string; time: string; isMenu: boolean; used: number[] }[] = [];
     // Godot also makes some that it never draws with, which takes as long
     let known = 0;
-    const note = async ({ season, shadows, resolution }: (typeof tour)[number]) => {
+    const note = async ({ season, shadows, resolution, time }: (typeof tour)[number], isMenu: boolean) => {
       const { used, count }: { used: number[]; count: number } = await page.evaluate('({ used: [...used], count: recorded.length })');
       uses.push({
         season,
         shadows,
         resolution,
+        time,
+        isMenu,
         used: [...new Set([...used, ...Array.from({ length: count - known }, (_, i) => known + i)])],
       });
       known = count;
     };
     await page.until(/^ARRIVED/, 120);
-    await note(tour[0]!);
-    await tell({ join: `Tour ${i}` });
-    await sleep(3000);
-    for (const [at, settings] of tour.entries()) {
-      const [x, z] = PLACES[at % PLACES.length]!;
-      await tell({ settings, me: { x, z }, emote: DOES[at % DOES.length] });
+    await note(tour[0]!, tour[0]!.weather === 'clear');
+    const look = async (settings: (typeof tour)[number], isMenu: boolean, does = {}) => {
+      // At once, or lamps would still give light by day for a while
+      await tell({ settings, settle: true, ...does });
       // What was there before may still be drawn for a moment
       await sleep(SETTLES / 2);
       await page.evaluate('used.clear()');
       await sleep(SETTLES);
-      await note(settings);
+      await note(settings, isMenu);
+    };
+    // The menu comes first, so what that takes is known before anything else is there. It's only what everyone has to wait for, and not
+    // everything it could ever show.
+    for (const settings of tour) if (settings.weather === 'clear' && !settings.aurora) await look(settings, true);
+    await tell({ join: `Tour ${i}` });
+    await sleep(3000);
+    for (const [at, settings] of tour.entries()) {
+      const [x, z] = PLACES[at % PLACES.length]!;
+      await look(settings, false, { me: { x, z }, emote: DOES[at % DOES.length] });
     }
     // A few at a time, as all of them are longer than what can be said at once
     const heard: Heard[] = [];
     const count: number = await page.evaluate('recorded.length');
     while (heard.length < count) heard.push(...(await page.evaluate(`recorded.slice(${heard.length}, ${heard.length + 20})`)));
-    for (const { season, shadows, resolution, used } of uses)
-      for (const one of used.map((at) => heard[at]!)) {
+    for (const { season, shadows, resolution, time, isMenu, used } of uses)
+      for (const one of used.map((at) => heard[at]!).filter(({ vertex }) => !isNeverDrawn(vertex))) {
         const key = JSON.stringify(one);
         const all = found.get(key) ?? {
           ...one,
+          first: new Set(),
           seasons: new Set(),
           shadows: new Set(),
           scaled: new Set(),
           phone: new Set(),
         };
+        if (isMenu) all.first.add(time);
         all.seasons.add(season);
         all.shadows.add(shadows !== 'off');
         all.scaled.add(resolution === SCALED);
@@ -160,10 +175,11 @@ export default async ({ open, sleep, bots }: any) => {
     }
     return ranges;
   };
-  const programs = [...found.values()].map(({ vertex, fragment, seasons, shadows, scaled, phone, ...others }) => ({
+  const programs = [...found.values()].map(({ vertex, fragment, first, seasons, shadows, scaled, phone, ...others }) => ({
     vertex: parts(vertex),
     fragment: parts(fragment),
     ...others,
+    ...(first.size && { first: first.has(NOON.time) ? 'always' : 'dark' }),
     ...(!seasons.has(USUAL) && { seasons: [...seasons] }),
     ...(shadows.size === 1 && { shadows: [...shadows][0] }),
     ...(scaled.size === 1 && { scaled: [...scaled][0] }),
@@ -171,14 +187,17 @@ export default async ({ open, sleep, bots }: any) => {
   }));
   const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ lines, programs })), { level: 9 });
   await Bun.write(`${import.meta.dir}/../../made/shaders.bin`, packed);
-  const count = (season: string, shadows: boolean, isScaled: boolean, isPhone: boolean) =>
+  const count = (season: string, shadows: boolean, isScaled: boolean, isPhone: boolean, first: string[] = []) =>
     programs.filter(
       ({ seasons, ...one }) =>
+        (!first.length || first.includes(one.first ?? '')) &&
         (seasons?.includes(season) ?? true) &&
         (one.shadows ?? shadows) === shadows &&
         (one.scaled ?? isScaled) === isScaled &&
         (one.phone ?? isPhone) === isPhone,
     ).length;
+  const first = (...times: string[]) => count(USUAL, true, false, false, times);
+  console.log(`the menu takes ${first('always')} by day and ${first('always', 'dark')} at night, of ${count(USUAL, true, false, false)}`);
   console.log(`${programs.length} shaders, ${lines.length} lines, ${packed.length} bytes`);
   const kinds = [
     ['full size', false, false],

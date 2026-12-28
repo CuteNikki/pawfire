@@ -13,8 +13,8 @@ export function exportGame() {
     const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line));
     if (problems.length) console.log(problems.join('\n'));
   };
-  run('--export-debug', 'Web', `${OUT}/index.html`);
-  run('--script', 'tools/sound/pack.gd', '--', `${OUT}/sounds.pck`);
+  run('--export-debug', 'Web with tests', `${OUT}/index.html`);
+  run('--script', 'tools/pack.gd', '--', OUT);
 }
 
 export function serve(more: Record<string, () => Response | Promise<Response>> = {}) {

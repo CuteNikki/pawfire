@@ -239,7 +239,10 @@ func _arm_out_of_head(animal: Animal, is_left: bool) -> float:
 	var wrist := paw + (elbow - paw).normalized() * Animal.WRIST_TO_PAW
 	var least := INF
 	for i in range(3, 11):
-		var spot := (animal._left_at if is_left else animal._right_at) + turn * Animal._along_arm(elbow, wrist, i / 10.0)
+		var spot := (animal._left_at if is_left else animal._right_at) + turn * _along_arm(elbow, wrist, i / 10.0)
 		var on := animal._head.affine_inverse() * (animal._chest * spot)
 		least = minf(least, on.length() - CharacterShapes.on_head(on.normalized(), "none").length())
 	return least
+
+# Where an arm is, from its shoulder at 0 to its wrist at 1: a curve around its elbow
+static func _along_arm(elbow: Vector3, wrist: Vector3, along: float) -> Vector3: return elbow * 2.0 * along * (1.0 - along) + wrist * along * along

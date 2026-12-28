@@ -18,7 +18,7 @@ const all: Moment[] = [JSON.parse(/^\s*[[{]/.test(given) ? given : await Bun.fil
 const page = await Bun.build({ entrypoints: [`${import.meta.dir}/page.ts`], outdir: GAME, target: 'browser', define: { 'import.meta.env.DEV': 'false' } });
 if (!page.success) throw new Error(page.logs.join('\n'));
 if (!process.argv.includes('--no-export')) {
-  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web', `${GAME}/game.html`]);
+  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web with tests', `${GAME}/game.html`]);
   const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line) && !/livekit|dynamic_library/.test(line));
   if (problems.length) console.log(problems.join('\n'));
 }

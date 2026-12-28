@@ -69,7 +69,7 @@ const file = (name: string, size: string, theme: string) => `${name.replaceAll('
 
 async function godot(browser: Browser) {
   if (!process.argv.includes('--no-export')) {
-    const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web', `${WEB}/index.html`]);
+    const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web with tests', `${WEB}/index.html`]);
     const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line) && !/livekit|dynamic library/.test(line));
     if (problems.length) console.log(problems.join('\n'));
   }

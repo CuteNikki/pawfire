@@ -1,5 +1,5 @@
 // bun tools/bakery/characters.ts: converts the shapes of Pawfire's animals, clothes and hats once, into raw/characters.
-// Then `godot --headless --path . --script tools/bakery/characters.gd` makes Godot files of them, in made/characters.
+// Then characters.gd makes Godot files of them, in made/characters: characters.sh does both.
 import { mkdirSync } from 'node:fs';
 
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
@@ -50,6 +50,8 @@ let triangles = 0;
 /** How many rings an arm has from its shoulder to its wrist: it stretches to more than twice as long, and bends. */
 const RINGS = 18;
 const WRIST = -0.12;
+/** This close to a ring, in metres, a corner is on it. */
+const ON_RING = 0.0008;
 /** The same shape with every triangle cut where a ring goes through it, for all of its numbers. */
 function withRings(part: any) {
   const from = part.shape;
@@ -74,13 +76,17 @@ function withRings(part: any) {
       }
       return corner;
     };
-    const near = 0.0008;
+    // Whether a corner is above it, below it or as good as on it. Edges are cut or not whichever triangle they're looked at from, or
+    // there would be gaps, which can't be simplified either.
+    const side = (corner: number) => (Math.abs(height(corner) - y) < ON_RING ? 0 : Math.sign(height(corner) - y));
     triangles = triangles.flatMap((three) => {
-      const above = three.map((corner) => height(corner) > y);
-      const alone = [0, 1, 2].find((i) => above[i] !== above[(i + 1) % 3] && above[i] !== above[(i + 2) % 3]);
-      if (alone === undefined || three.some((corner) => Math.abs(height(corner) - y) < near)) return [three];
-      const [a, b, c] = [three[alone]!, three[(alone + 1) % 3]!, three[(alone + 2) % 3]!];
-      const [toB, toC] = [between(a, b), between(a, c)];
+      const first = [0, 1, 2].find((i) => side(three[i]!) * side(three[(i + 1) % 3]!) < 0 && side(three[(i + 2) % 3]!) * side(three[i]!) <= 0);
+      if (first === undefined) return [three];
+      // Its edge to the next one is cut, and either the one after that lies on the ring, or the edge from there is cut too
+      const [a, b, c] = [three[first]!, three[(first + 1) % 3]!, three[(first + 2) % 3]!];
+      const toB = between(a, b);
+      if (!side(c)) return [[a, toB, c], [toB, b, c]];
+      const toC = between(a, c);
       return [[a, toB, toC], [toB, b, c], [toB, c, toC]];
     });
   }

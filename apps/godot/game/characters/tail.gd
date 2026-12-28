@@ -44,15 +44,22 @@ var clock := 0.0
 var _time := 0.0
 ## How steeply each part goes up while the cat just stands there.
 var _steepness: Array[float] = []
-var _bend: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _side: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _bending: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _siding: Array[float] = [0.0, 0.0, 0.0, 0.0]
+## How much flatter than the one before it each part is, how steep it is as a sine, and the square root of how firm.
+var _flatter: Array[float] = []
+var _upright: Array[float] = []
+var _stiffness: Array[float] = []
+## How far each part is bent and to its side, and how fast it goes there.
+var _bent := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+var _speeds := _bent.duplicate()
 
 
 ## `line` are the spots from the root to the tip.
 func _init(line: Array) -> void:
-	for i in PARTS: _steepness.append(atan2(line[i + 1][1] - line[i][1], line[i][2] - line[i + 1][2]))
+	for i in PARTS:
+		_steepness.append(atan2(line[i + 1][1] - line[i][1], line[i][2] - line[i + 1][2]))
+		_flatter.append((_steepness[i - 1] if i else 0.0) - _steepness[i])
+		_upright.append(sin(_steepness[i]))
+		_stiffness.append(sqrt(FIRMNESS[i]))
 
 
 ## `turning_` is in radians a second and `rising_` in m/s.
@@ -67,34 +74,30 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 	_time += seconds
 	var steps := maxi(1, ceili(seconds / LONGEST_STEP))
 	var step := seconds / steps
+	var slowing_all := 2.0 * damping
+	var lift := pose.tail_lift - rising
+	var aside := pose.tail_swing - turning
 	for i in PARTS:
-		var steepness := _steepness[i]
 		var firmness := FIRMNESS[i]
-		var flat := (_steepness[i - 1] if i else 0.0) - steepness
 		var pushed := blown * BLOWN[i] * (1.0 + SWAY * sin(clock * SWAY_SPEED - i * SWAY_DELAY))
-		var bend_to := (pose.tail_lift + pose.tail_curl * CURL[i] + pose.tail_flat * flat - rising + pushed.y * sin(steepness)) * share
-		var side_to := (pose.tail_wag * WAG[i] + pose.tail_swing + pose.tail_tip * FLICK[i] - turning - pushed.x) * share
-		var slowing := 2.0 * damping * sqrt(firmness)
-		var bend := _bend[i]
-		var side := _side[i]
-		var bending := _bending[i]
-		var siding := _siding[i]
+		var to := Vector2(
+			lift + pose.tail_curl * CURL[i] + pose.tail_flat * _flatter[i] + pushed.y * _upright[i],
+			aside + pose.tail_wag * WAG[i] + pose.tail_tip * FLICK[i] - pushed.x
+		) * share
+		var slowing := slowing_all * _stiffness[i]
+		var bent := _bent[i]
+		var speed := _speeds[i]
 		for n in steps:
-			bending += ((bend_to - bend) * firmness - bending * slowing) * step
-			siding += ((side_to - side) * firmness - siding * slowing) * step
-			bend += bending * step
-			side += siding * step
-		_bend[i] = bend
-		_side[i] = side
-		_bending[i] = bending
-		_siding[i] = siding
+			speed += ((to - bent) * firmness - speed * slowing) * step
+			bent += speed * step
+		_bent[i] = bent
+		_speeds[i] = speed
 		# To the side of wherever the part points, or the upright ones would only turn around themselves
-		var slope := steepness + bend
-		var shake := sin(_time * SHAKE_SPEED - i * SHAKE_DELAY) * pose.tail_shake
-		turns[i] = (
-			Quaternion(Vector3(0.0, cos(slope), sin(slope)), side + shake)
-			* Quaternion(Vector3.RIGHT, bend)
-			* Quaternion(Vector3.BACK, pose.tail_roll * WAG[i])
-		)
+		var slope := _steepness[i] + bent.x
+		var side := bent.y
+		if pose.tail_shake: side += sin(_time * SHAKE_SPEED - i * SHAKE_DELAY) * pose.tail_shake
+		var turned := Quaternion(Vector3(0.0, cos(slope), sin(slope)), side) * Quaternion(Vector3.RIGHT, bent.x)
+		if pose.tail_roll: turned *= Quaternion(Vector3.BACK, pose.tail_roll * WAG[i])
+		turns[i] = turned
 	# Fluffed up to the sides rather than longer
 	size = Vector3(1.0 + pose.tail_puff * 0.7, 1.0 + pose.tail_puff * 0.25, 1.0 + pose.tail_puff * 0.25)

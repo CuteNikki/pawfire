@@ -36,8 +36,8 @@ const [steps] = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
 mkdirSync(SHOTS, { recursive: true });
 if (!process.argv.includes('--no-export')) {
-  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, process.argv.includes('--release') ? '--export-release' : '--export-debug', 'Web', `${OUT}/index.html`]);
-  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/sound/pack.gd', '--', `${OUT}/sounds.pck`]);
+  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, process.argv.includes('--release') ? '--export-release' : '--export-debug', 'Web with tests', `${OUT}/index.html`]);
+  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/pack.gd', '--', OUT]);
   const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line) && !/leaked/i.test(line));
   if (problems.length) console.log([...new Set(problems)].slice(0, 20).join('\n'));
 }

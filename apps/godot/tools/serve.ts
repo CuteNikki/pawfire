@@ -56,11 +56,14 @@ const small = new Map<string, Uint8Array<ArrayBuffer>>();
 async function godot(name: string) {
   const file = Bun.file(`${HERE}/web/${name || 'index.html'}`);
   if (name.includes('..') || !(await file.exists())) return new Response(null, { status: 404 });
+  const headers = { 'Content-Type': file.type, 'Cache-Control': name.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' };
+  const packed = Bun.file(`${HERE}/web/${name}.br`);
+  if (name.startsWith('assets/') && (await packed.exists())) return new Response(packed, { headers: { ...headers, 'Content-Encoding': 'br' } });
   const key = name + file.lastModified;
   let bytes = small.get(key);
   if (!bytes) small.set(key, (bytes = Bun.gzipSync(await file.bytes())));
   return new Response(bytes, {
-    headers: { 'Content-Type': file.type, 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' },
+    headers: { ...headers, 'Content-Encoding': 'gzip' },
   });
 }
 

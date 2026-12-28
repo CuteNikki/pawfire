@@ -112,6 +112,7 @@ func _init(its_session: Session) -> void:
 	orbit.spun.connect(func(angle: float) -> void: player.yaw += angle)
 	above.resized.connect(view.resize)
 	session.make_island = travel
+	session.get_ready = get_ready
 	session.pose_now = player.pose
 	session.heard.connect(_hear)
 	session.stopped.connect(stop)
@@ -140,6 +141,11 @@ func _ready() -> void:
 # --- Islands
 
 func is_ready() -> bool: return scene != null
+
+# What only camps need, which the menu doesn't wait for
+func get_ready() -> void:
+	await Later.arrives(Later.THINGS)
+	await BrowserPage.prepare_shaders(season_seen(), true)
 
 # Goes to an island, with everything on it. What was there before stays until the new one is there.
 func travel(size: String, seed_number: int) -> void:

@@ -51,13 +51,14 @@ func is_there(what: Dictionary, level: int) -> void:
 			known[file] = part
 		if "/" in name:
 			var by := name.get_slice("/", 1)
-			is_true(by in known[file].under and by in known[file].under_corners, "%s doesn't know what's seen under %s" % [file, by])
+			is_true(by in known[file].under_corners, "%s doesn't know what's seen under %s" % [file, by])
 
 func is_whole(name: String, part: CharacterPart) -> void:
 	var count := part.positions.size()
-	is_true(count > 0 and part.index.size() > 0 and part.index.size() % 3 == 0, "%s has no triangles" % name)
+	var index := part.index()
+	is_true(count > 0 and index.size() > 0 and index.size() % 3 == 0, "%s has no triangles" % name)
 	is_equal([part.normals.size(), part.own.size(), part.joints.size(), part.weights.size()], [count, count * OWN, count * JOINTS, count * JOINTS], "numbers for each corner of %s" % name)
-	is_true(range_of(part.index) < count, "%s has triangles without corners" % name)
+	is_true(range_of(index) < count, "%s has triangles without corners" % name)
 
 func range_of(index: PackedInt32Array) -> int:
 	var most := -1
@@ -67,7 +68,7 @@ func range_of(index: PackedInt32Array) -> int:
 # What's left of a part is some of its own triangles, and nothing is left out that shows
 func fits_under(name: String, by: String) -> void:
 	var part: CharacterPart = known.get(name)
-	if not part or by not in part.under: return
+	if not part or by not in part.under_corners: return
 	var what := "%s under %s" % [name, by]
 	var corners := PackedInt32Array()
 	var pairs := part.under_corners[by]
@@ -78,7 +79,7 @@ func fits_under(name: String, by: String) -> void:
 		before = pairs[i + 1]
 		for corner in range(pairs[i], pairs[i + 1]): corners.append(corner)
 	is_true(in_order, "%s: corners are out of order" % what)
-	var index := part.under[by]
+	var index := part.index(by)
 	if range_of(index) >= corners.size():
 		is_true(false, "%s: triangles without corners" % what)
 		return
@@ -86,13 +87,14 @@ func fits_under(name: String, by: String) -> void:
 	for i in range(0, index.size(), 3): left[Vector3i(corners[index[i]], corners[index[i + 1]], corners[index[i + 2]])] = true
 	var found := 0
 	var missing := 0
-	for i in range(0, part.index.size(), 3):
-		var one := Vector3i(part.index[i], part.index[i + 1], part.index[i + 2])
+	var whole := part.index()
+	for i in range(0, whole.size(), 3):
+		var one := Vector3i(whole[i], whole[i + 1], whole[i + 2])
 		if one in left: found += 1
 		elif is_shown(part, one): missing += 1
 	is_equal(found, left.size(), "%s: triangles that it has itself" % what)
 	# From far away there may be so few that all of them show
-	is_true(found > 0 and (found * 3 < part.index.size() or name.ends_with("2")), "%s: %d of %d triangles are left" % [what, found, part.index.size() / 3])
+	is_true(found > 0 and (found * 3 < whole.size() or name.ends_with("2")), "%s: %d of %d triangles are left" % [what, found, whole.size() / 3])
 	is_equal(missing, 0, "%s: missing triangles of a tail or an ear" % what)
 
 # Those that move on their own, and so aren't always where they'd be covered
@@ -116,7 +118,7 @@ func joins() -> void:
 		for name in key.split(" "):
 			var part := known[name.get_slice("/", 0)]
 			var by := name.get_slice("/", 1) if "/" in name else ""
-			var wanted := part.under[by] if by else part.index
+			var wanted := part.index(by)
 			var corners := PackedVector3Array()
 			if by: for i in range(0, part.under_corners[by].size(), 2): corners.append_array(part.positions.slice(part.under_corners[by][i], part.under_corners[by][i + 1]))
 			else: corners = part.positions
@@ -151,7 +153,7 @@ func ears() -> void:
 		if not CharacterShapes.covers(hat): continue
 		var part := known["hat-%s-1" % hat]
 		var faces := PackedVector3Array()
-		for corner in part.index: faces.append(part.positions[corner])
+		for corner in part.index(): faces.append(part.positions[corner])
 		var shape := TriangleMesh.new()
 		shape.create_from_faces(faces)
 		for species: String in Looks.SPECIES:

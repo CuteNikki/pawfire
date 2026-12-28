@@ -25,6 +25,7 @@ func picture_of(find: String, is_known: bool, then: Callable) -> Texture2D:
 
 func _process(_seconds: float) -> void:
 	if not _waiting: return
+	if not Later.is_there(Later.THINGS): return
 	var name: String = _waiting.keys()[0]
 	var wanted: Array = _waiting[name]
 	if _shown: _shown.free()

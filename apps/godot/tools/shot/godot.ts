@@ -11,7 +11,7 @@ const scene = process.argv.find((one) => one.startsWith('res://'));
 mkdirSync(OUT, { recursive: true });
 mkdirSync(`${ROOT}/build/shots`, { recursive: true });
 if (!process.argv.includes('--no-export')) {
-  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web', `${OUT}/index.html`]);
+  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web with tests', `${OUT}/index.html`]);
   const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line));
   if (problems.length) console.log(problems.join('\n'));
 }

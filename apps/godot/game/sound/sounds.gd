@@ -16,8 +16,6 @@ signal played(name: StringName, volume: float, pitch: float, place: Variant)
 
 const MADE := "res://made/sounds/%s.res"
 const LATER := "res://made/sounds/later/%s.res"
-# What the browser gets once the game runs, next to its page
-const PACK := "sounds.pck"
 
 # The settings it knows. Volumes are in percent, `background` is what there is to hear while the player is somewhere else: 'all',
 # 'messages' or 'nothing', and `silenced` has the kinds of `SoundRecipes` that are turned off.
@@ -171,7 +169,7 @@ func _ready() -> void:
 	if not OS.has_feature("web"): return
 	_on_visible = JavaScriptBridge.create_callback(func(_event: Array) -> void: set_away(JavaScriptBridge.get_interface("document").hidden))
 	JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_visible)
-	if not ResourceLoader.exists(LATER % "fire"): _fetch()
+	if not Later.is_there(Later.SOUNDS): _wait_for_others()
 
 func _notification(what: int) -> void:
 	if _the != self or OS.has_feature("web"): return
@@ -182,20 +180,9 @@ func _input(event: InputEvent) -> void:
 	if _is_awake: return
 	_is_awake = ((event is InputEventMouseButton or event is InputEventKey) and event.is_pressed()) or (event is InputEventScreenTouch and not event.pressed)
 
-# Gets the pack with everything the game can begin without
-func _fetch() -> void:
-	var request := HTTPRequest.new()
-	# The browser has unpacked what comes already
-	request.accept_gzip = not OS.has_feature("web")
-	add_child(request)
-	request.download_file = OS.get_temp_dir().path_join(PACK)
-	var page: String = JavaScriptBridge.get_interface("location").href
-	var url := page.get_slice("?", 0).get_slice("#", 0).get_base_dir().path_join(PACK)
-	if request.request(url) != OK: return
-	var done: Array = await request.request_completed
-	if done[0] == HTTPRequest.RESULT_SUCCESS and done[1] == 200: ProjectSettings.load_resource_pack(request.download_file)
-	else: push_warning("Most sounds are missing: ", url)
-	request.queue_free()
+# The game can begin without most of them
+func _wait_for_others() -> void:
+	for pack: String in [Later.THINGS, Later.SOUNDS]: await Later.arrives(pack)
 	for name in SoundRecipes.ALL:
 		if not _cooked.has(name): _waiting.append(name)
 

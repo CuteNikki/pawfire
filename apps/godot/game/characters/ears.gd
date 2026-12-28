@@ -54,7 +54,10 @@ const MANY := 8
 
 ## How each part is turned: those of the left ear from the root to the tip, and then those of the right one.
 var turns: Array[Quaternion] = []
-var under_hat := false
+var under_hat := false:
+	set(value):
+		under_hat = value
+		for joint in _joints: joint.share = UNDER_HAT_SHARE if value and joint.height < UNDER_HAT_TOP else 1.0
 
 ## What moves the ears apart from a mood, all by the second.
 var rising := 0.0
@@ -73,10 +76,9 @@ var breeze := Vector2.ZERO
 var tickled := false
 
 var _joints: Array[Joint] = []
-var _out: Array[float] = []
-var _back: Array[float] = []
-var _speed_out: Array[float] = []
-var _speed_back: Array[float] = []
+## How far each part is out and back, and how fast it goes there.
+var _bent := PackedVector2Array()
+var _speeds := PackedVector2Array()
 var _flop: Array[float] = [0.0, 0.0]
 var _twitches: Rounds
 var _tickles: Rounds
@@ -95,10 +97,13 @@ func _init() -> void:
 
 ## `joints` are those of the left ear.
 func become(joints: Array) -> void:
-	_joints.assign(joints.map(func(from: Dictionary) -> Joint: return Joint.new(from)))
-	for all: Array in [_out, _back, _speed_out, _speed_back]:
-		all.resize(joints.size() * 2)
-		all.fill(0.0)
+	_joints.clear()
+	for i in joints.size(): _joints.append(Joint.new(joints[i], i, joints.size()))
+	under_hat = under_hat
+	_bent.resize(joints.size() * 2)
+	_bent.fill(Vector2.ZERO)
+	_speeds.resize(joints.size() * 2)
+	_speeds.fill(Vector2.ZERO)
 	turns.resize(joints.size() * 2)
 	turns.fill(Quaternion.IDENTITY)
 
@@ -126,7 +131,7 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 	var blows := blown.length()
 	var steps := maxi(1, ceili(seconds / LONGEST_STEP))
 	var step := seconds / steps
-	var length := _joints.size()
+	var at := 0
 	for ear in 2:
 		var side := 1.0 if ear == 0 else -1.0
 		var twitching := sin(twitch.since / TWITCH_SECONDS * PI) if twitching_side == int(side) and twitch.since < TWITCH_SECONDS else 0.0
@@ -140,53 +145,59 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 		var behind := mood.y + wind * 0.5 + ducked * 0.5 + nod - listening + twitching * 0.2 - blown.y * BLOWN_BACK
 		# Down already, there's nothing left to flop over
 		var flopped := _flop[ear] * calm * (1.0 - hanging) if awake else 0.0
-		for i in length:
-			var joint := _joints[i]
-			var at := ear * length + i
-			var firmness := lerpf(FIRM_ROOT, FIRM_TIP, float(i) / length)
-			var share := UNDER_HAT_SHARE if under_hat and joint.height < UNDER_HAT_TOP else 1.0
-			var out_to := (droop * joint.out + swing * joint.swing) * share
-			var flutter := sin(time * FLUTTER_SPEED + side - i * FLUTTER_DELAY) * FLUTTER * blows * (i + 1.0) / length
-			var back_to := (behind * joint.lean + flutter - hanging * joint.fold - flopped * joint.flop) * share
-			var slowing := 2.0 * DAMPING * sqrt(firmness)
-			var out := _out[at]
-			var back := _back[at]
-			var speed_out := _speed_out[at]
-			var speed_back := _speed_back[at]
+		var flutters := time * FLUTTER_SPEED + side
+		for joint in _joints:
+			var share := joint.share
+			var to := Vector2(
+				droop * joint.out + swing * joint.swing,
+				behind * joint.lean + sin(flutters - joint.later) * joint.flutter * blows - hanging * joint.fold - flopped * joint.flop
+			) * share
+			var firmness := joint.firmness
+			var slowing := joint.slowing
+			var bent := _bent[at]
+			var speed := _speeds[at]
 			for n in steps:
-				speed_out += ((out_to - out) * firmness - speed_out * slowing) * step
-				speed_back += ((back_to - back) * firmness - speed_back * slowing) * step
-				out += speed_out * step
-				back += speed_back * step
-			_out[at] = out
-			_back[at] = back
-			_speed_out[at] = speed_out
-			_speed_back[at] = speed_back
-			# Mirrored, the hinge runs the other way
-			turns[at] = (
-				Quaternion(Vector3.BACK, -side * out)
-				* Quaternion(Vector3.UP, side * hanging * joint.twist * share)
-				* Quaternion(Vector3(joint.hinge.x, joint.hinge.y * side, joint.hinge.z), -back)
-			)
+				speed += ((to - bent) * firmness - speed * slowing) * step
+				bent += speed * step
+			_bent[at] = bent
+			_speeds[at] = speed
+			var turned := Quaternion(Vector3.BACK, -side * bent.x)
+			if hanging: turned *= Quaternion(Vector3.UP, side * hanging * joint.twist * share)
+			turns[at] = turned * Quaternion(joint.hinge if ear == 0 else joint.hinge_right, -bent.y)
+			at += 1
 
 
 ## One part of an ear, and how much of everything it does.
 class Joint:
 	var height: float
 	var hinge: Vector3
+	## The hinge of the right ear, where it runs the other way.
+	var hinge_right: Vector3
 	var out: float
 	var twist: float
 	var fold: float
 	var flop: float
 	var swing: float
 	var lean: float
+	var firmness: float
+	var slowing: float
+	## How much it flutters in the wind, and how much later than the root, in radians.
+	var flutter: float
+	var later: float
+	## How much is left of everything, as under a hat.
+	var share := 1.0
 
-	func _init(from: Dictionary) -> void:
+	func _init(from: Dictionary, i: int, length: int) -> void:
 		height = from.at[1]
 		hinge = Vector3(from.hinge[0], from.hinge[1], from.hinge[2]).normalized()
+		hinge_right = Vector3(hinge.x, -hinge.y, hinge.z)
 		out = from.out
 		twist = from.twist
 		fold = from.fold
 		flop = from.flop
 		swing = from.swing
 		lean = from.lean
+		firmness = lerpf(FIRM_ROOT, FIRM_TIP, float(i) / length)
+		slowing = 2.0 * DAMPING * sqrt(firmness)
+		flutter = FLUTTER * (i + 1.0) / length
+		later = i * FLUTTER_DELAY

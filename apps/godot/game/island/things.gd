@@ -127,7 +127,9 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	shelf.forget()
 	decorations.season = season
 	add_child(decorations)
-	await decorations.make(land, extras)
+	# In the browser they may still be on their way, and nobody has to wait for them
+	if Later.is_there(Later.THINGS): await decorations.make(land, extras)
+	else: decorations.make(land, extras)
 	is_made = true
 
 
