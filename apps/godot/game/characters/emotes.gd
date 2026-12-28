@@ -14,7 +14,7 @@ static var SETS: Dictionary[StringName, Array] = {
 	&"shy": [_shy_1, _shy_2, _shy_3, _shy_4, _shy_5, _shy_6],
 	&"gasp": [_gasp_1, _gasp_2, _gasp_3, _gasp_4, _gasp_5],
 	&"cry": [_cry_1, _cry_2, _cry_3, _cry_4, _cry_5, _cry_6],
-	&"grumpy": [_grumpy_1, _grumpy_2, _grumpy_3, _grumpy_4, _grumpy_5],
+	&"grumpy": [_grumpy_1, _grumpy_2, _grumpy_3, _grumpy_4, _grumpy_5, _grumpy_6],
 	&"stretch": [_stretch_1, _stretch_2, _stretch_3, _stretch_4],
 	&"cheer": [_cheer_1, _cheer_2, _cheer_3],
 	&"laugh": [_laugh_1, _laugh_2, _laugh_3, _laugh_4],
@@ -1391,75 +1391,128 @@ static func _cry_6(pose: Joints, time: float, _effort: float) -> void:
 
 # Stomping, with fists
 static func _grumpy_1(pose: Joints, time: float, _effort: float) -> void:
-	var side := sin(Poses.beat_of(time) * 1.1)
-	var foot := pow(absf(side), 0.6)
-	pose.left_leg = foot * -0.75 if side > 0.0 else 0.0
-	pose.right_leg = foot * -0.75 if side < 0.0 else 0.0
-	pose.sway = side * -0.05
-	pose.squash = (1.0 - foot) * -0.05
-	_fists(pose, Poses.held(0.0, 2.5, time, 0.25))
-	pose.left_arm_swing = 0.3 - side * 0.3
-	pose.right_arm_swing = 0.3 + side * 0.3
-	pose.chest_lean = 0.13
-	pose.nod = 0.06
-	pose.tail_swing = side * 0.6
-	pose.tail_lift = -0.05
-
-
-# Arms crossed, not looking, one foot tapping
-static func _grumpy_2(pose: Joints, time: float, _effort: float) -> void:
-	var away := Poses.held(0.0, 2.5, time)
-	Arms.fold(pose, away)
-	pose.twist = away * 0.22
-	pose.head_turn = away * 0.4
-	pose.nod = away * -0.1
-	pose.left_leg = away * -0.28 * maxf(0.0, sin(time * 15.0))
-	pose.tail_swing = sin(time * 6.0) * 0.6
-
-
-# Paws on its hips, leaning ahead: really?
-static func _grumpy_3(pose: Joints, time: float, _effort: float) -> void:
-	var on := Poses.held(0.0, 2.5, time)
-	Arms.both(pose, Arms.HIP, on)
-	pose.lean = on * 0.1
-	pose.chest_lean = on * 0.08
-	pose.nod = on * 0.02
-	pose.head_turn = sin(time * 4.0) * 0.18 * Poses.held(0.6, 2.2, time)
-	pose.tilt = on * -0.1
-	pose.right_leg = on * -0.25 * maxf(0.0, sin(time * 12.0))
-	pose.tail_swing = sin(time * 7.0) * 0.6
-	pose.tail_puff = on * 0.3
-
-
-# Stomping, with its elbows out and its fists beside its hips, which pump along
-static func _grumpy_4(pose: Joints, time: float, _effort: float) -> void:
 	var on := Poses.held(0.0, 2.5, time, 0.25)
 	var side := sin(Poses.beat_of(time) * 1.1)
 	var foot := pow(absf(side), 0.6)
-	_both(pose, 0.95, 0.15, 1.15, -0.55, on)
-	pose.left_elbow += on * side * 0.3
-	pose.right_elbow -= on * side * 0.3
-	pose.left_leg = foot * -0.75 if side > 0.0 else 0.0
-	pose.right_leg = foot * -0.75 if side < 0.0 else 0.0
-	pose.sway = side * -0.05
-	pose.squash = (1.0 - foot) * -0.05
+	pose.shift = on * side * -OVER
+	pose.sway = side * 0.02
+	pose.rise = (1.0 - foot) * -0.022 * on
+	pose.squash = (1.0 - foot) * -0.02
+	Footwork.put(pose, true, Vector4(on * 0.015, 0, on * 0.2, 0))
+	Footwork.put(pose, false, Vector4(on * 0.015, 0, on * 0.2, 0))
+	_stamps(pose, true, foot if side > 0.0 else 0.0)
+	_stamps(pose, false, foot if side < 0.0 else 0.0)
+	_fists(pose, on)
+	pose.left_elbow += on * side * 0.2 - on * 0.1
+	pose.right_elbow -= on * side * 0.2 + on * 0.1
+	pose.left_arm_swing = 0.3 + side * 0.3
+	pose.right_arm_swing = 0.3 - side * 0.3
 	pose.chest_lean = 0.13
+	pose.chest_twist = side * -0.1
 	pose.nod = 0.06
 	pose.tail_swing = side * 0.6
 	pose.tail_lift = -0.05
 
 
-# Not looking, with both paws on its belly, one foot tapping
-static func _grumpy_5(pose: Joints, time: float, _effort: float) -> void:
+# Arms crossed, not looking, and toes that tap
+static func _grumpy_2(pose: Joints, time: float, _effort: float) -> void:
 	var away := Poses.held(0.0, 2.5, time)
-	Arms.both(pose, Arms.BELLY, away)
-	var huffs := Poses.during(0.9, 1.4, time)
+	var huffs := Poses.during(1.0, 1.5, time)
+	Arms.fold(pose, away)
+	pose.left_elbow -= huffs * 0.12
+	pose.right_elbow -= huffs * 0.12
 	pose.twist = away * 0.22
 	pose.head_turn = away * 0.4
-	pose.nod = away * -0.1 - huffs * 0.08
-	pose.squash = huffs * 0.03
-	pose.left_leg = away * -0.28 * maxf(0.0, sin(time * 15.0))
+	pose.nod = away * -0.1 - huffs * 0.06
+	pose.shift = away * -OVER
+	pose.chest_sway = away * -0.06
+	pose.rise = huffs * 0.01
+	Footwork.put(pose, false, HOME_OUT * away * 1.5)
+	_taps(pose, true, away, maxf(0.0, sin(time * 13.0)))
 	pose.tail_swing = sin(time * 6.0) * 0.6
+
+
+# Paws on its hips, leaning ahead over a foot put down there: really?
+static func _grumpy_3(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.5, time)
+	var asks := sin(time * 4.0) * Poses.held(0.6, 2.2, time)
+	Arms.both(pose, Arms.HIP, on)
+	pose.left_elbow -= on * asks * 0.1
+	pose.right_elbow += on * asks * 0.1
+	pose.lean = on * 0.1
+	pose.chest_lean = on * 0.08
+	pose.surge = on * 0.025
+	pose.rise = on * -0.01
+	pose.nod = on * 0.02
+	pose.head_turn = asks * 0.18
+	pose.chest_twist = asks * 0.07
+	pose.tilt = on * -0.1
+	Footwork.put(pose, true, Vector4(0.015, 0.075, 0.2, 0) * on, Poses.during(0.0, 0.35, time) * 0.03)
+	Footwork.put(pose, false, Vector4(0.015, 0, 0.25, -0.35 * absf(asks)) * on)
+	pose.tail_swing = sin(time * 7.0) * 0.6
+	pose.tail_puff = on * 0.3
+	_stirs(pose, time, on)
+
+
+# Jumping with both feet, with its elbows out and its fists beside its hips
+static func _grumpy_4(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.5, time, 0.25)
+	var up := _jumps(pose, Poses.beat_of(time) * 1.0, 0.07, on, on)
+	_both(pose, 0.95, 0.15, 1.15, -0.55, on)
+	pose.left_elbow += on * (0.2 - up * 0.45)
+	pose.right_elbow += on * (0.2 - up * 0.45)
+	pose.left_arm += on * up * 0.12
+	pose.right_arm += on * up * 0.12
+	pose.chest_lean += 0.1
+	pose.nod = 0.12 - up * 0.1
+	pose.head_turn = sin(Poses.beat_of(time) * 0.5) * 0.12 * on
+	pose.tail_swing = sin(time * 7.0) * 0.5
+	pose.tail_lift = -0.05 + up * 0.15
+
+
+# Not looking, and kicking at a stone with a foot that swings far back for it
+static func _grumpy_5(pose: Joints, time: float, _effort: float) -> void:
+	var away := Poses.held(0.0, 2.5, time)
+	var back := Poses.held(0.35, 1.05, time, 0.3)
+	var kicks := Poses.held(0.88, 1.7, time, 0.22)
+	var huffs := Poses.during(1.7, 2.2, time)
+	Arms.both(pose, Arms.BELLY, away)
+	pose.left_elbow -= kicks * 0.2
+	pose.right_elbow -= kicks * 0.2
+	pose.twist = away * 0.16 + back * 0.1 - kicks * 0.12
+	pose.chest_twist = kicks * -0.12
+	pose.head_turn = away * 0.36 - kicks * 0.2
+	pose.nod = away * -0.06 + (back + kicks) * 0.14 - huffs * 0.1
+	pose.shift = away * -OVER
+	pose.lean = back * 0.06 - kicks * 0.05
+	pose.rise = huffs * 0.01 - back * 0.01
+	Footwork.put(pose, false, Vector4(0, 0, away * 0.2, 0))
+	Footwork.put(pose, true, Vector4(0, 0, away * 0.1, 0))
+	Footwork.raise(pose, true, back, 0.45, 0.8, 0.045, 0.0, 0.2)
+	Footwork.raise(pose, true, kicks, -0.6, 0.0, 0.015, 0.0, -0.2)
+	pose.tail_swing = sin(time * 6.0) * 0.6
+
+
+# Its back to you, with crossed arms and its nose up
+static func _grumpy_6(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.5, time, 0.5)
+	var glances := Poses.during(0.9, 1.6, time)
+	var stamps := Poses.during(1.6, 2.0, time)
+	pose.twist = on * 1.35
+	pose.loose = on
+	Arms.fold(pose, on)
+	pose.left_elbow += glances * 0.12
+	pose.right_elbow += glances * 0.12
+	pose.chest_twist = glances * -0.24
+	pose.head_turn = on * 0.12 - glances * 0.55
+	pose.nod = on * -0.16 + glances * 0.12
+	pose.chest_lean = on * -0.05
+	pose.hop = Poses.during(0.0, 0.45, time) * 0.012 + Poses.during(2.05, 2.5, time) * 0.012
+	Footwork.put(pose, true, Vector4(0, 0, on * 0.2, 0))
+	Footwork.put(pose, false, Vector4(0, on * 0.02, on * 0.2, glances * -0.4))
+	_stamps(pose, false, stamps)
+	pose.tail_swing = sin(time * 6.0) * 0.6
+	pose.tail_puff = on * 0.25
 
 
 # --- Stretching
