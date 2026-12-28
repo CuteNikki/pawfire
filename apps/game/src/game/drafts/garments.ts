@@ -165,6 +165,13 @@ const flareOf = ({ far, top, low }: Drape) => ({
   far: (angle: number, y: number) => far(angle, (top(angle) - y) / (top(angle) - low(angle))),
   to: low,
 });
+/** What hangs down loosely, for the bakery: from how high up, down to where, and how easily it moves, from 0 to 1. */
+export const HANGS: Record<string, [from: number, to: number, moves: number]> = {
+  pinafore: [0.33, 0.12, 0.4],
+  robe: [0.262, 0.1, 0.3],
+  coat: [0.29, 0.12, 0.25],
+  cape: [0.46, 0.12, 1],
+};
 const flareIn = (field: Field, to: number) => ({
   far: (angle: number, y: number) => reach(field, angle, y, 0),
   from: WIDEST,
