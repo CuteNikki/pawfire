@@ -11,7 +11,7 @@ static var SETS: Dictionary[StringName, Array] = {
 	&"shrug": [_shrug_1, _shrug_2, _shrug_3, _shrug_4, _shrug_5, _shrug_6],
 	&"kiss": [_kiss_1, _kiss_2, _kiss_3, _kiss_4, _kiss_5],
 	&"love": [_love_1, _love_2, _love_3, _love_4, _love_5, _love_6, _love_7],
-	&"shy": [_shy_1, _shy_2, _shy_3, _shy_4],
+	&"shy": [_shy_1, _shy_2, _shy_3, _shy_4, _shy_5, _shy_6],
 	&"gasp": [_gasp_1, _gasp_2, _gasp_3],
 	&"cry": [_cry_1, _cry_2, _cry_3, _cry_4, _cry_5],
 	&"grumpy": [_grumpy_1, _grumpy_2, _grumpy_3, _grumpy_4, _grumpy_5],
@@ -1046,22 +1046,28 @@ static func _love_7(pose: Joints, time: float, _effort: float) -> void:
 static func _offer_from(pose: Joints, share: float) -> void: _both(pose, 0.85, -0.55, 0.9, 0.6, share)
 
 
-# --- Shy
+# --- Shy, always with its toes in
 
-# Turning from side to side, with a foot that doesn't know where to go
+# Turning from side to side, with toes that dig into the ground
 static func _shy_1(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.7, time)
 	var side := sin(time * 3.0)
 	Arms.both(pose, Arms.CLASPED, Poses.smooth(0.0, 0.3, time))
+	pose.left_elbow += side * 0.12
+	pose.right_elbow -= side * 0.12
 	pose.twist = side * 0.2
 	pose.chest_twist = side * 0.16
 	pose.nod = 0.15
 	pose.tilt = 0.14
-	pose.left_leg = 0.3 + sin(time * 6.0) * 0.12
+	pose.shift = on * -0.022
+	pose.rise = on * -0.006
+	Footwork.put(pose, true, Vector4(on * -0.015, on * 0.02, on * (-0.15 + sin(time * 6.0) * 0.3), on * -0.5))
+	Footwork.put(pose, false, Vector4(0, 0, on * -0.3, 0))
 	pose.tail_lift = -0.15
 	pose.tail_swing = 0.4
 
 
-# Hiding its face, and having a look after all
+# Hiding its face down in its knees, and having a look after all
 static func _shy_2(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.0, 2.6, time)
 	var looks := Poses.during(1.1, 1.9, time)
@@ -1070,38 +1076,89 @@ static func _shy_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = up * (0.34 - looks * 0.3)
 	pose.chest_lean = 0.05
 	pose.twist = sin(time * 3.4) * 0.08
-	pose.squash = up * (1.0 - looks) * -0.04
+	pose.squash = up * (1.0 - looks) * -0.03
+	pose.rise = up * (looks * 0.026 - 0.026)
+	Footwork.put(pose, true, Vector4(0, 0, up * -0.4, up * (-0.15 - looks * 0.25)))
+	Footwork.put(pose, false, Vector4(0, 0, up * -0.4, up * (-0.15 - looks * 0.25)))
 	pose.tail_lift = -0.2
 
 
-# Paws behind its back, drawing on the ground with a foot
+# Paws behind its back, drawing circles on the ground with a foot
 static func _shy_3(pose: Joints, time: float, _effort: float) -> void:
 	var on := Poses.held(0.0, 2.7, time)
-	var draws := sin(time * 4.2) * on
+	var draws := time * 4.2
 	Arms.both(pose, Arms.BEHIND, on)
-	pose.right_leg = on * -0.18 + draws * 0.2
-	pose.shift = on * 0.03
-	pose.sway = on * 0.04
-	pose.chest_sway = sin(time * 2.1) * 0.06
+	pose.left_elbow -= on * sin(draws) * 0.1
+	pose.right_elbow += on * sin(draws) * 0.1
+	pose.shift = on * OVER
+	pose.sway = on * -0.02
+	pose.rise = on * (-0.006 + sin(draws) * 0.004)
+	pose.chest_sway = on * 0.06 + sin(time * 2.1) * 0.05
+	pose.twist = on * cos(draws) * 0.06
 	pose.head_turn = on * -0.24
 	pose.nod = on * 0.2
 	pose.tilt = on * -0.1
+	Footwork.put(pose, true, Vector4(0, 0, on * -0.2, 0))
+	Footwork.put(pose, false, Vector4(0.01 + cos(draws) * 0.03, 0.045 + sin(draws) * 0.03, -0.2, -0.42) * on)
 	pose.tail_lift = -0.12
-	pose.tail_swing = draws * 0.4
+	pose.tail_swing = sin(draws) * on * 0.4
 
 
-# Rubbing its neck and not knowing where to look
+# Rubbing its neck and not knowing where to look, one foot behind the other
 static func _shy_4(pose: Joints, time: float, _effort: float) -> void:
 	var on := Poses.held(0.0, 2.7, time)
+	var side := sin(time * 2.4)
 	Fidgets.touch_head(pose, 0.0, on, Fidgets.CHEEK + sin(time * 9.0) * 0.12)
 	Arms.left(pose, Arms.BELLY, on)
-	pose.head_turn = on * (0.22 + sin(time * 2.4) * 0.14)
+	pose.left_elbow -= on * side * 0.12
+	pose.head_turn = on * (0.22 + side * 0.14)
 	pose.nod = on * 0.12
-	pose.twist = on * -0.12
-	pose.squash = on * -0.03
-	pose.left_leg = on * 0.22
+	pose.twist = on * (-0.12 + side * 0.05)
+	pose.shift = on * -0.025
+	pose.rise = on * (-0.01 + side * 0.004)
+	Footwork.put(pose, true, Vector4(-0.05, -0.07 + side * 0.006, 0.15, -0.5) * on, 0.012 * sin(on * PI))
+	Footwork.put(pose, false, Vector4(0, 0, on * -0.1, 0))
 	pose.tail_lift = -0.15
 	pose.tail_tip = 0.5
+
+
+# Paws that touch and part again ahead of its chest, and toes that do the same
+static func _shy_5(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.7, time)
+	var parts := 0.5 - 0.5 * cos(time * 6.5)
+	var looks := Poses.held(1.1, 2.0, time, 0.3)
+	Arms.clap(pose, parts * 0.45, on)
+	pose.nod = on * (0.2 - looks * 0.22)
+	pose.tilt = on * 0.12 - looks * 0.2
+	pose.chest_sway = sin(time * 2.4) * 0.05
+	pose.rise = on * (parts * 0.008 - 0.014)
+	pose.shift = sin(time * 2.4) * on * 0.016
+	Footwork.put(pose, true, Vector4(0, 0, on * (0.1 - parts * 0.45), on * (0.1 - parts * 0.25)))
+	Footwork.put(pose, false, Vector4(0, 0, on * (0.1 - parts * 0.45), on * (0.1 - parts * 0.25)))
+	pose.tail_lift = -0.15
+	pose.tail_swing = sin(time * 3.2) * 0.35
+
+
+# Turned away, with a look back over its shoulder
+static func _shy_6(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.7, time, 0.5)
+	var looks := Poses.held(0.8, 1.7, time, 0.35) + Poses.held(1.95, 2.6, time, 0.25) * 0.7
+	pose.twist = on * -1.0
+	pose.loose = on
+	Arms.both(pose, Arms.CLASPED, on)
+	pose.left_elbow -= looks * 0.12
+	pose.right_elbow -= looks * 0.12
+	pose.chest_twist = looks * 0.24
+	pose.head_turn = looks * 0.5 - on * 0.05
+	pose.nod = on * 0.18 - looks * 0.12
+	pose.tilt = looks * 0.12
+	pose.chest_lean = on * 0.08
+	pose.hop = Poses.during(0.0, 0.45, time) * 0.012 + Poses.during(2.25, 2.7, time) * 0.012
+	Footwork.put(pose, true, Vector4(0, on * -0.03, on * -0.2, on * (-0.4 - looks * 0.1)))
+	Footwork.put(pose, false, Vector4(0, 0, on * -0.2, 0))
+	pose.tail_lift = -0.1
+	pose.tail_swing = sin(time * 4.0) * 0.3 * on
+	_stirs(pose, time, on)
 
 
 # --- Gasps
