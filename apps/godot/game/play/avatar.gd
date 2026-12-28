@@ -5,6 +5,8 @@ extends Node3D
 
 # How high above the middle of their head their name is, in metres, for those without long ears
 const LABEL_HEIGHT := 0.635
+# How far ahead of the feet the head of someone who is low is, for each metre that it's further down
+const AHEAD_OF_FEET := 1.7
 # How long the mouth still moves after a voice was heard, in seconds
 const MOUTH_SECONDS := 0.15
 # How long it shows what someone caught or cooked, in seconds
@@ -131,7 +133,9 @@ func _burn() -> void:
 	_tail_fire = null
 
 func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
-func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows() - animal.ducks(), 0)
+func label_spot() -> Vector3:
+	var spot := animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows() - animal.ducks(), 0)
+	return spot + animal.basis.z * animal.ducks() * AHEAD_OF_FEET if animal.ducks() else spot
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")
