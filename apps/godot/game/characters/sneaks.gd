@@ -199,7 +199,7 @@ static func _get_on_paws(pose: Joints) -> void:
 	# About where the ground is, for the way there and back
 	Landing.arms(pose, 1.0, 0.1, -FOURS_LEAN - FOURS_FOLD, 0.25, 0.0)
 	Landing.palms(pose, 1.0)
-	pose.tail_lift += 0.25
+	pose.tail_lift += 0.1
 
 
 static func _stand(pose: Joints) -> void:
@@ -234,7 +234,7 @@ static func _stretches(pose: Joints, time: float, _effort: float) -> void:
 	pose.surge -= far * 0.03
 	Footwork.put(pose, true, FOOT_AT)
 	Footwork.put(pose, false, FOOT_AT)
-	pose.tail_lift += far * 0.3
+	pose.tail_lift -= far * 0.3
 	pose.tail_wag += sin(time * 6.0) * 0.2 * far
 
 
@@ -264,14 +264,13 @@ static func _trots(pose: Joints, stride: float, effort: float) -> void:
 	var quick := _crawl(pose, STEPS, stride, effort, 1.3)
 	pose.nod += sin(quick * 2.0) * 0.045
 	pose.tilt += sin(quick * 0.5) * 0.09
-	pose.tail_lift += 0.2
+	pose.tail_lift += 0.05
 	pose.tail_wag += sin(quick * 2.0) * 0.35
 
 
-# Chest close to the ground, and with its head straight ahead
+# With its head straight ahead and its tail low
 static func _prowls(pose: Joints, stride: float, effort: float) -> void:
 	_crawl(pose, STEPS, stride, effort, 0.8)
-	pose.lean += 0.08
 	pose.nod -= 0.06
 	pose.tail_lift -= 0.1
 	pose.tail_tip += sin(stride * 0.8) * 0.4
