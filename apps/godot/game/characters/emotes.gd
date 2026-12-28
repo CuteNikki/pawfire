@@ -12,7 +12,7 @@ static var SETS: Dictionary[StringName, Array] = {
 	&"kiss": [_kiss_1, _kiss_2, _kiss_3, _kiss_4, _kiss_5],
 	&"love": [_love_1, _love_2, _love_3, _love_4, _love_5, _love_6, _love_7],
 	&"shy": [_shy_1, _shy_2, _shy_3, _shy_4, _shy_5, _shy_6],
-	&"gasp": [_gasp_1, _gasp_2, _gasp_3],
+	&"gasp": [_gasp_1, _gasp_2, _gasp_3, _gasp_4, _gasp_5],
 	&"cry": [_cry_1, _cry_2, _cry_3, _cry_4, _cry_5],
 	&"grumpy": [_grumpy_1, _grumpy_2, _grumpy_3, _grumpy_4, _grumpy_5],
 	&"stretch": [_stretch_1, _stretch_2, _stretch_3, _stretch_4],
@@ -1163,48 +1163,107 @@ static func _shy_6(pose: Joints, time: float, _effort: float) -> void:
 
 # --- Gasps
 
-# A jump back
+# A jump back, onto bent knees
 static func _gasp_1(pose: Joints, time: float, _effort: float) -> void:
 	var start := 1.0 - Poses.smooth(0.25, 1.7, time)
-	pose.hop = Poses.during(0.0, 0.35, time) * 0.16
+	var jump := Poses.during(0.0, 0.4, time)
+	var trembles := sin(time * 34.0) * start * Poses.smooth(0.3, 0.5, time)
+	pose.hop = jump * 0.15
 	pose.surge = Poses.smooth(0.0, 0.3, time) * -0.08 * start
-	pose.lean = start * -0.12
-	pose.chest_lean = start * -0.14
+	pose.lean = start * -0.1
+	pose.chest_lean = start * -0.12
+	pose.rise = Poses.during(0.3, 0.8, time) * -0.03
 	pose.right_arm = 0.4 + start * 0.7
 	pose.left_arm = pose.right_arm
 	pose.right_arm_swing = start * -0.2
 	pose.left_arm_swing = pose.right_arm_swing
-	pose.right_elbow = 0.85 + start * 0.4
-	pose.left_elbow = pose.right_elbow
+	pose.right_elbow = 0.85 + start * 0.4 + trembles * 0.08
+	pose.left_elbow = 0.85 + start * 0.4 - trembles * 0.08
 	pose.right_elbow_way = Poses.ELBOW_UP * 0.75
 	pose.left_elbow_way = pose.right_elbow_way
+	# One foot lands behind the other
+	Footwork.put(pose, true, Vector4(0.02 * start, pose.surge + 0.03 * start, 0.2 * start, 0))
+	Footwork.put(pose, false, Vector4(0.02 * start, pose.surge - 0.05 * start, 0.2 * start, -0.35 * start))
+	_folds(pose, true, jump)
+	_folds(pose, false, jump * 0.7)
 	pose.tail_lift = start * 0.35
 	pose.tail_puff = start * 0.7
 
 
-# Paws at its cheeks
+# Paws at its cheeks, up on its toes with its knees together
 static func _gasp_2(pose: Joints, time: float, _effort: float) -> void:
 	var start := Poses.held(0.0, 1.8, time, 0.18)
-	pose.hop = Poses.during(0.0, 0.3, time) * 0.08
+	var sinks := Poses.smooth(0.7, 1.4, time)
 	Fidgets.touch_head(pose, start, start, Fidgets.CHEEK)
 	pose.nod = start * -0.06
 	pose.chest_lean = start * -0.1
+	pose.head_turn = sin(time * 26.0) * 0.03 * start * (1.0 - sinks)
+	_tiptoes(pose, start * (1.0 - sinks), start * -0.3)
+	pose.hop = Poses.during(0.0, 0.3, time) * 0.05
+	pose.rise -= start * sinks * 0.012
+	pose.tail_lift = start * 0.3
+	pose.tail_puff = start * 0.7
+	_stirs(pose, time, start)
+
+
+# A paw to its mouth, the other one out to hold on to something, and a step back
+static func _gasp_3(pose: Joints, time: float, _effort: float) -> void:
+	var start := Poses.held(0.0, 1.8, time, 0.25)
+	Fidgets.touch_head(pose, 0.0, start, Fidgets.MOUTH)
+	var feels := sin(time * 7.0) * start
+	pose.left_arm = 0.3 + start * 0.7
+	pose.left_arm_swing = start * 0.25 + feels * 0.12
+	pose.left_elbow = 0.3 + start * (0.5 + feels * 0.2)
+	pose.left_elbow_way = Poses.ELBOW_UP * 0.5
+	pose.lean = start * -0.08
+	pose.chest_lean = start * -0.06
+	pose.surge = start * -0.05
+	pose.rise = start * -0.014
+	pose.shift = start * -0.02
+	pose.head_turn = start * sin(time * 5.0) * 0.06
+	Footwork.put(pose, true, Vector4(0, 0, 0, start * 0.2))
+	Footwork.put(pose, false, Vector4(0.02, -0.095, 0.3, 0) * start, 0.025 * sin(start * PI))
 	pose.tail_lift = start * 0.3
 	pose.tail_puff = start * 0.7
 
 
-# A paw to its mouth, and the other one out to hold on to something
-static func _gasp_3(pose: Joints, time: float, _effort: float) -> void:
+# Both paws up at once, and knees that shake
+static func _gasp_4(pose: Joints, time: float, _effort: float) -> void:
+	var start := Poses.held(0.0, 1.8, time, 0.18)
+	var shakes := sin(time * 30.0) * Poses.held(0.25, 1.6, time, 0.3)
+	_up(pose, true, 0.15 + shakes * 0.15, start)
+	_up(pose, false, 0.15 - shakes * 0.15, start)
+	pose.hop = Poses.during(0.0, 0.28, time) * 0.06
+	pose.rise = start * -0.024 + shakes * 0.003
+	pose.nod = start * -0.05
+	pose.chest_lean = start * -0.05
+	pose.head_turn = shakes * 0.03
+	pose.shift = shakes * 0.003
+	var knees := 0.1 + shakes * 0.3
+	Footwork.put(pose, true, Vector4(0.04, 0, -knees, -0.22) * start)
+	Footwork.put(pose, false, Vector4(0.04, 0, -knees, -0.22) * start)
+	pose.tail_lift = start * 0.35
+	pose.tail_puff = start * 0.8
+	_stirs(pose, time, start)
+
+
+# On one leg, with its paws and its other knee drawn up, as if there was a mouse
+static func _gasp_5(pose: Joints, time: float, _effort: float) -> void:
 	var start := Poses.held(0.0, 1.8, time, 0.2)
-	Fidgets.touch_head(pose, 0.0, start, Fidgets.MOUTH)
-	pose.left_arm = 0.3 + start * 0.7
-	pose.left_arm_swing = start * 0.25
-	pose.left_elbow = 0.3 + start * 0.5
-	pose.lean = start * -0.08
-	pose.chest_lean = start * -0.06
-	pose.surge = start * -0.05
-	pose.right_leg = start * 0.35
-	pose.head_turn = start * sin(time * 5.0) * 0.06
+	var wobbles := sin(time * 11.0) * start
+	Arms.both(pose, Arms.CLASPED, start)
+	pose.left_elbow += wobbles * 0.1
+	pose.right_elbow -= wobbles * 0.1
+	pose.hop = Poses.during(0.0, 0.3, time) * 0.06
+	pose.shift = start * OVER + wobbles * 0.005
+	pose.sway = wobbles * 0.03
+	pose.chest_sway = start * 0.05 - wobbles * 0.06
+	pose.chest_lean = start * -0.08
+	pose.nod = start * 0.04
+	pose.tilt = wobbles * 0.05
+	pose.rise = start * 0.012
+	Footwork.put(pose, true, Vector4(0, 0, 0, start * -0.35))
+	Footwork.raise(pose, false, start, -0.75, 0.85, 0.05, -0.05)
 	pose.tail_lift = start * 0.3
 	pose.tail_puff = start * 0.7
 
