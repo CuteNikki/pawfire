@@ -1,5 +1,5 @@
 extends SceneTree
-# Makes Godot files of the shapes that tools/bakery/characters.ts converted: godot --headless --path . --script tools/bakery/characters.gd
+# Makes Godot files of the shapes that tools/bakery/characters.ts converted: see characters.sh
 
 const OUT := "res://made/characters/"
 # How exact numbers have to be. The files get smaller with less.
@@ -92,11 +92,12 @@ func _initialize() -> void:
 	for name: String in info.meshes:
 		var from: Dictionary = info.meshes[name]
 		var made := CharacterPart.new()
-		made.index = part(from.index).to_int32_array()
+		var index := part(from.index).to_int32_array()
+		made.set_index(index)
 		var normals := part(from.normal).to_vector3_array()
 		var own := part(from.own).to_float32_array()
-		if name.begins_with("neck-"): own = even_folds(own, made.index, 6)
-		if name.begins_with("hat-santa"): normals = even_ways(normals, made.index, 3)
+		if name.begins_with("neck-"): own = even_folds(own, index, 6)
+		if name.begins_with("hat-santa"): normals = even_ways(normals, index, 3)
 		made.positions = snapped_to(part(from.position).to_vector3_array(), FINE)
 		made.normals = snapped_to(normals, ROUGH)
 		made.own = halves(own)
@@ -105,10 +106,11 @@ func _initialize() -> void:
 		bendable(made)
 		for i in made.weights.size(): made.weights[i] = roundf(made.weights[i] * 255.0) / 255.0
 		for by: String in from.under:
-			made.under[by] = made.index if from.under[by].index[1] == from.index[1] else part(from.under[by].index).to_int32_array()
+			made.set_index(part(from.under[by].index).to_int32_array(), by)
 			made.under_corners[by] = PackedInt32Array(from.under[by].corners)
 		corners += made.positions.size()
-		ResourceSaver.save(made, OUT + name + ".res", ResourceSaver.FLAG_COMPRESS)
+		# It's packed already
+		ResourceSaver.save(made, OUT + name + ".res")
 	info.erase("meshes")
 	var ears: Dictionary = info.ears
 	var map := part(ears.map)

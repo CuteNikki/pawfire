@@ -1,5 +1,5 @@
 // bun tools/bakery/characters.ts: converts the shapes of Pawfire's animals, clothes and hats once, into raw/characters.
-// Then `godot --headless --path . --script tools/bakery/characters.gd` makes Godot files of them, in made/characters.
+// Then characters.gd makes Godot files of them, in made/characters: characters.sh does both.
 import { mkdirSync } from 'node:fs';
 
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });

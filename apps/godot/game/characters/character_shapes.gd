@@ -150,8 +150,7 @@ static func _join(key: String) -> ArrayMesh:
 	for name in key.split(" "):
 		var part := _part(name.get_slice("/", 0))
 		var by := name.get_slice("/", 1) if "/" in name else ""
-		var from := positions.size()
-		var at := index.size()
+		index.append_array(part.index(by, positions.size()))
 		if by:
 			var corners := part.under_corners[by]
 			for i in range(0, corners.size(), 2):
@@ -162,15 +161,12 @@ static func _join(key: String) -> ArrayMesh:
 				own.append_array(part.own.slice(first * OWN_BYTES, last * OWN_BYTES))
 				joints.append_array(part.joints.slice(first * 4, last * 4))
 				weights.append_array(part.weights.slice(first * 4, last * 4))
-			index.append_array(part.under[by])
 		else:
 			positions.append_array(part.positions)
 			normals.append_array(part.normals)
 			own.append_array(part.own)
 			joints.append_array(part.joints)
 			weights.append_array(part.weights)
-			index.append_array(part.index)
-		if from: for i in range(at, index.size()): index[i] += from
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = positions
