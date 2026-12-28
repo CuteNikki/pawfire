@@ -53,8 +53,16 @@ func _ready() -> void:
 	get_tree().process_frame.connect(_place)
 
 func _focus_first() -> void:
-	var first := Menu.find_button(_scroll)
+	var first: Control = _first_of(_scroll)
 	if first: first.grab_focus()
+
+# Whatever comes first in it, as not everything has buttons
+func _first_of(node: Node) -> Control:
+	if node is Control and node != _scroll and node.focus_mode == FOCUS_ALL and not (node is ScrollBar or node is BaseButton and node.disabled): return node
+	for child in node.get_children():
+		var found := _first_of(child)
+		if found: return found
+	return null
 
 # Has it show what's new
 func refresh() -> void:
