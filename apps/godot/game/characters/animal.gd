@@ -659,7 +659,7 @@ func _become(species: String) -> void:
 ## Only what hangs down has to be moved.
 func _wear_cloth() -> void:
 	var known: Dictionary = CharacterShapes.info.hangs
-	var hangs: String = look.clothes if look.clothes in known else ("ends" if look.neck in Cloth.ENDS else "")
+	var hangs: String = look.clothes if look.clothes in known else ("loose" if look.back in known or look.neck in Cloth.ENDS else "")
 	if hangs == _hangs: return
 	_hangs = hangs
 	_cloth = Cloth.new(known.get(hangs, {})) if hangs else null
@@ -700,6 +700,7 @@ func _set_paint() -> void:
 		[&"hat_dye", Paints.CLOTHS[look.hatColor]], [&"hat_mark", Paints.CLOTHS[look.hatMark]],
 		[&"glasses_dye", Paints.CLOTHS[look.glassesColor]],
 		[&"clothes_dye", Paints.CLOTHS[look.clothesColor]], [&"clothes_mark", Paints.CLOTHS[look.clothesMark]],
+		[&"back_dye", Paints.CLOTHS[look.backColor]], [&"back_mark", Paints.CLOTHS[look.backMark]],
 	]: _paint.set_shader_parameter(part[0], Paints.linear(part[1]))
 	_paint.set_shader_parameter(&"kind", kinds.find(kind))
 	_paint.set_shader_parameter(&"spotted", patched)
@@ -711,6 +712,9 @@ func _set_paint() -> void:
 	_paint.set_shader_parameter(&"cloth_print", Paints.PRINTS.find(look.neckPattern))
 	_paint.set_shader_parameter(&"hat_print", Paints.PRINTS.find(look.hatPattern))
 	_paint.set_shader_parameter(&"clothes_print", Paints.PRINTS.find(look.clothesPattern))
+	_paint.set_shader_parameter(&"back_print", Paints.PRINTS.find(look.backPattern))
+	var out: Array = CharacterShapes.info.backOut[look.clothes]
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector2(out[0], out[2 if look.back == "cape" else 1]))
 
 
 # Shapes by how far away it is

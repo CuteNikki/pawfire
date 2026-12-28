@@ -5,10 +5,11 @@ extends "res://tests/checks.gd"
 const MOST := {
 	head = [6600, 2300, 700],
 	body = [6500, 2000, 750],
-	clothes = [7000, 2600, 1050],
+	clothes = [7000, 2600, 1000],
 	hat = [5700, 1800, 800],
 	neck = [2600, 800, 300],
 	glasses = [1200, 850, 300],
+	back = [2100, 700, 250],
 }
 # With everything on
 const WHOLE := [26500, 8900, 3400]
@@ -48,7 +49,7 @@ func run() -> void:
 
 func is_few(kind: String, what: Dictionary, level: int) -> void:
 	var sum := 0
-	for piece in CharacterShapes.key_of({ clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true), level).split(" "):
+	for piece in CharacterShapes.key_of({ clothes = "none", hat = "none", glasses = "none", neck = "none", back = "none" }.merged(what, true), level).split(" "):
 		if piece.begins_with(kind + "-"): sum += CharacterShapes._part(piece).index().size() / 3
 	is_true(sum <= MOST[kind][level], "%s has %d triangles at level %d, and should have %d at most" % [what, sum, level, MOST[kind][level]])
 

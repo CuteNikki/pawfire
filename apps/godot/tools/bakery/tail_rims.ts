@@ -69,7 +69,7 @@ const EVENED = 3;
  * `body` is the fur with its tail, `out` how far the cloth lets that out, and `down` how far down there's no hem yet. Nothing comes back
  * if there's no tail to be seen.
  */
-export function tailRim(THREE: any, cloth: any, body: any, out: number, down: number, isThin: boolean) {
+export function tailRim(THREE: any, cloth: any, body: any, out: number, down: number, isThin: boolean, shortest = SHORTEST) {
   const position = cloth.getAttribute('position');
   const back = backOf(position.array, cloth.index.array);
   // Fur close to the body goes along with that instead, so the root of a tail is drawn out longer and thinner
@@ -159,7 +159,7 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
     if (edge[at] && i < edge.length) run.push(at);
     else {
       const long = run.slice(1).reduce((sum, k, n) => sum + Math.hypot(edge[k]![0] - edge[run[n]!]![0], edge[k]![1] - edge[run[n]!]![1]), 0);
-      if (long < SHORTEST) for (const k of run) edge[k] = null;
+      if (long < shortest) for (const k of run) edge[k] = null;
       run = [];
     }
   }

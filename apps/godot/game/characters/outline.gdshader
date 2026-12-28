@@ -21,6 +21,8 @@ const float NEARER_SHARE = 0.4;
 const float NECKWEAR_SHARE = 0.6;
 const int NECKWEAR = 3;
 const int HAT = 5;
+const int CLOTHES = 6;
+const int BACK = 10;
 // Strips of ink along where cloth ends on something (`rim` in Pawfire's sewing.ts) are wholly in a fold. They're a little behind it, or
 // they'd come through its edge as teeth.
 const float STRIP_FROM = 0.95;
@@ -38,6 +40,8 @@ const float RIBS_BEHIND = 0.045;
 void vertex() {
 	int piece = int(CUSTOM0.w + 0.01) / 8;
 	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
+	else if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, CUSTOM1.xyz, CUSTOM2.w, legs.w, MODEL_MATRIX);
+	else if (piece == BACK) VERTEX += on_back(VERTEX, CUSTOM1.xyz, CUSTOM2.w, MODEL_MATRIX);
 	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 to_eye = PROJECTION_MATRIX[3][3] == 1.0 ? vec3(0.0, 0.0, 1.0) : normalize(-seen.xyz);
 	vec3 out_of_it = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
