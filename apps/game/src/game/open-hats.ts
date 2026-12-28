@@ -76,6 +76,9 @@ function lineAround(
 /** Where a bow is on a head, in degrees around and up, and how much it's tilted. */
 const BESIDE_AN_EAR = [44, 48, -0.25] as const;
 const BOW_AT: Partial<Record<Fit, readonly [around: number, up: number, tilt: number]>> = {
+  // Wet ears hang lower: theirs would come through it
+  cat: [40, 47, -0.25],
+  fox: [42, 46, -0.25],
   bunny: [46, 60, -0.25],
   aside: [56, 52, -0.25],
   wool: [52, 52, -0.25],
