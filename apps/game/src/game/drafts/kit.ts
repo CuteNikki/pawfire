@@ -2,9 +2,12 @@ import * as THREE from 'three';
 
 import type { Species } from '@campfire/shared';
 
+import { band as bandAt, HALFWAY, lineOn as lineAt, made, STEP, type Band, type Under } from '../bands';
 import { headField, HEADS, SKULL } from '../cat-shapes';
 import { join, mirrored, type Field } from '../sculpt';
 import { onto } from '../sewing';
+
+export { made };
 
 /** DRAFTS: thin things as meshes that are laid on what's below them: straps, masks and cloth that hangs. */
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
@@ -14,8 +17,6 @@ type Spot = THREE.Vector3;
 /** Which of the three levels is made. */
 export const level = () => Number(Reflect.get(globalThis, 'draftLevel') ?? 0);
 const at = <T>(of: readonly [T, T, T]) => of[level()]!;
-/** How far apart rings of corners are, in metres. */
-const STEP = [0.026, 0.052, 0.1] as const;
 
 /** A head as straps lie on it: with its muzzle, cheeks and wool, but without ears that hang or stand off its sides. */
 const grounds = new Map<Species, Field>();
@@ -42,157 +43,10 @@ export function around(field: Field, degrees: number, y: number, by = 0) {
   return new THREE.Vector3(x * far, y, z * far);
 }
 
-/** Triangles facing out, with soft normals. `inside` is any spot they face away from, or none if they're already right. */
-export function made(spots: Spot[], index: number[], under?: Under, fold: (corner: number) => number = () => 0) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(
-      spots.flatMap(({ x, y, z }) => [x, y, z]),
-      3,
-    ),
-  );
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  const folds = Float32Array.from(spots, (_, i) => fold(i));
-  if (!under) return geometry.setAttribute('fold', new THREE.BufferAttribute(folds, 1));
-  const [position, normal] = [geometry.getAttribute('position').array, geometry.getAttribute('normal').array];
-  const flat = (all: Spot[]) => all.flatMap(({ x, y, z }) => [x, y, z]);
-  const whole = new THREE.BufferGeometry();
-  whole.setAttribute('position', new THREE.Float32BufferAttribute([...position, ...flat(under.spots)], 3));
-  whole.setAttribute('normal', new THREE.Float32BufferAttribute([...normal, ...flat(under.ways)], 3));
-  whole.setAttribute('fold', new THREE.Float32BufferAttribute([...folds, ...under.folds], 1));
-  return whole.setIndex([...index, ...under.index.map((corner) => corner + spots.length)]);
-}
-/**
- * The far side of something flat, which only the line around it is made of: at half its height, so that the line isn't in the fur. Its
- * edges face to the side, and the rest down.
- */
-interface Under {
-  spots: Spot[];
-  ways: Spot[];
-  folds: number[];
-  index: number[];
-}
-const HALFWAY = 0.5;
-
-export interface Band {
-  /** From its middle to its edge, and how high it is above what it lies on, in metres. */
-  half: number;
-  thick: number;
-  isClosed?: boolean;
-  /** How deep its edges go into the fur. */
-  sink?: number;
-  /** How high up its line is, if not halfway: at its foot for what is seen along the ground, where halfway is in front of its side. */
-  line?: number;
-}
-/** Its middle line, right on the ground: evenly spaced, and smooth. */
-export function lineOn(ground: Field, spots: Spot[], isClosed: boolean, step = at(STEP)) {
-  const curve = new THREE.CatmullRomCurve3(spots, isClosed, 'centripetal');
-  const fine = curve.getSpacedPoints(160);
-  if (isClosed) fine.pop();
-  const count = fine.length;
-  let line = fine.map((spot) => onto(ground, spot, 0).at);
-  for (let round = 0; round < 10; round++) {
-    line = line.map((spot, i) => {
-      if (!isClosed && (i === 0 || i === count - 1)) return spot;
-      const [before, after] = [line[(i + count - 1) % count]!, line[(i + 1) % count]!];
-      return onto(ground, spot.clone().multiplyScalar(2).add(before).add(after).divideScalar(4), 0).at;
-    });
-  }
-  const even = new THREE.CatmullRomCurve3(line, isClosed, 'centripetal');
-  const steps = max(isClosed ? 8 : 3, Math.round(even.getLength() / step));
-  const out = even.getSpacedPoints(steps);
-  if (isClosed) out.pop();
-  return out.map((spot) => onto(ground, spot, 0).at);
-}
-/** Which way is out of the ground, the same for spots close to each other: lumps don't tilt a strap. */
-function outOf(ground: Field, line: Spot[], isClosed: boolean) {
-  const count = line.length;
-  const ways = line.map((spot) => onto(ground, spot, 0).out);
-  return ways.map((way, i) => {
-    const [before, after] = isClosed
-      ? [ways[(i + count - 1) % count]!, ways[(i + 1) % count]!]
-      : [ways[max(0, i - 1)]!, ways[min(count - 1, i + 1)]!];
-    return way.clone().multiplyScalar(2).add(before).add(after).normalize();
-  });
-}
-/** Across a strap: how far from its middle, as a share, and how high up, from edge to edge. */
-const ACROSS = [
-  [
-    [-1, -1],
-    [-1, 0.5],
-    [-0.72, 0.95],
-    [0, 1],
-    [0.72, 0.95],
-    [1, 0.5],
-    [1, -1],
-  ],
-  [
-    [-1, -1],
-    [-0.92, 0.8],
-    [0, 1],
-    [0.92, 0.8],
-    [1, -1],
-  ],
-  [
-    [-1, 0.9],
-    [1, 0.9],
-  ],
-] as const;
-/** Rough heads come through what lies as close to them as to a smooth one. */
-const HIGHER = [1, 1.1, 1.5] as const;
-/** A strap along some spots, lying flat on the ground all the way with the same width and height everywhere. */
-export function band(
-  ground: Field,
-  spots: Spot[],
-  { half, thick: usual, isClosed = false, sink = 0.005, line: foot }: Band,
-) {
-  const thick = usual * at(HIGHER);
-  // The line comes forward by as much as a share of how wide it is, and mustn't get in front of it
-  const line0 = foot ?? (level() ? max(-0.004, thick - half * 0.42 - at([0, 0.003, 0.005])) : thick * HALFWAY);
-  const line = lineOn(ground, spots, isClosed);
-  const ways = outOf(ground, line, isClosed);
-  const profile = at(ACROSS as any) as readonly (readonly [number, number])[];
-  const [count, wide] = [line.length, profile.length];
-  const under: Under = { spots: [], ways: [], folds: [], index: [] };
-  const isEnd = (i: number) => !isClosed && (i === 0 || i === count - 1);
-  const corners = line.flatMap((spot, i) => {
-    const [before, after] = isClosed
-      ? [line[(i + count - 1) % count]!, line[(i + 1) % count]!]
-      : [line[max(0, i - 1)]!, line[min(count - 1, i + 1)]!];
-    const aside = ways[i]!.clone().cross(after.clone().sub(before)).normalize();
-    for (const side of [-1, 1]) {
-      const edge = onto(ground, spot.clone().addScaledVector(aside, side * half), 0);
-      under.spots.push(edge.at.addScaledVector(edge.out, line0));
-      under.ways.push(aside.clone().multiplyScalar(side));
-      under.folds.push(isEnd(i) ? 1 : 0);
-    }
-    return profile.map(([share, high]) => {
-      const foot = onto(ground, spot.clone().addScaledVector(aside, share * half), 0);
-      return foot.at.addScaledVector(foot.out, high < 0 ? -sink : high * thick);
-    });
-  });
-  const index: number[] = [];
-  for (let i = 0; i < (isClosed ? count : count - 1); i++) {
-    const next = (i + 1) % count;
-    for (let k = 0; k < wide - 1; k++) {
-      const [a, b, c, d] = [i * wide + k, i * wide + k + 1, next * wide + k + 1, next * wide + k];
-      index.push(a, c, b, a, d, c);
-    }
-    const [a, b, c, d] = [i * 2, i * 2 + 1, next * 2 + 1, next * 2];
-    under.index.push(a, b, c, a, c, d);
-  }
-  if (!isClosed) {
-    for (let k = 1; k < wide - 1; k++) {
-      const last = (count - 1) * wide;
-      index.push(0, k, k + 1, last, last + k + 1, last + k);
-    }
-  }
-  const strap = made(corners, index, under, (corner) => (isEnd(Math.floor(corner / wide)) ? 1 : 0));
-  strap.userData.rows = count;
-  return strap;
-}
+/** A strap at the level that's made: see bands.ts. */
+export const band = (ground: Field, spots: Spot[], how: Band) => bandAt(ground, spots, { ...how, level: level() });
+export const lineOn = (ground: Field, spots: Spot[], isClosed: boolean, step = at(STEP)) =>
+  lineAt(ground, spots, isClosed, step);
 
 /** A tube through some spots that's closed at both ends. */
 export function pipe(path: Spot[], thick: number, steps: number, sides: number) {

@@ -2,9 +2,10 @@ import * as THREE from 'three';
 
 import type { Species } from '@campfire/shared';
 
+import { FOOT, inkAlong, inkBeside, made } from '../bands';
 import { onHead, SKULL } from '../cat-shapes';
 import { ball, join, markLine, sculpt, type Field } from '../sculpt';
-import { INK, onto, piece, thinLine } from '../sewing';
+import { onto, piece, thinLine } from '../sewing';
 import { OUTLINE_WIDTH } from '../toon';
 import { straps } from './faces';
 import {
@@ -15,7 +16,6 @@ import {
   hypot,
   level,
   lineOn,
-  made,
   max,
   min,
   onSpot,
@@ -36,8 +36,6 @@ function over(ground: Field, from: number, ahead = 0.42) {
     return onHead(new THREE.Vector3(cos(angle), sin(angle), ahead).normalize(), ground);
   });
 }
-/** How high above the fur ink on it is. */
-const FOOT = 0.004;
 const strapOver = (kind: string, species: Species, spots: THREE.Vector3[], half: number, thick: number) => {
   const shape = band(groundOf(species), spots, { half, thick, line: FOOT });
   straps.push({
@@ -53,50 +51,13 @@ const strapOver = (kind: string, species: Species, spots: THREE.Vector3[], half:
 const cupAt = (species: Species) =>
   (['monkey', 'dog', 'sheep', 'otter', 'deer', 'axolotl'].includes(species) ? [64, 0.012] : [74, 0.0]) as Flat;
 
-function inked(corners: THREE.Vector3[], index: number[]) {
-  const strip = made(corners, index, undefined, () => 1);
-  const normal = strip.getAttribute('normal');
-  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, -1, 0);
-  return piece(strip, 'own', INK);
-}
-/** A strip of ink on the fur along the front of a strap: from the front it's seen so flat that its own line is too thin there. */
-function inkBefore(species: Species, spots: THREE.Vector3[], half: number) {
-  const ground = groundOf(species);
-  const line = lineOn(ground, spots, false);
-  const corners = line.flatMap((spot, i) => {
-    const along = line[min(line.length - 1, i + 1)]!.clone().sub(line[max(0, i - 1)]!);
-    const aside = along.cross(onto(ground, spot, 0).out).normalize();
-    if (aside.z < 0) aside.negate();
-    return [half - 0.004, half + 0.0145].map((by) => {
-      const { at: foot, out } = onto(ground, spot.clone().addScaledVector(aside, by), 0);
-      return foot.addScaledVector(out, FOOT);
-    });
-  });
-  const index = line.slice(1).flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]);
-  // Its spots go from right to left, or from left to right
-  if (line[0]!.x < line.at(-1)!.x) index.reverse();
-  return inked(corners, index);
-}
-/** A strip of ink on the fur around the foot of something: see `rim` in sewing.ts. */
-function inkAround(ground: Field, foot: THREE.Vector3[], middle: THREE.Vector3) {
-  const corners = foot.flatMap((one) => {
-    const { at: inner, out } = onto(ground, one, 0);
-    const way = new THREE.Vector3(one.x - middle.x, 0, one.z - middle.z).normalize();
-    way.addScaledVector(out, -way.dot(out)).normalize();
-    return [-0.004, 0.0105].map((by) => {
-      const spot = onto(ground, inner.clone().addScaledVector(way, by), 0);
-      return spot.at.addScaledVector(spot.out, 0.004);
-    });
-  });
-  const n = foot.length;
-  return inked(
-    corners,
-    foot.flatMap((_, i) => {
-      const j = (i + 1) % n;
-      return [i * 2, j * 2, j * 2 + 1, i * 2, j * 2 + 1, i * 2 + 1];
-    }),
-  );
-}
+/** From the front a strap over the head is seen so flat that its own line is too thin there. */
+const inkBefore = (species: Species, spots: THREE.Vector3[], half: number) =>
+  inkBeside(groundOf(species), lineOn(groundOf(species), spots, false), half, AHEAD);
+const AHEAD = new THREE.Vector3(0, 0, 1);
+/** A strip of ink on the fur around the foot of something. */
+const inkAround = (ground: Field, foot: THREE.Vector3[], middle: THREE.Vector3) =>
+  inkAlong(ground, foot, (one) => new THREE.Vector3(one.x - middle.x, 0, one.z - middle.z));
 export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeometry[]> = {
   headphones: (species) => {
     const ground = groundOf(species);
