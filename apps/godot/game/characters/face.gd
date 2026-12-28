@@ -91,7 +91,7 @@ func become(look: Dictionary, colors: Dictionary[String, Color]) -> void:
 	var species: String = look.species
 	var pointed: bool = look.pattern == "points" and species not in Paints.OWN_FACES
 	var mark := Looks.color_of(Looks.COAT_COLORS, look.mark)
-	var around_mouth := colors.eyes if pointed else colors.light
+	var around_mouth := colors.eyes if pointed else (colors.coat if species == "axolotl" else colors.light)
 	# The dark part of a pointed face ends where most whiskers begin
 	var on_cheeks := (mark if look.whiskers == "dots" else colors.coat) if pointed else (colors.coat if species in DARK_CHEEKS else colors.light)
 	# Above the dark parts around eyes, where some are light
