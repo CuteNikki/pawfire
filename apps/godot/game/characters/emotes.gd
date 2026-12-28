@@ -198,11 +198,11 @@ static func _bow_1(pose: Joints, time: float, _effort: float) -> void:
 # Paws out and one foot back, as with a dress
 static func _bow_2(pose: Joints, time: float, _effort: float) -> void:
 	var down := Poses.held(0.1, 2.0, time, 0.45)
-	pose.right_arm = 0.5 + down * 0.4
+	pose.right_arm = 0.5 + down * 0.15
 	pose.left_arm = pose.right_arm
 	pose.right_arm_swing = 0.1
 	pose.left_arm_swing = pose.right_arm_swing
-	pose.right_elbow = 0.2 + down * 0.7
+	pose.right_elbow = 0.2 + down * 1.15
 	pose.left_elbow = pose.right_elbow
 	pose.right_elbow_way = Poses.ELBOW_UP * 0.8
 	pose.left_elbow_way = pose.right_elbow_way
@@ -412,7 +412,7 @@ static func _shrug_4(pose: Joints, time: float, _effort: float) -> void:
 static func _shrug_5(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.05, 1.7, time)
 	var again := Poses.during(0.6, 1.2, time) * 0.18
-	_both(pose, 1.0 + again, -0.1, 0.85 - again, 1.1, up)
+	_both(pose, 0.95 + again, -0.1, 1.2 - again, 1.4, up)
 	pose.squash = up * -0.03
 	pose.nod = up * 0.06
 	pose.tilt = up * 0.24
@@ -634,11 +634,11 @@ static func _gasp_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.surge = Poses.smooth(0.0, 0.3, time) * -0.08 * start
 	pose.lean = start * -0.12
 	pose.chest_lean = start * -0.14
-	pose.right_arm = 0.4 + start * 0.75
+	pose.right_arm = 0.4 + start * 0.7
 	pose.left_arm = pose.right_arm
 	pose.right_arm_swing = start * -0.2
 	pose.left_arm_swing = pose.right_arm_swing
-	pose.right_elbow = 0.3 + start * 0.85
+	pose.right_elbow = 0.85 + start * 0.4
 	pose.left_elbow = pose.right_elbow
 	pose.right_elbow_way = Poses.ELBOW_UP * 0.75
 	pose.left_elbow_way = pose.right_elbow_way
@@ -827,11 +827,11 @@ static func _stretch_1(pose: Joints, time: float, _effort: float) -> void:
 	var shake := sin(time * 26.0) * 0.02 * Poses.held(0.9, 2.0, time, 0.3)
 	# Folded on the way, and nearly straight up there
 	var over := Poses.smooth(0.7, 1.3, time)
-	pose.left_arm = 0.3 + up * (1.5 + shake + over * 0.25)
-	pose.right_arm = 0.3 + up * (1.5 - shake + over * 0.25)
+	pose.left_arm = 0.3 + up * (0.95 + shake + over * 0.5)
+	pose.right_arm = 0.3 + up * (0.95 - shake + over * 0.5)
 	pose.right_arm_swing = up * 0.2
 	pose.left_arm_swing = pose.right_arm_swing
-	pose.right_elbow = 0.2 + up * (1.0 - over * 0.45)
+	pose.right_elbow = 0.8 + up * (0.65 - over * 0.75)
 	pose.left_elbow = pose.right_elbow
 	pose.right_elbow_way = RAISED_WAY
 	pose.left_elbow_way = RAISED_WAY
