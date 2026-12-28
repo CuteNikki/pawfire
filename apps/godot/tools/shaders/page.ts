@@ -1,4 +1,5 @@
 import { isNeverDrawn } from './never';
+import { leaveOutRepeats } from './repeats';
 
 /**
  * Compiles the game's shaders before the game asks for them, and hands them over once it does. Godot makes each at the moment it's
@@ -506,6 +507,7 @@ async function load() {
   if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   const gl = document.querySelector('canvas')?.getContext('webgl2', ATTRIBUTES);
   if (!gl) return null;
+  leaveOutRepeats(gl);
   const compiler = new Compiler(gl);
   const packed = await file;
   if (!packed) return null;
