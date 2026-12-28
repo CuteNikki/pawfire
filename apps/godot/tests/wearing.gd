@@ -101,6 +101,7 @@ func run() -> void:
 	closes()
 	tail_rims()
 	spikes()
+	below_neckwear()
 
 # Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
 func mouths() -> void:
@@ -558,3 +559,23 @@ func spikes() -> void:
 			var at := body.positions[i] + Vector3.FORWARD * float(CharacterShapes.info.tailOut.dragon) * pull
 			for tip in spike: least = minf(least, at.distance_to(tip))
 		is_true(least > SPIKE_FREE, "the spike of a dragon is %.4f from the tail of a %s" % [least, species])
+
+# A coat has no thick collar below what's tied over it, and is the usual one with everything else. Its neck still goes up into the head.
+func below_neckwear() -> void:
+	for level in LEVELS:
+		for clothes: String in Looks.CLOTHES: for neck: String in Looks.NECKWEAR:
+			if clothes == "none": continue
+			var shape := "coatTied" if clothes == "coat" and neck in ["bandana", "scarf"] else clothes
+			var pieces := CharacterShapes.key_of(wearing({ clothes = clothes, neck = neck }), level).split(" ")
+			is_true("clothes-%s-%d" % [shape, level] in pieces, "%s with %s isn't made of %s at level %d" % [clothes, neck, shape, level])
+			if shape != clothes: is_true("clothes-%s-%d" % [clothes, level] not in pieces, "%s with %s is there twice" % [clothes, neck])
+		var tied: CharacterPart = load(CharacterShapes.FOLDER + "clothes-coatTied-%d.res" % level)
+		var usual: CharacterPart = known["clothes-coat-%d" % level]
+		is_true(absf(top_at(tied) - top_at(usual)) < NECK_RIGHT, "the neck of a tied coat ends at %.3f" % top_at(tied))
+
+const NECK_RIGHT := 0.01
+
+func top_at(part: CharacterPart) -> float:
+	var top := -INF
+	for at in part.positions: top = maxf(top, at.y)
+	return top
