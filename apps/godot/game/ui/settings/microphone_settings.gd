@@ -5,6 +5,10 @@ extends UiView
 # How quickly the bar gets empty again, in bars per second, as there are gaps between words
 const FALLS := 1.5
 
+# Both take as many lines, so nothing below moves once the names are there
+const UNKNOWN := "Start the test below to see the ones you have."
+const ABOUT := "The one you talk to players nearby and your party with."
+
 var _is_open := false
 var _has_failed := false
 var _found: Array = []
@@ -25,7 +29,11 @@ func _test(on: bool) -> void:
 	_has_failed = false
 	if not on: Ui.game.try_microphone(false)
 	else:
+		# It can take a while until they let the game use one, and they can change their mind
+		rerender()
 		_has_failed = not await Ui.game.try_microphone(true)
+		# Stopped before it began
+		if not _is_open: return
 		if _has_failed: _is_open = false
 		# Browsers only tell once the player let the game use one
 		_found = Ui.game.microphones()
@@ -39,7 +47,7 @@ func _process(seconds: float) -> void:
 
 func render() -> Variant:
 	return H.column([
-		H.view(DeviceRow, { &"label": "Microphone", &"setting": &"microphone_id", &"found": _found, &"about": "" if _found else "Start the test below to see the ones you have.", &"is_off": props.is_off }),
+		H.view(DeviceRow, { &"label": "Microphone", &"setting": &"microphone_id", &"found": _found, &"about": ABOUT if _found else UNKNOWN, &"is_off": props.is_off }),
 		H.line(),
 		Rows.wide_row("Microphone test", H.row([
 			H.made(H.of(ProgressBar, { &"max_value": 1.0, &"step": 0.0, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 8), &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }), func(bar: ProgressBar) -> void: _bar = bar),
