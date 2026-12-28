@@ -76,6 +76,8 @@ var _leaves := Vector2(0.8, 1.0)
 ## Whether only something about where it is changed, and whether that's the water that carries it or not.
 var adapts := false
 var is_about_water := false
+## How far the pose it turns into is turned around, without a jump after a whole turn.
+var _twist := 0.0
 
 
 ## How far a paw has to reach for something for that to take longer to end, and how long that takes whoever jumps then, in seconds.
@@ -92,6 +94,12 @@ const HOME_KNEE := 0.3
 ## How far a foot is away to be lifted that high, in radians, and how much of a lift, in metres, a radian behind its owner counts for.
 const FAR_STEP := 0.4
 const BEHIND_LIFTS := 0.05
+## How long it takes to turn back from the middle of a turn, for each radian of it, in seconds.
+const TURNS_IN := 0.28
+## From how far on it's one that takes the feet along, in radians.
+const TURNED := 0.8
+## How much longer it takes whoever walks off for each radian that they are bent down, in seconds.
+const COMES_UP := 0.25
 
 
 ## Whether a paw is behind its back, from where it takes a while to get around the body.
@@ -109,6 +117,9 @@ static func posture_of(action: StringName) -> String:
 func _init(from: Joints, before: StringName, after: StringName, speed: Joints = null, lags := 0.0, adapts_ := false) -> void:
 	adapts = adapts_
 	_from = Joints.new().copy(from)
+	# Whoever is in the middle of a turn goes on the short way
+	_from.twist = wrapf(from.twist, -PI, PI)
+	_twist = _from.twist
 	_goes_as_one = after in TOUCHES or before in TOUCHES
 	if speed and after not in TOUCHES:
 		_speed = speed
@@ -127,11 +138,11 @@ func _init(from: Joints, before: StringName, after: StringName, speed: Joints = 
 	# Air is soft
 	elif after in IN_THE_AIR: _seconds = INTO_THE_AIR if was == "up" else INTO_THE_AIR_FROM_DOWN
 	# Whoever walks off doesn't take their time
-	elif after == &"walk" or after == &"run": _seconds = WALKS_OFF if was == "up" and not is_out else GETS_UP_WALKING
+	elif after == &"walk" or after == &"run": _seconds = WALKS_OFF + absf(from.lean + from.chest_lean + from.nod) * COMES_UP if was == "up" and not is_out else GETS_UP_WALKING
 	elif way:
 		_seconds = way[0]
 		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
-	else: _seconds = ANOTHER_WAY if before == after or is_out else SOMETHING_ELSE
+	else: _seconds = ANOTHER_WAY if before == after or is_out or &"dance" in [before, after] else SOMETHING_ELSE
 	steps_home = not adapts and (before == &"walk" or before == &"run") and is_now == "up" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
 	if steps_home: _seconds = HOME_SECONDS
 	if after == &"walk" or after == &"run" or after == &"jump" or after in IN_THE_AIR: _leaves = Vector2(0.15, 0.65)
@@ -176,6 +187,7 @@ func update(to: Joints, seconds: float) -> Joints:
 	if not _time and _takes_its_time:
 		if _is_behind(_from) != _is_behind(to): _seconds = maxf(_seconds, AROUND_SECONDS)
 		_seconds = maxf(_seconds, 0.0 if _goes_as_one else SOMETHING_ELSE + (_arms_apart(_from, to) - FAR_ARMS) * FAR_ARMS_TAKE)
+	if not _time: _seconds = maxf(_seconds, absf(wrapf(to.twist - _twist, -PI, PI)) * TURNS_IN)
 	_time += seconds
 	progress = minf(1.0, _time / _seconds)
 	_pose.copy(_from)
@@ -184,6 +196,12 @@ func update(to: Joints, seconds: float) -> Joints:
 	if _goes_as_one: _pose.blend(to, gone, gone)
 	else: _pose.blend_by_parts(to, gone, Poses.smooth(CHEST_GOES.x, CHEST_GOES.y, progress), Poses.smooth(ARMS_GO.x, ARMS_GO.y, progress), Poses.smooth(LAST_GO.x, LAST_GO.y, progress))
 	if steps_home: _step_home(to)
+	# What it turns into may be turning itself, all the way around
+	_twist += wrapf(to.twist - _twist, -PI, PI)
+	_pose.twist = lerpf(_from.twist, _twist, gone)
+	# Its feet go around with it, and only stand by themselves where it isn't turned around
+	if absf(_twist - _from.twist) > TURNED:
+		_pose.loose = lerpf(_from.loose, to.loose, Poses.smooth(0.75, 1.0, progress) if _from.loose > to.loose else Poses.smooth(0.0, 0.25, progress))
 	if _halfway: _pose.lean_to(_halfway, Poses.during(0.0, 1.0, progress) * 0.9)
 	# From its back or side it turns onto its belly first, and half around always the same way
 	_pose.roll = _from.roll + RemoteMotion.turn(_from.roll, to.roll) * Poses.smooth(0.0, 0.65, progress)
