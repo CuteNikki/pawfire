@@ -120,7 +120,8 @@ export function rim(
     cut(0.003, grow(below, by), (x, y, z) => width - around(x, y, z)),
     low,
     high,
-    cell,
+    // Its edges get wavy where it's hardly wider than a cell
+    cell / 2,
   );
   const [position, normal] = [strip.getAttribute('position'), strip.getAttribute('normal')];
   const isHidden = Array.from({ length: position.count }, (_, i) => {

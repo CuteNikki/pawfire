@@ -9,6 +9,7 @@ import {
   BODY,
   fitOf,
   hasWool,
+  headField,
   isOpen,
   JOINTS,
   LEG,
@@ -90,11 +91,18 @@ const straightBelow =
   (x, y, z) =>
     field(x, max(y, height(x, z)), z);
 
+/** Whose ears begin right at the edge of a hat. */
+const EARED: readonly Species[] = ['cat', 'fox', 'raccoon', 'redPanda'];
+/** So much further out than a plain head their roots may be, in metres, for the line there to still be below the hat's edge. */
+const ROOTS = 0.028;
 /** The line on the fur below the edge of a hat, which is so high up in the middle and so much higher further ahead. */
 const under = (around: Field, height: number, slope: number) =>
   rim(
     around,
-    keep(SKULL, (_, y, z) => y - height - z * slope),
+    keep(
+      union(SKULL, keep(grow(SKULL, ROOTS), union(...EARED.map((kind) => headField(kind, true))))),
+      (_, y, z) => y - height - z * slope,
+    ),
     0.006,
     [-0.38, -0.08, -0.36],
     [0.38, 0.32, 0.32],
@@ -595,7 +603,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
           [0.24, 0.54, 0.02],
           0.0125,
         ),
-        piece(thinLine(sculptThing(collar, 0.0105, 0.6), 1), 'dark'),
+        piece(thinLine(sculptThing(collar, 0.006, 0.6), 1), 'dark'),
         rim(
           collar,
           keep(TORSO, (_, y) => y - 0.515),
