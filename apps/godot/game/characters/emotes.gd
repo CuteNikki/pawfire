@@ -13,7 +13,7 @@ static var SETS: Dictionary[StringName, Array] = {
 	&"love": [_love_1, _love_2, _love_3, _love_4, _love_5, _love_6, _love_7],
 	&"shy": [_shy_1, _shy_2, _shy_3, _shy_4, _shy_5, _shy_6],
 	&"gasp": [_gasp_1, _gasp_2, _gasp_3, _gasp_4, _gasp_5],
-	&"cry": [_cry_1, _cry_2, _cry_3, _cry_4, _cry_5],
+	&"cry": [_cry_1, _cry_2, _cry_3, _cry_4, _cry_5, _cry_6],
 	&"grumpy": [_grumpy_1, _grumpy_2, _grumpy_3, _grumpy_4, _grumpy_5],
 	&"stretch": [_stretch_1, _stretch_2, _stretch_3, _stretch_4],
 	&"cheer": [_cheer_1, _cheer_2, _cheer_3],
@@ -1270,32 +1270,45 @@ static func _gasp_5(pose: Joints, time: float, _effort: float) -> void:
 
 # --- Crying
 
-# Rubbing its eyes
+# Rubbing its eyes, and every sob goes down to its knees
 static func _cry_1(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.0, 3.1, time)
 	var rub := sin(time * 11.0)
+	var sobs := maxf(0.0, sin(time * 7.0)) * up
 	Fidgets.touch_head(pose, up, up, Fidgets.EYE + rub * 0.08)
-	pose.chest_lean = up * 0.12
+	pose.chest_lean = up * 0.12 + sobs * 0.03
 	pose.nod = up * 0.28
-	pose.squash = sin(time * 14.0) * 0.012 - up * 0.04
+	pose.squash = up * -0.02
+	pose.rise = up * -0.018 + sobs * 0.012
+	pose.chest_sway = sin(time * 1.8) * 0.05 * up
+	pose.shift = sin(time * 1.8) * 0.014 * up
+	Footwork.put(pose, true, Vector4(0, 0, up * -0.35, sobs * -0.2))
+	Footwork.put(pose, false, Vector4(0, 0, up * -0.35, sobs * -0.2))
 	pose.tail_lift = -0.28
 
 
-# Head back, for everyone to hear, with its fists at its sides
+# Head back, for everyone to hear, with its fists at its sides and one foot after the other
 static func _cry_2(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.0, 3.1, time)
 	var sob := sin(time * 9.0)
+	var side := sin(time * 4.5) * up
 	pose.nod = up * (-0.3 + sob * 0.03)
 	pose.chest_lean = up * (-0.08 + sob * 0.025)
 	pose.right_arm = 0.35 + up * (0.25 + sob * 0.05)
-	pose.left_arm = pose.right_arm
+	pose.left_arm = 0.35 + up * (0.25 - sob * 0.05)
 	pose.right_arm_swing = up * 0.15
 	pose.left_arm_swing = pose.right_arm_swing
-	pose.right_elbow = 0.3 + up * (0.75 + sob * 0.12)
-	pose.left_elbow = pose.right_elbow
+	pose.right_elbow = 0.3 + up * (0.75 + sob * 0.12) + side * 0.12
+	pose.left_elbow = 0.3 + up * (0.75 + sob * 0.12) - side * 0.12
 	pose.right_elbow_way = Poses.ELBOW_UP * 0.35
 	pose.left_elbow_way = pose.right_elbow_way
 	pose.squash = up * sob * 0.02
+	pose.rise = up * -0.014 + absf(side) * 0.008
+	pose.shift = side * -0.024
+	Footwork.put(pose, true, Vector4(0, 0, up * -0.25, 0))
+	Footwork.put(pose, false, Vector4(0, 0, up * -0.25, 0))
+	Footwork.raise(pose, true, maxf(0.0, side), -0.3, 0.5, 0.03)
+	Footwork.raise(pose, false, maxf(0.0, -side), -0.3, 0.5, 0.03)
 	pose.tail_lift = -0.28
 
 
@@ -1305,38 +1318,73 @@ static func _cry_3(pose: Joints, time: float, _effort: float) -> void:
 	var second := Poses.held(1.4, 3.1, time, 0.3)
 	var sniffs := Poses.during(1.3, 1.65, time)
 	Fidgets.touch_head(pose, second, first, Fidgets.EYE + sin(time * 10.0) * 0.1)
-	pose.left_elbow = 0.4
-	pose.right_elbow = 0.4
+	pose.left_elbow = 0.4 + first * 0.5
+	pose.right_elbow = 0.4 + second * 0.5
 	pose.nod = (first + second) * 0.14 - sniffs * 0.24
 	pose.head_turn = second * -0.1 + first * 0.1
 	pose.chest_lean = 0.1 - sniffs * 0.1
-	pose.squash = sniffs * 0.04 - (first + second) * 0.03
+	pose.rise = sniffs * 0.02 - (first + second) * 0.014
+	pose.squash = sniffs * 0.03
+	_on(pose, first - second)
 	pose.tail_lift = -0.28
+	_stirs(pose, time, first + second)
 
 
-# Holding itself, shoulders shaking
+# Holding itself, shoulders shaking, with its feet turned in
 static func _cry_4(pose: Joints, time: float, _effort: float) -> void:
 	var on := Poses.held(0.0, 3.1, time)
 	var sob := sin(time * 12.0) * (0.6 + 0.4 * sin(time * 2.6))
+	var slow := sin(time * 1.6)
 	Arms.fold(pose, on)
+	pose.left_elbow += on * sob * 0.08
+	pose.right_elbow += on * sob * 0.08
 	pose.chest_lean = on * (0.2 + sob * 0.03)
 	pose.nod = on * (0.24 + sob * 0.03)
-	pose.squash = on * (sob * 0.018 - 0.06)
-	pose.sway = sin(time * 1.6) * 0.04
+	pose.squash = on * (sob * 0.014 - 0.03)
+	pose.rise = on * (sob * 0.004 - 0.02)
+	pose.shift = on * slow * 0.02
+	pose.chest_sway = on * slow * 0.05
+	Footwork.put(pose, true, Vector4(0, 0, on * -0.4, on * minf(0.0, slow) * 0.35))
+	Footwork.put(pose, false, Vector4(0, 0, on * -0.4, on * maxf(0.0, slow) * -0.35))
 	pose.tail_lift = -0.28
 	pose.tail_tip = 0.5
 
 
-# Head back and arms down, with fists that shake from the elbow
+# Head back, and fists and feet that go up and down: it's not fair
 static func _cry_5(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.0, 3.1, time)
 	var sob := sin(time * 9.0)
-	_both(pose, 0.7, 0.1, 0.95 + sob * 0.14, -0.35, up)
+	var side := sin(time * 9.0)
+	_both(pose, 0.7, 0.1, 0.95, -0.35, up)
+	pose.left_elbow += up * side * 0.3
+	pose.right_elbow -= up * side * 0.3
 	pose.nod = up * (-0.3 + sob * 0.03)
-	pose.chest_lean = up * (-0.08 + sob * 0.025)
-	pose.hop = up * maxf(0.0, sob) * 0.012
-	pose.squash = up * sob * 0.02
+	pose.chest_lean = up * -0.08
+	pose.chest_twist = up * side * 0.06
+	pose.shift = up * side * -0.018
+	pose.rise = up * -0.012
+	_stamps(pose, true, up * maxf(0.0, side) * 0.6)
+	_stamps(pose, false, up * maxf(0.0, -side) * 0.6)
+	pose.squash = up * absf(sob) * 0.015
 	pose.tail_lift = -0.28
+
+
+# Down on its haunches with its face in its paws, and up again after a while
+static func _cry_6(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 3.1, time)
+	var down := Poses.held(0.2, 2.8, time, 0.6)
+	var sob := sin(time * 10.0) * (0.6 + 0.4 * sin(time * 3.1)) * up
+	Fidgets.touch_head(pose, up, up, Fidgets.CHEEK + 0.7)
+	pose.rise = down * -0.04 + sob * 0.004
+	pose.squash = down * -0.05
+	pose.lean = down * 0.12
+	pose.chest_lean = down * 0.14 + sob * 0.025
+	pose.nod = down * 0.2 + up * 0.08
+	pose.chest_sway = sin(time * 1.7) * down * 0.06
+	Footwork.put(pose, true, Vector4(0.025 * down, 0, up * -0.35, down * -0.3))
+	Footwork.put(pose, false, Vector4(0.025 * down, 0, up * -0.35, down * -0.3))
+	pose.tail_lift = -0.28
+	pose.tail_tip = 0.5
 
 
 # --- Grumpy
