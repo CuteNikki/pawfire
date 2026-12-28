@@ -6,6 +6,8 @@ const LYING: Array[StringName] = [&"lie", &"lieLeft", &"lieBack", &"lieRight"]
 ## With these two are close to each other and paws are on heads, so everything gets there at the same time.
 const TOUCHES: Array[StringName] = [&"pat", &"hug"]
 const IN_THE_AIR: Array[StringName] = [&"hover", &"fly", &"soar", &"fall"]
+## Ways to get along on the ground, which go on into each other.
+const WALKS: Array[StringName] = [&"walk", &"run", &"sneak", &"crawl"]
 const ROLL_SECONDS := 0.95
 ## How long paws take from behind the back or to there, in seconds, and from where on they are: how far arms are folded and back, in radians.
 const AROUND_SECONDS := 0.9
@@ -140,16 +142,16 @@ func _init(from: Joints, before: StringName, after: StringName, speed: Joints = 
 	# Air is soft
 	elif after in IN_THE_AIR: _seconds = INTO_THE_AIR if was == "up" else INTO_THE_AIR_FROM_DOWN
 	# Whoever walks off doesn't take their time
-	elif after == &"walk" or after == &"run": _seconds = WALKS_OFF + absf(from.lean + from.chest_lean + from.nod) * COMES_UP if was == "up" and not is_out else GETS_UP_WALKING
+	elif after in WALKS: _seconds = WALKS_OFF + absf(from.lean + from.chest_lean + from.nod) * COMES_UP if was == "up" and not is_out else GETS_UP_WALKING
 	elif way:
 		_seconds = way[0]
 		_weighs = GETS_UP if is_now == "up" else -GETS_DOWN
 		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
 	else: _seconds = ANOTHER_WAY if before == after or is_out or &"dance" in [before, after] else SOMETHING_ELSE
-	steps_home = not adapts and (before == &"walk" or before == &"run") and is_now == "up" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
+	steps_home = not adapts and before in WALKS and is_now == "up" and after not in IN_THE_AIR and after != &"jump" and after not in WALKS
 	if steps_home: _seconds = HOME_SECONDS
-	if after == &"walk" or after == &"run" or after == &"jump" or after in IN_THE_AIR: _leaves = Vector2(0.15, 0.65)
-	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
+	if after in WALKS or after == &"jump" or after in IN_THE_AIR: _leaves = Vector2(0.15, 0.65)
+	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after != &"jump" and after not in WALKS
 
 
 ## Parts of a body that goes from one pose to another get going one after the other, and are there one after the other: when each begins and

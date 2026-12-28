@@ -14,6 +14,7 @@ const ALL: Dictionary[StringName, String] = {
 	&"chess-knight": "<path d='M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z'/><path d='M16.5 18c1-2 2.5-5 2.5-9a7 7 0 0 0-7-7H6.635a1 1 0 0 0-.768 1.64L7 5l-2.32 5.802a2 2 0 0 0 .95 2.526l2.87 1.456'/><path d='m15 5 1.425-1.425'/><path d='m17 8 1.53-1.53'/><path d='M9.713 12.185 7 18'/>",
 	&"chevron-down": "<path d='m6 9 6 6 6-6'/>",
 	&"chevron-right": "<path d='m9 18 6-6-6-6'/>",
+	&"chevrons-down": "<path d='m7 6 5 5 5-5'/><path d='m7 13 5 5 5-5'/>",
 	&"chevrons-up": "<path d='m17 11-5-5-5 5'/><path d='m17 18-5-5-5 5'/>",
 	&"circle": "<circle cx='12' cy='12' r='10'/>",
 	&"circle-question-mark": "<circle cx='12' cy='12' r='10'/><path d='M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5'/><path d='M12 17h.01'/>",

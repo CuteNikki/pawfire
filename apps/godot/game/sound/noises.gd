@@ -55,6 +55,9 @@ const PIECES := { &"put": [0.4, 2.1], &"takes": [0.6, 1.7], &"falls": [0.45, 2.6
 var _before: Dictionary[String, Audible] = {}
 var _torch := Sounds.loop(&"fire", true)
 
+# And how loud those are of someone who sneaks or crawls
+const SNEAKS := 0.45
+
 # How loud someone is for how fast they are
 static func effort(speed: float) -> float: return 0.4 + 0.6 * minf(1.0, speed / RUNNING)
 

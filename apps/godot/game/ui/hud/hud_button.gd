@@ -16,6 +16,8 @@ var is_quick := false:
 	set(next):
 		is_quick = next
 		mouse_filter = MOUSE_FILTER_IGNORE if next else MOUSE_FILTER_STOP
+# The finger on it is gone, wherever it went
+signal lifted
 var _finger := -1
 
 # Their keys stay with the game
@@ -43,6 +45,7 @@ func _input(event: InputEvent) -> void:
 			pressed.emit()
 	elif event.index == _finger:
 		_finger = -1
+		lifted.emit()
 		self_modulate = Color.WHITE
 		get_viewport().set_input_as_handled()
 		if not is_quick and get_global_rect().has_point(event.position): pressed.emit()

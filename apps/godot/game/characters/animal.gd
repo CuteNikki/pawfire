@@ -287,6 +287,18 @@ const RING_FOLLOWS := 16.0
 const KEEPS_STEPS := 0.6
 ## How long after a walk legs lie on the ground as well, in seconds.
 const LEGS_REST_AFTER := 0.35
+## How much lower a head is that's crouched and on all fours, in metres, and how quickly what's above it follows.
+const CROUCH_DUCKS := 0.2
+const FOURS_DUCK := 0.32
+const DUCKS_FOLLOWS := 10.0
+## How long it takes to get paws on the ground or up from there, in seconds, and to jump off it. How long until they walk, how high they step
+## for that, in metres, how quickly they feel how high the ground is, and how far above it an arm ends.
+const GETS_DOWN := 0.34
+const LEAVES_GROUND := 0.12
+const PAWS_SET_OFF := 0.22
+const PAWS_STEP := 0.03
+const PAWS_FEEL := 18.0
+const PAW_ON_GROUND := 0.01
 ## Of what it is in, the bits that are about water, see `_is_in`.
 const IS_IN_WATER := 3
 const TAKES_HOLD := 0.3
@@ -388,6 +400,10 @@ class State:
 	var rain := &"none"
 	## Whether its floatie carries it.
 	var floating := false
+	## How low it is of its own will, see `Pose.low`, and how much higher than its feet the ground is where its left and its right paw would be
+	## on it, in metres.
+	var low := 0
+	var paws := Vector2.ZERO
 	## From 0 to 1, how much it ducks to get under something.
 	var ducked := 0.0
 	## What it's like where it is, as far as that matters to those who only stand or sit there, or walk: one of `Fidgets.PLACES`.
@@ -603,6 +619,14 @@ var _turning := 0.0
 var _turns := 0.0
 var _faced := 0.0
 var _scoots := 0.0
+## How much of it is on all fours, from 0 to 1, how far those paws are on a walk, and how high the ground is below them. And how much lower
+## than usual its head is, in metres.
+var _fours := 0.0
+var _paws_walk := 0.0
+var _paws_stride := 0.0
+var _paws_speed := 0.0
+var _paws_up := Vector2.ZERO
+var _ducks := 0.0
 const TURNS_AT_ONCE := 40.0
 const SCOOTS_BEGIN := 24.0
 var _rising := 0.0
@@ -1372,10 +1396,12 @@ func update(state: State, seconds: float) -> void:
 	_apply()
 	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
 	if pose.rest >= 0.01: _settle(state.ground)
+	elif _fours: _lean_along(state.ground, smoothstep(0.0, 1.0, _fours))
 	_find_places()
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
 	if pose.right_head >= 0.01: _touch_head(false, pose.right_head * (1.0 - _right_holds))
+	if _fours: _put_paws_down(state)
 	_keep_pace(true, _left_hangs, seconds)
 	_keep_pace(false, _right_hangs, seconds)
 	_pass_head(true)
@@ -1493,12 +1519,14 @@ func _pose(state: State, seconds: float) -> Joints:
 
 	Arms.is_back_free = not _has_back and not _wears_ring()
 	var walking := state.grounded and speed > 0.1
-	var gait := &"run" if speed > RUNNING else &"walk"
+	var low := _how_low(state)
+	var gait := Sneaks.action_of(low, true) if low else (&"run" if speed > RUNNING else &"walk")
 	# Dancing and waving wait for a pat, and go on after it
 	var still := state.grounded and not walking
 	var does := &"" if _bows() and still and _is_up(emote) else emote
 	var action := does
-	if not action: action = gait if walking else (&"idle" if state.grounded else _in_the_air(state))
+	if not action: action = gait if walking else ((Sneaks.action_of(low, false) if low else &"idle") if state.grounded else _in_the_air(state))
+	_get_on_paws(state, action, seconds)
 	if action != &"jump": _pushes = 0.0
 	# What it does there, by where that is. Whoever has something in its paws only does what goes with that.
 	var busy := fishing != null or snacking != null or snowing != null
@@ -1508,7 +1536,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif not busy and state.place:
 		if action == &"idle": set_name = Fidgets.standing(state.place)
 		elif action == &"sit": set_name = Fidgets.sitting(state.place)
-		elif walking and not does and state.place in BAD_WEATHER: set_name = StringName(gait + " " + state.place)
+		elif walking and not does and not low and state.place in BAD_WEATHER: set_name = StringName(gait + " " + state.place)
 	if set_name == &"walk" or set_name == &"run": set_name = Gaits.of(set_name, look.species)
 	var style := 0
 	var side := 1
@@ -1528,7 +1556,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif has_lamp and (action in Emotes.SETS or action == &"idle" or action == &"sit" or walking): side = 1
 	# With the paw that's free, as everything but a lamp is in the right one
 	elif waits: side = -1
-	var is_calm := action == &"idle" or action == &"sit"
+	var is_calm := action == &"idle" or action == &"sit" or action == &"crouch" or action == &"fours"
 	# Whoever swims has all paws in the water
 	if is_calm:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
@@ -1562,7 +1590,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		_stride += seconds * Stride.pace(speed)
 		# Steps don't get tiny in the few frames until it stands
 		var effort := minf(1.0, maxf(speed, _usual_speed * KEEPS_STEPS) / RUN_SPEED)
-		_takes.wag(gait, to, _seed, _time, _stride, effort)
+		_takes.wag(&"walk" if low else gait, to, _seed, _time, _stride, effort)
 		_walk(take, to, state.outing, effort, seconds)
 		_feet.update(to.hop)
 		feet_together = to.left_leg == to.right_leg
@@ -1577,7 +1605,7 @@ func _pose(state: State, seconds: float) -> Joints:
 			_stopped = 0.0
 			_stopped_from = minf(1.0, _usual_speed / RUN_SPEED)
 		if action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
-		elif not does: take.call(to, _takes.since if action == &"idle" else _time, 0.0)
+		elif not does: take.call(to, _takes.since if is_calm else _time, 0.0)
 	if does: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	var scoots := Scoots.push(_turns) if state.grounded and not state.floating and (does == &"sit" or is_lying(does)) else 0.0
@@ -1655,7 +1683,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	var now_in := int(state.floating) + int(state.sinking) * 2 + int(_wears_ring()) * 4 + int(has_lamp) * 8 + int(busy) * 16 + int(attends) * 32 + int(walking and does != &"") * 64
 	if set_name != _way_name or style != _way_style or side != _way_side:
 		# From one way to walk into another it just goes on, see `_walk`
-		if not walking or _action != &"walk" and _action != &"run" or does: _change = Change.new(pose, _action, action, _speed(), _lags)
+		if not walking or _action not in Change.WALKS or does: _change = Change.new(pose, _action, action, _speed(), _lags)
 		if _change and state.floating: _change.steps_home = false
 		_action = action
 		_way_name = set_name
@@ -2037,10 +2065,55 @@ func _settle(ground: Vector3) -> void:
 	_head.origin += (_hips_turn * _chest_turn).inverse() * Vector3.UP * raised * pose.rest
 
 	# And along the slope
+	_lean_along(ground, pose.rest)
+
+
+func _lean_along(ground: Vector3, share: float) -> void:
 	if ground == Vector3.UP: return
-	var slope := Quaternion(Vector3.UP, ground).slerp(Quaternion.IDENTITY, 1.0 - pose.rest)
+	var slope := Quaternion(Vector3.UP, ground).slerp(Quaternion.IDENTITY, 1.0 - share)
 	_hips.origin = slope * _hips.origin
 	_hips_turn = slope * _hips_turn
+
+
+## How low it is, as far as what it does and what's in its paws allows.
+func _how_low(state: State) -> int:
+	if not state.low or not state.grounded or emote or state.floating or state.sinking or _bows(): return 0
+	return Sneaks.CROUCHES if _wears_ring() or not _has_free_paws() else state.low
+
+
+## Down onto its paws, or up from there, and off with them once it walks.
+func _get_on_paws(state: State, action: StringName, seconds: float) -> void:
+	var is_down := action == &"fours" or action == &"crawl"
+	var lowers := 0.0
+	if action == &"crouch" or action == &"sneak": lowers = CROUCH_DUCKS
+	elif is_down: lowers = FOURS_DUCK
+	_ducks += (lowers - _ducks) * (1.0 - exp(-DUCKS_FOLLOWS * seconds))
+	if not is_down and not _fours: return
+	_fours = move_toward(_fours, float(is_down), seconds / (GETS_DOWN if state.grounded else LEAVES_GROUND))
+	_paws_walk = move_toward(_paws_walk, float(action == &"crawl"), seconds / PAWS_SET_OFF)
+	# Whoever stops takes them back from where they are
+	if action == &"crawl":
+		_paws_stride = _stride + seconds * Stride.pace(state.speed)
+		_paws_speed = state.speed
+	_paws_up += (state.paws - _paws_up) * (1.0 - exp(-PAWS_FEEL * seconds))
+
+
+## Its paws are on the ground, wherever that is, after everything else about its arms.
+func _put_paws_down(state: State) -> void:
+	var share := smoothstep(0.0, 1.0, _fours)
+	var walks := smoothstep(0.0, 1.0, _paws_walk)
+	var steps := sin(_paws_walk * PI) * PAWS_STEP
+	var slope := Quaternion(Vector3.UP, state.ground)
+	var back := _chest.affine_inverse()
+	for is_left: bool in [true, false]:
+		var spot := Vector3(Sneaks.PAW_AT.x, 0.0, Sneaks.PAW_AT.y).lerp(Sneaks.paw(is_left, _paws_stride, _paws_speed), walks)
+		spot.y += steps + PAW_ON_GROUND
+		if not is_left: spot.x = -spot.x
+		_put_paw(is_left, share, back * (slope * spot + Vector3.UP * (_paws_up.x if is_left else _paws_up.y)))
+
+
+## How much lower its head is than that of someone who stands, in metres, because it wants to be.
+func ducks() -> float: return _ducks
 
 
 ## Where hips, chest and head are, seen from where it stands.

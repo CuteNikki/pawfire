@@ -437,6 +437,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	HeldMouse.start()
 	# A press from before joining doesn't count
 	controls.take_jump()
+	controls.take_sink()
 	stick.is_on = true
 	view.resize()
 
@@ -537,7 +538,7 @@ static func _is_in_water(pose: Pose) -> bool:
 func _step(id: Variant, pose: Pose) -> void:
 	var ground := ground_below(pose)
 	var one: Avatar = everyone.get(id)
-	noises.step(pose.place(), pose.speed, ground, _is_in_water(pose), id == session.you, one != null and one.is_afloat())
+	noises.step(pose.place(), pose.speed, ground, _is_in_water(pose), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), minf(0.35, pose.speed / 18))
 
 func _jump(id: Variant, pose: Pose) -> void:

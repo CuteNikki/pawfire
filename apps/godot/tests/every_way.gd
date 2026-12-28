@@ -15,6 +15,8 @@ const HOLDS := Vector3(-0.16, 0.05, 0.27)
 const IN_THE_AIR: Array[StringName] = [&"hover", &"fly", &"soar", &"fall", &"jump"]
 const WALKS := 1.5
 const RUNS := 6.0
+const SNEAKS := 1.4
+const CRAWLS := 0.8
 
 class Fixed extends Takes:
 	var its_style := 0
@@ -62,7 +64,7 @@ func _init(wears: Dictionary) -> void:
 	state.rain = &"none"
 
 # The names of all sets of ways, as `Poses.ways_of` has them
-static func sets() -> Array: return Poses.POSES.keys() + [&"dance"] + Gaits.SETS.keys() + Airs.SETS.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys()
+static func sets() -> Array: return Poses.POSES.keys() + [&"dance"] + Gaits.SETS.keys() + Airs.SETS.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys() + Sneaks.SETS.keys()
 
 # Those of a set, but for ways to walk and run that some animals share with everyone else
 static func styles(named: StringName) -> Array[int]:
@@ -81,6 +83,9 @@ func does(named: StringName, style: int) -> EveryWay:
 	animal._takes = takes
 	if action == &"walk": state.speed = WALKS
 	elif action == &"run": state.speed = RUNS
+	elif Sneaks.SETS.has(action):
+		state.low = Sneaks.CRAWLS if action in [&"fours", &"crawl"] else Sneaks.CROUCHES
+		state.speed = { &"sneak": SNEAKS, &"crawl": CRAWLS }.get(action, 0.0)
 	elif action in IN_THE_AIR:
 		state.grounded = false
 		state.above = 2.0

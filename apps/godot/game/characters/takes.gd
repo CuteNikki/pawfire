@@ -23,6 +23,8 @@ const LENGTHS: Dictionary[StringName, Vector2] = {
 	&"sit storm": Vector2(4.5, 8),
 	&"sit hot": Vector2(4.5, 10),
 	&"idle": Vector2(4.5, 9),
+	&"crouch": Vector2(4.5, 9),
+	&"fours": Vector2(5.5, 9),
 	&"idle lamp": Vector2(4.5, 9),
 	&"idle rod": Vector2(4.5, 9),
 	&"idle stick": Vector2(4.5, 9),
