@@ -2,11 +2,11 @@ import * as THREE from 'three';
 
 import { band as bandAt, HALFWAY, lineOn as lineAt, made, STEP, type Band, type Under } from '../bands';
 import { markLine as markAll, type Field } from '../sculpt';
-import { onto } from '../sewing';
+import { NO_LINE, onto } from '../sewing';
 
 export { groundOf } from '../cat-shapes';
 
-export { made };
+export { made, NO_LINE };
 
 /** DRAFTS: thin things as meshes that are laid on what's below them: straps, masks and cloth that hangs. */
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
@@ -304,8 +304,6 @@ export interface Drape {
   rows?: readonly [number, number, number];
   middle?: number;
 }
-/** Any more would be a strip of ink. */
-export const NO_LINE = 0.94;
 /** Corners deep in a fold have no line at all, or they'd count as strips of ink there, which show as flecks. */
 export function capFolds(geometry: THREE.BufferGeometry) {
   const fold = geometry.getAttribute('fold');

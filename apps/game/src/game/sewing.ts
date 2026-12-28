@@ -96,6 +96,8 @@ export function cutAt(
   return [halves[0]!, halves[1]!];
 }
 
+/** This much of a fold has no line, and any more is a strip of ink. */
+export const NO_LINE = 0.94;
 /** Tiny ones don't need a line as thick as the rest. */
 export const thinLine = (geometry: THREE.BufferGeometry, share = 0.5) => measure(geometry, 'fold', () => share);
 
@@ -147,6 +149,29 @@ export const dot = (at: THREE.Vector3, out: THREE.Vector3, [wide, thick]: readon
       .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(AHEAD, out))
       .translate(at.x, at.y, at.z),
   );
+/**
+ * A button: a dot on a dark one that's a little wider. A usual line would cover half of it wherever there are too few corners left for
+ * it to be round.
+ */
+export function button(
+  at: THREE.Vector3,
+  out: THREE.Vector3,
+  [wide, thick]: readonly [number, number],
+  dye: Parameters<typeof piece>[1],
+  color = CREAM,
+) {
+  const round = (size: number, high: number, by: number) =>
+    new THREE.SphereGeometry(1, 10, 6)
+      .rotateX(PI / 2)
+      .scale(size, size, high)
+      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(AHEAD, out))
+      .translate(at.x + out.x * by, at.y + out.y * by, at.z + out.z * by);
+  return [
+    piece(thinLine(round(wide, thick, 0.002), NO_LINE), dye, color),
+    piece(thinLine(round(wide + BUTTON_LINE, thick * 0.6, 0), 1), 'own', INK),
+  ];
+}
+const BUTTON_LINE = 0.005;
 
 /** Something long and thin through some spots, in metres from its middle to its side. */
 export const wire = (spots: THREE.Vector3[], thick: number, isClosed = false, steps = spots.length * 4) =>

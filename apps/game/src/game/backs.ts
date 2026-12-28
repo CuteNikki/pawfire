@@ -18,7 +18,7 @@ import {
 } from './drafts/kit';
 import { atTail, flareOf, flares, inkOn, oval, sculptBig, spotOn } from './garments';
 import { ball, join, ring, sculpt, type Field, type Vector } from './sculpt';
-import { dot, GOLD, grow, keep, piece, thinLine } from './sewing';
+import { button, dot, GOLD, grow, keep, piece, thinLine } from './sewing';
 import { OUTLINE_WIDTH } from './toon';
 
 /** What's worn on the back, over any clothes. Only converted games draw it. */
@@ -114,7 +114,7 @@ export function backsOf(SHOULDERS: Field) {
         piece(make(bag), 'printed'),
         piece(make(flapOver, 0.0095), 'dark'),
         piece(make(pocket, 0.0095), 'mark'),
-        piece(dot(new THREE.Vector3(0, 0.408, -0.266), new THREE.Vector3(0, 0, -1), [0.017, 0.009]), 'own', GOLD),
+        ...button(new THREE.Vector3(0, 0.408, -0.266), new THREE.Vector3(0, 0, -1), [0.017, 0.009], 'own', GOLD),
         ...[-1, 1].flatMap((side) => {
           const { at, out } = spotOn(SHOULDERS, STRAP_END[0] * side, STRAP_END[1], STRAP_END[2]);
           return [
@@ -193,8 +193,10 @@ export function backsOf(SHOULDERS: Field) {
           keep(SHOULDERS, (_, y) => 0.42 - y),
           0.004,
         ),
-        piece(
-          dot(new THREE.Vector3(0, 0.474, 0.16), new THREE.Vector3(0, -0.1, 1).normalize(), [0.026, 0.014]),
+        ...button(
+          new THREE.Vector3(0, 0.474, 0.16),
+          new THREE.Vector3(0, -0.1, 1).normalize(),
+          [0.026, 0.014],
           'own',
           GOLD,
         ),

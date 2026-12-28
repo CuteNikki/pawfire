@@ -31,6 +31,7 @@ import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field
 import {
   between,
   bobble,
+  button,
   CREAM,
   cutAt,
   dot,
@@ -410,8 +411,6 @@ function onFront(x: number, y: number, by: number) {
   for (let i = 0; i < 20; i++) z -= (BODY(x, y, z) - by) * 0.8;
   return new THREE.Vector3(x, y, z);
 }
-const button = (x: number, y: number, by: number, wide = 0.015) =>
-  dot(onFront(x, y, by), new THREE.Vector3(x * 2, 0.1, 1).normalize(), [wide, 0.008]);
 
 /** Where clothes end at the neck, just inside the neckwear. */
 const COLLAR = 0.5;
@@ -656,7 +655,9 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         // Two pockets, each with a flap over it
         patch(on(0.006, front, sewnOn(0.142, 0.215, 0.034, 0.034, 0.016))),
         piece(thinLine(on(0.0095, front, sewnOn(0.142, 0.245, 0.039, 0.0145, 0.01)), 1), 'printed'),
-        ...[0.415, 0.335, 0.255, 0.175].map((y) => piece(button(0, y, wide(y) + 0.0095), 'mark')),
+        ...[0.415, 0.335, 0.255, 0.175].flatMap((y) =>
+          button(onFront(0, y, wide(y) + 0.0095), new THREE.Vector3(0, 0.1, 1).normalize(), [0.015, 0.009], 'mark'),
+        ),
       ];
     },
     sleeve: () => [
@@ -712,9 +713,9 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         patch(sculptThing(keep(grow(TORSO, 0.018), front, sewnOn(0, 0.375, 0.038, 0.026, 0.014)), 0.0095)),
         patch(sculptThing(keep(grow(TROUSERS, 0.007), back, sewnOn(0.108, 0.245, 0.034, 0.032, 0.014)), 0.0095)),
         piece(sculptThing(cuffs, 0.0105), 'mark'),
-        ...[-0.08, 0.08].map((x) => {
+        ...[-0.08, 0.08].flatMap((x) => {
           const { at, out } = onto(STRAPS, new THREE.Vector3(x, 0.402, 0.16), 0.002);
-          return piece(dot(at, out, [0.017, 0.008]), 'own', GOLD);
+          return button(at, out, [0.017, 0.009], 'own', GOLD);
         }),
       ];
     },
