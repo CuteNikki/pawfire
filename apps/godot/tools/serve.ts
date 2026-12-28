@@ -11,6 +11,7 @@ import {
   randomLook,
   SEND_RATE,
 } from '../../pawfire/packages/shared/src';
+import { openGame } from './files';
 
 const HERE = `${import.meta.dir}/../build`;
 const PAWFIRE = `${import.meta.dir}/../../pawfire`;
@@ -52,20 +53,7 @@ const end = () => {
 process.on('SIGINT', end);
 process.on('SIGTERM', end);
 
-const small = new Map<string, Uint8Array<ArrayBuffer>>();
-async function godot(name: string) {
-  const file = Bun.file(`${HERE}/web/${name || 'index.html'}`);
-  if (name.includes('..') || !(await file.exists())) return new Response(null, { status: 404 });
-  const headers = { 'Content-Type': file.type, 'Cache-Control': name.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' };
-  const packed = Bun.file(`${HERE}/web/${name}.br`);
-  if (name.startsWith('assets/') && (await packed.exists())) return new Response(packed, { headers: { ...headers, 'Content-Encoding': 'br' } });
-  const key = name + file.lastModified;
-  let bytes = small.get(key);
-  if (!bytes) small.set(key, (bytes = Bun.gzipSync(await file.bytes())));
-  return new Response(bytes, {
-    headers: { ...headers, 'Content-Encoding': 'gzip' },
-  });
-}
+const godot = openGame(`${HERE}/web`);
 
 const land = new Land(landOf(EVERYONES_CAMP));
 const NAMES = ['Maple', 'Biscuit', 'Pebble', 'Clover', 'Mochi', 'Ember', 'Willow', 'Pumpkin', 'Hazel', 'Noodle'];
@@ -159,7 +147,7 @@ async function fetchFor(request: Request, self: Bun.Server<Link>) {
     return new Response(String(bots.length));
   }
   if (pathname === '/godot') return Response.redirect('/godot/');
-  if (pathname.startsWith('/godot/')) return godot(pathname.slice('/godot/'.length));
+  if (pathname.startsWith('/godot/')) return godot(pathname.slice('/godot/'.length), request);
   const from = await fetch(`http://127.0.0.1:${isVoice ? VOICE.signals : GAME}${pathname}${search}`, {
     headers: { 'Accept-Encoding': 'identity', Authorization: request.headers.get('Authorization') ?? '' },
   });
