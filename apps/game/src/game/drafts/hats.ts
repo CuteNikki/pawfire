@@ -201,7 +201,11 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
         middle,
       ),
       piece(
-        markLine(sculpt(puff, [-0.23, top - 0.06, -0.23], [0.23, top + 0.21, 0.23], 0.0125), puff, OUTLINE_WIDTH),
+        markLine(
+          sculpt(puff, [-0.23, top - 0.06, middle.z - 0.23], [0.23, top + 0.21, middle.z + 0.23], 0.0125),
+          puff,
+          OUTLINE_WIDTH,
+        ),
         'plain',
       ),
     ];
