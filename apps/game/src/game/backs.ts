@@ -162,9 +162,9 @@ export function backsOf(SHOULDERS: Field) {
 
   // A short cape that ends above every tail
   {
-    const [FROM, TO] = [1.9, PI * 2 - 1.9];
+    const [FROM, TO] = [2.08, PI * 2 - 2.08];
     /** From the middle of its back to its front edges, where its hem comes up in one round line. */
-    const aside = (angle: number) => smooth(abs(angle - PI), 0.9, 2.4);
+    const aside = (angle: number) => smooth(abs(angle - PI), 0.8, 2.1);
     const FOLDS = 9;
     const shape: Drape = {
       far: (angle, down) => 0.15 + 0.02 * down + (0.145 + folds(angle, FOLDS) * 0.018) * down ** 1.6,
