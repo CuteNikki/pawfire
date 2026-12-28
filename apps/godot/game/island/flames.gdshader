@@ -37,7 +37,9 @@ const float SMOKES_OFTEN = 0.15;
 const vec2 SMOKE_HIGH = vec2(0.75, 5.4);
 const vec2 SMOKE_WIDE = vec2(0.3, 1.5);
 const float SMOKE_SWAYS = 0.22;
-const float SMOKE_DRIFTS = 7.5;
+const float SMOKE_DRIFTS = 8.5;
+// It's so light that even a breeze takes it along: 1 would be only as far as that blows
+const float SMOKE_LIGHT = 0.55;
 const float SMOKE_LOW = 0.45;
 const float SMOKE_COVERS = 0.34;
 const float SMOKE_WET = 0.16;
@@ -107,7 +109,7 @@ void vertex() {
 			// It begins at the tips of the flames, wherever those are
 			float from = SMOKE_HIGH.x * height * (1.0 - 0.45 * storm);
 			at.y = mix(from, SMOKE_HIGH.y, risen * mix(1.0, SMOKE_LOW, storm));
-			at += downwind * (blow * LEANS * from + carried * pow(age, 1.25) * SMOKE_DRIFTS);
+			at += downwind * (blow * LEANS * from + pow(carried, SMOKE_LIGHT) * pow(age, 1.25) * SMOKE_DRIFTS);
 			// Hard wind has it gone sooner
 			shows = smoothstep(0.0, 0.18, age) * smoothstep(mix(1.0, 0.75, storm), mix(0.35, 0.2, storm), age) * (SMOKE_COVERS + SMOKE_WET * (1.0 - height)) * min(size, 1.0);
 			wide = mix(SMOKE_WIDE.x, SMOKE_WIDE.y, sqrt(age)) * 2.0;
