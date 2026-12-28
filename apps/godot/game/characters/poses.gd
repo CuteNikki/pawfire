@@ -34,6 +34,16 @@ const ELBOW_UP := PI / 2.0
 const ELBOW_DOWN := -PI / 2.0
 ## How much of the way from one side to the other it takes for a paw to go up in the disco.
 const DISCO_SNAPS := 0.45
+## A wave through both arms: how often a second it goes from one paw to the other, how wide it is, and how far it goes on beyond a paw,
+## all by how far apart those are.
+const RIPPLES := 0.8
+const RIPPLE_WIDE := 0.36
+const RIPPLE_ENDS := 0.2
+## How far the upper and the lower part of an arm turn for it, in radians, and how much less the lower one does up than down, as there's
+## a head.
+const RIPPLE_UPPER := 1.0
+const RIPPLE_LOWER := 1.6
+const RIPPLE_ROOM := 0.6
 
 ## Staying where it is, up there.
 static var HOVERING: Array[Callable] = [_hovering_1, _hovering_2, _hovering_3]
@@ -1332,18 +1342,40 @@ static func _dance_8(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_wag = side * 0.45
 
 
-# A wave that goes from one paw to the other
+# A wave that goes from one paw through elbows and shoulders to the other, and back
 static func _dance_9(pose: Joints, time: float, _effort: float) -> void:
-	var beat := beat_of(time) * 0.8
 	bounce(pose, beat_of(time) * 0.8, 0.03)
-	pose.left_arm = 1.5 + sin(beat) * 0.5
-	pose.chest_sway = sin(beat - 0.8) * 0.16
-	pose.tilt = sin(beat - 1.2) * -0.18
-	pose.right_arm = 1.5 + sin(beat - 1.6 + PI) * 0.5
-	pose.sway = sin(beat - 1.0) * 0.06
-	pose.shift = sin(beat - 1.0) * 0.03
-	pose.chest_twist = sin(beat * 0.5) * 0.22
-	pose.tail_wag = sin(beat - 2.4) * 0.5
+	var at := pingpong(time * RIPPLES, 1.0) * (1.0 + 2.0 * RIPPLE_ENDS) - RIPPLE_ENDS
+	# How high it lifts each of these
+	var paw := _rippled(at)
+	var elbow := _rippled(at - 0.2)
+	var shoulder := _rippled(at - 0.4)
+	var other_shoulder := _rippled(at - 0.6)
+	var other_elbow := _rippled(at - 0.8)
+	var other_paw := _rippled(at - 1.0)
+	pose.left_arm = 1.35 + (elbow - shoulder) * RIPPLE_UPPER
+	pose.right_arm = 1.35 + (other_elbow - other_shoulder) * RIPPLE_UPPER
+	# From where the upper part goes to where the lower one does
+	pose.left_elbow = _folded(paw - elbow) - (elbow - shoulder) * RIPPLE_UPPER
+	pose.right_elbow = _folded(other_paw - other_elbow) - (other_elbow - other_shoulder) * RIPPLE_UPPER
+	pose.left_elbow_way = ELBOW_UP
+	pose.right_elbow_way = ELBOW_UP
+	pose.stretch = 0.35
+	pose.chest_sway = (shoulder - other_shoulder) * 0.32
+	var side := 1.0 - at * 2.0
+	pose.sway = side * -0.07
+	pose.shift = side * 0.035
+	pose.tilt = side * 0.09
+	pose.head_turn = side * 0.3
+	pose.tail_wag = side * -0.45
+
+
+# How high that wave is so far from its middle
+static func _rippled(off: float) -> float: return 0.5 + 0.5 * cos(minf(absf(off) / RIPPLE_WIDE, 1.0) * PI)
+
+
+# How far an elbow folds if the paw is so much higher than it
+static func _folded(higher: float) -> float: return higher * (RIPPLE_LOWER - RIPPLE_ROOM * higher)
 
 
 # On its toes with excitement
