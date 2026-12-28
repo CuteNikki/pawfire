@@ -5,6 +5,10 @@ extends RefCounted
 const LYING: Array[StringName] = [&"lie", &"lieLeft", &"lieBack", &"lieRight"]
 const IN_THE_AIR: Array[StringName] = [&"hover", &"fly", &"soar", &"fall"]
 const ROLL_SECONDS := 0.95
+## How long paws take from behind the back or to there, in seconds, and from where on they are: how far arms are folded and back, in radians.
+const AROUND_SECONDS := 0.75
+const BEHIND_FOLD := 1.4
+const BEHIND_SWING := 0.8
 
 ## Paws on the ground ahead and knees under the belly, halfway between standing or sitting and lying.
 const ON_ALL_FOURS: Dictionary[StringName, float] = {
@@ -58,6 +62,12 @@ var _halfway: Dictionary[StringName, float] = {}
 var _from: Joints
 var _after: StringName
 var _pose := Joints.new()
+var _takes_its_time := false
+
+
+## Whether a paw is behind its back, from where it takes a while to get around the body.
+static func _is_behind(joints: Joints) -> bool:
+	return (joints.left_elbow > BEHIND_FOLD and joints.left_arm_swing > BEHIND_SWING) or (joints.right_elbow > BEHIND_FOLD and joints.right_arm_swing > BEHIND_SWING)
 
 
 static func posture_of(action: StringName) -> String:
@@ -83,10 +93,12 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 		_seconds = way[0]
 		_halfway = way[1]
 	else: _seconds = 0.55 if before == after else 0.32
+	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
 
 
 ## The pose `seconds` later, on the way to `to`.
 func update(to: Joints, seconds: float) -> Joints:
+	if not _time and _takes_its_time and _is_behind(_from) != _is_behind(to): _seconds = maxf(_seconds, AROUND_SECONDS)
 	_time += seconds
 	progress = minf(1.0, _time / _seconds)
 	_pose.copy(_from)
