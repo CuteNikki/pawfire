@@ -37,6 +37,9 @@ const float LOOSE = 0.27;
 const float ENDS_ASIDE = 0.05;
 const float ENDS_LIFTED = 0.045;
 const float ENDS_MOST = 0.1;
+// How high above the ground they lie, in metres, and how much they spread out there
+const float ENDS_LIE = 0.012;
+const float ENDS_SPREAD = 0.7;
 // How much of what a hem does the ends do
 const float ENDS_SWING = 0.7;
 // Whoever lies down is this far from where they'd be standing, and has the ground in the way
@@ -68,8 +71,12 @@ vec3 on_neck(vec3 rest) {
 
 // How far a corner is moved, by where it is, where it was before it was bent, and where the character is. Only ever away from the chest.
 vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
-	float loose = smoothstep(KNOT, LOOSE, rest.y) * smoothstep(0.08, 0.13, rest.z) * (1.0 - smoothstep(STANDS, LIES, distance(vertex, rest)));
-	if (loose <= 0.0) return vec3(0.0);
+	float hangs = smoothstep(KNOT, LOOSE, rest.y) * smoothstep(0.08, 0.13, rest.z);
+	if (hangs <= 0.0) return vec3(0.0);
+	// Below someone on all fours it lies on the ground
+	float in_ground = max(ENDS_LIE - vertex.y, 0.0) * hangs;
+	float loose = hangs * (1.0 - smoothstep(STANDS, LIES, distance(vertex, rest)));
+	if (loose <= 0.0) return vec3(0.0, in_ground, in_ground * ENDS_SPREAD);
 	vec2 at = model[3].xz;
 	float blow = blows_at(at, air_time) * in_wind;
 	vec3 seen = normalize(transpose(mat3(model)) * vec3(WIND_WAY.x, 0.0, WIND_WAY.y)) * blow;
@@ -80,7 +87,7 @@ vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
 	aside += (hem.x + rest.z * hem.z) * ENDS_SWING;
 	// Those of someone who runs lie on the chest, and still lift in a jump: so what swings back isn't taken off
 	lifted += (max(hem.w, 0.0) + max(hem.y, 0.0)) * ENDS_SWING;
-	return vec3(clamp(aside, -ENDS_MOST, ENDS_MOST), min(lifted, ENDS_MOST) * 0.4, clamp(lifted, 0.0, ENDS_MOST)) * loose;
+	return vec3(clamp(aside, -ENDS_MOST, ENDS_MOST), min(lifted, ENDS_MOST) * 0.4, clamp(lifted, 0.0, ENDS_MOST)) * loose + vec3(0.0, in_ground, in_ground * ENDS_SPREAD);
 }
 
 // How far a wind of 8 m/s moves the loosest hem, in metres, and how much it flutters
