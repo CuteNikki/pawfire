@@ -316,6 +316,8 @@ const CROUCH_DUCKS := 0.2
 ## How much those who crouch lean along with a slope, from how far down on, and how much higher their hips are on it, as `CLIMBS_LOW`.
 const CROUCH_LEANS := 0.5
 const LEANS_FROM := 0.004
+## Whoever gets down faster than this was put there and didn't fall, in m/s.
+const FALLS_MOST := 36.0
 ## How much of ducking to push off someone who crouches does without.
 const CROUCH_PUSHES := 0.85
 ## How dark it is below someone on all fours, against someone who lies there.
@@ -1788,10 +1790,12 @@ func _get_wet(state: State, lands: bool, seconds: float) -> void:
 	in_water += (Wading.how_much(state.depth) - in_water) * (1.0 - exp(-Wading.COMES * seconds))
 	if in_water < 0.001: in_water = 0.0
 	var is_in := state.depth > ANKLE_DEEP
-	if is_in and not _was_in and (lands or not state.grounded) and not state.flies:
-		_plunge.begin(minf(state.depth, maxf(0.0, _was_high - position.y)), _drops, _wears_ring())
+	var fell := maxf(0.0, _was_high - position.y)
+	if fell > FALLS_MOST * seconds: _plunge.stop()
+	elif is_in and not _was_in and (lands or not state.grounded) and not state.flies:
+		_plunge.begin(minf(state.depth, fell), _drops, _wears_ring())
 	elif state.sinking or not is_in or is_lying(emote): _plunge.stop()
-	else: _plunge.update(maxf(0.0, _was_high - position.y) if lands or not state.grounded else 0.0, seconds)
+	else: _plunge.update(fell if lands or not state.grounded else 0.0, seconds)
 	_was_in = is_in
 	_was_high = position.y
 
