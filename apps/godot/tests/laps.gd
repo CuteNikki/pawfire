@@ -5,8 +5,8 @@ extends "res://tests/checks.gd"
 const SHADER := "res://game/characters/loose_ends.gdshaderinc"
 const LEVELS: Array[int] = [0, 1]
 const JOINTS := 4
-const LEFT_LEG := 4
-const RIGHT_LEG := 5
+# With their feet
+const LEGS: Array[int] = [4, 5, 22, 23]
 # Arms and what goes along with them, as cloth hangs from the rest
 const ARMS: Array[int] = [2, 3, 14, 15, 16, 17, 18, 19]
 # How far a leg may be out of the cloth at each level, how deep below its skin that's looked for, and how far away an eye is, in metres
@@ -94,7 +94,7 @@ func _stays_below(clothes: String, shape: String, level: int, moments: Array[Mom
 	var index := cloth.index()
 	for i in range(0, index.size(), 3): (others if cloth.joints[index[i] * JOINTS] in ARMS else skirt).append_array(index.slice(i, i + 3))
 	var legs: Dictionary[int, bool] = {}
-	for corner in skin: if body.joints[corner * JOINTS] in [LEFT_LEG, RIGHT_LEG]: legs[corner] = true
+	for corner in skin: if body.joints[corner * JOINTS] in LEGS: legs[corner] = true
 	var worst := 0.0
 	var how := ""
 	var moved := 0.0

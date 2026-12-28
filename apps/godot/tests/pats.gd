@@ -29,6 +29,8 @@ const RUSHES := 0.11
 const LATER := 24
 # How far apart their heads stay while it pats, in metres
 const AIR := 0.01
+# How far glasses may be in the other one's head, as they end right at it, in metres
+const TOUCHES_GLASSES := 0.002
 # How long it takes to make room for a new hat, in seconds
 const ROOM_AFTER := 0.6
 # How far they can be in each other for a moment while one of them only begins to pat back
@@ -402,7 +404,7 @@ func _faces(wears: Dictionary) -> void:
 			tangled = maxi(tangled, Worn.tangled(both[0], both[1]))
 			miss = maxf(miss, both[0].paw_spot(both[0]._pat_side < 0).distance_to(both[0].reach_for))
 		var named := "%s at %.1f%s" % [wears, angle, ", both" if is_mutual else ""]
-		is_true(most <= 0.0, "%s: %.1f cm of it are in the other one's head" % [named, most * 100.0])
+		is_true(most <= TOUCHES_GLASSES, "%s: %.1f cm of it are in the other one's head" % [named, most * 100.0])
 		is_equal(tangled, 0, "%s: tangled" % named)
 		is_true(miss <= SLIPS_TO, "%s: the paw is %.1f cm from the head" % [named, miss * 100.0])
 		for one in both: one.free()

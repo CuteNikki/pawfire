@@ -38,7 +38,7 @@ const CLEARLY := 0.09
 const NAME_GAP := 0.05
 const HIGH := 2.0
 # The first joint of ears in the shapes, which has others than the skeleton, and those of a tail
-const EARS := 22
+const EARS := 24
 const TAIL := 7
 const BEHIND_TAIL := 11
 # The two halves of each arm in the shapes
@@ -54,6 +54,8 @@ const RIGHT := 0.003
 const RIM_GAP := 0.45
 const LEFT_LEG := 4
 const RIGHT_LEG := 5
+const LEFT_FOOT := 22
+const RIGHT_FOOT := 23
 const WAIST := 6
 # For how many seconds someone sits in each way
 const SITS_FOR := 8
@@ -434,6 +436,9 @@ func soles_free() -> void:
 					RIGHT_LEG: animal._leg(-1.0, one[0]) * Transform3D(Basis.IDENTITY, -Animal.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
 					WAIST: Transform3D(Basis(Animal._turned(one[2], one[3], one[4])), Animal.CHEST_AT - Animal.HIPS_AT) * Transform3D(Basis.IDENTITY, -Animal.CHEST_AT),
 				}
+				# Those of someone who sits do the same as their legs
+				bones[LEFT_FOOT] = bones[LEFT_LEG]
+				bones[RIGHT_FOOT] = bones[RIGHT_LEG]
 				# As seen from the foot
 				var back := bones[LEFT_LEG].affine_inverse()
 				for joint in bones: bones[joint] = back * bones[joint]
@@ -454,7 +459,7 @@ func foot_of(body: CharacterPart) -> TriangleMesh:
 	var corners_of := body.index()
 	for i in range(0, corners_of.size(), 3):
 		var three := corners_of.slice(i, i + 3)
-		if Array(three).all(func(corner: int) -> bool: return body.joints[corner * JOINTS] == LEFT_LEG): for corner in three: faces.append(body.positions[corner])
+		if Array(three).all(func(corner: int) -> bool: return body.joints[corner * JOINTS] in [LEFT_LEG, LEFT_FOOT]): for corner in three: faces.append(body.positions[corner])
 	var foot := TriangleMesh.new()
 	foot.create_from_faces(faces)
 	return foot

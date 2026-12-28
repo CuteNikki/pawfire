@@ -11,6 +11,11 @@ const ROUGH := Vector3.ONE / 512.0
 const UPPER_ARMS: Array[int] = [15, 18]
 const LOWER_ARMS := 20
 const WRIST := -0.12
+# Feet are joints of their own, which come next, and ears after those. What's below the first height is all foot, and above the second
+# all leg, in metres.
+const LEGS: Array[int] = [4, 5]
+const FEET := LOWER_ARMS + 2
+const ANKLE := Vector2(0.065, 0.15)
 var bytes: PackedByteArray
 var base := 0
 
@@ -25,7 +30,7 @@ func halves(from: PackedFloat32Array) -> PackedByteArray:
 
 # Those of the ears come after them then
 func bendable(made: CharacterPart) -> void:
-	for i in made.joints.size(): if made.joints[i] >= LOWER_ARMS: made.joints[i] += UPPER_ARMS.size()
+	for i in made.joints.size(): if made.joints[i] >= LOWER_ARMS: made.joints[i] += UPPER_ARMS.size() + LEGS.size()
 	for i in made.positions.size():
 		var arm := UPPER_ARMS.find(made.joints[i * 4])
 		if arm < 0: continue
@@ -36,6 +41,33 @@ func bendable(made: CharacterPart) -> void:
 		for k in 4:
 			made.joints[i * 4 + k] = chain[k]
 			made.weights[i * 4 + k] = shares[k]
+
+# Each corner goes with four joints at most: the least of them makes room
+func footed(made: CharacterPart) -> void:
+	for i in made.positions.size():
+		var foot := 1.0 - smoothstep(ANKLE.x, ANKLE.y, made.positions[i].y)
+		var own := made.joints.slice(i * 4, i * 4 + 4)
+		if foot == 0.0 or not LEGS.any(func(leg: int) -> bool: return leg in own): continue
+		var shares: Dictionary[int, float] = {}
+		for k in range(i * 4, i * 4 + 4):
+			var joint := made.joints[k]
+			var share := made.weights[k]
+			if share == 0.0: continue
+			var leg := LEGS.find(joint)
+			if leg >= 0:
+				shares[FEET + leg] = share * foot
+				share *= 1.0 - foot
+			if share: shares[joint] = share
+		var order := shares.keys()
+		order.sort_custom(func(a: int, b: int) -> bool: return shares[a] > shares[b])
+		order.resize(mini(order.size(), 4))
+		# In the steps they're kept in, and still all of it together
+		var left := 1.0
+		for k in range(3, -1, -1):
+			var share := snappedf(shares[order[k]], 1.0 / 255.0) if k < order.size() else 0.0
+			made.joints[i * 4 + k] = order[k] if k < order.size() else 0
+			made.weights[i * 4 + k] = share if k else left
+			left -= share
 
 func snapped_to(from: PackedVector3Array, size: Vector3) -> PackedVector3Array:
 	for i in from.size(): from[i] = from[i].snapped(size)
@@ -105,6 +137,7 @@ func _initialize() -> void:
 		made.joints = part(from.joints).to_int32_array()
 		made.weights = part(from.weights).to_float32_array()
 		bendable(made)
+		footed(made)
 		for i in made.weights.size(): made.weights[i] = roundf(made.weights[i] * 255.0) / 255.0
 		for by: String in from.under:
 			made.set_index(part(from.under[by].index).to_int32_array(), by)

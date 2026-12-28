@@ -42,9 +42,27 @@ var reach_up := 0.0
 var left_head := 0.0
 var right_head := 0.0
 var paw_height := 0.0
+## How far back a leg swings, in radians, and how far out both are: that turns the toes of one that hangs down.
 var left_leg := 0.0
 var right_leg := 0.0
 var leg_spread := 0.0
+## How far a leg goes out to its own side, or in front of the other one below 0: up to 0.35 its sole stays on the ground, and more lifts it.
+var left_leg_out := 0.0
+var right_leg_out := 0.0
+## A leg turned around its own length: toes out, or in below 0.
+var left_leg_turn := 0.0
+var right_leg_turn := 0.0
+## How far the lower part of a leg folds back at its knee.
+var left_knee := 0.0
+var right_knee := 0.0
+## A foot that's tipped by itself: up on its heel, or below 0 on its toes.
+var left_toes := 0.0
+var right_toes := 0.0
+## How far a foot is drawn straight up, in metres.
+var left_lift := 0.0
+var right_lift := 0.0
+## How far the body is above where it stands, in metres, while its feet stay on the ground: below 0 for bent knees.
+var rise := 0.0
 ## 1 for legs that hang over an edge.
 var dangle := 0.0
 ## Every part of the tail further up than the one before, or to the left.
@@ -118,6 +136,17 @@ func reset() -> Joints:
 	left_leg = 0.0
 	right_leg = 0.0
 	leg_spread = 0.0
+	left_leg_out = 0.0
+	right_leg_out = 0.0
+	left_leg_turn = 0.0
+	right_leg_turn = 0.0
+	left_knee = 0.0
+	right_knee = 0.0
+	left_toes = 0.0
+	right_toes = 0.0
+	left_lift = 0.0
+	right_lift = 0.0
+	rise = 0.0
 	dangle = 0.0
 	tail_lift = 0.0
 	tail_wag = 0.0
@@ -175,6 +204,17 @@ func copy(from: Joints) -> Joints:
 	left_leg = from.left_leg
 	right_leg = from.right_leg
 	leg_spread = from.leg_spread
+	left_leg_out = from.left_leg_out
+	right_leg_out = from.right_leg_out
+	left_leg_turn = from.left_leg_turn
+	right_leg_turn = from.right_leg_turn
+	left_knee = from.left_knee
+	right_knee = from.right_knee
+	left_toes = from.left_toes
+	right_toes = from.right_toes
+	left_lift = from.left_lift
+	right_lift = from.right_lift
+	rise = from.rise
 	dangle = from.dangle
 	tail_lift = from.tail_lift
 	tail_wag = from.tail_wag
@@ -256,6 +296,17 @@ func blend(to: Joints, share: float, look_share: float) -> void:
 	left_leg += (to.left_leg - left_leg) * share
 	right_leg += (to.right_leg - right_leg) * share
 	leg_spread += (to.leg_spread - leg_spread) * share
+	left_leg_out += (to.left_leg_out - left_leg_out) * share
+	right_leg_out += (to.right_leg_out - right_leg_out) * share
+	left_leg_turn += (to.left_leg_turn - left_leg_turn) * share
+	right_leg_turn += (to.right_leg_turn - right_leg_turn) * share
+	left_knee += (to.left_knee - left_knee) * share
+	right_knee += (to.right_knee - right_knee) * share
+	left_toes += (to.left_toes - left_toes) * share
+	right_toes += (to.right_toes - right_toes) * share
+	left_lift += (to.left_lift - left_lift) * share
+	right_lift += (to.right_lift - right_lift) * share
+	rise += (to.rise - rise) * share
 	dangle += (to.dangle - dangle) * share
 	tail_lift += (to.tail_lift - tail_lift) * share
 	tail_wag += (to.tail_wag - tail_wag) * share
@@ -323,3 +374,18 @@ func mirror() -> void:
 	kept = left_leg
 	left_leg = right_leg
 	right_leg = kept
+	kept = left_leg_out
+	left_leg_out = right_leg_out
+	right_leg_out = kept
+	kept = left_leg_turn
+	left_leg_turn = right_leg_turn
+	right_leg_turn = kept
+	kept = left_knee
+	left_knee = right_knee
+	right_knee = kept
+	kept = left_toes
+	left_toes = right_toes
+	right_toes = kept
+	kept = left_lift
+	left_lift = right_lift
+	right_lift = kept

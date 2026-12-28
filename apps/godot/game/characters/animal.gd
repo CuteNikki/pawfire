@@ -25,7 +25,9 @@ const TAIL := 7
 const BELL := 11
 const STRETCH := 12
 const LOWER_ARM := 16
-const EARS := 18
+const LEFT_FOOT := 18
+const RIGHT_FOOT := 19
+const EARS := 20
 ## How much of the wind is left under a roof, how quickly it gets there, as a share of the rest per second, and what's close enough.
 const LEFT_UNDER_ROOF := 0.1
 const FEELS_SHELTER := 4.0
@@ -436,6 +438,11 @@ var _left_first := Quaternion.IDENTITY
 var _right_first := Quaternion.IDENTITY
 var _left_leg := Transform3D.IDENTITY
 var _right_leg := Transform3D.IDENTITY
+## Seen from the leg it's on.
+var _left_foot := Transform3D.IDENTITY
+var _right_foot := Transform3D.IDENTITY
+var _left_foot_shown := Transform3D.IDENTITY
+var _right_foot_shown := Transform3D.IDENTITY
 
 var _tail := Tail.new(CharacterShapes.info.tail)
 var _ears := Ears.new()
@@ -676,6 +683,8 @@ func _become(species: String) -> void:
 	add.call("right paw", RIGHT_ARM, Vector3.ZERO)
 	add.call("left lower", LEFT_ARM, Vector3.ZERO)
 	add.call("right lower", RIGHT_ARM, Vector3.ZERO)
+	add.call("left foot", LEFT_LEG, Vector3.ZERO)
+	add.call("right foot", RIGHT_LEG, Vector3.ZERO)
 	for side: float in [1.0, -1.0]:
 		var before := Vector3.ZERO
 		for i in parts:
@@ -705,6 +714,8 @@ func _become(species: String) -> void:
 		bind.call(arm[1] + 1, Vector3.ZERO)
 	bind.call(LOWER_ARM, Vector3.ZERO)
 	bind.call(LOWER_ARM + 1, Vector3.ZERO)
+	bind.call(LEFT_FOOT, LEG_AT)
+	bind.call(RIGHT_FOOT, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
 	for side in 2:
 		for i in parts:
 			var at := _vector(known.ears[i].at)
@@ -718,6 +729,8 @@ func _become(species: String) -> void:
 	_right_bend_shown = Vector3.ZERO
 	_left_first = Quaternion.IDENTITY
 	_right_first = Quaternion.IDENTITY
+	_left_foot_shown = Transform3D.IDENTITY
+	_right_foot_shown = Transform3D.IDENTITY
 
 
 ## Only what hangs down has to be moved.
@@ -1471,7 +1484,7 @@ func _apply() -> void:
 	var squash := _given(pose.squash + landing + sin(_bounce * 22.0) * 0.05 * exp(-_bounce * 7.0))
 	_hips_size = Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0)
 	# Squashed from its soles up, which stay where they are
-	_hips.origin = Vector3(pose.shift, GAP + pose.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
+	_hips.origin = Vector3(pose.shift, GAP + pose.hop + pose.rise * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
 	_chest_turn = _turned(pose.chest_lean, pose.chest_twist, pose.chest_sway)
 	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
 	_head_turn = _turned(pose.nod + pose.look_nod, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
@@ -1489,8 +1502,14 @@ func _apply() -> void:
 		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.right_arm) * cos(pose.right_arm_swing))
 	_hang(true, _left_hangs, pose.left_elbow, pose.left_elbow_way)
 	_hang(false, _right_hangs, pose.right_elbow, pose.right_elbow_way)
-	_left_leg = _leg(1.0, pose.left_leg)
-	_right_leg = _leg(-1.0, pose.right_leg)
+	var stands := _planting()
+	var up := Vector3.UP.lerp(_hips_turn.inverse() * Vector3.UP, stands)
+	var left_lift := pose.left_lift - pose.rise * stands
+	var right_lift := pose.right_lift - pose.rise * stands
+	_left_leg = _leg(1.0, pose.left_leg, pose.left_leg_out, pose.left_leg_turn, left_lift)
+	_right_leg = _leg(-1.0, pose.right_leg, pose.right_leg_out, pose.right_leg_turn, right_lift)
+	_left_foot = LegJoints.foot(1.0, up * _left_leg.basis * left_lift, pose.left_toes, pose.left_knee, pose.left_leg_out, stands)
+	_right_foot = LegJoints.foot(-1.0, up * _right_leg.basis * right_lift, pose.right_toes, pose.right_knee, pose.right_leg_out, stands)
 	if _floatie and _floatie.visible: _ring_up = RING_RISES * smoothstep(LEGS_PUSH.x, LEGS_PUSH.y, -minf(pose.left_leg, pose.right_leg))
 
 
@@ -1666,13 +1685,17 @@ func _hanging(is_left: bool, paw: Vector3) -> Vector3:
 	return off.normalized() * sqrt(LEAST_BEND * LEAST_BEND + maxf(0.0, EASY_LENGTH * EASY_LENGTH - paw.length_squared())) * ELBOW_SHARE / 2.0
 
 
+## How much it stands on its feet, from 0 to 1.
+func _planting() -> float: return 1.0 - maxf(pose.rest, pose.loose)
+
+
 ## While it stands, the feet stay where they are and the hips move over them.
-func _leg(side: float, swing: float) -> Transform3D:
-	var planting := 1.0 - maxf(pose.rest, pose.loose)
-	var turned := Quaternion(Basis.from_euler(Vector3(swing, pose.leg_spread * side, 0.0), EULER_ORDER_YXZ))
+func _leg(side: float, swing: float, out := 0.0, turn := 0.0, lift := 0.0) -> Transform3D:
+	var planting := _planting()
+	var turned := LegJoints.turned(side, swing, pose.leg_spread, out, turn)
 	# Not in a swim ring, which has no room for that
 	var ahead := 0.0 if _floatie and _floatie.visible else pose.rest * maxf(0.0, FEET_UP - swing) * FEET_AHEAD
-	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y, ahead)
+	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y + lift * LegJoints.THIGH_LIFTS, ahead)
 	if planting < 0.01: return Transform3D(Basis(turned), at)
 	var back := _hips_turn.inverse()
 	# Where the leg would be if the hips were straight up
@@ -1692,8 +1715,8 @@ func _settle(ground: Vector3) -> void:
 	var low := minf(minf(head_low + pose.head_sink, CharacterShapes.lowest("hips", body)), CharacterShapes.lowest("chest", trunk))
 	low = minf(low, CharacterShapes.lowest("leftArm", trunk * Transform3D(Basis(_left_turn), _left_at)))
 	low = minf(low, CharacterShapes.lowest("rightArm", trunk * Transform3D(Basis(_right_turn), _right_at)))
-	var legs := minf(low, CharacterShapes.lowest("leftLeg", body * _left_leg))
-	legs = minf(legs, CharacterShapes.lowest("rightLeg", body * _right_leg))
+	var legs := minf(low, CharacterShapes.lowest("leftLeg", body * _left_leg * _left_foot))
+	legs = minf(legs, CharacterShapes.lowest("rightLeg", body * _right_leg * _right_foot))
 	# Over an edge there's nothing below them
 	low = lerpf(legs, low, pose.dangle)
 	var lift := GAP - SINK * pose.rest - low
@@ -1728,7 +1751,7 @@ static func chest_of(joints: Joints) -> Transform3D:
 	var body := Basis(_turned(joints.lean, joints.twist + joints.roll, joints.sway))
 	var squash := _given(joints.squash)
 	var size := Basis.from_scale(Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0))
-	var at := Vector3(joints.shift, GAP + joints.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), joints.surge)
+	var at := Vector3(joints.shift, GAP + joints.hop + joints.rise + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), joints.surge)
 	return Transform3D(body * size, at) * Transform3D(Basis(_turned(joints.chest_lean, joints.chest_twist, joints.chest_sway)), CHEST_AT - HIPS_AT)
 
 
@@ -2218,6 +2241,13 @@ func _show_bones() -> void:
 	bones.set_bone_pose(HEAD, _head)
 	bones.set_bone_pose(LEFT_LEG, _left_leg)
 	bones.set_bone_pose(RIGHT_LEG, _right_leg)
+	# Most feet do the same as their legs
+	if _left_foot != _left_foot_shown:
+		bones.set_bone_pose(LEFT_FOOT, _left_foot)
+		_left_foot_shown = _left_foot
+	if _right_foot != _right_foot_shown:
+		bones.set_bone_pose(RIGHT_FOOT, _right_foot)
+		_right_foot_shown = _right_foot
 	_show_arm(true, _left_longer, _left_bend)
 	_show_arm(false, _right_longer, _right_bend)
 	for i in Tail.PARTS: bones.set_bone_pose_rotation(TAIL + i, _tail.turns[i])
