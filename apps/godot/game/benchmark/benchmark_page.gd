@@ -4,7 +4,7 @@ extends UiView
 # Props: benchmark: Benchmark
 
 const ABOUT: Array[String] = [
-	"This plays the game by itself for about three minutes: by day and at night, in all kinds of weather, and with up to 99 other players. Then you see how well it ran, and what slowed it down.",
+	"This plays the game by itself for about four minutes: by day and at night, in all kinds of weather, and with up to 99 other players who write, dance and swim. Then you see how well it ran, and what slowed it down.",
 	"There will be lightning, and the picture changes a lot.",
 ]
 const IN_BROWSER := "Keep this tab open meanwhile, and close whatever else is busy. Plug in a laptop or a phone."
@@ -79,7 +79,8 @@ func _running() -> Array:
 	var is_ending := benchmark.state == &"ending"
 	var name := "Putting everything back" if is_ending else run.name
 	return [
-		H.keyed(&"shield", H.of(Control, { &"mouse_filter": MOUSE_FILTER_STOP })),
+		H.keyed(&"shield", H.of(ColorRect, { &"mouse_filter": MOUSE_FILTER_STOP, &"color": Ui.color(&"background") if is_ending or run.is_covered else Color.TRANSPARENT })),
+		H.keyed(&"next", H.of(CenterContainer, { &"visible": is_ending or run.is_covered, &"mouse_filter": MOUSE_FILTER_IGNORE }, H.label(name, &"Title"))),
 		H.keyed(&"running", H.of(UiSheet, { &"edges": Ui.safe + Vector4(EDGE, EDGE, EDGE, EDGE), &"most": Vector2(WIDTH, 4096), &"place": Vector2(0.5, 1) }, H.panel(&"Popover", H.room(Vector4(8, 8, 8, 8), H.column([
 			H.row([
 				H.column([

@@ -64,6 +64,8 @@ const FIRST := -100
 # What the world has to do, both may stay empty:
 # Makes another island, `make_island(size: String, seed: int)`, and may take its time, while what the server says waits
 var make_island := Callable()
+# Gets everything ready that the menu begins without, and may take its time too
+var get_ready := Callable()
 # Where the player is, `pose_now() -> Pose`, for coming back to the same place after losing the connection
 var pose_now := Callable()
 # What the next camp is instead of the server, such as the benchmark's
@@ -362,6 +364,8 @@ func take(event: Dictionary, arrived: float, line: int) -> void:
 		var first: Array = waiting.pop_front()
 		if is_ours(first[2]) and first[0].has("about") and make_island.is_valid():
 			var about: Dictionary = first[0].about
+			@warning_ignore("redundant_await")
+			if get_ready.is_valid(): await get_ready.call()
 			@warning_ignore("redundant_await")
 			if not is_here(about): await make_island.call(about.island, int(about.seed))
 		# Not from a camp that the player has left in the meantime

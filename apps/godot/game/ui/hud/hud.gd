@@ -21,7 +21,7 @@ var _table: TablePanel
 var _players_button: HudButton
 var _players: UiPopover
 var _is_players_held := false
-var _has_learned := FileAccess.file_exists(LEARNED)
+var _has_learned := FileAccess.file_exists(LEARNED) or OldSettings.has_thrown()
 var _held_snow := false
 var _offer := OfferButton.new()
 var _neighbor := NeighborButton.new()

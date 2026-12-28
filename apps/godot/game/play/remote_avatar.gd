@@ -4,8 +4,8 @@ extends Avatar
 
 # How far shadows can fall into the picture from outside of it: those of fires and lamps are long at night
 const AWAY := 14.0
-# How many seconds may pass until someone moves their limbs again: out of the picture, and by how far away they are, in metres, usually
-# and in a crowd. Where they are is always up to date. A screen that shows 60 frames a second never leaves one out up to FAR.
+# How many seconds may pass until someone moves their limbs again: out of the picture, and by how far away they are, in metres on a usual
+# screen, usually and in a crowd. Where they are is always up to date. A screen that shows 60 frames a second never leaves one out up to FAR.
 const UNSEEN := 1.0 / 8
 const NEAR := { usual = 7.0, crowded = 4.0 }
 const QUICK := 1.0 / 75
@@ -82,7 +82,8 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	_owed += seconds
 	# From far away nobody sees every little move, but where they are matters
 	var room := &"crowded" if is_crowded else &"usual"
-	var every := UNSEEN if not is_seen else (SLOW if distance > FAR[room] else (QUICK if distance > NEAR[room] else 0.0))
+	var seems := distance * Animal.smaller()
+	var every := UNSEEN if not is_seen else (SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0))
 	rests = _owed < every and not _pending
 	if rests:
 		if to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw:

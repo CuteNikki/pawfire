@@ -32,6 +32,8 @@ const HOMES := 4
 # How far from everything its way leads, and where it lands, and how close it gets when it left that, in metres
 const CLEAR := 0.4
 const CLEAR_AT_ENDS := 0.2
+# And around a flower to rest on, as they flutter around it before they sit down
+const CLEAR_TO_REST := 0.35
 const CLOSEST := 0.12
 # Whoever moved in the last so many seconds scares one that sits this close, in metres
 const CALM := 0.5
@@ -131,7 +133,7 @@ func _place_next_to(from: Vector3, home: Vector3, rests: bool, random: PawRandom
 			there.x += random.between(-ASIDE, ASIDE)
 			there.z += random.between(-ASIDE, ASIDE)
 			there.y = creatures.land.floor_height(there.x, there.z) + random.between(HEIGHT.x, HEIGHT.y)
-		if there.distance_to(from) > SAME and creatures.obstacles.is_way_open(from, there, CLEAR, CLEAR_AT_ENDS): return there
+		if there.distance_to(from) > SAME and creatures.obstacles.is_way_open(from, there, CLEAR, CLEAR_TO_REST if rests else CLEAR_AT_ENDS): return there
 	return Vector3.INF
 
 func move(critter: Critter, seconds: float) -> bool:

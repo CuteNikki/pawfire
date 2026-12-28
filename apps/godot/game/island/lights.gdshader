@@ -13,6 +13,10 @@ global uniform float dark;
 const float BY_DAY = 0.14;
 const float HANGS = 3.0;
 const float BENDS = 4.0;
+// How much of it is left right in front of the camera, and from how far away on it's all there, in metres. A few glows on top of each
+// other there would be one white spot.
+const float BY_CAMERA = 0.12;
+const float ALL_FROM = 4.0;
 // Bulbs are a little taller than wide
 const float TALL = 1.25;
 
@@ -46,6 +50,7 @@ void vertex() {
 	vec3 color = COLOR.rgb;
 	bulb = color * (0.86 + 0.24 * sin(air_time * fits(1.7) + beat));
 	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * fits(1.7) + beat)) * shown * 0.5;
+	glow *= mix(BY_CAMERA, 1.0, smoothstep(0.5, ALL_FROM, -middle.z));
 	if (INSTANCE_CUSTOM.w > -9.0) {
 		// Less and less from the side
 		glow *= smoothstep(0.45, 0.95, dot(vec3(sin(INSTANCE_CUSTOM.w), 0.0, cos(INSTANCE_CUSTOM.w)), way));

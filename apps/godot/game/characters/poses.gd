@@ -251,7 +251,7 @@ static func _side_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = 0.22
 	pose.left_leg = -1.15
 	pose.right_leg = -0.95
-	pose.right_arm_swing = -1.35
+	pose.right_arm_swing = -1.0
 	pose.tail_lift = -0.3
 
 

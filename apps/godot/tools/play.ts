@@ -18,9 +18,9 @@ const steps = process.argv.slice(2).find((one) => !one.startsWith('--'));
 mkdirSync(OUT, { recursive: true });
 mkdirSync(`${ROOT}/build/shots`, { recursive: true });
 if (!process.argv.includes('--no-export')) {
-  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, process.argv.includes('--release') ? '--export-release' : '--export-debug', 'Web', `${OUT}/index.html`]);
+  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, process.argv.includes('--release') ? '--export-release' : '--export-debug', 'Web with tests', `${OUT}/index.html`]);
   const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line));
-  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/sound/pack.gd', '--', `${OUT}/sounds.pck`]);
+  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/pack.gd', '--', OUT]);
   if (problems.length) console.log([...new Set(problems)].slice(0, 40).join('\n'));
 }
 // The shaders that are compiled beforehand, unless --cold wants to see what it's like without them

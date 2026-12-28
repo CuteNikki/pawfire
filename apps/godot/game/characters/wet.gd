@@ -113,6 +113,8 @@ func is_dripping() -> bool: return _time > 0.0 and _is_wet()
 
 ## How hard it shakes itself, up to 1.
 func shaking() -> float:
+	# As good as always
+	if not _is_wet(): return 0.0
 	if soaked == &"feet": return maxf(_foot(0), _foot(1))
 	return Poses.smooth(SHAKE[soaked], SHAKE[soaked] + 0.2, _time) * (1.0 - Poses.smooth(CALM[soaked] - 0.45, CALM[soaked], _time))
 

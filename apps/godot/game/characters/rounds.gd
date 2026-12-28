@@ -19,6 +19,10 @@ var _long := 0.0
 var _round := 0
 var _seed := 0
 var _is_new := true
+## When the round began, and from when to when in it the one that's on is on.
+var _began := 0.0
+var _from := 0.0
+var _until := 0.0
 var _turns_which: PackedInt32Array
 var _turns_from: PackedFloat64Array
 var _turns_chance: PackedFloat64Array
@@ -41,18 +45,26 @@ func _most() -> float:
 
 
 func at(seed_: int, time: float) -> Rounds:
+	# Most of the time it's still the same one
+	var into := time - _began
+	if seed_ == _seed and into >= _from and into < _until and not _is_new:
+		since = into - _from
+		return self
 	var now := floori(time / _long)
 	if _is_new or now != _round or seed_ != _seed:
 		_shuffle(seed_, now)
 		_round = now
 		_seed = seed_
 		_is_new = false
-	var passed := time - now * _long
+	_began = now * _long
+	var passed := time - _began
 	var index := _turns_from.size() - 1
 	while index > 0 and _turns_from[index] > passed: index -= 1
 	which = _turns_which[index]
 	chance = _turns_chance[index]
-	since = passed - _turns_from[index]
+	_from = _turns_from[index]
+	_until = _turns_from[index + 1] if index + 1 < _turns_from.size() else _long
+	since = passed - _from
 	count = now * _lengths.size() + index
 	return self
 

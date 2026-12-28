@@ -13,9 +13,14 @@ static func parts(world: World) -> Array[Array]:
 	var trees := nature.get_children().filter(func(one: Node) -> bool: return one is Crowd)
 	var solid := things.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D)
 	var particles: Array = [heaven.flying, heaven.precipitation, heaven.fireflies, heaven.fireworks, heaven.hearts]
+	# The dome of the sky, and the islands on the horizon
+	var far_away := heaven.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D)
+	var fires := things.get_children().filter(func(one: Node) -> bool: return one is MultiMeshInstance3D)
 	return [
 		["nothing, which shows how exact these are", _hide([])],
 		["other players", _hide(others)],
+		["your own character", _hide([world.me])],
+		["simple shadows of those further away", _hide([world.far_shadows])],
 		["names and messages above heads", _hide([world.above])],
 		["the rest of the interface", _hide([Ui.root])],
 		["what the benchmark shows meanwhile", _hide(Ui.root.find_children("*", "LiveResults", true, false))],
@@ -27,12 +32,15 @@ static func parts(world: World) -> Array[Array]:
 		["ground", _hide([nature.terrain])],
 		["sea", _hide([nature.sea])],
 		["puddles", _hide([nature.puddles])],
+		["paw prints and splashes", _hide([nature.footprints, nature.splashes])],
 		["tents, logs, signs and docks", _hide(solid)],
+		["flames", _hide(fires)],
 		["decorations", _hide([things.decorations])],
 		["glow of fires and lanterns", _hide([things.spots])],
 		["particles", _hide(particles)],
 		["animals", _hide([scene.creatures])],
 		["tables", _hide([scene.boards])],
+		["sky and far islands", _hide(far_away)],
 		["clouds", _hide([heaven.clouds])],
 		["northern lights", _hide([heaven.curtains])],
 		["everything in the world", _set_on(screen, &"disable_3d", true)],

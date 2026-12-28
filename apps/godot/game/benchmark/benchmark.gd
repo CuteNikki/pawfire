@@ -76,6 +76,7 @@ func start() -> void:
 	HudButton.are_covered = true
 	run = BenchmarkRun.new(world)
 	run.progressed.connect(_hear)
+	run.covered.connect(changed.emit)
 	_step = -1
 	_show(&"running")
 	await run.run(_before.settings)

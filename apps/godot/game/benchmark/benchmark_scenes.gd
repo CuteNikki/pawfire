@@ -13,9 +13,18 @@ const FLIGHT_ASIDE := 0.6
 const SEASON_EVERY := 0.8
 const PAGE_EVERY := 0.5
 const CROWDS: Array[int] = [10, 30, 60, 99]
+const SOME := 30
+const MANY := 60
 # Everyone there can be at a camp
 const FULL := 99
 const FEW := 10
+# How far beyond the end of the longest dock everyone swims, and how far from the middle of the flowers someone stands, in metres
+const SWIM_OUT := 16.0
+const FLOWERS_AWAY := 5.0
+# How often everyone throws a snowball, for every second
+const FIGHTS := 0.35
+# Where the camera looks for what's up in the sky
+const LOOKS_UP := 0.02
 # How far from the fire the player is, in metres, for a crowd around it to be in the picture
 const CROWD_AWAY := 8.0
 const CHRISTMAS := { &"time": &"night", &"season": &"christmas", &"aurora": &"on" }
@@ -30,8 +39,8 @@ static func _turn(actor: BenchmarkActor, _since: float, seconds: float) -> void:
 static func _at_fire(actor: BenchmarkActor) -> void: actor.put_at(actor.fire())
 
 # In this order, as what's bound to it comes last
-static func _with(actor: BenchmarkActor, count: int) -> void:
-	await actor.arrive(count)
+static func _with(actor: BenchmarkActor, count: int, more := {}) -> void:
+	await actor.arrive(count, {}, more)
 	actor.put_at(actor.fire(), CROWD_AWAY)
 
 # Calls something as often as that, and with a number that goes up
@@ -55,12 +64,18 @@ static func all() -> Array[BenchmarkScene]:
 				actor.world.set_light(true),
 			end = func(actor: BenchmarkActor) -> void: actor.world.set_light(false),
 		}),
-		_around("In the woods in fall", { &"time": &"evening", &"season": &"fall" }, { begin = func(actor: BenchmarkActor) -> void: actor.put_at(actor.hangout(&"grove")) }),
+		_around("In the woods in fall", { &"time": &"evening", &"season": &"fall" }, { begin = func(actor: BenchmarkActor) -> void: actor.put(actor.woods) }),
+		_around("Flowers and butterflies in spring", { &"season": &"spring" }, { begin = func(actor: BenchmarkActor) -> void: actor.put_at(actor.spot(&"flowers"), FLOWERS_AWAY) }),
 		BenchmarkScene.new("Sunset at the sea", { sky = { &"time": &"sunset" }, begin = _on_dock }),
 		_around("Thunderstorm", { &"weather": &"storm", &"season": &"spring" }),
 		_around("Blizzard", { &"weather": &"blizzard", &"season": &"winter" }),
 		_around("Christmas with northern lights", CHRISTMAS),
 		_around("Halloween at night", { &"time": &"night", &"season": &"halloween", &"weather": &"fog" }),
+		_around("New Year with fireworks", { &"time": &"night", &"season": &"newyear" }, {
+			begin = func(actor: BenchmarkActor) -> void:
+				_at_fire(actor)
+				actor.look(actor.world.orbit.yaw + PI, LOOKS_UP),
+		}),
 		_around("One season after the other", {}, {
 			settles = 0.0, lasts = Settings.SEASONS.size() * SEASON_EVERY,
 			go = _every(SEASON_EVERY, func(actor: BenchmarkActor, time: int) -> void: actor.change({ &"season": Settings.SEASONS[time % Settings.SEASONS.size()] })),
@@ -81,6 +96,22 @@ static func all() -> Array[BenchmarkScene]:
 				await _with(actor, FULL)
 				actor.stage.is_writing = true,
 			end = func(actor: BenchmarkActor) -> void: actor.stage.is_writing = false,
+		}),
+		_around("With %d others who all dance" % FULL, {}, { begin = _with.bind(FULL, { doing = &"dance" }) }),
+		_around("With %d others who dance in sync" % FULL, {}, { begin = _with.bind(FULL, { doing = &"dance along" }) }),
+		_around("With %d others who come and go" % MANY, {}, {
+			lasts = 6.0, begin = _with.bind(MANY),
+			go = func(actor: BenchmarkActor, since: float, seconds: float) -> void:
+				# Not before all of them are there
+				actor.stage.is_turning_over = actor.stage.is_turning_over or actor.is_all_there()
+				_turn(actor, since, seconds),
+			end = func(actor: BenchmarkActor) -> void: actor.stage.is_turning_over = false,
+		}),
+		_around("Swimming with %d others" % SOME, {}, { begin = _swim, end = func(actor: BenchmarkActor) -> void: actor.float_them(false) }),
+		_around("Thunderstorm with %d others" % SOME, { &"weather": &"storm", &"season": &"spring" }, { begin = _with.bind(SOME) }),
+		_around("Snowball fight with %d others" % SOME, { &"weather": &"snow", &"season": &"winter" }, {
+			lasts = 6.0, begin = _with.bind(SOME, { is_busy = true, often = Stage.OFTEN.merged({ &"snowball": FIGHTS }, true) }),
+			end = func(actor: BenchmarkActor) -> void: actor.stage.is_busy = false,
 		}),
 		_around("Full and busy camp at Christmas", CHRISTMAS, {
 			lasts = 8.0,
@@ -123,6 +154,20 @@ static func _find_settings(node: Node) -> SettingsPage:
 		var found := _find_settings(child)
 		if found: return found
 	return null
+
+# Out where it's deep, all of them with a ring
+static func _swim(actor: BenchmarkActor) -> void:
+	var land := actor.land()
+	var out := actor.hangout(&"cove")
+	var longest := 0.0
+	for deck in land.decks:
+		if deck.kind != &"dock" or deck.length <= longest: continue
+		longest = deck.length
+		out = deck.beside(deck.rotation, deck.length + SWIM_OUT)
+	await actor.arrive(SOME, {}, { doing = &"swim", middle = out })
+	var at := out.beside(land.heading, CROWD_AWAY)
+	actor.float_them(true)
+	actor.put(Pose.at(Vector3(at.x, maxf(land.floor_height(at.x, at.z), -Movement.FLOAT_DEPTH), at.z), atan2(out.x - at.x, out.z - at.z)))
 
 static func _on_dock(actor: BenchmarkActor) -> void:
 	for deck in actor.land().decks:

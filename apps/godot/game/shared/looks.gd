@@ -2,6 +2,9 @@ class_name Looks
 # packages/shared/src/looks.ts: everything a player can pick for their character, and the emotes.
 # A look is a dictionary with one of the options for every part, by the names in OPTIONS, as it's sent and saved.
 
+## Which looks this game knows, sent along with everything that's saved: `LOOKS_VERSION` there. The server keeps what older games can't know.
+const VERSION := 2
+
 const SPECIES: Array[String] = ["cat", "dog", "fox", "bunny", "bear", "redPanda", "raccoon", "monkey", "mouse", "otter", "deer", "sheep", "axolotl"]
 const COATS: Array[String] = ["snow", "cream", "honey", "ginger", "rose", "cinnamon", "cocoa", "smoke", "slate", "midnight"]
 const PATTERNS: Array[String] = ["plain", "socks", "tabby", "flame", "patches", "points", "mittens", "mask"]

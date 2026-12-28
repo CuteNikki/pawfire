@@ -7,6 +7,16 @@ const PITCH := 0.3
 const DISTANCE := 5.2
 # How far from a fire they stand, in metres
 const AWAY := 4.0
+# How many places around it are tried
+const WAYS := 24
+# How far from any fire it's only woods, how far around someone there trees count, how far their branches reach and how much worse a
+# place is with some of them right in front of the camera, for every quarter of a turn it makes, in metres
+const FAR_FROM_FIRES := 14.0
+const AMONG := 14.0
+const BRANCHES := 3.2
+const IN_THE_WAY := 12
+const TREES: Array[StringName] = [&"pine", &"oak", &"birch"]
+const EVERY := 3
 
 # Walks to a goal as if they held a stick that way, and does nothing else that the player presses
 class Legs extends Controls:
@@ -37,6 +47,8 @@ var stage: Stage
 var legs: Legs
 # How long the last island took to be there, in ms, or 0 if it was already
 var loading := 0.0
+# See `find_woods`
+var woods: Pose
 var _own_controls: Controls
 
 func _init(its_world: World) -> void:
@@ -57,9 +69,37 @@ func _take_over(controls: Controls) -> void:
 
 func land() -> Land: return Here.land
 func fire() -> Point: return land().fires[0] if land().fires else land().spawn
+func spot(kind: StringName) -> Point:
+	for one in land().spots: if one.kind == kind: return one
+	return fire()
 func hangout(kind: StringName) -> Point:
 	for one in land().hangouts: if one.kind == kind: return one
 	return fire()
+
+# Where a path leads through the thickest woods, looking along it, with room for the camera to turn a while (see `turn`). Finding that
+# takes a moment, which has no place in a scene.
+func find_woods() -> Pose:
+	var best := standing(land().spawn, land().heading)
+	var most := -INF
+	var trees := land().props.filter(func(prop: Prop) -> bool: return prop.kind in TREES)
+	for way in land().ways:
+		for i in range(0, way.spots.size() - 1, EVERY):
+			var here := way.spots[i]
+			if land().fire_near(here.x, here.z).distance_to(here) < FAR_FROM_FIRES or not Stage.has_room(here): continue
+			var yaw := atan2(way.spots[i + 1].x - here.x, way.spots[i + 1].z - here.z)
+			var around := trees.filter(func(tree: Prop) -> bool: return tree.distance_to(here) < AMONG)
+			var good := around.size()
+			for k in 4:
+				var camera := here.beside(yaw + PI + k * PI / 6, DISTANCE)
+				if around.any(func(tree: Prop) -> bool: return tree.distance_to(camera) < BRANCHES * tree.scale): good -= IN_THE_WAY
+			if good <= most: continue
+			most = good
+			best = standing(here, yaw)
+	return best
+
+func float_them(on: bool) -> void:
+	world.me.animal.has_floatie = on
+	session.set_floatie(on)
 
 # Changes settings for now, without keeping them
 func change(changes: Dictionary) -> void: Settings.change(changes, false)
@@ -78,9 +118,32 @@ func put(pose: Pose) -> void:
 	look(pose.yaw)
 	world.orbit.snap(world.player.eyes())
 
-# Next to a fire, looking at it
+# With empty paws, dry, and nothing left of what they did before
+func start_over() -> void:
+	legs.goal = null
+	var me := world.me
+	for part: Object in [me.angler, me.skewer, me.thrower]: part.stop()
+	world.set_light(false)
+	float_them(false)
+	world.snowballs.clear()
+	me.animal.stop_looping()
+	me.animal.wet.dry()
+	me.tag.hush()
+
+# Next to a fire, looking at it, where nothing is in the way, nor between the player and the camera
 func put_at(place: Point, away := AWAY) -> void:
 	var spot := place.beside(land().heading, away)
+	var least := INF
+	for i in WAYS:
+		# To both sides, further and further around
+		var turn := land().heading + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / WAYS
+		var there := place.beside(turn, away)
+		var behind := 0
+		for k in range(1, 4): behind += int(not Stage.has_room(place.beside(turn, away + DISTANCE * k / 3)))
+		var bad := behind + (0 if Stage.has_room(there) else WAYS)
+		if bad < least:
+			least = bad
+			spot = there
 	put(standing(spot, atan2(place.x - spot.x, place.z - spot.z)))
 
 # Has the camera look where `yaw` points, from behind the player
@@ -92,8 +155,8 @@ func look(yaw: float, pitch := PITCH) -> void:
 
 func turn(by: float) -> void: world.orbit.yaw += by
 
-# Goes to a camp as after the game was closed, with this many others there
-func arrive(count: int, island := {}) -> void:
+# Goes to a camp as after the game was closed, with this many others there. `more` is what's different about its Stage.
+func arrive(count: int, island := {}, more := {}) -> void:
 	var about: Dictionary = Camps.EVERYONES_CAMP.merged(island, true)
 	loading = 0.0
 	if not session.is_here(about):
@@ -102,6 +165,7 @@ func arrive(count: int, island := {}) -> void:
 		session.settle(about)
 		loading = ServerClock.here() - from
 	stage = Stage.new(count, about, session.look)
+	for part: String in more: stage.set(part, more[part])
 	session.stand_in = stage
 	if session.phase == "playing": session.move_to_camp({})
 	else: session.join({})

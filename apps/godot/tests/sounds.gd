@@ -28,13 +28,33 @@ func run() -> void:
 
 	# A click in the middle, as loud as it should be
 	var click := await peaks(func() -> void: Sounds.play(&"click"))
-	is_near(click.x, 0.32 * Sounds.MIDDLE * Sounds.LOUDNESS, "a click is as loud as it should be", 0.02)
+	var playback := sounds.cooked(&"click").variants[0].instantiate_playback()
+	playback.start()
+	var highest := 0.0
+	for frame in playback.mix_audio(1.0, 4000): highest = maxf(highest, absf(frame.x))
+	is_near(click.x, highest * SoundRecipes.ALL[&"click"].level * Sounds.MIDDLE * Sounds.LOUDNESS, "a click is as loud as it should be", 0.02)
 	is_near(click.x, click.y, "a click is in the middle", 0.001)
 	Sounds.change({ &"menu_volume": 50 })
 	await wait(1.0)
 	var half := await peaks(func() -> void: Sounds.play(&"click"))
 	is_near(half.x / click.x, 0.25, "half the volume", 0.03)
 	Sounds.change({ &"menu_volume": 100 })
+
+	# Voices come first
+	Sounds.make_room(true)
+	await wait(1.0)
+	is_near(sounds._now[SoundRecipes.NATURE], Sounds.BEHIND_VOICES[SoundRecipes.NATURE], "nature gets quieter while someone talks", 0.02)
+	is_near(sounds._now[SoundRecipes.MESSAGES], 1.0, "messages don't", 0.02)
+	Sounds.make_room(false)
+	await wait(2.5)
+	is_near(sounds._now[SoundRecipes.NATURE], 1.0, "and comes back", 0.02)
+	# A crowd isn't as loud as all of its steps
+	var first := sounds._again(&"dirt", 1.0, 100000)
+	var tenth := 1.0
+	for i in 9: tenth = sounds._again(&"dirt", 1.0, 100000)
+	is_near(first, 1.0, "the first step has all of its volume", 0.001)
+	is_true(tenth < 0.45, "the tenth in a moment is a lot quieter: %.2f" % tenth)
+	is_near(sounds._again(&"dirt", 1.0, 110000), 1.0, "and later they're as loud as ever", 0.01)
 
 	# From places: the camera looks along -z, so +x is on the right
 	Sounds.listen(Vector3(10, 1, 10), 0.0)

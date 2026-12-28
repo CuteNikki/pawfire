@@ -40,7 +40,7 @@ func run() -> void:
 		is_equal(SnowballRules.can_throw(at(one.from), at(one.velocity), at(one.from) + Vector3(0, one.since - SnowballRules.HIGH, 0)), one.can, "can throw")
 	var constants: Dictionary = wanted.constants
 	var mine := {
-		EMOTES = Looks.EMOTES, EMOTE_SECONDS = Looks.EMOTE_SECONDS, SPECIES_COATS = Looks.SPECIES_COATS, HAT_COLORS = Looks.HAT_COLORS, GLASSES_COLORS = Looks.GLASSES_COLORS, CLOTHES_COLORS = Looks.CLOTHES_COLORS,
+		LOOKS_VERSION = Looks.VERSION, EMOTES = Looks.EMOTES, EMOTE_SECONDS = Looks.EMOTE_SECONDS, SPECIES_COATS = Looks.SPECIES_COATS, HAT_COLORS = Looks.HAT_COLORS, GLASSES_COLORS = Looks.GLASSES_COLORS, CLOTHES_COLORS = Looks.CLOTHES_COLORS,
 		CATCH_INFO = Fish.CATCH_INFO, FINDS = Collection.FINDS, TABLES = TableRules.TABLES, TABLE = TableRules.TABLE, EVERYONES_CAMP = Camps.EVERYONES_CAMP, LIMITS = GameRules.LIMITS, REASONS = Moderation.REASONS,
 		BAN_HOURS = Moderation.BAN_HOURS, MEASURES = Moderation.MEASURES, GAME_NAMES = BoardGames.GAME_NAMES, DANCE_MOVES = Protocol.DANCE_MOVES, HOLIDAYS = {},
 	}

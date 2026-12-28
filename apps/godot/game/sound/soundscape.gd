@@ -12,6 +12,8 @@ func _init(session: Session) -> void:
 	Settings.the.changed.connect(func(_name: StringName) -> void: _take_settings.call_deferred())
 	_take_settings()
 
+func _process(_seconds: float) -> void: Sounds.make_room(voice.is_talked_to())
+
 func _take_settings() -> void:
 	Sounds.change(Settings.the.values)
 	voice.change(Settings.the.values)

@@ -52,7 +52,7 @@ func start() -> void:
 	# What was caught in another window, or the next change here would write over it
 	session.browser.listen("storage", func(event: Variant) -> void: if event and event.key in [Storage.GUEST, Storage.ACCOUNT]: join_other_window())
 	# Whoever closes the page right after a change. The answer won't be heard, so it's compared the next time.
-	session.browser.listen("pagehide", func(_event: Variant) -> void: if copy and is_news(): session.browser.send_last(ADDRESS, JSON.stringify({ revision = copy.revision, save = copy.mine })))
+	session.browser.listen("pagehide", func(_event: Variant) -> void: if copy and is_news(): session.browser.send_last(ADDRESS, JSON.stringify({ revision = copy.revision, save = copy.mine, looks = Looks.VERSION })))
 	session.browser.listen("online", func(_event: Variant) -> void: check())
 	check()
 
@@ -103,7 +103,7 @@ func send() -> void:
 func send_now() -> void:
 	var id: String = copy.id
 	var mine: Dictionary = copy.mine
-	var answer := await session.api.ask("PUT", ADDRESS, { revision = copy.revision, save = mine })
+	var answer := await session.api.ask("PUT", ADDRESS, { revision = copy.revision, save = mine, looks = Looks.VERSION })
 	# Signed out, or as someone else, while it was on its way
 	if copy.get("id") != id: return
 	if answer.status == HTTPClient.RESPONSE_UNAUTHORIZED:
