@@ -58,6 +58,8 @@ func _init(wears: Dictionary) -> void:
 	animal = Animal.new(Looks.random_look(PawRandom.new(7).next).merged({ hat = "none", clothes = "none" }, true).merged(wears, true))
 	(Engine.get_main_loop() as SceneTree).root.add_child(animal)
 	animal.set_who("someone")
+	# Or each run would begin somewhere else, and a test would only fail sometimes
+	animal._time = 0.0
 	state.grounded = true
 	state.rain = &"none"
 
