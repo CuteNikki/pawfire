@@ -17,6 +17,8 @@ const wardrobe = await import(`${GAME}/wardrobe.ts`);
 const THREE = await import(`${GAME}/../../node_modules/three/build/three.module.js`);
 const { seenOf, slim } = await import('./slim.ts');
 const { roundOf, ROUNDEST } = await import('./line.ts');
+const { tailRim } = await import('./tail_rims.ts');
+const { INK, piece: dyed, thinLine } = await import(`${GAME}/sewing.ts`);
 type Field = (x: number, y: number, z: number) => number;
 type Levels = Record<number, number>;
 /** How far off the shapes of each level are at most, in metres: less than a pixel from where on they're shown. */
@@ -25,6 +27,8 @@ const LEVELS: Levels = Object.fromEntries((process.env.LEVELS ?? '0.001,0.003,0.
 const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
 /** Cloth is smooth, and shows it less than a face does. */
 const LEVELS_OF_CLOTHES: Levels = { 0: 0.0013, 1: 0.004, 2: 0.0095 };
+/** The lines around tails have few triangles to begin with. */
+const LEVELS_OF_RIMS: Levels = { 0: 0.0003, 1: 0.0006, 2: 0.001 };
 /** How many triangles something may have at each level, by a part of its name, and how much further off it is with each try until then. */
 const MOST: Record<string, number[]> = { clothes: [7000, 2600, 1050], hat: [5700, 1800, 800], neck: [2600, 800, 300], glasses: [1200, 850, 300], head: [6600, 2300, 700], body: [6500, 2000, 750] };
 const COARSER = 1.04;
@@ -118,6 +122,8 @@ type Hides = (spot: [number, number, number], piece: number, isLoose: boolean, l
 const KNITTED: Record<string, number[]> = { 'hat-beanie': [5], 'hat-santa': [2], 'hat-frog': [5], 'clothes-sweater': [6] };
 /** How far strips of ink are brought forward at each level, as a share of the most: rough shapes would cut through them. */
 const STRIPS_NEARER = [0, 0.4, 1];
+/** Those around tails, which tilt with them: they'd sink into the cloth on one side. */
+const RIMS_NEARER = 1;
 /** From where on a knitted part faces down enough to be its lower edge, which does have a line, and how softly that begins. */
 const [LOWER_EDGE, SOFT_EDGE] = [0.5, 0.2];
 const isKnitted = (name: string, own: number) => (KNITTED[name]?.includes(Math.floor(own + 0.01) % 8)) ?? false;
@@ -181,7 +187,7 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
       position: pack.add(pick(position, 3)),
       normal: pack.add(pick(numbers('normal'), 3)),
       own: pack.add(pick(own, 4)),
-      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : 0, STRIPS_NEARER[i]! * 255, 0]), Math.round)),
+      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : 0, (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255, 0]), Math.round)),
       joints: pack.add(Int32Array.from(pick(joints, 4))),
       weights: pack.add(pick(weights, 4)),
       index: pack.add(place(index, used)),
@@ -276,12 +282,22 @@ for (const kind of SPECIES) {
   }
 }
 const dressed = (look: object, ...pieces: string[]) => any.parts({ ...plain, species: 'cat', ...look }).filter(({ piece }: any) => pieces.includes(piece));
+/** Which animal has a line around its tail in which clothes. */
+const rims: string[] = [];
+const fur = Object.fromEntries(SPECIES.map((kind: string) => [kind, new Cat({ ...plain, species: kind }).parts({ ...plain, species: kind }).find(({ piece }: any) => piece === 'body').shape]));
 for (const kind of CLOTHES) {
   if (kind === 'none') continue;
   // Clothes are solid shapes, with a body and arms in them, and what's sewn on goes on below them
   const { body, arm } = wardrobe.coveredBy(kind) as { body: Field; arm?: Field };
   const hides: Hides = (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP || (piece === 7 ? arm! : body)(...spot) < -SEWN_IN;
   await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), hides, {}, LEVELS_OF_CLOTHES);
+  const [cloth] = dressed({ clothes: kind }, 'clothes');
+  for (const animal of SPECIES) {
+    const shape = tailRim(THREE, cloth.shape, fur[animal], wardrobe.TAIL_OUT[kind]);
+    if (!shape) continue;
+    rims.push(`${kind}-${animal}`);
+    await save(`tail-${kind}-${animal}`, [{ ...cloth, shape: dyed(thinLine(shape, 1), 'own', INK) }], undefined, {}, LEVELS_OF_RIMS);
+  }
 }
 /** What the shape of a hat is called that fits an animal. */
 const hatFile = (hat: string, kind: string) => {
@@ -341,6 +357,6 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();
