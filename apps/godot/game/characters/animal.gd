@@ -86,8 +86,6 @@ const AHEAD := 600
 const FALLS_AFTER := 1.1
 const FALLS_LANDS := 2.5
 const BLINKING: Array[StringName] = [&"open", &"wide", &"left", &"right", &"up"]
-## How much of its height a body can give or gain at most.
-const GIVES := 0.075
 const SHORT_FALL := 0.25
 ## After this many seconds in the air a landing can't get any harder.
 const LONG_FALL := 1.9
@@ -295,6 +293,8 @@ const PUSHES_MOST := 7.0
 const PUSHES_FOR := 0.065
 const DUCKS_FOR := 0.03
 const DUCKS := 0.03
+## What's above a head only moves if that gets this much taller, as text would shake with every step.
+const GROWS_UNSEEN := 0.03
 ## Up to where water makes no difference to a landing, and from where on it takes all of it, in metres.
 const ANKLE_DEEP := 0.05
 const KNEE_DEEP := 0.22
@@ -456,9 +456,13 @@ var _face: Face
 var _hips := Transform3D.IDENTITY
 var _chest := Transform3D.IDENTITY
 var _head := Transform3D.IDENTITY
+## The way it's turned, without its size.
+var _head_way := Basis.IDENTITY
 ## The parts of the hips and the head that aren't in those.
 var _hips_turn := Quaternion.IDENTITY
 var _hips_size := Vector3.ONE
+var _head_size := Vector3.ONE
+var _springy := Springy.new()
 var _chest_turn := Quaternion.IDENTITY
 var _head_turn := Quaternion.IDENTITY
 var _left_turn := Quaternion.IDENTITY
@@ -1274,7 +1278,12 @@ func update(state: State, seconds: float) -> void:
 	# Looking around is calmer than everything else
 	var look_share := share if _change else 1.0 - exp(-LOOKS * seconds)
 	if steps: _legs_before.copy_legs(pose)
+	var was := pose.squash
+	var asks := Springy.of_pose(target.squash) if state.grounded else target.squash
+	# Nobody is squished by those who are nice to them
+	if is_touch(emote) or is_patted(): asks *= Springy.TOUCHED
 	pose.blend(target, share, look_share)
+	pose.squash = _springy.go(was, asks + _weight(state), seconds) if _has_moved else target.squash
 	_aimed = target
 	_aimed_by = share / maxf(1.0 - share, 0.01) / seconds if seconds else 0.0
 	_looked_by = look_share / maxf(1.0 - look_share, 0.01) / seconds if seconds else 0.0
@@ -1670,8 +1679,18 @@ static func _turned(x: float, y: float, z: float) -> Quaternion:
 	return Quaternion(Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ))
 
 
-## How much shorter or taller a body really gets of what it's told to, which is never much: the rest is up to legs, backs and arms.
-static func _given(squash: float) -> float: return GIVES * tanh(squash / GIVES)
+## How much its own weight squashes it right now, whatever it does. Water has nothing hard about it.
+func _weight(state: State) -> float:
+	if pose.rest >= 1.0 or state.floating or state.sinking or is_lying(emote): return 0.0
+	var much := Springy.push(_airborne) if _pushes else 0.0
+	if state.grounded:
+		much += Springy.landing(_landed, _fell) * (1.0 - smoothstep(ANKLE_DEEP, KNEE_DEEP, state.depth))
+		much += Springy.effort(state.speed - _usual_speed, _turning)
+	return much * (1.0 - pose.rest)
+
+
+## How much taller it is than usual, in metres, for what's above its head.
+func grows() -> float: return maxf(0.0, _hips_size.y - 1.0 - GROWS_UNSEEN) * HEAD_AT.y
 
 
 func _apply() -> void:
@@ -1679,8 +1698,9 @@ func _apply() -> void:
 	# While it pushes off, all of it is still down there, and ducked
 	var push := Poses.knock(_airborne, DUCKS_FOR) if _pushes else 0.0
 	var behind := _pushes * _airborne * exp(-_airborne / PUSHES_FOR) if _pushes else 0.0
-	var squash := _given(pose.squash - push * 0.05 + sin(_bounce * 22.0) * 0.05 * exp(-_bounce * 7.0))
-	_hips_size = Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0)
+	var squash := Springy.gives(pose.squash + sin(_bounce * 22.0) * 0.05 * exp(-_bounce * 7.0))
+	_hips_size = Springy.size_of(squash)
+	_head_size = Springy.size_of(squash * Springy.HEAD)
 	# Squashed from its soles up, which stay where they are
 	_hips.origin = Vector3(pose.shift, GAP + pose.hop - behind + (pose.rise - push * DUCKS) * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
 	_chest_turn = _turned(pose.chest_lean, pose.chest_twist, pose.chest_sway)
@@ -1702,7 +1722,8 @@ func _apply() -> void:
 	_hang(false, _right_hangs, pose.right_elbow, pose.right_elbow_way)
 	var stands := _planting()
 	var up := Vector3.UP.lerp(_hips_turn.inverse() * Vector3.UP, stands)
-	var rise := pose.rise - push * DUCKS
+	# Its hips go up and down by that whatever its size is, and legs, which have that size, make up for just as much
+	var rise := (pose.rise - push * DUCKS - (pose.hop * squash if _gait.is_valid() else 0.0)) / (1.0 + squash)
 	var left_lift := pose.left_lift - rise * stands
 	var right_lift := pose.right_lift - rise * stands
 	_left_leg = _leg(1.0, pose.left_leg, pose.left_leg_out, pose.left_leg_turn, left_lift)
@@ -1940,19 +1961,20 @@ func _find_places() -> void:
 	_hips.basis = Basis(_hips_turn) * Basis.from_scale(_hips_size)
 	_chest = _hips * Transform3D(Basis(_chest_turn), CHEST_AT - HIPS_AT)
 	_head_at = _head.origin
-	_head = Transform3D(Basis(_hips_turn * _chest_turn * _head_turn), _chest * _head_at)
+	_head_way = Basis(_hips_turn * _chest_turn * _head_turn)
+	_head = Transform3D(_head_way * Basis.from_scale(_head_size), _chest * _head_at)
 
-## Where its head is, seen from its chest: whatever gives there, the head doesn't.
+## Where its head is, seen from its chest: whatever gives there, the head does so less.
 func _head_on_chest() -> Transform3D:
 	if _hips_size == Vector3.ONE: return Transform3D(Basis(_head_turn), _head_at)
-	return Transform3D(Basis(_chest_turn.inverse()) * Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn), _head_at)
+	return Transform3D(Basis(_chest_turn.inverse()) * Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn) * Basis.from_scale(_head_size), _head_at)
 
 
 ## Where a chest is in a pose, seen from where someone stands on their feet.
 static func chest_of(joints: Joints) -> Transform3D:
 	var body := Basis(_turned(joints.lean, joints.twist + joints.roll, joints.sway))
-	var squash := _given(joints.squash)
-	var size := Basis.from_scale(Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0))
+	var squash := Springy.gives(joints.squash)
+	var size := Basis.from_scale(Springy.size_of(squash))
 	var at := Vector3(joints.shift, GAP + joints.hop + joints.rise + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), joints.surge)
 	return Transform3D(body * size, at) * Transform3D(Basis(_turned(joints.chest_lean, joints.chest_twist, joints.chest_sway)), CHEST_AT - HIPS_AT)
 
@@ -2252,7 +2274,7 @@ func _onto_ring(shoulder: Vector3, usual: Vector3, out: Vector3) -> Vector3:
 
 ## The same, further to the front if it was lifted into the head: there's more room below a chin than below a cheek.
 func _beside_head_on_ring(shoulder: Vector3, paw: Vector3, side: float) -> Vector3:
-	var head := Transform3D(Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn), _chest_turn * _head_at + Vector3.UP * (CHEST_OVER_RING - _ring_up))
+	var head := Transform3D(Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn) * Basis.from_scale(_head_size), _chest_turn * _head_at + Vector3.UP * (CHEST_OVER_RING - _ring_up))
 	var back := head.affine_inverse()
 	for time in RING_TRIES:
 		var spot := back * (shoulder + paw)
@@ -2463,7 +2485,7 @@ func _show_bones() -> void:
 		bones.set_bone_pose_rotation(BELL, _turned(_bell_x, 0.0, _bell_z))
 		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
-	_paint.set_shader_parameter(&"head_turn", _head.basis)
+	_paint.set_shader_parameter(&"head_turn", _head_way)
 	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.IDENTITY, Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y + _ring_up, 0.0))
 
 

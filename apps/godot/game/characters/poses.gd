@@ -841,7 +841,6 @@ static func land(pose: Joints, time: float, hard: float, chance: float, walks: b
 	var arms := knock(time - 0.05, ARMS_GIVE + longer) * much
 	var paws := knock(time - 0.11, ARMS_GIVE + longer) * much
 	pose.rise -= knees * (0.04 + hard * 0.014)
-	pose.squash -= knees * (0.03 + hard * 0.03)
 	pose.chest_lean += back * (0.15 + hard * 0.14)
 	pose.lean += back * (0.04 + hard * 0.08)
 	# Its head stays up first, and nods then
@@ -934,6 +933,8 @@ static func swim(pose: Joints, time: float, speed: float) -> void:
 	pose.lean = 0.04 + stroke * 0.22
 	pose.nod = -0.04 - stroke * 0.18
 	pose.hop = sin(time * 1.9) * 0.022
+	# Pushed together at the bottom, and long again on its way up
+	pose.squash += cos(time * 1.9 + 0.6) * 0.018
 	pose.sway = sin(time * 1.4) * 0.05
 
 
@@ -1059,7 +1060,7 @@ static func enjoy(pose: Joints, time: float, from: float, share: float) -> void:
 	# Not so far that their heads would touch
 	pose.lean += ahead * 0.1
 	pose.sway -= left * 0.1
-	pose.squash -= 0.03 * share
+	pose.squash -= 0.02 * share
 	raise(pose)
 	pose.tail_shake = lerpf(pose.tail_shake, 0.03, share)
 

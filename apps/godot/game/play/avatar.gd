@@ -131,7 +131,7 @@ func _burn() -> void:
 	_tail_fire = null
 
 func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
-func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller(), 0)
+func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows(), 0)
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")

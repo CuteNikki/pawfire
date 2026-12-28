@@ -69,6 +69,8 @@ var _goes_as_one := false
 var _after: StringName
 var _pose := Joints.new()
 var _takes_its_time := false
+# How much flatter it gets as it sits or lies down, and how much taller as it gets up
+var _weighs := 0.0
 ## Whether its feet step back next to each other.
 var steps_home := false
 # When it's no longer lying or sitting on the ground, as shares of the whole time: feet that step or hang in the air would throw it about
@@ -130,6 +132,7 @@ func _init(from: Joints, before: StringName, after: StringName, speed: Joints = 
 	elif after == &"walk" or after == &"run": _seconds = WALKS_OFF if was == "up" and not is_out else GETS_UP_WALKING
 	elif way:
 		_seconds = way[0]
+		_weighs = GETS_UP if is_now == "up" else -GETS_DOWN
 		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
 	else: _seconds = ANOTHER_WAY if before == after or is_out else SOMETHING_ELSE
 	steps_home = not adapts and (before == &"walk" or before == &"run") and is_now == "up" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
@@ -158,6 +161,11 @@ const INTO_THE_AIR_FROM_DOWN := 0.75
 ## And to walk off, from each.
 const WALKS_OFF := 0.28
 const GETS_UP_WALKING := 0.55
+## How much taller someone is for a moment who gets up, and how much flatter who sits or lies down, and when, as shares of the whole time.
+const GETS_UP := 0.045
+const GETS_DOWN := 0.05
+const GETS_UP_WHEN := Vector2(0.35, 0.95)
+const GETS_DOWN_WHEN := Vector2(0.45, 1.0)
 ## Something about where it is changed, but not what it does.
 const ADAPTS := 0.4
 ## Arms that turn further than this, in radians, take longer, by so many seconds for each more.
@@ -185,6 +193,7 @@ func update(to: Joints, seconds: float) -> Joints:
 	else: _pose.blend_by_parts(to, gone, Poses.smooth(CHEST_GOES.x, CHEST_GOES.y, progress), Poses.smooth(ARMS_GO.x, ARMS_GO.y, progress), Poses.smooth(LAST_GO.x, LAST_GO.y, progress))
 	if steps_home: _step_home(to)
 	if _halfway: _pose.lean_to(_halfway, Poses.during(0.0, 1.0, progress) * 0.9)
+	if _weighs: _pose.squash += _weighs * (Poses.during(GETS_UP_WHEN.x, GETS_UP_WHEN.y, progress) if _weighs > 0.0 else Poses.during(GETS_DOWN_WHEN.x, GETS_DOWN_WHEN.y, progress))
 	# From its back or side it turns onto its belly first, and half around always the same way
 	_pose.roll = _from.roll + RemoteMotion.turn(_from.roll, to.roll) * Poses.smooth(0.0, 0.65, progress)
 	if _from.rest > 0.5 and posture_of(_after) != "down":

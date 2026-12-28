@@ -73,7 +73,7 @@ static func _legs(pose: Joints, rising: float, apart: float, tucks: float) -> vo
 # The body over them: stretched on the way up, a little round at the top, and eyes on where it lands
 static func _body(pose: Joints, rising: float) -> void:
 	var part := _part(rising)
-	pose.squash = part.x * 0.07 - part.y * 0.02 + part.z * 0.03
+	pose.squash = part.x * 0.105 + part.z * 0.045
 	pose.chest_lean = part.x * -0.12 + part.y * 0.06 + part.z * 0.1
 	pose.lean = part.z * 0.05
 	pose.nod = part.x * -0.08 + part.z * 0.1
