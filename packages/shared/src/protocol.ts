@@ -68,10 +68,14 @@ export interface Pose {
   flies?: true;
   /** In which way they walk, run or fly this time, from 1 to GAITS, for that to look the same to everyone. */
   gait?: number;
+  /** How far down they are: 1 in a crouch, 2 on all fours. */
+  low?: Low;
 }
 
 /** How many ways to walk there are at most, as many as fit into half a byte beside none. */
 export const GAITS = 15;
+
+export type Low = 1 | 2;
 
 /**
  * One dance. Its number decides which moves follow each other, so everyone with the same one dances in sync.
@@ -348,12 +352,24 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const isGait = (value: unknown) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= GAITS;
 
+const isLow = (value: unknown): value is Low => value === 1 || value === 2;
+
 function parsePose(value: unknown): Pose | null {
   if (!isRecord(value)) return null;
-  const { x, y, z, yaw, speed, grounded, flies, gait } = value;
+  const { x, y, z, yaw, speed, grounded, flies, gait, low } = value;
   const numbers = [x, y, z, yaw, speed];
   if (!numbers.every((number) => Number.isFinite(number)) || typeof grounded !== 'boolean') return null;
-  return { x, y, z, yaw, speed, grounded, ...(flies === true && { flies }), ...(isGait(gait) && { gait }) } as Pose;
+  return {
+    x,
+    y,
+    z,
+    yaw,
+    speed,
+    grounded,
+    ...(flies === true && { flies }),
+    ...(isGait(gait) && { gait }),
+    ...(isLow(low) && { low }),
+  } as Pose;
 }
 
 function parsePlace(value: unknown): Place | null {

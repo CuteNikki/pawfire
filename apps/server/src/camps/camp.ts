@@ -149,7 +149,7 @@ function isWashedAshore(land: Land, from: Pose, to: Pose) {
 
 /** One island and the players on it. */
 /** Nobody flies just because they say so. */
-const onFoot = ({ x, y, z, yaw, speed, grounded, gait }: Pose): Pose => ({
+const onFoot = ({ x, y, z, yaw, speed, grounded, gait, low }: Pose): Pose => ({
   x,
   y,
   z,
@@ -157,6 +157,7 @@ const onFoot = ({ x, y, z, yaw, speed, grounded, gait }: Pose): Pose => ({
   speed,
   grounded,
   ...(gait && { gait }),
+  ...(low && { low }),
 });
 
 export class Camp {

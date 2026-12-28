@@ -43,6 +43,18 @@ test('in which way someone walks arrives beside what they do, and takes up nothi
   expect(readMoves(plain.buffer).moves[0]?.[1]).not.toHaveProperty('gait');
 });
 
+test('how far down someone is arrives beside all of that, and takes up nothing', () => {
+  const pose: Pose = { x: 1, y: 0, z: 2, yaw: 0, speed: 0, grounded: true };
+  const plain = packMoves({ time: 0, moves: [[3, pose]] });
+  for (const low of [1, 2] as const) {
+    const packed = packMoves({ time: 0, moves: [[3, { ...pose, gait: GAITS, low }]] });
+    expect(packed.length).toBe(plain.length);
+    expect((packed[9] ?? 0) & 3).toBe(plain[9] ?? 0);
+    expect(readMoves(packed.buffer).moves[0]?.[1]).toEqual({ ...pose, gait: GAITS, low });
+  }
+  expect(readMoves(plain.buffer).moves[0]?.[1]).not.toHaveProperty('low');
+});
+
 test('whoever is further away can wait', () => {
   expect(turnsAt(3)).toBe(1);
   expect(turnsAt(50)).toBeGreaterThan(1);

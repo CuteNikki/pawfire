@@ -92,6 +92,17 @@ test('everyone learns in which way someone walks, also who comes when they are o
   expect(join('cleo')[0]).toMatchObject({ players: [{ id: 'anna' }, { id: 'ben', pose: { gait: 9 } }, {}] });
 });
 
+test('everyone learns how far down someone is, also who comes later', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  join('ben');
+  const pose: Pose = { ...poseAt(SPAWN.x + 1, SPAWN.z + 1), low: 2 };
+  camp.handle('ben', { type: 'move', pose });
+  camp.sendMoves();
+  expect(anna.at(-1)).toMatchObject({ type: 'moves', moves: [[1, { low: 2 }]] });
+  expect(join('cleo')[0]).toMatchObject({ players: [{ id: 'anna' }, { id: 'ben', pose: { low: 2 } }, {}] });
+});
+
 test('nobody is seen flying just because they say so', () => {
   const { camp, join } = setup();
   const anna = join('anna');
