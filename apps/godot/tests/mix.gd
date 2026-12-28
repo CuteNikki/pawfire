@@ -35,6 +35,9 @@ const WINDOW := 0.4
 # More of what goes on isn't measured, in seconds, or it would take too long
 const LONGEST := 6.0
 const VARIANTS := 4
+# The same for music, which begins quietly, and how loud it should be
+const PIECE := 30.0
+const MUSIC := Vector2(-33.0, -29.0)
 
 var _rate := AudioServer.get_mix_rate()
 
@@ -60,12 +63,16 @@ func run() -> void:
 			is_true(usual > wanted[0] and usual < wanted[1], "%s, for %s, is %.1f, and has to be from %.1f to %.1f" % [name, place, usual, wanted[0], wanted[1]])
 			var sorted := Array(all)
 			is_true(sorted.max() - sorted.min() < DIFFERENT.get(name, APART), "variants of %s are up to %.1f apart" % [name, sorted.max() - sorted.min()])
+	# Music stays a little below the rain, all of it and not only how it begins
+	for piece: StringName in [Music.HOME, Music.SUNRISE, Music.NIGHTFALL, Music.SNOW]:
+		var loud := _loudness(_frames(load("res://made/music/%s.res" % piece), PIECE), true) + linear_to_db(Music.LEVEL)
+		is_true(loud > MUSIC.x and loud < MUSIC.y, "%s is %.1f, and has to be from %.1f to %.1f" % [piece, loud, MUSIC.x, MUSIC.y])
 	for name in SoundRecipes.ALL: is_true(known.has(name), "%s has a place in the mix" % name)
 
-func _frames(stream: AudioStream) -> PackedVector2Array:
+func _frames(stream: AudioStream, longest := LONGEST) -> PackedVector2Array:
 	var playback := stream.instantiate_playback()
 	playback.start()
-	return playback.mix_audio(1.0, int(minf(stream.get_length(), LONGEST) * _rate))
+	return playback.mix_audio(1.0, int(minf(stream.get_length(), longest) * _rate))
 
 # ITU-R BS.1770, for 48000 samples a second
 func _loudness(frames: PackedVector2Array, goes_on: bool) -> float:
