@@ -408,7 +408,7 @@ var _tail := Tail.new(CharacterShapes.info.tail)
 var _ears := Ears.new()
 ## Only for what hangs down, and which clothes it's for, or `ends` for those of what's around the neck.
 var _cloth: Cloth
-var _hanging := ""
+var _hangs := ""
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -637,8 +637,8 @@ func _become(species: String) -> void:
 func _wear_cloth() -> void:
 	var known: Dictionary = CharacterShapes.info.hangs
 	var hangs: String = look.clothes if look.clothes in known else ("ends" if look.neck in Cloth.ENDS else "")
-	if hangs == _hanging: return
-	_hanging = hangs
+	if hangs == _hangs: return
+	_hangs = hangs
 	_cloth = Cloth.new(known.get(hangs, {})) if hangs else null
 	if _cloth: _cloth.put_on([_mesh, _caster])
 
