@@ -254,7 +254,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
         const pieces = [
           piece(sculptOnHead(skin), 'printed'),
           piece(sculptOnHead(edge, 0.0105), 'dark'),
-          under(edge, 0.128, 0.36),
+          under(edge, 0.112, 0.36),
         ];
         for (const side of [-1, 1]) {
           const out = new THREE.Vector3(side * 0.22, 0.12, 1).normalize();
