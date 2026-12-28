@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { Clothes, Hat, Species } from '@campfire/shared';
 
+import { inkBelow } from './bands';
 import {
   ARM,
   bendWithBody,
@@ -19,8 +20,8 @@ import {
   SKULL,
   stretchable,
   TORSO,
-  WOOLLY_SKULL,
   type OpenHat,
+  WOOLLY_SKULL,
 } from './cat-shapes';
 import { OPEN } from './open-hats';
 import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
@@ -90,6 +91,17 @@ const straightBelow =
   (field: Field, height: (x: number, z: number) => number): Field =>
   (x, y, z) =>
     field(x, max(y, height(x, z)), z);
+
+/** The line right below a wide brim that's round but for a little: `far` out, where it's at that height. */
+const belowBrim = (far: number, height: (x: number, z: number) => number) =>
+  inkBelow(
+    Array.from({ length: 64 }, (_, i) => {
+      const angle = (i / 64) * PI * 2;
+      const [x, z] = [sin(angle) * far, (cos(angle) * far) / 1.04];
+      return new THREE.Vector3(x, height(x, z) - 0.014, z);
+    }),
+    0.014,
+  );
 
 /** Whose ears begin right at the edge of a hat. */
 const EARED: readonly Species[] = ['cat', 'fox', 'raccoon', 'redPanda'];
@@ -190,6 +202,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       ears: UNDER_THE_EDGE,
       pieces: () => [
         piece(sculptOnHead(whole, 0.0115), 'woven', '#efcd85'),
+        belowBrim(0.448, height),
         piece(thinLine(sculptOnHead(ribbon, 0.0105), 1), 'plain'),
       ],
     };
@@ -234,6 +247,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       ears: { ...UNDER_THE_EDGE, dog: { size: 0.9, down: 0.13 } },
       pieces: () => [
         piece(sculptOnHead(whole, 0.0145, 0.7), 'plain'),
+        belowBrim(0.468, height),
         piece(thinLine(sculptOnHead(ribbon, 0.0125), 1), 'mark'),
         piece(sculptOnHead(buckle, 0.0095), 'own', GOLD),
       ],
@@ -323,7 +337,20 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
             'mark',
           );
         });
-        return [piece(sculptOnHead(top, 0.0145), 'plain'), ...spots];
+        // Right below its edge all around, a little inside: from the front nothing else is behind that but the forehead
+        const edge = Array.from({ length: 64 }, (_, i) => {
+          const angle = (i / 64) * PI * 2;
+          const [x, z] = [sin(angle), cos(angle)];
+          const height = (far: number) => 0.189 + z * far * 0.16 - far ** 2 * 0.1;
+          let [near, far] = [0.2, 0.6];
+          for (let k = 0; k < 14; k++) {
+            const middle = (near + far) / 2;
+            if (top(x * middle, height(middle), z * middle) < 0) near = middle;
+            else far = middle;
+          }
+          return new THREE.Vector3(x * near, height(near), z * near);
+        });
+        return [piece(sculptOnHead(top, 0.0145), 'plain'), inkBelow(edge, 0.013), ...spots];
       },
     };
   })(),

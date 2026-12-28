@@ -177,16 +177,17 @@ export function inked(corners: THREE.Vector3[], index: number[]) {
 }
 /**
  * A line on the ground next to the edge of something that stands on it, along `foot`. `aside` is which way is away from that. It begins
- * a little underneath.
+ * a little underneath, and there's none where there's no `foot`.
  */
 export function inkAlong(
   ground: Field,
-  foot: Spot[],
+  foot: (Spot | undefined)[],
   aside: (spot: Spot, i: number) => Spot,
   isClosed = true,
   wide = WIDE,
 ) {
   const corners = foot.flatMap((one, i) => {
+    if (!one) return [new THREE.Vector3(), new THREE.Vector3()];
     const { at: inner, out } = onto(ground, one, 0);
     const way = aside(one, i).clone().normalize();
     way.addScaledVector(out, -way.dot(out)).normalize();
@@ -198,7 +199,7 @@ export function inkAlong(
   const n = foot.length;
   const index = Array.from({ length: isClosed ? n : n - 1 }, (_, i) => {
     const j = (i + 1) % n;
-    return [i * 2, j * 2, j * 2 + 1, i * 2, j * 2 + 1, i * 2 + 1];
+    return foot[i] && foot[j] ? [i * 2, j * 2, j * 2 + 1, i * 2, j * 2 + 1, i * 2 + 1] : [];
   }).flat();
   // Whichever way around it goes, it faces out of the ground
   const [a, b, c] = [corners[index[0]!]!, corners[index[1]!]!, corners[index[2]!]!];
@@ -215,4 +216,14 @@ export function inkBeside(ground: Field, line: Spot[], half: number, towards: Sp
   });
   const foot = line.map((spot, i) => spot.clone().addScaledVector(ways[i]!, half));
   return inkAlong(ground, foot, (_, i) => ways[i]!, false, wide);
+}
+/** The line right below an edge that something is far behind: hanging down from it all around. */
+export function inkBelow(edge: Spot[], down: number) {
+  const corners = edge.flatMap((spot) => [spot, spot.clone().setY(spot.y - down)]);
+  const n = edge.length;
+  const index = edge.flatMap((_, i) => {
+    const j = (i + 1) % n;
+    return [i * 2, j * 2, j * 2 + 1, i * 2, j * 2 + 1, i * 2 + 1];
+  });
+  return inked(corners, index);
 }
