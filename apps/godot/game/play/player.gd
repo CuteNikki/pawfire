@@ -25,11 +25,14 @@ const PAT_TURN := 1.35
 # How much time there is to walk to a place for a pat besides what that takes, or without getting any closer, in seconds
 const PATS_LATE := 0.5
 const GETS_CLOSER := 0.35
+const GETS_ON := 0.3
 # How long to wait for someone who may be on their way to pat them back, in seconds, and how fast those are at least, in m/s, and how
 # straight they come, in radians
 const WAITS_FOR_THEM := 1.2
 const COMES_AT := 0.4
 const COMES_FROM := 0.9
+# How long it can take from when they stop until everyone sees them begin, in seconds
+const BEGINS_IN := 0.4
 # How far ahead to look where others are going, in seconds, and which ways there are about as long, in metres
 const LOOKS_AHEAD := 0.6
 const SAME_WAY := 0.15
@@ -390,11 +393,15 @@ func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
 	if other.animal.emote == &"pat" and other.animal.other == session.you:
 		_finish_errand()
 		return Vector2.ZERO
-	# When both are on their way to each other, only one of them walks, or they'd go around in circles
-	if session.you < String(_errand.to) and _errand.waits > 0.0 and _comes_here(other):
-		_errand.waits -= seconds
-		_errand.waited = true
-		return Vector2.ZERO
+	# When both are on their way to each other, only one of them walks, or they'd go around in circles: whoever was first, if that's clear
+	if _errand.waits > 0.0 and (session.you < String(_errand.to) or not _errand.get("walks")):
+		var comes := _comes_here(other)
+		if comes or (_errand.get("waited") and _errand.stood < BEGINS_IN):
+			_errand.waits -= seconds
+			_errand.stood = 0.0 if comes else _errand.stood + seconds
+			_errand.waited = true
+			return Vector2.ZERO
+	_errand.walks = true
 	if _errand.get("waited"):
 		_errand.waited = false
 		_errand.spots = _spots_to_pat(other)
@@ -414,7 +421,7 @@ func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
 			return Vector2.ZERO
 		_errand.path = path.slice(1)
 		_errand.closest = INF
-	_errand.stuck = 0.0 if far < _errand.closest - ARRIVED / 4.0 else _errand.stuck + seconds
+	_errand.stuck = 0.0 if far < _errand.closest - GETS_ON * seconds else _errand.stuck + seconds
 	_errand.closest = minf(_errand.closest, far)
 	if _errand.stuck > GETS_CLOSER or _errand.left <= 0.0:
 		if PatSpots.is_close_enough(Here.land, _things(), body, me.animal, other.animal): _finish_errand()

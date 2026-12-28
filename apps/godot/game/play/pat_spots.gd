@@ -12,6 +12,8 @@ const AROUND := 8
 const PAST := 1.1
 ## How much further away than usual a paw still gets there from, in metres.
 const FURTHER := 0.2
+## And how much closer than that, which it leans back from.
+const TOO_CLOSE := 0.1
 ## How close is close enough, and how close to where somebody else is nobody can stand, in metres.
 const ARRIVED := 0.04
 const ELBOW_ROOM := 0.6
@@ -61,6 +63,7 @@ static func is_close_enough(land: Land, things: Array[Prop], body: Body, one: An
 	if not Pats.gets_there(angle, is_sitting, _hat(whom), _hat(one), higher): return false
 	if way.length() > Pats.stands(angle, is_sitting, _hat(whom), _hat(one), higher) + FURTHER: return false
 	var steps := way.length() - Pats.apart(angle, is_sitting, _hat(whom), _hat(one), higher)
+	if steps < -TOO_CLOSE: return false
 	return steps <= ARRIVED or Movement.free_way(land, body, way.normalized(), steps, things) >= steps
 
 
