@@ -56,11 +56,16 @@ declare global {
   interface Window {
     /** Where the files next to the page really are, once they are named after what's in them: tools/publish.ts */
     pawfireFiles?: Record<string, string>;
-    /** `prepare` begins with what an island takes that looks like that, and `made` is how many the game had to make by itself, for tests. */
+    /**
+     * `prepare` begins with what an island takes that looks like that, and `made` is how many the game had to make by itself, for tests
+     * and the benchmark. `about` has how many were compiled earlier, how long that took in all, and the longest that anything waited for one,
+     * in ms.
+     */
     pawfireShaders: {
       areComing: boolean;
       prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How): void;
       made(): number;
+      about(): { count: number; took: number; longest: number };
     };
   }
   interface WebGLProgram {
@@ -161,6 +166,7 @@ class Compiler {
   private readonly own;
   private readonly warmer;
   private standIn: WebGLProgram | null = null;
+  readonly about = { count: 0, took: 0, longest: 0 };
   lines: string[] = [];
 
   constructor(private readonly gl: WebGL2RenderingContext) {
@@ -304,11 +310,14 @@ class Compiler {
 
   /** Has the browser remember all about one that's done, or the game would wait for the graphics card with the first thing it asks. */
   private learn(program: WebGLProgram) {
-    const { gl, own } = this;
+    const { gl, own, about } = this;
+    const from = performance.now();
     if (!own.getProgramParameter(program, gl.LINK_STATUS)) return;
     gl.getUniformLocation(program, ANY);
     gl.getUniformBlockIndex(program, ANY);
     this.warmer.warm(program);
+    about.count++;
+    about.longest = Math.max(about.longest, performance.now() - from);
   }
 
   /** Until the driver works on fewer than that. */
@@ -457,12 +466,11 @@ window.pawfireShaders = {
   areComing: false,
   prepare: (season, shadows, scaled, phone, dark, how) => void prepare({ season, shadows, scaled, phone, dark }, how),
   made: () => 0,
+  about: () => ({ count: 0, took: 0, longest: 0 }),
 };
 
 /** What someone holds in their hands, before the game says it. */
 const isPhone = () => matchMedia('(pointer: coarse)').matches;
-/** Phones only compile them earlier with ?shaders in the address: it's not tried on them yet, and they have less memory. */
-const WISHED = 'shaders';
 const FILE = 'shaders.bin';
 /** For how long nothing may come of the file until the game goes on without it, in ms: whatever waits for shaders waits for that too. */
 const STALLS = 8000;
@@ -490,8 +498,7 @@ async function fetchAll(path: string): Promise<Blob | null> {
 }
 
 async function load() {
-  const isWanted = !isPhone() || new URLSearchParams(location.search).has(WISHED);
-  const file = isWanted ? fetchAll(window.pawfireFiles?.[FILE] ?? FILE) : null;
+  const file = fetchAll(window.pawfireFiles?.[FILE] ?? FILE);
   if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   const gl = document.querySelector('canvas')?.getContext('webgl2', ATTRIBUTES);
   if (!gl) return null;
@@ -502,6 +509,7 @@ async function load() {
   const { lines, programs } = JSON.parse(await text) as Recorded;
   compiler.lines = lines;
   window.pawfireShaders.made = () => compiler.made.size;
+  window.pawfireShaders.about = () => compiler.about;
   return { compiler, programs };
 }
 
@@ -519,7 +527,8 @@ async function prepare(look: Look, how: How) {
     localStorage.setItem(LAST, JSON.stringify(look));
     const all = await recorded;
     if (!all) return;
-    let until = performance.now() + WORKS;
+    const from = performance.now();
+    let until = from + WORKS;
     const mostNeeded = all.programs.filter(({ first }) => first === 'always');
     const next = look.dark ? all.programs.filter(({ first }) => first === 'dark') : [];
     for (const program of how === 'first' ? [...mostNeeded, ...next] : all.programs) {
@@ -532,6 +541,7 @@ async function prepare(look: Look, how: How) {
       until = performance.now() + WORKS;
     }
     await all.compiler.wait();
+    all.compiler.about.took += performance.now() - from;
     performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}: ${how}`);
   } catch {
     // Then the game makes them by itself
