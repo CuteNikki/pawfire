@@ -513,7 +513,7 @@ static var ROLLS: PackedFloat32Array = [0.4, 0.8, 1, 0.6, -0.4, -0.8, -1, -0.2]
 static func _rolls(pose: Joints, time: float, _effort: float) -> void:
 	var count := _count(time)
 	var side := _of(count, ROLLS)
-	var out := _between(count, 2.0, 3.4, 0.35) * 1.0 - _between(count, 6.0, 7.4, 0.35)
+	var out := _between(count, 2.0, 3.4, 0.35) - _between(count, 6.0, 7.4, 0.35)
 	var turn := count * TAU
 	_weight(pose, side)
 	pose.rise = -0.022 * _hit(count) + absf(out) * 0.02
