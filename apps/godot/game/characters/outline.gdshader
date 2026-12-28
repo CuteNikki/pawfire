@@ -23,6 +23,7 @@ const float NEAR_SIDE_BEHIND = 0.12;
 // What's around the neck has folds that lie close to each other: its line only comes this share of the way forward, and no further
 const float NECKWEAR_SHARE = 0.6;
 const int BODY = 0;
+const int HEAD = 2;
 const int NECKWEAR = 3;
 const int HAT = 5;
 const int CLOTHES = 6;
@@ -45,6 +46,8 @@ const float LAP_BEHIND = 0.06;
 const float LAP_FLAT = 0.8;
 // Knitted ones, but not their lower edges: ribs of sweaters, and of hats, where CUSTOM2.y is 1
 const float RIBS_BEHIND = 0.045;
+// Wool on a head has a line around all of it, and none between its lumps
+const float WOOL_BEHIND = 0.15;
 // Sleeves widen towards the shoulder, so of one that points at the camera hardly any far side is left to be a line, only strokes of it
 // next to the cuff. They have one where nothing is close behind them, and the paw has its own.
 const float SLEEVES_BEHIND = 0.1;
@@ -76,7 +79,7 @@ void vertex() {
 	float forward = nearer - faces * round_there - max(faces, 0.0) * NEAR_SIDE_BEHIND;
 	forward = mix(-FOLDS_BEHIND - LAP_BEHIND * lap, forward, is_there);
 	if (piece == SLEEVES) forward = -SLEEVES_BEHIND;
-	else forward = mix(forward, -RIBS_BEHIND, CUSTOM2.y);
+	else forward = mix(forward, piece == HEAD ? -WOOL_BEHIND : -RIBS_BEHIND, CUSTOM2.y);
 	if (fold > STRIP_FROM) forward = piece == HAT ? HAT_STRIP_NEARER : CUSTOM2.z * ROUGH_STRIPS_NEARER - STRIP_BEHIND;
 	seen.xyz += to_eye * forward;
 	POSITION = PROJECTION_MATRIX * seen;

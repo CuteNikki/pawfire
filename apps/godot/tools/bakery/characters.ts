@@ -167,6 +167,14 @@ const [LOWER_EDGE, SOFT_EDGE] = [0.5, 0.2];
 /** Shapes of clothes for below some neckwear are by what those are called: everything else about them is the same. */
 const SAME_AS: Record<string, string> = Object.fromEntries(Object.entries(wardrobe.BELOW_NECKWEAR as Record<string, Record<string, string>>).flatMap(([kind, others]) => Object.values(others).map((other) => [other, kind])));
 const isKnitted = (name: string, own: number) => (KNITTED[name]?.includes(Math.floor(own + 0.01) % 8)) ?? false;
+/** How much of a corner of a head is in wool, whose lumps have no lines between them: only the ends of those would be seen, as if it were dirty. */
+const WOOL_ENDS = 0.03;
+function inWool(name: string, position: ArrayLike<number>, corner: number) {
+  const [kind, part] = name.split('-') as [string, string];
+  if ((part !== 'bare' && part !== 'covered') || !shapes.hasWool(kind)) return 0;
+  const far = shapes.HEADS[kind].crown.field(Math.abs(position[corner * 3]!), position[corner * 3 + 1]!, position[corner * 3 + 2]!);
+  return Math.min(1, Math.max(0, 1 - far / WOOL_ENDS));
+}
 /** The legs of a body: from here up, in metres, they turn into the belly, where nothing is calmed anymore. */
 const LEGS_TO = [0.17, 0.25] as const;
 /** How much less they face up than they do. */
@@ -270,7 +278,7 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
       position: pack.add(pick(looser?.[i] ? Float32Array.from(position, (at: number, k: number) => at + numbers('normal')[k] * looser[i]!) : position, 3)),
       normal: pack.add(pick(facing, 3)),
       own: pack.add(pick(own, 4)),
-      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : 0, (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255, downThere(corner) * 255]), Math.round)),
+      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : inWool(name, position, corner) * 255, (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255, downThere(corner) * 255]), Math.round)),
       joints: pack.add(Int32Array.from(pick(joints, 4))),
       weights: pack.add(pick(weights, 4)),
       index: pack.add(place(index, used)),
