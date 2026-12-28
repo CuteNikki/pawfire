@@ -164,6 +164,8 @@ const STRIPS_NEARER = [0, 0.4, 1];
 const RIMS_NEARER = 1;
 /** From where on a knitted part faces down enough to be its lower edge, which does have a line, and how softly that begins. */
 const [LOWER_EDGE, SOFT_EDGE] = [0.5, 0.2];
+/** Shapes of clothes for below some neckwear are by what those are called: everything else about them is the same. */
+const SAME_AS: Record<string, string> = Object.fromEntries(Object.entries(wardrobe.BELOW_NECKWEAR as Record<string, Record<string, string>>).flatMap(([kind, others]) => Object.values(others).map((other) => [other, kind])));
 const isKnitted = (name: string, own: number) => (KNITTED[name]?.includes(Math.floor(own + 0.01) % 8)) ?? false;
 /** Fewer triangles for something at a level, that's off by up to so many metres. */
 interface Ready { made(off: number): Uint32Array; write(level: number, index: Uint32Array): void }
@@ -201,7 +203,8 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
   const own = Float32Array.from(numbers('own'));
   const close = CLOSE_HATS.includes(name.split('-').slice(0, 2).join('-'));
   const isBack = name.startsWith('back-');
-  const cloth = isBack || /^(clothes|tail)-/.test(name) ? name.split('-')[1]! : '';
+  const called = isBack || /^(clothes|tail)-/.test(name) ? name.split('-')[1]! : '';
+  const cloth = SAME_AS[called] ?? called;
   const isAround = name.startsWith('clothes-') || name.endsWith('-body');
   const looser = name.startsWith('clothes-') ? LOOSER[cloth] : undefined;
   const hanging = cloth ? HANGS[cloth] : undefined;
@@ -215,7 +218,7 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
     const folded = fold[k] * 0.9;
     own[k * 4 + 3]! += number + (number >= ROUGH_FROM && fold[k] < WHOLE_FOLD ? Math.floor(folded / ROUGH_BY) * ROUGH_BY : folded);
   }
-  if (hanging && name.startsWith('clothes-')) {
+  if (hanging && name.startsWith('clothes-') && called === cloth) {
     // How far ahead its front is at both ends, and how far out its sides are: further out than most corners there, which are
     // also of what's inside of it, but not as far as buttons
     const [from, to] = hanging;
@@ -453,6 +456,8 @@ for (const kind of CLOTHES) {
   const worn = () => dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part));
   if (BY_LEVEL.includes(kind)) await saveEach(`clothes-${kind}`, worn, hides, LEVELS_OF_CLOTHES);
   else await save(`clothes-${kind}`, worn(), hides, {}, LEVELS_OF_CLOTHES);
+  const tied = () => worn().map((part: any) => (part.piece === 'clothes' ? { ...part, shape: wardrobe.garmentShape(kind, true) } : part));
+  for (const other of new Set<string>(Object.values(wardrobe.BELOW_NECKWEAR[kind] ?? {}))) await saveEach(`clothes-${other}`, tied, hides, LEVELS_OF_CLOTHES);
   const [cloth] = dressed({ clothes: kind }, 'clothes');
   for (const animal of SPECIES) {
     const shape = tailRim(THREE, cloth.shape, fur[animal], wardrobe.TAIL_OUT[kind], CUFFS[kind] ?? 0, LONG.includes(kind), shapes.tailOf(animal).line ? SHORTEST_RIMS[kind] : undefined);
@@ -585,6 +590,6 @@ const outOfFaces = Object.fromEntries(Object.entries(faceShapes).map(([kind, mak
   })))];
 }));
 makeFor(0);
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, faces, outOfFaces, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [, , moves]]) => [kind, { moves, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, backOut: wardrobe.BACK_OUT, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, faces, outOfFaces, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [, , moves]]) => [kind, { moves, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, backOut: wardrobe.BACK_OUT, belowNeckwear: wardrobe.BELOW_NECKWEAR, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();
