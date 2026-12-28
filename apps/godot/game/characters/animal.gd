@@ -158,6 +158,8 @@ const EASY_LENGTH := 0.25
 const SHORTEST_REACH := -0.4
 const ELBOW_HANGS := Vector3(0.7, -1.0, -0.35)
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
+## Where they need their paws for their hat and to stay on their feet.
+const ROUGH: Array[StringName] = [&"storm", &"blizzard"]
 ## How much of it is left while it has a stick in its mouth.
 const LOOK_EATING := 0.2
 ## It can hardly wait.
@@ -226,6 +228,8 @@ class State:
 	var moment := -1.0
 	## The way the camera looks from, in radians around y.
 	var view := 0.0
+	## Whether they are writing something to the others.
+	var is_typing := false
 
 signal snow_off
 
@@ -239,6 +243,9 @@ var fishing: Doing
 var snacking: Doing
 var snowing: Doing
 var notice: Notice
+## Whether they are writing something, as of the last update.
+var is_typing := false
+var _thinking := Thinking.new()
 ## Where its left paw holds a lantern or a torch, seen from its chest.
 var lamp := Vector3.ZERO
 var has_lamp := false:
@@ -839,6 +846,8 @@ func update(state: State, seconds: float) -> void:
 		if not _airborne: _jumped = _now()
 		_airborne += seconds
 	if emote in EMOTE_SECONDS and emote_seconds > EMOTE_SECONDS[emote]: emote = &""
+	is_typing = state.is_typing
+	_think(state, seconds)
 
 	_feel_about(state, seconds)
 	_glance = 0.0
@@ -903,6 +912,15 @@ func _feel(mood: StringName, seed_: int) -> void:
 	_mood_seed = seed_
 
 
+## Whoever types thinks about what to say, unless there's something else to do.
+func _think(state: State, seconds: float) -> void:
+	if not state.is_typing and not _thinking.is_on(): return
+	var is_calm := state.is_typing and state.grounded and state.speed <= 0.1 and not state.floating and not state.sinking and not is_burning() and not is_patted()
+	var holds := has_lamp or fishing != null or snacking != null or snowing != null
+	var is_busy := holds or has_guest or state.place in ROUGH or shaking() > 0.0 or snow.shaking() > 0.0
+	_thinking.update(seconds, is_calm and not emote and not is_busy, is_calm and (not emote or emote == &"sit"))
+
+
 static var _rest := Joints.new()
 
 func _pose(state: State, seconds: float) -> Joints:
@@ -940,11 +958,12 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
 	var is_calm := action == &"idle" or action == &"sit"
 	# Whoever swims has all paws in the water
-	if is_calm and (notice or busy or (state.floating and not does)): style = 0
+	if is_calm and (notice or busy or state.is_typing or (state.floating and not does)): style = 0
 	var take: Callable = Poses.ways_of(set_name)[style]
 	if is_calm and _mood == action:
 		var its := Fidgets.face_of(take, _takes.since)
 		if its: _beat = its
+	if state.is_typing and _thinking.is_on() and is_calm: _beat = Thinking.face_at(_time)
 	to.look_turn = _beat.turn
 	to.look_tilt = _beat.tilt
 	to.look_nod = _beat.nod
@@ -992,6 +1011,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
+	if _thinking.is_on(): _thinking.play(to, _time, 1 if _seed % 2 else -1)
 	if does == &"hug": to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
 	# Without a start, whatever else changes in that moment
 	var before := Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean)

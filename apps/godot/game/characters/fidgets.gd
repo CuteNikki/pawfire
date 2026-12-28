@@ -149,7 +149,7 @@ static func face_of(take: Callable, time: float) -> Expressions.Beat:
 
 
 ## A paw on its own head, at a height from its mouth to its hat. `amount` goes up to 1.
-static func _touch_head(pose: Joints, left: float, right: float, height: float) -> void:
+static func touch_head(pose: Joints, left: float, right: float, height: float) -> void:
 	pose.left_head = left
 	pose.right_head = right
 	pose.paw_height = height
@@ -238,7 +238,7 @@ static func _stretches(pose: Joints, time: float, _effort: float) -> void:
 static func _scratches(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.2, 2.5, time, 0.35)
 	var rub := sin(time * 21.0) * up
-	_touch_head(pose, 0.0, up, EAR + rub * 0.07)
+	touch_head(pose, 0.0, up, EAR + rub * 0.07)
 	pose.tilt = up * -0.2 + rub * 0.02
 	pose.chest_sway = up * -0.06
 	pose.nod = up * 0.05
@@ -330,7 +330,7 @@ static func _hums(pose: Joints, time: float, _effort: float) -> void:
 # A paw over its eyes: is anyone there?
 static func _looks_out(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.1, 3.4, time, 0.35)
-	_touch_head(pose, 0.0, up, BROW)
+	touch_head(pose, 0.0, up, BROW)
 	pose.look_turn = up * (0.5 * Poses.smooth(0.6, 1.2, time) - 1.0 * Poses.smooth(1.7, 2.5, time))
 	pose.chest_twist = pose.look_turn * 0.25
 	pose.chest_lean = up * 0.08
@@ -355,7 +355,7 @@ static func _looks_at_tail(pose: Joints, time: float, _effort: float) -> void:
 
 static func _yawns(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.35, 2.7, time, 0.5)
-	_touch_head(pose, 0.0, up, MOUTH)
+	touch_head(pose, 0.0, up, MOUTH)
 	pose.nod = up * -0.16 + Poses.held(2.7, 4.2, time, 0.5) * 0.06
 	pose.chest_lean = up * -0.09
 	pose.squash = up * 0.03
@@ -366,7 +366,7 @@ static func _yawns(pose: Joints, time: float, _effort: float) -> void:
 
 static func _rubs_eye(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.3, 2.3, time, 0.35)
-	_touch_head(pose, 0.0, up, EYE + sin(time * 13.0) * 0.06 * up)
+	touch_head(pose, 0.0, up, EYE + sin(time * 13.0) * 0.06 * up)
 	pose.nod = up * 0.1
 	pose.tilt = up * -0.1 + sin(time * 13.0) * 0.015 * up
 	pose.chest_lean = up * 0.06
@@ -432,7 +432,7 @@ static func _steps_back(pose: Joints, time: float, _effort: float) -> void:
 # Phew: a paw over its forehead, from one side to the other, and shaken
 static func _wipes_brow(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.2, 2.2, time, 0.35)
-	_touch_head(pose, 0.0, up, lerpf(EAR, BROW, Poses.smooth(0.6, 1.5, time)))
+	touch_head(pose, 0.0, up, lerpf(EAR, BROW, Poses.smooth(0.6, 1.5, time)))
 	pose.nod = up * -0.07
 	pose.tilt = up * -0.1
 	pose.chest_lean = up * -0.04
@@ -471,7 +471,7 @@ static func _huddles(pose: Joints, time: float, _effort: float) -> void:
 # Two paws aren't much of a roof
 static func _covers_head(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.smooth(0.0, 0.5, time)
-	_touch_head(pose, up, up, HAT)
+	touch_head(pose, up, up, HAT)
 	pose.squash = up * -0.05
 	pose.chest_lean = up * 0.12
 	pose.nod = up * 0.1
@@ -591,7 +591,7 @@ static func _catches_flake(pose: Joints, time: float, _effort: float) -> void:
 static func _brushes_off(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.2, 2.0, time, 0.35)
 	var wipes := sin(time * 14.0) * up
-	_touch_head(pose, 0.0, up, HAT - wipes * 0.12)
+	touch_head(pose, 0.0, up, HAT - wipes * 0.12)
 	pose.tilt = up * -0.13 + wipes * 0.03
 	pose.nod = up * 0.12
 	pose.twist = sin((time - 2.0) * 24.0) * 0.12 * Poses.held(2.0, 2.8, time, 0.2)
@@ -674,7 +674,7 @@ static func _braces(pose: Joints, time: float, _effort: float) -> void:
 static func _holds_on(pose: Joints, time: float, _effort: float) -> void:
 	_brace(pose, time)
 	var up := Poses.smooth(0.0, 0.45, time)
-	_touch_head(pose, up * Poses.held(1.3, 4.0, time, 0.5), up, HAT)
+	touch_head(pose, up * Poses.held(1.3, 4.0, time, 0.5), up, HAT)
 	# Into its paw, which has less far to go then
 	pose.tilt = up * 0.17 + sin(time * 4.3 + 1.0) * 0.03
 	pose.chest_sway = up * -0.07
@@ -684,7 +684,7 @@ static func _holds_on(pose: Joints, time: float, _effort: float) -> void:
 static func _shields_face(pose: Joints, time: float, _effort: float) -> void:
 	_brace(pose, time)
 	pose.lean += 0.05
-	_touch_head(pose, 0.0, Poses.smooth(0.0, 0.4, time), EYE)
+	touch_head(pose, 0.0, Poses.smooth(0.0, 0.4, time), EYE)
 	pose.nod = 0.12
 	pose.look_turn = 0.22
 	pose.left_arm = 0.7
@@ -706,7 +706,7 @@ static func _breathes_on_paws(pose: Joints, time: float, _effort: float) -> void
 	_brace(pose, time)
 	var up := Poses.held(0.0, 1.5, time, 0.35) + Poses.held(2.0, 3.4, time, 0.35)
 	_rub(pose, time, 1.0 - up)
-	_touch_head(pose, up, up, MOUTH)
+	touch_head(pose, up, up, MOUTH)
 	pose.nod = 0.1
 
 
@@ -854,7 +854,7 @@ static func _hugs_knees(pose: Joints, time: float, _effort: float) -> void:
 static func _chin_in_paws(pose: Joints, time: float, _effort: float) -> void:
 	Poses.sit(pose, time, 0.0)
 	var up := Poses.smooth(0.0, 0.5, time)
-	_touch_head(pose, up, up, CHIN)
+	touch_head(pose, up, up, CHIN)
 	pose.lean = 0.08
 	pose.chest_lean = 0.1
 	pose.nod = -0.08

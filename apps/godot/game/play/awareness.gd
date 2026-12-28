@@ -125,7 +125,7 @@ static func sight_of(one: Avatar) -> StringName:
 static func _is_open(one: Avatar) -> bool:
 	var emote := one.animal.emote
 	if emote == &"sleep" or (emote and emote != &"sit" and not Animal.is_lying(emote)): return false
-	if one.animal.sinking() > 0 or one.animal.is_burning(): return false
+	if one.animal.sinking() > 0 or one.animal.is_burning() or one.animal.is_typing: return false
 	if one.skewer.phase == &"eat" and one.skewer.time < Skewer.DONE: return false
 	return one.angler.phase in [&"", &"wait", &"carry"]
 
