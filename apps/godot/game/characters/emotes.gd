@@ -21,9 +21,9 @@ static var SETS: Dictionary[StringName, Array] = {
 }
 
 ## A raised arm: how far its upper part is up, how far its elbow is folded, and by how much that changes from one side of a wave to the other.
-const UPPER := 1.2
-const FOLD := 1.2
-const SWINGS := 0.36
+const UPPER := 1.3
+const FOLD := 0.85
+const SWINGS := 0.34
 # Beside the head, and a little ahead of it
 const AHEAD := -0.12
 const RAISED_WAY := Poses.ELBOW_UP * 0.9
@@ -80,9 +80,9 @@ static func _wave_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.shift = 0.03
 	pose.sway = 0.03
 	# Its head makes room for the paw
-	pose.chest_sway = -0.16 + wave * 0.02
+	pose.chest_sway = -0.18 + wave * 0.02
 	pose.chest_twist = 0.1
-	pose.tilt = -0.16 - wave * 0.03
+	pose.tilt = -0.23 - wave * 0.03
 	# The tail joins in
 	Poses.raise(pose)
 	pose.tail_wag = wave * -0.45
@@ -109,7 +109,7 @@ static func _wave_3(pose: Joints, time: float, _effort: float) -> void:
 	_up(pose, false, wave * 0.9, 1.0, UPPER + 0.25)
 	pose.chest_sway = -0.16 + wave * 0.03
 	pose.chest_lean = -0.05
-	pose.tilt = -0.14
+	pose.tilt = -0.2
 	pose.tail_wag = sin(Poses.beat_of(time) * 1.3) * 0.35
 
 
