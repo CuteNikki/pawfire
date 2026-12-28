@@ -20,6 +20,7 @@ func run() -> void:
 	leaps()
 	changes()
 	only_what_hangs()
+	backs()
 
 func moved(way: Dictionary, rate := 60, seconds := LASTS, cloth := Cloth.new(KNOWN)) -> Cloth:
 	for i in roundi(seconds * rate):
@@ -111,4 +112,38 @@ func only_what_hangs() -> void:
 		look.clothes = "none"
 		var animal := Animal.new(look, 0)
 		is_true((animal._cloth != null) == (neck in Cloth.ENDS), "a %s is wrong about whether it hangs" % neck)
+		animal.free()
+
+# What's on the back knows how that is turned and how thick the clothes below it are. A cape hangs down from whoever stands, and falls
+# onto whoever lies there or has a swim ring on.
+func backs() -> void:
+	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0))
+	look.neck = "none"
+	for clothes: String in Looks.CLOTHES: for back: String in Looks.BACKS:
+		look.clothes = clothes
+		look.back = back
+		var animal := Animal.new(look, 0)
+		var what := "%s with %s" % [clothes, back]
+		var hangs: Dictionary = CharacterShapes.info.hangs
+		is_true((animal._cloth != null) == (clothes in hangs or back in hangs), "%s is wrong about whether it hangs" % what)
+		if back != "none":
+			var out: Array = CharacterShapes.info.backOut[clothes]
+			for one: MeshInstance3D in [animal._mesh, animal._caster]: is_equal(one.get_instance_shader_parameter(&"back_out"), Vector2(out[0], out[2 if back == "cape" else 1]), "how far out %s is" % what)
+		animal.free()
+	look.clothes = "none"
+	look.back = "cape"
+	for way: StringName in [&"stands", &"lie", &"floats"]:
+		var animal := Animal.new(look, 0)
+		var state := Animal.State.new()
+		if way == &"lie": animal.play(way)
+		if way == &"floats": animal.has_floatie = true
+		for i in 120:
+			state.time = i * 1000.0 / 60.0
+			animal.update(state, 1.0 / 60.0)
+		# It isn't told what it already is
+		var told: Variant = animal._mesh.get_instance_shader_parameter(&"back_turned")
+		var turned: Vector4 = told if told != null else Vector4.ZERO
+		is_true(absf(turned.w - float(way != &"stands")) < NEARLY, "a cape lies on the back by %.2f of someone who %s" % [turned.w, way])
+		var turn := animal._hips_turn * animal._chest_turn
+		is_true(Quaternion(turned.x, turned.y, turned.z, sqrt(maxf(1.0 - turned.x ** 2 - turned.y ** 2 - turned.z ** 2, 0.0))).angle_to(turn) < CLEARLY, "how the back is turned of someone who %s" % way)
 		animal.free()

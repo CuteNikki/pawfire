@@ -14,6 +14,8 @@ instance uniform vec4 legs : instance_index(2);
 instance uniform vec4 cloth_around : instance_index(3);
 // How much further out what's on the back is than on bare fur, on the chest and behind, in metres
 instance uniform vec2 back_out : instance_index(4);
+// How the chest is turned against the whole character, as the x, y and z of a quaternion, and how much a cape lies on it, from 0 to 1
+instance uniform vec4 back_turned : instance_index(5);
 
 // Where an end begins below the knot, and where it's all loose
 const float KNOT = 0.44;
@@ -119,9 +121,18 @@ vec3 cloth_moved(vec3 vertex, vec3 rest, float down, float moves, mat4 model) {
 // What's on the back lies on the clothes below it, whatever those are: this far away from the middle of the chest
 const vec3 BACK_MIDDLE = vec3(0.0, 0.38, 0.0);
 const float BACK_BEHIND = 0.1;
+// On someone who lies down a cape falls onto the back: this far around the middle, and by how much of the way there
+const float CAPE_LIES = 0.197;
+const float CAPE_FLAT = 0.85;
 // A cape hangs as loosely as cloth can
 vec3 on_back(vec3 vertex, vec3 rest, float down, mat4 model) {
 	vec3 out_there = normalize(rest - BACK_MIDDLE);
 	float behind = smoothstep(0.0, BACK_BEHIND, -rest.z);
-	return out_there * mix(back_out.x, back_out.y, behind) + cloth_moved(vertex, rest, down, 1.0, model);
+	vec3 by = out_there * mix(back_out.x, back_out.y, behind);
+	if (down > 0.0) {
+		float around = length(rest.xz);
+		by.xz -= rest.xz / max(around, 0.01) * max(around - CAPE_LIES, 0.0) * CAPE_FLAT * back_turned.w;
+	}
+	vec3 turned = by + 2.0 * cross(back_turned.xyz, cross(back_turned.xyz, by) + sqrt(max(1.0 - dot(back_turned.xyz, back_turned.xyz), 0.0)) * by);
+	return turned + cloth_moved(vertex, rest, down, 1.0, model);
 }

@@ -185,6 +185,10 @@ const SAME_FAR := 0.02
 ## By how much an arm can change before its curve is worked out again, in metres: up close, and from far away.
 const UNSEEN := 0.0003
 const UNSEEN_FAR := 0.004
+## A back that's turned by less than this looks the same, as numbers of a quaternion. A cape falls onto someone whose chest points up
+## less than the first of these, and hangs from the second.
+const BACK_UNSEEN := 0.002
+const CAPE_FALLS := Vector2(0.3, 0.75)
 ## How far the middle of an arm stays away from the head, in metres, where on it that's looked at, from its shoulder to its wrist, and
 ## how often it moves out for that.
 const ARM_OUT := 0.04
@@ -431,6 +435,8 @@ var _ears := Ears.new()
 ## Only for what hangs down, and which clothes it's for, or `ends` for those of what's around the neck.
 var _cloth: Cloth
 var _hangs := ""
+## What the mesh knows about how its back is turned.
+var _back_turned := Vector4.ZERO
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -1139,6 +1145,7 @@ func update(state: State, seconds: float) -> void:
 		_swings = 0.0
 	_swing_bell(state, seconds)
 	if _cloth: _swing_cloth(state, seconds)
+	if look.back != "none": _turn_back()
 	_update_face(state, seconds)
 	_show_bones()
 	_float_up(state, seconds)
@@ -2123,6 +2130,19 @@ func _swing_bell(state: State, seconds: float) -> void:
 		# Backwards there is a chest in the way
 		_bell_x = clampf(_bell_x + _bell_speed_x * step, -0.7, 0.05)
 	bell_speed = Vector2(_bell_speed_x, _bell_speed_z).length()
+
+
+## What's on the back is moved out by what's below it: which way that is depends on how the chest is turned. A cape falls onto someone
+## who lies there, and is held close to the body by a swim ring.
+func _turn_back() -> void:
+	var turn := _hips_turn * _chest_turn
+	if turn.w < 0.0: turn = -turn
+	var lies := pose.rest * (1.0 - smoothstep(CAPE_FALLS.x, CAPE_FALLS.y, (turn * Vector3.UP).y))
+	if _floatie and _floatie.visible: lies = 1.0
+	var now := Vector4(turn.x, turn.y, turn.z, lies)
+	if (now - _back_turned).length_squared() < BACK_UNSEEN * BACK_UNSEEN: return
+	_back_turned = now
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_turned", now)
 
 
 ## The hem of a skirt, a coat or a cape trails behind too, and so do the ends of a scarf.

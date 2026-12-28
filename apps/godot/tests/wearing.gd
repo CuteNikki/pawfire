@@ -100,6 +100,7 @@ func run() -> void:
 	soles_free()
 	closes()
 	tail_rims()
+	spikes()
 
 # Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
 func mouths() -> void:
@@ -535,3 +536,25 @@ func solid(part: CharacterPart, is_arm: bool) -> TriangleMesh:
 	var shape := TriangleMesh.new()
 	shape.create_from_faces(faces)
 	return shape
+
+# Where the lowest spike of a dragon is, which corners of it are outside of the cloth, and how far it stays away from any tail, in metres
+const SPIKE_AT := Vector2(0.335, 0.385)
+const SPIKE_OUT := -0.185
+const SPIKE_WIDE := 0.02
+const SPIKE_FREE := 0.004
+const TAIL_JOINTS: Array[int] = [7, 8, 9, 10]
+
+func spikes() -> void:
+	var spike: Array[Vector3] = []
+	for at in known["clothes-dragon-0"].positions: if absf(at.x) < SPIKE_WIDE and at.y > SPIKE_AT.x and at.y < SPIKE_AT.y and at.z < SPIKE_OUT: spike.append(at)
+	is_true(spike.size() > 5, "a dragon has no spike above its tail")
+	for species: String in Looks.SPECIES:
+		var body: CharacterPart = known["%s-body-0" % species]
+		var least := INF
+		for i in body.positions.size():
+			var pull := 0.0
+			for k in JOINTS: if body.joints[i * JOINTS + k] in TAIL_JOINTS: pull += body.weights[i * JOINTS + k]
+			if pull < 0.5: continue
+			var at := body.positions[i] + Vector3.FORWARD * float(CharacterShapes.info.tailOut.dragon) * pull
+			for tip in spike: least = minf(least, at.distance_to(tip))
+		is_true(least > SPIKE_FREE, "the spike of a dragon is %.4f from the tail of a %s" % [least, species])
