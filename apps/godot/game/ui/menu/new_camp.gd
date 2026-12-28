@@ -12,7 +12,11 @@ var _has_failed := false
 
 func _init() -> void:
 	const OF := "'s camp"
-	var mine := Texts.clean_text(UiState.the.my_name, Camps.MAX_CAMP_NAME_LENGTH - OF.length())
+	var most := Camps.MAX_CAMP_NAME_LENGTH - OF.length()
+	var called := UiState.the.called()
+	var mine := Texts.clean_text(called, most)
+	# Rather the first of two names than half of the second one
+	if mine != called and mine.contains(" ") and called[mine.length()] != " ": mine = mine.left(mine.rfind(" "))
 	# They may not have picked a name yet
 	var name := mine + OF if mine else "My camp"
 	_details = { name = name, isPublic = false, accountsOnly = false, voice = true, size = Camps.USUAL_PLAYERS, tags = [], island = "medium", seed = Camps.new_seed() }
@@ -58,5 +62,5 @@ func render() -> Variant:
 			["Time and weather", H.view(SkySettings, { &"sky": _sky, &"now": _now, &"is_patient": false, &"change": _change_sky, &"about": "How it is when you open the camp. You can change it there at any time." })],
 		], _tab, _pick),
 		H.text(problem, &"Problem") if problem else null,
-		H.button("Make camp and join", &"Primary", _make, { &"least": Vector2(0, 40), &"is_off": _is_busy or UiState.the.is_busy() }),
+		H.button("Joining..." if _is_busy or UiState.the.phase == &"joining" else "Make camp and join", &"Primary", _make, { &"least": Vector2(0, 40), &"is_off": _is_busy or UiState.the.is_busy() }),
 	], 16)

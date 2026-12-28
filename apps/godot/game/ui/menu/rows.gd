@@ -6,7 +6,7 @@ const WIDE := 320
 const NARROWEST := 560
 
 # Whether there's room for that next to the name
-static func is_wide() -> bool: return Ui.size.x >= NARROWEST and not UiState.the.is_in_menu()
+static func is_wide() -> bool: return Ui.size.x >= NARROWEST and not UiState.the.is_in_menu() and not UiState.the.asking
 
 # The narrowest phones have less of everything
 static func is_tight() -> bool: return Ui.size.x < 346
@@ -57,11 +57,15 @@ static func wide_row(label: String, children: Variant, about := "", is_off := fa
 	if not is_wide(): return inset(H.column([_name(label, about), children], 8, set_on))
 	return inset(H.row([_name(label, about), H.column(children, 8, { &"custom_minimum_size": Vector2(WIDE, 0), &"size_flags_vertical": H.MIDDLE })], 24, set_on))
 
-static func _columns(options: Array) -> int: return { 2: 2, 4: 4, 5: 5 if is_wide() else 3, 7: 4 if is_wide() else 3, 8: 3 if is_tight() else 4 }.get(options.size(), 3)
+static func _columns(options: Array, names: Dictionary) -> int:
+	# Five long words don't fit next to each other
+	const LONG := 7
+	var is_long := options.any(func(option: Variant) -> bool: return names[option].length() > LONG)
+	return { 2: 2, 4: 4, 5: 5 if is_wide() and not is_long else 3, 7: 4 if is_wide() else 3, 8: 3 if is_tight() else 4 }.get(options.size(), 3)
 
 # Buttons around which there's a track. `is_on` tells which are picked.
 static func track(options: Array, names: Dictionary, is_on: Callable, on_press: Callable, is_off := func(_option: Variant) -> bool: return false) -> Dictionary:
-	return H.panel(&"Track", H.grid(_columns(options), options.map(func(option: Variant) -> Dictionary:
+	return H.panel(&"Track", H.grid(_columns(options, names), options.map(func(option: Variant) -> Dictionary:
 		return H.button(names[option], &"OptionOn" if is_on.call(option) else &"Option", on_press.bind(option), { &"least": Vector2(0, 28), &"size_flags_horizontal": H.FILL, &"is_off": is_off.call(option) })
 	), 4))
 
