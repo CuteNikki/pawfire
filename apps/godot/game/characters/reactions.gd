@@ -65,28 +65,38 @@ static func _point(pose: Joints, time: float, much: float, way: Vector2, has_fre
 	# Past the head, which is wider than the shoulders
 	to.x = maxf(to.x, lerpf(PAST_CHEST, PAST_HEAD, Poses.smooth(0.0, POINTS_UP, high)))
 	to = to.normalized()
-	_raise_arm(pose, way.x > 0.0, up, asin(to.x), atan2(-to.z, -to.y))
+	_raise_arm(pose, way.x > 0.0, up, asin(to.x), atan2(-to.z, -to.y), 0.12 * (1.0 - jabs), Poses.ELBOW_UP)
 	pose.raised_stretch = maxf(pose.raised_stretch, up * Poses.WAVES_HIGH)
 	pose.hop += jabs * 0.012 * float(pose.rest == 0.0)
 
 
 static func _wave(pose: Joints, time: float, much: float, way: float, has_free_paws: bool) -> void:
 	if not has_free_paws: return
-	_raise_arm(pose, way > 0.0, much, 2.2 + sin(time * 13.0) * 0.32, 0.35)
-	pose.raised_stretch = maxf(pose.raised_stretch, much * Poses.WAVES_HIGH)
+	var its := Arms.RAISED
+	_raise_arm(pose, way > 0.0, much, its.out, its.swing, its.elbow + sin(time * 13.0) * its.elbow, its.way)
+	pose.raised_stretch = maxf(pose.raised_stretch, much * its.stretch)
+	# Out of the way of that arm
+	var aside := much if way > 0.0 else -much
+	pose.chest_sway += aside * 0.12
+	pose.tilt += aside * 0.14
 	pose.tail_wag += sin(time * 9.0) * 0.3 * much
 
 
-## One arm to the side and to the front, both in radians.
-static func _raise_arm(pose: Joints, is_left: bool, much: float, aside: float, swing: float) -> void:
+## One arm to the side and to the front, and folded so far and that way, all in radians.
+static func _raise_arm(pose: Joints, is_left: bool, much: float, aside: float, swing: float, elbow := 0.0, elbow_way := 0.0) -> void:
+	pose.stretch *= 1.0 - much
 	if is_left:
 		pose.left_head *= 1.0 - much
 		pose.left_arm = lerpf(pose.left_arm, aside, much)
 		pose.left_arm_swing = lerpf(pose.left_arm_swing, swing, much)
+		pose.left_elbow = lerpf(pose.left_elbow, elbow, much)
+		pose.left_elbow_way = lerpf(pose.left_elbow_way, elbow_way, much)
 	else:
 		pose.right_head *= 1.0 - much
 		pose.right_arm = lerpf(pose.right_arm, aside, much)
 		pose.right_arm_swing = lerpf(pose.right_arm_swing, swing, much)
+		pose.right_elbow = lerpf(pose.right_elbow, elbow, much)
+		pose.right_elbow_way = lerpf(pose.right_elbow_way, elbow_way, much)
 
 
 # Paws over its eyes, but one has to look
@@ -117,12 +127,8 @@ static func _back_off(pose: Joints, time: float, lasts: float, is_standing: bool
 		pose.lean -= start * 0.1
 		pose.surge -= start * 0.07
 	if not has_free_paws: return
-	pose.left_head *= 1.0 - start
-	pose.right_head *= 1.0 - start
-	pose.left_arm = lerpf(pose.left_arm, 1.35, start)
-	pose.right_arm = lerpf(pose.right_arm, 1.35, start)
-	pose.left_arm_swing = lerpf(pose.left_arm_swing, -0.4, start)
-	pose.right_arm_swing = lerpf(pose.right_arm_swing, -0.4, start)
+	# Paws up: it wasn't me
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, start, 1.1, -0.5, 1.0, Poses.ELBOW_UP)
 
 
 # As small as possible
@@ -142,7 +148,7 @@ static func _duck(pose: Joints, time: float, much: float, is_standing: bool, has
 # A paw out: was that a drop?
 static func _feel(pose: Joints, time: float, much: float, has_free_paws: bool) -> void:
 	if not has_free_paws: return
-	_raise_arm(pose, false, much, 0.6, -1.4 + sin(time * 2.2) * 0.08)
+	_raise_arm(pose, false, much, 0.6, -1.15 + sin(time * 2.2) * 0.08, 0.5)
 
 
 static func _hop(pose: Joints, time: float, much: float, is_standing: bool, has_free_paws: bool) -> void:
@@ -151,7 +157,7 @@ static func _hop(pose: Joints, time: float, much: float, is_standing: bool, has_
 	pose.squash += (up - 0.5 * much) * 0.05 * liveliness()
 	pose.tail_wag += sin(time * 11.0) * 0.35 * much * liveliness()
 	if not has_free_paws: return
-	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.5 + up * 0.5 * liveliness(), -0.8 - up * 0.35 * liveliness())
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.75 + up * 0.25 * liveliness(), -0.2 - up * 0.3 * liveliness(), 1.5)
 
 
 # Nose up and ahead, for a bit more of that smell
@@ -162,7 +168,7 @@ static func _sniff(pose: Joints, time: float, much: float, has_free_paws: bool) 
 	pose.chest_lean += much * 0.08 + sniffs * 0.02 * liveliness()
 	pose.tail_wag += sin(time * 6.0) * 0.3 * much
 	if not has_free_paws: return
-	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.3, -0.85)
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.55, -0.35, 1.7, -0.5)
 
 
 # A foot into it and out again, and a look at what that did
@@ -173,8 +179,8 @@ static func _dip(pose: Joints, time: float, much: float, is_standing: bool) -> v
 	pose.left_leg = lerpf(pose.left_leg, -0.2 - dips * 0.5, much)
 	pose.shift = lerpf(pose.shift, -0.035, much)
 	pose.sway = lerpf(pose.sway, -0.06, much)
-	pose.left_arm = lerpf(pose.left_arm, 0.95 + dips * 0.25, much)
-	pose.right_arm = lerpf(pose.right_arm, 0.95, much)
+	_raise_arm(pose, true, much, 0.95 + dips * 0.25, 0.0, 0.4, Poses.ELBOW_UP)
+	_raise_arm(pose, false, much, 0.95, 0.0, 0.4 + dips * 0.3, Poses.ELBOW_UP)
 
 
 # Into the wind, wherever it comes from, and a little back with each push of it
@@ -190,8 +196,8 @@ static func _brace(pose: Joints, time: float, much: float, way: float, is_standi
 		pose.sway -= into * sin(way)
 		pose.leg_spread += much * 0.12
 	if not has_free_paws: return
-	_raise_arm(pose, way > 0.0, much, 0.9, -0.5)
-	_raise_arm(pose, way <= 0.0, much, 0.7, 0.3)
+	_raise_arm(pose, way > 0.0, much, 0.9, -0.5, 0.8)
+	_raise_arm(pose, way <= 0.0, much, 0.8, 0.1, 0.6)
 
 
 # Along with whoever dances there, in the knees
@@ -205,7 +211,7 @@ static func _bob(pose: Joints, time: float, much: float, is_standing: bool, has_
 	pose.tail_wag += side * 0.35
 	if is_standing: pose.shift += side * 0.018
 	if not has_free_paws: return
-	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.45, -0.85 - down * 0.3)
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.65, -0.1 - down * 0.25, 1.4 + down * 0.3)
 
 
 static func _tremble(pose: Joints, time: float, amount: float) -> void:

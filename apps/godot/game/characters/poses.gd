@@ -552,10 +552,7 @@ static func _run_5(pose: Joints, stride: float, effort: float) -> void:
 # Shoulders up, and arms around itself
 static func _walk_huddled(pose: Joints, stride: float, effort: float) -> void:
 	step(pose, stride, effort)
-	pose.left_arm = -0.02
-	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = -1.0 + sin(stride) * 0.08
-	pose.right_arm_swing = -0.86 + sin(stride) * 0.08
+	Arms.fold(pose)
 	pose.chest_twist *= 0.5
 	pose.chest_lean = 0.14
 	pose.nod = 0.06
@@ -619,10 +616,12 @@ static func _walk_braced(pose: Joints, stride: float, effort: float) -> void:
 	pose.nod = -0.1
 	pose.squash = -0.05
 	pose.sway *= 1.6
-	pose.left_arm = 0.15
+	pose.left_arm = 0.4
 	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = -0.8 - sin(stride) * 0.25
-	pose.right_arm_swing = -0.8 + sin(stride) * 0.25
+	pose.left_arm_swing = -0.55 - sin(stride) * 0.25
+	pose.right_arm_swing = -0.55 + sin(stride) * 0.25
+	pose.left_elbow = 0.9
+	pose.right_elbow = pose.left_elbow
 	pose.tail_flat = 0.7
 	pose.tail_lift = -0.05
 
@@ -1475,10 +1474,8 @@ static func dangle(pose: Joints, time: float) -> void:
 
 ## One paw at its cheek, which leans into it. Changes the pose.
 static func scratch(pose: Joints, time: float) -> void:
-	var rub := sin(time * 24.0)
-	pose.right_arm = 2.5 + rub * 0.16
-	pose.right_arm_swing = 1.15 + rub * 0.2
-	pose.chest_sway += 0.05
+	Fidgets.touch_head(pose, 0.0, 1.0, Fidgets.EAR + sin(time * 24.0) * 0.07)
+	pose.chest_sway -= 0.05
 
 
 ## Little steps, to turn around on the spot. `amount` goes up to 1. Changes the pose.
@@ -1498,6 +1495,10 @@ static func flail(pose: Joints, time: float, standing: bool) -> void:
 	pose.right_arm = 1.75 - flap * 0.4
 	pose.right_arm_swing = 0.3
 	pose.left_arm_swing = pose.right_arm_swing
+	pose.left_elbow = 0.5 + flap * 0.3
+	pose.right_elbow = 0.5 - flap * 0.3
+	pose.left_elbow_way = ELBOW_UP
+	pose.right_elbow_way = ELBOW_UP
 	raise(pose)
 	if not standing:
 		return
@@ -1542,6 +1543,10 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 	if time > over: return
 	var down := smooth(0.0, 0.07, time) * (1.0 - smooth(over * 0.25, over, time))
 	pose.squash -= down * (0.05 + hard * 0.07)
+	# Out of whatever they were folded to
+	pose.left_elbow = lerpf(pose.left_elbow, 0.35, down)
+	pose.right_elbow = lerpf(pose.right_elbow, 0.35, down)
+	pose.stretch *= 1.0 - down
 	pose.leg_spread += down * 0.2
 	if chance < 0.4 or hard < 0.25:
 		# Knees and arms take it
@@ -1907,7 +1912,6 @@ static func rejoice(pose: Joints, time: float, joy: float, standing: bool, claps
 	if not claps: return
 	var clap := minf(1.0, amount * 1.6)
 	var open := 0.5 - cos(time * 18.0) / 2.0
-	pose.left_arm += (open * 0.55 - 0.32 - pose.left_arm) * clap
-	pose.right_arm += (open * 0.55 - 0.32 - pose.right_arm) * clap
-	pose.left_arm_swing += (-1.3 - pose.left_arm_swing) * clap
-	pose.right_arm_swing += (-1.3 - pose.right_arm_swing) * clap
+	pose.left_head *= 1.0 - clap
+	pose.right_head *= 1.0 - clap
+	Arms.clap(pose, open, clap)
