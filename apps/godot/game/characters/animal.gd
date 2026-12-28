@@ -168,6 +168,11 @@ const HEAD_AROUND := 0.3
 ## From how high up on a paw may be in the head, seen from the chest, in metres, and how often it moves out.
 const RAISED_FROM := 0.1
 const PASS_TRIES := 5
+## How long tails and ears of those far away stay as they are, in seconds.
+const FAR_SWINGS := 1.0 / 45.0
+## By how much an arm can turn before it's worked out again how it hangs, in radians: up close, and from far away.
+const SAME := 0.003
+const SAME_FAR := 0.02
 ## By how much an arm can change before its curve is worked out again, in metres: up close, and from far away.
 const UNSEEN := 0.0003
 const UNSEEN_FAR := 0.004
@@ -390,6 +395,9 @@ var _left_longer_shown := 0.0
 var _right_longer_shown := 0.0
 var _left_bend_shown := Vector3.ZERO
 var _right_bend_shown := Vector3.ZERO
+var _swings := 0.0
+var _left_hangs := Hanging.new()
+var _right_hangs := Hanging.new()
 ## How the first joint of each is turned for that.
 var _left_first := Quaternion.IDENTITY
 var _right_first := Quaternion.IDENTITY
@@ -533,6 +541,8 @@ func set_look(to: Dictionary) -> void:
 	_hat = CharacterShapes.hat_on(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
 	_room = CharacterShapes.info.besideArm[look.clothes].body
+	_left_hangs.far = INF
+	_right_hangs.far = INF
 	_sleeve = CharacterShapes.info.besideArm[look.clothes].sleeve
 	_make_room()
 	_set_paint()
@@ -986,7 +996,11 @@ func update(state: State, seconds: float) -> void:
 	_keep_length(true)
 	_keep_length(false)
 	_shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
-	_swing_tail(state, seconds)
+	# Of those far away, tails and ears don't move with every single frame
+	_swings += seconds
+	if not is_far or _swings >= FAR_SWINGS:
+		_swing_tail(state, _swings)
+		_swings = 0.0
 	_swing_bell(state, seconds)
 	_update_face(state, seconds)
 	_show_bones()
@@ -1268,13 +1282,53 @@ func _apply() -> void:
 	if pose.raised_stretch:
 		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.left_arm) * cos(pose.left_arm_swing))
 		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.right_arm) * cos(pose.right_arm_swing))
-	if pose.left_elbow: _fold(true, pose.left_elbow, pose.left_elbow_way)
-	else: _left_turn = _hung(_left_turn, _left_at, _left_longer)
-	if pose.right_elbow: _fold(false, pose.right_elbow, pose.right_elbow_way)
-	else: _right_turn = _hung(_right_turn, _right_at, _right_longer)
+	_hang(true, _left_hangs, pose.left_elbow, pose.left_elbow_way)
+	_hang(false, _right_hangs, pose.right_elbow, pose.right_elbow_way)
 	_left_leg = _leg(1.0, pose.left_leg)
 	_right_leg = _leg(-1.0, pose.right_leg)
 	if _floatie and _floatie.visible: _ring_up = RING_RISES * smoothstep(LEGS_PUSH.x, LEGS_PUSH.y, -minf(pose.left_leg, pose.right_leg))
+
+
+## Folds an arm at its elbow or lets it hang straight, beside the body. What that takes stays the same while hardly anything about it
+## changes, as with everyone who only stands or sits there.
+func _hang(is_left: bool, was: Hanging, far: float, way: float) -> void:
+	var turn := _left_turn if is_left else _right_turn
+	var longer := _left_longer if is_left else _right_longer
+	var same := SAME_FAR if is_far else SAME
+	var alike := 1.0 - same * same / 8.0
+	if turn.dot(was.turn) >= alike and _chest_turn.dot(was.chest) >= alike and absf(far - was.far) + absf(way - was.way) + absf(longer - was.longer) <= same and (far == 0.0) == (was.far == 0.0):
+		if is_left:
+			_left_turn = turn * was.straight
+			_left_longer = was.gets
+			_left_bend = was.bend
+		else:
+			_right_turn = turn * was.straight
+			_right_longer = was.gets
+			_right_bend = was.bend
+		return
+	if far: _fold(is_left, far, way)
+	elif is_left: _left_turn = _hung(turn, _left_at, longer)
+	else: _right_turn = _hung(turn, _right_at, longer)
+	was.turn = turn
+	was.chest = _chest_turn
+	was.far = far
+	was.way = way
+	was.longer = longer
+	was.straight = turn.inverse() * (_left_turn if is_left else _right_turn)
+	was.gets = _left_longer if is_left else _right_longer
+	was.bend = _left_bend if is_left else _right_bend
+
+
+## What an arm was told, and what that made of it.
+class Hanging:
+	var turn := Quaternion.IDENTITY
+	var chest := Quaternion.IDENTITY
+	var far := INF
+	var way := 0.0
+	var longer := 0.0
+	var straight := Quaternion.IDENTITY
+	var gets := 0.0
+	var bend := Vector3.ZERO
 
 
 ## Folds an arm at its elbow, `far` in radians: its upper part stays where it is, and what's below it goes `way`, as in `Joints`. Only if
@@ -1462,7 +1516,9 @@ func _pass_head(is_left: bool) -> void:
 		if outside.length_squared() <= spot.length_squared(): break
 		paw = (head * outside - shoulder).normalized() * usual.length()
 	var turned := Quaternion(usual.normalized(), paw.normalized()) * before if paw != usual else before
-	var bend := turned.inverse() * _around_head(head, shoulder, shoulder + paw, turned * (_left_bend if is_left else _right_bend))
+	var bend := _left_bend if is_left else _right_bend
+	# From far away nobody sees the middle of an arm touch some fur
+	if not is_far: bend = turned.inverse() * _around_head(head, shoulder, shoulder + paw, turned * bend)
 	if is_left:
 		_left_turn = turned
 		_left_bend = bend
@@ -1523,19 +1579,28 @@ func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3, bend: Vect
 		var aside := Vector3.ZERO
 		var elbow := _elbow(reach, own)
 		var wrist := reach + (elbow - reach).normalized() * WRIST_TO_PAW
-		for along: float in ARM_SPOTS:
-			var on := from + _along_arm(elbow, wrist, along)
+		for part: Vector3 in _arm_spots:
+			var on := from + elbow * part.x + wrist * part.y
 			var away := on.length()
 			if away >= widest: continue
 			var way := on / away
 			var inside := Ways.between(skull, way) + ARM_OUT - away
 			if inside <= most: continue
-			# The closer to one of its ends, the more the middle has to move for it
-			most = inside / (4.0 * along * (1.0 - along))
+			most = inside * part.z
 			aside = way * most
 		if not most: break
 		own += aside
 	return head.basis * own
+
+
+## How much of the elbow and of the wrist each of `ARM_SPOTS` is, as in `_along_arm`, and how much the middle has to move to move it by 1:
+## the more, the closer it is to one of the ends.
+static var _arm_spots: Array[Vector3] = _weights_of_spots()
+
+static func _weights_of_spots() -> Array[Vector3]:
+	var weights: Array[Vector3] = []
+	for along: float in ARM_SPOTS: weights.append(Vector3(3.0 * along * (1.0 - along), along * along * along, 1.0 / (4.0 * along * (1.0 - along))))
+	return weights
 
 
 ## Where the middle of a paw is that touches the head, hat and all, in a direction from the middle of the head.
