@@ -7,7 +7,7 @@ import { earsAside, headField, JOINTS, TORSO } from '../cat-shapes';
 import { ball, join, mirrored } from '../sculpt';
 import { onto } from '../sewing';
 import { FACES, straps } from './faces';
-import { backpackStrap } from './garments';
+import { addDrafts, backpackStrap, flares } from './garments';
 import { LIGHT_HATS } from './hats';
 import { groundOf } from './kit';
 
@@ -19,6 +19,7 @@ const THICKER = [1, 1.1, 1.5];
 const HELD = 0.12;
 const BOTH_SIDES = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
+const noShape = () => new THREE.BufferGeometry();
 function spotsOf(shape: THREE.BufferGeometry) {
   const position = shape.getAttribute('position');
   return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
@@ -85,4 +86,38 @@ test('the straps of the backpack are as wide all along, without a corner', () =>
   const far = spots.slice(0, rows.length * ACROSS).map(({ x, y, z }) => shoulders(x, y, z));
   expect(Math.min(...far)).toBeGreaterThan(-SUNK);
   expect(Math.max(...far)).toBeLessThan(0.013);
+});
+
+/** How many directions around, and how many heights from a waist to a hem. */
+const [WAYS, HEIGHTS] = [72, 16];
+/** As close as a shape's surface is found, in metres. */
+const EXACT = 1e-5;
+test('what hangs with a flare goes out more and more towards its hem, and never bulges', () => {
+  const field = () => 1;
+  const tools = {
+    SHOULDERS: field,
+    BIB: field,
+    STRAPS: field,
+    HEM: () => 0,
+    HOOD_FRONT: 0,
+    HOOD_HIGH: 0,
+    HOOD_BACK: 0,
+  };
+  const makers = { trouserLeg: () => field, sewnOn: () => field, top: () => field, step: () => 0 };
+  const shapes = { hem: noShape, wrist: noShape, sculptThing: noShape, sculptArm: noShape };
+  const lists = { GARMENTS: {}, THICKNESS: {}, TAIL_OUT: {}, BESIDE_ARM: {} };
+  addDrafts({ ...tools, ...makers, ...shapes, ...lists });
+  expect(Object.keys(flares).toSorted()).toEqual(['cape', 'coat', 'pinafore', 'robe']);
+  const wrong: string[] = [];
+  for (const [name, { far, from, to }] of Object.entries(flares)) {
+    for (let i = 0; i < WAYS; i++) {
+      const angle = (i / WAYS) * Math.PI * 2;
+      const out = Array.from({ length: HEIGHTS + 1 }, (_, k) => far(angle, from + ((to(angle) - from) * k) / HEIGHTS));
+      const steps = out.slice(1).map((one, k) => one - out[k]!);
+      if (steps.some((step) => step < -EXACT)) wrong.push(`${name} at ${i}: goes in`);
+      if (steps.some((step, k) => k && step < steps[k - 1]! - EXACT)) wrong.push(`${name} at ${i}: bulges`);
+      if (out.at(-1)! < Math.max(...out)) wrong.push(`${name} at ${i}: isn't widest at its hem`);
+    }
+  }
+  expect(wrong).toEqual([]);
 });

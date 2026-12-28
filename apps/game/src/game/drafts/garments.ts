@@ -32,6 +32,7 @@ import {
   min,
   NO_LINE,
   PI,
+  reach,
   sheet,
   sin,
   smooth,
@@ -74,7 +75,7 @@ interface Tools {
 }
 /** How far each stands off: in front of the chest, at the tail, and where an arm and its sleeve hang. */
 const OFF: Record<string, [chest: number, tail: number, besideArm: number, sleeve: number]> = {
-  pinafore: [0.02, 0.08, 0.045, 0],
+  pinafore: [0.02, 0.072, 0.066, 0],
   hoodie: [0.024, 0.02, 0.022, 0.022],
   pyjamas: [0.026, 0.026, 0.028, 0.022],
   vest: [0.04, 0.045, 0.042, 0],
@@ -132,14 +133,33 @@ const oval =
   };
 
 /** Where the belly is widest: cloth hangs straight down from there, or a bit further out, instead of going back in between the legs. */
-const WIDEST = 0.265;
-/** The body in cloth that hangs: so far off above the belly, and going out by so much for each metre further down. */
-const hanging = (by: number, flare: number): Field => {
-  const [side, front] = [0.198 + by, 0.171 + by];
-  const column: Field = (x, y, z) =>
-    max((hypot(x, (z * side) / front) - side - max(0, WIDEST - y) * flare) * 0.86, y - WIDEST);
-  return join(0.02, grow(BODY, by), column);
+const WIDEST = 0.28;
+/**
+ * The body in cloth that hangs: so far off above the belly, straight down below it, and then out more and more. `flare` is how much it
+ * goes out for each metre at first, and `swing` how much more for each metre further down.
+ */
+const hanging = (by: number, flare: number, swing: number): Field => {
+  const [side, front] = [0.2007 + by, 0.1728 + by];
+  const column: Field = (x, y, z) => {
+    const down = max(0, WIDEST - y);
+    return max((hypot(x, (z * side) / front) - side - down * flare - down ** 2 * swing) * 0.84, y - WIDEST);
+  };
+  return union(grow(BODY, by), column);
 };
+/** Everything that hangs with a flare, for the tests: how far out it is in a direction and at a height, and from where to where. */
+export const flares: Record<
+  string,
+  { far: (angle: number, y: number) => number; from: number; to: (angle: number) => number }
+> = {};
+const flareOf = ({ far, top, low }: Drape) => ({
+  far: (angle: number, y: number) => far(angle, (top(angle) - y) / (top(angle) - low(angle))),
+  to: low,
+});
+const flareIn = (field: Field, to: number) => ({
+  far: (angle: number, y: number) => reach(field, angle, y, 0),
+  from: WIDEST,
+  to: () => to,
+});
 /**
  * Its corners go along with the hips, and with the legs only a little, as it's wide enough for them to move in it. In front it's so much
  * more: that lies in the lap of someone who sits.
@@ -281,46 +301,44 @@ export function addDrafts(tools: Tools) {
       ],
     };
   };
-  /** Skirts and coats below a waist: a cloth with folds that get deeper towards its hem. */
+  /** A skirt below a waistband: a cloth with folds that get deeper towards its hem. */
   interface Skirt {
     waist: number;
-    from: number;
-    to: number;
     low: number;
+    /** How much further out its hem is than its waist, and how much of that comes only towards the hem: 1 is a cone. */
+    flare: number;
+    hollow: number;
     folds: number;
     deepest: number;
     arch?: number;
     in?: number;
-    round?: number;
-    beside?: number;
     lining?: number;
   }
+  const DEEP = 0.93;
+  const waists = new Map<number, number>();
+  const waistAt = (angle: number) => {
+    const known = waists.get(angle) ?? reach(TORSO, angle, 0.352, 0.017, DEEP);
+    waists.set(angle, known);
+    return known;
+  };
   const skirt = ({
     waist,
-    from,
-    to,
     low,
+    flare,
+    hollow,
     folds: times,
     deepest,
     arch = 0,
     in: inside = 0,
-    round = 0.62,
     lining = 1,
-    beside = 0.026,
   }: Skirt): Drape => ({
-    // Out from the waist in a round line, then almost straight down
+    // Steeply down from the waistband, and out more and more: never a bulge, not in its folds and over a tail either
     far: (angle, down) =>
-      from +
-      (to - from + 0.016 * atTail(angle, 1.1)) * sin((min(1, down * 1.3) * PI) / 2) ** round +
-      0.014 * down ** 2 -
-      // Paws hang at its sides
-      beside * sin(angle) ** 2 * smooth(down, 0, 0.4) * (1 - 0.9 * smooth(down, 0.5, 1)) +
-      folds(angle, times) * deepest * smooth(down, 0, 1) -
-      inside * smooth(down, 0, 0.35),
+      waistAt(angle) - inside + (flare + folds(angle, times) * deepest + 0.016 * atTail(angle, 1.1)) * down ** hollow,
     top: () => waist,
     low: (angle) => low - 0.005 * folds(angle, times) + arch * atTail(angle, 0.62),
     thick: 0.009,
-    deep: 0.93,
+    deep: DEEP,
     lining,
     around: [96, 48, 24],
     rows: [11, 6, 4],
@@ -334,8 +352,9 @@ export function addDrafts(tools: Tools) {
       const [a, b] = [abs(x) / 0.029, (y - 0.386) / 0.029];
       return (hypot(a * 0.95, b - 0.75 * Math.sqrt(a + 0.002)) - 1) * 0.02;
     };
-    const SHAPE = { waist: 0.36, from: 0.186, to: 0.258, low: 0.152, folds: 11, deepest: 0.015, arch: 0.07 };
+    const SHAPE = { waist: 0.36, low: 0.152, flare: 0.1, hollow: 1.6, folds: 11, deepest: 0.017, arch: 0.07 };
     const outer = skirt(SHAPE);
+    flares.pinafore = { ...flareOf(outer), from: SHAPE.waist };
     DRAFTS.pinafore = {
       covers: { body: union(BIB, between(grow(BODY, 0.012), 0.24, 0.35)) },
       bends: hangs(0.34, 0.25),
@@ -344,7 +363,10 @@ export function addDrafts(tools: Tools) {
         piece(drape(outer), 'printed'),
         ...valleys(SHAPE.folds).map((angle, i) => piece(crease(outer, angle, 0.5 + (i % 2) * 0.17), 'dark')),
         // A light one below it that peeks out just as far everywhere
-        piece(drape(skirt({ ...SHAPE, waist: 0.32, low: SHAPE.low - 0.02, in: 0.018, lining: 0.45 })), 'mark'),
+        piece(
+          drape(skirt({ ...SHAPE, waist: 0.32, low: SHAPE.low - 0.02, flare: 0.092, in: 0.01, lining: 0.45 })),
+          'mark',
+        ),
         patch(sculptThing(waist, 0.0105)),
         rim(
           union(BIB, STRAPS, waist),
@@ -421,7 +443,7 @@ export function addDrafts(tools: Tools) {
       join(
         0.02,
         grow(BODY, 0.02),
-        keep(hanging(0.022, 0.1), (_, y) => y - 0.3),
+        keep(hanging(0.022, 0.05, 0.8), (_, y) => y - 0.3),
       ),
       0.19,
       0.492,
@@ -591,7 +613,9 @@ export function addDrafts(tools: Tools) {
   // 5 A robe for a summer festival
   {
     // Open in front, down to where the two halves of its collar cross
-    const whole = between(hanging(0.021, 0.12), 0.1, 0.492, 0.014);
+    const hung = hanging(0.021, 0.05, 1.1);
+    flares.robe = flareIn(hung, 0.12);
+    const whole = between(hung, 0.1, 0.492, 0.014);
     const robe = keep(whole, (x, y, z) => (z > 0 ? (y - 0.374 - abs(x)) * 0.7 : -1));
     /** Its collar's middle line on one side, from the neck down across the chest into the sash. */
     const lineOf = (side: number): Vector[] => [
@@ -803,7 +827,8 @@ export function addDrafts(tools: Tools) {
   // 8 A winter coat
   {
     const tufts = (x: number, y: number, z: number) => (sin(x * 85) + sin(y * 85) + sin(z * 85)) * 0.0035;
-    const wide = hanging(0.028, 0.13);
+    const wide = hanging(0.028, 0.06, 1.2);
+    flares.coat = flareIn(wide, 0.14);
     const coat = between(wide, 0.125, IN_HEAD);
     const wool = between((x, y, z) => (wide(x, y, z) - 0.012 - tufts(x, y, z)) * 0.85, 0.112, 0.152, 0.022);
     const collar: Field = (x, y, z) =>
@@ -939,16 +964,12 @@ export function addDrafts(tools: Tools) {
 
   // 18 A short cape that ends above every tail
   {
-    const [FROM, TO] = [1.25, PI * 2 - 1.25];
+    const [FROM, TO] = [1.9, PI * 2 - 1.9];
     /** From the middle of its back to its front edges, where its hem comes up in one round line. */
-    const aside = (angle: number) => smooth(abs(angle - PI), 0.75, 2.2);
+    const aside = (angle: number) => smooth(abs(angle - PI), 0.9, 2.4);
     const FOLDS = 9;
     const shape: Drape = {
-      far: (angle, down) =>
-        0.146 +
-        0.108 * sin((min(1, down * 1.05) * PI) / 2) ** 0.85 +
-        0.02 * down ** 2 +
-        folds(angle, FOLDS) * 0.011 * smooth(down, 0.1, 1),
+      far: (angle, down) => 0.15 + 0.02 * down + (0.145 + folds(angle, FOLDS) * 0.018) * down ** 1.6,
       top: () => 0.482,
       low: (angle) => 0.228 + 0.16 * aside(angle) - 0.004 * folds(angle, FOLDS) + 0.075 * atTail(angle, 0.62),
       thick: 0.009,
@@ -959,6 +980,7 @@ export function addDrafts(tools: Tools) {
       around: [72, 32, 16],
       rows: [9, 5, 3],
     };
+    flares.cape = { ...flareOf(shape), from: 0.482 };
     const neck = ring([0, 0.478, 0], [0.148, 0.143], 0.02, 1.25);
     DRAFTS.cape = {
       covers: { body: NOWHERE },
