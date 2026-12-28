@@ -156,11 +156,13 @@ func _foot(pose: Joints, is_left: bool, part: float, is_down: float, ahead: floa
 		if placed.y < -bends: placed = LegJoints.standing(z, up, -bends - placed.x)
 		knee = minf(knee, placed.y + bends)
 	if is_left:
+		pose.left_down = part < is_down
 		pose.left_leg = placed.x
 		pose.left_toes = placed.y
 		pose.left_lift = placed.z + pose.rise
 		pose.left_knee = knee
 	else:
+		pose.right_down = part < is_down
 		pose.right_leg = placed.x
 		pose.right_toes = placed.y
 		pose.right_lift = placed.z + pose.rise

@@ -99,7 +99,7 @@ async function openTheirs(address: string) {
 }
 async function openMine(address: string) {
   const page = await (await context()).newPage();
-  const args = ['--', '--puppet', `--settings=${JSON.stringify(forGodot(usual))}`];
+  const args = ['--', '--begins', '--puppet', `--settings=${JSON.stringify(forGodot(usual))}`];
   // The same server can have both of them, with the files of only one
   await page.route((url) => url.origin === address && !url.pathname.startsWith('/api'), async (route) => {
     const { pathname } = new URL(route.request().url());

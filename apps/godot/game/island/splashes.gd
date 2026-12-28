@@ -21,8 +21,9 @@ const SURFACE := 0.015
 # Rings around someone who stands, sits or floats in the water: how often one starts, how long it lasts, both in seconds, how far
 # it gets beyond them, in metres, and how well it shows
 const CALM := { every = 1.05, lasts = 3.1, far = 0.85, shows = 0.62 }
-# And those of each step
-const STEP := { lasts = 1.7, far = 0.45, shows = 0.42 }
+# And those of each step, which start at the leg that made it, `from` so far from its middle, up to where the water gets to the body, in metres
+const STEP := { lasts = 1.7, far = 0.55, shows = 0.42, from = 0.07 }
+const LEG_DEEP := 0.35
 # How wide someone is where the water ends, in metres, unless `visitors` has it
 const WIDE := 0.22
 # From this speed on, steps throw up drops, in m/s
@@ -44,6 +45,8 @@ const JUMP := { drops = 95.0, up = 3.6, out = 2.5, big = 0.038, ring = 1.0 }
 # Someone in deep water beats it with their paws from here on, and starts to go under here, in seconds
 const STRUGGLES := Vector2(0.15, 0.45)
 const GOES_DOWN := 1.9
+# How often feet of those who swim throw up some, in a second
+const KICKS := 11.0
 
 # Something falls into the water at a spot, as big as `size`, where 1 is an animal
 signal plopped(at: Vector3, size: float)
@@ -191,6 +194,13 @@ func struggle(at: Vector3, time: float, seconds: float) -> void:
 	drop.size = 0.022 + randf() * 0.03
 	drop.bubble = BUBBLE_LASTS * (0.5 + randf())
 
+# Feet that beat the water behind someone who swims
+func kick(at: Vector3, seconds: float) -> void:
+	if randf() > seconds * KICKS: return
+	var spot := Vector3(at.x + (randf() - 0.5) * 0.25, _water_at(at.x, at.z) + SURFACE, at.z + (randf() - 0.5) * 0.25)
+	spray(spot, 3, 1.3)
+	if randf() < 0.25: ring(spot.x, spot.z, 0.35, spot.y - SURFACE)
+
 # Water leaving someone's fur: it drips down, and flies off to all sides when they shake themselves, up to 1
 func fling(at: Vector3, soaked: StringName, shaking: float, seconds: float) -> void:
 	var from: Dictionary = DROPS_FROM[soaked]
@@ -275,9 +285,11 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 			_stir(last, Vector3(at.x, top, at.z), up, deep, wide)
 			var moving := speed > 0.1
 			# Each step makes one, and they go on by themselves a moment after it stops
-			if moving:
-				last.next = 0.25
-				if steps != last.steps: _wade(at, top, speed, wide)
+			var stepped := steps != last.steps and at.y > -1
+			if stepped:
+				if top - at.y > LEG_DEEP: _wade(at, top, speed, wide * 0.7)
+				else: _wade(who.foot, top, speed, STEP.from)
+			if moving or stepped: last.next = 0.25
 			elif at.y > -1:
 				last.next -= seconds
 				if last.next <= 0:
@@ -294,7 +306,7 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 			else: _leave_wake(id)
 		else:
 			_leave_wake(id)
-			if puddles and puddles.level > 0: _stir_puddle(last, at, speed, steps, seconds)
+			if puddles and puddles.level > 0: _stir_puddle(last, at, speed, who.foot if steps != last.steps else Vector3.INF, seconds)
 		last.at = at
 		last.steps = steps
 		last.is_wet = wet
@@ -316,8 +328,12 @@ func _stir(last: Seen, top: Vector3, up: float, deep: float, wide: float) -> voi
 		ring(top.x, top.z, wide + 0.9, top.y, wide, 2.1, 0.8)
 		spray(top, 6, 1.4)
 
-# There's only so much room for rings in a puddle, and it's too shallow for a trail
-func _stir_puddle(last: Seen, at: Vector3, speed: float, steps: int, seconds: float) -> void:
+# There's only so much room for rings in a puddle, and it's too shallow for a trail.
+# Someone's foot came down at `foot`, if that's anywhere.
+func _stir_puddle(last: Seen, at: Vector3, speed: float, foot: Vector3, seconds: float) -> void:
+	if foot.is_finite() and at.y < land.terrain_height(foot.x, foot.z) + 0.05:
+		var around := puddles.depth_at(foot.x, foot.z) + OVER
+		if around > Puddles.SHORE + OVER: ring(foot.x, foot.z, minf(around, STEP.from + STEP.far), at.y, STEP.from, STEP.lasts, STEP.shows * 1.4)
 	if last.measured.distance_squared_to(at) > MEASURES * MEASURES or last.next <= 0:
 		last.measured = at
 		last.room = puddles.depth_at(at.x, at.z) if at.y < land.terrain_height(at.x, at.z) + 0.05 else -1.0
@@ -326,14 +342,12 @@ func _stir_puddle(last: Seen, at: Vector3, speed: float, steps: int, seconds: fl
 	else: last.next -= seconds
 	if last.room < Puddles.SHORE:
 		if last.next <= 0: last.next = CALM.every
-	elif speed > 0.1:
-		if steps != last.steps: ring(at.x, at.z, minf(room, WIDE + STEP.far), at.y, minf(room, WIDE) * 0.6, STEP.lasts, STEP.shows * 1.4)
-	elif last.next <= 0:
+	elif speed <= 0.1 and last.next <= 0:
 		if room > WIDE * 1.2: ring(at.x, at.z, minf(room, WIDE + CALM.far * 0.8), at.y, WIDE * 0.8, CALM.lasts * 0.8, CALM.shows)
 		last.next = CALM.every
 
 func _wade(at: Vector3, top: float, speed: float, wide: float) -> void:
-	ring(at.x, at.z, wide + STEP.far, top, wide * 0.7, STEP.lasts, STEP.shows)
+	ring(at.x, at.z, wide + STEP.far, top, wide, STEP.lasts, STEP.shows)
 	if speed > FAST: spray(Vector3(at.x, top + SURFACE, at.z), 3, 0.7 + speed * 0.18)
 
 # What's left of a trail fades on its own

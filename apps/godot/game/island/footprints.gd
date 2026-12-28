@@ -11,7 +11,7 @@ const KINDS := {
 	&"wetSand": { color = "#7d5f35", strength = 0.55, lasts = 8.0 },
 	&"dirt": { color = "#7c5230", strength = 0.42, lasts = 12.0 },
 }
-# How far to the side of the middle a foot comes down, in metres
+# How far to the side of the middle feet come down that do so together, in metres
 const ASIDE := 0.095
 # Just above the ground, for them to lie on it
 const LYING := 0.012
@@ -60,16 +60,17 @@ func _paw() -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
-# One print where someone stands on this kind of ground, `side` being 1 for the left foot and -1 for the right one, or two at 0
+# Two next to each other
+func leave_both(at: Vector3, yaw: float, ground: StringName, time: float) -> void:
+	for side: int in [1, -1]: leave(at + Vector3(cos(yaw), 0, -sin(yaw)) * ASIDE * side, yaw, ground, side, time)
+
+# One print where a foot came down on this kind of ground, `side` being 1 for the left one and -1 for the right one
 func leave(at: Vector3, yaw: float, ground: StringName, side: int, time: float) -> void:
 	# They'd be below what someone stands on, such as a log
 	if at.y > land.terrain_height(at.x, at.z) + Footing.ABOVE or not KINDS.has(ground): return
-	if side == 0:
-		for foot: int in [1, -1]: leave(at, yaw, ground, foot, time)
-		return
 	var kind: Dictionary = KINDS[ground]
-	var x := at.x + cos(yaw) * ASIDE * side
-	var z := at.z - sin(yaw) * ASIDE * side
+	var x := at.x
+	var z := at.z
 	# Flat on the slope, with its toes ahead
 	var ahead := _slope(x, z, sin(yaw), cos(yaw))
 	var across := _slope(x, z, cos(yaw), -sin(yaw))

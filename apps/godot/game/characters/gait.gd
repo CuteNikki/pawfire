@@ -1,16 +1,20 @@
 class_name Gait
 extends RefCounted
-## Counts someone's steps, by how high up they are: every time they come down is one.
+## Counts someone's steps: every time a foot that was up comes down is one, and both at once are one as well.
 
 ## How many there have been.
 var count := 0
-var _height := 0.0
-var _falling := false
+## Which foot the last one was: 1 for the left, -1 for the right, and 0 for both.
+var side := 0
+var _left_down := true
+var _right_down := true
 
 
-func update(height: float) -> void:
-	if _falling and (height == 0.0 or height > _height):
-		count += 1
-		_falling = false
-	elif height != _height: _falling = height < _height
-	_height = height
+func update(left_down: bool, right_down: bool) -> void:
+	var left := left_down and not _left_down
+	var right := right_down and not _right_down
+	_left_down = left_down
+	_right_down = right_down
+	if not left and not right: return
+	count += 1
+	side = int(left) - int(right)

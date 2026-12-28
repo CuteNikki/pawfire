@@ -243,12 +243,13 @@ func bits(at: Vector3, ground: StringName, count: int, up: float, out: Callable)
 
 # A foot comes down on `ground`, pushing off against the way someone goes: the left one with `side` at 1, the right one at -1,
 # and 0 for in between. `amount` is how much of the usual comes off the ground, and `dry` from 0 in the rain to 1.
-func step(at: Vector3, yaw: float, speed: float, ground: StringName, side: int, amount: float, dry: float) -> void:
+func step(at: Vector3, yaw: float, speed: float, ground: StringName, amount: float, dry: float) -> void:
 	if not ground or ground == &"puddle": return
 	var effort := pow(minf(1, speed / RUN), 1.5)
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
-	var foot := at + right * side * 0.09 - ahead * 0.08
+	# From under its heel
+	var foot := at - ahead * 0.06
 	var back := func(strength: float) -> Vector3: return (ahead * -randf_range(0.3, 1) + right * randf_range(-0.4, 0.4)) * strength
 	if STEP_DUST.has(ground):
 		var color := SeasonLook.linear(DUST[ground])

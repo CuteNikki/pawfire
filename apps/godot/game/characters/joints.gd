@@ -100,6 +100,9 @@ var bell_tuck := 0.0
 var loose := 0.0
 ## 1 to rest on whatever part of it is lowest, 0 to stand on its feet.
 var rest := 0.0
+## Whether a foot is on the ground, for those who take steps. That has nothing in between, so it stays out of blending.
+var left_down := true
+var right_down := true
 
 
 ## Everything as it is in a new one, which takes half as long as a copy of one.
@@ -168,6 +171,8 @@ func reset() -> Joints:
 	bell_tuck = 0.0
 	loose = 0.0
 	rest = 0.0
+	left_down = true
+	right_down = true
 	return self
 
 
@@ -616,6 +621,9 @@ func mirror() -> void:
 	tail_swing = -tail_swing
 	tail_tip = -tail_tip
 	reach_side = -reach_side
+	var was_down := left_down
+	left_down = right_down
+	right_down = was_down
 	var kept := 0.0
 	kept = left_arm
 	left_arm = right_arm

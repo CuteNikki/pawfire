@@ -3,7 +3,7 @@ render_mode skip_vertex_transform, unshaded, blend_mix, cull_disabled, depth_dra
 // Flames about a metre high on a sheet that faces the camera, with embers above them and smoke: fire.ts and `makeEmbers` of
 // Pawfire. Tongues rise, get narrower and come off, in bands from orange on the outside to pale yellow at the core. A corner's
 // color says what it's of: red is 0 for the flames, 0.5 for an ember and 1 for a puff of smoke, and green is which one of
-// `COUNT` that is.
+// `COUNT` that is. Blue is 1 for those of the smoke that always goes up from a campfire.
 #include "res://game/island/glowing.gdshaderinc"
 #include "res://game/sky/wind.gdshaderinc"
 
@@ -23,11 +23,22 @@ const float DRIFTS = 1.7;
 const float STEAMS = 2.2;
 const float STEAM_AFTER = 0.16;
 const float STEAM_OUT = 0.26;
-const float STEAM_HIGH = 1.5;
-const float STEAM_SIZE = 0.36;
+const float STEAM_HIGH = 2.9;
+const float STEAM_SIZE = 0.44;
 const float STEAM_COVERS = 0.5;
 const vec3 STEAM_LIT = vec3(1.0, 0.82, 0.66);
 const float STEAM = 2.0;
+// The smoke of a campfire: how often a puff of it goes all the way up in a second, from where to where, how wide they are at both ends and
+// how far they sway, in metres, and how well they cover what's behind them. Wet wood smokes more.
+const float SMOKES_OFTEN = 0.15;
+const vec2 SMOKE_HIGH = vec2(0.75, 5.4);
+const vec2 SMOKE_WIDE = vec2(0.3, 1.5);
+const float SMOKE_SWAYS = 0.22;
+const float SMOKE_DRIFTS = 2.6;
+const float SMOKE_COVERS = 0.34;
+const float SMOKE_WET = 0.16;
+const vec3 SMOKE_GRAY = vec3(0.62, 0.6, 0.63);
+const float WAFTS = 3.0;
 
 // How large the flames are, and how far along each puff of smoke is, only for a tail: below 0 there are none
 uniform float flames = 1.0;
@@ -78,6 +89,19 @@ void vertex() {
 			at = vec3(cos(angle) * 0.35 * age, 0.26 + age * 2.6, sin(angle) * 0.35 * age) + downwind * blow * age * DRIFTS;
 			shows = size * flames;
 			wide = EMBER_SIZE;
+		} else if (COLOR.b > 0.5) {
+			float age = fract(air_time * SMOKES_OFTEN + COLOR.g + beat);
+			float way = COLOR.g * TAU * 3.0 + beat;
+			// Slower the higher it gets, as it cools down
+			float risen = age * (1.5 - 0.5 * age);
+			at = vec3(sin(way + age * 5.0), 0.0, cos(way * 1.7 + age * 4.0)) * SMOKE_SWAYS * (0.3 + age);
+			at.y = mix(SMOKE_HIGH.x, SMOKE_HIGH.y, risen);
+			at += downwind * blow * age * (0.4 + 0.6 * age) * SMOKE_DRIFTS;
+			shows = smoothstep(0.0, 0.18, age) * smoothstep(1.0, 0.35, age) * (SMOKE_COVERS + SMOKE_WET * (1.0 - height)) * min(size, 1.0);
+			wide = mix(SMOKE_WIDE.x, SMOKE_WIDE.y, sqrt(age)) * 2.0;
+			kind = WAFTS;
+			beat += COLOR.g * 40.0;
+			blow = age;
 		} else if (is_campfire) {
 			vec4 hiss = hisses[INSTANCE_ID];
 			float i = COLOR.g * 5.0;
@@ -142,8 +166,10 @@ void fragment() {
 		// Curls that come apart, instead of a ball
 		float curls = noise(spot * 2.2 + vec2(beat, -blow * 3.0)) * 0.6 + noise(spot * 5.0 + vec2(beat, -blow * 5.0)) * 0.4;
 		float soft = 1.0 - min(1.0, dot(spot, spot));
-		vec3 lit = max(daylight, STEAM_LIT * (0.75 - 0.45 * blow));
-		ALBEDO = unlit(screen(mix(lit, vec3(1.0), 0.3)));
+		bool wafts = kind > WAFTS - 0.5;
+		// The fire shines on what's right above it
+		vec3 lit = wafts ? max(daylight, STEAM_LIT * mix(0.6, 0.12, smoothstep(0.0, 0.5, blow))) * SMOKE_GRAY : mix(max(daylight, STEAM_LIT * (0.75 - 0.45 * blow)), vec3(1.0), 0.3);
+		ALBEDO = unlit(screen(lit));
 		ALPHA = shows * smoothstep(0.0, 0.75, soft - (1.0 - curls) * (0.25 + 0.5 * blow)) * left_in_haze(-VERTEX.z);
 	} else if (kind > 0.25) {
 		bool is_ember = kind < 0.75;

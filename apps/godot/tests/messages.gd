@@ -62,6 +62,7 @@ func run() -> void:
 	session.want_game("chess")
 	session.get_up()
 	session.respawn()
+	session.tell_awake()
 	session.say("hello")
 	session.say("psst", "x")
 	session.say_to_friend("hey", "f")

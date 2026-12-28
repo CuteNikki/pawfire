@@ -15,6 +15,8 @@ var nature := "summer"
 var lightning := {}
 # Whether the player is in a tent or has another roof above them
 var has_roof := false
+# Whether it's the home screen, where the fire is only there behind the music
+var is_home := false
 # Whether there are animals at all, where the birds and gulls are that are awake, and the closest bee, or null
 var animals := true
 var birds := PackedVector3Array()
@@ -40,6 +42,9 @@ const LEAVES := { "spring": 0.8, "summer": 1.0, "fall": 1.0, "winter": 0.25 }
 # comes later than `LATE`, in seconds, has missed it.
 const EVERY := { &"bird": 5.2, &"gull": 24.0, &"owl": 52.0, &"grasshopper": 6.0 }
 const LATE := 0.5
+# How much of the fire is left on the home screen, and how long it takes to get all of it back at a camp, in seconds
+const HOME_FIRE := 0.5
+const FIRE_COMES := 1.5
 # In heavy rain, a drop hits the fire every so many seconds
 const SIZZLES := 0.28
 # How wide the squares are in each of which a grasshopper lives, in metres
@@ -100,6 +105,7 @@ var _bank := 0.0
 var _bank_at := Vector3.ZERO
 var _stream := 0.0
 var _flames := Vector3.ZERO
+var _fire_share := 1.0
 # Whether any fire burns at all. Without one, `_flames` is where the last one went out.
 var _burns := false
 var _tented := 0.0
@@ -119,6 +125,7 @@ func update(seconds: float) -> void:
 		_look(ears)
 	_blow(seconds)
 	_flow(seconds)
+	_fire_share = move_toward(_fire_share, HOME_FIRE if is_home else 1.0, seconds * (1.0 - HOME_FIRE) / FIRE_COMES)
 	_burn(ears)
 	_thunder(seconds, ears)
 	_live(ears)
@@ -192,7 +199,7 @@ func _flow(seconds: float) -> void:
 	_river.set_volume(_stream, _bank_at)
 
 func _burn(ears: Vector3) -> void:
-	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) if _burns else 0.0, _flames)
+	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) * _fire_share if _burns else 0.0, _flames)
 	if not _burns: return
 	_hiss()
 	var drops := floori(SharedTime.exact / SIZZLES)
@@ -201,7 +208,7 @@ func _burn(ears: Vector3) -> void:
 	var random := Rounds.Chance.new(Rounds.seed_of(["drop", roundi(_flames.x), roundi(_flames.z), drops]))
 	if random.next() >= rain: return
 	# Most drops are small
-	Sounds.play_at(&"sizzle", _flames, REACH[&"sizzle"], 0.2 + 0.8 * random.next() ** 2, 1.0, random.next() * SIZZLES)
+	Sounds.play_at(&"sizzle", _flames, REACH[&"sizzle"], (0.2 + 0.8 * random.next() ** 2) * _fire_share, 1.0, random.next() * SIZZLES)
 
 # Together with the steam, see `Things`
 func _hiss() -> void:
@@ -211,7 +218,7 @@ func _hiss() -> void:
 	var since := SharedTime.exact - hiss.from
 	if since < 0.0: return
 	_hissed = turn
-	if since < LATE: Sounds.play_take(&"hiss_in_snow" if snow > rain else &"hiss", hiss.take, hiss.higher, _flames, REACH[&"sizzle"], hiss.strength)
+	if since < LATE: Sounds.play_take(&"hiss_in_snow" if snow > rain else &"hiss", hiss.take, hiss.higher, _flames, REACH[&"sizzle"], hiss.strength * _fire_share)
 
 # Everyone hears it as late and as loud as they see it far away
 func _thunder(seconds: float, ears: Vector3) -> void:

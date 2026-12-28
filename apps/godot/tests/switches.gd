@@ -19,7 +19,7 @@ const LISTED := 100000
 const DOES: Array[StringName] = [
 	&"idle", &"walk", &"run", &"turn", &"jump", &"jump walking", &"jump running", &"fall", &"sit", &"dangle", &"lie", &"lieLeft", &"lieBack", &"lieRight", &"sleep", &"dance", &"pat", &"hug",
 	&"float", &"swim", &"sink", &"wade", &"splash", &"splash ring", &"splash wading", &"hover", &"fly", &"soar", &"lamp", &"rod", &"stick", &"ball", &"type", &"sit typing", &"ring", &"burn",
-	&"rain", &"blizzard", &"warm", &"wonders", &"crouch", &"sneak", &"fours", &"crawl",
+	&"rain", &"blizzard", &"warm", &"wonders", &"crouch", &"sneak", &"fours", &"crawl", &"doze", &"doze sit",
 ]
 
 class One extends RefCounted:
@@ -39,6 +39,8 @@ class One extends RefCounted:
 		state.rain = &"none"
 
 	func starts(what: StringName) -> void:
+		# Whoever does something else after dozing has been asleep for long
+		state.dozed = 0.0 if does else INF
 		does = what
 		time = 0.0
 		animal.stop_looping()
@@ -58,6 +60,7 @@ class One extends RefCounted:
 		state.above = 0.0
 		state.depth = 0.0
 		state.low = 0
+		state.dozes = what in [&"doze", &"doze sit"]
 		state.place = &""
 		state.rain = &"none"
 		animal.position.y = 0.0
@@ -67,6 +70,8 @@ class One extends RefCounted:
 			&"crouch", &"sneak", &"fours", &"crawl":
 				state.low = Sneaks.CRAWLS if what in [&"fours", &"crawl"] else Sneaks.CROUCHES
 				speed = { &"sneak": EveryWay.SNEAKS, &"crawl": EveryWay.CRAWLS }.get(what, 0.0)
+			&"doze": pass
+			&"doze sit": animal.play(&"sit")
 			&"walk": speed = WALK
 			&"run": speed = RUN
 			&"jump", &"jump walking", &"jump running", &"splash", &"splash ring", &"splash wading":
@@ -133,6 +138,7 @@ class One extends RefCounted:
 		time += FRAME
 		state.speed = move_toward(state.speed, speed, PUSH * FRAME)
 		if animal.notice: animal.notice.time = time
+		if state.dozes: state.dozed += FRAME
 		if does == &"turn": animal.rotation.y += 4.0 * FRAME
 		if not state.grounded and not state.flies and not state.sinking:
 			rise -= GRAVITY * FRAME

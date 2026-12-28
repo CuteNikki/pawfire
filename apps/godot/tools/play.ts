@@ -2,7 +2,8 @@
 // server of its own that is started here on a free port, in an empty folder, and stopped again. `steps.ts` has
 // `export default async ({ open, sleep, address }) => {}`: `open(name?, options)` opens the game for one more player, and gives
 // back Playwright's page with `shot(name)`, which saves build/shots/<name>.png. With `init` as an option, that script runs in the
-// page before anything else does. --cold leaves out the shaders that are compiled beforehand, and tools/export.ts knows the other flags.
+// page before anything else does. The menu comes by itself, but with `waits`, it's after the first press, as for
+// players. --cold leaves out the shaders that are compiled beforehand, and tools/export.ts knows the other flags.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -33,7 +34,8 @@ const address = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100 && !(await fetch(address).catch(() => null))?.ok; i++) await Bun.sleep(50);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=LocalNetworkAccessChecks'] });
 
-async function open(name = '', { width = 1280, height = 720, args = [] as string[], init = '', ...others } = {}) {
+async function open(name = '', { width = 1280, height = 720, args: more = [] as string[], init = '', waits = false, ...others } = {}) {
+  const args = waits ? more : ['--begins', ...more];
   const context = await browser.newContext({ viewport: { width, height }, ...others });
   const page: Page = await context.newPage();
   const said: string[] = [];

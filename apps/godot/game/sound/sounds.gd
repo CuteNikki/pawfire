@@ -178,9 +178,17 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: set_away(true)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: set_away(false)
 
-func _input(event: InputEvent) -> void:
-	if _is_awake: return
-	_is_awake = ((event is InputEventMouseButton or event is InputEventKey) and event.is_pressed()) or (event is InputEventScreenTouch and not event.pressed)
+func _input(event: InputEvent) -> void: if not _is_awake and can_wake(event): wake()
+
+func wake() -> void: _is_awake = true
+
+# Whether browsers let a page make sounds from this on: a key other than Escape, a mouse button, or a finger that's lifted
+static func can_wake(event: InputEvent) -> bool:
+	# Godot makes a mouse out of fingers, which presses too early
+	if event.device == InputEvent.DEVICE_ID_EMULATION: return false
+	if event is InputEventKey: return event.pressed and event.keycode != KEY_ESCAPE
+	if event is InputEventMouseButton: return event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]
+	return event is InputEventScreenTouch and not event.pressed and not event.canceled
 
 # The game can begin without most of them. What there is to see has the line for itself first, but not forever.
 func _wait_for_others() -> void:

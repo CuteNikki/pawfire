@@ -50,6 +50,8 @@ const FIRE = [3, 3] as const;
 /** Where to go as well, for what's only seen there: one for each look, so there's an odd number of them for days and nights to take turns. */
 const PLACES = [[-26, 60], [36, -88], [60, -6], [9, 7], [0, -9]] as const;
 const DOES = ['wave', 'dance', 'sit', 'love', 'cry', 'sleep'];
+/** How long it takes at most until one of everything was drawn, in seconds. */
+const GALLERY = 120;
 
 const TO = '--to=';
 /**
@@ -92,6 +94,7 @@ interface Heard {
 interface Use {
   /** At which times the menu takes it. */
   first: Set<string>;
+  /** None for what was only made at a moment that says nothing about seasons. */
   seasons: Set<string>;
   shadows: Set<boolean>;
   scaled: Set<boolean>;
@@ -113,23 +116,18 @@ export default async ({ open, sleep, bots }: any) => {
     const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, ...tour[0] })}`];
     const page = await open(`tour ${i}`, { init: LISTEN, args, ...(isPhone && PHONE) });
     const tell = (what: object) => page.evaluate((text: string) => (window as any).puppet(text), JSON.stringify(what));
-    const uses: { season: string; shadows: string; resolution: string; time: string; isMenu: boolean; used: number[] }[] = [];
+    const uses: { season: string | null; shadows: string; resolution: string; time: string; isMenu: boolean; used: number[] }[] = [];
     // Godot also makes some that it never draws with, which takes as long
     let known = 0;
-    const note = async ({ season, shadows, resolution, time }: (typeof tour)[number], isMenu: boolean) => {
+    // Whatever comes with an island is made once, so that it was spring by then has nothing to do with it
+    const note = async ({ season, shadows, resolution, time }: (typeof tour)[number], isMenu: boolean, isNew = false) => {
       const { used, count }: { used: number[]; count: number } = await page.evaluate('({ used: [...used], count: recorded.length })');
-      uses.push({
-        season,
-        shadows,
-        resolution,
-        time,
-        isMenu,
-        used: [...new Set([...used, ...Array.from({ length: count - known }, (_, i) => known + i)])],
-      });
+      const made = Array.from({ length: count - known }, (_, i) => known + i);
+      uses.push({ season: isNew ? null : season, shadows, resolution, time, isMenu, used: [...new Set([...used, ...made])] });
       known = count;
     };
     await page.until(/^ARRIVED/, 120);
-    await note(tour[0]!, tour[0]!.weather === 'clear');
+    await note(tour[0]!, tour[0]!.weather === 'clear', true);
     const look = async (settings: (typeof tour)[number], isMenu: boolean, does = {}) => {
       // At once, or lamps would still give light by day for a while
       await tell({ settings, settle: true, ...does });
@@ -142,8 +140,20 @@ export default async ({ open, sleep, bots }: any) => {
     // The menu comes first, so what that takes is known before anything else is there. It's only what everyone has to wait for, and not
     // everything it could ever show.
     for (const settings of tour) if (settings.weather === 'clear' && !settings.aurora) await look(settings, true);
+    // One of everything, as it's a matter of chance what is close enough to be seen, and which lamps are next to it
+    for (const shadows of new Set(tour.map((one) => one.shadows))) {
+      const settings = { ...tour[0]!, shadows };
+      await tell({ settings, settle: true });
+      await sleep(SETTLES);
+      await note(settings, false, true);
+      await page.evaluate('used.clear()');
+      await tell({ gallery: [shadows !== 'off', settings.resolution === SCALED] });
+      await page.until(/^GALLERY is done/, GALLERY);
+      await note(settings, false, true);
+    }
     await tell({ join: `Tour ${i}` });
     await sleep(3000);
+    await note(tour[0]!, false, true);
     for (const [at, settings] of tour.entries()) {
       for (const [x, z] of [FIRE, PLACES[at % PLACES.length]!]) await look(settings, false, { me: { x, z }, emote: DOES[at % DOES.length] });
     }
@@ -163,7 +173,7 @@ export default async ({ open, sleep, bots }: any) => {
           phone: new Set(),
         };
         if (isMenu) all.first.add(time);
-        all.seasons.add(season);
+        if (season) all.seasons.add(season);
         all.shadows.add(shadows !== 'off');
         all.scaled.add(resolution === SCALED);
         all.phone.add(isPhone);
@@ -190,12 +200,13 @@ export default async ({ open, sleep, bots }: any) => {
   };
   const seasonsOf = new Map<string, Set<string>>();
   for (const one of found.values()) seasonsOf.set(withoutLight(one), one.seasons.union(seasonsOf.get(withoutLight(one)) ?? new Set()));
+  const isForAll = (seasons: Set<string>) => !seasons.size || seasons.has(USUAL);
   const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, ...others }) => ({
     ...others,
     vertex: parts(others.vertex),
     fragment: parts(others.fragment),
     ...(first.size && { first: first.has(NOON.time) ? 'always' : 'dark' }),
-    ...(!seasonsOf.get(withoutLight(others))!.has(USUAL) && { seasons: [...seasonsOf.get(withoutLight(others))!] }),
+    ...(!isForAll(seasonsOf.get(withoutLight(others))!) && { seasons: [...seasonsOf.get(withoutLight(others))!] }),
     ...(shadows.size === 1 && { shadows: [...shadows][0] }),
     ...(scaled.size === 1 && { scaled: [...scaled][0] }),
     ...(phone.size === 1 && { phone: [...phone][0] }),

@@ -67,6 +67,8 @@ const WOOL_HIGH := 0.06
 
 ## Room for the drawn line under whatever touches the ground.
 const GAP := 0.012
+## How closely someone who swims follows their strokes, as `FOLLOWS`.
+const STROKES_FOLLOW := 24.0
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
 const SINK := 0.02
 ## The layer of characters. Fires and lamps leave it out of their `light_cull_mask`, as `game/light.gdshaderinc` has their light on
@@ -134,6 +136,11 @@ const FREE_ARMS: Array[StringName] = [&"cheer", &"laugh", &"dance", &"shrug", &"
 ## When the hearts begin to float up, in seconds, the snoring once it's asleep, and once it has eaten something just right.
 const HEARTS_AFTER: Dictionary[StringName, float] = {&"hug": 0.6, &"love": 0.3, &"kiss": 0.8}
 const SNORES_AFTER := 2.0
+## What `_doze` says of whoever lies there anyway, and what it does while it wakes up. Someone who has slept for so many seconds
+## doesn't sink any deeper.
+const LIES_THERE := &"lies there"
+const WAKING: Array[StringName] = [&"wake", &"wake sit"]
+const LONG_ASLEEP := 60.0
 ## How far a shoulder goes along.
 const SHRUG := 0.05
 ## A head this high is easy to reach. Lower ones need some bending down.
@@ -206,6 +213,13 @@ const SAME_FAR := 0.045
 ## By how much an arm can change before its curve is worked out again, in metres: up close, and from far away.
 const UNSEEN := 0.0003
 const UNSEEN_FAR := 0.008
+## From where to where legs and feet count as moved, as the cosine of how far they're turned: 0.3 and 0.6 radians for legs, and 0.6 and
+## 0.9 for feet, which tip a little on those who just stand there. How long folds take to be closed again, in seconds, and in
+## which steps lines get thicker, as nobody sees less.
+const LEG_MOVED := Vector2(0.955, 0.825)
+const FOOT_MOVED := Vector2(0.825, 0.62)
+const FOLDS_CLOSE := 1.2
+const LINE_STEP := 0.05
 ## A back that's turned by less than this looks the same, as numbers of a quaternion. A cape falls onto someone whose chest points up
 ## less than the first of these, and hangs from the second.
 const BACK_UNSEEN := 0.002
@@ -453,6 +467,9 @@ class State:
 	var place := &""
 	## Whether they write something in the chat.
 	var is_typing := false
+	## Whether it dozes, as nothing has been done with it for long, and for how many seconds: `INF` if it did before anyone saw it.
+	var dozes := false
+	var dozed := 0.0
 	## The server's clock in ms, which dances go by, or below 0 for none.
 	var time := -1.0
 	## The moment on that clock in which it is seen, in ms. Others are always seen a little late. Below 0 for none.
@@ -477,6 +494,8 @@ var notice: Notice
 ## Whether they are writing something, as of the last update.
 var is_typing := false
 var _thinking := Thinking.new()
+## Only there while it dozes or wakes up.
+var _dozing: Dozing
 ## When that began which it would have done by itself, had it not been busy with something else, in seconds.
 var _missed := -INF
 ## Where its left paw holds a lantern or a torch, seen from its chest.
@@ -493,7 +512,6 @@ var has_floatie := false:
 		has_floatie = on
 		_show_floatie()
 ## Whether it hops along on both feet at once.
-var feet_together := false
 ## How many times it did what it does now, as far as everyone who sees it knows.
 var count := 0
 ## What it does because it was told to, or an empty name.
@@ -577,6 +595,9 @@ var _back_turned := Vector4.ZERO
 var _arms_shown := PackedVector3Array()
 ## And where the middle of a short tail is.
 var _tail_shown := Vector4.ZERO
+## How far its legs have moved from how they were made, from 0 to 1, and what the lines know of that.
+var _legs_moved := 0.0
+var _legs_moved_shown := 0.0
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -591,6 +612,7 @@ var _open_until := 0.0
 var _feet := Gait.new()
 ## How it keeps above deep water without a swim ring.
 var swimming := Swimming.new()
+var _swims := false
 var _change: Change
 var _action := &"idle"
 var _way_name := &""
@@ -1290,12 +1312,21 @@ func since_burned() -> float: return _hurt
 func is_patted() -> bool: return _patted < PAT_SECONDS
 ## Seconds it has been in deep water, or 0 if it isn't.
 func sinking() -> float: return _under
+## Whether it swims by itself.
+func swims() -> bool: return _swims
 ## How many steps it has taken.
 func steps() -> int: return _feet.count
+## Which foot took the last one: 1 for the left, -1 for the right, 0 for both at once.
+func step_side() -> int: return _feet.side
+## Where the sole of a foot is in the world: 1 for the left one, -1 for the right one, and 0 for halfway between them.
+func foot_at(side: int) -> Vector3:
+	if not side: return (foot_at(1) + foot_at(-1)) / 2.0
+	var foot := _left_leg * _left_foot if side > 0 else _right_leg * _right_foot
+	return global_transform * (_hips * (foot * LegJoints.SOLE))
 ## Whether its paw is where it reaches for.
 func is_patting() -> bool: return emote == &"pat" and maxf(pose.left_reach, pose.right_reach) > 0.6
 ## How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one.
-func strokes() -> int: return Poses.beats_until(_under) if _under else Poses.strokes_until(_time)
+func strokes() -> int: return Poses.beats_until(_under) if _under else (swimming.strokes() if _swims else Poses.strokes_until(_time))
 ## How it pats someone, 0 for strokes, and how often its paw came down by now. Below 0 if it doesn't.
 func pat_style() -> int: return _takes.style if is_patting() else -1
 func pats() -> int: return Poses.pats_until(_takes.style, emote_seconds)
@@ -1400,6 +1431,8 @@ func update(state: State, seconds: float) -> void:
 		_fell = smoothstep(JUMPS_LAST, LONG_FALL, _falling)
 		_landing.begin(_drops, Rounds.seed_of([_seed, _jumped, "lands"]), state.speed > 0.1, _has_free_paws())
 	_get_wet(state, lands, seconds)
+	_swims = state.swims
+	swimming.stroke = state.outing.number
 	swimming.update(state.swims, state.speed, seconds)
 	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
 	elif wings.flew: wings.rest()
@@ -1424,12 +1457,16 @@ func update(state: State, seconds: float) -> void:
 	_glance = 0.0
 	# Changes are smooth by themselves
 	var pace := SHAKES if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (GOES_WITH if _change or _landing.is_on() or _gait.is_valid() or emote == &"dance" or _scoots else FOLLOWS)
-	if pace < SHAKES: pace *= lerpf(1.0, Wading.FOLLOWS, in_water)
+	# Strokes have the water in them already
+	if state.swims: pace = maxf(pace, STROKES_FOLLOW)
+	elif pace < SHAKES: pace *= lerpf(1.0, Wading.FOLLOWS, in_water)
 	_pace += (pace - _pace) * (1.0 - exp(-PACE_CHANGES * seconds))
 	var share := 1.0 - exp(-_pace * seconds)
 	_lags = (1.0 - share) * seconds / share if share else 0.0
 	var target := _pose(state, seconds)
 	var steps := _gait.is_valid() and not state.floating
+	var stands := state.grounded and not state.floating
+	_feet.update(not stands or target.left_down, not stands or target.right_down)
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
@@ -1499,8 +1536,9 @@ func update(state: State, seconds: float) -> void:
 	if _cloth: _swing_cloth(state, seconds)
 	if _has_back or _is_neck_moved: _turn_back()
 	_update_face(state, seconds)
+	if not _is_plain: _open_folds(state.grounded and not state.floating, seconds)
 	_show_bones()
-	if emote or snacking or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
+	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
 
 
 ## The dance or the hug, while it's at it.
@@ -1559,6 +1597,26 @@ func _thinks(state: State) -> StringName:
 	return &"sit" if is_seated else &"idle"
 
 
+# What it dozes or wakes up with, if there's nothing else to do: a set of `Dozing`, or `LIES_THERE` for whoever only closes its eyes
+func _doze(state: State, action: StringName, is_free: bool, seconds: float) -> StringName:
+	if not _dozing: _dozing = Dozing.new()
+	if state.dozes: _dozing.sleep(state.dozed)
+	elif _dozing.is_dozing(): _dozing.wake(_now())
+	else: _dozing.awake += seconds
+	var lies := is_lying(action)
+	var is_calm := is_free and (action == &"idle" or action == &"sit" or (lies and state.dozes)) and not is_patted() and not is_burning() and not state.is_typing and not state.floating
+	if not _dozing.is_dozing():
+		var goes_on := is_calm and not notice and _dozing.is_waking(_takes.style if _way_name in WAKING else 0)
+		if not goes_on:
+			_dozing = null
+			return &""
+		return &"wake" if action == &"idle" else &"wake sit"
+	if not is_calm: return &""
+	if lies: return LIES_THERE
+	if state.place == &"spring": return &"doze spring" if action == &"idle" else &"doze springSit"
+	return &"doze" if action == &"idle" else &"doze sit"
+
+
 # What it waits with, if that's all it does
 func _waits(state: State) -> StringName:
 	for one: Doing in [fishing, snacking, snowing]: if one: return one.waits()
@@ -1605,8 +1663,10 @@ func _pose(state: State, seconds: float) -> Joints:
 	# What it does there, by where that is. Whoever has something in its paws only does what goes with that.
 	var busy := fishing != null or snacking != null or snowing != null
 	var set_name := action if action != &"jump" else _jumps
-	var waits := _waits(state) if (busy or has_lamp) and (action == &"idle" or action == &"sit") else &""
-	if waits: set_name = Waiting.STANDING[waits] if action == &"idle" else Waiting.SITTING[waits]
+	var sleeps := _doze(state, action, still and not busy, seconds) if state.dozes or _dozing else &""
+	var waits := _waits(state) if (busy or has_lamp) and not sleeps and (action == &"idle" or action == &"sit") else &""
+	if sleeps and sleeps != LIES_THERE: set_name = sleeps
+	elif waits: set_name = Waiting.STANDING[waits] if action == &"idle" else Waiting.SITTING[waits]
 	elif not busy and state.place:
 		if action == &"idle": set_name = Fidgets.standing(state.place)
 		elif action == &"sit": set_name = Fidgets.sitting(state.place)
@@ -1621,7 +1681,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif action == &"hug" and _hug: style = _hug.seed_ % (Poses.POSES[&"hug"] as Array).size()
 	else:
 		if not does and (walking or action == &"fly" or action == &"soar"): _takes.go(set_name, state.outing)
-		else: _takes.update(set_name, _seed, _time, count if does else _jumped)
+		else: _takes.update(set_name, _seed, _time, _dozing.woke_at if sleeps else (count if does else _jumped))
 		style = _takes.style
 		side = _takes.side if action != &"jump" or _jumps == &"jump" else _leads
 	# Pats with the paw on that side, and does what takes only one with the one that's free
@@ -1632,7 +1692,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif waits: side = -1
 	var is_calm := action == &"idle" or action == &"sit" or action == &"crouch" or action == &"fours"
 	# Whoever swims has all paws in the water
-	if is_calm:
+	if is_calm and not sleeps:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
 		var began := _time - _takes.since
 		var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
@@ -1650,13 +1710,14 @@ func _pose(state: State, seconds: float) -> Joints:
 		var its := Fidgets.face_at(_take_faces, _takes.since)
 		if its: _beat = its
 	if state.is_typing and _thinking.is_on() and is_calm: _beat = _thinking.face()
+	if sleeps: _beat = _dozing.face(style, sleeps == LIES_THERE, take in Dozing.SNORING, _seed, _time)
 	if state.swims and swimming.is_tired(): _beat = swimming.face()
 	to.look_turn = _beat.turn
 	to.look_tilt = _beat.tilt
 	to.look_nod = _beat.nod
 	if is_lying(does): to.tail_roll = sin(_time * 1.7) * 0.16
 	# Emotes move the tail themselves, and those who dance together do so in sync
-	elif not walking and (not does or does == &"sit"): _takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
+	elif not walking and (not does or does == &"sit") and not (sleeps and _dozing.is_dozing()): _takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
 	if _hurt < HURT_SECONDS: to.tail_puff = 1.0 - _hurt / HURT_SECONDS
 	# Whatever it does, that fire has to go out
 	if is_burning(): to.tail_shake = 0.26
@@ -1667,8 +1728,6 @@ func _pose(state: State, seconds: float) -> Joints:
 		var effort := minf(1.0, maxf(speed, _usual_speed * KEEPS_STEPS) / RUN_SPEED)
 		_takes.wag(&"walk" if low else gait, to, _seed, _time, _stride, effort)
 		_walk(take, to, state.outing, effort, seconds)
-		_feet.update(to.hop)
-		feet_together = to.left_leg == to.right_leg
 	else:
 		# Every stop makes the next walk start with either foot
 		_stride = 0.0 if side > 0 else PI
@@ -1679,9 +1738,12 @@ func _pose(state: State, seconds: float) -> Joints:
 			_gait_changes = 0.0
 			_stopped = 0.0
 			_stopped_from = minf(1.0, _usual_speed / RUN_SPEED)
-		if action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
+		if set_name == sleeps: take.call(to, _time, minf(_dozing.dozed, LONG_ASLEEP) if _dozing.is_dozing() else _dozing.awake)
+		elif action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
 		elif not does: take.call(to, _takes.since if is_calm else _time, 0.0)
-	if does: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
+	if does and set_name != sleeps: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
+	if sleeps == LIES_THERE: Dozing.breathe(to, _time, Dozing.lies(_dozing.dozed))
+	if sleeps: _dozing.dream(to, sleeps == LIES_THERE, _seed, _time)
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	var scoots := Scoots.push(_turns) if state.grounded and not state.floating and (does == &"sit" or is_lying(does)) else 0.0
 	_scoots += (scoots - _scoots) * (1.0 - exp(-SCOOTS_BEGIN * seconds))
@@ -1713,7 +1775,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
 	if _wears_ring(): Poses.arms_over_ring(to, state.floating and not does, _time, speed, walking and not state.floating)
 	if state.floating and does == &"pat" and _pats_well: Poses.kick(to, _time, 0.0)
-	elif state.swims: swimming.paddle(to, speed)
+	elif state.swims: swimming.paddle(to)
 	elif state.floating and does != &"sit": Poses.swim(to, _time, speed)
 	if in_water and not does and state.grounded and not state.floating and not is_burning():
 		if walking: Wading.walk(to, in_water, _time, _stride, minf(1.0, speed / RUN_SPEED), _has_free_paws())
@@ -1755,7 +1817,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), smoothstep(0.0, 1.0, _bows_far))
 		if _wears_ring(): Poses.arms_over_ring(to, false, _time, 0.0)
 	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
-	if state.flies and not does: wings.steer(to)
+	if state.flies and not does: wings.steer(to, _time)
 	if _began:
 		_began = false
 		_way_name = &""
@@ -2821,6 +2883,26 @@ func _show_tail_to_cape() -> void:
 	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", now)
 
 
+## Lines are thinner in folds, and those between the legs are open once those move. They stay as they are for legs that hardly do, and
+## only go back once somebody stands again, not between two steps. In the air and in water nobody stands on them, and no dance keeps them still.
+func _open_folds(on_ground: bool, seconds: float) -> void:
+	var dances := emote == &"dance"
+	var stays := dances or _gait.is_valid()
+	if stays and _legs_moved == 1.0: return
+	var is_open := float(dances or not on_ground)
+	for leg: Basis in [_left_leg.basis, _right_leg.basis]: is_open = maxf(is_open, smoothstep(LEG_MOVED.x, LEG_MOVED.y, _alike(leg)))
+	for foot: Basis in [_left_foot.basis, _right_foot.basis]: is_open = maxf(is_open, smoothstep(FOOT_MOVED.x, FOOT_MOVED.y, _alike(foot)))
+	_legs_moved = maxf(is_open, _legs_moved - (0.0 if stays else seconds / FOLDS_CLOSE))
+	var shown := snappedf(_legs_moved, LINE_STEP)
+	if shown == _legs_moved_shown: return
+	_legs_moved_shown = shown
+	_mesh.set_instance_shader_parameter(&"legs_moved", shown)
+
+
+# The cosine of how far something is turned
+static func _alike(way: Basis) -> float: return (way.x.x + way.y.y + way.z.z - 1.0) / 2.0
+
+
 ## Hands all of that to the skeleton.
 func _show_bones() -> void:
 	var bones := _skeleton
@@ -3005,7 +3087,7 @@ func _update_face(state: State, seconds: float) -> void:
 func _float_up(state: State, seconds: float) -> void:
 	var is_delicious := snacking != null and snacking.is_delicious
 	var loved: bool = is_patted() or is_delicious or (emote in HEARTS_AFTER and emote_seconds > HEARTS_AFTER[emote])
-	var asleep := emote == &"sleep" and emote_seconds > SNORES_AFTER
+	var asleep := (emote == &"sleep" and emote_seconds > SNORES_AFTER) or (_dozing != null and _dozing.dozed > Dozing.SNORES)
 	if loved and not _hearts:
 		_hearts = Floating.new(true)
 		add_child(_hearts)

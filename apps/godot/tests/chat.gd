@@ -4,6 +4,7 @@ extends "res://tests/checks.gd"
 func run() -> void:
 	loudness()
 	field()
+	typed_field()
 	writing()
 
 func loudness() -> void:
@@ -51,6 +52,22 @@ func field() -> void:
 	session.chat.go_along()
 	is_equal(session.chat.lines.size(), 0, "none of it goes along")
 	session.free()
+
+# The field tells about letters a little later than they are in it, and it may be drawn again before that
+func typed_field() -> void:
+	var typed := UiField.new()
+	root.add_child(typed)
+	typed.shown = "he"
+	typed.text = "hey"
+	typed.caret_column = 3
+	typed.shown = "he"
+	is_equal([typed.text, typed.caret_column], ["hey", 3], "the newest letter stays")
+	typed.text_changed.emit("hey")
+	typed.shown = "hey"
+	is_equal([typed.text, typed.caret_column], ["hey", 3], "and comes back the same")
+	typed.shown = ""
+	is_equal(typed.text, "", "gone once it's sent")
+	typed.free()
 
 func writing() -> void:
 	var told := []

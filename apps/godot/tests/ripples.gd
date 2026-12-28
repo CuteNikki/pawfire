@@ -80,7 +80,7 @@ func _in_a_puddle() -> void:
 	puddles.free()
 
 func _be(at: Vector3, speed: float, steps: int) -> void:
-	_splashes.follow({ &"me": { at = at, speed = speed, steps = steps } }, FRAME)
+	_splashes.follow({ &"me": { at = at, speed = speed, steps = steps, foot = at } }, FRAME)
 	_splashes.update(FRAME)
 
 func _stay(at: Vector3, seconds: float) -> void:

@@ -20,6 +20,10 @@ const ICON := 14.0
 # The microphone, beside a name and without one
 const METER := 24.0
 const METER_ALONE := 32.0
+# The bar with how much longer someone can swim: how large it is, with an edge around what's left, and in how many steps it shrinks
+const STRENGTH := Vector2(72, 12)
+const STRENGTH_EDGE := 3.0
+const STRENGTH_STEPS := 66.0
 # The part of its icon that fills up, on 24 pixels
 const FULL := Rect2(9, 2, 6, 13)
 # The three dots while they write something, that go up one after the other: how big they are, how far they rise, and in seconds
@@ -65,6 +69,14 @@ var slot: Control = null:
 # How loud they are, from 0 to 1, or below 0 without a microphone that is on
 var level := -1.0
 var is_silenced := false
+# How much longer someone can swim, from 1 to 0, or below 0 for those who don't
+var strength := -1.0:
+	set(value):
+		# In so many steps that nobody sees them
+		value = ceilf(value * STRENGTH_STEPS) / STRENGTH_STEPS if value >= 0.0 else -1.0
+		if strength == value: return
+		strength = value
+		queue_redraw()
 # Whether they are writing something, which is where the next message will be
 var is_typing := false:
 	set(on):
@@ -204,12 +216,26 @@ func _draw() -> void:
 	elif level >= 0:
 		_draw_meter(Vector2(0, -METER_ALONE / 2.0), METER_ALONE)
 		bottom -= METER_ALONE
+	if strength >= 0: bottom = _draw_strength(bottom)
 	if _action != null: bottom = _draw_bubble(_action, bottom)
 	if _remark != null: bottom = _draw_bubble(_remark, bottom)
 	if is_typing: bottom = _draw_dots(bottom)
 	for i in range(_said.size() - 1, -1, -1): bottom = _draw_bubble(_said[i], bottom)
 
 func _takes(wide: float, top: float) -> void: box = box.merge(Rect2(-wide / 2.0, top, wide, -top))
+
+# How much is left, on a bar that turns red once they are tired
+func _draw_strength(bottom: float) -> float:
+	var size := STRENGTH * Ui.text_scale
+	var at := Vector2(-size.x / 2.0, bottom - GAP - size.y).round()
+	var corner := roundi(size.y / 2.0)
+	draw_style_box(_box(Ui.color(&"tag", 0.75), corner, false), Rect2(at, size))
+	var edge := STRENGTH_EDGE * Ui.text_scale
+	var inner := size - Vector2.ONE * edge * 2.0
+	var is_low := strength < 1.0 - Swimming.TIRES / Swimming.LASTS
+	draw_style_box(_box(Ui.color(&"destructive-fill" if is_low else &"ring"), roundi(inner.y / 2.0), false), Rect2(at + Vector2.ONE * edge, Vector2(maxf(inner.y, inner.x * strength), inner.y)))
+	_takes(size.x, at.y)
+	return at.y
 
 func _draw_bubble(bubble: Bubble, bottom: float) -> float:
 	var at := Vector2(-bubble.size.x / 2.0, bottom - GAP - bubble.size.y).round()

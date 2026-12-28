@@ -142,7 +142,7 @@ func _enter(one: Dictionary) -> bool:
 	# Nothing was picked yet, so it only asks
 	if _picked == 0 and Commands.is_question(_text): return false
 	# Nor is there more to say
-	if one.kind == "command" and not one.command.needs and _text.strip_edges().to_lower() == Commands.usage_of(one.command): return false
+	if one.kind == "command" and Commands.is_whole(one.command, _text): return false
 	_complete(one)
 	return true
 
