@@ -93,6 +93,15 @@ const BRANCHES := { &'pine': 1.35, &'oak': 2.1, &'birch': 1.05, &'rock': 0.0 }
 const DENSITY_OAK := 0.3
 const DENSITY_PINE := 2.4
 const DENSITY_ROCK := 0.26
+const DENSITY_YOUNG_PINE := 0.55
+const DENSITY_YOUNG_OAK := 0.08
+## Young trees: how big they are, and how much more room they have, for everyone to get around them.
+const YOUNG := { &'pine': [0.38, 0.66], &'oak': [0.5, 0.75] }
+const YOUNG_ROOM := 0.2
+const YOUNG_IN_WOODS := 0.12
+## How big a tree still gets out at the edge of its wood, next to one in the middle of it.
+const PINE_AT_EDGE := 0.55
+const BIRCH_AT_EDGE := 0.6
 ## No trees or rocks stand where this much of a spot belongs to the beach that a way leads to.
 const STRAND_BARE := 0.4
 ## The furthest away anything can be that a tree or a rock needs room from, in metres.
@@ -1567,11 +1576,12 @@ func _scatter(random: LandRandom, props: Array[Prop]) -> void:
 		var left := floori(Spot.BIRCHES.per * (Spot.BIRCHES.reach * Spot.BIRCHES.reach) * PI + 0.5)
 		for attempt in left * 40:
 			if left <= 0: break
-			# Fewer of them further out
+			# Fewer and smaller ones further out
 			var turn := random.next() * TURN
-			var at := wood.beside(turn, random.next() * Spot.BIRCHES.reach)
-			if _grow(&'birch', at.x, at.z, random.between(0.8, 1.25), 1): left -= 1
-	# Oaks out in the open, pines close together with small ones at the edge of the woods
+			var out := random.next()
+			var at := wood.beside(turn, out * Spot.BIRCHES.reach)
+			if _grow(&'birch', at.x, at.z, random.between(0.8, 1.25), 1, 1 - (1 - BIRCH_AT_EDGE) * out * out): left -= 1
+	# Oaks out in the open, pines close together and lower towards the edge of the woods
 	var squares := land._squares
 	var count := squares.size() / 2
 	var left := floori(DENSITY_OAK * land.area / 100 + 0.5)
@@ -1603,7 +1613,8 @@ func _scatter(random: LandRandom, props: Array[Prop]) -> void:
 		if luck > depth * depth + CLOSE_CALL: continue
 		depth = land.woods(x, z)
 		if luck > depth * depth: continue
-		if _grow(&'pine', x, z, random.between(0.6, 0.95) + depth * 0.4, 1): left -= 1
+		var grown := PINE_AT_EDGE + (1 - PINE_AT_EDGE) * smoothstep(0.2, 0.95, depth)
+		if _grow(&'pine', x, z, random.between(0.6, 0.95) + depth * 0.4, 1, grown): left -= 1
 	# Rocks lie together, a big one with smaller ones around it
 	left = floori(DENSITY_ROCK * land.area / 100 + 0.5)
 	for attempt in left * 60:
@@ -1616,10 +1627,32 @@ func _scatter(random: LandRandom, props: Array[Prop]) -> void:
 			var at := Point.new(x, z).beside(random.next() * TURN, 2.1)
 			_grow(&'rock', at.x, at.z, random.between(0.45, 0.75), 0.1)
 		left -= 1
+	# Young trees come up last, wherever there's still room: pines around the woods and a few of them inside, oaks in the open
+	for kind: StringName in YOUNG:
+		left = floori((DENSITY_YOUNG_PINE if kind == &'pine' else DENSITY_YOUNG_OAK) * land.area / 100 + 0.5)
+		for attempt in left * 60:
+			if left <= 0: break
+			if attempt & 255 == 0: await _breathe(1)
+			var i := int(random.next() * count) * 2
+			var x := squares[i] + random.next() * STRIDE
+			var z := squares[i + 1] + random.next() * STRIDE
+			var depth := land.woods(x, z)
+			if kind == &'pine':
+				if random.next() >= maxf(4 * depth * (1 - depth), depth * YOUNG_IN_WOODS): continue
+			elif depth >= 0.4:
+				continue
+			var size := random.between(YOUNG[kind][0], YOUNG[kind][1])
+			if _grow(kind, x, z, size + YOUNG_ROOM, 1, size / (size + YOUNG_ROOM)): left -= 1
 
 
-## Has a tree or a rock grow at a spot, if there's room for it and the ground is at least `lowest`.
-func _grow(kind: StringName, x: float, z: float, size: float, lowest: float) -> bool:
+## How wide a trunk is, in metres. The branches of a small pine are too low to walk below.
+func _trunk_of(kind: StringName, size: float) -> float:
+	return size * (0.9 - 0.45 * smoothstep(0.6, 0.95, size) if kind == &'pine' else 0.45)
+
+
+## Has a tree or a rock grow at a spot, if there's room for its `size` and the ground is at least `lowest`. It got as big as
+## `grown` of that.
+func _grow(kind: StringName, x: float, z: float, size: float, lowest: float, grown := 1.0) -> bool:
 	var land := _land
 	var is_rock := kind == &'rock'
 	var radius := (0.85 if is_rock else 0.45) * size
@@ -1657,9 +1690,9 @@ func _grow(kind: StringName, x: float, z: float, size: float, lowest: float) -> 
 	var prop := Prop.new(x, z)
 	prop.kind = kind
 	prop.y = y
-	prop.radius = radius
 	prop.rotation = growing.random.next() * TURN
-	prop.scale = size
+	prop.scale = size * grown
+	prop.radius = radius if is_rock else _trunk_of(kind, prop.scale)
 	if is_rock:
 		# One after the other, for no two next to each other to be the same
 		prop.shape = growing.rocks % RockShapes.COUNT
