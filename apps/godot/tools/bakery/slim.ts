@@ -15,6 +15,9 @@ const ARM = { pieces: [1, 7], bend: 0.2, wrist: -0.12 };
 const COMES_OUT = { near: 0.02, weight: 2 };
 /** So does cloth that hangs, less far. */
 const CLOTH_BENDS = 0.07;
+/** And around whoever wears it: a flat hem would be joined right across from one side to the other, and cut through the legs of someone who sits. */
+const HEM_BENDS = 0.1;
+const HEM_WIDE = 0.25;
 const { MeshoptSimplifier } = await import(`${import.meta.dir}/../../../pawfire/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;
 
@@ -36,7 +39,7 @@ export function slim(shape: Shape, index: Uint32Array, error: number, hangs?: (c
   const position = Float32Array.from(shape.getAttribute('position').array);
   const count = position.length / 3;
   const [normal, own, fold, piece] = ['normal', 'own', 'fold', 'piece'].map((name) => shape.getAttribute(name).array) as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
-  const each = 8 + covers.length;
+  const each = 9 + covers.length;
   const known = new Float32Array(count * each);
   for (let i = 0; i < count; i++) {
     // Only heads have edges between colors in between their corners
@@ -51,7 +54,8 @@ export function slim(shape: Shape, index: Uint32Array, error: number, hangs?: (c
     const along = ARM.pieces.includes(piece[i]!) ? Math.min(1, Math.max(0, position[i * 3 + 1]! / ARM.wrist)) : 0;
     const down = hangs?.(i) ?? 0;
     known[i * each + 7] = 4 * along * (1 - along) * ARM.bend + 4 * down * (1 - down) * CLOTH_BENDS;
-    covers.forEach((field, k) => (known[i * each + 8 + k] = Math.max(-COMES_OUT.near, Math.min(COMES_OUT.near, field(...spot))) * COMES_OUT.weight));
+    known[i * each + 8] = (down * (spot[0] ** 2 + spot[2] ** 2)) / HEM_WIDE * HEM_BENDS;
+    covers.forEach((field, k) => (known[i * each + 9 + k] = Math.max(-COMES_OUT.near, Math.min(COMES_OUT.near, field(...spot))) * COMES_OUT.weight));
   }
   // It measures those as a share of the size of the shape
   const size = MeshoptSimplifier.getScale(position, 3);

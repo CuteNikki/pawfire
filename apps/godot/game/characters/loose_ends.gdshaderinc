@@ -12,6 +12,9 @@ instance uniform vec4 hem : instance_index(1);
 instance uniform vec4 legs : instance_index(2);
 // How far ahead its front is where it begins to hang and at the hem, and how far to the side its sides are at both, in metres
 instance uniform vec4 cloth_around : instance_index(3);
+// Where cloth that can lie in a lap begins to hang, as a plane that faces up: the x and z of its way up, how high that is now, and how
+// high it is on someone who stands. All 0 without such cloth.
+instance uniform vec4 waist : instance_index(6);
 // How much further out what's on the back is than on bare fur, on the chest and behind, in metres
 instance uniform vec2 back_out : instance_index(4);
 // How the chest is turned against the whole character, as the x, y and z of a quaternion, and how much a cape lies on it, from 0 to 1
@@ -73,8 +76,9 @@ const vec2 LAP_SHARES = vec2(0.3, 0.62);
 const float LAP_BEGINS = 0.25;
 const float LAP_SINKS = 0.03;
 const float LAP_THICK = 0.06;
-// Around the legs it has to be wider
-const float LAP_WIDER = 0.035;
+// Around the legs it has to be wider, and at its sides just as much as in front
+const float LAP_WIDER = 0.045;
+const vec2 LAP_WIDENS = vec2(-0.08, 0.04);
 const vec2 LAP_SIDES = vec2(0.08, 0.17);
 const float BETWEEN_LEGS = 0.09;
 const vec2 BESIDE_LEGS = vec2(0.17, 0.25);
@@ -109,13 +113,30 @@ vec3 cloth_moved(vec3 vertex, vec3 rest, float down, float moves, mat4 model) {
 		vec2 to = mix(vec2(mix(cloth_around.x, LAP_BEND.x, min(down / LAP_SHARES.x, 1.0)), LAP_BEND.y), LAP_HEM, bends * bends * (down - LAP_SHARES.x) / (1.0 - LAP_SHARES.x));
 		to += normalize(vec2(bends, 1.0 - bends * 0.8)) * above;
 		to.y -= LAP_SINKS * (1.0 - smoothstep(0.0, BETWEEN_LEGS, abs(rest.x)));
-		float front = smoothstep(LAP_FRONT.x, LAP_FRONT.y, rest.z) * smoothstep(0.0, LAP_BEGINS, down) * legs.x;
+		float lies = smoothstep(0.0, LAP_BEGINS, down) * legs.x;
+		float front = smoothstep(LAP_FRONT.x, LAP_FRONT.y, rest.z) * lies;
 		by.zy += (to - vertex.zy) * front * (1.0 - smoothstep(BESIDE_LEGS.x, BESIDE_LEGS.y, abs(rest.x)));
-		by.x += sign(rest.x) * smoothstep(LAP_SIDES.x, LAP_SIDES.y, abs(rest.x)) * LAP_WIDER * front;
+		by.x += sign(rest.x) * smoothstep(LAP_SIDES.x, LAP_SIDES.y, abs(rest.x)) * smoothstep(LAP_WIDENS.x, LAP_WIDENS.y, rest.z) * LAP_WIDER * lies;
 		float sunk = max(CLOTH_LIES - vertex.y - by.y, 0.0) * legs.x;
 		by += vec3(out_there.x * CLOTH_SPREADS, 1.0, out_there.y * CLOTH_SPREADS) * sunk;
 	}
 	return by;
+}
+
+// Feet of someone who sits are higher up than the waist of what they wear, and in the fold where that rises over them they'd come
+// through. So whatever is below the waist of someone who stands stays below it, where cloth hides it: from how much of a lap on, and how
+// far below. Tails are behind, and soles nearly keep their shape.
+const float GIVES_WAY = 0.12;
+const float BELOW_WAIST = 0.012;
+const float TAILS = -0.1;
+const vec2 SOLES = vec2(-0.005, 0.03);
+
+vec3 below_lap(vec3 vertex, vec3 rest) {
+	// What's above the waist is the belly
+	if (legs.x <= 0.0 || rest.y >= waist.w || rest.z < TAILS) return vec3(0.0);
+	vec3 up = vec3(waist.x, sqrt(1.0 - dot(waist.xy, waist.xy)), waist.y);
+	float over = max(dot(vertex, up) - waist.z + BELOW_WAIST, 0.0) * smoothstep(SOLES.x, SOLES.y, rest.y);
+	return -up * over * min(legs.x / GIVES_WAY, 1.0);
 }
 
 // What's on the back lies on the clothes below it, whatever those are: this far away from the middle of the chest

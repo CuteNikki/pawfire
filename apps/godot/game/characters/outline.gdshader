@@ -19,6 +19,7 @@ const float NEARER = 0.022;
 const float NEARER_SHARE = 0.4;
 // What's around the neck has folds that lie close to each other: its line only comes this share of the way forward, and no further
 const float NECKWEAR_SHARE = 0.6;
+const int BODY = 0;
 const int NECKWEAR = 3;
 const int HAT = 5;
 const int CLOTHES = 6;
@@ -45,6 +46,7 @@ void vertex() {
 	int piece = int(CUSTOM0.w + 0.01) / 8;
 	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
 	else if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, CUSTOM1.xyz, CUSTOM2.w, legs.w, MODEL_MATRIX);
+	else if (piece == BODY) VERTEX += below_lap(VERTEX, CUSTOM1.xyz);
 	else if (piece == BACK) VERTEX += on_back(VERTEX, CUSTOM1.xyz, CUSTOM2.w, MODEL_MATRIX);
 	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 to_eye = PROJECTION_MATRIX[3][3] == 1.0 ? vec3(0.0, 0.0, 1.0) : normalize(-seen.xyz);

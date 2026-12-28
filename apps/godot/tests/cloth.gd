@@ -10,7 +10,7 @@ const NEARLY := 0.004
 const CLEARLY := 0.03
 # The furthest a hem gets, for it to never look torn
 const MOST := 0.3
-const KNOWN := { moves = 0.4, around = [0.2, 0.25, 0.2, 0.28] }
+const KNOWN := { moves = 0.4, from = 0.3, around = [0.2, 0.25, 0.2, 0.28] }
 
 func run() -> void:
 	settles()
