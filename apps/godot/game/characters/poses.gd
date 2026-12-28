@@ -32,6 +32,8 @@ const WAVES_HIGH := 0.6
 ## Which way an elbow folds for the paw to go up or down from there, if the arm is held out to its side.
 const ELBOW_UP := PI / 2.0
 const ELBOW_DOWN := -PI / 2.0
+## How much of the way from one side to the other it takes for a paw to go up in the disco.
+const DISCO_SNAPS := 0.45
 
 ## Staying where it is, up there.
 static var HOVERING: Array[Callable] = [_hovering_1, _hovering_2, _hovering_3]
@@ -1253,13 +1255,24 @@ static func _dance_4(pose: Joints, time: float, _effort: float) -> void:
 static func _dance_5(pose: Joints, time: float, _effort: float) -> void:
 	var side := sin(beat_of(time) * 0.8)
 	bounce(pose, beat_of(time) * 1.6, 0.05)
-	pose.left_arm = 1.75 if side > 0.0 else 0.35
-	pose.right_arm = 0.35 if side > 0.0 else 1.75
-	pose.shift = side * -0.03
+	# There in no time, and then it stays for the beat
+	var points := smooth(-DISCO_SNAPS, DISCO_SNAPS, side)
+	pose.left_arm = lerpf(1.2, 2.1, points)
+	pose.right_arm = lerpf(2.1, 1.2, points)
+	pose.left_arm_swing = 0.1
+	pose.right_arm_swing = 0.1
+	# The one that doesn't point is on its hip, with the elbow out
+	pose.left_elbow = lerpf(1.92, 0.1, points)
+	pose.right_elbow = lerpf(0.1, 1.92, points)
+	pose.left_elbow_way = ELBOW_DOWN * 0.25
+	pose.right_elbow_way = pose.left_elbow_way
+	pose.stretch = 0.35
+	pose.shift = side * -0.045
+	pose.sway = side * -0.06
 	pose.twist = side * -0.08
-	pose.chest_twist = side * -0.26
-	pose.chest_sway = side * 0.08
-	pose.tilt = side * -0.16
+	pose.chest_twist = side * -0.22
+	pose.chest_sway = side * 0.2
+	pose.tilt = side * -0.02
 	pose.tail_wag = side * 0.4
 
 
