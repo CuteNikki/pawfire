@@ -54,7 +54,7 @@ void vertex() {
 	if (piece == NECKWEAR) VERTEX += on_neck(CUSTOM1.xyz) + end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
 	else if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, CUSTOM1.xyz, CUSTOM2.w, legs.w, MODEL_MATRIX);
 	else if (piece == BODY) VERTEX += below_lap(VERTEX, CUSTOM1.xyz);
-	else if (piece == BACK) VERTEX += on_back(VERTEX, CUSTOM1.xyz, CUSTOM2.w, MODEL_MATRIX);
+	else if (piece == BACK) VERTEX += on_back(VERTEX, NORMAL, CUSTOM1.xyz, CUSTOM2.w, MODEL_MATRIX);
 	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 to_eye = PROJECTION_MATRIX[3][3] == 1.0 ? vec3(0.0, 0.0, 1.0) : normalize(-seen.xyz);
 	vec3 out_of_it = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);

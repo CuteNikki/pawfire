@@ -175,6 +175,9 @@ const float CAPE_ASIDE = 1.2;
 const float CAPE_RISES = 0.3;
 const float TENT = 1.3;
 const vec2 CAPE_FREE = vec2(0.03, 0.2);
+// Its outside stays this far out of its inside, and by a share of how far it's laid over an arm, or that would come through it
+const vec2 CAPE_THICK = vec2(0.014, 0.2);
+const float CAPE_OUTSIDE = 0.3;
 
 // How far a spot has to go in a direction to be behind one half of an arm, which is so thick, or less than 0 where it is already
 float behind_half(vec3 at, vec3 way, vec3 from, vec3 to, float thick) {
@@ -191,16 +194,17 @@ float behind_half(vec3 at, vec3 way, vec3 from, vec3 to, float thick) {
 	return longer * share - deep + thick - dot(off, off) / wide;
 }
 
-vec3 behind_arms(vec3 at, vec3 rest, float down, vec3 way) {
+vec3 behind_arms(vec3 at, vec3 facing, float down, vec3 way) {
 	float far = max(
 		max(behind_half(at, way, left_shoulder.xyz, left_elbow, left_shoulder.w), behind_half(at, way, left_elbow, left_paw, left_shoulder.w)),
 		max(behind_half(at, way, right_shoulder.xyz, right_elbow, right_shoulder.w), behind_half(at, way, right_elbow, right_paw, right_shoulder.w)));
+	far += (CAPE_THICK.x + CAPE_THICK.y * max(far, 0.0)) * smoothstep(-CAPE_OUTSIDE, CAPE_OUTSIDE, dot(facing, way));
 	far = max(far, 0.0) * smoothstep(CAPE_FREE.x, CAPE_FREE.y, down);
 	return way * far + vec3(0.0, far * CAPE_RISES, 0.0);
 }
 
 // A cape hangs as loosely as cloth can
-vec3 on_back(vec3 vertex, vec3 rest, float down, mat4 model) {
+vec3 on_back(vec3 vertex, vec3 facing, vec3 rest, float down, mat4 model) {
 	vec3 out_there = normalize(rest - BACK_MIDDLE);
 	float behind = smoothstep(0.0, BACK_BEHIND, -rest.z);
 	// What isn't moved out in front has something tied over its collar, which stays below that all around
@@ -211,6 +215,6 @@ vec3 on_back(vec3 vertex, vec3 rest, float down, mat4 model) {
 		by.xz -= rest.xz / max(around, 0.01) * max(around - CAPE_LIES, 0.0) * CAPE_FLAT * back_turned.w;
 	}
 	vec3 moved = turned_with_back(by) + cloth_moved(vertex, rest, down, 1.0, model);
-	if (down > 0.0 && left_shoulder.w > 0.0) moved += behind_arms(vertex + moved, rest, down, turned_with_back(normalize(vec3(rest.x * CAPE_ASIDE, 0.0, -1.0))));
+	if (down > 0.0 && left_shoulder.w > 0.0) moved += behind_arms(vertex + moved, facing, down, turned_with_back(normalize(vec3(rest.x * CAPE_ASIDE, 0.0, -1.0))));
 	return moved;
 }

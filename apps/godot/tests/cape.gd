@@ -78,7 +78,7 @@ func _look_at(shapes: Shapes, animal: Animal, bones: Array[Transform3D], title: 
 	var at: Dictionary[int, Vector3] = {}
 	for corner in shapes.index:
 		if corner in at: continue
-		var hangs := _on_back(_placed(shapes.cape, corner, bones), shapes.cape.positions[corner], shapes.cape.rounds[corner * 4 + 3] / 255.0, animal)
+		var hangs := _on_back(_placed(shapes.cape, corner, bones), _turned(shapes.cape.normals[corner], animal), shapes.cape.positions[corner], shapes.cape.rounds[corner * 4 + 3] / 255.0, animal)
 		at[corner] = hangs[1]
 		shapes.moved = maxf(shapes.moved, hangs[0].distance_to(hangs[1]))
 	var ahead := _turned(Vector3.BACK, animal)
@@ -110,7 +110,7 @@ func _turned(way: Vector3, animal: Animal) -> Vector3:
 	return Quaternion(turn.x, turn.y, turn.z, sqrt(maxf(1.0 - turn.x * turn.x - turn.y * turn.y - turn.z * turn.z, 0.0))) * way
 
 # Where it hangs by itself, and where behind the arms
-func _on_back(at: Vector3, rest: Vector3, down: float, animal: Animal) -> Array[Vector3]:
+func _on_back(at: Vector3, facing: Vector3, rest: Vector3, down: float, animal: Animal) -> Array[Vector3]:
 	var back_out: Vector3 = animal._mesh.get_instance_shader_parameter(&"back_out")
 	var by := (rest - known.BACK_MIDDLE as Vector3).normalized() * lerpf(back_out.x, back_out.y, smoothstep(0.0, known.BACK_BEHIND, -rest.z))
 	var around := Vector2(rest.x, rest.z)
@@ -122,9 +122,10 @@ func _on_back(at: Vector3, rest: Vector3, down: float, animal: Animal) -> Array[
 	var way := _turned(Vector3(rest.x * known.CAPE_ASIDE, 0.0, -1.0).normalized(), animal)
 	var arms := animal._arms_shown
 	var thick: float = animal._mesh.get_instance_shader_parameter(&"left_shoulder").w
-	var far := 0.0
+	var far := -INF
 	for i: int in [0, 1, 3, 4]: far = maxf(far, _behind_half(at, way, arms[i], arms[i + 1], thick))
-	far *= smoothstep(known.CAPE_FREE.x, known.CAPE_FREE.y, down)
+	far += (known.CAPE_THICK.x + known.CAPE_THICK.y * maxf(far, 0.0)) * smoothstep(-known.CAPE_OUTSIDE, known.CAPE_OUTSIDE, facing.dot(way))
+	far = maxf(far, 0.0) * smoothstep(known.CAPE_FREE.x, known.CAPE_FREE.y, down)
 	return [at, at + way * far + Vector3.UP * far * known.CAPE_RISES]
 
 func _behind_half(at: Vector3, way: Vector3, from: Vector3, to: Vector3, thick: float) -> float:
