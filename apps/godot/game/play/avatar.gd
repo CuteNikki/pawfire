@@ -51,6 +51,8 @@ const SUNNY := Vector2(9.5, 17)
 const STILL := 0.1
 # Whoever moved this far may be under another roof or none, in metres
 const ASKS_AGAIN := 0.05
+# Whoever stays right where they are only finds out every so often again what's below, around and above them, in seconds
+const LOOKS_AGAIN := 0.2
 
 # What it's like at the camp, see `CampNow`. The main scene sets these.
 static var rain := 0.0
@@ -89,6 +91,11 @@ var _lift := 0.0
 var _behind := 0.0
 # From 0 to 1, how much they duck to get under planks
 var _ducked := 0.0
+# When they last found out what's around them, and what they did then
+var _looked_ago := INF
+var _looked_doing := &""
+var _had_floatie := false
+var _is_in_fire := false
 
 func _init(look: Dictionary, its_name := "", level := 0) -> void:
 	called = its_name
@@ -155,7 +162,12 @@ func show_voice(level: float, is_talking := false, is_silenced := false) -> void
 # Whether they move, which ends whatever they do that goes on until then. `rise` is how fast they go up.
 static func moves_on(its_pose: Pose, rise: float) -> bool: return its_pose.speed > STILL or (not its_pose.grounded and absf(rise) > STILL)
 
+# Somewhere else at once, where there may be water, or a roof, unlike where they were
 func place(to: Pose) -> void:
+	_put(to)
+	_looked_ago = INF
+
+func _put(to: Pose) -> void:
 	pose.copy(to)
 	animal.position = Vector3(to.x, to.y + _lift - _behind, to.z)
 	animal.rotation.y = to.yaw
@@ -230,33 +242,53 @@ const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"stor
 
 # `time` is the server's clock, `moment` when on it this was, and `view` the way the camera looks from
 func update(to: Pose, seconds: float, time: float, view: float, moment := time) -> void:
-	var land := Here.land
 	tag.update(seconds)
 	if talks: animal.talk(MOUTH_SECONDS)
+	_looked_ago += seconds
+	if _looked_ago >= LOOKS_AGAIN or not _is_still(to) or animal.emote != _looked_doing: _look_around(to)
+	elif _is_in_fire: animal.burn()
+	# Sitting in it, it's the seat that floats
+	var seated := SEAT_LIFT if _state.floating and animal.emote == &"sit" else 0.0
+	var deep := _duck(to) if _state.floating else 0.0
+	var eased := 1.0 - exp(-EASE * seconds)
+	_lift += (seated - deep - _lift) * eased
+	_ducked += (deep / DUCK_DEEP - _ducked) * eased
+	_step(to, seconds)
+	_put(to)
+	_state.speed = to.speed
+	_state.grounded = to.grounded
+	_state.flies = to.flies
+	_state.ducked = _ducked
+	_state.time = time
+	_state.moment = moment
+	_state.view = view
+	animal.update(_state, seconds)
+	_burn()
+
+# Whether they stand on the very same spot as before
+func _is_still(to: Pose) -> bool:
+	return to.grounded and pose.grounded and to.x == pose.x and to.z == pose.z and to.y == pose.y and to.yaw == pose.yaw and animal.has_floatie == _had_floatie
+
+# Finds out what they stand on, or are in, and what's above them
+func _look_around(to: Pose) -> void:
+	_looked_ago = 0.0
+	_looked_doing = animal.emote
+	_had_floatie = animal.has_floatie
+	var land := Here.land
 	var spot := to.place()
-	if Movement.is_in_fire(land, spot) and Here.burns_near(to.x, to.z): animal.burn()
+	_is_in_fire = Movement.is_in_fire(land, spot) and Here.burns_near(to.x, to.z)
+	if _is_in_fire: animal.burn()
 	# Once they are, they come up a little now and then, but not out of the water
 	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.WADE_DEPTH / 2)
 	var is_sinking := not to.grounded and is_low and land.is_deep(to.x, to.z, to.y)
 	var is_floating := animal.has_floatie and to.y <= -Movement.FLOAT_DEPTH and land.terrain_height(to.x, to.z) < -Movement.FLOAT_DEPTH
 	# Swimming, all of them gets wet
 	var depth := INF if is_sinking or is_floating else maxf(0.0, maxf(-to.y, land.in_spring(to.x, to.y, to.z)))
-	# Sitting in it, it's the seat that floats
-	var seated := SEAT_LIFT if is_floating and animal.emote == &"sit" else 0.0
-	var deep := _duck(to) if is_floating else 0.0
-	var eased := 1.0 - exp(-EASE * seconds)
-	_lift += (seated - deep - _lift) * eased
-	_ducked += (deep / DUCK_DEEP - _ducked) * eased
-	_step(to, seconds)
-	place(to)
 	_state.dangling = animal.emote == &"sit" and Edges.dangles(spot, to.yaw)
 	if _state.dangling:
 		_state.is_on_ground = false
 		_state.ground = Vector3.UP
 	else: _find_slope(to)
-	_state.speed = to.speed
-	_state.grounded = to.grounded
-	_state.flies = to.flies
 	_state.above = -1.0 if depth > 0 else (0.0 if to.grounded else maxf(0.0, to.y - Surfaces.surface_at(land, to.x, to.z, to.y, 0.0).height))
 	_state.sinking = is_sinking
 	_state.depth = depth
@@ -265,12 +297,6 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_state.rain = &"none" if rain < POURS else (&"roof" if _state.sheltered else &"falls")
 	_state.place = &"" if depth > 0.0 or is_floating or not to.grounded else _what_place(to, _state.sheltered)
 	_state.floating = is_floating
-	_state.ducked = _ducked
-	_state.time = time
-	_state.moment = moment
-	_state.view = view
-	animal.update(_state, seconds)
-	_burn()
 
 func is_afloat() -> bool: return _state.floating
 

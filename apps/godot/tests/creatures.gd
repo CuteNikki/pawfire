@@ -24,6 +24,7 @@ func run() -> void:
 	await together()
 	await chased()
 	await as_in_pawfire()
+	await known()
 
 # The time goes on, and everything with it
 func go(creatures: Creatures, visitors: Array[Visitor], dark: float, shelters: float) -> void:
@@ -356,3 +357,39 @@ func as_in_pawfire() -> void:
 			same += int(absf(critter.size - one.size) < 0.001 and absf(critter.bedtime - one.bedtime) < 0.001)
 		is_equal(same, flock.critters.size(), "%s like those in Pawfire" % kind)
 	creatures.free()
+
+# The trips that were planned beforehand are still those that would come out, in all seasons and with any settings. If not,
+# tools/bakery/trips.gd has to run again.
+func known() -> void:
+	var trips := KnownTrips.of(land)
+	var kinds: Array[String] = ["dragonflies", "birds", "butterflies", "bees"]
+	for plants: StringName in [&"few", &"all"]:
+		var nature := Nature.new()
+		nature.plants = plants
+		root.add_child(nature)
+		await nature.make(land, INF)
+		for season in SeasonLook.NATURES:
+			nature.season = season
+			var about := "%s with %s plants" % [season, plants]
+			var creatures := Creatures.new()
+			creatures.bushes = nature.growing.bushes()
+			creatures.flowers = nature.growing.shared_flowers
+			# With other settings it only has to find them
+			creatures.uses_known = plants == &"few"
+			root.add_child(creatures)
+			var from := Time.get_ticks_usec()
+			await creatures.make(land, INF)
+			if plants == &"few": print("  %s: %.0f ms" % [about, (Time.get_ticks_usec() - from) / 1000.0])
+			var stands := KnownTrips.number_of(creatures.obstacles)
+			var grows := KnownTrips.number_with(stands, creatures.flower_map.flowers)
+			for kind in kinds:
+				var depends_on := grows if kind == "butterflies" or kind == "bees" else stands
+				var critters: Array[Critter] = creatures.get_node(kind).critters
+				var others := 0
+				for critter in critters:
+					var trip := trips.find(kind, depends_on, critter.number)
+					var is_same := trip != null and trip.packed() == (critter.next_trip if critter.next_trip else critter.trip).packed()
+					others += int(not is_same)
+				is_equal(others, 0, "other trips of %s in %s" % [kind, about])
+			creatures.free()
+		nature.free()

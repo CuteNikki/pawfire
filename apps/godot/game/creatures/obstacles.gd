@@ -21,6 +21,10 @@ const ABOVE_GROWS := 0.4
 const ABOVE_MOST := 0.4
 # By how much more room there is by each metre from the ends of a way
 const ROOM_GROWS := 0.4
+# What counts as no way at all, in square metres
+const TINY := 0.0001
+# How much numbers with fewer digits may be off at most, in metres
+const ROUNDS := 0.001
 # The strings of lights around the camp: how high they hang, and how far out from what holds them, in metres
 const WIRES := Vector2(2.9, 4.8)
 const WIRES_REACH := 0.4
@@ -46,16 +50,10 @@ class Thing:
 	var low: float
 	var high: float
 	var levels: PackedFloat32Array
-
-	# How far it reaches at a height, to the side where a spot is that is so far from its middle. Below 0 for nothing.
-	func reach_at(up: float, dx: float, dz: float) -> float:
-		if up < low or up > high: return -1
-		if levels.is_empty(): return reach
-		var level := mini(int((up - low) / (high - low) * Outlines.LEVELS), Outlines.LEVELS - 1) * Outlines.WAYS
-		var side := fposmod((atan2(dx, dz) - rotation) / TAU, 1) * Outlines.WAYS
-		var way := int(side)
-		var next := (way + (1 if side - way > 0.5 else Outlines.WAYS - 1)) % Outlines.WAYS
-		return maxf(levels[level + way % Outlines.WAYS], levels[level + next]) * scale
+	# The part of the way last asked about where it's close, as shares of that, and which question that was
+	var begins: float
+	var ends: float
+	var asked := 0
 
 	# How many metres a spot would have to go to the side to be `margin` metres from it, or 0 or less if it is that already
 	func depth(spot: Vector3, margin: float) -> float:
@@ -65,17 +63,39 @@ class Thing:
 		if far >= (reach + margin) * (reach + margin): return 0
 		var up := spot.y - y
 		if up < low - margin or up > high + margin: return 0
-		var most := maxf(reach_at(clampf(up, low, high), dx, dz), maxf(reach_at(clampf(up - margin, low, high), dx, dz), reach_at(clampf(up + margin, low, high), dx, dz)))
-		return most + margin - sqrt(far) if most >= 0 else 0.0
+		if levels.is_empty(): return reach + margin - sqrt(far)
+		# Out of the levels as high as the spot, and `margin` metres below and above it, those to the two sides that are the closest
+		var side := fposmod((atan2(dx, dz) - rotation) / TAU, 1) * Outlines.WAYS
+		var way := int(side)
+		var next := (way + (1 if side - way > 0.5 else Outlines.WAYS - 1)) % Outlines.WAYS
+		way %= Outlines.WAYS
+		var by_height := Outlines.LEVELS / (high - low)
+		var most := -1.0
+		var last := -1
+		for height: float in [up - margin, up, up + margin]:
+			var level := mini(int((clampf(height, low, high) - low) * by_height), Outlines.LEVELS - 1) * Outlines.WAYS
+			if level == last: continue
+			last = level
+			most = maxf(most, maxf(levels[level + way], levels[level + next]))
+		return most * scale + margin - sqrt(far) if most >= 0 else 0.0
 
 static var outlines: Outlines
 
 var land: Land
 var bodies: Array[Thing] = []
-var _squares: Dictionary[Vector2i, Array] = {}
+# Those in each square, row by row, which are so many in a row, half of them on each side of the middle. What is further out is in the
+# last ones.
+var _squares: Array[Array] = []
+# Where the middle of each of those is, and how far it reaches, as x, y and z: most of them are too far away, and that's quicker to see here
+var _circles: Array[PackedVector3Array] = []
+var _side := 0
+var _questions := 0
 
 func _init(its_land: Land) -> void:
 	land = its_land
+	_side = ceili(land.half / SQUARE) * 2
+	_squares.resize(_side * _side)
+	_circles.resize(_side * _side)
 	if not outlines: outlines = load("res://made/creatures/outlines.res")
 
 func gather(extras: Extras, bushes: Array[Prop], pause: Pause) -> void:
@@ -137,38 +157,70 @@ func _add_water(spring: Spring) -> void:
 
 func _keep(body: Thing) -> void:
 	bodies.append(body)
-	for i in range(floori((body.x - body.reach) / SQUARE), floori((body.x + body.reach) / SQUARE) + 1):
-		for k in range(floori((body.z - body.reach) / SQUARE), floori((body.z + body.reach) / SQUARE) + 1):
-			var key := Vector2i(i, k)
-			if not _squares.has(key): _squares[key] = []
-			_squares[key].append(body)
+	for column in range(_square(body.x - body.reach), _square(body.x + body.reach) + 1):
+		for row in range(_square(body.z - body.reach), _square(body.z + body.reach) + 1):
+			_squares[row * _side + column].append(body)
+			_circles[row * _side + column].append(Vector3(body.x, body.z, body.reach))
 
-# Those whose square a spot is in, or that are close to it: `margin` may be up to a square
-func _near(x: float, z: float, margin: float) -> Array:
-	var from := Vector2i(floori((x - margin) / SQUARE), floori((z - margin) / SQUARE))
-	var to := Vector2i(floori((x + margin) / SQUARE), floori((z + margin) / SQUARE))
-	if from == to: return _squares.get(from, NONE)
-	var found := []
-	for i in range(from.x, to.x + 1): for k in range(from.y, to.y + 1): for body: Thing in _squares.get(Vector2i(i, k), NONE): if not found.has(body): found.append(body)
-	return found
-const NONE := []
+func _square(at: float) -> int: return clampi(floori(at / SQUARE) + _side / 2, 0, _side - 1)
 
-# Those a straight way comes past, within `margin` metres on the ground
+# Those a straight way comes past, within `margin` metres on the ground, the first one first. Each of them knows on which part of the way
+# that is.
 func along(from: Vector3, to: Vector3, margin: float) -> Array[Thing]:
 	var found: Array[Thing] = []
-	var a := Vector2(from.x, from.z)
-	var b := Vector2(to.x, to.z)
-	var steps := ceili(a.distance_to(b) / SQUARE * 2) + 1
-	for i in steps + 1:
-		var spot := a.lerp(b, i / float(steps))
-		for body: Thing in _near(spot.x, spot.y, margin):
-			if found.has(body): continue
-			var middle := Vector2(body.x, body.z)
-			if Geometry2D.get_closest_point_to_segment(middle, a, b).distance_to(middle) < body.reach + margin: found.append(body)
+	_questions += 1
+	var x := from.x
+	var z := from.z
+	var dx := to.x - x
+	var dz := to.z - z
+	var long := maxf(dx * dx + dz * dz, TINY)
+	# How far something is to the side of the way, which is a little more than that with fewer digits
+	var side := Vector3(dz, -dx, 0) / sqrt(long)
+	var aside := side.x * x + side.y * z
+	var within := margin + ROUNDS
+	var first := _square(minf(x, to.x) - margin)
+	var last := _square(maxf(x, to.x) + margin)
+	for column in range(first, last + 1):
+		# Only the rows it comes past in this column
+		var start := z
+		var end := to.z
+		if first != last and absf(dx) > TINY:
+			var left := (column - _side / 2) * SQUARE - margin
+			start = z + dz * (clampf((left - x) / dx, 0, 1) if column > 0 else float(dx < 0))
+			end = z + dz * (clampf((left + SQUARE + margin * 2 - x) / dx, 0, 1) if column < _side - 1 else float(dx > 0))
+		for row in range(_square(minf(start, end) - margin), _square(maxf(start, end) + margin) + 1):
+			var circles := _circles[row * _side + column]
+			for i in circles.size():
+				var circle := circles[i]
+				if absf(circle.dot(side) - aside) > circle.z + within: continue
+				var body: Thing = _squares[row * _side + column][i]
+				if body.asked == _questions: continue
+				body.asked = _questions
+				var away_x := body.x - x
+				var away_z := body.z - z
+				var middle := (away_x * dx + away_z * dz) / long
+				var reach := body.reach + margin
+				var rest := reach * reach - (away_x - dx * middle) ** 2 - (away_z - dz * middle) ** 2
+				if rest <= 0: continue
+				var half := sqrt(rest / long)
+				if middle + half < 0 or middle - half > 1: continue
+				body.begins = clampf(middle - half, 0, 1)
+				body.ends = clampf(middle + half, 0, 1)
+				var place := found.size()
+				while place > 0 and found[place - 1].begins > body.begins: place -= 1
+				found.insert(place, body)
 	return found
 
+static func _is_out_of(circle: Vector3, spot: Vector3, margin: float) -> bool: return absf(circle.x - spot.x) > circle.z + margin or absf(circle.y - spot.z) > circle.z + margin
+
 func is_open(spot: Vector3, margin: float, but: Prop = null) -> bool:
-	for body: Thing in _near(spot.x, spot.z, margin): if body.depth(spot, margin) > 0 and (not but or body.prop != but): return false
+	for column in range(_square(spot.x - margin), _square(spot.x + margin) + 1):
+		for row in range(_square(spot.z - margin), _square(spot.z + margin) + 1):
+			var circles := _circles[row * _side + column]
+			for i in circles.size():
+				if _is_out_of(circles[i], spot, margin): continue
+				var body: Thing = _squares[row * _side + column][i]
+				if body.depth(spot, margin) > 0 and (not but or body.prop != but): return false
 	return not is_in_planks(spot, margin)
 
 # Whether a spot is in the planks of a dock or a bridge, or in its posts or rails, or within `margin` metres
@@ -189,37 +241,48 @@ func is_in_planks(spot: Vector3, margin: float) -> bool:
 func is_way_open(from: Vector3, to: Vector3, margin: float, at_ends: float) -> bool:
 	var long := from.distance_to(to)
 	if long < STEP: return is_open(to, at_ends)
+	# The ground first, as that's quicker, and in the way more often
+	var parts := ceili(long / GROUND_STEP)
+	if not land.is_way_above(from, to, parts, ABOVE, long * ABOVE_GROWS, ABOVE_MOST): return false
+	if comes_by_planks(from, to, margin):
+		for i in range(1, parts + 1):
+			var share := i / float(parts)
+			var spot := from.lerp(to, share)
+			if land.is_by_planks(spot.x, spot.z) and is_in_planks(spot, _room_at(share, long, margin, at_ends)): return false
+	var steps := ceili(long / STEP)
 	for body in along(from, to, margin):
-		var steps := ceili(long / STEP)
-		var a := Vector2(from.x - body.x, from.z - body.z)
-		var way := Vector2(to.x - from.x, to.z - from.z)
-		# Only where it's close enough
-		var part := Vector2(0, 1)
-		if way.length_squared() > 0.0001:
-			var middle := -a.dot(way) / way.length_squared()
-			var half := sqrt(maxf(0, (body.reach + margin) ** 2 - (a + way * middle).length_squared()) / way.length_squared())
-			part = Vector2(clampf(middle - half, 0, 1), clampf(middle + half, 0, 1))
-		for i in range(floori(part.x * steps), ceili(part.y * steps) + 1):
+		for i in range(floori(body.begins * steps), ceili(body.ends * steps) + 1):
 			var share := i / float(steps)
 			if body.depth(from.lerp(to, share), _room_at(share, long, margin, at_ends)) > 0: return false
-	var parts := ceili(long / GROUND_STEP)
-	for i in range(1, parts + 1):
-		var share := i / float(parts)
-		var spot := from.lerp(to, share)
-		if i < parts and spot.y < maxf(0, land.terrain_height(spot.x, spot.z)) + minf(ABOVE_MOST, ABOVE + minf(share, 1 - share) * long * ABOVE_GROWS): return false
-		if land.is_by_planks(spot.x, spot.z) and is_in_planks(spot, _room_at(share, long, margin, at_ends)): return false
 	return true
+
+# Whether some of a straight way may be within `margin` metres of a dock or a bridge
+func comes_by_planks(from: Vector3, to: Vector3, margin: float) -> bool:
+	for deck in land.decks:
+		var on := (from.x - deck.x) * deck.ahead + (from.z - deck.z) * deck.aside
+		var on_to := (to.x - deck.x) * deck.ahead + (to.z - deck.z) * deck.aside
+		if maxf(on, on_to) < -margin or minf(on, on_to) > deck.length + margin: continue
+		var across := (from.x - deck.x) * deck.aside - (from.z - deck.z) * deck.ahead
+		var across_to := (to.x - deck.x) * deck.aside - (to.z - deck.z) * deck.ahead
+		var reach := deck.half + POSTS_ASIDE + margin
+		if maxf(across, across_to) >= -reach and minf(across, across_to) <= reach: return true
+	return false
 
 static func _room_at(share: float, long: float, margin: float, at_ends: float) -> float: return minf(margin, at_ends + minf(share, 1 - share) * long * ROOM_GROWS)
 
 # The shortest way to get `margin` metres away from what a spot is in, to the side or up, or no way if it's in nothing
 func out_of(spot: Vector3, margin: float) -> Vector3:
-	for body: Thing in _near(spot.x, spot.z, margin):
-		var depth := body.depth(spot, margin)
-		if depth <= 0: continue
-		var up := body.y + body.high + margin - spot.y
-		if up < depth: return Vector3(0, up, 0)
-		var away := Vector2(spot.x - body.x, spot.z - body.z)
-		away = away.normalized() if away.length_squared() > 0.0001 else Vector2.RIGHT
-		return Vector3(away.x, 0, away.y) * depth
+	for column in range(_square(spot.x - margin), _square(spot.x + margin) + 1):
+		for row in range(_square(spot.z - margin), _square(spot.z + margin) + 1):
+			var circles := _circles[row * _side + column]
+			for i in circles.size():
+				if _is_out_of(circles[i], spot, margin): continue
+				var body: Thing = _squares[row * _side + column][i]
+				var depth := body.depth(spot, margin)
+				if depth <= 0: continue
+				var up := body.y + body.high + margin - spot.y
+				if up < depth: return Vector3(0, up, 0)
+				var away := Vector2(spot.x - body.x, spot.z - body.z)
+				away = away.normalized() if away.length_squared() > TINY else Vector2.RIGHT
+				return Vector3(away.x, 0, away.y) * depth
 	return Vector3.ZERO

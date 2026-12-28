@@ -19,6 +19,8 @@ var tents := _pair("tent")
 var signs := _pair("sign")
 # How much each fire burns
 var burning := PackedFloat32Array()
+# Every shader so far, by its name. They stay, as one that comes back with its season would have to be made ready again.
+static var _shaders: Dictionary[String, Shader] = {}
 
 
 func _init() -> void:
@@ -44,8 +46,14 @@ static func festive(shelf: ThingShelf) -> Pair:
 	return pair
 
 
+# One of the shaders in this folder
+static func shader(name: String) -> Shader:
+	if name not in _shaders: _shaders[name] = load(FOLDER % name)
+	return _shaders[name]
+
+
 static func _pair(name: String) -> Pair:
 	var pair := Pair.new()
-	pair.whole.shader = load(FOLDER % name)
-	pair.clear.shader = load(FOLDER % (name + "_clear"))
+	pair.whole.shader = shader(name)
+	pair.clear.shader = shader(name + "_clear")
 	return pair

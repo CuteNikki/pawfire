@@ -44,9 +44,9 @@ func _init(its_cell: Vector2i, its_cells: Vector2i, is_flat: bool) -> void:
 	add_child(camera)
 	# Nothing is lit in Godot's renderer without one
 	add_child(DirectionalLight3D.new())
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = Color(WALL)
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://game/pictures/wall.gdshader")
+	paint.set_shader_parameter(&"color", Color(WALL))
 	_wall.mesh = QuadMesh.new()
 	_wall.material_override = paint
 	add_child(_wall)

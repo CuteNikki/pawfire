@@ -134,9 +134,9 @@ static func spill(land: Land, props: Array[Prop]) -> MeshInstance3D:
 	return node
 
 
-static func _material(shader: String) -> ShaderMaterial:
+static func _material(kind: String) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
-	made.shader = load("res://game/island/%s.gdshader" % shader)
+	made.shader = ThingPaints.shader(kind)
 	return made
 
 

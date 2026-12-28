@@ -5,19 +5,40 @@ const [NOON, NIGHT] = [{ time: 'noon' }, { time: 'night' }];
 const SEASONS = ['spring', 'summer', 'fall', 'winter', 'valentines', 'easter', 'pride', 'halloween', 'christmas', 'newyear'];
 /** What everything that isn't about a season is recorded in. */
 const USUAL = 'summer';
-const through = (shadows: string) => [
-  ...SEASONS.flatMap((season) => [NOON, NIGHT].map((time) => ({ season, ...time, shadows, weather: 'clear' }))),
-  { season: USUAL, ...NIGHT, shadows, weather: 'storm' },
+/** The resolution at which a picture is drawn as big as it's shown, and another one. */
+const [FULL, SCALED] = ['full', 'most'];
+const through = (shadows: string, resolution: string) => [
+  ...SEASONS.flatMap((season) => [NOON, NIGHT].map((time) => ({ season, ...time, shadows, resolution, weather: 'clear' }))),
+  { season: USUAL, ...NIGHT, shadows, resolution, weather: 'storm' },
 ];
-/** What's changed one after the other while someone plays, in as many pages: everything that takes shaders of its own. */
-const TOURS: { season: string; shadows: string }[][] = [
-  through('fine'),
-  through('off'),
+const skies = (shadows: string, resolution: string) =>
   [
     ...['clear', 'cloudy', 'rain', 'storm', 'fog', 'snow', 'blizzard'].flatMap((weather) => [NOON, NIGHT].map((time) => ({ weather, ...time }))),
     ...['sunset', 'evening', 'sunrise', 'night'].map((time) => ({ time, weather: 'clear', aurora: 'on' })),
-  ].map((sky) => ({ ...sky, season: USUAL, shadows: 'fine' })),
+  ].map((sky) => ({ ...sky, season: USUAL, shadows, resolution }));
+/** What's changed one after the other while someone plays, in as many pages: everything that takes shaders of its own. */
+const TOURS: { isPhone: boolean; looks: { season: string; shadows: string; resolution: string }[] }[] = [
+  { isPhone: false, looks: through('fine', FULL) },
+  { isPhone: false, looks: through('off', FULL) },
+  { isPhone: false, looks: skies('fine', FULL) },
+  { isPhone: false, looks: through('simple', SCALED) },
+  { isPhone: false, looks: through('off', SCALED) },
+  { isPhone: false, looks: skies('simple', SCALED) },
+  // Their pixels are so fine that they never draw as many as there are
+  { isPhone: true, looks: through('simple', SCALED) },
+  { isPhone: true, looks: through('off', SCALED) },
+  { isPhone: true, looks: skies('simple', SCALED) },
 ];
+/** So many pages at a time. */
+const AT_ONCE = 3;
+const PHONE = {
+  width: 390,
+  height: 844,
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 3,
+  userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+};
 /** How long each of them takes to be there with everything, in ms. */
 const SETTLES = 1300;
 /** Where to go meanwhile, for what's only seen there: around the fire, the dock, the woods, the meadow and the cove. */
@@ -57,52 +78,72 @@ interface Heard {
 interface Use {
   seasons: Set<string>;
   shadows: Set<boolean>;
+  scaled: Set<boolean>;
+  phone: Set<boolean>;
 }
 
 export default async ({ open, sleep, bots }: any) => {
   const found = new Map<string, Heard & Use>();
   bots(12);
+  const waiting = [...TOURS.entries()];
   await Promise.all(
-    TOURS.map(async (tour, i) => {
-      const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, ...tour[0] })}`];
-      const page = await open(`tour ${i}`, { init: LISTEN, args });
-      const tell = (what: object) => page.evaluate((text: string) => (window as any).puppet(text), JSON.stringify(what));
-      const uses: { season: string; shadows: string; used: number[] }[] = [];
-      // Godot also makes some that it never draws with, which takes as long
-      let known = 0;
-      const note = async ({ season, shadows }: (typeof tour)[number]) => {
-        const { used, count }: { used: number[]; count: number } = await page.evaluate('({ used: [...used], count: recorded.length })');
-        uses.push({ season, shadows, used: [...new Set([...used, ...Array.from({ length: count - known }, (_, i) => known + i)])] });
-        known = count;
-      };
-      await page.until(/^ARRIVED/, 120);
-      await note(tour[0]!);
-      await tell({ join: `Tour ${i}` });
-      await sleep(3000);
-      for (const [at, settings] of tour.entries()) {
-        const [x, z] = PLACES[at % PLACES.length]!;
-        await tell({ settings, me: { x, z }, emote: DOES[at % DOES.length] });
-        // What was there before may still be drawn for a moment
-        await sleep(SETTLES / 2);
-        await page.evaluate('used.clear()');
-        await sleep(SETTLES);
-        await note(settings);
-      }
-      // A few at a time, as all of them are longer than what can be said at once
-      const heard: Heard[] = [];
-      const count: number = await page.evaluate('recorded.length');
-      while (heard.length < count) heard.push(...(await page.evaluate(`recorded.slice(${heard.length}, ${heard.length + 20})`)));
-      for (const { season, shadows, used } of uses)
-        for (const one of used.map((at) => heard[at]!)) {
-          const key = JSON.stringify(one);
-          const all = found.get(key) ?? { ...one, seasons: new Set(), shadows: new Set() };
-          all.seasons.add(season);
-          all.shadows.add(shadows !== 'off');
-          found.set(key, all);
-        }
-      console.log(`${count} shaders, ${found.size} different ones by now`);
+    Array.from({ length: AT_ONCE }, async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) await record(...next);
     }),
   );
+  async function record(i: number, { isPhone, looks: tour }: (typeof TOURS)[number]) {
+    const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, ...tour[0] })}`];
+    const page = await open(`tour ${i}`, { init: LISTEN, args, ...(isPhone && PHONE) });
+    const tell = (what: object) => page.evaluate((text: string) => (window as any).puppet(text), JSON.stringify(what));
+    const uses: { season: string; shadows: string; resolution: string; used: number[] }[] = [];
+    // Godot also makes some that it never draws with, which takes as long
+    let known = 0;
+    const note = async ({ season, shadows, resolution }: (typeof tour)[number]) => {
+      const { used, count }: { used: number[]; count: number } = await page.evaluate('({ used: [...used], count: recorded.length })');
+      uses.push({
+        season,
+        shadows,
+        resolution,
+        used: [...new Set([...used, ...Array.from({ length: count - known }, (_, i) => known + i)])],
+      });
+      known = count;
+    };
+    await page.until(/^ARRIVED/, 120);
+    await note(tour[0]!);
+    await tell({ join: `Tour ${i}` });
+    await sleep(3000);
+    for (const [at, settings] of tour.entries()) {
+      const [x, z] = PLACES[at % PLACES.length]!;
+      await tell({ settings, me: { x, z }, emote: DOES[at % DOES.length] });
+      // What was there before may still be drawn for a moment
+      await sleep(SETTLES / 2);
+      await page.evaluate('used.clear()');
+      await sleep(SETTLES);
+      await note(settings);
+    }
+    // A few at a time, as all of them are longer than what can be said at once
+    const heard: Heard[] = [];
+    const count: number = await page.evaluate('recorded.length');
+    while (heard.length < count) heard.push(...(await page.evaluate(`recorded.slice(${heard.length}, ${heard.length + 20})`)));
+    for (const { season, shadows, resolution, used } of uses)
+      for (const one of used.map((at) => heard[at]!)) {
+        const key = JSON.stringify(one);
+        const all = found.get(key) ?? {
+          ...one,
+          seasons: new Set(),
+          shadows: new Set(),
+          scaled: new Set(),
+          phone: new Set(),
+        };
+        all.seasons.add(season);
+        all.shadows.add(shadows !== 'off');
+        all.scaled.add(resolution === SCALED);
+        all.phone.add(isPhone);
+        found.set(key, all);
+      }
+    await page.context().close();
+    console.log(`${count} shaders, ${found.size} different ones by now`);
+  }
   // The same lines are in nearly all of them
   const lines: string[] = [];
   const places = new Map<string, number>();
@@ -119,17 +160,33 @@ export default async ({ open, sleep, bots }: any) => {
     }
     return ranges;
   };
-  const programs = [...found.values()].map(({ vertex, fragment, seasons, shadows, ...others }) => ({
+  const programs = [...found.values()].map(({ vertex, fragment, seasons, shadows, scaled, phone, ...others }) => ({
     vertex: parts(vertex),
     fragment: parts(fragment),
     ...others,
     ...(!seasons.has(USUAL) && { seasons: [...seasons] }),
     ...(shadows.size === 1 && { shadows: [...shadows][0] }),
+    ...(scaled.size === 1 && { scaled: [...scaled][0] }),
+    ...(phone.size === 1 && { phone: [...phone][0] }),
   }));
   const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ lines, programs })), { level: 9 });
   await Bun.write(`${import.meta.dir}/../../made/shaders.bin`, packed);
-  const count = (season: string, shadows: boolean) =>
-    programs.filter((one) => (one.seasons?.includes(season) ?? true) && (one.shadows ?? shadows) === shadows).length;
+  const count = (season: string, shadows: boolean, isScaled: boolean, isPhone: boolean) =>
+    programs.filter(
+      ({ seasons, ...one }) =>
+        (seasons?.includes(season) ?? true) &&
+        (one.shadows ?? shadows) === shadows &&
+        (one.scaled ?? isScaled) === isScaled &&
+        (one.phone ?? isPhone) === isPhone,
+    ).length;
   console.log(`${programs.length} shaders, ${lines.length} lines, ${packed.length} bytes`);
-  console.log(`With shadows and without: ${SEASONS.map((season) => `${season} ${count(season, true)} ${count(season, false)}`).join(', ')}`);
+  const kinds = [
+    ['full size', false, false],
+    ['scaled', true, false],
+    ['phones', true, true],
+  ] as const;
+  for (const [name, isScaled, isPhone] of kinds)
+    console.log(
+      `${name}, with shadows and without: ${SEASONS.map((season) => `${season} ${count(season, true, isScaled, isPhone)} ${count(season, false, isScaled, isPhone)}`).join(', ')}`,
+    );
 };

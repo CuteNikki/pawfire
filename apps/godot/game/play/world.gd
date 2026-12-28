@@ -76,6 +76,7 @@ var maps := IslandMaps.new()
 var fineness := 1.0:
 	set(value):
 		fineness = value
+		Animal.fineness = value
 		if scene: scene.things.set_fineness(value)
 
 # Those who are here but not to be seen yet, the closest first
@@ -669,7 +670,10 @@ func _show_others(now: float, seconds: float) -> void:
 		var other := others[id]
 		var at := other.at()
 		var is_seen := true
-		for plane in _others_in_view: if plane.distance_to(at) > AROUND: is_seen = false
+		for plane in _others_in_view:
+			if plane.distance_to(at) <= AROUND: continue
+			is_seen = false
+			break
 		other.tag.is_nameless = names == &"nobody" or (names == &"friends" and not session.friend_calls.is_close(id))
 		var has_label := other.show_at(session.clock, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(me.at()), is_seen, crowded)
 		if has_label or other.tag.slot: above.place(other.tag, other.label_spot())

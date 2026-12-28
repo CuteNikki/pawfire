@@ -23,6 +23,8 @@ const COSTS := { frames = 6, before = 3, rounds = 4, budget = 25000.0 }
 const TRAIL := "user://benchmark"
 const PLAYER := "player"
 const OTHER_STEPS := 5
+# What a step with one of the qualities is called, before its name
+const QUALITY_STEP := "Quality: "
 # For trying something out over and over, only the scenes with these words in their names: -- "--scenes=99 others,Blizzard"
 const ONLY := "--scenes="
 
@@ -55,6 +57,7 @@ func run(chosen: Dictionary) -> void:
 	# Everything is drawn as chosen, but as often as the computer can. Browsers never go beyond what the screen shows.
 	actor.change({ &"auto_quality": false, &"frames": &"all", &"frames_away": &"all", &"vsync": &"off", &"performance": &"off" })
 	report.sharpness = world.get_viewport().scaling_3d_scale
+	report.trace = probe.trace.points
 	world.add_child(probe)
 	world.add_child(computer)
 	await _play_all(chosen)
@@ -67,6 +70,7 @@ func fail() -> void:
 func _end() -> void:
 	if not probe: return
 	if why: report.stopped = { at = name, why = why }
+	report.live = LiveResults.costs
 	probe.queue_free()
 	probe = null
 	computer.queue_free()
@@ -106,6 +110,7 @@ func _begin(what: String) -> bool:
 	if why: return false
 	name = what
 	step += 1
+	probe.trace.scene = what
 	progressed.emit()
 	_leave_trail()
 	return true
@@ -134,6 +139,7 @@ func _look_at_nothing() -> void:
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	screen.disable_3d = true
 	await _go(BenchmarkScene.new("", {}), 0, LOOKS)
+	probe.trace.forget()
 	probe.record()
 	await _go(BenchmarkScene.new("", {}), 0, EMPTY)
 	var frames := probe.read()
@@ -148,6 +154,8 @@ func _play(scene: BenchmarkScene) -> Dictionary:
 	return await _play_once(scene) if found and maxf(found.played.away, found.arriving.away) > AWAY and not scene.loads and not why else found
 
 func _play_once(scene: BenchmarkScene) -> Dictionary:
+	var trace := probe.trace
+	trace.is_told = true
 	probe.record()
 	actor.set_sky(scene.sky)
 	@warning_ignore("redundant_await")
@@ -157,16 +165,21 @@ func _play_once(scene: BenchmarkScene) -> Dictionary:
 	var arriving := FrameSums.of(probe.read(), report.refresh)
 	probe.record()
 	var before := Computer.work()
+	var points := trace.points.size()
 	await _go(scene, from, scene.lasts)
 	var played := FrameSums.of(probe.read(), report.refresh)
-	var busy := Computer.now.merged(Computer.between(before, Computer.work()), true)
+	var seen := trace.points.slice(points).map(func(point: Dictionary) -> Dictionary: return point.computer)
+	var busy := Computer.average(seen).merged(Computer.between(before, Computer.work()), true)
+	trace.is_aside = true
 	var flat := await probe.flat() if not why else {}
+	var arithmetic := Machine.time_arithmetic()
+	trace.is_aside = false
 	if scene.end: scene.end.call(actor)
 	if why or not played.frames: return {}
 	return {
 		name = scene.name, loads = scene.loads, loading = actor.loading if scene.loads else 0.0,
 		arriving = { slowest = arriving.slowest, hitches = arriving.hitches, hitch_count = arriving.hitch_count, away = arriving.away }, played = played, flat = flat,
-		others = world.others.size(), nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), arithmetic = Machine.time_arithmetic(), computer = busy,
+		others = world.others.size(), nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), arithmetic = arithmetic, computer = busy,
 	}
 
 func _try_qualities(chosen: Dictionary) -> void:
@@ -176,7 +189,7 @@ func _try_qualities(chosen: Dictionary) -> void:
 	await scene.begin.call(actor)
 	await _settle(scene, ServerClock.here())
 	for quality: StringName in Settings.QUALITIES:
-		if not _begin("Quality: %s" % quality): return
+		if not _begin(QUALITY_STEP + quality): return
 		# Everyone is there already, so it's only about the change
 		var change := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.QUALITIES[quality])
 		var result := await _play(BenchmarkScene.new(String(quality), { sky = scene.sky, begin = change, go = scene.go, settles = QUALITY.settles, lasts = QUALITY.lasts }))
@@ -194,6 +207,9 @@ func _find_costs() -> void:
 	await _settle(scene, from)
 	var saves := {}
 	from = ServerClock.here()
+	probe.trace.is_told = false
+	probe.trace.is_aside = true
+	probe.trace.forget()
 	for turn: int in COSTS.rounds:
 		# There's something new to see each time
 		if turn: actor.turn(TAU / COSTS.rounds)
@@ -206,6 +222,7 @@ func _find_costs() -> void:
 			var first := _measure()
 			var put_back: Callable = part[1].call()
 			var without := _measure() + _measure()
+			probe.trace.try_without(part[0], without / 2)
 			put_back.call()
 			saves.get_or_add(part[0], []).append((first + _measure() - without) / 2)
 			await _frame()
