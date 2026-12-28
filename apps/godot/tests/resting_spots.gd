@@ -65,8 +65,11 @@ func run() -> void:
 	is_true(moves < stays * 0.002, "whoever has found a place has room there: %d of %d haven't" % [moves, stays])
 	for animal: Animal in animals.values(): animal.free()
 
+# What people are posed in
+func _kinds() -> Array[StringName]: return KINDS
+
 func _pose(species: String, hat: String) -> void:
-	for kind in KINDS:
+	for kind in _kinds():
 		var one := EveryWay.new({ species = species, hat = hat }).does(kind, 0)
 		for i in ceili(LIES / FRAME) * 2: one.animal.update(one.state, FRAME)
 		var shape := Posed.new()
