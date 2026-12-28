@@ -662,7 +662,7 @@ func _join_paws() -> void:
 		var other: Avatar = everyone.get(animal.other)
 		if not other or other.at().distance_to(one.at()) > Protocol.TOUCH_REACH: animal.stop_looping()
 		elif animal.emote == &"pat":
-			var is_mutual: bool = other.animal.emote == &"pat" and everyone.get(other.animal.other) == one
+			var is_mutual: bool = animal.can_pat_back(other.animal) and everyone.get(other.animal.other) == one
 			if animal.is_about_to_pat(): animal.reach_for_head(other.animal, is_mutual, _room_to_step(one, other))
 			else: animal.reach_for_head(other.animal, is_mutual)
 			if animal.emote_seconds < BOWS: other.animal.pat(one.at(), animal.is_patting())

@@ -8,12 +8,15 @@ const FROM := 1.6
 const FURTHEST := 1.25
 const WAYS := 8
 # For how many of all those pairs there may be no place at all, as from inside a tent through its wall
-const NOWHERE := 0.15
+const NOWHERE := 0.05
+const NOWHERE_ON_LOGS := 0.1
 
 var land := Land.new(Land.HUB_SIZE, Land.HUB_SEED)
 var things: Array[Prop] = []
 var pairs := 0
 var nowhere := 0
+var seated := 0
+var unreached := 0
 
 func run() -> void:
 	var one := _make("bear")
@@ -26,6 +29,15 @@ func run() -> void:
 			# Beside it, with its side to it
 			_pair(one, whom, Vector2(prop.x, prop.z) + way * (prop.radius + 0.45), i * TAU / WAYS, false, NAN, "%s %d" % [prop.kind, i])
 			if prop.kind == &"log": _pair(one, whom, Vector2(prop.x, prop.z), i * TAU / WAYS, i % 2 == 0, top, "on a log %d" % i)
+		if prop.kind != &"log": continue
+		# As they mostly sit there
+		var beyond := [pairs, nowhere]
+		for along: float in [-0.5, 0.0, 0.5]: for turned: float in [0.0, PI]:
+			var at := Vector2(prop.x, prop.z) + Vector2(prop.aside, -prop.ahead) * along
+			_pair(one, whom, at, atan2(prop.ahead, prop.aside) + turned, true, Surfaces.surface_at(land, at.x, at.y, INF, 0.0).height, "sits on a log %.1f" % along)
+		seated += pairs - beyond[0]
+		unreached += nowhere - beyond[1]
+	is_true(unreached <= seated * NOWHERE_ON_LOGS, "no place for %d of %d on logs" % [unreached, seated])
 	is_true(pairs > 200, "%d pairs" % pairs)
 	is_true(nowhere <= pairs * NOWHERE, "no place for %d of %d" % [nowhere, pairs])
 	print("  no place for %d of %d" % [nowhere, pairs])
@@ -56,13 +68,14 @@ func _walks(one: Animal, whom: Animal, body: Body, at: Vector2) -> bool:
 			var closest := INF
 			while stuck < Player.GETS_CLOSER:
 				var way := at + spot - Vector2(body.x, body.z)
-				if way.length() < Player.ARRIVED: break
-				stuck = 0.0 if way.length() < closest - 0.01 else stuck + FRAME
+				if way.length() < Player.ARRIVED and body.grounded: break
+				stuck = 0.0 if way.length() < closest - 0.01 or not body.grounded else stuck + FRAME
 				closest = minf(closest, way.length())
 				var intent := Intent.new()
 				way = way.normalized() * minf(1.0, way.length() / Player.SLOW_DOWN)
 				intent.x = way.x
 				intent.z = way.y
+				intent.jump = path.size() == 1 and PatSpots.hops(land, things, body, at + spot, whom.position.y)
 				Movement.step(land, body, intent, FRAME, things)
 		one.position = Vector3(body.x, body.y, body.z)
 		if PatSpots.is_close_enough(land, things, body, one, whom): return true

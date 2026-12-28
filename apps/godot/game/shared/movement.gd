@@ -156,7 +156,7 @@ static func free_way(land: Land, body: Body, way: Vector2, length: float, things
 		if not _can_enter(land, walks, x, z, false): return gone
 		walks.x = x
 		walks.z = z
-		walks.y = land.floor_height(x, z, walks.y + STEP_HEIGHT)
+		walks.y = Surfaces.surface_at(land, x, z, walks.y, PROP_STEP, things).height
 		if not _is_free(land, walks, things): return gone
 		gone = next
 	return length

@@ -124,6 +124,8 @@ var offer := {}
 # On the way to someone, to touch them: { touch, to, left }. For a pat also the places it's possible from, which are still to try, the way to
 # the one it's trying, and how close it got to that and for how long it hasn't come any closer: { spots, path, closest, stuck }
 var _errand := {}
+# Whether they hop onto something on the way
+var _hops := false
 # The place they're about to sit down at, or to cook: { x, z, yaw, left, arrive }
 var _seat := {}
 # What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
@@ -396,6 +398,8 @@ func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
 		_next_spot(other)
 	var path: PackedVector2Array = _errand.path
 	var spot := Vector2(other.at().x, other.at().z) + path[0]
+	_hops = path.size() == 1 and PatSpots.hops(Here.land, _things(), body, spot, other.at().y)
+	if not body.grounded: return _towards(spot.x, spot.y)
 	var far := spot.distance_to(_flat())
 	if far < (ARRIVED if path.size() == 1 else ELBOW_ROOM / 2.0):
 		if path.size() == 1:
@@ -694,6 +698,7 @@ func walk(seconds: float) -> void:
 		_hands.left -= seconds
 		if _hands.left <= 0: _hands = {}
 	var way_back: Variant = null
+	_hops = false
 	if _errand: goes = _run_errand(goes, seconds)
 	elif _seat: goes = _go_to_seat(goes, seconds)
 	elif back:
@@ -706,7 +711,7 @@ func walk(seconds: float) -> void:
 	_intent.x = goes.x
 	_intent.z = goes.y
 	_intent.run = controls.runs()
-	_intent.jump = jumps
+	_intent.jump = jumps or _hops
 	_intent.floats = me.animal.has_floatie
 	_intent.is_cold = not Here.burns_near(body.x, body.z)
 	Movement.step(Here.land, body, _intent, seconds, Here.extras.in_season(StringName(world.season_seen())))

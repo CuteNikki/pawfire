@@ -10,7 +10,7 @@ const OVER := 3.8
 # From when on it no longer reaches for that head, as `World` has it
 const BOWS := 2.75
 # How far the middle of the paw is from the spot at most, in metres, and for those who don't duck, whose heads are out of reach
-const TOUCHES := 0.075
+const TOUCHES := 0.07
 # For how much of the time it may be a little further away, as it only follows so quickly when a brim ends, and how far
 const SLIPS := 0.1
 const SLIPS_TO := 0.1
@@ -25,38 +25,47 @@ const BODY_JUMP := 0.045
 const RUSHES := 0.085
 # How far apart their heads stay while it pats, in metres
 const AIR := 0.01
-# How far up on the head the paw is at least, in radians from its middle
-const UP := 0.35
+# How far they can be in each other for a moment while one of them only begins to pat back
+const GRAZES := 0.005
+# How many pairs of hats may be so wide that only another angle works
+const FEW := 4
+# How far up on the head the paw is at least, in radians from its middle: at its side, and not under its chin
+const UP := -0.1
 # How far anybody's shape may change, as nobody is pressed flat for a pat, and how high up feet may be, in metres
 const KEEPS_SHAPE := 0.03
 const ON_TOES := 0.03
-# The same from further down a slope, or from where someone in the browser game stands
-const UP_ELSEWHERE := 0.2
 
 func run() -> void:
 	var n := 0
-	for hat: String in Looks.HATS: for angle: float in [Pats.AHEAD, -Pats.ASIDE, 2.8]: for sits: bool in [false, true]:
+	var around: Array[String] = []
+	for hat: String in Looks.HATS: for angle: float in [Pats.SIDE, -Pats.SIDE]: for sits: bool in [false, true]:
 		n += 1
-		# Whoever sits is patted from ahead only if there's no other room
 		_pat({ hat = hat, angle = angle, how = &"sit" if sits else &"", style = n % 4, species = Looks.SPECIES[n % Looks.SPECIES.size()] })
-	for own_hat: String in Looks.HATS: _pat({ own_hat = own_hat, angle = Pats.ASIDE, style = 1 })
+	for own_hat: String in Looks.HATS: _pat({ own_hat = own_hat, angle = Pats.SIDE, style = 1 })
 	# Every kind with every other
 	for one in Looks.SPECIES.size(): for other in Looks.SPECIES.size():
 		n += 1
-		_pat({ own_species = Looks.SPECIES[one], species = Looks.SPECIES[other], hat = Looks.HATS[n % Looks.HATS.size()], angle = Pats.AHEAD if n % 2 else Pats.ASIDE, style = n % 4 })
-	for up: float in [-0.25, 0.25]: for angle: float in [Pats.AHEAD, Pats.ASIDE]: _pat({ up = up, angle = angle })
+		_pat({ own_species = Looks.SPECIES[one], species = Looks.SPECIES[other], hat = Looks.HATS[n % Looks.HATS.size()], angle = Pats.SIDE if n % 2 else -Pats.SIDE, style = n % 4 })
+	for up: float in [-0.12, 0.12, 0.3, 0.45]: for how: StringName in [&"", &"sit"]: if Pats.gets_there(Pats.SIDE, how == &"sit", "none", "none", -up): _pat({ up = up, how = how })
+	# Every head and hat is within reach from its side, or for few of them from a little further around, as long as they stand on the same level
+	for hat: String in CharacterShapes.info.crowns: for own_hat: String in CharacterShapes.info.crowns: for sits: bool in [false, true]:
+		if not Pats.gets_there(Pats.SIDE, sits, hat, own_hat, 0.0): around.append(hat)
+		is_true([Pats.SIDE, Pats.SIDE - PI / 4.0, Pats.SIDE + PI / 4.0].any(func(angle: float) -> bool: return Pats.gets_there(angle, sits, hat, own_hat, 0.0)), "%s with %s%s: out of reach" % [hat, own_hat, " sitting" if sits else ""])
+	is_true(around.size() <= FEW, "%d are out of reach from their side" % around.size())
+	# On top of a log there's not always room at someone's side
+	for angle: float in [0.0, 0.7, PI / 2.0, 2.2, PI]: for how: StringName in [&"", &"sit"]: _pat({ angle = angle, how = how })
 	for style in 4: for how: StringName in [&"lie", &"sleep"]: _pat({ how = how, style = style })
 	_pat({ ring = true })
-	for how: StringName in [&"dance", &"cheer"]: _pat({ how = how, angle = Pats.ASIDE })
+	for how: StringName in [&"dance", &"cheer"]: _pat({ how = how, angle = Pats.SIDE })
 	# Someone in the browser game stands further away, and turned to one side
 	for turned: float in [-1.35, 1.35]: _pat({ angle = 0.9, apart = 0.85, turned = turned })
-	_pat({ angle = Pats.ASIDE, leaves = true })
-	_pat({ angle = Pats.ASIDE, slow = true })
+	_pat({ angle = Pats.SIDE, leaves = true })
+	_pat({ angle = Pats.SIDE, slow = true })
 	# The free paw, wherever there's room
-	for angle: float in [-Pats.AHEAD, -Pats.ASIDE, Pats.ASIDE]: _pat({ angle = angle, lamp = true })
+	for angle: float in [-Pats.SIDE, Pats.SIDE]: _pat({ angle = angle, lamp = true })
 	for what: StringName in [&"sits", &"lies", &"gets up", &"runs off", &"is left"]: for when: float in [0.5, 1.6]: _changes(what, when)
 	# And two who pat each other, at once or one after the other. Whoever does that later than this walks to a place of their own first.
-	for late: float in [0.0, 0.4, 1.0, 1.6, 2.5]: for hats: Array in [["none", "none"], ["straw", "none"], ["mushroom", "witch"]]: for angle: float in [Pats.AHEAD, -Pats.ASIDE]: _each_other(late, hats, angle)
+	for late: float in [0.0, 0.4, 1.0, 1.6, 2.5]: for hats: Array in [["none", "none"], ["straw", "none"], ["mushroom", "witch"]]: for angle: float in [Pats.SIDE, -Pats.SIDE]: _each_other(late, hats, angle)
 	# Everyone sees the same way, also from a little off
 	for angle: float in [0.45, 0.55, 1.4, -1.5]: is_equal(Pats.side_of(angle + 0.02, false), Pats.side_of(angle - 0.02, false), "%.2f: the same paw for everyone" % angle)
 
@@ -78,11 +87,8 @@ func _pat(how: Dictionary) -> void:
 	if pose: other.play(pose, Choreography.new(3, 0) if pose == &"dance" else null)
 	for i in 40: other.update(states[1], 0.03)
 	var one := _make(how.get("own_species", "bear"), how.get("own_hat", "none"), "someone")
-	var angle: float = how.get("angle", Pats.AHEAD)
+	var angle: float = how.get("angle", Pats.SIDE)
 	var sits := pose == &"sit"
-	# Not from where the game never would, as an arm is too short for that hat
-	var others: Array[float] = Pats.ways_around(angle, sits, other._hat, one._hat, false)
-	if ducks and absf(angle) == Pats.ASIDE and absf(others[0]) != Pats.ASIDE: angle = others[0]
 	var up: float = how.get("up", 0.0)
 	var way := Vector3.BACK.rotated(Vector3.UP, other.rotation.y + angle)
 	if ducks: one.position = way * float(how.get("apart", Pats.stands(angle, sits, other._hat, one._hat, -up))) + Vector3.UP * up
@@ -159,7 +165,7 @@ func _pat(how: Dictionary) -> void:
 	if not how.has("leaves") and not how.has("ring"): is_true(missed <= seen * SLIPS and miss <= (SLIPS_TO if ducks else TOUCHES_LYING), "%s: the paw is %.1f cm from the head" % [named, miss * 100.0])
 	if ducks and not how.has("leaves"):
 		is_true(air >= AIR, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
-		is_true(least_up >= (UP_ELSEWHERE if up or how.has("apart") else UP), "%s: the paw is %.2f up on the head" % [named, least_up])
+		is_true(least_up >= UP, "%s: the paw is %.2f up on the head" % [named, least_up])
 	one.free()
 	other.free()
 
@@ -173,8 +179,8 @@ func _changes(what: StringName, when: float) -> void:
 	var sits := what == &"gets up"
 	if sits: other.play(&"sit")
 	var one := _make("bear", "none", "someone")
-	one.position = Vector3.BACK.rotated(Vector3.UP, Pats.ASIDE) * Pats.stands(Pats.ASIDE, sits, "none", "none", 0.0)
-	one.rotation.y = Pats.ASIDE + PI
+	one.position = Vector3.BACK.rotated(Vector3.UP, Pats.SIDE) * Pats.stands(Pats.SIDE, sits, "none", "none", 0.0)
+	one.rotation.y = Pats.SIDE + PI
 	for i in 60: for k in 2: [one, other][k].update(states[k], FRAME)
 	one.play(&"pat")
 	var before: Array[Vector3] = []
@@ -227,7 +233,7 @@ func _each_other(late: float, hats: Array, angle: float) -> void:
 	var before: Array[Vector3] = []
 	for i in ceili((late + 4.0) / FRAME):
 		if i == roundi(late / FRAME): both[1].play(&"pat")
-		var is_mutual := both[0].emote == &"pat" and both[1].emote == &"pat"
+		var is_mutual := both[0].can_pat_back(both[1])
 		var now: Array[Vector3] = []
 		for k in 2:
 			var one := both[k]
@@ -243,14 +249,15 @@ func _each_other(late: float, hats: Array, angle: float) -> void:
 			if k % 4 > 1: paw_jump = maxf(paw_jump, now[k].distance_to(before[k]))
 			else: body_jump = maxf(body_jump, now[k].distance_to(before[k]))
 		before = now
-		if i % 4: continue
+		# Before and after it they do as they like
+		if i % 4 or both.all(func(one: Animal) -> bool: return one._bowed < 0.3 and maxf(one.pose.left_reach, one.pose.right_reach) < 0.1): continue
 		var places: Array[Transform3D] = [both[0].head_place().orthonormalized(), both[1].head_place().orthonormalized()]
 		air = minf(air, maxf(Pats.air(places[0], both[0]._hat, places[1], both[1]._hat), Pats.air(places[1], both[1]._hat, places[0], both[0]._hat)))
 		if not is_mutual or late > 1.0 or both[1].emote_seconds < 1.0 or both[0].emote_seconds > GOES: continue
 		is_seen = true
 		for one in both: miss = maxf(miss, one.paw_spot(one._pat_side < 0).distance_to(one.reach_for))
 	var named := "each other, %.1f s later, %s, %.2f" % [late, hats, angle]
-	is_true(air >= 0.0, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
+	is_true(air >= -GRAZES, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
 	if is_seen: is_true(miss <= SLIPS_TO, "%s: a paw is %.1f cm from the head" % [named, miss * 100.0])
 	is_true(body_jump <= BODY_JUMP, "%s: a body jumps %.1f cm" % [named, body_jump * 100.0])
 	is_true(paw_jump <= RUSHES, "%s: a paw jumps %.1f cm" % [named, paw_jump * 100.0])
