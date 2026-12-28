@@ -21,7 +21,7 @@ import {
   type OpenHat,
 } from './cat-shapes';
 import { OPEN } from './open-hats';
-import { ball, cut, join, markFolds, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
+import { ball, cut, join, markLine, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
 import {
   between,
   CREAM,
@@ -41,6 +41,7 @@ import {
   wire,
 } from './sewing';
 import { once } from './shape-store';
+import { OUTLINE_WIDTH } from './toon';
 
 /**
  * Hats and clothes. A hat is seen from the middle of the head, which its ears stick out of, and clothes are the
@@ -339,11 +340,12 @@ function hemmed(geometry: THREE.BufferGeometry, fur: Field) {
   return geometry;
 }
 const sculptThing = (field: Field, cell = 0.0125) =>
-  markFolds(sculpt(field, [-0.32, 0.03, -0.3], [0.32, 0.56, 0.32], cell), field);
-/** What lies on the body, unlike a thing with a shape of its own. */
+  markLine(sculpt(field, [-0.32, 0.03, -0.3], [0.32, 0.56, 0.32], cell), field, OUTLINE_WIDTH);
+const sculptArm = (field: Field) =>
+  markLine(sculpt(field, [-0.14, -0.31, -0.14], [0.14, 0.12, 0.14], 0.0115), field, OUTLINE_WIDTH);
+/** What lies on the fur, unlike what has a shape of its own or stands off, which gets a line all around. */
 const sculptGarment = (field: Field, cell = 0.0125) => hemmed(sculptThing(field, cell), BODY);
-const sculptSleeve = (field: Field) =>
-  hemmed(markFolds(sculpt(field, [-0.14, -0.31, -0.14], [0.14, 0.12, 0.14], 0.0115), field), ARM);
+const sculptSleeve = (field: Field) => hemmed(sculptArm(field), ARM);
 
 /** The spot on the front of the body, `by` metres above the fur. */
 function onFront(x: number, y: number, by: number) {
@@ -434,7 +436,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     covers: { body: RAINCOAT, arm: RAINCOAT_SLEEVE },
     body: () => {
       const front: Field = (_, __, z) => 0.02 - z;
-      const on = (by: number, ...only: Field[]) => sculptGarment(keep(grow(RAINCOAT, by), ...only), 0.0105);
+      const on = (by: number, ...only: Field[]) => sculptThing(keep(grow(RAINCOAT, by), ...only), 0.0105);
       // Folded down around the neck, and open in front
       const collar = keep(
         grow(TORSO, 0.037),
@@ -450,11 +452,11 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       );
       const seam = [0.445, 0.415, 0.38, 0.345, 0.318].map((y) => onto(hood, new THREE.Vector3(0, y, -0.27), 0).at);
       return [
-        piece(sculptGarment(RAINCOAT), 'printed'),
-        piece(sculptGarment(between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95 - 0.009, 0.115, 0.146)), 'dark'),
+        piece(sculptThing(RAINCOAT), 'printed'),
+        piece(sculptThing(between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95 - 0.009, 0.115, 0.146)), 'dark'),
         piece(sculptThing(hood, 0.0115), 'dark'),
         piece(thinLine(wire(seam, 0.0055), 1), 'printed'),
-        piece(thinLine(sculptGarment(collar, 0.0105), 0.5), 'dark'),
+        piece(thinLine(sculptThing(collar, 0.0105), 0.5), 'dark'),
         // Where it's closed, from the collar to the hem
         patch(
           on(
@@ -472,9 +474,9 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       ];
     },
     sleeve: () => [
-      piece(sculptSleeve(RAINCOAT_SLEEVE), 'printed'),
+      piece(sculptArm(RAINCOAT_SLEEVE), 'printed'),
       // Turned up at the wrist
-      piece(sculptSleeve(between(grow(ARM, 0.03), -0.18, -0.138, 0.018)), 'dark'),
+      piece(sculptArm(between(grow(ARM, 0.03), -0.18, -0.138, 0.018)), 'dark'),
     ],
   },
   overalls: {
