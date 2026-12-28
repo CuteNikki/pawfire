@@ -34,6 +34,15 @@ const int HAT = 5;
 const int CLOTHES = 6;
 const int SLEEVES = 7;
 const int BACK = 10;
+// How thin a line gets in a fold is worked out for legs that hang straight down. With those that swing or spread, the folds between them
+// and below the body are open, so they have a whole line: up to this height, and not where the tail lies on the body, further back than that.
+const vec2 LEGS_BELOW = vec2(0.38, 0.44);
+const vec2 TAIL_BEHIND = vec2(0.12, 0.16);
+// And a sole is flat: seen through a foot that points away, its line would come through that if it were brought forward like the round
+// edge next to it. This much is left of that, up to so far above the ground, and by how much it faces away.
+const float SOLE_ROUND = 0.3;
+const vec2 SOLE_UP_TO = vec2(0.012, 0.04);
+const vec2 SOLE_AWAY = vec2(0.4, 0.75);
 // Strips of ink along where cloth ends on something (`rim` in Pawfire's sewing.ts) are wholly in a fold. They're a little behind it, or
 // they'd come through its edge as teeth.
 const float STRIP_FROM = 0.95;
@@ -73,6 +82,11 @@ void vertex() {
 	// How much of a lap this lies in
 	float lap = piece == CLOTHES && CUSTOM2.w > 0.0 ? legs.x : 0.0;
 	round_there *= 1.0 - LAP_FLAT * lap;
+	float fold = fract(CUSTOM0.w + 0.01) / 0.9;
+	if (piece == BODY) {
+		fold *= 1.0 - legs_moved * (1.0 - smoothstep(LEGS_BELOW.x, LEGS_BELOW.y, CUSTOM1.y)) * (1.0 - smoothstep(TAIL_BEHIND.x, TAIL_BEHIND.y, -CUSTOM1.z));
+		round_there *= 1.0 - (1.0 - SOLE_ROUND) * legs_moved * (1.0 - smoothstep(SOLE_UP_TO.x, SOLE_UP_TO.y, CUSTOM1.y)) * smoothstep(SOLE_AWAY.x, SOLE_AWAY.y, -faces);
+	}
 	float nearer = min(NEARER, round_there * NEARER_SHARE);
 	if (piece == BELL) nearer = BELL_NEARER;
 	if (piece == NECKWEAR) {
@@ -80,7 +94,6 @@ void vertex() {
 		// As if it were a little higher up, or what's far behind would come through where that begins
 		nearer = hangs_nearer(CUSTOM1.xyz + vec3(0.0, 0.012, 0.0));
 	}
-	float fold = fract(CUSTOM0.w + 0.01) / 0.9;
 	float is_there = smoothstep(HAIR.x, HAIR.y, 1.0 - fold);
 	float thick = (1.0 - fold) * is_there;
 	seen.xyz += (out_of_it - to_eye * faces) * (piece == BELL ? BELL_WIDTH : WIDTH) * thick;

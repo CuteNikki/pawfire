@@ -206,6 +206,13 @@ const SAME_FAR := 0.045
 ## By how much an arm can change before its curve is worked out again, in metres: up close, and from far away.
 const UNSEEN := 0.0003
 const UNSEEN_FAR := 0.008
+## From where to where legs and feet count as moved, as the cosine of how far they're turned: 0.3 and 0.6 radians for legs, and 0.6 and
+## 0.9 for feet, which tip a little on those who just stand there. How long folds take to be closed again, in seconds, and in
+## which steps lines get thicker, as nobody sees less.
+const LEG_MOVED := Vector2(0.955, 0.825)
+const FOOT_MOVED := Vector2(0.825, 0.62)
+const FOLDS_CLOSE := 1.2
+const LINE_STEP := 0.05
 ## A back that's turned by less than this looks the same, as numbers of a quaternion. A cape falls onto someone whose chest points up
 ## less than the first of these, and hangs from the second.
 const BACK_UNSEEN := 0.002
@@ -576,6 +583,9 @@ var _back_turned := Vector4.ZERO
 var _arms_shown := PackedVector3Array()
 ## And where the middle of a short tail is.
 var _tail_shown := Vector4.ZERO
+## How far its legs have moved from how they were made, from 0 to 1, and what the lines know of that.
+var _legs_moved := 0.0
+var _legs_moved_shown := 0.0
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -1507,6 +1517,7 @@ func update(state: State, seconds: float) -> void:
 	if _cloth: _swing_cloth(state, seconds)
 	if _has_back or _is_neck_moved: _turn_back()
 	_update_face(state, seconds)
+	if not _is_plain: _open_folds(state.grounded and not state.floating, seconds)
 	_show_bones()
 	if emote or snacking or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
 
@@ -2825,6 +2836,26 @@ func _show_tail_to_cape() -> void:
 	if now.distance_squared_to(_tail_shown) < UNSEEN * UNSEEN: return
 	_tail_shown = now
 	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", now)
+
+
+## Lines are thinner in folds, and those between the legs are open once those move. They stay as they are for legs that hardly do, and
+## only go back once somebody stands again, not between two steps. In the air and in water nobody stands on them, and no dance keeps them still.
+func _open_folds(on_ground: bool, seconds: float) -> void:
+	var dances := emote == &"dance"
+	var stays := dances or _gait.is_valid()
+	if stays and _legs_moved == 1.0: return
+	var is_open := float(dances or not on_ground)
+	for leg: Basis in [_left_leg.basis, _right_leg.basis]: is_open = maxf(is_open, smoothstep(LEG_MOVED.x, LEG_MOVED.y, _alike(leg)))
+	for foot: Basis in [_left_foot.basis, _right_foot.basis]: is_open = maxf(is_open, smoothstep(FOOT_MOVED.x, FOOT_MOVED.y, _alike(foot)))
+	_legs_moved = maxf(is_open, _legs_moved - (0.0 if stays else seconds / FOLDS_CLOSE))
+	var shown := snappedf(_legs_moved, LINE_STEP)
+	if shown == _legs_moved_shown: return
+	_legs_moved_shown = shown
+	_mesh.set_instance_shader_parameter(&"legs_moved", shown)
+
+
+# The cosine of how far something is turned
+static func _alike(way: Basis) -> float: return (way.x.x + way.y.y + way.z.z - 1.0) / 2.0
 
 
 ## Hands all of that to the skeleton.
