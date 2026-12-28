@@ -25,7 +25,7 @@ const SWINGS := 0.2
 const JUMP := 0.083
 const FOOT_JUMP := 0.05
 const SWEEPS := 1.2
-const HEAD_JUMP := 0.04
+const HEAD_JUMP := 0.042
 const SETTLED := 90
 # How high above the ground someone falls, in metres, how quickly someone jumps, in m/s, and for how many frames
 const HIGH := 20.0

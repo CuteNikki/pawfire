@@ -29,7 +29,7 @@ const SHUFFLE_FAR := 0.45
 ## How long it takes to come to rest after a walk, in seconds.
 const SETTLES := 0.9
 ## How long a landing takes, and how much longer the hardest one, in seconds.
-const LANDS := 0.45
+const LANDS := 0.55
 const LANDS_HARD := 0.55
 
 ## How much longer an arm gets to wave next to its head instead of below it, by its own length.
@@ -794,7 +794,7 @@ static func beats_until(time: float) -> int:
 
 ## How far up arms are over a swim ring at most while its owner walks, in radians, and how much of their swing is left.
 const OVER_RING := 1.3
-const OVER_RING_SWINGS := 0.5
+const OVER_RING_SWINGS := 0.42
 
 ## Paws resting on the ring around its belly, or paddling beside it. Changes the pose.
 static func arms_over_ring(pose: Joints, paddles: bool, paddling: float, speed: float, walks := false) -> void:
@@ -819,31 +819,48 @@ static func arms_over_ring(pose: Joints, paddles: bool, paddling: float, speed: 
 	pose.right_elbow_way = 0.0
 
 
-## Back on the ground after a real jump, `time` seconds ago, for whoever stays there. `hard` is from 0 to 1 how far it fell, and
-## `chance` from 0 to 1 decides how it goes. Changes the pose.
-static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
+## A knock that something gives in to and comes back from: 1 at its most, `after` so many seconds.
+static func knock(time: float, after: float) -> float: return time / after * exp(1.0 - time / after) if time > 0.0 else 0.0
+
+
+## How long each part takes until it gives the most to a landing, in seconds, one after the other, and how much longer after a long fall.
+const KNEES_GIVE := 0.07
+const CHEST_GIVES := 0.1
+const ARMS_GIVE := 0.13
+const GIVES_LONGER := 0.05
+
+## Back on the ground after a real jump, `time` seconds ago: knees give first, then the back, then arms swing down, and paws last. `hard` is from
+## 0 to 1 how far it fell, and `chance` what it does about a hard one if it doesn't walk on. `much` is how much of that there is, and changes the pose.
+static func land(pose: Joints, time: float, hard: float, chance: float, walks: bool, much: float) -> void:
 	var over := LANDS + hard * LANDS_HARD
 	if time > over: return
-	var down := smooth(0.0, 0.07, time) * (1.0 - smooth(over * 0.25, over, time))
-	pose.squash -= down * (0.02 + hard * 0.03)
-	pose.rise -= down * (0.02 + hard * 0.015)
-	# Out of whatever they were folded to
-	pose.left_elbow = lerpf(pose.left_elbow, 0.35, down)
-	pose.right_elbow = lerpf(pose.right_elbow, 0.35, down)
-	pose.stretch *= 1.0 - down
-	pose.leg_spread += down * 0.2
+	var longer := hard * GIVES_LONGER
+	much *= (0.65 if walks else 1.0) * (1.0 - smooth(over * 0.6, over, time))
+	var knees := knock(time, KNEES_GIVE + longer) * much
+	var back := knock(time - 0.03, CHEST_GIVES + longer) * much
+	var arms := knock(time - 0.05, ARMS_GIVE + longer) * much
+	var paws := knock(time - 0.11, ARMS_GIVE + longer) * much
+	pose.rise -= knees * (0.04 + hard * 0.014)
+	pose.squash -= knees * (0.03 + hard * 0.03)
+	pose.chest_lean += back * (0.15 + hard * 0.14)
+	pose.lean += back * (0.04 + hard * 0.08)
+	# Its head stays up first, and nods then
+	pose.nod += arms * 0.12 - back * (0.14 + hard * 0.16)
+	pose.left_arm += arms * 0.3
+	pose.right_arm += arms * 0.3
+	pose.left_elbow += paws * 0.45
+	pose.right_elbow += paws * 0.45
+	pose.tail_lift += back * 0.16 - paws * 0.12
+	if walks: return
+	var down := smooth(0.0, 0.1, time) * (1.0 - smooth(over * 0.25, over, time)) * much
+	pose.left_leg_turn += down * 0.15
+	pose.right_leg_turn += down * 0.15
+	pose.left_arm_swing += arms * 0.25
+	pose.right_arm_swing += arms * 0.25
 	if chance < 0.4 or hard < 0.25:
-		# One foot ahead, and its back and arms take it
-		pose.left_leg -= down * (0.25 + hard * 0.3)
-		pose.right_leg += down * (0.2 + hard * 0.3)
-		pose.lean += down * (0.06 + hard * 0.1)
-		pose.chest_lean += down * (0.12 + hard * 0.16)
-		# Its head stays up, but for a short nod
-		pose.nod += during(0.0, 0.3, time) * 0.14 - down * (0.08 + hard * 0.2)
-		pose.left_arm = lerpf(pose.left_arm, 0.95, down)
-		pose.right_arm = lerpf(pose.right_arm, 0.95, down)
-		pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.35, down)
-		pose.right_arm_swing = lerpf(pose.right_arm_swing, 0.35, down)
+		# One foot ahead
+		pose.left_leg -= down * (0.16 + hard * 0.3)
+		pose.right_leg += down * (0.14 + hard * 0.3)
 	elif chance < 0.75:
 		# Nearly over: arms going round until it stands
 		var wobble := sin(time * 16.0) * (1.0 - smooth(0.1, over, time))
@@ -874,11 +891,44 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 		pose.hop -= down * 0.036
 
 
+## How long coming down in water goes on, in seconds, how quickly it bobs up and down, in radians a second, and how much of that is left
+## after a second, as a power.
+const PLUNGES := 1.3
+const BOBS := 10.0
+const BOBS_LESS := 3.6
+
+## Down into water that takes all of it, `time` seconds ago: nothing to land on, so arms go out and up, and whoever is carried goes under a little
+## and comes up again. `deep` is from 0 to 1. Changes the pose.
+static func plunge(pose: Joints, time: float, hard: float, deep: float, floats: bool) -> void:
+	var much := deep * (1.0 - smooth(PLUNGES * 0.6, PLUNGES, time))
+	var arms := knock(time, 0.2) * much
+	var paws := knock(time - 0.07, 0.24) * much
+	pose.left_arm += arms * (0.75 + hard * 0.3)
+	pose.right_arm += arms * (0.75 + hard * 0.3)
+	pose.left_arm_swing -= arms * 0.15
+	pose.right_arm_swing -= arms * 0.15
+	pose.left_elbow = lerpf(pose.left_elbow, 0.85, minf(paws, 1.0))
+	pose.right_elbow = lerpf(pose.right_elbow, 0.85, minf(paws, 1.0))
+	pose.left_elbow_way = lerpf(pose.left_elbow_way, ELBOW_UP, minf(paws, 1.0))
+	pose.right_elbow_way = lerpf(pose.right_elbow_way, ELBOW_UP, minf(paws, 1.0))
+	# Chin up, out of the splash
+	pose.nod -= arms * 0.14
+	pose.tail_lift += paws * 0.2
+	if not floats:
+		pose.rise -= knock(time, 0.12) * much * 0.014
+		return
+	var bob := sin(time * BOBS) * exp(-time * BOBS_LESS) * much
+	pose.hop -= bob * (0.12 + hard * 0.08)
+	pose.lean += sin(time * BOBS - 1.2) * exp(-time * BOBS_LESS) * much * 0.1
+	pose.leg_spread += arms * 0.25
+
+
 ## Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose.
 static func swim(pose: Joints, time: float, speed: float) -> void:
 	var stroke := minf(1.0, speed / 2.0)
 	kick(pose, time, stroke)
 	pose.surge = 0.0
+	pose.rise = 0.0
 	pose.shift = 0.0
 	pose.twist = pose.shift
 	pose.lean = 0.04 + stroke * 0.22

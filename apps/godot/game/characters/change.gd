@@ -3,10 +3,12 @@ extends RefCounted
 ## A pose turning into another one.
 
 const LYING: Array[StringName] = [&"lie", &"lieLeft", &"lieBack", &"lieRight"]
+## With these two are close to each other and paws are on heads, so everything gets there at the same time.
+const TOUCHES: Array[StringName] = [&"pat", &"hug"]
 const IN_THE_AIR: Array[StringName] = [&"hover", &"fly", &"soar", &"fall"]
 const ROLL_SECONDS := 0.95
 ## How long paws take from behind the back or to there, in seconds, and from where on they are: how far arms are folded and back, in radians.
-const AROUND_SECONDS := 0.75
+const AROUND_SECONDS := 0.9
 const BEHIND_FOLD := 1.4
 const BEHIND_SWING := 0.8
 
@@ -62,10 +64,18 @@ var _time := 0.0
 var _seconds := 0.0
 var _halfway: Dictionary[StringName, float] = {}
 var _from: Joints
+var _speed: Joints
+var _goes_as_one := false
 var _after: StringName
 var _pose := Joints.new()
 var _takes_its_time := false
-var _steps_home := false
+## Whether its feet step back next to each other.
+var steps_home := false
+# When it's no longer lying or sitting on the ground, as shares of the whole time: feet that step or hang in the air would throw it about
+var _leaves := Vector2(0.8, 1.0)
+## Whether only something about where it is changed, and whether that's the water that carries it or not.
+var adapts := false
+var is_about_water := false
 
 
 ## How far a paw has to reach for something for that to take longer to end, and how long that takes whoever jumps then, in seconds.
@@ -94,8 +104,15 @@ static func posture_of(action: StringName) -> String:
 	return "down" if action in LYING or action == &"sleep" else "up"
 
 
-func _init(from: Joints, before: StringName, after: StringName) -> void:
+## `speed` is how fast each joint goes in this moment, in radians or metres a second, and `lags` how far behind, in seconds, the
+## one is that follows this pose.
+func _init(from: Joints, before: StringName, after: StringName, speed: Joints = null, lags := 0.0, adapts_ := false) -> void:
+	adapts = adapts_
 	_from = Joints.new().copy(from)
+	_goes_as_one = after in TOUCHES or before in TOUCHES
+	if speed and after not in TOUCHES:
+		_speed = speed
+		_from.go_on(speed, lags)
 	_after = after
 	var was := posture_of(before)
 	var is_now := posture_of(after)
@@ -105,30 +122,68 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 	if was == "down" and is_now == "down" and before != after:
 		onto = after
 		_seconds = ROLL_SECONDS
-	elif after == &"jump": _seconds = 0.4 if before == &"jump" else (JUMPS_WITH_PAW_OUT if is_out else 0.17)
+	elif adapts: _seconds = ADAPTS
+	elif after == &"jump": _seconds = JUMPS_UP if before == &"jump" else JUMPS_FROM_DOWN if was != "up" else (JUMPS_WITH_PAW_OUT if is_out else JUMPS)
 	# Air is soft
-	elif after in IN_THE_AIR: _seconds = 0.5
+	elif after in IN_THE_AIR: _seconds = INTO_THE_AIR if was == "up" else INTO_THE_AIR_FROM_DOWN
 	# Whoever walks off doesn't take their time
-	elif after == &"walk" or after == &"run": _seconds = 0.28 if was == "up" and not is_out else 0.4
+	elif after == &"walk" or after == &"run": _seconds = WALKS_OFF if was == "up" and not is_out else GETS_UP_WALKING
 	elif way:
 		_seconds = way[0]
 		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
-	else: _seconds = 0.55 if before == after or is_out else 0.32
-	_steps_home = (before == &"walk" or before == &"run") and is_now == "up" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
-	if _steps_home: _seconds = HOME_SECONDS
+	else: _seconds = ANOTHER_WAY if before == after or is_out else SOMETHING_ELSE
+	steps_home = not adapts and (before == &"walk" or before == &"run") and is_now == "up" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
+	if steps_home: _seconds = HOME_SECONDS
+	if after == &"walk" or after == &"run" or after == &"jump" or after in IN_THE_AIR: _leaves = Vector2(0.15, 0.65)
 	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
+
+
+## Parts of a body that goes from one pose to another get going one after the other, and are there one after the other: when each begins and
+## ends, as shares of the whole time.
+const HIPS_GO := Vector2(0.0, 0.86)
+const CHEST_GOES := Vector2(0.03, 0.93)
+const ARMS_GO := Vector2(0.06, 1.0)
+const LAST_GO := Vector2(0.1, 1.0)
+## How quickly what was moving comes to rest: so much of it is left after a second, as a power.
+const RUNS_OUT := 15.0
+## How long it takes from where it is to the same in another way, and to something else, in seconds.
+const ANOTHER_WAY := 0.55
+const SOMETHING_ELSE := 0.36
+## How long it takes to leave the ground, from a pose on two legs, from another jump and from sitting or lying, and into a floating one.
+const JUMPS := 0.2
+const JUMPS_UP := 0.42
+const JUMPS_FROM_DOWN := 0.55
+const INTO_THE_AIR := 0.5
+const INTO_THE_AIR_FROM_DOWN := 0.75
+## And to walk off, from each.
+const WALKS_OFF := 0.28
+const GETS_UP_WALKING := 0.55
+## Something about where it is changed, but not what it does.
+const ADAPTS := 0.4
+## Arms that turn further than this, in radians, take longer, by so many seconds for each more.
+const FAR_ARMS := 0.8
+const FAR_ARMS_TAKE := 0.18
+
+
+## The most that an arm turns between two poses, in radians.
+static func _arms_apart(from: Joints, to: Joints) -> float:
+	var left := maxf(absf(from.left_arm - to.left_arm), absf(from.left_arm_swing - to.left_arm_swing))
+	return maxf(left, maxf(absf(from.right_arm - to.right_arm), absf(from.right_arm_swing - to.right_arm_swing)))
 
 
 ## The pose `seconds` later, on the way to `to`.
 func update(to: Joints, seconds: float) -> Joints:
-	if not _time and _takes_its_time and _is_behind(_from) != _is_behind(to): _seconds = maxf(_seconds, AROUND_SECONDS)
+	if not _time and _takes_its_time:
+		if _is_behind(_from) != _is_behind(to): _seconds = maxf(_seconds, AROUND_SECONDS)
+		_seconds = maxf(_seconds, 0.0 if _goes_as_one else SOMETHING_ELSE + (_arms_apart(_from, to) - FAR_ARMS) * FAR_ARMS_TAKE)
 	_time += seconds
 	progress = minf(1.0, _time / _seconds)
 	_pose.copy(_from)
 	if onto: return _roll_over(to)
-	var gone := Poses.smooth(0.0, 1.0, progress)
-	_pose.blend(to, gone, gone)
-	if _steps_home: _step_home(to)
+	var gone := Poses.smooth(0.0, 1.0, progress) if _goes_as_one else Poses.smooth(HIPS_GO.x, HIPS_GO.y, progress)
+	if _goes_as_one: _pose.blend(to, gone, gone)
+	else: _pose.blend_by_parts(to, gone, Poses.smooth(CHEST_GOES.x, CHEST_GOES.y, progress), Poses.smooth(ARMS_GO.x, ARMS_GO.y, progress), Poses.smooth(LAST_GO.x, LAST_GO.y, progress))
+	if steps_home: _step_home(to)
 	if _halfway: _pose.lean_to(_halfway, Poses.during(0.0, 1.0, progress) * 0.9)
 	# From its back or side it turns onto its belly first, and half around always the same way
 	_pose.roll = _from.roll + RemoteMotion.turn(_from.roll, to.roll) * Poses.smooth(0.0, 0.65, progress)
@@ -138,7 +193,9 @@ func update(to: Joints, seconds: float) -> Joints:
 	if to.rest > _from.rest:
 		var down := Poses.smooth(0.0, 0.2, progress)
 		_pose.rest = down * to.rest + _from.rest * (1.0 - down)
-	else: _pose.rest = _from.rest + (to.rest - _from.rest) * Poses.smooth(0.8, 1.0, progress)
+	else: _pose.rest = _from.rest + (to.rest - _from.rest) * Poses.smooth(_leaves.x, _leaves.y, progress)
+	# Nothing stops dead: it goes on the way it went for a moment, less and less
+	if _speed: _pose.go_on(_speed, _time * exp(-RUNS_OUT * _time) * (1.0 - progress))
 	return _pose
 
 

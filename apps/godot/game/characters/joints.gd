@@ -389,6 +389,193 @@ func blend(to: Joints, share: float, look_share: float) -> void:
 	look_nod += (to.look_nod - look_nod) * look_share
 
 
+## The same with one part after the other: hips and legs first, then the chest, then arms and head, and elbows and the tail last.
+func blend_by_parts(to: Joints, hips: float, chest: float, arms: float, last: float) -> void:
+	hop += (to.hop - hop) * hips
+	lean += (to.lean - lean) * hips
+	sway += (to.sway - sway) * hips
+	twist += (to.twist - twist) * hips
+	shift += (to.shift - shift) * hips
+	surge += (to.surge - surge) * hips
+	squash += (to.squash - squash) * hips
+	rise += (to.rise - rise) * hips
+	dangle += (to.dangle - dangle) * hips
+	roll += (to.roll - roll) * hips
+	bell_tuck += (to.bell_tuck - bell_tuck) * hips
+	loose += (to.loose - loose) * hips
+	rest += (to.rest - rest) * hips
+	left_leg += (to.left_leg - left_leg) * hips
+	right_leg += (to.right_leg - right_leg) * hips
+	leg_spread += (to.leg_spread - leg_spread) * hips
+	left_leg_out += (to.left_leg_out - left_leg_out) * hips
+	right_leg_out += (to.right_leg_out - right_leg_out) * hips
+	left_leg_turn += (to.left_leg_turn - left_leg_turn) * hips
+	right_leg_turn += (to.right_leg_turn - right_leg_turn) * hips
+	left_knee += (to.left_knee - left_knee) * hips
+	right_knee += (to.right_knee - right_knee) * hips
+	left_toes += (to.left_toes - left_toes) * hips
+	right_toes += (to.right_toes - right_toes) * hips
+	left_lift += (to.left_lift - left_lift) * hips
+	right_lift += (to.right_lift - right_lift) * hips
+	chest_lean += (to.chest_lean - chest_lean) * chest
+	chest_sway += (to.chest_sway - chest_sway) * chest
+	chest_twist += (to.chest_twist - chest_twist) * chest
+	left_arm += (to.left_arm - left_arm) * arms
+	right_arm += (to.right_arm - right_arm) * arms
+	left_arm_swing += (to.left_arm_swing - left_arm_swing) * arms
+	right_arm_swing += (to.right_arm_swing - right_arm_swing) * arms
+	left_reach += (to.left_reach - left_reach) * arms
+	right_reach += (to.right_reach - right_reach) * arms
+	stretch += (to.stretch - stretch) * arms
+	raised_stretch += (to.raised_stretch - raised_stretch) * arms
+	reach_side += (to.reach_side - reach_side) * arms
+	reach_up += (to.reach_up - reach_up) * arms
+	left_head += (to.left_head - left_head) * arms
+	right_head += (to.right_head - right_head) * arms
+	nod += (to.nod - nod) * arms
+	tilt += (to.tilt - tilt) * arms
+	head_shift += (to.head_shift - head_shift) * arms
+	head_ahead += (to.head_ahead - head_ahead) * arms
+	head_sink += (to.head_sink - head_sink) * arms
+	head_turn += (to.head_turn - head_turn) * arms
+	look_turn += (to.look_turn - look_turn) * arms
+	look_tilt += (to.look_tilt - look_tilt) * arms
+	look_nod += (to.look_nod - look_nod) * arms
+	left_elbow += (to.left_elbow - left_elbow) * last
+	right_elbow += (to.right_elbow - right_elbow) * last
+	left_elbow_way += (to.left_elbow_way - left_elbow_way) * last
+	right_elbow_way += (to.right_elbow_way - right_elbow_way) * last
+	tail_wag += (to.tail_wag - tail_wag) * last
+	tail_curl += (to.tail_curl - tail_curl) * last
+	tail_swing += (to.tail_swing - tail_swing) * last
+	tail_tip += (to.tail_tip - tail_tip) * last
+	tail_lift += (to.tail_lift - tail_lift) * last
+	tail_roll += (to.tail_roll - tail_roll) * last
+	tail_flat += (to.tail_flat - tail_flat) * last
+	tail_shake += (to.tail_shake - tail_shake) * last
+	tail_puff += (to.tail_puff - tail_puff) * last
+	if to.left_head > 0.0 or to.right_head > 0.0: paw_height += (to.paw_height - paw_height) * arms
+
+
+## How fast each joint of one that follows another one goes, `by` so much of what's still between them, and `look_by` for where it looks.
+func speed_of(from: Joints, to: Joints, by: float, look_by: float) -> Joints:
+	hop = (to.hop - from.hop) * by
+	lean = (to.lean - from.lean) * by
+	sway = (to.sway - from.sway) * by
+	twist = (to.twist - from.twist) * by
+	shift = (to.shift - from.shift) * by
+	surge = (to.surge - from.surge) * by
+	squash = (to.squash - from.squash) * by
+	rise = (to.rise - from.rise) * by
+	left_leg = (to.left_leg - from.left_leg) * by
+	right_leg = (to.right_leg - from.right_leg) * by
+	leg_spread = (to.leg_spread - from.leg_spread) * by
+	left_leg_out = (to.left_leg_out - from.left_leg_out) * by
+	right_leg_out = (to.right_leg_out - from.right_leg_out) * by
+	left_leg_turn = (to.left_leg_turn - from.left_leg_turn) * by
+	right_leg_turn = (to.right_leg_turn - from.right_leg_turn) * by
+	left_knee = (to.left_knee - from.left_knee) * by
+	right_knee = (to.right_knee - from.right_knee) * by
+	left_toes = (to.left_toes - from.left_toes) * by
+	right_toes = (to.right_toes - from.right_toes) * by
+	left_lift = (to.left_lift - from.left_lift) * by
+	right_lift = (to.right_lift - from.right_lift) * by
+	chest_lean = (to.chest_lean - from.chest_lean) * by
+	chest_sway = (to.chest_sway - from.chest_sway) * by
+	chest_twist = (to.chest_twist - from.chest_twist) * by
+	left_arm = (to.left_arm - from.left_arm) * by
+	right_arm = (to.right_arm - from.right_arm) * by
+	left_arm_swing = (to.left_arm_swing - from.left_arm_swing) * by
+	right_arm_swing = (to.right_arm_swing - from.right_arm_swing) * by
+	nod = (to.nod - from.nod) * by
+	tilt = (to.tilt - from.tilt) * by
+	head_shift = (to.head_shift - from.head_shift) * by
+	head_ahead = (to.head_ahead - from.head_ahead) * by
+	head_sink = (to.head_sink - from.head_sink) * by
+	head_turn = (to.head_turn - from.head_turn) * by
+	look_turn = (to.look_turn - from.look_turn) * look_by
+	look_tilt = (to.look_tilt - from.look_tilt) * look_by
+	look_nod = (to.look_nod - from.look_nod) * look_by
+	left_elbow = (to.left_elbow - from.left_elbow) * by
+	right_elbow = (to.right_elbow - from.right_elbow) * by
+	tail_lift = (to.tail_lift - from.tail_lift) * by
+	tail_swing = (to.tail_swing - from.tail_swing) * by
+	return self
+
+
+## Goes on by a part of these speeds.
+func go_on(speed: Joints, by: float) -> void:
+	hop += speed.hop * by
+	lean += speed.lean * by
+	sway += speed.sway * by
+	twist += speed.twist * by
+	shift += speed.shift * by
+	surge += speed.surge * by
+	squash += speed.squash * by
+	rise += speed.rise * by
+	left_leg += speed.left_leg * by
+	right_leg += speed.right_leg * by
+	leg_spread += speed.leg_spread * by
+	left_leg_out += speed.left_leg_out * by
+	right_leg_out += speed.right_leg_out * by
+	left_leg_turn += speed.left_leg_turn * by
+	right_leg_turn += speed.right_leg_turn * by
+	left_knee += speed.left_knee * by
+	right_knee += speed.right_knee * by
+	left_toes += speed.left_toes * by
+	right_toes += speed.right_toes * by
+	left_lift += speed.left_lift * by
+	right_lift += speed.right_lift * by
+	chest_lean += speed.chest_lean * by
+	chest_sway += speed.chest_sway * by
+	chest_twist += speed.chest_twist * by
+	left_arm += speed.left_arm * by
+	right_arm += speed.right_arm * by
+	left_arm_swing += speed.left_arm_swing * by
+	right_arm_swing += speed.right_arm_swing * by
+	nod += speed.nod * by
+	tilt += speed.tilt * by
+	head_shift += speed.head_shift * by
+	head_ahead += speed.head_ahead * by
+	head_sink += speed.head_sink * by
+	head_turn += speed.head_turn * by
+	look_turn += speed.look_turn * by
+	look_tilt += speed.look_tilt * by
+	look_nod += speed.look_nod * by
+	left_elbow += speed.left_elbow * by
+	right_elbow += speed.right_elbow * by
+	tail_lift += speed.tail_lift * by
+	tail_swing += speed.tail_swing * by
+
+
+## Legs as another one has them, and the body over them.
+func copy_legs(from: Joints) -> Joints:
+	hop = from.hop
+	surge = from.surge
+	rise = from.rise
+	left_leg = from.left_leg
+	right_leg = from.right_leg
+	leg_spread = from.leg_spread
+	left_leg_out = from.left_leg_out
+	right_leg_out = from.right_leg_out
+	left_leg_turn = from.left_leg_turn
+	right_leg_turn = from.right_leg_turn
+	left_knee = from.left_knee
+	right_knee = from.right_knee
+	left_toes = from.left_toes
+	right_toes = from.right_toes
+	left_lift = from.left_lift
+	right_lift = from.right_lift
+	return self
+
+
+## How fast legs go that were like `from` so many `seconds` ago.
+func legs_going(from: Joints, to: Joints, seconds: float) -> Joints:
+	legs_between(from, to)
+	legs_fade(1.0 / seconds)
+	return self
+
+
 ## A part of the way to only some of the numbers.
 func lean_to(some: Dictionary[StringName, float], share: float) -> void:
 	for key: StringName in some:

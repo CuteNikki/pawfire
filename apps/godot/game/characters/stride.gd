@@ -67,6 +67,10 @@ func on_toes(far: float) -> Stride:
 	return self
 
 
+## How far a leg that's so far back can bend at its knee and ankle together, in radians.
+static func most_bent(back_by: float) -> float: return lerpf(BENDS.x, BENDS.y, smoothstep(BENDS_BEHIND, BENDS_AHEAD, back_by))
+
+
 ## How many radians of steps someone does in a second at a speed in m/s.
 static func pace(speed: float) -> float: return PACE + speed * PACE_MORE
 
@@ -130,7 +134,7 @@ func _foot(pose: Joints, is_left: bool, part: float, is_down: float, ahead: floa
 		knee = folds * sin(pow(goes, 0.7) * PI)
 	var placed := LegJoints.standing(z - surge, up - pose.hop - pose.rise, tip - toes)
 	if part >= is_down:
-		var bends := lerpf(BENDS.x, BENDS.y, smoothstep(BENDS_BEHIND, BENDS_AHEAD, placed.x))
+		var bends := most_bent(placed.x)
 		if placed.y < -bends: placed = LegJoints.standing(z - surge, up - pose.hop - pose.rise, -bends - placed.x)
 		knee = minf(knee, placed.y + bends)
 	if is_left:

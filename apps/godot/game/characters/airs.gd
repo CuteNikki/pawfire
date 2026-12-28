@@ -5,11 +5,16 @@ extends RefCounted
 
 ## How fast someone rises for `rising` to be 1, in m/s.
 const RISES := 4.0
+## From how many m/s on someone takes off with one foot, and not with both.
+const LEAPS_FROM := 1.0
 
 ## By what `Poses.ways_of` calls them: a jump, staying where it is up there, getting along at an easy pace and in a hurry, and dropping out of
 ## the sky with everything stretched out.
 static var SETS: Dictionary[StringName, Array] = {
-	&"jump": [_opens_up, _tucks_up, _saves_the_day, _wiggles, _kicks_heels, _strides, _sails],
+	&"jump": [_springs, _opens_up, _tucks_up, _saves_the_day, _wiggles, _kicks_heels, _sails],
+	&"jump walking": [_steps_over, _skips_up, _clicks_heels],
+	&"jump running": [_strides, _hurdles, _soars_over],
+	&"jump hopper": [_bounds, _twists],
 	&"hover": [_treads_air, _lies_back, _sits_on_nothing, _swims_on_the_spot],
 	&"fly": [_glides, _swims_like_a_frog, _paddles, _flaps],
 	&"soar": [_one_paw_ahead, _both_paws_ahead, _swept_back, _spirals],
@@ -17,135 +22,270 @@ static var SETS: Dictionary[StringName, Array] = {
 }
 
 
-# --- Jumps: off with its toes, everything pulled in at the top, and feet that reach for the ground
+## What the ways to jump are called for someone of that species who came along at that speed.
+static func leap(species: String, speed: float, runs_from: float) -> StringName:
+	if Gaits.KINDS.get(species) == &"hopper": return &"jump hopper"
+	if speed > runs_from: return &"jump running"
+	return &"jump walking" if speed > LEAPS_FROM else &"jump"
 
-# What legs do in one, `apart` for one ahead of the other
+
+# --- Jumps: off with its toes, a moment at the top where everything floats, and feet that reach for the ground
+
+## From where on while it rises it still pushes, and from where on while it falls it reaches for the ground, as `rising` goes.
+const PUSHES := 0.3
+const REACHES := -0.2
+## How much later the right leg does what the left one does, as `rising` goes.
+const LEG_LATE := 0.25
+## When arms are up after the start, and the lower half of them, in seconds.
+const ARMS_UP := Vector2(0.02, 0.2)
+const ELBOWS_OPEN := Vector2(0.07, 0.3)
+
+
+## How much it pushes, floats and reaches at that moment, which is 1 together.
+static func _part(rising: float) -> Vector3:
+	var push := smoothstep(PUSHES, 1.0, rising)
+	var reach := smoothstep(REACHES, -1.0, rising)
+	return Vector3(push, 1.0 - push - reach, reach)
+
+
+# What legs do in one, `apart` for the left one ahead of the other, and `tucks` for how far they're pulled up
 static func _legs(pose: Joints, rising: float, apart: float, tucks: float) -> void:
-	var up := maxf(rising, 0.0)
-	var down := maxf(-rising, 0.0)
-	var top := 1.0 - absf(rising)
-	pose.left_leg = up * 0.35 - top * tucks - down * 0.3 - apart
-	pose.right_leg = up * 0.35 - top * tucks - down * 0.2 + apart
-	pose.left_knee = top * tucks * 1.1 + maxf(0.0, -apart) * 0.9
-	pose.right_knee = top * tucks * 1.1 + maxf(0.0, apart) * 0.9
-	# Off the ground with its toes, and heels first back onto it
-	pose.left_toes = -up * 0.6 + down * 0.3
-	pose.right_toes = pose.left_toes
-	pose.left_lift = top * tucks * 0.035
-	pose.right_lift = pose.left_lift
-	pose.squash = up * 0.05
+	for is_left: bool in [true, false]:
+		var part := _part(rising if is_left else minf(1.0, rising + LEG_LATE))
+		var ahead := apart if is_left else -apart
+		var swing := part.x * 0.34 - part.y * tucks * 0.95 - part.z * 0.24 - ahead * (0.55 * part.x + part.y + 0.5 * part.z)
+		var most := Stride.most_bent(swing)
+		var knee := minf(most, part.y * (0.3 + tucks * 0.5 + maxf(0.0, -ahead) * 1.3) + part.z * 0.2)
+		var toes := maxf(knee - most, part.x * -0.8 - part.y * 0.3 + part.z * 0.16)
+		var lift := part.y * tucks * 0.045
+		if is_left:
+			pose.left_leg = swing
+			pose.left_knee = knee
+			pose.left_toes = toes
+			pose.left_lift = lift
+		else:
+			pose.right_leg = swing
+			pose.right_knee = knee
+			pose.right_toes = toes
+			pose.right_lift = lift
 
 
-# Arms that are thrown up and float down later than the rest
-static func _arms(pose: Joints, rising: float, low: float, high: float, swing: float) -> void:
-	var out := lerpf(high, low, smoothstep(0.3, 1.0, rising))
-	pose.left_arm = out
-	pose.right_arm = out
-	pose.left_arm_swing = swing
-	pose.right_arm_swing = swing
-	# Paws trail behind: below on the way up, and above on the way down
-	pose.left_elbow = 0.25 + absf(rising) * 0.55
+# The body over them: stretched on the way up, a little round at the top, and eyes on where it lands
+static func _body(pose: Joints, rising: float) -> void:
+	var part := _part(rising)
+	pose.squash = part.x * 0.07 - part.y * 0.02 + part.z * 0.03
+	pose.chest_lean = part.x * -0.12 + part.y * 0.06 + part.z * 0.1
+	pose.lean = part.z * 0.05
+	pose.nod = part.x * -0.08 + part.z * 0.1
+	pose.tail_lift = 0.16
+
+
+# Arms that are thrown up from behind, float there, and are blown up a little on the way down. Elbows follow
+static func _arms(pose: Joints, time: float, rising: float, high: float, ahead: float) -> void:
+	var up := smoothstep(ARMS_UP.x, ARMS_UP.y, time)
+	var opens := smoothstep(ELBOWS_OPEN.x, ELBOWS_OPEN.y, time)
+	var part := _part(rising)
+	pose.left_arm = lerpf(0.5, high, up) + part.z * 0.18
+	pose.right_arm = pose.left_arm
+	pose.left_arm_swing = lerpf(0.6, -ahead, up)
+	pose.right_arm_swing = pose.left_arm_swing
+	pose.left_elbow = lerpf(1.1, 0.2, opens) + part.z * 0.55
 	pose.right_elbow = pose.left_elbow
-	pose.left_elbow_way = lerpf(Poses.ELBOW_UP, -0.4, smoothstep(0.0, 0.8, rising))
+	pose.left_elbow_way = lerpf(0.0, Poses.ELBOW_UP, smoothstep(0.4, -0.2, rising))
 	pose.right_elbow_way = pose.left_elbow_way
 
 
-static func _opens_up(pose: Joints, _time: float, rising: float) -> void:
-	_legs(pose, rising, 0.42, 0.0)
-	_arms(pose, rising, 1.2, 1.7, 0.0)
-	pose.tail_lift = 0.18
+# Straight up, arms and all
+static func _springs(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.12, 0.25)
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.75, 0.1)
 
 
-static func _tucks_up(pose: Joints, _time: float, rising: float) -> void:
-	_legs(pose, rising, 0.0, 0.95)
-	_arms(pose, rising, 0.8, 1.2, -0.4)
-	pose.leg_spread = 0.2
-	pose.chest_lean = (1.0 - absf(rising)) * 0.12
-	pose.nod = pose.chest_lean * -0.8
-	pose.tail_lift = 0.22
+static func _opens_up(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.0, 0.0)
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.5, 0.0)
+	var part := _part(rising)
+	pose.left_leg_out = part.y * 0.5 + part.z * 0.12
+	pose.right_leg_out = pose.left_leg_out
+
+
+static func _tucks_up(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.0, 1.0)
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.05, 0.55)
+	pose.leg_spread = 0.16
+	pose.chest_lean += _part(rising).y * 0.1
 
 
 # One paw ahead, off to save the day
 static func _saves_the_day(pose: Joints, time: float, rising: float) -> void:
-	_legs(pose, rising, -0.25, 0.0)
-	pose.left_leg += 0.35
-	pose.right_leg += 0.35
-	pose.left_arm = 2.0 + rising * 0.2
-	pose.left_arm_swing = -0.5
-	pose.left_elbow = 0.3 + (1.0 - absf(rising)) * 0.25
+	_legs(pose, rising, -0.3, 0.0)
+	_body(pose, rising)
+	_arms(pose, time, rising, 0.7, -0.4)
+	var up := smoothstep(ARMS_UP.x, ARMS_UP.y, time)
+	pose.left_arm = lerpf(0.5, 2.0, up) - _part(rising).z * 0.5
+	pose.left_arm_swing = lerpf(0.6, -0.5, up)
 	pose.left_elbow_way = Poses.ELBOW_UP
-	pose.right_arm = 0.7
-	pose.right_arm_swing = 0.4 + rising * 0.15
 	pose.right_elbow = 0.8 + sin(time * 9.0) * 0.12
-	pose.lean = 0.16
-	pose.sway = 0.08
-	pose.tail_lift = 0.1
+	pose.lean += 0.14
+	pose.sway = 0.07
 
 
 # Both paws up, wiggling its feet
 static func _wiggles(pose: Joints, time: float, rising: float) -> void:
-	var goes := sin(time * 22.0)
-	var late := sin(time * 22.0 - 1.0)
-	_legs(pose, rising, goes * 0.35, 0.0)
-	pose.left_knee = 0.3 + late * 0.3
-	pose.right_knee = 0.3 - late * 0.3
-	pose.left_arm = 1.95 + late * 0.12
-	pose.right_arm = 1.95 - late * 0.12
-	pose.left_arm_swing = 0.25
-	pose.right_arm_swing = 0.25
-	pose.left_elbow = 0.4 + goes * 0.2
-	pose.right_elbow = 0.4 - goes * 0.2
-	pose.left_elbow_way = Poses.ELBOW_UP
-	pose.right_elbow_way = Poses.ELBOW_UP
-	pose.squash = 0.06
+	var much := _part(rising).y
+	var goes := sin(time * 20.0) * much
+	var late := sin(time * 20.0 - 1.0) * much
+	_legs(pose, rising, goes * 0.32, 0.0)
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.85, -0.2)
+	pose.left_knee = maxf(0.0, pose.left_knee + late * 0.25)
+	pose.right_knee = maxf(0.0, pose.right_knee - late * 0.25)
+	pose.left_arm += late * 0.12
+	pose.right_arm -= late * 0.12
+	pose.left_elbow += goes * 0.2
+	pose.right_elbow -= goes * 0.2
+	pose.chest_sway = goes * 0.06
 
 
 # Heels up behind
-static func _kicks_heels(pose: Joints, _time: float, rising: float) -> void:
-	var top := 1.0 - absf(rising)
+static func _kicks_heels(pose: Joints, time: float, rising: float) -> void:
 	_legs(pose, rising, 0.0, 0.0)
-	_arms(pose, rising, 1.0, 1.45, 0.3)
-	pose.left_leg += 0.25 + top * 0.35
-	pose.right_leg += 0.15 + top * 0.3
-	pose.left_knee = 0.3 + top * 0.75
-	pose.right_knee = 0.2 + top * 0.7
-	pose.leg_spread = 0.1
-	pose.lean = -0.08
-	pose.chest_lean = top * -0.12
-	pose.tail_lift = 0.2
-
-
-# A long step through the air, arms against the legs
-static func _strides(pose: Joints, _time: float, rising: float) -> void:
-	_legs(pose, rising, 0.55, 0.0)
-	pose.left_toes = 0.35
-	pose.left_arm = 0.8
-	pose.left_arm_swing = 0.75
-	pose.left_elbow = 0.5 - rising * 0.25
-	pose.right_arm = 0.75
-	pose.right_arm_swing = -1.0
-	pose.right_elbow = 0.8 + rising * 0.35
-	pose.right_elbow_way = -0.3
-	pose.lean = 0.1
-	pose.twist = 0.15
-	pose.chest_twist = -0.3
-	pose.head_turn = 0.12
-	pose.tail_lift = 0.12
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.4, -0.35)
+	var top := _part(rising).y
+	pose.left_leg += top * 0.5
+	pose.right_leg += top * 0.4
+	pose.left_knee += top * 0.85
+	pose.right_knee += top * 0.75
+	pose.left_toes -= top * 0.3
+	pose.right_toes -= top * 0.3
+	pose.leg_spread = 0.08
+	pose.chest_lean -= top * 0.2
 
 
 # Arms out, and down as if on a sail
 static func _sails(pose: Joints, time: float, rising: float) -> void:
-	var flutters := sin(time * 15.0) * maxf(0.0, 0.4 - rising)
-	_legs(pose, rising, 0.12, 0.35)
-	pose.left_arm = 1.5 - rising * 0.35 + flutters * 0.12
-	pose.right_arm = 1.5 - rising * 0.35 - flutters * 0.12
-	pose.left_elbow = 0.35 + maxf(0.0, -rising) * 0.4 + flutters * 0.2
-	pose.right_elbow = 0.35 + maxf(0.0, -rising) * 0.4 - flutters * 0.2
-	pose.left_elbow_way = Poses.ELBOW_UP
-	pose.right_elbow_way = Poses.ELBOW_UP
-	pose.chest_lean = 0.1
-	pose.nod = -0.1
-	pose.tail_lift = 0.15
+	_legs(pose, rising, 0.1, 0.45)
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.45, 0.0)
+	var flutters := sin(time * 15.0) * _part(rising).z
+	pose.left_arm += flutters * 0.12
+	pose.right_arm -= flutters * 0.12
+	pose.left_elbow += flutters * 0.2
+	pose.right_elbow -= flutters * 0.2
+
+
+# --- From a walk or a run: off with one foot and onto the other, the left one ahead
+
+# Arms go against the legs, and up a little in the air. `far` is how far they swing.
+static func _arms_against(pose: Joints, time: float, rising: float, far: float, high: float) -> void:
+	var goes := smoothstep(ARMS_UP.x, ARMS_UP.y, time)
+	var opens := smoothstep(ELBOWS_OPEN.x, ELBOWS_OPEN.y, time)
+	var part := _part(rising)
+	pose.left_arm = lerpf(0.5, high, goes) + part.z * 0.15
+	pose.right_arm = lerpf(0.5, high * 0.9, goes) + part.z * 0.2
+	pose.left_arm_swing = far * goes * (1.0 - part.z * 0.7)
+	pose.right_arm_swing = -far * 1.25 * goes * (1.0 - part.z * 0.7)
+	pose.left_elbow = lerpf(0.7, 0.35, opens) + part.z * 0.4
+	pose.right_elbow = lerpf(0.4, 0.8, opens) - part.z * 0.2
+	pose.left_elbow_way = Poses.ELBOW_UP * part.z
+	pose.right_elbow_way = Poses.ELBOW_UP * part.z * 0.6
+
+
+# An easy step over something
+static func _steps_over(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.42, 0.25)
+	_body(pose, rising)
+	_arms_against(pose, time, rising, 0.55, 0.85)
+	pose.chest_twist = _part(rising).y * -0.18
+
+
+# One knee up, as in a skip
+static func _skips_up(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.3, 0.55)
+	_body(pose, rising)
+	_arms_against(pose, time, rising, 0.8, 1.1)
+	var top := _part(rising).y
+	pose.right_leg += top * 0.45
+	pose.right_knee += top * 0.3
+	pose.chest_twist = top * -0.12
+	pose.tilt = top * 0.08
+
+
+# Heels together at the side
+static func _clicks_heels(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.1, 0.1)
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.5, 0.0)
+	var top := _part(rising).y
+	pose.left_leg_out = top * 0.62
+	pose.right_leg_out = top * -0.3
+	pose.sway = top * 0.14
+	pose.chest_sway = top * -0.2
+	pose.tilt = top * 0.1
+
+
+# --- In a run
+
+# A long step through the air
+static func _strides(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.8, 0.1)
+	_body(pose, rising)
+	_arms_against(pose, time, rising, 0.85, 1.0)
+	var part := _part(rising)
+	pose.lean += 0.12 + part.x * 0.08
+	pose.nod -= 0.1 + part.x * 0.06
+	pose.chest_twist = part.y * -0.26
+	pose.head_turn = part.y * 0.12
+
+
+# Low over a hurdle, with the other leg drawn up behind
+static func _hurdles(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.62, 0.35)
+	_body(pose, rising)
+	_arms_against(pose, time, rising, 0.6, 1.25)
+	var part := _part(rising)
+	pose.right_leg_out = part.y * 0.42
+	pose.lean += 0.1 + part.y * 0.12
+	pose.nod -= 0.08 + part.y * 0.12
+	pose.chest_twist = part.y * -0.15
+
+
+# Arms out like wings
+static func _soars_over(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, rising, 0.5, 0.0)
+	_body(pose, rising)
+	_arms(pose, time, rising, 1.5, -0.25)
+	var part := _part(rising)
+	pose.left_arm += part.y * 0.12
+	pose.lean += 0.14 + part.y * 0.1
+	pose.nod -= 0.1 + part.y * 0.1
+
+
+# --- Those who hop anyway: off with both feet, which are far behind for a moment and then far ahead
+
+static func _bounds(pose: Joints, time: float, rising: float) -> void:
+	_legs(pose, minf(1.0, rising + 0.15), 0.0, 0.35)
+	_body(pose, rising)
+	_arms(pose, time, rising, 0.8, 0.75)
+	var part := _part(rising)
+	pose.lean += part.x * 0.16 - part.z * 0.12
+	pose.nod += part.x * -0.12 + part.z * 0.1
+	pose.left_leg -= part.z * 0.2
+	pose.right_leg -= part.z * 0.2
+
+
+# With a twist, as bunnies do when they're happy
+static func _twists(pose: Joints, time: float, rising: float) -> void:
+	_bounds(pose, time, rising)
+	var top := _part(rising).y
+	pose.twist = top * 0.5
+	pose.chest_twist = top * -0.55
+	pose.chest_sway = top * 0.12
+	pose.left_leg_out = top * 0.3
 
 
 # --- Hovering

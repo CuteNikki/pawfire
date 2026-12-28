@@ -68,7 +68,7 @@ static func sets() -> Array: return Poses.POSES.keys() + Gaits.SETS.keys() + Air
 static func styles(named: StringName) -> Array[int]:
 	var found: Array[int] = []
 	var ways := Poses.ways_of(named)
-	var is_own := String(named).get_slice(" ", 1) in Gaits.KINDS.values()
+	var is_own := named in Gaits.SETS and String(named).get_slice(" ", 1) in Gaits.KINDS.values()
 	var all: Array = Gaits.SETS[StringName(String(named).get_slice(" ", 0))] if is_own else []
 	for i in ways.size(): if ways[i] not in all: found.append(i)
 	return found
@@ -86,10 +86,13 @@ func does(named: StringName, style: int) -> EveryWay:
 		state.above = 2.0
 		state.flies = action in [&"hover", &"fly", &"soar"]
 		if action == &"fly": state.speed = RUNS
+		if action == &"jump" and what in [&"walking", &"running"]:
+			state.speed = WALKS if what == &"walking" else RUNS
+			animal._usual_speed = state.speed
 	elif action != &"idle": animal.play(action, Choreography.new(style, 0) if action in [&"dance", &"hug"] else null, "", style)
 	if named in Waiting.SETS: holds(what)
 	elif what in Gaits.KINDS.values(): animal.set_look(animal.look.merged({ species = Gaits.KINDS.find_key(what) }, true))
-	else: state.place = what
+	elif action != &"jump": state.place = what
 	lasts = Animal.EMOTE_SECONDS.get(action, LASTS)
 	title = "%s: %s" % [named, (Poses.ways_of(named)[style] as Callable).get_method()]
 	return self
