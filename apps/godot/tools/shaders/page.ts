@@ -249,7 +249,11 @@ class Compiler {
     this.ready.delete(key);
     program.ready = ready;
     program.wanted = undefined;
-    if (ready) return;
+    if (ready) {
+      // It has the game's own numbers from now on, which `Warmer` would replace if it isn't done by now
+      this.going.delete(ready);
+      return;
+    }
     this.made.add(key);
     for (const shader of shaders) {
       own.shaderSource(shader, shader.text ?? '');
