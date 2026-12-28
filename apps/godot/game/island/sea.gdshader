@@ -14,7 +14,8 @@ const vec2 PARTS = vec2(4.0, 14.0);
 const float FADES = 0.75;
 uniform float ends = 3250.0;
 
-// How high the ground is, how high if the beach went on, how far it is to the coast, and how far along and beside the middle of the river a spot is
+// How high the ground is, how high if the beach went on, how far it is to the coast, and how far along and beside the middle of the river a
+// spot is, and how far beside it on either side
 uniform highp sampler2D ground : filter_linear, repeat_disable;
 uniform highp sampler2D beaches : filter_linear, repeat_disable;
 uniform highp sampler2D about : filter_linear, repeat_disable;
@@ -53,11 +54,11 @@ void fragment() {
 	vec2 there = on_map(vec2(textureSize(about, 0)));
 	// They don't roll further inland than so many metres from the coast
 	float beach = -mix(texture(beaches, there).r, -CALM, smoothstep(3.0, 9.0, -texture(about, there).r));
-	vec2 flow = texture(flowing, on_map(vec2(textureSize(flowing, 0)))).rg;
+	vec3 flow = texture(flowing, on_map(vec2(textureSize(flowing, 0)))).rgb;
 	float along = flow.x;
 	float aside = flow.y;
 	// 1 in the middle of the river, where it's the fastest
-	float flows = (1.0 - smoothstep(1.6, 4.0, abs(aside)))
+	float flows = (1.0 - smoothstep(1.6, 4.0, flow.z))
 		* (1.0 - smoothstep(river - SLOWS.x, river - SLOWS.y, abs(along)))
 		* max(1.0 - parts, smoothstep(PARTS.x, PARTS.y, abs(along)));
 	// Either way it's towards the sea, and not the same on both sides
