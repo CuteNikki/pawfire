@@ -48,6 +48,13 @@ func run() -> void:
 	Sounds.make_room(false)
 	await wait(2.5)
 	is_near(sounds._now[SoundRecipes.NATURE], 1.0, "and comes back", 0.02)
+	# A crowd isn't as loud as all of its steps
+	var first := sounds._again(&"dirt", 1.0, 100000)
+	var tenth := 1.0
+	for i in 9: tenth = sounds._again(&"dirt", 1.0, 100000)
+	is_near(first, 1.0, "the first step has all of its volume", 0.001)
+	is_true(tenth < 0.45, "the tenth in a moment is a lot quieter: %.2f" % tenth)
+	is_near(sounds._again(&"dirt", 1.0, 110000), 1.0, "and later they're as loud as ever", 0.01)
 
 	# From places: the camera looks along -z, so +x is on the right
 	Sounds.listen(Vector3(10, 1, 10), 0.0)
