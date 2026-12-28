@@ -14,6 +14,12 @@ const EARS_AHEAD: Array[String] = ["cat", "fox", "redPanda", "raccoon"]
 const ON_A_STALK: Array[String] = ["sprout"]
 # How far behind the middle of a head, seen from the side, the arms of glasses may go, in metres
 const ARMS_END := 0.035
+# How far ahead they may end where an ear is in the way, how long the bend at their ends is, how far that goes down, and how far off an
+# ear it has to be
+const ARMS_END_AHEAD := 0.09
+const ARMS_BEND := 0.05
+const ARMS_DOWN := 0.018
+const ARMS_FREE := 0.01
 # In metres. Ears move, so they need a bit of room under a hat, and a bit of one looks like a mistake.
 const ROOM := 0.01
 # The most that ears do, and for how many frames
@@ -248,8 +254,25 @@ func arms() -> void:
 		for species: String in Looks.SPECIES:
 			for level in LEVELS:
 				var back := INF
-				for part in parts_of({ glasses = glasses, species = species }, "glasses", level): for at in part.positions: back = minf(back, at.z)
-				is_true(back > -ARMS_END and back < ARMS_END, "%s glasses of a %s end at %.3f at level %d" % [glasses, species, back, level])
+				var parts := parts_of({ glasses = glasses, species = species }, "glasses", level)
+				for part in parts: for at in part.positions: back = minf(back, at.z)
+				is_true(back > -ARMS_END and back < ARMS_END_AHEAD, "%s glasses of a %s end at %.3f at level %d" % [glasses, species, back, level])
+				var end := end_of_arm(parts, back, known["%s-bare-%d" % [species, level]])
+				is_true(end.x > ARMS_DOWN, "%s glasses of a %s don't bend down at their ends, but by %.4f at level %d" % [glasses, species, end.x, level])
+				is_true(end.y > ARMS_FREE, "%s glasses of a %s end %.4f from an ear at level %d" % [glasses, species, end.y, level])
+
+# How far down the end of an arm goes from its highest spot nearby, and how far it is from an ear, or whatever else moves on a head
+func end_of_arm(parts: Array[CharacterPart], back: float, head: CharacterPart) -> Vector2:
+	var ends := PackedVector3Array()
+	for part in parts: for at in part.positions: if at.x > 0.0 and at.z < back + ARMS_BEND: ends.append(at)
+	var tip := ends[0]
+	var highest := -INF
+	for at in ends:
+		if at.z < tip.z: tip = at
+		highest = maxf(highest, at.y)
+	var free := INF
+	for i in head.positions.size(): if head.joints[i * JOINTS] >= EARS: free = minf(free, head.positions[i].distance_to(tip))
+	return Vector2(highest - tip.y, free)
 
 func top_of(hat: String, species: String) -> float:
 	var top := -INF
