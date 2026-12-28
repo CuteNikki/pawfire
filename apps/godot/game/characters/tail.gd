@@ -19,6 +19,8 @@ const HELD_BACK := 1.7
 ## How far turning and jumping bend each part, and the most they do.
 const TURN_BEND := 0.035
 const RISE_BEND := 0.06
+## How much of what falling does goes to each part: all of it is thrown up from its root, and its end only trails.
+const RISES := Vector4(1.5, 0.9, 0.3, 0.0)
 const MOST_TURNING := 8.0
 const MOST_RISING := 6.0
 ## How far a wind of 8 m/s pushes each part aside, or down and up when it comes from ahead or behind, how much it sways in it, how
@@ -38,6 +40,11 @@ const UNDER_LOW: Array[float] = [-0.6, 0.0, 0.75, 1.5]
 const UNDER_HIGH: Array[float] = [-0.3, 0.25, 1.0, 1.55]
 ## The most each part turns to a side there, or all four would lead back into it.
 const UNDER_ASIDE := 0.3
+## How far behind the hips a tail stays when it goes up, in metres, how much further when a chest leans back over it, for each radian, and
+## how early it gives way to that, in radians.
+const BEHIND := 0.33
+const BEHIND_MORE := 0.2
+const GIVES_WAY := 0.35
 ## Longer steps would make the springs overshoot more and more.
 const LONGEST_STEP := 1.0 / 60.0
 
@@ -46,6 +53,8 @@ var short := false
 ## How each part is turned, and how big the first one is.
 var turns: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY]
 var size := Vector3.ONE
+## How long its end is from the last joint on, in metres.
+var end_long := 0.13
 ## The wind as the animal feels it: x to its left and y ahead, where 1 is about 8 m/s.
 var breeze := Vector2.ZERO
 ## What the swaying in it goes by, in seconds: the same for everyone who sees this tail.
@@ -62,6 +71,9 @@ var _steepness := Vector4.ZERO
 ## How much flatter than the one before it each part is, how steep it is as a sine, and the square root of how firm.
 var _flatter := Vector4.ZERO
 var _upright := Vector4.ZERO
+## How far behind the hips it begins, and how long each part is, in metres.
+var _root := 0.0
+var _long := Vector4.ZERO
 var _stiffness := Vector4.ZERO
 ## How far each part is bent and to its side, and how fast it goes there.
 var _bent := Vector4.ZERO
@@ -72,7 +84,9 @@ var _swinging := Vector4.ZERO
 
 ## `line` are the spots from the root to the tip.
 func _init(line: Array) -> void:
+	_root = -line[0][2]
 	for i in PARTS:
+		_long[i] = Vector2(line[i + 1][1] - line[i][1], line[i + 1][2] - line[i][2]).length()
 		_steepness[i] = atan2(line[i + 1][1] - line[i][1], line[i][2] - line[i + 1][2])
 		_flatter[i] = (_steepness[i - 1] if i else 0.0) - _steepness[i]
 		_upright[i] = sin(_steepness[i])
@@ -89,9 +103,9 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 	_time += seconds
 	var steps := maxi(1, ceili(seconds / LONGEST_STEP))
 	var step := seconds / steps
-	var lift := pose.tail_lift - rising
+	var lift := pose.tail_lift
 	var aside := pose.tail_swing - turning
-	var up := Vector4(lift, lift, lift, lift) + pose.tail_curl * CURL
+	var up := Vector4(lift, lift, lift, lift) + pose.tail_curl * CURL - rising * RISES
 	var out := Vector4(aside, aside, aside, aside) + pose.tail_wag * WAG + pose.tail_tip * FLICK
 	if pose.tail_flat: up += pose.tail_flat * _flatter
 	if breeze and held_back < 1.0:
@@ -118,6 +132,7 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 		for i in PARTS:
 			bents[i] = minf(bents[i], lerpf(UNDER_LOW[i], UNDER_HIGH[i], ring_up) - _steepness[i] - risen)
 			risen += bents[i]
+	elif not short: bents = _out_of_the_back(bents, BEHIND + BEHIND_MORE * maxf(0.0, -pose.chest_lean))
 	var slopes := _steepness + bents
 	var shakes := pose.tail_shake
 	var rolls := pose.tail_roll
@@ -131,3 +146,23 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 		turns[i] = turned
 	# Fluffed up to the sides rather than longer
 	size = Vector3(1.0 + pose.tail_puff * 0.7, 1.0 + pose.tail_puff * 0.25, 1.0 + pose.tail_puff * 0.25)
+
+
+## The same bends, but none of them so far that the tail would lead over its owner's back into it. `behind` is how far away it stays.
+func _out_of_the_back(bents: Vector4, behind: float) -> Vector4:
+	var away := _root
+	var risen := 0.0
+	for i in PARTS:
+		var slope := _steepness[i] + risen + bents[i]
+		if i:
+			var long := end_long if i == PARTS - 1 else _long[i]
+			var steepest := acos(clampf((behind - away) / long, -1.0, 1.0))
+			# Slower and slower towards that, instead of a sudden stop
+			var over := (slope - steepest) / GIVES_WAY + 1.0
+			if over > 0.0:
+				var less := steepest - GIVES_WAY * exp(-over)
+				bents[i] -= slope - less
+				slope = less
+		risen += bents[i]
+		away += cos(slope) * _long[i]
+	return bents

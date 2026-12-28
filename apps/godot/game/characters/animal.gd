@@ -818,6 +818,7 @@ func _stand_there() -> void:
 func _become(species: String) -> void:
 	var known := CharacterShapes.species(species)
 	_tail.short = known.tail.short
+	_tail.end_long = _vector(known.tail.end.spot).length()
 	_ears.become(known.ears)
 	var parts: int = known.ears.size()
 	_skeleton.clear_bones()
