@@ -35,14 +35,14 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 	var button := H.button("", &"CampHere" if is_here else &"CampButton", func() -> void: props.join.call(target_of(camp)), {
 		&"size_flags_horizontal": H.FILL, &"disabled": is_here, &"accessibility_name": camp.name,
 	}.merged({} if is_here else { &"is_off": state.is_busy() or is_full or (camp.accountsOnly and state.is_guest()) }), H.column([
-		H.row([
-			H.column([
+		H.column([
+			H.row([
 				H.label(camp.name, &"BoldLarge", { &"size_flags_horizontal": H.FILL }),
-				H.label(", ".join(facts), &"Muted", { &"size_flags_horizontal": H.FILL }) if facts else null,
-			], 0, { &"size_flags_horizontal": H.FILL }),
-			H.icon(&"users"),
-			H.label("Full" if is_full and not is_here else "%d / %d" % [camp.players, camp.size], &"Bold"),
-		]),
+				H.icon(&"users"),
+				H.label("Full" if is_full and not is_here else "%d / %d" % [camp.players, camp.size], &"Bold"),
+			]),
+			H.label(", ".join(facts), &"Muted", { &"size_flags_horizontal": H.FILL }) if facts else null,
+		], 0),
 		H.of(HFlowContainer, { &"theme_override_constants/h_separation": 12, &"theme_override_constants/v_separation": 0 }, [
 			fact.call(&"mic" if camp.voice else &"mic-off", "Voice chat" if camp.voice else "No voice chat"),
 			fact.call(&"tree-palm", ISLAND_NAMES[camp.island] + " island"),
