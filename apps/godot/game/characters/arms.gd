@@ -35,7 +35,7 @@ static var PALM := Held.new(0.55, -1.0, 1.1, -1.2, 0.12)
 ## Beside the cheek, for waving and threatening. With the shoulder up, or the arm goes into the head.
 static var RAISED := Held.new(1.7, 0.3, 0.42, 1.26, 0.35)
 
-## Off while there's something on the back of whoever poses, which paws would go into: they go on the hips instead.
+## Off while there's something on the back of whoever poses, or a swim ring around it, which paws would go into: they go on the hips instead.
 static var is_back_free := true
 
 

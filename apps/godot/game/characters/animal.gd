@@ -1484,7 +1484,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	_target = to
 	to.squash = sin(_time * 2.2) * 0.012
 
-	Arms.is_back_free = not _has_back
+	Arms.is_back_free = not _has_back and not _wears_ring()
 	var walking := state.grounded and speed > 0.1
 	var gait := &"run" if speed > RUNNING else &"walk"
 	# Dancing and waving wait for a pat, and go on after it
