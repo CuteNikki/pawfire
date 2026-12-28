@@ -93,6 +93,11 @@ func put_on(meshes: Array[MeshInstance3D]) -> void:
 	show_on(meshes)
 
 
+## Has meshes forget how the last one hung, or whatever hangs there next would begin like that.
+static func take_off(meshes: Array[MeshInstance3D]) -> void:
+	for one in meshes: for what: StringName in [&"hem", &"legs", &"cloth_around"]: one.set_instance_shader_parameter(what, Vector4.ZERO)
+
+
 ## Hands it to what's drawn.
 func show_on(meshes: Array[MeshInstance3D]) -> void:
 	for one in meshes:

@@ -18,6 +18,7 @@ func run() -> void:
 	sits()
 	lifts()
 	leaps()
+	changes()
 	only_what_hangs()
 
 func moved(way: Dictionary, rate := 60, seconds := LASTS, cloth := Cloth.new(KNOWN)) -> Cloth:
@@ -84,6 +85,22 @@ func leaps() -> void:
 	animal.position += Vector3(30.0, 12.0, 8.0)
 	animal.rotation.y += 2.5
 	is_true(go.call(60) < CLEARLY, "a scarf swings after whoever is suddenly somewhere else")
+	animal.free()
+
+func changes() -> void:
+	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0))
+	look.neck = "scarf"
+	var animal := Animal.new(look, 0)
+	var state := Animal.State.new()
+	state.speed = Animal.RUN_SPEED
+	for i in 60:
+		state.time = i * 1000.0 / 60.0
+		animal.update(state, 1.0 / 60.0)
+	is_true(animal._mesh.get_instance_shader_parameter(&"hem").length() > CLEARLY, "nobody sees how a scarf swings")
+	look.neck = "none"
+	animal.set_look(look)
+	for one: MeshInstance3D in [animal._mesh, animal._caster]: for what: StringName in [&"hem", &"legs"]:
+		is_equal(one.get_instance_shader_parameter(what), Vector4.ZERO, "%s without a scarf" % what)
 	animal.free()
 
 # Nobody else needs any of that

@@ -664,6 +664,7 @@ func _wear_cloth() -> void:
 	_hangs = hangs
 	_cloth = Cloth.new(known.get(hangs, {})) if hangs else null
 	if _cloth: _cloth.put_on([_mesh, _caster])
+	else: Cloth.take_off([_mesh, _caster])
 
 
 ## Has clothes let its tail out, and a hat its ears.
