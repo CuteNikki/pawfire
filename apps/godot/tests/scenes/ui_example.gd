@@ -178,7 +178,7 @@ func read_moderation() -> Dictionary:
 		],
 		moderators = [{ id = "p3", name = "Mochi", look = bun }],
 	}
-func take_measure(target: Dictionary, name: String, asked: Dictionary) -> bool:
+func take_measure(target: Dictionary, name: String, asked: Dictionary, _look: Variant = null) -> bool:
 	print("asked: measure ", target, name, asked)
 	return true
 var _maps: IslandMaps

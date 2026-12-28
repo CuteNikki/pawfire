@@ -76,7 +76,7 @@ func _take_measure() -> void:
 	_is_busy = true
 	rerender()
 	# The lists behind it are read again once it's gone, and have to know of it by then
-	await Ui.game.take_measure(_asking.target, _asking.name, { measure = _measure, reason = _reason, note = _note, hours = _hours if Moderation.is_ban(_measure) else null })
+	await Ui.game.take_measure(_asking.target, _asking.name, { measure = _measure, reason = _reason, note = _note, hours = _hours if Moderation.is_ban(_measure) else null }, _asking.get("look"))
 	close()
 
 func _camp() -> String: return _asking.get("camp", UiState.the.about().get("name", "your camp"))

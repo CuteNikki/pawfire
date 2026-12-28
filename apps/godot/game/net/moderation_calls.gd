@@ -65,8 +65,9 @@ func read() -> Dictionary:
 
 # Does something about someone who plays, or whom a report is about, and tells in the chat how it went. `target` is { player } or
 # { report }, and `asked` { measure, reason, note, hours: one of Moderation.BAN_HOURS, only for bans }.
-func take_measure(target: Dictionary, called: String, asked: Dictionary) -> bool:
-	var who := session.chat.who_is(target.get("player", ""), called)
+# `look` is that of whoever is nowhere to be seen, for their face next to it.
+func take_measure(target: Dictionary, called: String, asked: Dictionary, look: Variant = null) -> bool:
+	var who := session.chat.who_is(target.get("player", ""), called, look)
 	var answer := await session.api.send("POST", ADDRESS + "/measures", target.merged(asked).merged({ hours = null }))
 	if answer.get("result") == "done":
 		session.chat.add_about(who, DONE[asked.measure])

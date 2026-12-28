@@ -105,7 +105,7 @@ func read_public_parties() -> Variant: return []
 
 # --- Looking after the game or a camp
 func read_moderation() -> Dictionary: return {}
-func take_measure(_target: Dictionary, _name: String, _asked: Dictionary) -> bool: return true
+func take_measure(_target: Dictionary, _name: String, _asked: Dictionary, _look: Variant = null) -> bool: return true
 func lift_measure(_id: String) -> bool: return true
 func close_report(_id: String) -> bool: return true
 func read_report_sound(_id: String) -> PackedByteArray: return PackedByteArray()
