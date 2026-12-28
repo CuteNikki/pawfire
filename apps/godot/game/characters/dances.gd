@@ -610,7 +610,7 @@ static func _cancan(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_sway = side * -0.07 * up
 	pose.hop = up * 0.02
 	pose.rise = -0.022 * (1.0 - up)
-	pose.squash = knee * 0.02 + kick * 0.05 - (1.0 - up) * 0.035
+	pose.squash = knee * 0.02 + kick * 0.05 - (1.0 - up) * 0.012
 	pose.lean = kick * -0.06
 	pose.chest_lean = kick * -0.1 + (1.0 - up) * 0.05
 	pose.chest_twist = side * (kick * 0.2 - knee * 0.14)
