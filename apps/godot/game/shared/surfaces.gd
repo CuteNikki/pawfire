@@ -483,3 +483,150 @@ static func _push_from_rail(x: float, z: float, y: float, radius: float) -> Poin
 	var wide := sqrt(maxf(0, radius * radius - beyond * beyond))
 	if not wide or beside >= Deck.BRIDGE.thick + wide: return null
 	return Point.new(0, (-1 if z < 0 else 1) * (Deck.BRIDGE.thick + wide - beside))
+
+
+# --- For those who lie down or sit, which only the game itself has to know about
+
+## Lying on a bench this far off its height, in metres, is lying on it.
+const ON_BENCH := 0.1
+## Where people lie on the bench of the old tree, from its middle, in metres.
+const TREE_BENCH := 1.5
+
+
+## The lowest branches of a pine: how far out they get, how high their tips are, and how much higher they are for each metre further in, up
+## to so far in, in metres.
+const BRANCHES := { reach = 2.05, tips = 0.9, up = 0.75, inwards = 0.8 }
+## The boards of a sign, as wide as the longest name, and what a rack for floaties takes up, wherever that is wider than what keeps players out, in metres.
+const BOARDS := { half = 0.98, thick = 0.15, above = 0.88 }
+const RACK := { half = 0.72, back = -0.1, front = 0.28 }
+## The ropes of a tent, from its ridge down to their pegs: how high they begin, how much lower and further out they are for each metre to the
+## side, where that is, and how thick a rope is taken for, in metres. The cloth is a bit wider than what keeps players out as well.
+const ROPES := { high = 2.3, falls = 1.467, from = 1.79, out = 0.707, half = 1.55, thick = 0.12 }
+const WIDER_CLOTH := 0.12
+const PEGS := { reach = 2.0, high = 0.17 }
+## How much wider than what players stand on a log is, and how far around a spot rocks and planks are looked at, in metres.
+const BARK := 0.08
+## The same for what's round, and the step in front of a lighthouse, in metres.
+const WIDER_ROUND: Dictionary[StringName, float] = { &"stone": 0.09, &"lighthouse": 0.09, &"post": 0.03 }
+const DOORSTEP := { half = 0.5, front = 1.9, high = 0.3 }
+const AROUND_IT: Array[Vector2] = [Vector2(0.06, 0.06), Vector2(-0.06, 0.06), Vector2(0.06, -0.06), Vector2(-0.06, -0.06)]
+const OVERHANGS: Array[StringName] = [&"pine", &"sign", &"tent"]
+const REACH_OF: Dictionary[StringName, float] = { &"pine": BRANCHES.reach, &"sign": 1.0, &"lighthouse": 2.0, &"rack": 0.8, &"tent": 3.35 }
+
+
+## How far it gets from its middle at most.
+static func reach_of(prop: Prop) -> float:
+	if prop.form < 0: _look_at(prop)
+	if REACH_OF.has(prop.kind): return REACH_OF[prop.kind] * prop.scale
+	return prop.radius if prop.form == Form.ROUND else prop.reach
+
+
+## How high something begins at a spot that people fit under, or INF: branches, the boards of a sign and the ropes of a tent.
+static func hangs_at(prop: Prop, x: float, z: float) -> float:
+	if prop.kind not in OVERHANGS: return INF
+	var dx := (x - prop.x) / prop.scale
+	var dz := (z - prop.z) / prop.scale
+	if prop.form < 0: _look_at(prop)
+	var across := absf(dx * prop.aside - dz * prop.ahead)
+	var along := absf(dx * prop.ahead + dz * prop.aside)
+	if prop.kind == &"pine":
+		var inwards := BRANCHES.reach - sqrt(dx * dx + dz * dz)
+		return INF if inwards < 0 or inwards > BRANCHES.inwards else prop.y + (BRANCHES.tips + inwards * BRANCHES.up) * prop.scale
+	if prop.kind == &"sign": return prop.y + BOARDS.above if across < BOARDS.half and along < BOARDS.thick else INF
+	if across > ROPES.half or absf(along - ROPES.from - across * ROPES.out) > ROPES.thick: return INF
+	return prop.y + ROPES.high - across * ROPES.falls
+
+
+## How high it is at a spot for someone at `y` who isn't in it, with everything that's thin taken for so much wider: INF for what nobody
+## gets on top of, and -INF where there's nothing of it.
+static func solid_at(prop: Prop, x: float, z: float, y: float, wider: float) -> float:
+	if prop.form < 0: _look_at(prop)
+	var dx := x - prop.x
+	var dz := z - prop.z
+	var is_rack := prop.kind == &"rack"
+	var is_round := prop.form == Form.ROUND
+	if is_round: wider += WIDER_ROUND.get(prop.kind, 0.0)
+	var far := (RACK.half if is_rack else (DOORSTEP.front if prop.kind == &"lighthouse" else (prop.radius if is_round else prop.reach))) + wider
+	if dx * dx + dz * dz > far * far: return -INF
+	dx /= prop.scale
+	dz /= prop.scale
+	var across := dx * prop.aside - dz * prop.ahead
+	var along := dx * prop.ahead + dz * prop.aside
+	if is_rack: return INF if absf(across) < RACK.half + wider and along > RACK.back - wider and along < RACK.front + wider else -INF
+	var top := -INF
+	if prop.kind == &"lighthouse" and dx * dx + dz * dz > (prop.radius / prop.scale + wider) ** 2:
+		return prop.y + DOORSTEP.high if absf(across) < DOORSTEP.half + wider and along > 0 else -INF
+	match prop.form:
+		Form.ROUND: return INF
+		Form.TABLE: return INF if absf(across) < TABLE_HALF and absf(along) < TABLE_BENCH else -INF
+		Form.RAIL: return INF if absf(across) < Deck.BRIDGE.length / 2 + wider and absf(along) < Deck.BRIDGE.thick + wider else -INF
+		Form.ROCK:
+			var edge := _rock_edges[prop.shape] + wider
+			if across * across + along * along > edge * edge: return -INF
+			for out in AROUND_IT: top = maxf(top, RockShapes.height_at(prop.shape, across + out.x / prop.scale, along + out.y / prop.scale))
+		Form.OLD_TREE:
+			if across * across + along * along < Spot.OLD_TREE.trunk * Spot.OLD_TREE.trunk: return INF
+			var inwards := 1.0 - wider / maxf(1.0, sqrt(across * across + along * along))
+			top = _top(prop, across * inwards, along * inwards)
+		Form.SHELTER:
+			var roof: Dictionary = Shelters.KINDS[prop.shape].roof
+			if y < prop.y + (roof.eaves - PLAYER_HEIGHT / 2) * prop.scale: top = Shelters.solid_at(prop.shape, across, along, wider)
+			else: top = _top(prop, across, along)
+		Form.TENT:
+			top = _top(prop, maxf(0.0, absf(across) - WIDER_CLOTH), maxf(0.0, absf(along) - WIDER_CLOTH))
+			if absf(across) < PEGS.reach and absf(along) < TENT_DEPTH + WIDER_CLOTH: top = maxf(top, PEGS.high)
+		Form.LOG: top = _top(prop, maxf(0.0, absf(across) - BARK), maxf(0.0, absf(along) - BARK))
+		_: top = _top(prop, across, along)
+	return prop.y + top * prop.scale
+
+
+## The same in a tent for whoever is inside: its floor and its bed, and the cloth behind them.
+static func floor_in_tent(tent: Prop, x: float, z: float) -> float:
+	var dx := (x - tent.x) / tent.scale
+	var dz := (z - tent.z) / tent.scale
+	var across := absf(dx * tent.aside - dz * tent.ahead)
+	var along := dx * tent.ahead + dz * tent.aside
+	if across > TENT_HALF or along > TENT_DEPTH: return -INF
+	if along < CLOTH - TENT_DEPTH: return INF
+	# Its blanket hangs over the edge
+	return tent.y + BED_HEIGHT * tent.scale if across < BED_HALF + CLOTH and along > BED_BACK and along < BED_FRONT + CLOTH else tent.y + TENT_FLOOR * tent.scale
+
+
+static func cloth_above(tent: Prop, x: float, z: float) -> float:
+	var dx := (x - tent.x) / tent.scale
+	var dz := (z - tent.z) / tent.scale
+	if absf(dx * tent.ahead + dz * tent.aside) > TENT_DEPTH: return INF
+	return tent.y + TENT_HEIGHT * (1 - minf(1, absf(dx * tent.aside - dz * tent.ahead) / TENT_HALF)) * tent.scale
+
+
+## The middle line of a log or a bench that someone is on: its { x, z } closest to them, and which way it goes as `yaw`, or empty.
+static func narrow_at(land: Land, x: float, z: float, y: float) -> Dictionary:
+	ground_at(land, x, z, y, 0.0)
+	var prop := under
+	if not prop: return {}
+	var dx := (x - prop.x) / prop.scale
+	var dz := (z - prop.z) / prop.scale
+	var across := dx * prop.aside - dz * prop.ahead
+	var along := dx * prop.ahead + dz * prop.aside
+	# The spot on its line, and which way that goes, as the prop sees itself
+	var spot := Vector2(across, 0)
+	var way := Vector2(1, 0)
+	match prop.form:
+		Form.LOG: pass
+		Form.SHELTER:
+			if absf(y - prop.y - Shelters.floor_below(prop.shape, across, along) * prop.scale) > ON_BENCH: return {}
+			var bench := Shelters.bench_at(prop.shape, across, along)
+			if not bench: return {}
+			spot = bench.spot
+			way = bench.way
+		Form.OLD_TREE:
+			var out := Vector2(across, along).normalized()
+			spot = out * TREE_BENCH
+			way = Vector2(out.y, -out.x)
+		_: return {}
+	var turned := Vector2(way.x * prop.aside + way.y * prop.ahead, way.y * prop.aside - way.x * prop.ahead)
+	return {
+		x = prop.x + (spot.x * prop.aside + spot.y * prop.ahead) * prop.scale,
+		z = prop.z + (spot.y * prop.aside - spot.x * prop.ahead) * prop.scale,
+		yaw = atan2(turned.x, turned.y),
+	}

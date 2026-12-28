@@ -598,6 +598,13 @@ var _height_before := 0.0
 var _tilt_before := 0.0
 var _nod_before := 0.0
 var _turning := 0.0
+## The same without what a pose adds and nearly without a delay, where it faced before, and how much whoever sits or lies pushes themselves
+## around, from 0 to 1.
+var _turns := 0.0
+var _faced := 0.0
+var _scoots := 0.0
+const TURNS_AT_ONCE := 40.0
+const SCOOTS_BEGIN := 24.0
 var _rising := 0.0
 ## The same, but calmer.
 var _rises := 0.0
@@ -1327,7 +1334,7 @@ func update(state: State, seconds: float) -> void:
 	_feel_about(state, seconds)
 	_glance = 0.0
 	# Changes are smooth by themselves
-	var pace := SHAKES if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (GOES_WITH if _change or _landing.is_on() or _gait.is_valid() or emote == &"dance" else FOLLOWS)
+	var pace := SHAKES if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (GOES_WITH if _change or _landing.is_on() or _gait.is_valid() or emote == &"dance" or _scoots else FOLLOWS)
 	_pace += (pace - _pace) * (1.0 - exp(-PACE_CHANGES * seconds))
 	var share := 1.0 - exp(-_pace * seconds)
 	_lags = (1.0 - share) * seconds / share if share else 0.0
@@ -1364,7 +1371,7 @@ func update(state: State, seconds: float) -> void:
 	_ring_goes = 1.0 - exp(-RING_FOLLOWS * seconds) if _has_moved else 1.0
 	_apply()
 	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
-	if pose.rest >= 0.01: _settle(state.ground if state.is_on_ground else Vector3.UP)
+	if pose.rest >= 0.01: _settle(state.ground)
 	_find_places()
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
@@ -1573,6 +1580,12 @@ func _pose(state: State, seconds: float) -> Joints:
 		elif not does: take.call(to, _takes.since if action == &"idle" else _time, 0.0)
 	if does: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
+	var scoots := Scoots.push(_turns) if state.grounded and not state.floating and (does == &"sit" or is_lying(does)) else 0.0
+	_scoots += (scoots - _scoots) * (1.0 - exp(-SCOOTS_BEGIN * seconds))
+	if _scoots < 0.001: _scoots = 0.0
+	elif scoots:
+		if does == &"sit": Scoots.sit(to, _turns * side, _scoots)
+		else: Scoots.lie(to, _turns * side, rotation.y * side, _scoots)
 	if does == &"pat":
 		if _pats_longer: to.right_reach = Poses.reach_at(emote_seconds - _pats_longer)
 		_pat_steps = move_toward(_pat_steps, _pat_steps_to + _pat_closer, Pats.STEPS_AT * seconds)
@@ -2018,6 +2031,7 @@ func _settle(ground: Vector3) -> void:
 	var lift := GAP - SINK * pose.rest - low
 	# Nor does it hop when that begins or ends
 	_hips.origin.y += lift * (smoothstep(0.0, RESTS_FROM, pose.rest) if lift > 0.0 else pose.rest)
+	if _scoots: _hips.origin.y += Scoots.LIFTS * _scoots * float(not is_lying(emote))
 
 	var raised := head_low - CharacterShapes.lowest("head", trunk * Transform3D(Basis(_head_turn), _head.origin))
 	_head.origin += (_hips_turn * _chest_turn).inverse() * Vector3.UP * raised * pose.rest
@@ -2462,12 +2476,18 @@ func _swing_tail(state: State, seconds: float) -> void:
 		_yaw_before = yaw
 		_height_before = height
 		_turning = 0.0
+		_turns = 0.0
+		_faced = rotation.y
 		if _cloth: _cloth.come_to_rest()
 	var turning := angle_difference(_yaw_before, yaw) / seconds if seconds else 0.0
 	_rising = (height - _height_before) / seconds if seconds else 0.0
 	_yaw_before = yaw
 	_height_before = height
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
+	# Shaking off water is no turn
+	var turns := angle_difference(_faced, rotation.y) / seconds if seconds else 0.0
+	_faced = rotation.y
+	_turns += (turns - _turns) * (1.0 - exp(-TURNS_AT_ONCE * seconds))
 	_rises += (_rising - _rises) * (1.0 - exp(-12.0 * seconds))
 	# As it feels it: from ahead, behind or a side
 	if in_wind != 1.0 or state.sheltered or state.sinking: _feel_shelter(state, seconds)
