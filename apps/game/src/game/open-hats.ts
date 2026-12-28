@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
-import { onHead, type OpenHat } from './cat-shapes';
-import { ball, cut, join, markFolds, sculpt, stick, type Field } from './sculpt';
-import { dot, fluff, grow, keep, patch, piece, rim, Seat, spikes, thinLine, towards, wire } from './sewing';
+import { headField, onHead, type Fit, type OpenHat } from './cat-shapes';
+import { ball, join, markLine, sculpt, stick, type Field } from './sculpt';
+import { dot, fluff, grow, keep, patch, piece, rim, Seat, spikes, thinLine, towards, union, wire } from './sewing';
+import { OUTLINE_WIDTH } from './toon';
 import type { HatShape } from './wardrobe';
 
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
@@ -19,8 +20,16 @@ const seat = (head: Field) => {
   return new Seat(at, 0.06);
 };
 
+/** Where a bow is on a head, in degrees around and up, and how much it's tilted. */
+const BOW_AT: Record<Fit, readonly [around: number, up: number, tilt: number]> = {
+  usual: [44, 48, -0.25],
+  bunny: [46, 60, -0.25],
+  aside: [56, 52, -0.25],
+  wool: [52, 52, -0.25],
+};
+
 /** Hats that leave the top of a head free. They lie on whatever is there: a bare skull, or wool. */
-export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
+export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
   flowers: (head) => {
     /** The wreath lies in front of the ears, and behind them. */
     const wreath = (around: number) => {
@@ -243,36 +252,62 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
       ],
     };
   },
-  ribbon: (head) => {
-    // Beside the middle, in front of an ear
-    const out = towards(38, 65);
-    const at = onHead(out, head).addScaledVector(out, 0.026);
+  ribbon: (head, fit) => {
+    // At the foot of an ear, partly in front of its inner edge, and tilted as the head is there
+    const [around, up, tilt] = BOW_AT[fit];
+    const out = towards(around, up);
+    // An ear's foot is thick, so it's further out there, and hangs down more
+    const [away, bend] = fit === 'usual' ? [0.044, 2.4] : [0.026, 1.3];
+    const below = fit === 'usual' ? headField('cat', true) : head;
+    const at = onHead(out, below).addScaledVector(out, away);
     const facing = new THREE.Quaternion()
       .setFromUnitVectors(new THREE.Vector3(0, 0, 1), out)
-      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.3));
-    /** Narrow at the knot, and widest at its end. */
-    const loop = (side: number): Field => {
-      const full = join(
-        0.05,
-        stick([side * 0.012, 0, 0.004], [side * 0.07, 0, 0.006], 0.018, 0.042, 0.8),
-        ball([side * 0.092, 0.034, 0.004], [0.034, 0.036, 0.03]),
-        ball([side * 0.092, -0.03, 0.004], [0.034, 0.036, 0.03]),
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt));
+    const made = (shape: THREE.BufferGeometry) => shape.applyQuaternion(facing).translate(at.x, at.y, at.z);
+    const back = facing.clone().invert();
+    const spot = new THREE.Vector3();
+    /** What's measured from the knot, measured from the head instead. */
+    const onIt =
+      (field: Field): Field =>
+      (x, y, z) => {
+        spot.set(x, y, z).sub(at).applyQuaternion(back);
+        return field(spot.x, spot.y, spot.z);
+      };
+    const sewn = (field: Field, cell = 0.0095) =>
+      made(markLine(sculpt(field, [-0.17, -0.15, -0.07], [0.17, 0.1, 0.07], cell), field, OUTLINE_WIDTH));
+    /** Narrow at the knot, and round at its end, which is a bit higher. */
+    const loop = (side: number): Field =>
+      join(
+        0.03,
+        stick([side * 0.012, 0, 0.006], [side * 0.092, 0.014, 0.004], 0.017, 0.05, 0.6),
+        stick([side * 0.012, 0, 0.006], [side * 0.098, -0.014, 0.004], 0.017, 0.04, 0.6),
       );
-      const crease = stick([side * 0.02, 0, 0.044], [side * 0.075, 0.004, 0.05], 0.008, 0.012);
-      return cut(0.014, full, crease);
+    /** A flat end of the ribbon that lies on the head, with a notch in it. */
+    const tail = (side: number): Field => {
+      const [ahead, aside] = [cos(0.52), side * sin(0.52)];
+      return (x, y, z) => {
+        const along = x * aside - y * ahead;
+        const across = abs(x * ahead + y * aside);
+        const [wide, far] = [0.006 + along * 0.17, 0.088 + across * 0.8];
+        const flat = abs(z + 0.008 + along * along * bend) - 0.003;
+        const [beside, beyond] = [across - wide, (along - far) * 0.78];
+        const edge = max(beside, beyond) < 0 ? max(beside, beyond, -along) : hypot(max(beside, 0), max(beyond, 0));
+        return (max(edge, flat) < 0 ? max(edge, flat) : hypot(max(edge, 0), max(flat, 0))) - 0.01;
+      };
     };
-    const tail = (side: number) =>
-      stick([side * 0.012, -0.015, -0.008], [side * 0.058, -0.092, -0.016], 0.016, 0.026, 0.45);
-    const knot = ball([0, 0, 0.012], [0.028, 0.033, 0.03]);
-    const made = (field: Field) =>
-      markFolds(sculpt(field, [-0.16, -0.14, -0.06], [0.16, 0.1, 0.07], 0.0095), field)
-        .applyQuaternion(facing)
-        .translate(at.x, at.y, at.z);
     return {
       field: (x, y, z) => hypot(x - at.x, y - at.y, z - at.z) - 0.075,
       pieces: () => [
-        ...[-1, 1].flatMap((side) => [piece(made(tail(side)), 'dark'), piece(made(loop(side)), 'plain')]),
-        piece(thinLine(made(knot), 0.3), 'mark'),
+        ...[-1, 1].flatMap((side) => [piece(sewn(tail(side), 0.0075), 'dark'), piece(sewn(loop(side)), 'plain')]),
+        piece(sewn(ball([0, 0, 0.012], [0.026, 0.031, 0.034])), 'mark'),
+        rim(
+          onIt(union(loop(-1), loop(1), tail(-1), tail(1))),
+          below,
+          0.009,
+          [at.x - 0.17, at.y - 0.17, at.z - 0.17],
+          [at.x + 0.17, at.y + 0.13, at.z + 0.17],
+          0.0095,
+        ),
       ],
     };
   },

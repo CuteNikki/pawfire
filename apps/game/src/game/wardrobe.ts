@@ -7,6 +7,7 @@ import {
   ARM,
   bendWithBody,
   BODY,
+  fitOf,
   hasWool,
   isOpen,
   JOINTS,
@@ -303,13 +304,13 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
 };
 
 const hats = new Map<string, HatShape>();
-/** A hat as it sits on an animal, and its name: only the open ones are another shape on wool. */
-const hatName = (hat: Hat, species: Species) => (isOpen(hat) && hasWool(species) ? `${hat} on wool` : hat);
+/** A hat as it sits on an animal, and its name. */
+const hatName = (hat: Hat, species: Species) => `${hat} ${fitOf(hat, species)}`;
 function hatOf(hat: Exclude<Hat, 'none'>, species: Species) {
   if (!isOpen(hat)) return COVERING[hat];
   const name = hatName(hat, species);
   let shape = hats.get(name);
-  if (!shape) hats.set(name, (shape = OPEN[hat](hasWool(species) ? WOOLLY_SKULL : SKULL)));
+  if (!shape) hats.set(name, (shape = OPEN[hat](hasWool(species) ? WOOLLY_SKULL : SKULL, fitOf(hat, species))));
   return shape;
 }
 
@@ -634,7 +635,9 @@ export const BESIDE_ARM: Record<Clothes, { body: number; sleeve: number }> = {
 /** What there is to do to have all hats and clothes ready. */
 export const wardrobeTasks = () => [
   ...(Object.keys(COVERING) as (keyof typeof COVERING)[]).map((hat) => () => hatShape(hat, 'cat')),
-  ...OPEN_HATS.flatMap((hat) => (['cat', 'sheep'] as const).map((species) => () => hatShape(hat, species))),
+  ...OPEN_HATS.flatMap((hat) =>
+    (['cat', 'sheep', 'bunny', 'dog'] as const).map((species) => () => hatShape(hat, species)),
+  ),
   ...(Object.keys(GARMENTS) as Exclude<Clothes, 'none'>[]).flatMap((kind) => [
     () => garmentShape(kind),
     () => sleeveShape(kind),

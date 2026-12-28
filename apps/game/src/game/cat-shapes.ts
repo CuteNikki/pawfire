@@ -861,6 +861,14 @@ export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]
 export const isCovered = (hat: Hat) => hat !== 'none' && !isOpen(hat);
 /** Whether there's wool on top of a head, which is much higher than a skull. */
 export const hasWool = (species: Species) => species === 'sheep';
+/** Which of the shapes of a hat fits a head: most have only one, and another on wool. A bow sits next to an ear, wherever that is. */
+export type Fit = 'usual' | 'wool' | 'bunny' | 'aside';
+const EARS_ASIDE: ReadonlySet<Species> = new Set(['monkey', 'dog', 'otter', 'deer', 'axolotl']);
+export function fitOf(hat: Hat, species: Species): Fit {
+  if (isOpen(hat) && hasWool(species)) return 'wool';
+  if (hat !== 'ribbon') return 'usual';
+  return species === 'bunny' ? 'bunny' : EARS_ASIDE.has(species) ? 'aside' : 'usual';
+}
 /** Whether a head looks different then. */
 const hasCrown = (species: Species) => HEADS[species].crown !== undefined;
 const headKey = (species: Species, bare: boolean) =>
