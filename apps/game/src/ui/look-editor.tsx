@@ -17,6 +17,7 @@ import {
   MOUTHS,
   NECKWEAR,
   NOSES,
+  olderLook,
   PATTERNS,
   WHISKERS,
   type Clothes,
@@ -270,7 +271,7 @@ export function LookEditor() {
         <>
           <Choices
             label='Shape'
-            options={EYE_SHAPES}
+            options={EYE_SHAPES.filter((eyeShape) => olderLook({ ...look, eyeShape }).eyeShape === eyeShape)}
             names={EYE_SHAPE_NAMES}
             value={look.eyeShape}
             onChange={(eyeShape) => setLook({ eyeShape })}
@@ -285,14 +286,14 @@ export function LookEditor() {
           />
           <Choices
             label='Lashes'
-            options={LASHES}
+            options={LASHES.filter((lashes) => olderLook({ ...look, lashes }).lashes === lashes)}
             names={LASH_NAMES}
             value={look.lashes}
             onChange={(lashes) => setLook({ lashes })}
           />
           <Choices
             label='Brows'
-            options={BROWS}
+            options={BROWS.filter((brows) => olderLook({ ...look, brows }).brows === brows)}
             names={BROW_NAMES}
             value={look.brows}
             onChange={(brows) => setLook({ brows })}
@@ -336,7 +337,7 @@ export function LookEditor() {
           />
           <Choices
             label='Whiskers'
-            options={WHISKERS}
+            options={WHISKERS.filter((whiskers) => olderLook({ ...look, whiskers }).whiskers === whiskers)}
             names={WHISKER_NAMES}
             value={look.whiskers}
             onChange={(whiskers) => setLook({ whiskers })}

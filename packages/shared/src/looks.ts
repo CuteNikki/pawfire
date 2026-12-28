@@ -90,13 +90,42 @@ export const MORE_NOSES: readonly OwnColor[] = ['#f0a987', '#c4517a', '#6b7183',
 export const NOSES = namesOf(NOSE_COLORS);
 export type Nose = (typeof NOSES)[number] | OwnColor;
 
-export const EYE_SHAPES = ['round', 'almond', 'dreamy', 'button', 'slit', 'sparkly'] as const;
+export const EYE_SHAPES = [
+  'round',
+  'almond',
+  'dreamy',
+  'button',
+  'slit',
+  'sparkly',
+  'shiny',
+  'tilted',
+  'droopy',
+  'tired',
+  'fierce',
+  'cartoon',
+  'tiny',
+  'heart',
+  'star',
+  'swirl',
+] as const;
 export type EyeShape = (typeof EYE_SHAPES)[number];
 
-export const LASHES = ['none', 'short', 'long'] as const;
+export const LASHES = ['none', 'short', 'long', 'winged', 'curled', 'full', 'lower', 'doll'] as const;
 export type Lashes = (typeof LASHES)[number];
 
-export const BROWS = ['none', 'dots', 'lines'] as const;
+export const BROWS = [
+  'none',
+  'dots',
+  'lines',
+  'thick',
+  'bushy',
+  'arched',
+  'worried',
+  'cross',
+  'raised',
+  'notched',
+  'wavy',
+] as const;
 export type Brows = (typeof BROWS)[number];
 
 export const MOUTHS = [
@@ -128,7 +157,21 @@ export const MORE_BLUSHES: readonly OwnColor[] = ['#f7a3b5', '#e0483f', '#f0b23c
 export const BLUSHES = namesOf(BLUSH_COLORS);
 export type Blush = (typeof BLUSHES)[number] | OwnColor;
 
-export const WHISKERS = ['none', 'short', 'long', 'curly', 'droopy', 'dots'] as const;
+export const WHISKERS = [
+  'none',
+  'short',
+  'long',
+  'curly',
+  'droopy',
+  'dots',
+  'wide',
+  'wavy',
+  'bent',
+  'single',
+  'bushy',
+  'moustache',
+  'walrus',
+] as const;
 export type Whiskers = (typeof WHISKERS)[number];
 
 export const NECKWEAR = ['none', 'collar', 'bandana', 'scarf', 'bow'] as const;
@@ -381,6 +424,38 @@ export function parseLook(value: unknown): Look | null {
  * list goes here. This can go once there are no such servers.
  */
 const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } = {
+  eyeShape: {
+    shiny: 'round',
+    tilted: 'almond',
+    droopy: 'dreamy',
+    tired: 'dreamy',
+    fierce: 'almond',
+    cartoon: 'round',
+    tiny: 'button',
+    heart: 'sparkly',
+    star: 'sparkly',
+    swirl: 'round',
+  },
+  whiskers: {
+    wide: 'long',
+    wavy: 'curly',
+    bent: 'droopy',
+    single: 'short',
+    bushy: 'long',
+    moustache: 'curly',
+    walrus: 'droopy',
+  },
+  lashes: { winged: 'short', curled: 'long', full: 'long', lower: 'none', doll: 'long' },
+  brows: {
+    thick: 'lines',
+    bushy: 'lines',
+    arched: 'lines',
+    worried: 'lines',
+    cross: 'lines',
+    raised: 'lines',
+    notched: 'lines',
+    wavy: 'lines',
+  },
   mouth: { fangs: 'fang', grin: 'smile', underbite: 'fang', blep: 'tongue', wobbly: 'cat', pout: 'tiny' },
   hat: {
     party: 'none',
@@ -423,6 +498,10 @@ export function olderLook(look: Look): Look {
 export const LOOKS_VERSION = 4;
 export const FIRST_LOOKS = 1;
 const SINCE: { [Part in keyof Look]?: Partial<Record<Look[Part], number>> } = {
+  eyeShape: { shiny: 4, tilted: 4, droopy: 4, tired: 4, fierce: 4, cartoon: 4, tiny: 4, heart: 4, star: 4, swirl: 4 },
+  whiskers: { wide: 4, wavy: 4, bent: 4, single: 4, bushy: 4, moustache: 4, walrus: 4 },
+  lashes: { winged: 4, curled: 4, full: 4, lower: 4, doll: 4 },
+  brows: { thick: 4, bushy: 4, arched: 4, worried: 4, cross: 4, raised: 4, notched: 4, wavy: 4 },
   mouth: { fangs: 2, grin: 2, underbite: 2, blep: 2, wobbly: 2, pout: 2 },
   hat: { tiara: 2, bucket: 3, headphones: 3, earmuffs: 3, chef: 3 },
   clothes: { pinafore: 3, hoodie: 3, pyjamas: 3, vest: 3, robe: 3, dragon: 3, sailor: 3, coat: 3 },

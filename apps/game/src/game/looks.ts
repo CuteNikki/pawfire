@@ -132,6 +132,13 @@ export const WHISKER_NAMES: Record<Whiskers, string> = {
   curly: 'Curly',
   droopy: 'Droopy',
   dots: 'Dots',
+  wide: 'Wide',
+  wavy: 'Wavy',
+  bent: 'Bent',
+  single: 'Single',
+  bushy: 'Bushy',
+  moustache: 'Moustache',
+  walrus: 'Walrus',
 };
 
 export const EYE_SHAPE_NAMES: Record<EyeShape, string> = {
@@ -141,11 +148,42 @@ export const EYE_SHAPE_NAMES: Record<EyeShape, string> = {
   button: 'Button',
   slit: 'Kitty',
   sparkly: 'Sparkly',
+  shiny: 'Shiny',
+  tilted: 'Tilted',
+  droopy: 'Droopy',
+  tired: 'Tired',
+  fierce: 'Fierce',
+  cartoon: 'Cartoon',
+  tiny: 'Tiny',
+  heart: 'Hearts',
+  star: 'Stars',
+  swirl: 'Dizzy',
 };
 
-export const LASH_NAMES: Record<Lashes, string> = { none: 'None', short: 'Short', long: 'Long' };
+export const LASH_NAMES: Record<Lashes, string> = {
+  none: 'None',
+  short: 'Short',
+  long: 'Long',
+  winged: 'Winged',
+  curled: 'Curled',
+  full: 'Full',
+  lower: 'Lower',
+  doll: 'Doll',
+};
 
-export const BROW_NAMES: Record<Brows, string> = { none: 'None', dots: 'Dots', lines: 'Lines' };
+export const BROW_NAMES: Record<Brows, string> = {
+  none: 'None',
+  dots: 'Dots',
+  lines: 'Lines',
+  thick: 'Thick',
+  bushy: 'Bushy',
+  arched: 'Arched',
+  worried: 'Worried',
+  cross: 'Stern',
+  raised: 'Raised',
+  notched: 'Notched',
+  wavy: 'Wavy',
+};
 
 export const MOUTH_NAMES: Record<Mouth, string> = {
   cat: 'Cat',
