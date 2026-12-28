@@ -302,6 +302,9 @@ var _right_leg := Transform3D.IDENTITY
 
 var _tail := Tail.new(CharacterShapes.info.tail)
 var _ears := Ears.new()
+## Only for what hangs down, and which clothes it's for, or `ends` for those of what's around the neck.
+var _cloth: Cloth
+var _hanging := ""
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -432,6 +435,7 @@ func set_look(to: Dictionary) -> void:
 	_hat = CharacterShapes.hat_on(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
 	_make_room()
+	_wear_cloth()
 	_set_paint()
 	_face.become(look, _colors)
 	_want_shapes()
@@ -512,6 +516,16 @@ func _become(species: String) -> void:
 	_right_longer_shown = 0.0
 	_left_bend_shown = Vector3.ZERO
 	_right_bend_shown = Vector3.ZERO
+
+
+## Only what hangs down has to be moved.
+func _wear_cloth() -> void:
+	var known: Dictionary = CharacterShapes.info.hangs
+	var hangs: String = look.clothes if look.clothes in known else ("ends" if look.neck in Cloth.ENDS else "")
+	if hangs == _hanging: return
+	_hanging = hangs
+	_cloth = Cloth.new(known.get(hangs, {})) if hangs else null
+	if _cloth: _cloth.put_on([_mesh, _caster])
 
 
 ## Has clothes let its tail out, and a hat its ears.
@@ -865,6 +879,7 @@ func update(state: State, seconds: float) -> void:
 	_shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
 	_swing_tail(state, seconds)
 	_swing_bell(state, seconds)
+	if _cloth: _swing_cloth(state, seconds)
 	_update_face(state, seconds)
 	_show_bones()
 	_float_up(state, seconds)
@@ -1336,6 +1351,12 @@ func _swing_bell(state: State, seconds: float) -> void:
 		# Backwards there is a chest in the way
 		_bell_x = clampf(_bell_x + _bell_speed_x * step, -0.7, 0.05)
 	bell_speed = Vector2(_bell_speed_x, _bell_speed_z).length()
+
+
+## The hem of a skirt, a coat or a cape trails behind too, and so do the ends of a scarf.
+func _swing_cloth(state: State, seconds: float) -> void:
+	_cloth.update(pose, state.speed, _turning, _rising, _stride, state.sinking, seconds)
+	if _cloth.is_new: _cloth.show_on([_mesh, _caster])
 
 
 ## Hands all of that to the skeleton.

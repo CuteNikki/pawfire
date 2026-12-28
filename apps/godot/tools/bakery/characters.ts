@@ -124,6 +124,13 @@ function withRings(part: any) {
 type Hides = (spot: [number, number, number], piece: number, isLoose: boolean, level: number) => boolean;
 /** How cloth is dyed that has ribs, tufts or a thin edge in its shape, by what it's on. Each of them would have a line of its own. */
 const KNITTED: Record<string, number[]> = { 'hat-beanie': [5], 'hat-santa': [2], 'hat-frog': [5], 'clothes-sweater': [6] };
+/** Clothes that hang down loosely around the legs. The raincoat goes along with those by itself. From how high up, down to where, in metres, and how easily it moves, from 0 to 1. See `cloth_moved` in loose_ends.gdshaderinc. */
+const HANGS: Record<string, [from: number, to: number, moves: number]> = {};
+/** So far up it's surely cloth, in metres. */
+const ABOVE_HEM = 0.025;
+const around: Record<string, number[]> = {};
+/** Whatever goes along with an arm doesn't. */
+const ARMS = [2, 3, 16, 17];
 /** How far strips of ink are brought forward at each level, as a share of the most: rough shapes would cut through them. */
 const STRIPS_NEARER = [0, 0.4, 1];
 /** Those around tails, which tilt with them: they'd sink into the cloth on one side. */
@@ -166,8 +173,23 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
   // The last number of its own is only for fabric, from 0 to 4: which piece it is and how much of a fold it's in go along
   const own = Float32Array.from(numbers('own'));
   const close = name.startsWith('hat-ribbon');
+  const hanging = name.startsWith('clothes-') ? HANGS[name.split('-')[1]!] : undefined;
+  const downThere = (corner: number) => {
+    if (!hanging || ARMS.includes(joints[corner * 4])) return 0;
+    const [from, to] = hanging;
+    return Math.min(1, Math.max(0, (from - position[corner * 3 + 1]!) / (from - to)));
+  };
   for (let k = 0; k < all; k++) own[k * 4 + 3]! += (close ? CLOSE_HAT : piece[k]) * 8 + fold[k] * 0.9;
-  const made = (off: number) => Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, off), (corner) => corner + first)));
+  if (hanging) {
+    // How far ahead its front is at both ends, and how far out its sides are: further out than most corners there, which are
+    // also of what's inside of it, but not as far as buttons
+    const [from, to] = hanging;
+    around[name.split('-')[1]!] = [[2, 0], [0, 2]].flatMap(([out, aside]) => [from, to + ABOVE_HEM].map((y) => {
+      const there = Array.from({ length: all }, (_, k) => k).filter((k) => !ARMS.includes(joints[k * 4]) && Math.abs(position[k * 3 + aside!]!) < 0.04 && position[k * 3 + out!]! > 0.05 && Math.abs(position[k * 3 + 1]! - y) < 0.02).map((k) => position[k * 3 + out!]!).sort((a, b) => a - b);
+      return there[Math.floor(there.length * 0.8)] ?? 0;
+    }));
+  }
+  const made = (off: number) => Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, off, hanging && ((corner) => downThere(corner + first))), (corner) => corner + first)));
   const write = (i: number, few: Uint32Array) => {
     const index = inStrips(few);
     // The front of a triangle is on the other side there
@@ -189,7 +211,7 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
       position: pack.add(pick(position, 3)),
       normal: pack.add(pick(numbers('normal'), 3)),
       own: pack.add(pick(own, 4)),
-      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : 0, (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255, 0]), Math.round)),
+      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : 0, (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255, downThere(corner) * 255]), Math.round)),
       joints: pack.add(Int32Array.from(pick(joints, 4))),
       weights: pack.add(pick(weights, 4)),
       index: pack.add(place(index, used)),
@@ -464,6 +486,6 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [, , moves]]) => [kind, { moves, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();
