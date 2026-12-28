@@ -248,7 +248,7 @@ const OUTSIDE: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm"
 const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"storm", &"blizzard": &"blizzard" }
 
 # `time` is the server's clock, `moment` when on it this was, `view` the way the camera looks from and `outing` the walk
-# they are on, which is found out if it isn't known
+# they are on. Without one it's the player's own, who chooses it, and `to` gets its number to tell everyone.
 func update(to: Pose, seconds: float, time: float, view: float, moment := time, outing: Outing = null) -> void:
 	tag.update(seconds)
 	if talks: animal.talk(MOUTH_SECONDS)
@@ -272,7 +272,9 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 	_state.view = view
 	if not outing:
 		_outings.who = animal.who()
+		_outings.species = animal.look.species
 		outing = _outings.add(moment, to)
+		to.gait = outing.number
 	_state.outing = outing
 	_state.is_typing = is_typing
 	animal.update(_state, seconds)
