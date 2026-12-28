@@ -161,8 +161,10 @@ class One extends RefCounted:
 const PARTS := ["left paw", "right paw", "left foot", "right foot", "head", "chest", "hips"]
 # How far speeds may change in a frame, in m/s: as they do anyway while doing the same thing, and this much more
 const MOST: Array[float] = [7.0, 7.0, 4.0, 4.0, 2.6, 1.8, 1.8]
-# Pushing off the ground is quick, or a jump would come too late
-const MOST_JUMPING: Array[float] = [6.0, 6.0, 3.6, 3.6, 5.6, 4.6, 4.4]
+# Pushing off the ground is quick, or a jump would come too late: the head is down there in the first frame, as it doesn't go up with the rest yet
+const MOST_JUMPING: Array[float] = [7.0, 7.0, 3.6, 3.6, 13.5, 4.6, 4.4]
+# And landing is, where hips drop between the knees at once
+const MOST_LANDING: Array[float] = [7.0, 7.0, 4.0, 4.0, 3.4, 3.2, 3.0]
 # Rolling over, whatever is lowest lies on the ground, which is another part of the body all the time
 const MOST_ROLLING: Array[float] = [6.0, 6.0, 3.6, 3.6, 3.4, 3.4, 3.4]
 const PUSHES_OFF: Array[StringName] = [&"jump", &"jump walking", &"jump running", &"splash", &"splash ring", &"splash wading"]
@@ -227,6 +229,7 @@ func _from_to(from: StringName, to: StringName) -> Array[Dictionary]:
 
 static func _most(from: StringName, to: StringName) -> Array[float]:
 	if to in PUSHES_OFF: return MOST_JUMPING
+	if from in PUSHES_OFF: return MOST_LANDING
 	return MOST_ROLLING if Animal.is_lying(from) else MOST
 
 # The largest change of speed of each part within a frame, the largest speed, and when that was

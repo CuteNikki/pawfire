@@ -25,6 +25,10 @@ const HEEL_UP_FROM := 0.45
 const BENDS_BEHIND := 0.25
 const BENDS_AHEAD := -0.15
 const BENDS := Vector2(1.6, 0.36)
+## How much flatter a body is over the foot that's on the ground, for each metre that it jumps, and at most, and how much of that it's taller in the air.
+const GIVES := 0.36
+const GIVES_MOST := 0.03
+const STRETCHES := 0.3
 ## How much of its jump a foot in the air goes along with.
 const GOES_ALONG := 0.85
 
@@ -106,6 +110,11 @@ func go(pose: Joints, stride: float, speed: float, more := 1.0) -> float:
 		var part := (at - ground) / (1.0 - ground)
 		high = 4.0 * part * (1.0 - part) * air
 	pose.hop = high * hops * more + VAULT * (0.5 + 0.5 * cos(at * TAU - ground * PI)) * (1.0 - air)
+	# It takes a body a moment to give, and that's as long after the landing
+	var soon := fposmod(at + pace(speed) * rate * steps / TAU * Springy.LATE, 1.0)
+	var weighs := minf(hops * more * GIVES, GIVES_MOST)
+	if soon < ground: pose.squash -= sin(soon / ground * PI) * weighs
+	else: pose.squash += sin((soon - ground) / (1.0 - ground) * PI) * weighs * STRETCHES
 	var surge := -sin((at - ground / 2.0) * TAU) * surges
 	pose.surge = surge
 	var ahead := _ahead(speed)
