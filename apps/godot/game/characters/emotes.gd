@@ -24,6 +24,14 @@ static var SETS: Dictionary[StringName, Array] = {
 const UPPER := 1.3
 const FOLD := 0.85
 const SWINGS := 0.34
+## Waving: the upper arm out to the side, and the lower one up from there, which goes from side to side. How far the elbow is folded in the
+## middle of that, and by how much more or less at its ends, so that it's always seen.
+const WAVES := 1.3
+const WAVES_FOLDED := 0.98
+const WAVES_SWINGS := 0.34
+const WAVES_BACK := 0.12
+const WAVES_WAY := Poses.ELBOW_UP * 0.88
+const WAVES_STRETCH := 0.35
 # Beside the head, and a little ahead of it
 const AHEAD := -0.12
 const RAISED_WAY := Poses.ELBOW_UP * 0.9
@@ -72,31 +80,48 @@ static func _fists(pose: Joints, share := 1.0) -> void:
 
 # --- Waving
 
-# From the elbow, beside its head
+## A paw up in the open beside its face, and the lower arm going from side to side. `wave` is from -1 to 1, and `higher` how much further up
+## the upper arm goes.
+static func _wave(pose: Joints, is_left: bool, wave: float, higher := 0.0) -> void:
+	var up := WAVES + higher
+	var fold := WAVES_FOLDED + wave * WAVES_SWINGS
+	pose.raised_stretch = WAVES_STRETCH
+	if is_left:
+		pose.left_arm = up
+		pose.left_arm_swing = WAVES_BACK
+		pose.left_elbow = fold
+		pose.left_elbow_way = WAVES_WAY
+	else:
+		pose.right_arm = up
+		pose.right_arm_swing = WAVES_BACK
+		pose.right_elbow = fold
+		pose.right_elbow_way = WAVES_WAY
+
+
+# From the elbow, with its head making room for the paw
 static func _wave_1(pose: Joints, time: float, _effort: float) -> void:
 	var wave := sin(Poses.beat_of(time) * 2.2)
-	_up(pose, false, wave)
+	_wave(pose, false, wave)
 	pose.left_elbow = 0.4
 	pose.shift = 0.03
 	pose.sway = 0.03
-	# Its head makes room for the paw
-	pose.chest_sway = -0.18 + wave * 0.02
-	pose.chest_twist = 0.1
-	pose.tilt = -0.23 - wave * 0.03
+	# Its shoulder lifts, and its head stays nearly upright
+	pose.chest_sway = -0.2 + wave * 0.03
+	pose.chest_twist = 0.12
+	pose.tilt = -0.05 - wave * 0.03
 	# The tail joins in
 	Poses.raise(pose)
 	pose.tail_wag = wave * -0.45
 
 
-# With both, which go apart and back
+# With both, from one side to the other
 static func _wave_2(pose: Joints, time: float, _effort: float) -> void:
-	var wave := sin(Poses.beat_of(time) * 1.9)
-	var side := sin(Poses.beat_of(time) * 0.95)
-	_up(pose, true, wave)
-	_up(pose, false, wave)
-	pose.shift = side * -0.03
-	pose.sway = side * -0.05
-	pose.chest_sway = side * 0.08
+	var side := sin(Poses.beat_of(time) * 1.2)
+	_wave(pose, true, -side)
+	_wave(pose, false, side)
+	pose.shift = side * -0.035
+	pose.sway = side * -0.06
+	pose.chest_sway = side * 0.1
 	pose.tilt = side * 0.08
 	pose.tail_wag = side * 0.35
 
@@ -106,23 +131,20 @@ static func _wave_3(pose: Joints, time: float, _effort: float) -> void:
 	var wave := sin(Poses.beat_of(time) * 2.6)
 	Poses.bounce(pose, Poses.beat_of(time) * 1.3, 0.09)
 	Arms.left(pose, Arms.HIP, Poses.smooth(0.0, 0.3, time))
-	_up(pose, false, wave * 0.9, 1.0, UPPER + 0.25)
-	pose.chest_sway = -0.16 + wave * 0.03
-	pose.chest_lean = -0.05
-	pose.tilt = -0.2
+	_wave(pose, false, wave, 0.12)
+	pose.chest_sway = -0.18 + wave * 0.04
+	pose.chest_lean = -0.06
+	pose.tilt = -0.04
 	pose.tail_wag = sin(Poses.beat_of(time) * 1.3) * 0.35
 
 
-# Only a little one, with its elbow at its side
+# Only a little one, with its other paw behind its back
 static func _wave_4(pose: Joints, time: float, _effort: float) -> void:
-	var wave := sin(Poses.beat_of(time) * 3.0) * Poses.held(0.15, 2.0, time, 0.25)
-	pose.right_arm = 0.75
-	pose.right_arm_swing = -0.2
-	pose.right_elbow = 1.75 + wave * 0.32
-	pose.right_elbow_way = Poses.ELBOW_UP * 0.72
+	var wave := sin(Poses.beat_of(time) * 3.2) * Poses.held(0.15, 2.0, time, 0.25)
 	Arms.left(pose, Arms.BEHIND, Poses.held(0.0, 2.2, time, 0.3))
-	pose.tilt = -0.17 - wave * 0.02
-	pose.chest_sway = -0.06
+	_wave(pose, false, wave * 0.6, -0.12)
+	pose.chest_sway = -0.14
+	pose.tilt = -0.1 + wave * 0.02
 	pose.chest_lean = 0.05
 	pose.twist = sin(time * 3.0) * 0.08
 	pose.left_leg = Poses.held(0.2, 2.0, time) * 0.3
@@ -133,14 +155,13 @@ static func _wave_4(pose: Joints, time: float, _effort: float) -> void:
 static func _wave_5(pose: Joints, time: float, _effort: float) -> void:
 	var side := sin(Poses.beat_of(time) * 0.9)
 	# The elbow leads, and the paw comes after it
-	var after := sin(Poses.beat_of(time) * 0.9 - 0.7)
-	_up(pose, false, after * 1.15, 1.0, UPPER + 0.1 + side * 0.22)
-	pose.left_arm = 0.6
-	pose.left_elbow = 0.5
+	_wave(pose, false, sin(Poses.beat_of(time) * 0.9 - 0.7), side * 0.12)
+	pose.left_arm = 0.7
+	pose.left_elbow = 0.3
 	pose.shift = side * -0.03
 	pose.sway = side * -0.04
-	pose.chest_sway = -0.1 + side * -0.08
-	pose.tilt = -0.1 + side * -0.06
+	pose.chest_sway = -0.14 + side * -0.08
+	pose.tilt = -0.03 + side * -0.05
 	pose.hop = Poses.held(0.2, 2.0, time) * 0.03
 	Poses.raise(pose)
 
