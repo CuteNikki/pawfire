@@ -445,6 +445,8 @@ var _back_turned := Vector4.ZERO
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
+## Whether one of those two wears something like glasses, which the other one's face has to stay away from.
+var _hugs_glasses := false
 var _expressions := Expressions.new()
 var _beat: Expressions.Beat = Expressions.CALM
 var _blinks: Rounds
@@ -965,6 +967,10 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 	if (whom.position - position).distance_to(_pat_began) > Pats.GONE: stop_looping()
 
 
+## Hugs `whom`, in every frame of that.
+func hold(whom: Animal) -> void: _hugs_glasses = CharacterShapes.is_out_ahead(look) or CharacterShapes.is_out_ahead(whom.look)
+
+
 ## Whether they still can pat each other, or that one is about to be done.
 func can_pat_back(whom: Animal) -> bool: return emote == &"pat" and whom.emote == &"pat" and not _lets_go() and not whom._lets_go()
 func _lets_go() -> bool: return emote_seconds - _pats_longer > Poses.LETS_GO + NEARLY_DONE
@@ -1368,7 +1374,9 @@ func _pose(state: State, seconds: float) -> Joints:
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
 	if _thinking.whole: _thinking.play(to)
-	if does == &"hug": to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
+	if does == &"hug":
+		if _hugs_glasses: Poses.beside_glasses(to)
+		else: to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
 	# Without a start, whatever else changes in that moment
 	var before := Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean)
 	var attends := notice and state.grounded and (not does or does == &"sit")

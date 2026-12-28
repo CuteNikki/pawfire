@@ -666,7 +666,9 @@ func _join_paws() -> void:
 			if animal.is_about_to_pat(): animal.reach_for_head(other.animal, is_mutual, _room_to_step(one, other))
 			else: animal.reach_for_head(other.animal, is_mutual)
 			if animal.emote_seconds < BOWS: other.animal.pat(one.at(), animal.is_patting())
-		elif other.animal.emote != &"hug" and animal.emote_seconds > HUG_PATIENCE: animal.stop_looping()
+		else:
+			animal.hold(other.animal)
+			if other.animal.emote != &"hug" and animal.emote_seconds > HUG_PATIENCE: animal.stop_looping()
 
 # How far one of them can step towards the other one, in metres, before a log or a wall is in the way
 func _room_to_step(one: Avatar, other: Avatar) -> float:
