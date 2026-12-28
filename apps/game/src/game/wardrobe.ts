@@ -535,8 +535,8 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
           ),
         ),
         // Two pockets, each with a flap over it
-        patch(on(0.008, front, sewnOn(0.102, 0.215, 0.036, 0.034, 0.016))),
-        piece(thinLine(on(0.0155, front, sewnOn(0.102, 0.245, 0.043, 0.0145, 0.01)), 1), 'printed'),
+        patch(on(0.006, front, sewnOn(0.142, 0.215, 0.034, 0.034, 0.016))),
+        piece(thinLine(on(0.0095, front, sewnOn(0.142, 0.245, 0.039, 0.0145, 0.01)), 1), 'printed'),
         ...[0.415, 0.335, 0.255, 0.175].map((y) => piece(button(0, y, wide(y) + 0.0095), 'mark')),
       ];
     },

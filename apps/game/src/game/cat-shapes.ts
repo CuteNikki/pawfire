@@ -57,9 +57,14 @@ export const TORSO = join(
   // The neck, up into the head
   stick([0, 0.42, 0.003], [0, 0.6, 0.003], 0.118, 0.118),
 );
+/**
+ * How much longer legs are in the new game, in metres, so that nobody sits on their own feet. Its tools say so before they load this,
+ * and convert the shapes. Here they stay as they are.
+ */
+const LONGER = Number(Reflect.get(globalThis, 'longerLegs') ?? 0);
 /** The left one, down to its foot. */
-export const SHIN = stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084);
-export const LEG = join(0.05, SHIN, ball([0.105, 0.077, 0.03], [0.09, 0.058, 0.112]));
+export const SHIN = stick(JOINTS.leftLeg, [0.103, 0.105 - LONGER, 0.005], 0.088, 0.084);
+export const LEG = join(0.05, SHIN, ball([0.105, 0.077 - LONGER, 0.03], [0.09, 0.058, 0.112]));
 /** A tail's middle line in short pieces, as a curve through its joints. `along` counts joints from its root. */
 function tailLine(joints: readonly Vector[], widths: readonly number[]) {
   const curve = new THREE.CatmullRomCurve3(joints.map((joint) => new THREE.Vector3(...joint)));
@@ -145,7 +150,7 @@ TAILS.axolotl.field = flat(TAILS.axolotl.field, 0.042);
 export const tailOf = (species: Species) => TAILS[species];
 
 /** How high up the round paws are cut off, for flat soles to stand on. */
-export const SOLES = 0.022;
+export const SOLES = 0.022 - LONGER;
 
 /** The chest's place among the joints, and between which heights the belly turns into it. */
 const CHEST = { joint: 6, from: 0.23, to: 0.43 };
