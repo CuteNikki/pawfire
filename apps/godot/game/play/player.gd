@@ -255,7 +255,7 @@ func emote(picked: StringName, move := "") -> void:
 func _rest(what: StringName) -> void:
 	var now := emote_now()
 	var spots := _resting_spots(yaw)
-	if Animal.is_lying(now) and Animal.is_lying(what):
+	if Animal.is_lying(now) and what != &"sleep" and Animal.is_lying(what):
 		# Over onto the next side that has room
 		for i in Looks.LYING.size():
 			if spots.fits(what):
@@ -267,7 +267,7 @@ func _rest(what: StringName) -> void:
 	var place := _place_for(what, spots)
 	if not place and Animal.is_lying(what):
 		me.warn("No room to lie down here", WARNS)
-		if now == &"sit": return
+		if now == &"sit" or Animal.is_lying(now): return
 		what = &"sit"
 		place = _place_for(what, spots)
 	elif not place: me.warn("No room to sit here", WARNS)
