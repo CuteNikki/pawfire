@@ -72,9 +72,9 @@ func _stay_out(action: StringName, place: StringName, style: int, what: StringNa
 			animal.update(state, FRAME)
 			for is_left: bool in [true, false]:
 				if (animal.pose.left_head if is_left else animal.pose.right_head) < THERE: continue
-				var out := _out_of_head(animal, is_left, hat)
+				var out := ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left), hat)
 				least = minf(least, out)
-				arm = minf(arm, _arm_out_of_head(animal, is_left))
+				arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
 				if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.98: most = maxf(most, out)
 		animal.free()
 		if least == INF: break
@@ -89,7 +89,7 @@ func _chin() -> void:
 	var animal := _make("none", &"sit", Fidgets.SEATED.size() + Fidgets.SEATED_MOMENTS.find(Fidgets._chin_in_paws))
 	for i in 60: animal.update(_state(&"sit", &""), FRAME)
 	for is_left: bool in [true, false]:
-		var on := animal._head.affine_inverse() * (animal._chest * _paw(animal, is_left))
+		var on := animal._head.affine_inverse() * (animal._chest * ArmSpots.paw(animal, is_left))
 		is_true(on.normalized().y < CHIN, "a chin in paws has them below it, not at %.2f" % on.normalized().y)
 	animal.free()
 
@@ -101,7 +101,7 @@ func _belly() -> void:
 		for i in int(LASTS / FRAME):
 			animal.update(_state(&"idle", &""), FRAME)
 			if i * FRAME < 0.7 or i * FRAME > 2.0: continue
-			for is_left: bool in [true, false]: least = minf(least, (Transform3D(Basis(animal._chest_turn), Vector3.ZERO) * _paw(animal, is_left)).z)
+			for is_left: bool in [true, false]: least = minf(least, (Transform3D(Basis(animal._chest_turn), Vector3.ZERO) * ArmSpots.paw(animal, is_left)).z)
 		is_true(least > BELLY, "a paw that dusts off %s is %.1f cm ahead" % [clothes, least * 100.0])
 		animal.free()
 
@@ -135,10 +135,10 @@ func _points() -> void:
 			animal.update(_state(&"idle", &""), FRAME)
 		var is_left := at.x > 0.0
 		var shoulder := animal._chest * (animal._left_at if is_left else animal._right_at)
-		var arm := (animal._chest * _paw(animal, is_left) - shoulder).normalized()
+		var arm := (animal._chest * ArmSpots.paw(animal, is_left) - shoulder).normalized()
 		var off := arm.angle_to(at - shoulder)
 		is_true(off < POINTS_OFF, "pointing at %s is %.2f rad off" % [at, off])
-		is_true(_out_of_head(animal, is_left, "none") > 0.03, "a paw that points at %s is %.1f cm out of the head" % [at, _out_of_head(animal, is_left, "none") * 100.0])
+		is_true(ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left)) > 0.03, "a paw that points at %s is %.1f cm out of the head" % [at, ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left)) * 100.0])
 		animal.free()
 
 # Looking somewhere at any moment while what it does changes: the head turns there without a start
@@ -188,7 +188,7 @@ func _jump() -> void:
 				if not its_emote: animal.notice = _notice(Vector3(2.0, 1.0, 2.0), (i - 90) / 60.0, &"waves") if i >= 90 else null
 				animal.update(state, 1.0 / 60)
 				for which in 2:
-					var now := _paw(animal, which == 0)
+					var now := ArmSpots.paw(animal, which == 0)
 					if i > 60: worst = maxf(worst, now.distance_to(before[which]))
 					before[which] = now
 			is_true(worst < JUMP, "%s after way %d in the rain: a paw jumps %.1f cm" % [its_emote if its_emote else &"notices", style, worst * 100.0])
@@ -220,26 +220,3 @@ func _notice(at: Vector3, time: float, manner: StringName) -> Notice:
 	notice.manner = manner
 	notice.feeling = &"wonder"
 	return notice
-
-# The middle of a paw, seen from the chest
-func _paw(animal: Animal, is_left: bool) -> Vector3:
-	var turn := animal._left_turn if is_left else animal._right_turn
-	var longer := animal._left_longer if is_left else animal._right_longer
-	return (animal._left_at if is_left else animal._right_at) + turn * Vector3.DOWN * Animal.ARM_LENGTH * (1.0 + longer)
-
-func _out_of_head(animal: Animal, is_left: bool, hat: String) -> float:
-	var on := animal._head.affine_inverse() * (animal._chest * _paw(animal, is_left))
-	return on.length() - CharacterShapes.on_head(on.normalized(), hat).length()
-
-# The same for the closest spot of its arm between shoulder and wrist, without a hat, as brims are above it
-func _arm_out_of_head(animal: Animal, is_left: bool) -> float:
-	var turn := animal._left_turn if is_left else animal._right_turn
-	var paw := Vector3.DOWN * Animal.ARM_LENGTH * (1.0 + (animal._left_longer if is_left else animal._right_longer))
-	var elbow := Animal._elbow(paw, animal._left_bend if is_left else animal._right_bend)
-	var wrist := paw + (elbow - paw).normalized() * Animal.WRIST_TO_PAW
-	var least := INF
-	for i in range(3, 11):
-		var spot := (animal._left_at if is_left else animal._right_at) + turn * Animal._along_arm(elbow, wrist, i / 10.0)
-		var on := animal._head.affine_inverse() * (animal._chest * spot)
-		least = minf(least, on.length() - CharacterShapes.on_head(on.normalized(), "none").length())
-	return least

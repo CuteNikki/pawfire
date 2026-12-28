@@ -1,6 +1,6 @@
 extends "res://tests/checks.gd"
 # Whether characters do the same on every screen, whatever each player picked for their own eyes: another season, no animals, or a sky
-# of their own
+# of their own. Only those without animals don't see anyone react to one.
 
 const BEGINS := 1790000000.0
 const STEP := 0.1
@@ -14,6 +14,8 @@ var camera := Camera3D.new()
 var look := Looks.random_look(func() -> float: return 0.3)
 var meadow := PackedVector3Array()
 var others := PackedVector3Array()
+# Who looked at an animal while someone else was watched
+var _animal_lovers: Dictionary[String, bool] = {}
 
 # Flowers where a test wants them
 class Garden:
@@ -59,6 +61,7 @@ func run() -> void:
 	await _is_the_same(&"sunset", "summer", 20.0, LITTLE_FOR)
 	await _finds_things()
 	_falls()
+	await _is_switched_off()
 	await _is_there(&"ghost", "fall")
 	await _is_there(&"fireworks", "christmas")
 
@@ -164,11 +167,13 @@ func _watch(one: Screen, kind: StringName, season: String, hour: float, seconds:
 		one.awareness.update(STEP, now * 1000.0, one.people, func(_id: String) -> Variant: return null)
 		for id: String in one.people:
 			var its := one.awareness.happenings.of(id, now)
+			if its and its.kind in Causes.ANIMALS: _animal_lovers[id] = true
 			if its and its.kind == kind: found["%s %s" % [id, its.key]] = [its.manner, its.feeling, snappedf(its.from, 0.001), snappedf(its.until, 0.001)]
 	return found
 
 func _is_the_same(kind: StringName, season: String, hour: float, seconds: float) -> void:
 	var all: Array[Dictionary] = []
+	_animal_lovers.clear()
 	# What the camp has, another season, and no animals
 	for own: Array in [[season, true], ["winter" if season != "newyear" else "summer", true], [season, false]]:
 		var one := await _screen(season, hour, own[0], own[1])
@@ -176,7 +181,11 @@ func _is_the_same(kind: StringName, season: String, hour: float, seconds: float)
 		one.free_all()
 	is_true(all[0].size() > 2, "%s: some react, %d times" % [kind, all[0].size()])
 	is_equal(all[1], all[0], "%s: the same for someone who sees another season" % kind)
-	is_equal(all[2], all[0], "%s: the same for someone who sees no animals" % kind)
+	if kind in Causes.ANIMALS: is_equal(all[2], {}, "%s: nobody reacts to one for someone who sees no animals" % kind)
+	else:
+		for key: String in all[0]: is_equal(all[2].get(key), all[0][key], "%s: the same for someone who sees no animals" % kind)
+		# They may see it from those who look at an animal on the other screens
+		for key: String in all[2]: is_true(key in all[0] or key.get_slice(" " + String(kind), 0) in _animal_lovers, "%s: only instead of an animal: %s" % [kind, key])
 
 # The sea, puddles and what others cook, for those who are there and look that way
 func _finds_things() -> void:
@@ -213,6 +222,23 @@ func _finds_things() -> void:
 	other.skewer.phase = &""
 	is_true(food != null and food.find.call(who) == null, "it's over once they stop")
 	one.free_all()
+
+# While they look at one, and for those with one on their head
+func _is_switched_off() -> void:
+	for kind in Causes.ANIMALS:
+		var one := await _screen("summer", 11.0, "summer", true)
+		await _watch(one, kind, "summer", 11.0, 60.0)
+		var happenings := one.awareness.happenings
+		var count := func() -> int:
+			var those := 0
+			for id: String in happenings._reactions: those += happenings._reactions[id].filter(func(its: Happenings.Reaction) -> bool: return its.kind == kind).size()
+			return those
+		if kind == &"bird" and count.call() == 0: happenings.happen(kind, "bird", SharedTime.exact, func(_who: Avatar) -> Variant: return Vector3.ZERO, one.people, one.people["person 0"].at())
+		is_true(count.call() > 0, "%s: some do something about it, or will" % kind)
+		one.creatures.are_shown = false
+		one.causes.update(1.0, SharedTime.exact * 1000.0, one.decorations)
+		is_equal(count.call(), 0, "%s: nobody does once animals are switched off" % kind)
+		one.free_all()
 
 # A leaf that someone looks at has to be there, even for a player who picked hardly any of them
 func _falls() -> void:

@@ -462,6 +462,8 @@ func _eating_grip(chest: Transform3D) -> Vector3:
 func _show(chest: Transform3D) -> void:
 	var part := Poses.smooth(0.1, 0.9, _drawn)
 	var paw := Angler.ON_BACK.lerp(Angler.BESIDE, part).lerp(Angler.BESIDE.lerp(_grip, part), part)
+	# Above a swim ring, if there's one around its owner
+	paw.y += _animal.over_ring(paw) * part
 	var way := FROM_BACK.lerp(PAST_SIDE, part).lerp(PAST_SIDE.lerp(_aim, part), part).normalized()
 	var turn := Basis(Quaternion(Vector3.BACK, way))
 	var size := lerpf(COMES_SMALL, 1.0, Poses.smooth(0.0, COMES_WHOLE, _drawn))

@@ -21,6 +21,13 @@ var left_arm := 0.45
 var right_arm := 0.45
 var left_arm_swing := 0.0
 var right_arm_swing := 0.0
+## How far the lower part of an arm is folded at its elbow, in radians: 0 for a straight arm, whose upper part always goes where the
+## numbers above say. And which way it folds, while it hangs down: ahead at 0, out to its own side at a quarter turn, which is up for
+## an arm that's held out, and in at a quarter turn back.
+var left_elbow := 0.0
+var right_elbow := 0.0
+var left_elbow_way := 0.0
+var right_elbow_way := 0.0
 ## 1 for a paw that goes to the spot the cat reaches for, whatever its arm does otherwise.
 var left_reach := 0.0
 var right_reach := 0.0
@@ -94,6 +101,10 @@ func copy(from: Joints) -> Joints:
 	right_arm = from.right_arm
 	left_arm_swing = from.left_arm_swing
 	right_arm_swing = from.right_arm_swing
+	left_elbow = from.left_elbow
+	right_elbow = from.right_elbow
+	left_elbow_way = from.left_elbow_way
+	right_elbow_way = from.right_elbow_way
 	left_reach = from.left_reach
 	right_reach = from.right_reach
 	stretch = from.stretch
@@ -130,6 +141,28 @@ func copy(from: Joints) -> Joints:
 	return self
 
 
+## Only what comes after the rest of the body in `Poses.perform`, which needs this several times for everyone who does something.
+func copy_followers(from: Joints) -> Joints:
+	chest_lean = from.chest_lean
+	chest_sway = from.chest_sway
+	chest_twist = from.chest_twist
+	left_arm = from.left_arm
+	right_arm = from.right_arm
+	nod = from.nod
+	tilt = from.tilt
+	head_turn = from.head_turn
+	left_arm_swing = from.left_arm_swing
+	right_arm_swing = from.right_arm_swing
+	left_elbow = from.left_elbow
+	right_elbow = from.right_elbow
+	left_elbow_way = from.left_elbow_way
+	right_elbow_way = from.right_elbow_way
+	tail_wag = from.tail_wag
+	tail_lift = from.tail_lift
+	tail_swing = from.tail_swing
+	return self
+
+
 ## Goes a part of the way to another one, and another part of it with where it looks.
 func blend(to: Joints, share: float, look_share: float) -> void:
 	hop += (to.hop - hop) * share
@@ -148,6 +181,10 @@ func blend(to: Joints, share: float, look_share: float) -> void:
 	right_arm += (to.right_arm - right_arm) * share
 	left_arm_swing += (to.left_arm_swing - left_arm_swing) * share
 	right_arm_swing += (to.right_arm_swing - right_arm_swing) * share
+	left_elbow += (to.left_elbow - left_elbow) * share
+	right_elbow += (to.right_elbow - right_elbow) * share
+	left_elbow_way += (to.left_elbow_way - left_elbow_way) * share
+	right_elbow_way += (to.right_elbow_way - right_elbow_way) * share
 	left_reach += (to.left_reach - left_reach) * share
 	right_reach += (to.right_reach - right_reach) * share
 	stretch += (to.stretch - stretch) * share
@@ -213,6 +250,12 @@ func mirror() -> void:
 	kept = left_arm_swing
 	left_arm_swing = right_arm_swing
 	right_arm_swing = kept
+	kept = left_elbow
+	left_elbow = right_elbow
+	right_elbow = kept
+	kept = left_elbow_way
+	left_elbow_way = right_elbow_way
+	right_elbow_way = kept
 	kept = left_reach
 	left_reach = right_reach
 	right_reach = kept

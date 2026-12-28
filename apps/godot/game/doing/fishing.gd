@@ -67,6 +67,12 @@ func play(pose: Joints, free: bool) -> void:
 			pose.chest_lean += swing * 0.16
 
 
+func waits() -> StringName:
+	if drawn < 1.0: return &""
+	if phase == &"wait": return &"rod"
+	return &"carry" if phase == &"" or (phase == &"carry" and time > Angler.PROUD) else &""
+
+
 func face() -> Array[StringName]:
 	match phase:
 		&"cast": return [&"open", &"grin"]

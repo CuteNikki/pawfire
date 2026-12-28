@@ -17,6 +17,8 @@ const COUNTED: Array[int] = [2, 10, 30, 60]
 const AT_ONCE := 9
 const FEW := 3
 const A_THIRD := 0.45
+# While they're in the middle of it, as frames: whoever leans over and stays there doesn't tremble
+const MIDDLE := Vector2i(36, 84)
 # How closely the times have to agree when both were told about it at another moment, in seconds
 const CLOSE := 0.05
 
@@ -229,14 +231,17 @@ func _is_calm() -> void:
 		for calm: bool in [false, true]:
 			Reactions.is_calm = calm
 			var high := 0.0
-			var sways := 0.0
+			var sways := Vector2(INF, -INF)
+			var tilts := sways
 			for i in 120:
 				var pose := Joints.new()
 				Reactions.play(manner, pose, i / 60.0, 2.0, Vector2(0.5, 0.0), true, true)
 				high = maxf(high, pose.hop)
-				sways = maxf(sways, maxf(absf(pose.chest_sway), absf(pose.tilt)))
+				if i >= MIDDLE.x and i < MIDDLE.y:
+					sways = Vector2(minf(sways.x, pose.chest_sway), maxf(sways.y, pose.chest_sway))
+					tilts = Vector2(minf(tilts.x, pose.tilt), maxf(tilts.y, pose.tilt))
 			jumps.append(high)
-			trembles.append(sways)
+			trembles.append(maxf(sways.y - sways.x, tilts.y - tilts.x))
 		if manner in [&"backs off", &"hops"]:
 			is_true(jumps[0] > 0.05, "%s: off the ground" % manner)
 			is_equal(jumps[1], 0.0, "%s: stays there with less motion" % manner)

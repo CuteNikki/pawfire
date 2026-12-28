@@ -55,6 +55,9 @@ func play(pose: Joints, free: bool) -> void:
 			if stage == &"burning" or stage == &"raw": pose.tilt += sin(time * 17.0) * 0.05
 
 
+func waits() -> StringName: return &"stick" if phase == &"roast" and stage != &"burning" else &""
+
+
 func face() -> Array[StringName]:
 	match phase:
 		&"roast": if stage == &"burning": return [&"wide", &"oh"]

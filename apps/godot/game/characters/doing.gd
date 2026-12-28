@@ -16,6 +16,10 @@ var eats := false
 var is_delicious := false
 
 
+## What it waits with, as `Waiting` names it, while it has time for something else meanwhile. Or nothing.
+func waits() -> StringName: return &""
+
+
 ## Changes the pose. `free` is whether it stands there and does nothing else.
 func play(_pose: Joints, _free: bool) -> void: pass
 

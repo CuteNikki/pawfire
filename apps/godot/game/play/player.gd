@@ -19,7 +19,7 @@ const FLIGHT_EASE := 7.0
 # What whoever opens their arms whispers
 const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
 # How far apart those who hug or hand over food are, and those who pat from the middle of the other's head, in metres
-const APART: Dictionary[StringName, float] = { &"hug": 0.37, &"pat": 0.85, &"food": 0.95 }
+const APART: Dictionary[StringName, float] = { &"hug": 0.37, &"pat": 0.75, &"food": 0.95 }
 # How far to turn past a head to pat it, as an arm only gets past its own head to the side
 const PAT_TURN := 1.35
 # How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds

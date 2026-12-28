@@ -28,6 +28,12 @@ const SWAY_DELAY := 0.8
 const MOST_BREEZE := 1.6
 ## How much of all that a short tail does.
 const SHORT_SHARE := 0.4
+## How steeply each part goes up at most to get out below a swim ring and up behind it, in radians: if that's as
+## low as it gets, and as high.
+const UNDER_LOW: Array[float] = [-0.6, 0.0, 0.75, 1.5]
+const UNDER_HIGH: Array[float] = [-0.3, 0.25, 1.0, 1.55]
+## The most each part turns to a side there, or all four would lead back into it.
+const UNDER_ASIDE := 0.3
 ## Longer steps would make the springs overshoot more and more.
 const LONGEST_STEP := 1.0 / 60.0
 
@@ -40,6 +46,9 @@ var size := Vector3.ONE
 var breeze := Vector2.ZERO
 ## What the swaying in it goes by, in seconds: the same for everyone who sees this tail.
 var clock := 0.0
+## Whether a swim ring is above it, and how high that is, from 0 to 1.
+var has_ring := false
+var ring_up := 0.0
 
 var _time := 0.0
 ## How steeply each part goes up while the cat just stands there.
@@ -77,6 +86,8 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 	var slowing_all := 2.0 * damping
 	var lift := pose.tail_lift - rising
 	var aside := pose.tail_swing - turning
+	# How far up all parts before this one are bent already
+	var risen := 0.0
 	for i in PARTS:
 		var firmness := FIRMNESS[i]
 		var pushed := blown * BLOWN[i] * (1.0 + SWAY * sin(clock * SWAY_SPEED - i * SWAY_DELAY))
@@ -92,6 +103,10 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 			bent += speed * step
 		_bent[i] = bent
 		_speeds[i] = speed
+		if has_ring:
+			bent.y = clampf(bent.y, -UNDER_ASIDE, UNDER_ASIDE)
+			bent.x = minf(bent.x, lerpf(UNDER_LOW[i], UNDER_HIGH[i], ring_up) - _steepness[i] - risen)
+		risen += bent.x
 		# To the side of wherever the part points, or the upright ones would only turn around themselves
 		var slope := _steepness[i] + bent.x
 		var side := bent.y

@@ -94,16 +94,18 @@ func update(seconds: float, has_no_paws := false) -> void:
 		_paw = PAW_HOLD.lerp(PAW_BACK, Poses.smooth(0.0, leaves * 0.7, time))
 		_paw = _paw.lerp(PAW_AHEAD, Poses.smooth(leaves * 0.75, leaves * 1.15, time))
 		_paw = _paw.lerp(PAW_AFTER, Poses.smooth(leaves * 1.2, leaves + FOLLOWS, time))
+	# Above a swim ring, if there's one around whoever throws it
+	var paw := _paw + Vector3.UP * _animal.over_ring(_paw)
 	var grown := Poses.smooth(SCOOPED * 0.4, 1.0, part) if phase == &"scoop" else 1.0
 	_ball.visible = grown > 0.0 and (phase != &"throw" or time < leaves) and _animal.is_visible_in_tree()
 	if _ball.visible:
-		var at := Vector3(0.0, _paw.y, _paw.z) if helps else _paw + Vector3.UP * IN_PAW
+		var at := Vector3(0.0, paw.y, paw.z) if helps else paw + Vector3.UP * IN_PAW
 		_ball.global_transform = _animal.chest_place() * Transform3D(Basis.from_scale(Vector3.ONE * grown), at)
 	_doing.phase = phase
 	_doing.time = time
 	_doing.way = _animal.way_to(_animal.position + Vector3(sin(_yaw), 0.0, cos(_yaw))) if phase == &"throw" else 0.0
 	_doing.has_right = true
-	_doing.right = _paw
+	_doing.right = paw
 	_doing.has_left = helps
-	_doing.left = Vector3(-_paw.x, _paw.y, _paw.z)
+	_doing.left = Vector3(-paw.x, paw.y, paw.z)
 	_animal.snowing = _doing
