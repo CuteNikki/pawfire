@@ -75,6 +75,15 @@ func _fly_up(one: Wildlife.Flight) -> void:
 	happenings.happen(&"bird", one.key, one.since, find, _people, one.from)
 
 
+# A bush rustles, and something flies out of it if there's a `flight`
+func stir(one: Stirs.Stir, since: float, flight: Flushed.Flight) -> void:
+	var kind := &"bird" if flight else &"rustle"
+	var far: float = Happenings.KINDS[kind].far
+	if not _people.values().any(func(who: Avatar) -> bool: return who.at().distance_squared_to(one.middle) < far * far): return
+	var find := func(_who: Avatar) -> Variant: return flight.place() if flight else one.middle
+	happenings.happen(kind, "%s %s" % [kind, one.key], since, find, _people, one.middle)
+
+
 func _strike(now: float) -> void:
 	var one := _camp.lightning
 	if not one or one.shape == _lightning: return

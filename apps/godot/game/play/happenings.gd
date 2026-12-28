@@ -16,6 +16,10 @@ const KINDS := {
 	&"bird": { share = 0.75, most = 4, later = 0.4, far = 9.0, after = Vector2(0.08, 0.9), lasts = Vector2(1.3, 3.2), weight = 4, ways = [
 		[0.45, &"", &"curious"], [0.2, &"leans", &"wonder"], [0.15, &"points", &"delighted"], [0.2, &"backs off", &"startled"],
 	] },
+	# Something is in a bush
+	&"rustle": { share = 0.55, most = 3, later = 0.25, far = 8.0, after = Vector2(0.15, 1.1), lasts = Vector2(1.6, 3.6), weight = 2, ways = [
+		[0.45, &"", &"curious"], [0.3, &"leans", &"curious"], [0.1, &"points", &"wonder"], [0.15, &"backs off", &"startled"],
+	] },
 	&"butterfly": { share = 0.6, far = 2.8, every = 15.0, lasts = Vector2(2.2, 5.0), weight = 2, ways = [
 		[0.5, &"", &"curious"], [0.3, &"leans", &"wonder"], [0.1, &"feels", &"glad"], [0.1, &"points", &"delighted"],
 	] },

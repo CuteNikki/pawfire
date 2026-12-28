@@ -178,6 +178,7 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
+	next.nature.stirs.shook.connect(_stir)
 	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
@@ -239,6 +240,8 @@ func _show_animals() -> void:
 	var are_shown: bool = player.is_playing and Settings.of(&"animals")
 	scene.creatures.are_shown = are_shown
 	scene.things.shows_animals = are_shown
+	# Nor does anything move in the bushes
+	scene.nature.stirs.are_out = player.is_playing
 
 func _follow_session(what: StringName) -> void:
 	match what:
@@ -557,6 +560,17 @@ func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose.place())
 	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you)
 	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * strength)
+
+# --- Bushes
+
+# One rustles by itself, for those who look and listen. Birds only fly out of them by day, as they sleep at night.
+func _stir(stir: Stirs.Stir, shake: Stirs.Shake) -> void:
+	noises.stir(stir.middle, shake)
+	if stir.middle.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.shake_off(stir, shake, heaven.weather_now.snow_cover)
+	if shake == stir.shakes[0]: causes.stir(stir, shake.from, null)
+	if shake != stir.shakes[-1] or not stir.has_bird or camp_now.dark > Flock.BEDTIME.x: return
+	var bird := scene.creatures.flush(stir, shake.from)
+	if bird: causes.stir(stir, shake.from, bird)
 
 # --- Every frame
 

@@ -14,6 +14,8 @@ const PASSING := 8.0
 const TORCH := 7.0
 # How loud someone's own steps are next to those of others, as they hear them all the time
 const OWN := 0.75
+# How loud a bush is that rustles by itself, next to someone who runs through a whole one
+const STIRS := 0.6
 # Someone runs this fast, in m/s
 const RUNNING := 6.4
 # Someone slower than this in the water isn't getting anywhere
@@ -89,6 +91,9 @@ func land(at: Vector3, speed: float, strength: float, ground: StringName, in_wat
 # Plants that someone walks through, up to 1 for the loudest
 func brush(at: Vector3, speed: float, amount: float) -> void:
 	Sounds.play_at(&"rustle", at, STEPS, amount * (0.35 + 0.65 * minf(1.0, speed / RUNNING)))
+
+# A bush that rustles by itself: the same recording for everyone, which it shakes along with
+func stir(at: Vector3, shake: Stirs.Shake) -> void: Sounds.play_take(&"rustle", shake.take, shake.higher, at, STEPS, shake.strength * STIRS)
 
 # Something falls into the water, as big as `size`, where 1 is a cat
 func plop(at: Vector3, size: float) -> void: Sounds.play_at(&"plop" if size > SMALL else &"bobber", at, SPLASH, 0.4 + 0.6 * size)
