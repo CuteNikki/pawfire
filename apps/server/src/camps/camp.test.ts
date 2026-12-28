@@ -81,6 +81,17 @@ test('moves are sent together, and only when there are any', () => {
   expect(anna.length).toBe(length);
 });
 
+test('everyone learns in which way someone walks, also who comes when they are on their way', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  join('ben');
+  const pose: Pose = { ...poseAt(SPAWN.x + 1, SPAWN.z + 1), speed: 3.6, gait: 9 };
+  camp.handle('ben', { type: 'move', pose });
+  camp.sendMoves();
+  expect(anna.at(-1)).toMatchObject({ type: 'moves', moves: [[1, { gait: 9 }]] });
+  expect(join('cleo')[0]).toMatchObject({ players: [{ id: 'anna' }, { id: 'ben', pose: { gait: 9 } }, {}] });
+});
+
 test('nobody is seen flying just because they say so', () => {
   const { camp, join } = setup();
   const anna = join('anna');

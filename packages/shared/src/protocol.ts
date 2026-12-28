@@ -66,7 +66,12 @@ export interface Pose {
   grounded: boolean;
   /** Whether they fly, which only those who look after the game can. */
   flies?: true;
+  /** In which way they walk, run or fly this time, from 1 to GAITS, for that to look the same to everyone. */
+  gait?: number;
 }
+
+/** How many ways to walk there are at most, as many as fit into half a byte beside none. */
+export const GAITS = 15;
 
 /**
  * One dance. Its number decides which moves follow each other, so everyone with the same one dances in sync.
@@ -341,12 +346,14 @@ export type ServerEvent =
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
+const isGait = (value: unknown) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= GAITS;
+
 function parsePose(value: unknown): Pose | null {
   if (!isRecord(value)) return null;
-  const { x, y, z, yaw, speed, grounded, flies } = value;
+  const { x, y, z, yaw, speed, grounded, flies, gait } = value;
   const numbers = [x, y, z, yaw, speed];
   if (!numbers.every((number) => Number.isFinite(number)) || typeof grounded !== 'boolean') return null;
-  return { x, y, z, yaw, speed, grounded, ...(flies === true && { flies }) } as Pose;
+  return { x, y, z, yaw, speed, grounded, ...(flies === true && { flies }), ...(isGait(gait) && { gait }) } as Pose;
 }
 
 function parsePlace(value: unknown): Place | null {
