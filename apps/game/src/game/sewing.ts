@@ -7,7 +7,7 @@ import { OUTLINE_WIDTH } from './toon';
 /** What hats, glasses and clothes are put together from. */
 
 /** How the fabric's paint treats a part. The numbers are the ones its shader knows. */
-export const DYES = { own: 0, printed: 1, mark: 2, woven: 3, plain: 4, dark: 5 } as const;
+export const DYES = { own: 0, printed: 1, mark: 2, woven: 3, plain: 4, dark: 5, ribbed: 6 } as const;
 
 const { abs, cos, min, PI, sin } = Math;
 export const CREAM = '#fffaf0';
@@ -39,6 +39,61 @@ export function piece(geometry: THREE.BufferGeometry, dye: keyof typeof DYES, co
   if (!geometry.hasAttribute('fold')) measure(geometry, 'fold', () => 0);
   measure(geometry, 'dye', () => DYES[dye]);
   return painted(geometry, color);
+}
+
+/**
+ * Cuts a shape in two along a height, for a band around it in another color with a straight edge. Another shape on top of it
+ * would come out of it in bits along its edge.
+ */
+export function cutAt(
+  geometry: THREE.BufferGeometry,
+  height: number,
+): [below: THREE.BufferGeometry, above: THREE.BufferGeometry] {
+  const names = Object.keys(geometry.attributes);
+  const sizes = names.map((name) => geometry.getAttribute(name).itemSize);
+  const position = geometry.getAttribute('position');
+  const corners = Array.from({ length: position.count }, (_, i) =>
+    names.flatMap((name, n) =>
+      Array.from({ length: sizes[n]! }, (__, k) => geometry.getAttribute(name).getComponent(i, k)),
+    ),
+  );
+  const up = names.slice(0, names.indexOf('position')).reduce((sum, _, n) => sum + sizes[n]!, 1);
+  const index = Array.from(geometry.index!.array);
+  const between = new Map<string, number>();
+  /** The corner where an edge crosses the height, the same one for both triangles next to it. */
+  const crossing = (a: number, b: number) => {
+    const [from, to] = a < b ? [a, b] : [b, a];
+    const name = `${from} ${to}`;
+    let found = between.get(name);
+    if (found === undefined) {
+      const share = (height - corners[from]![up]!) / (corners[to]![up]! - corners[from]![up]!);
+      found = corners.push(corners[from]!.map((value, k) => value + (corners[to]![k]! - value) * share)) - 1;
+      between.set(name, found);
+    }
+    return found;
+  };
+  const halves = [-1, 1].map((side) => {
+    const kept: number[] = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const shape = index.slice(i, i + 3).flatMap((a, k) => {
+        const b = index[i + ((k + 1) % 3)]!;
+        const [here, next] = [(corners[a]![up]! - height) * side > 0, (corners[b]![up]! - height) * side > 0];
+        return [...(here ? [a] : []), ...(here !== next ? [crossing(a, b)] : [])];
+      });
+      for (let k = 2; k < shape.length; k++) kept.push(shape[0]!, shape[k - 1]!, shape[k]!);
+    }
+    const used = [...new Set(kept)];
+    const place = new Map(used.map((corner, i) => [corner, i]));
+    const half = new THREE.BufferGeometry();
+    let from = 0;
+    names.forEach((name, n) => {
+      const values = used.flatMap((corner) => corners[corner]!.slice(from, from + sizes[n]!));
+      half.setAttribute(name, new THREE.BufferAttribute(new Float32Array(values), sizes[n]!));
+      from += sizes[n]!;
+    });
+    return half.setIndex(kept.map((corner) => place.get(corner)!));
+  });
+  return [halves[0]!, halves[1]!];
 }
 
 /** Tiny ones don't need a line as thick as the rest. */

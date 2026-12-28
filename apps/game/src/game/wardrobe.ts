@@ -22,10 +22,11 @@ import {
   type OpenHat,
 } from './cat-shapes';
 import { OPEN } from './open-hats';
-import { ball, cut, join, markLine, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
+import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
 import {
   between,
   CREAM,
+  cutAt,
   dot,
   fluff,
   GOLD,
@@ -345,10 +346,11 @@ const hem = (around: Field, by: number) =>
 const wrist = (around: Field, by: number) =>
   rim(
     around,
-    keep(ARM, (_, y) => y + 0.03),
+    keep(ARM, (_, y) => y + 0.05),
     by,
     ARM_LOW,
     ARM_HIGH,
+    0.0095,
   );
 
 /** The spot on the front of the body, `by` metres above the fur. */
@@ -363,10 +365,33 @@ const button = (x: number, y: number, by: number, wide = 0.015) =>
 /** Where clothes end at the neck, just inside the neckwear. */
 const COLLAR = 0.5;
 
-const SHIRT = between(grow(BODY, 0.018), 0.185, COLLAR);
-const SHIRT_SLEEVE = between(grow(ARM, 0.018), -0.085, 0.1);
-const SWEATER = between(grow(BODY, 0.026), 0.18, COLLAR);
-const SWEATER_SLEEVE = between(grow(ARM, 0.022), -0.165, 0.1);
+/** From 0 to 1 around a height, for a band that's a bit thicker than the cloth. */
+const step = (y: number, height: number) => THREE.MathUtils.smoothstep(y, height - 0.006, height + 0.006);
+/**
+ * A top that lies so far off the body, a bit less towards the hem, with a neckband from one height on and maybe a band along the hem up
+ * to another, both so much thicker.
+ */
+const top =
+  (by: number, neck: number, neckMore: number, waist = 0, waistMore = 0): Field =>
+  (x, y, z) =>
+    BODY(x, y, z) -
+    by +
+    0.004 * THREE.MathUtils.smoothstep(-y, -0.27, -0.19) -
+    neckMore * step(y, neck) -
+    waistMore * (1 - step(y, waist));
+/** Where bands end, between two rows of the dots there may be. */
+const [SHIRT_NECK, SHIRT_CUFF] = [0.469, -0.062];
+const SHIRT = between(top(0.01, SHIRT_NECK, 0.005), 0.185, COLLAR);
+/** Short, and a bit wider where it ends. */
+const SHIRT_SLEEVE = between(
+  (x, y, z) =>
+    ARM(x, y, z) - 0.009 - 0.005 * THREE.MathUtils.smoothstep(-y, 0, 0.09) - 0.003 * (1 - step(y, SHIRT_CUFF)),
+  -0.097,
+  0.1,
+);
+const [SWEATER_NECK, SWEATER_WAIST, SWEATER_CUFF] = [0.464, 0.2035, -0.136];
+const SWEATER = between(top(0.015, SWEATER_NECK, 0.009, SWEATER_WAIST, 0.004), 0.168, COLLAR);
+const SWEATER_SLEEVE = between((x, y, z) => ARM(x, y, z) - 0.012 - 0.005 * (1 - step(y, SWEATER_CUFF)), -0.182, 0.1);
 /** How far a raincoat stands off: a bit wider towards the bottom, but hardly in front, where feet come up when someone sits down. */
 const wide = (y: number, z = 1) =>
   0.022 + max(0, 0.32 - y) * (0.14 - 0.115 * THREE.MathUtils.smoothstep(z, -0.02, 0.11));
@@ -417,30 +442,26 @@ const sewnOn =
 const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   shirt: {
     covers: { body: SHIRT, arm: SHIRT_SLEEVE },
-    body: () => [
-      piece(sculptThing(SHIRT), 'printed'),
-      hem(SHIRT, 0.016),
-      piece(sculptThing(ring([0, 0.472, 0.004], [0.134, 0.132], 0.014)), 'mark'),
-    ],
-    sleeve: () => [
-      piece(sculptArm(SHIRT_SLEEVE), 'printed'),
-      piece(sculptArm(between(grow(ARM, 0.025), -0.1, -0.066)), 'mark'),
-      wrist(union(SHIRT_SLEEVE, between(grow(ARM, 0.025), -0.1, -0.066)), 0.016),
-    ],
+    body: () => {
+      const [cloth, neck] = cutAt(sculptThing(SHIRT), SHIRT_NECK);
+      return [piece(cloth, 'printed'), piece(neck, 'mark'), hem(SHIRT, 0.005)];
+    },
+    sleeve: () => {
+      const [cuff, cloth] = cutAt(sculptArm(SHIRT_SLEEVE), SHIRT_CUFF);
+      return [piece(cloth, 'printed'), piece(cuff, 'mark'), wrist(SHIRT_SLEEVE, 0.005)];
+    },
   },
   sweater: {
     covers: { body: SWEATER, arm: SWEATER_SLEEVE },
-    body: () => [
-      piece(sculptThing(SWEATER), 'printed'),
-      piece(sculptThing(between(grow(BODY, 0.033), 0.165, 0.205)), 'dark'),
-      hem(union(SWEATER, between(grow(BODY, 0.033), 0.165, 0.205)), 0.024),
-      piece(sculptThing(ring([0, 0.468, 0.004], [0.142, 0.138], 0.024)), 'dark'),
-    ],
-    sleeve: () => [
-      piece(sculptArm(SWEATER_SLEEVE), 'printed'),
-      piece(sculptArm(between(grow(ARM, 0.031), -0.185, -0.14)), 'dark'),
-      wrist(union(SWEATER_SLEEVE, between(grow(ARM, 0.031), -0.185, -0.14)), 0.02),
-    ],
+    body: () => {
+      const [waist, rest] = cutAt(sculptThing(SWEATER), SWEATER_WAIST);
+      const [cloth, neck] = cutAt(rest, SWEATER_NECK);
+      return [piece(cloth, 'printed'), piece(waist, 'ribbed'), piece(neck, 'ribbed'), hem(SWEATER, 0.009)];
+    },
+    sleeve: () => {
+      const [cuff, cloth] = cutAt(sculptArm(SWEATER_SLEEVE), SWEATER_CUFF);
+      return [piece(cloth, 'printed'), piece(cuff, 'ribbed'), wrist(SWEATER_SLEEVE, 0.006)];
+    },
   },
   raincoat: {
     covers: { body: RAINCOAT, arm: RAINCOAT_SLEEVE },
@@ -605,8 +626,8 @@ export const earRoom = (hat: Hat, species: Species): EarRoom =>
 /** How far clothes stand off the chest, for what hangs in front of it. */
 export const THICKNESS: Record<Clothes, number> = {
   none: 0,
-  shirt: 0.012,
-  sweater: 0.022,
+  shirt: 0.01,
+  sweater: 0.016,
   raincoat: 0.024,
   overalls: 0.02,
 };
@@ -614,8 +635,8 @@ export const THICKNESS: Record<Clothes, number> = {
 /** The same for the fur at the root of a tail, which comes out of them. */
 export const TAIL_OUT: Record<Clothes, number> = {
   none: 0,
-  shirt: 0.018,
-  sweater: 0.026,
+  shirt: 0.01,
+  sweater: 0.015,
   raincoat: 0.037,
   overalls: 0.02,
 };
@@ -626,8 +647,8 @@ export const TAIL_OUT: Record<Clothes, number> = {
  */
 export const BESIDE_ARM: Record<Clothes, { body: number; sleeve: number }> = {
   none: { body: 0, sleeve: 0 },
-  shirt: { body: 0.018, sleeve: 0.025 },
-  sweater: { body: 0.033, sleeve: 0.031 },
+  shirt: { body: 0.011, sleeve: 0.0175 },
+  sweater: { body: 0.0165, sleeve: 0.018 },
   raincoat: { body: 0.047, sleeve: 0.03 },
   overalls: { body: 0.0215, sleeve: 0 },
 };
