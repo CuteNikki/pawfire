@@ -79,6 +79,11 @@ const TURNS_IN := 0.28
 const TURNED := 0.8
 
 
+## How long it takes whoever walks off, in seconds, and how much longer for each radian that it's bent down.
+const WALKS_OFF := 0.2
+const COMES_UP := 0.25
+
+
 ## Whether a paw is behind its back, from where it takes a while to get around the body.
 static func _is_behind(joints: Joints) -> bool:
 	return (joints.left_elbow > BEHIND_FOLD and joints.left_arm_swing > BEHIND_SWING) or (joints.right_elbow > BEHIND_FOLD and joints.right_arm_swing > BEHIND_SWING)
@@ -107,7 +112,7 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 	# Air is soft
 	elif after in IN_THE_AIR: _seconds = 0.5
 	# Whoever walks off doesn't take their time
-	elif after == &"walk" or after == &"run": _seconds = 0.2 if was == "up" and not is_out else 0.4
+	elif after == &"walk" or after == &"run": _seconds = WALKS_OFF + absf(from.lean + from.chest_lean + from.nod) * COMES_UP if was == "up" and not is_out else 0.4
 	elif way:
 		_seconds = way[0]
 		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
