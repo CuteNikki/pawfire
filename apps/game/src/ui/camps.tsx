@@ -257,11 +257,12 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
 
 /** Everything about a camp is decided before it's made, and can be changed there later. */
 export function NewCamp({ onMade }: { onMade: (target: Target | null) => void }) {
-  const owner = useStore((state) => state.name);
+  const owner = useStore((state) => cleanText(state.name, MAX_CAMP_NAME_LENGTH - "'s camp".length));
   const error = useStore((state) => state.error);
   const joining = useBusy();
   const [details, setDetails] = useState<Details>(() => ({
-    name: cleanText(`${cleanText(owner, MAX_CAMP_NAME_LENGTH - "'s camp".length)}'s camp`, MAX_CAMP_NAME_LENGTH),
+    // They may not have picked a name yet
+    name: owner ? `${owner}'s camp` : 'My camp',
     isPublic: false,
     accountsOnly: false,
     voice: true,
