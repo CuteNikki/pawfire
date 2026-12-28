@@ -561,7 +561,7 @@ func _set_paint() -> void:
 ## Leaves out what can't be seen from this far away, in metres.
 func set_distance(distance: float, crowded: bool) -> void:
 	var away := distance / (CROWDED if crowded else 1.0)
-	_is_plain = away * maxf(1.0, pixel / usual_pixel) > LINES_END * (LINGERS if _is_plain else 1.0)
+	_is_plain = away * smaller() > LINES_END * (LINGERS if _is_plain else 1.0)
 	# Bigger pixels hide more of a shape, also those that are only drawn that big
 	away *= maxf(1.0, pixel / minf(1.0, fineness) / usual_pixel)
 	var level := _level_at(away)
@@ -574,6 +574,10 @@ func set_distance(distance: float, crowded: bool) -> void:
 		_cast()
 	_paint.next_pass = line() if has_lines and not _is_plain else null
 	if _key != _wanted_key or _caster_key != _wanted_caster: _show_shape(false, away)
+
+
+## How many times smaller everyone looks on this screen than on a usual one, or 1 if they're larger, in its own pixels.
+static func smaller() -> float: return maxf(1.0, pixel / usual_pixel)
 
 
 ## Whether it looks like it should by now, or still like before, as its shape is made when there's time.
