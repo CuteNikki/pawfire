@@ -699,6 +699,7 @@ func _set_paint() -> void:
 		[&"cloth_color", Paints.CLOTHS[look.neckColor]], [&"cloth_mark", Paints.CLOTHS[look.neckMark]],
 		[&"hat_dye", Paints.CLOTHS[look.hatColor]], [&"hat_mark", Paints.CLOTHS[look.hatMark]],
 		[&"glasses_dye", Paints.CLOTHS[look.glassesColor]],
+		[&"face_dye", Paints.CLOTHS[look.get("faceColor", Looks.LATER.faceColor)]],
 		[&"clothes_dye", Paints.CLOTHS[look.clothesColor]], [&"clothes_mark", Paints.CLOTHS[look.clothesMark]],
 	]: _paint.set_shader_parameter(part[0], Paints.linear(part[1]))
 	_paint.set_shader_parameter(&"kind", kinds.find(kind))

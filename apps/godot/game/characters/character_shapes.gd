@@ -117,6 +117,9 @@ static func key_of(look: Dictionary, level: int) -> String:
 	# Those are of several pieces, as most of them are the same on everyone
 	if look.hat != "none": for piece: String in info.hats[look.hat].pieces[look.species][str(level)]: parts.append("%s-%d" % [piece, level])
 	if look.glasses != "none": for piece: String in info.glasses[look.glasses][look.species][str(level)]: parts.append("%s-%d" % [piece, level])
+	# Looks from before there were any don't have it
+	var face: String = look.get("face", "none")
+	if face != "none": for piece: String in info.faces[face][look.species][str(level)]: parts.append("%s-%d" % [piece, level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])
 	return " ".join(parts)
 
