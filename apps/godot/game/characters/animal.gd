@@ -310,7 +310,9 @@ var _blinks: Rounds
 var _feet := Gait.new()
 var _change: Change
 var _action := &"idle"
-var _way := ""
+var _way_name := &""
+var _way_style := 0
+var _way_side := 0
 var _target := Joints.new()
 var _face_eyes := &"open"
 var _face_mouth := &"smile"
@@ -999,11 +1001,12 @@ func _pose(state: State, seconds: float) -> Joints:
 	if attends: _react(to, still)
 	if _bows() and still: Poses.enjoy(to, _time, _patted_from)
 	if state.flies and not does: wings.steer(to)
-	var way := "%s %d %d" % [set_name, style, side]
-	if way != _way:
+	if set_name != _way_name or style != _way_style or side != _way_side:
 		_change = Change.new(pose, _action, action)
 		_action = action
-		_way = way
+		_way_name = set_name
+		_way_style = style
+		_way_side = side
 	var next := _change.update(to, seconds) if _change else to
 	# However often it rolled over
 	var around := floorf((pose.roll - to.roll) / TAU + 0.5) * TAU
@@ -1205,6 +1208,10 @@ func _beside_head(way: Vector3) -> Vector3:
 
 ## Its paws on what it holds.
 func _hold(seconds: float) -> void:
+	if not has_lamp and not snowing and not snacking and not fishing and _left_holds < 0.01 and _right_holds < 0.01:
+		_left_holds = 0.0
+		_right_holds = 0.0
+		return
 	var has_left := false
 	var has_right := false
 	var left := Vector3.ZERO
@@ -1280,7 +1287,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
 	# As it feels it: from ahead, behind or a side
 	_feel_shelter(state, seconds)
-	var breeze := Wind.at(global_position).rotated(rotation.y) * in_wind
+	var breeze := Wind.at(position).rotated(rotation.y) * in_wind
 	_tail.breeze = breeze
 	_tail.clock = _time
 	_tail.update(pose, turning, _rising, seconds)
@@ -1349,9 +1356,9 @@ func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 	var arm := LEFT_ARM if is_left else RIGHT_ARM
 	var turn := _left_turn if is_left else _right_turn
 	var paw := Vector3.DOWN * ARM_LENGTH * (1.0 + longer)
-	var elbow := _elbow(paw, bend)
-	var wrist := paw + (elbow - paw).normalized() * WRIST_TO_PAW
-	var first := Quaternion(Vector3.DOWN, elbow.normalized())
+	# A straight one's first joint points at its paw already
+	var elbow := _elbow(paw, bend) if bend else Vector3.ZERO
+	var first := Quaternion(Vector3.DOWN, elbow.normalized()) if bend else Quaternion.IDENTITY
 	_skeleton.set_bone_pose_position(arm, _left_at if is_left else _right_at)
 	_skeleton.set_bone_pose_rotation(arm, turn * first)
 	if (_left_longer_shown if is_left else _right_longer_shown) == longer and (_left_bend_shown if is_left else _right_bend_shown) == bend: return
@@ -1361,6 +1368,8 @@ func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 	else:
 		_right_longer_shown = longer
 		_right_bend_shown = bend
+	if not bend: elbow = _elbow(paw, bend)
+	var wrist := paw + (elbow - paw).normalized() * WRIST_TO_PAW
 	var upper := STRETCH if is_left else STRETCH + 2
 	_show_joint(upper, first, elbow * 2.0 / 3.0, elbow * 4.0 / 3.0 + (wrist - elbow) * 2.0 / 3.0, 1.0 / 3.0)
 	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, (elbow * 2.0 + wrist) / 3.0, elbow * 2.0 / 3.0 + (wrist - elbow) * 4.0 / 3.0, 2.0 / 3.0)
