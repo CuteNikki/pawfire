@@ -53,6 +53,8 @@ func _start(asking: Dictionary) -> void:
 	if not asking:
 		Ui.give_back_cursor(self)
 		return
+	# Such as the list of players that it was asked in, which would lie on top
+	if UiPopover.opened: UiPopover.opened.close()
 	Ui.lend_cursor(self)
 	if Ui.device == &"touch": return
 	await get_tree().process_frame
