@@ -134,6 +134,11 @@ const FREE_ARMS: Array[StringName] = [&"cheer", &"laugh", &"dance", &"shrug", &"
 ## When the hearts begin to float up, in seconds, the snoring once it's asleep, and once it has eaten something just right.
 const HEARTS_AFTER: Dictionary[StringName, float] = {&"hug": 0.6, &"love": 0.3, &"kiss": 0.8}
 const SNORES_AFTER := 2.0
+## What `_doze` says of whoever lies there anyway, and what it does while it wakes up. Someone who has slept for so many seconds
+## doesn't sink any deeper.
+const LIES_THERE := &"lies there"
+const WAKING: Array[StringName] = [&"wake", &"wake sit"]
+const LONG_ASLEEP := 60.0
 ## How far a shoulder goes along.
 const SHRUG := 0.05
 ## A head this high is easy to reach. Lower ones need some bending down.
@@ -450,6 +455,9 @@ class State:
 	var place := &""
 	## Whether they write something in the chat.
 	var is_typing := false
+	## Whether it dozes, as nothing has been done with it for long, and for how many seconds: `INF` if it did before anyone saw it.
+	var dozes := false
+	var dozed := 0.0
 	## The server's clock in ms, which dances go by, or below 0 for none.
 	var time := -1.0
 	## The moment on that clock in which it is seen, in ms. Others are always seen a little late. Below 0 for none.
@@ -474,6 +482,8 @@ var notice: Notice
 ## Whether they are writing something, as of the last update.
 var is_typing := false
 var _thinking := Thinking.new()
+## Only there while it dozes or wakes up.
+var _dozing: Dozing
 ## When that began which it would have done by itself, had it not been busy with something else, in seconds.
 var _missed := -INF
 ## Where its left paw holds a lantern or a torch, seen from its chest.
@@ -1494,7 +1504,7 @@ func update(state: State, seconds: float) -> void:
 	if _has_back or _is_neck_moved: _turn_back()
 	_update_face(state, seconds)
 	_show_bones()
-	if emote or snacking or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
+	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
 
 
 ## The dance or the hug, while it's at it.
@@ -1553,6 +1563,24 @@ func _thinks(state: State) -> StringName:
 	return &"sit" if is_seated else &"idle"
 
 
+# What it dozes or wakes up with, if there's nothing else to do: a set of `Dozing`, or `LIES_THERE` for whoever only closes its eyes
+func _doze(state: State, action: StringName, is_free: bool, seconds: float) -> StringName:
+	if not _dozing: _dozing = Dozing.new()
+	if state.dozes: _dozing.sleep(state.dozed)
+	elif _dozing.is_dozing(): _dozing.wake(_now())
+	else: _dozing.awake += seconds
+	var lies := is_lying(action)
+	var is_calm := is_free and (action == &"idle" or action == &"sit" or (lies and state.dozes)) and not is_patted() and not is_burning() and not state.is_typing and not state.floating
+	if not _dozing.is_dozing():
+		var goes_on := is_calm and not notice and _dozing.is_waking(_takes.style if _way_name in WAKING else 0)
+		if not goes_on:
+			_dozing = null
+			return &""
+		return &"wake" if action == &"idle" else &"wake sit"
+	if not is_calm: return &""
+	return LIES_THERE if lies else (&"doze" if action == &"idle" else &"doze sit")
+
+
 # What it waits with, if that's all it does
 func _waits(state: State) -> StringName:
 	for one: Doing in [fishing, snacking, snowing]: if one: return one.waits()
@@ -1599,8 +1627,10 @@ func _pose(state: State, seconds: float) -> Joints:
 	# What it does there, by where that is. Whoever has something in its paws only does what goes with that.
 	var busy := fishing != null or snacking != null or snowing != null
 	var set_name := action if action != &"jump" else _jumps
-	var waits := _waits(state) if (busy or has_lamp) and (action == &"idle" or action == &"sit") else &""
-	if waits: set_name = Waiting.STANDING[waits] if action == &"idle" else Waiting.SITTING[waits]
+	var sleeps := _doze(state, action, still and not busy, seconds) if state.dozes or _dozing else &""
+	var waits := _waits(state) if (busy or has_lamp) and not sleeps and (action == &"idle" or action == &"sit") else &""
+	if sleeps and sleeps != LIES_THERE: set_name = sleeps
+	elif waits: set_name = Waiting.STANDING[waits] if action == &"idle" else Waiting.SITTING[waits]
 	elif not busy and state.place:
 		if action == &"idle": set_name = Fidgets.standing(state.place)
 		elif action == &"sit": set_name = Fidgets.sitting(state.place)
@@ -1615,7 +1645,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif action == &"hug" and _hug: style = _hug.seed_ % (Poses.POSES[&"hug"] as Array).size()
 	else:
 		if not does and (walking or action == &"fly" or action == &"soar"): _takes.go(set_name, state.outing)
-		else: _takes.update(set_name, _seed, _time, count if does else _jumped)
+		else: _takes.update(set_name, _seed, _time, _dozing.woke_at if sleeps else (count if does else _jumped))
 		style = _takes.style
 		side = _takes.side if action != &"jump" or _jumps == &"jump" else _leads
 	# Pats with the paw on that side, and does what takes only one with the one that's free
@@ -1626,7 +1656,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif waits: side = -1
 	var is_calm := action == &"idle" or action == &"sit" or action == &"crouch" or action == &"fours"
 	# Whoever swims has all paws in the water
-	if is_calm:
+	if is_calm and not sleeps:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
 		var began := _time - _takes.since
 		var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
@@ -1644,12 +1674,13 @@ func _pose(state: State, seconds: float) -> Joints:
 		var its := Fidgets.face_at(_take_faces, _takes.since)
 		if its: _beat = its
 	if state.is_typing and _thinking.is_on() and is_calm: _beat = _thinking.face()
+	if sleeps: _beat = _dozing.face(style, sleeps == LIES_THERE, _seed, _time)
 	to.look_turn = _beat.turn
 	to.look_tilt = _beat.tilt
 	to.look_nod = _beat.nod
 	if is_lying(does): to.tail_roll = sin(_time * 1.7) * 0.16
 	# Emotes move the tail themselves, and those who dance together do so in sync
-	elif not walking and (not does or does == &"sit"): _takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
+	elif not walking and (not does or does == &"sit") and not (sleeps and _dozing.is_dozing()): _takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
 	if _hurt < HURT_SECONDS: to.tail_puff = 1.0 - _hurt / HURT_SECONDS
 	# Whatever it does, that fire has to go out
 	if is_burning(): to.tail_shake = 0.26
@@ -1672,9 +1703,12 @@ func _pose(state: State, seconds: float) -> Joints:
 			_gait_changes = 0.0
 			_stopped = 0.0
 			_stopped_from = minf(1.0, _usual_speed / RUN_SPEED)
-		if action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
+		if set_name == sleeps: take.call(to, _time, minf(_dozing.dozed, LONG_ASLEEP) if _dozing.is_dozing() else _dozing.awake)
+		elif action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
 		elif not does: take.call(to, _takes.since if is_calm else _time, 0.0)
-	if does: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
+	if does and set_name != sleeps: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
+	if sleeps == LIES_THERE: Dozing.breathe(to, _time, Dozing.lies(_dozing.dozed))
+	if sleeps: _dozing.dream(to, sleeps == LIES_THERE, _seed, _time)
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	var scoots := Scoots.push(_turns) if state.grounded and not state.floating and (does == &"sit" or is_lying(does)) else 0.0
 	_scoots += (scoots - _scoots) * (1.0 - exp(-SCOOTS_BEGIN * seconds))
@@ -2997,7 +3031,7 @@ func _update_face(state: State, seconds: float) -> void:
 func _float_up(state: State, seconds: float) -> void:
 	var is_delicious := snacking != null and snacking.is_delicious
 	var loved: bool = is_patted() or is_delicious or (emote in HEARTS_AFTER and emote_seconds > HEARTS_AFTER[emote])
-	var asleep := emote == &"sleep" and emote_seconds > SNORES_AFTER
+	var asleep := (emote == &"sleep" and emote_seconds > SNORES_AFTER) or (_dozing != null and _dozing.dozed > Dozing.SNORES)
 	if loved and not _hearts:
 		_hearts = Floating.new(true)
 		add_child(_hearts)

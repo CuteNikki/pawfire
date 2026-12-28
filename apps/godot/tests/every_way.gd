@@ -5,6 +5,8 @@ extends RefCounted
 const FRAME := 1.0 / 60
 # How long what goes on is watched, in seconds
 const LASTS := 4.8
+# From standing there until long after someone is asleep
+const DOZES := 20.0
 # What others do about what happens, and where that is: which way in radians, how high and how far away, in metres
 const MANNERS: Array[StringName] = [&"leans", &"points", &"waves", &"hides", &"backs off", &"ducks", &"feels", &"hops", &"sniffs", &"dips", &"braces", &"bobs"]
 const WAYS: Array[float] = [-1.2, 0.0, 1.2]
@@ -66,7 +68,7 @@ func _init(wears: Dictionary) -> void:
 	state.rain = &"none"
 
 # The names of all sets of ways, as `Poses.ways_of` has them
-static func sets() -> Array: return Poses.POSES.keys() + [&"dance"] + Gaits.SETS.keys() + Airs.SETS.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys() + Sneaks.SETS.keys()
+static func sets() -> Array: return Poses.POSES.keys() + [&"dance"] + Gaits.SETS.keys() + Airs.SETS.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys() + Sneaks.SETS.keys() + Dozing.SETS.keys()
 
 # Those of a set, but for ways to walk and run that some animals share with everyone else
 static func styles(named: StringName) -> Array[int]:
@@ -96,11 +98,17 @@ func does(named: StringName, style: int) -> EveryWay:
 		if action == &"jump" and what in [&"walking", &"running"]:
 			state.speed = WALKS if what == &"walking" else RUNS
 			animal._usual_speed = state.speed
+	elif action == &"doze" or action == &"wake":
+		if what == &"sit": animal.play(&"sit")
+		if action == &"wake":
+			animal._dozing = Dozing.new()
+			animal._dozing.sleep(INF)
+		else: state.dozes = true
 	elif action != &"idle": animal.play(action, Choreography.new(style, 0) if action in [&"dance", &"hug"] else null, "", style)
 	if named in Waiting.SETS: holds(what)
 	elif what in Gaits.KINDS.values(): animal.set_look(animal.look.merged({ species = Gaits.KINDS.find_key(what) }, true))
-	elif action != &"jump": state.place = what
-	lasts = Animal.EMOTE_SECONDS.get(action, LASTS)
+	elif action not in [&"jump", &"doze", &"wake"]: state.place = what
+	lasts = DOZES if action == &"doze" else Animal.EMOTE_SECONDS.get(action, LASTS)
 	title = "%s: %s" % [named, (Poses.ways_of(named)[style] as Callable).get_method()]
 	return self
 
@@ -136,6 +144,7 @@ func thinks(way: Callable) -> EveryWay:
 
 func step(i: int, seconds := FRAME) -> void:
 	if animal.notice: animal.notice.time = i * seconds
+	if state.dozes: state.dozed += seconds
 	animal.update(state, seconds)
 
 # Ready for the next thing, in the middle of this one
