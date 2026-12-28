@@ -104,18 +104,21 @@ export function makeStone({ shape }: Prop) {
   const { random, high, wide, thick, lean } = stoneShape(shape);
   const [a, b] = [random() * PI * 2, random() * PI * 2];
   const deep = 0.3;
-  const stone = tube(11, 14, (part, turn) => {
+  const stone = tube(13, 14, (along, turn) => {
+    // Closer together towards the top, or it would end in a sharp tip where snow only lies on two of its sides
+    const part = 1 - (1 - along) ** 1.6;
     const angle = turn * PI * 2;
     const up = part * (high + deep) - deep;
-    const top = 1 - Math.max(0, (part - 0.72) / 0.28) ** 2.6 * 0.86;
+    // Rounded off to its sides first and only then to its front and back, for snow to lie all over its top
+    const end = Math.max(0, (part - 0.72) / 0.28);
     const rough = 1 + sin(angle * 2 + a + up * 1.3) * 0.05 + sin(angle * 3 + b - up * 2.1) * 0.04;
-    const narrow = (1.1 - part * 0.26) * (part === 0 || part === 1 ? 0.02 : top) * rough;
+    const narrow = (1.1 - part * 0.26) * (part === 0 ? 0.02 : 1) * rough;
     // More of a slab than a post
     const square = (value: number) => Math.sign(value) * abs(value) ** 0.62;
     return new THREE.Vector3(
-      square(sin(angle)) * wide * narrow + up * lean,
-      up + sin(a + angle) * 0.03 * part,
-      square(cos(angle)) * thick * narrow,
+      square(sin(angle)) * wide * narrow * (1 - end ** 2.6) + up * lean,
+      up + sin(a + angle) * 0.03 * part * (1 - end),
+      square(cos(angle)) * thick * narrow * (1 - end ** 7),
     );
   });
   const grey = new THREE.Color('#8f95a1').multiplyScalar(between(random, 0.93, 1.06));
