@@ -4,9 +4,9 @@ class_name Machine
 const MEGABYTE := 1048576.0
 # Written by addons/build-time
 const BUILD := "res://build.txt"
-# How often the same is worked out, and how often that's tried, as something else may get in between
-const STEPS := 20000
-const TRIES := 4
+# How much is worked out at once, and for how long at least, in microseconds
+const STEPS := 10000
+const LONG_ENOUGH := 30000
 
 # Everything a browser knows that Godot doesn't ask for
 const PAGE := "JSON.stringify((() => {
@@ -62,12 +62,13 @@ static func stay_awake(on: bool) -> void:
 	if OS.has_feature("web"): JavaScriptBridge.eval(STAY_AWAKE if on else MAY_SLEEP, true)
 	else: DisplayServer.screen_set_keep_on(on)
 
-# How long the same bit of arithmetic takes, in ms: longer on a slow device, or once it gets hot
+# How long the same bit of arithmetic takes, in ms: longer on a slow device, or once it gets hot. Some browsers only tell whole
+# milliseconds, so it's done over and over until that hardly matters.
 static func time_arithmetic() -> float:
-	var best := INF
-	for i in TRIES:
-		var from := Time.get_ticks_usec()
-		var value := 1.0
+	var from := Time.get_ticks_usec()
+	var times := 0
+	var value := 1.0
+	while Time.get_ticks_usec() - from < LONG_ENOUGH:
 		for step in STEPS: value = fmod(sqrt(value * 1.0001 + step), 1000.0)
-		best = minf(best, (Time.get_ticks_usec() - from) / 1000.0)
-	return best
+		times += 1
+	return (Time.get_ticks_usec() - from) / 1000.0 / times

@@ -272,6 +272,7 @@ static func _take_note() -> String:
 
 func _leave_trail() -> void:
 	note(name)
+	if OS.has_feature("web"): report.machine.shaders = Machine.shaders()
 	var file := FileAccess.open(TRAIL, FileAccess.WRITE)
 	if not file: return
 	file.store_var(report.merged({ stopped = { at = name, why = "program" } }, true))
