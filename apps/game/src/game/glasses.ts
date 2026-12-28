@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLASSES, SPECIES, type Glasses, type Species } from '@campfire/shared';
 
 import { made } from './bands';
-import { groundOf, headField, onHead } from './cat-shapes';
+import { groundOf, headField, onHead, SKULL } from './cat-shapes';
 import type { Field } from './sculpt';
 import { CREAM, INK, onto, piece, thinLine, towards, wire } from './sewing';
 import { once } from './shape-store';
@@ -79,21 +79,28 @@ function endOf(fit: Species) {
 const ROOTED = 0.03;
 const PAST = 3;
 
-/** An arm through some spots, thinner towards its end, which is round. */
-function arm(spots: THREE.Vector3[], ground: Field) {
-  const curve = new THREE.CatmullRomCurve3(spots, false, 'centripetal');
-  const [first, last] = ARM;
-  const long = curve.getLength();
-  const [steps, sides] = [15, 8];
-  const straight = 1 - last / long;
-  // Closer to each other where it bends, and around its tip
+/** Where arms begin, on everyone: in front of whatever heads differ in, and off the head. */
+const HINGE = { around: 58, up: -1, away: 0.017 };
+/** How thick an arm is there. */
+const AT_HINGE = 0.0078;
+
+/** A tube along a curve, with rings at some shares of it, each so wide and so high as `size` says, and a round end if it has a `tip`. */
+function tube(
+  curve: THREE.Curve<THREE.Vector3>,
+  shares: number[],
+  size: (share: number) => readonly [wide: number, high: number],
+  ground: Field,
+  tip?: THREE.Vector3,
+) {
+  const sides = 8;
+  // Around its tip, and to the middle of that
+  const straight = tip ? 1 - ARM[1] / curve.getLength() : 1;
   const rings = [
-    ...Array.from({ length: steps }, (_, i) => [(1 - (1 - i / (steps - 1)) ** 1.5) * straight, 1] as const),
-    ...[0.45, 0.8, 0.96].map((by) => [straight + (1 - straight) * by, Math.sqrt(1 - by * by)] as const),
+    ...shares.map((share) => [share * straight, 1] as const),
+    ...(tip ? [0.45, 0.8, 0.96].map((by) => [straight + (1 - straight) * by, Math.sqrt(1 - by * by)] as const) : []),
   ];
-  const corners = rings.flatMap(([share, wide]) => {
-    const far = (first + (last - first) * share) * wide;
-    const high = THREE.MathUtils.lerp(first, FLAT, THREE.MathUtils.smoothstep(share, 0.1, 0.6)) * wide;
+  const corners = rings.flatMap(([share, less]) => {
+    const [wide, high] = size(share);
     const spot = curve.getPointAt(share);
     const along = curve.getTangentAt(share);
     // Never into the fur, whatever is between two spots
@@ -105,19 +112,80 @@ function arm(spots: THREE.Vector3[], ground: Field) {
       const angle = (k / sides) * TURN;
       return at
         .clone()
-        .addScaledVector(up, cos(angle) * high)
-        .addScaledVector(aside, sin(angle) * far);
+        .addScaledVector(up, cos(angle) * high * less)
+        .addScaledVector(aside, sin(angle) * wide * less);
     });
   });
-  const tip = corners.push(onto(ground, curve.getPointAt(1), OFF_FUR).at) - 1;
   const index = rings.slice(1).flatMap((_, i) =>
     Array.from({ length: sides }, (__, k) => {
       const [a, b] = [i * sides + k, i * sides + ((k + 1) % sides)];
       return [a, b, b + sides, a, b + sides, a + sides];
     }).flat(),
   );
-  for (let k = 0; k < sides; k++) index.push(tip - sides + k, tip - sides + ((k + 1) % sides), tip);
+  if (tip) {
+    const last = corners.push(tip) - 1;
+    for (let k = 0; k < sides; k++) index.push(last - sides + k, last - sides + ((k + 1) % sides), last);
+  }
   return thinLine(made(corners, index), 0.6);
+}
+
+/** An arm along the side of a head, close to it, to a tip that's bent down a little. It ends before it could be seen from behind. */
+function arm(side: number, fit: Species) {
+  const ground = groundOf(fit);
+  const { end, hidden } = endOf(fit);
+  const beside = (before: number, up: number, off = OFF_FUR) => {
+    const out = towards((end - before) * side, up);
+    return onHead(out, ground).addScaledVector(out, off);
+  };
+  const spots = [
+    hingeOf(side),
+    beside(18, 1.5, 0.005),
+    beside(9, 1.8),
+    ...(hidden ? [beside(0, 3)] : [beside(3.5, 0.2), beside(0, -4.5)]),
+  ];
+  const steps = 12;
+  return tube(
+    new THREE.CatmullRomCurve3(spots, false, 'centripetal'),
+    // Closer to each other where it bends
+    Array.from({ length: steps }, (_, i) => 1 - (1 - i / (steps - 1)) ** 1.4),
+    (share) => [
+      THREE.MathUtils.lerp(AT_HINGE, ARM[1], share),
+      THREE.MathUtils.lerp(AT_HINGE, FLAT, THREE.MathUtils.smoothstep(share, 0, 0.5)),
+    ],
+    ground,
+    onto(ground, spots.at(-1)!, OFF_FUR).at,
+  );
+}
+const hingeOf = (side: number) => {
+  const out = towards(HINGE.around * side, HINGE.up);
+  return onHead(out).addScaledVector(out, HINGE.away);
+};
+/** Which way arms go there, on everyone. */
+const HINGE_WAY = (side: number) => {
+  const next = towards(73 * side, 1.5);
+  return onHead(next).addScaledVector(next, 0.005).sub(hingeOf(side)).normalize();
+};
+
+/** From a lens to where its arm begins. */
+function stub(from: THREE.Vector3, side: number) {
+  const to = hingeOf(side);
+  const far = from.distanceTo(to) / 3;
+  const curve = new THREE.CubicBezierCurve3(
+    from,
+    from.clone().lerp(to, 1 / 3),
+    to.clone().addScaledVector(HINGE_WAY(side), -far),
+    // A bit into the arm, for them to be one
+    to.clone().addScaledVector(HINGE_WAY(side), 0.002),
+  );
+  return tube(
+    curve,
+    [0, 0.2, 0.4, 0.6, 0.8, 1],
+    (share) => {
+      const wide = THREE.MathUtils.lerp(ARM[0], AT_HINGE, share);
+      return [wide, wide];
+    },
+    SKULL,
+  );
 }
 
 function make(kind: Exclude<Glasses, 'none'>, fit: Species | 'usual') {
@@ -125,8 +193,6 @@ function make(kind: Exclude<Glasses, 'none'>, fit: Species | 'usual') {
   const pieces: THREE.BufferGeometry[] = [];
   const inner: THREE.Vector3[] = [];
   const own = fit === 'usual' ? 'cat' : fit;
-  const ground = groundOf(own);
-  const { end, hidden } = endOf(own);
   for (const side of [-1, 1]) {
     const facing = new THREE.Quaternion().setFromUnitVectors(AHEAD, towards(FACES[0] * side, FACES[1]));
     const middle = spot(side, ...EYE, AWAY);
@@ -164,28 +230,7 @@ function make(kind: Exclude<Glasses, 'none'>, fit: Species | 'usual') {
     }
     const outermost = around.reduce((best, at) => (at.x * side > best.x * side ? at : best));
     inner.push(place(edge(kind === 'hearts' ? TURN * 0.8 : PI * 0.96)));
-    // Along the side of the head, close to it, to a tip that's bent down a little. It ends before it could be seen from behind.
-    const beside = (before: number, up: number, off = OFF_FUR) => {
-      const out = towards((end - before) * side, up);
-      return onHead(out, ground).addScaledVector(out, off);
-    };
-    const hinge = towards(58 * side, -1);
-    const off = onHead(hinge, ground).addScaledVector(hinge, 0.017);
-    pieces.push(
-      piece(
-        arm(
-          [
-            outermost,
-            off,
-            beside(18, 1.5, 0.005),
-            beside(9, 1.8),
-            ...(hidden ? [beside(0, 3)] : [beside(3.5, 0.2), beside(0, -4.5)]),
-          ],
-          ground,
-        ),
-        'plain',
-      ),
-    );
+    pieces.push(piece(stub(outermost, side), 'plain'), piece(arm(side, own), 'plain'));
   }
   const [right, left] = inner as [THREE.Vector3, THREE.Vector3];
   const over = right.clone().lerp(left, 0.5);
