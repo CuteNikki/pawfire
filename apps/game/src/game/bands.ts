@@ -226,6 +226,23 @@ export function inkBeside(ground: Field, line: Spot[], half: number, towards: Sp
   const foot = line.map((spot, i) => spot.clone().addScaledVector(ways[i]!, half));
   return inkAlong(ground, foot, (_, i) => ways[i]!, false, wide);
 }
+/** The same on both sides of a strap, whichever way that goes. */
+export function inkBothSides(ground: Field, line: Spot[], half: number, isClosed: boolean) {
+  const count = line.length;
+  const ways = line.map((spot, i) => {
+    const before = line[isClosed ? (i + count - 1) % count : max(0, i - 1)]!;
+    const after = line[isClosed ? (i + 1) % count : min(count - 1, i + 1)]!;
+    return after
+      .clone()
+      .sub(before)
+      .cross(onto(ground, spot, 0).out)
+      .normalize();
+  });
+  return [1, -1].map((side) => {
+    const foot = line.map((spot, i) => spot.clone().addScaledVector(ways[i]!, half * side));
+    return inkAlong(ground, foot, (_, i) => ways[i]!.clone().multiplyScalar(side), isClosed);
+  });
+}
 /** The line right below an edge that something is far behind: hanging down from it all around. */
 export function inkBelow(edge: Spot[], down: number) {
   const corners = edge.flatMap((spot) => [spot, spot.clone().setY(spot.y - down)]);
