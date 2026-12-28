@@ -63,7 +63,9 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	splash = { group = WORLD, level = 1.12, varies = 0.1 },
 	splash_shallow = { group = WORLD, level = 0.75, varies = 0.1 },
 	puddle = { group = WORLD, level = 0.8, varies = 0.08 },
-	splat = { group = WORLD, level = 0.6, varies = 0.12 },
+	# Steps in puddles, and those of someone who runs. They have to be heard through rain.
+	splat = { group = WORLD, level = 0.9, varies = 0.12 },
+	splat_hard = { group = WORLD, level = 0.9, varies = 0.12 },
 	plop = { group = WORLD, level = 0.53, varies = 0.12 },
 	bobber = { group = WORLD, level = 0.36, varies = 0.12 },
 	nibble = { group = WORLD, level = 0.36, varies = 0.1 },
@@ -133,8 +135,8 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"bell": [&"bell"],
 	&"plants": [&"rustle"],
 	&"water": [
-		&"wade", &"swim", &"splash", &"splash_shallow", &"puddle", &"splat", &"plop", &"struggle", &"gurgle", &"shake", &"floatie",
-		&"floatie_off",
+		&"wade", &"swim", &"splash", &"splash_shallow", &"puddle", &"splat", &"splat_hard", &"plop", &"struggle", &"gurgle", &"shake",
+		&"floatie", &"floatie_off",
 	],
 	&"fishing": [&"whip", &"bobber", &"nibble", &"bite", &"reel", &"caught", &"special", &"missed"],
 	&"fire": [&"fire", &"flare", &"torch", &"lantern", &"out", &"sizzle", &"hiss", &"hiss_in_snow"],
