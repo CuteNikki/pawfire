@@ -639,10 +639,15 @@ func _collect() -> void:
 	if always: shared_flowers = always
 
 # All of the bushes. The same whatever the settings are.
-func bushes() -> Array[Prop]:
+func bushes() -> Array[Prop]: return _first_bushes(1.0)
+
+# Those that are there whatever the player's settings are
+func shared_bushes() -> Array[Prop]: return _first_bushes(Nature.SHARES[&"few"])
+
+func _first_bushes(share: float) -> Array[Prop]:
 	var found: Array[Prop] = []
 	for kind in kinds:
-		for i in kind.turns.size():
+		for i in roundi(kind.turns.size() * share):
 			var top := kind.tops[i]
 			var scale := kind.reaches[i] / BUSH.x
 			found.append(Prop.make(kind.name, top.x, top.y - BUSH.y * scale, top.z, kind.reaches[i], kind.turns[i], scale))

@@ -177,8 +177,12 @@ func serve(event: Dictionary, other: Avatar, now: float) -> void:
 
 # `people` are those whose names stand out in it, { name }
 func say(text: String, is_whisper: bool, people: Array) -> void:
-	tag.say(Mentions.split(text, people), NameTag.reading_time(text), is_whisper)
+	tag.say(Mentions.split(text, people), NameTag.reading_time(text), &"whisper" if is_whisper else &"usual")
 	animal.talk(minf(3.0, 0.6 + text.length() * 0.05))
+
+# What they do in their own words, which isn't something they say. With their name, to tell it apart.
+func say_action(text: String, people: Array) -> void:
+	tag.say(Mentions.action(called, text, people), NameTag.reading_time(text))
 
 # Shows three dots where their next message will be
 var is_typing := false:
@@ -282,7 +286,8 @@ func _what_place(to: Pose, has_roof: bool) -> StringName:
 		var fire := Here.burning_near(to.x, to.z)
 		var level := Here.land.terrain_height(fire.x, fire.z) if fire else INF
 		if fire and Exact.hypot(fire.x - to.x, fire.z - to.z) < WARMS and absf(level - to.y) < WARMS_LEVEL:
-			if absf(angle_difference(to.yaw, atan2(fire.x - to.x, fire.z - to.z))) < WARMS_TURNED:
+			# In a gale there's nothing cozy about it
+			if (has_roof or weather not in Animal.ROUGH) and absf(angle_difference(to.yaw, atan2(fire.x - to.x, fire.z - to.z))) < WARMS_TURNED:
 				if not is_cold: return &"hot"
 				return &"warmLate" if is_late else &"warm"
 	if not has_roof and weather in OUTSIDE: return OUTSIDE[weather]

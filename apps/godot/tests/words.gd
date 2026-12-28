@@ -22,7 +22,7 @@ func run() -> void:
 	above.place(mine, Vector3(0, 1.6, 0))
 	above.place(other, Vector3(0.1, 1.6, -1.2))
 	above.place(third, Vector3(0.1, 1.6, -1.6))
-	mine.say([{ text = LONG, mention = false }], 60, false)
+	mine.say([{ text = LONG, mention = false }], 60)
 	var goes_on := func() -> void:
 		var until := Time.get_ticks_msec() + SETTLES
 		while Time.get_ticks_msec() < until:
@@ -34,7 +34,7 @@ func run() -> void:
 	above.neighbor = other
 	await goes_on.call()
 	is_true(not _boxed(mine).intersects(_boxed(other)) and mine.position.y < usual.y, "what the player says goes above the name of whoever is close")
-	other.say([{ text = "That sounds nice!", mention = false }], 60, false)
+	other.say([{ text = "That sounds nice!", mention = false }], 60)
 	await goes_on.call()
 	is_true(not _boxed(mine).intersects(_boxed(other)), "and above what they say")
 	is_true(_boxed(mine).position.y >= 0, "but not out of the picture")

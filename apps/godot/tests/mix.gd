@@ -10,7 +10,8 @@ const PLACES := {
 	"menus": [-32.0, -27.0, [&"click", &"switch_on", &"switch_off", &"open", &"close", &"wrong", &"talk_on", &"talk_off"]],
 	"every button the mouse passes": [-40.0, -38.0, [&"tick"]],
 	"steps": [-34.5, -33.0, [&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone"]],
-	"steps in water": [-30.5, -28.0, [&"wade", &"swim", &"splat"]],
+	"steps in water": [-30.5, -28.0, [&"wade", &"swim"]],
+	"steps in puddles, through the rain": [-26.0, -24.0, [&"splat", &"splat_hard"]],
 	"jumps": [-37.5, -31.0, [&"jump", &"landing"]],
 	"jumps into water": [-30.0, -25.5, [&"splash_shallow", &"puddle", &"plop", &"struggle", &"shake"]],
 	"what paws do": [-37.0, -30.5, [

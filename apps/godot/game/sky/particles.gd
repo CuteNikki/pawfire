@@ -70,6 +70,11 @@ const DECIDE := 2
 const TOUCH := 0.3
 const SAME_HEIGHT := 0.3
 
+# How many leaves come off a bush that shakes as hard as it can, and how many crumbs of snow, from this much on that lies there
+const OFF_LEAVES := 2.6
+const OFF_SNOW := 14.0
+const SNOWED_IN := 0.35
+
 const PRIORITY := 10
 
 # A tree that loses leaves
@@ -298,6 +303,20 @@ func kick(at: Vector3, yaw: float, speed: float) -> bool:
 		flake(&"leaf", there, color, along(yaw, speed, random) * (0.5 + minf(1, speed / RUN) * 0.5), random)
 		kicked = true
 	return kicked
+
+# A bush shakes by itself: leaves of its color come off it, or crumbs of the snow that lies on it, the same ones for everyone
+func shake_off(stir: Stirs.Stir, shake: Stirs.Shake, snow_cover: float) -> void:
+	var random := stir.chances(shake.take)
+	var bush := stir.bush
+	var is_snowed_in := snow_cover > SNOWED_IN
+	var greens: Array = Plants.BUSHES[bush.kind]
+	for i in roundi((OFF_SNOW if is_snowed_in else OFF_LEAVES) * shake.strength * (0.5 + random.next())):
+		var out := Vector3(1, 0, 0).rotated(Vector3.UP, random.next() * TAU)
+		var from := stir.middle + (out * lerpf(0.3, 0.8, random.next()) + Vector3.UP * 0.6) * bush.radius
+		var green := SeasonLook.linear(greens[int(random.next() * greens.size())])
+		var color := SeasonLook.linear(GRAINS[&"snow"]) if is_snowed_in else SeasonLook.in_season(green, SeasonLook.BUSH, bush.x, bush.z)
+		var speed := out * lerpf(0.3, 1.0, random.next()) + Vector3.UP * lerpf(0.9, 2.0, random.next())
+		flake(&"grain" if is_snowed_in else &"leaf", from, color, speed, Rounds.Chance.new(int(random.next() * Rounds.MASK)))
 
 # How fast something flies that someone brushes against
 static func along(yaw: float, speed: float, random: Rounds.Chance = null) -> Vector3:

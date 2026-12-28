@@ -71,6 +71,8 @@ declare global {
   }
   interface WebGLShader {
     text?: string;
+    /** Whether it's for corners or for pixels. To ask the browser that means to wait for the graphics card. */
+    kind?: number;
   }
 }
 
@@ -89,6 +91,8 @@ const STAND_IN = [
   '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }',
   '#version 300 es\nprecision mediump float;\nout vec4 color;\nvoid main() { color = vec4(0.0); }',
 ] as const;
+/** Browsers learn about all of a program's numbers with the first one they are asked for, even if there's none with that name. */
+const ANY = '_';
 /** For how long to work on them before the page gets its turn, in ms. */
 const WORKS = 8;
 /**
@@ -159,6 +163,7 @@ class Compiler {
     // As Godot does, since that changes what comes out
     for (const name of gl.getSupportedExtensions() ?? []) gl.getExtension(name);
     this.own = {
+      createShader: gl.createShader.bind(gl),
       shaderSource: gl.shaderSource.bind(gl),
       compileShader: gl.compileShader.bind(gl),
       attachShader: gl.attachShader.bind(gl),
@@ -193,6 +198,10 @@ class Compiler {
   private listen() {
     const { gl, own } = this;
     const wantedOf = (program: WebGLProgram) => (program.wanted ??= { shaders: [], places: [], hands: null });
+    gl.createShader = (kind) => {
+      const shader = own.createShader(kind);
+      return shader && Object.assign(shader, { kind });
+    };
     gl.shaderSource = (shader, text) => void (shader.text = text);
     gl.compileShader = () => {};
     // Whether it's right shows once it's linked, and to ask earlier would mean to wait
@@ -215,7 +224,7 @@ class Compiler {
 
   private link(program: WebGLProgram, { shaders, places, hands }: Wanted) {
     const { gl, own } = this;
-    const textOf = (kind: number) => shaders.find((shader) => own.getShaderParameter(shader, gl.SHADER_TYPE) === kind)?.text ?? '';
+    const textOf = (kind: number) => shaders.find((shader) => shader.kind === kind)?.text ?? '';
     const [vertex, fragment] = [textOf(gl.VERTEX_SHADER), textOf(gl.FRAGMENT_SHADER)];
     if (isNeverDrawn(vertex)) {
       program.ready = this.standIn ??= Object.assign(this.compile(...STAND_IN, [], null), { isStandIn: true });
@@ -277,8 +286,21 @@ class Compiler {
   private count() {
     const { gl, own, parallel, going } = this;
     if (!parallel || gl.isContextLost()) going.clear();
-    else for (const program of going) if (own.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) !== false) going.delete(program);
+    else
+      for (const program of going) {
+        if (own.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) === false) continue;
+        going.delete(program);
+        this.learn(program);
+      }
     return going.size;
+  }
+
+  /** Has the browser remember all about one that's done, or the game would wait for the graphics card with the first thing it asks. */
+  private learn(program: WebGLProgram) {
+    const { gl, own } = this;
+    if (!own.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.getUniformLocation(program, ANY);
+    gl.getUniformBlockIndex(program, ANY);
   }
 
   /** Until the driver works on fewer than that. */

@@ -138,6 +138,10 @@ func announce(_text: String) -> void: pass
 func write(_on: bool, _player: String) -> void: pass
 func say(_text: String) -> void: pass
 func whisper(_text: String, _player: String) -> void: pass
+# What the player does, for everyone to read
+func say_action(_text: String) -> void: pass
+# "dice" or "coin"
+func roll(_of: String) -> void: pass
 func say_to_friend(_text: String, _friend: String) -> void: pass
 func say_to_party(_text: String) -> void: pass
 # Something that only the player reads
@@ -165,6 +169,8 @@ func snowball() -> void: pass
 func set_light(_on: bool) -> void: pass
 # Puts it on, or takes it off
 func toggle_floatie() -> void: pass
+# Away for a while, or back
+func set_away(_on: bool) -> void: pass
 func take_offer() -> void: pass
 # Keeps the neighbor from changing, for as long as there's a choice to make about them
 func keep_neighbor(_on: bool) -> void: pass

@@ -64,7 +64,7 @@ func render() -> Variant:
 		H.row([
 			LookPicture.of(someone.look, PICTURE),
 			H.column([
-				UiSnug.of(People.name_of(name), [People.badge(&"crown", "Owns this camp") if someone.isOwner else null, People.camp_badge() if someone.get("isCampModerator") else null, People.role_badge(someone.role)]),
+				UiSnug.of(People.name_of(name), [People.badge(&"crown", "Owns this camp") if someone.isOwner else null, People.camp_badge() if someone.get("isCampModerator") else null, People.role_badge(someone.role), People.badge(&"moon", "Away for a while", &"muted-foreground") if someone.get("afk") else null]),
 				ConnectionSign.of(id),
 			], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
 			H.panel(&"Reader", H.label("You", &"SmallBold"), { &"size_flags_vertical": H.MIDDLE }) if id == state.you else H.row([

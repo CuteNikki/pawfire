@@ -77,6 +77,7 @@
 {"casts":false,"layers":16,"lit":true,"many":true,"seen":true,"shader":"res://game/sky/puff.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":true,"seen":true,"shader":"res://game/sky/rain.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":true,"seen":true,"shader":"res://game/sky/snow.gdshader"},
+{"casts":false,"layers":1,"lit":false,"many":true,"seen":true,"shader":"res://game/sky/spindrift.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":true,"seen":true,"shader":"res://game/sky/splash.gdshader"},
 {"casts":true,"layers":1,"lit":true,"many":false,"seen":true,"shader":"res://game/toon.gdshader"}
 ]

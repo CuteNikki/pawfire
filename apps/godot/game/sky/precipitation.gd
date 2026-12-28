@@ -39,6 +39,12 @@ const SHELTERS := [
 # They are looked for again once the player went this far, in metres
 const LOOKS_AGAIN := 1.0
 
+# Loose snow that's chased over the ground in a blizzard: how many veils of it, and how wide the box is that they are in, in metres
+const VEILS := 110
+const VEILS_BOX := Vector3(36, 13, 36)
+# Close to the ground it's slower than what falls
+const VEILS_SPEED := 0.8
+
 # Splashes where drops land: how many at most, how far from the player, in metres, and how long one takes, in seconds
 const SPLASHES := 160
 const NEAR := 9.0
@@ -58,10 +64,13 @@ var land: Land
 var puddles: Puddles
 var rain := make_field(DROPS, "res://game/sky/rain.gdshader")
 var snow := make_field(FLAKES, "res://game/sky/snow.gdshader")
+var spindrift := make_field(VEILS, "res://game/sky/spindrift.gdshader")
 var splashes := MultiMeshInstance3D.new()
-var fallen := { rain = Vector3.ZERO, snow = Vector3.ZERO }
+var fallen := { rain = Vector3.ZERO, snow = Vector3.ZERO, spindrift = Vector3.ZERO }
 var looked_at := Vector3.INF
 var to_land := 0.0
+# Whether it's known how high the ground is
+var has_ground := false
 var next := 0
 # Its own clock, in seconds
 var time := 0.0
@@ -78,7 +87,15 @@ func _init() -> void:
 	for i in SPLASHES: splashes.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3(0, -TAKES * 2, 0), Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
 	prepare(splashes, "res://game/sky/splash.gdshader")
 	(splashes.material_override as ShaderMaterial).set_shader_parameter("takes", TAKES)
-	for part: Node in [rain, snow, splashes]: add_child(part)
+	var veil: QuadMesh = spindrift.multimesh.mesh
+	# For them to follow the ground
+	veil.subdivide_width = 5
+	(spindrift.material_override as ShaderMaterial).set_shader_parameter("box", VEILS_BOX)
+	for part: Node in [rain, snow, spindrift, splashes]: add_child(part)
+
+func settle(maps: GroundMaps) -> void:
+	has_ground = maps != null
+	if maps: maps.tell(spindrift.material_override)
 
 static func prepare(node: MultiMeshInstance3D, shader: String) -> void:
 	var material := ShaderMaterial.new()
@@ -112,6 +129,7 @@ func update(seconds: float, now: WeatherNow, eyes: Vector3, share := 1.0) -> voi
 	var gust := IN_LULL + IN_GUST * (EVENLY if WeatherNow.less_motion else Wind.gust_at(eyes))
 	fall("rain", rain, now.rain * share, speed(RAIN.falls, RAIN.wind * now.wind * gust), seconds, eyes)
 	fall("snow", snow, now.snow * lerpf(CALM_FLAKES, 1.0, blows) * share, speed(lerpf(SNOW.falls, BLIZZARD.falls, blows), lerpf(SNOW.wind, BLIZZARD.wind, blows) * now.wind * gust), seconds, eyes)
+	fall("spindrift", spindrift, now.snow * blows * share if has_ground else 0.0, speed(0.0, BLIZZARD.wind * now.wind * gust * VEILS_SPEED), seconds, eyes)
 	splash(seconds, now.rain * share, eyes)
 
 static func speed(falls: float, wind: float) -> Vector3: return Vector3(Wind.WAY.x * wind, -falls, Wind.WAY.y * wind)
@@ -119,7 +137,7 @@ static func speed(falls: float, wind: float) -> Vector3: return Vector3(Wind.WAY
 func fall(what: String, field: MultiMeshInstance3D, amount: float, way: Vector3, seconds: float, eyes: Vector3) -> void:
 	field.visible = amount > LEAST
 	# The box repeats, so this goes on without a jump
-	fallen[what] = (fallen[what] + way * seconds).posmodv(BOX)
+	fallen[what] = (fallen[what] + way * seconds).posmodv(VEILS_BOX if what == "spindrift" else BOX)
 	if not field.visible: return
 	field.multimesh.visible_instance_count = ceili(field.multimesh.instance_count * minf(amount, 1.0))
 	var material: ShaderMaterial = field.material_override
@@ -141,7 +159,7 @@ func find_roofs(eyes: Vector3) -> void:
 		places.append(Vector4(prop.x, prop.y, prop.z, prop.rotation))
 		sizes.append(roof[0])
 		falls.append(roof[1])
-	for field in [rain, snow]:
+	for field in [rain, snow, spindrift]:
 		var material: ShaderMaterial = field.material_override
 		material.set_shader_parameter("roof_count", places.size())
 		if places.is_empty(): continue

@@ -19,6 +19,8 @@ const EASE := 0.45
 # How long it takes until everything is white or wet, and until that's gone again, in seconds
 const SNOW_COMES := 45.0
 const SNOW_GOES := 70.0
+# It has to blow harder than this while it snows, from 0 to 1, for the ways to be snowed under
+const BLOWN := 0.5
 const WET_COMES := 12.0
 const WET_GOES := 45.0
 const PUDDLES_COME := 40.0
@@ -47,8 +49,10 @@ var haze := 0.0
 var rain := 0.0
 var snow := 0.0
 var wind := 0.15
-# How much snow lies around, how wet everything is, and how full the puddles are, from 0 to 1
+# How much snow lies around, how much of the ways a blizzard has covered as well, how wet everything is, and how full the puddles are, from
+# 0 to 1
 var snow_cover := 0.0
+var snow_blown := 0.0
 var wetness := 0.0
 var puddles := 0.0
 # How bright lightning itself is, and how much it lights up everything, from 0 to 1
@@ -81,6 +85,7 @@ func update(weather: String, seconds: float, ago := -1.0, far := 0.0, hidden := 
 		var goal := minf(1.0, maxf(falls * 1.5, least))
 		return move_toward(now, goal, seconds / (TURNING if turning else (comes if goal > now else goes)) if started else 1.0)
 	snow_cover = step.call(snow_cover, falling[SNOW], lies * (1.0 - falling[RAIN] * 0.5), SNOW_COMES, SNOW_GOES)
+	snow_blown = step.call(snow_blown, falling[SNOW] if falling[WIND] > BLOWN else 0.0, 0.0, SNOW_COMES, SNOW_GOES)
 	wetness = step.call(wetness, maxf(falling[RAIN], falling[SNOW] * 0.3), 0.0, WET_COMES, WET_GOES)
 	puddles = step.call(puddles, maxf(0.0, falling[RAIN] - POURS) / (1.0 - POURS), 0.0, PUDDLES_COME, PUDDLES_GO)
 	started = true

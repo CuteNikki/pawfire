@@ -62,7 +62,7 @@ func press(words: String, within: Node = there) -> void:
 func window() -> Node: return there.find_children("*", "AskingDialog", true, false)[0]
 
 # Everything that is written there
-func words() -> Array: return there.find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text)
+func words() -> Array: return there.find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text.replace(EvenLines.UNBROKEN, " "))
 
 func read_what_is_shown() -> void:
 	for page: Dictionary in [H.view(CampPage), H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass })]:
@@ -84,7 +84,7 @@ func tell_players_apart() -> void:
 	is_equal(words().filter(func(text: String) -> bool: return text.begins_with("Account since")).size(), 2, "since when they have an account is there for the two with one name")
 	await press("Make biscuit a game moderator")
 	is_equal(UiState.the.asking.id, "p8", "asks about the one who was chosen")
-	var said := window().find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text)
+	var said := window().find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text.replace(EvenLines.UNBROKEN, " "))
 	is_true("At Mochi's camp" in said and since[1] in said and since[0] not in said, "and says which of them: %s" % [said])
 	is_equal(window().find_children("*", "LookPicture", true, false).map(func(one: LookPicture) -> Dictionary: return one.props.look), [UiExample.bun], "with a picture")
 	UiState.the.change({ &"asking": {} })

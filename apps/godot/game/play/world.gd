@@ -31,6 +31,8 @@ const BOWS := 2.75
 const HUG_PATIENCE := 1.0
 # How long it shows what someone offers, and that an empty hook came up, in seconds
 const OFFER_SECONDS := 4.0
+# And of what a dice or a coin shows
+const ROLL_SECONDS := 5.0
 const MISSED_SECONDS := 2.0
 # What others do is seen this much later than where they are, in ms
 const OTHERS_WAIT := 50.0
@@ -173,7 +175,7 @@ func travel(size: String, seed_number: int) -> void:
 	if before: before.leave()
 	next.visible = true
 	maps.around = { land = land, maps = next.nature.maps }
-	heaven.settle(land, PackedVector3Array(), next.nature.puddles)
+	heaven.settle(land, PackedVector3Array(), next.nature.puddles, next.nature.maps)
 	heaven.feet.plants = next.nature.growing
 	heaven.feet.footprints = next.nature.footprints
 	Avatar.puddles = next.nature.puddles
@@ -181,6 +183,7 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
+	next.nature.stirs.shook.connect(_stir)
 	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
@@ -242,6 +245,8 @@ func _show_animals() -> void:
 	var are_shown: bool = player.is_playing and Settings.of(&"animals")
 	scene.creatures.are_shown = are_shown
 	scene.things.shows_animals = are_shown
+	# Nor does anything move in the bushes
+	scene.nature.stirs.are_out = player.is_playing
 
 func _follow_session(what: StringName) -> void:
 	match what:
@@ -375,6 +380,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"look": if others.has(id): others[id].set_look(event.look)
 		"floatie": if others.has(id): others[id].animal.has_floatie = event.on
 		"light": if others.has(id): others[id].lamp.on = event.on
+		"afk": if others.has(id): others[id].tag.is_afk = event.on
 		"fishing": _for_other(id, now, func(one: Avatar) -> void:
 			if event.at: one.angler.cast(Vector2(event.at.x, event.at.z))
 			# What came up already is theirs to keep
@@ -401,7 +407,11 @@ func _hear(event: Dictionary, now: float) -> void:
 		"offer": _hear_offer(event, now)
 		"chat":
 			var one: Avatar = everyone.get(id)
-			if one: one.say(event.text, event.get("to") != null, session.players.values())
+			if one and event.get("action"): one.say_action(event.text, session.players.values())
+			elif one: one.say(event.text, event.get("to") != null, session.players.values())
+		"roll":
+			var one: Avatar = everyone.get(id)
+			if one: one.tag.tell("Rolled a " + Session.side_of(event) if event.of == "dice" else Session.side_of(event).capitalize(), ROLL_SECONDS)
 		"typing": if others.has(id): others[id].is_typing = event.on
 		"ghost": player.be_ghost(event.hidden, event.flying)
 		"correct": _correct(event)
@@ -421,6 +431,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone[session.you] = me
 	me.animal.set_who(session.you)
 	me.called = session.my_name
+	me.tag.is_afk = session.myself().get("afk", false)
 	causes.arrive(session.you, _vector(session.players[session.you].pose), session.now())
 	_follow_session(&"lit")
 	for at in session.tables.size(): scene.boards.set_table(at, session.tables[at])
@@ -541,7 +552,7 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 
 # What is below someone's feet, for steps, prints and sounds
 func ground_below(at: Vector3) -> StringName:
-	return Footing.felt_below(Here.land, at, heaven.weather_now.snow_cover, scene.nature.puddles)
+	return Footing.felt_below(Here.land, at, heaven.weather_now.snow_cover, scene.nature.puddles, heaven.weather_now.snow_blown)
 
 static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
@@ -562,6 +573,17 @@ func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose.place())
 	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you)
 	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * strength)
+
+# --- Bushes
+
+# One rustles by itself, for those who look and listen. Birds only fly out of them by day, as they sleep at night.
+func _stir(stir: Stirs.Stir, shake: Stirs.Shake) -> void:
+	noises.stir(stir.middle, shake)
+	if stir.middle.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.shake_off(stir, shake, heaven.weather_now.snow_cover)
+	if shake == stir.shakes[0]: causes.stir(stir, shake.from, null)
+	if shake != stir.shakes[-1] or not stir.has_bird or camp_now.dark > Flock.BEDTIME.x: return
+	var bird := scene.creatures.flush(stir, shake.from)
+	if bird: causes.stir(stir, shake.from, bird)
 
 # --- Every frame
 

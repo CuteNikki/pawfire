@@ -14,9 +14,11 @@ const float EMBER_SIZE = 0.024;
 const vec3 EMBER = vec3(1.0, 0.70588, 0.35294);
 const float PUFF_SIZE = 0.17;
 const vec3 SMOKE = vec3(0.46667, 0.43922, 0.48627);
-// How far a campfire leans over in the wind, and how far embers and steam drift with it on their way, in metres
-const float LEANS = 0.62;
-const float DRIFTS = 1.7;
+// How far a campfire leans over in the wind, and how far embers and steam are carried along by it on their way, in metres. Each goes with
+// the wind there was when it rose, so a gust takes one after the other along instead of moving all of them at once.
+const float LEANS = 0.95;
+const float DRIFTS = 3.2;
+const float EMBERS_OFTEN = 0.35;
 // Steam from where rain or snow hisses in the embers: how long each puff of it lasts and how much later the next one begins, in
 // seconds, how far out in the fire, how high, how wide, how well it covers what's behind it, and what the fire makes of its white.
 // All of them have to be gone before `Hisses` can have the next one, which is half of its `EVERY` later.
@@ -29,12 +31,16 @@ const float STEAM_COVERS = 0.5;
 const vec3 STEAM_LIT = vec3(1.0, 0.82, 0.66);
 const float STEAM = 2.0;
 // The smoke of a campfire: how often a puff of it goes all the way up in a second, from where to where, how wide they are at both ends and
-// how far they sway, in metres, and how well they cover what's behind them. Wet wood smokes more.
+// how far they sway, in metres, how far the wind carries them, how much of their way up is left in a storm, and how well they cover
+// what's behind them. Wet wood smokes more.
 const float SMOKES_OFTEN = 0.15;
 const vec2 SMOKE_HIGH = vec2(0.75, 5.4);
 const vec2 SMOKE_WIDE = vec2(0.3, 1.5);
 const float SMOKE_SWAYS = 0.22;
-const float SMOKE_DRIFTS = 2.6;
+const float SMOKE_DRIFTS = 8.5;
+// It's so light that even a breeze takes it along: 1 would be only as far as that blows
+const float SMOKE_LIGHT = 0.55;
+const float SMOKE_LOW = 0.45;
 const float SMOKE_COVERS = 0.34;
 const float SMOKE_WET = 0.16;
 const vec3 SMOKE_GRAY = vec3(0.62, 0.6, 0.63);
@@ -58,6 +64,9 @@ varying flat float beat;
 varying float shows;
 // How hard the wind pulls at it, and for steam how much of its time is over
 varying flat float blow;
+
+// How hard it blew so many seconds ago
+float carried_by(vec2 at, float ago) { return is_campfire ? blows_at(at, air_time - ago) : 0.0; }
 
 void vertex() {
 	vec3 middle = MODEL_MATRIX[3].xyz;
@@ -84,9 +93,9 @@ void vertex() {
 		if (kind < 0.75) {
 			// Embers rise and go around in circles that get wider
 			float i = COLOR.g * EMBERS;
-			float age = fract(air_time * 0.35 + COLOR.g);
+			float age = fract(air_time * EMBERS_OFTEN + COLOR.g);
 			float angle = i * 2.4 + air_time * fits(0.8);
-			at = vec3(cos(angle) * 0.35 * age, 0.26 + age * 2.6, sin(angle) * 0.35 * age) + downwind * blow * age * DRIFTS;
+			at = vec3(cos(angle) * 0.35 * age, 0.26 + age * 2.6, sin(angle) * 0.35 * age) + downwind * carried_by(middle.xz, age / EMBERS_OFTEN) * age * DRIFTS;
 			shows = size * flames;
 			wide = EMBER_SIZE;
 		} else if (COLOR.b > 0.5) {
@@ -94,10 +103,15 @@ void vertex() {
 			float way = COLOR.g * TAU * 3.0 + beat;
 			// Slower the higher it gets, as it cools down
 			float risen = age * (1.5 - 0.5 * age);
-			at = vec3(sin(way + age * 5.0), 0.0, cos(way * 1.7 + age * 4.0)) * SMOKE_SWAYS * (0.3 + age);
-			at.y = mix(SMOKE_HIGH.x, SMOKE_HIGH.y, risen);
-			at += downwind * blow * age * (0.4 + 0.6 * age) * SMOKE_DRIFTS;
-			shows = smoothstep(0.0, 0.18, age) * smoothstep(1.0, 0.35, age) * (SMOKE_COVERS + SMOKE_WET * (1.0 - height)) * min(size, 1.0);
+			float carried = carried_by(middle.xz, age / SMOKES_OFTEN);
+			float storm = smoothstep(0.15, 1.3, carried);
+			at = vec3(sin(way + age * 5.0), 0.0, cos(way * 1.7 + age * 4.0)) * SMOKE_SWAYS * (0.3 + age) * (1.0 + storm);
+			// It begins at the tips of the flames, wherever those are
+			float from = SMOKE_HIGH.x * height * (1.0 - 0.45 * storm);
+			at.y = mix(from, SMOKE_HIGH.y, risen * mix(1.0, SMOKE_LOW, storm));
+			at += downwind * (blow * LEANS * from + pow(carried, SMOKE_LIGHT) * pow(age, 1.25) * SMOKE_DRIFTS);
+			// Hard wind has it gone sooner
+			shows = smoothstep(0.0, 0.18, age) * smoothstep(mix(1.0, 0.75, storm), mix(0.35, 0.2, storm), age) * (SMOKE_COVERS + SMOKE_WET * (1.0 - height)) * min(size, 1.0);
 			wide = mix(SMOKE_WIDE.x, SMOKE_WIDE.y, sqrt(age)) * 2.0;
 			kind = WAFTS;
 			beat += COLOR.g * 40.0;
@@ -108,7 +122,7 @@ void vertex() {
 			float age = (air_time - hiss.x - i * STEAM_AFTER) / STEAMS;
 			float side = hiss.z + (i - 2.0) * 0.35;
 			at = vec3(sin(side), 0.0, cos(side)) * STEAM_OUT * (1.0 + age * 0.5) + vec3(sin(i * 2.1 + age * 3.0) * 0.13, 0.12 + age * STEAM_HIGH * (0.6 + 0.2 * i), 0.0);
-			at += downwind * blow * age * age * DRIFTS * 0.7;
+			at += downwind * carried_by(middle.xz, max(age, 0.0) * STEAMS) * pow(max(age, 0.0), 1.4) * DRIFTS;
 			shows = age > 0.0 && age < 1.0 ? smoothstep(0.0, 0.1, age) * smoothstep(1.0, 0.25, age) * STEAM_COVERS * (0.5 + 0.5 * hiss.y) * step(0.01, hiss.y) * min(size, 1.0) : 0.0;
 			wide = STEAM_SIZE * (0.45 + age * 1.3) * (0.7 + 0.3 * hiss.y) * 2.0;
 			kind = STEAM;
