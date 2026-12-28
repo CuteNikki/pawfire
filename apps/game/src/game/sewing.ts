@@ -62,6 +62,25 @@ export const wire = (spots: THREE.Vector3[], thick: number, isClosed = false, st
     0.6,
   );
 
+const slope = new THREE.Vector3();
+/** The closest place that is `by` metres above a shape, and which way is out there. */
+export function onto(field: Field, spot: THREE.Vector3, by: number) {
+  const at = spot.clone();
+  const e = 0.002;
+  for (let i = 0; i < 12; i++) {
+    const { x, y, z } = at;
+    slope
+      .set(
+        field(x + e, y, z) - field(x - e, y, z),
+        field(x, y + e, z) - field(x, y - e, z),
+        field(x, y, z + e) - field(x, y, z - e),
+      )
+      .divideScalar(e * 2);
+    at.addScaledVector(slope, (by - field(x, y, z)) / Math.max(0.25, slope.lengthSq()));
+  }
+  return { at, out: slope.clone().normalize() };
+}
+
 /** A direction from the middle of the head, in degrees: around to the left from the front, and up. */
 export const towards = (around: number, up: number) =>
   new THREE.Vector3().setFromSphericalCoords(1, ((90 - up) * PI) / 180, (around * PI) / 180);

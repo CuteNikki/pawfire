@@ -48,17 +48,16 @@ export const TAIL: readonly Vector[] = [
   [0, 0.475, -0.425],
 ];
 
-const torso = join(
+/** Without legs. */
+export const TORSO = join(
   0.04,
   join(0.12, ball([0, 0.26, 0], [0.198, 0.165, 0.17]), ball([0, 0.42, 0], [0.142, 0.15, 0.128])),
   // The neck, up into the head
   stick([0, 0.42, 0.003], [0, 0.6, 0.003], 0.118, 0.118),
 );
-const leg = join(
-  0.05,
-  stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084),
-  ball([0.105, 0.077, 0.03], [0.09, 0.058, 0.112]),
-);
+/** The left one, down to its foot. */
+export const SHIN = stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084);
+export const LEG = join(0.05, SHIN, ball([0.105, 0.077, 0.03], [0.09, 0.058, 0.112]));
 /** A tail's middle line in short pieces, as a curve through its joints. `along` counts joints from its root. */
 function tailLine(joints: readonly Vector[], widths: readonly number[]) {
   const curve = new THREE.CatmullRomCurve3(joints.map((joint) => new THREE.Vector3(...joint)));
@@ -169,18 +168,18 @@ function alongTail(tail: TailLine, spot: Vector) {
 }
 
 /** The body without its tail, for clothes. */
-export const BODY = join(0.05, torso, mirrored(leg));
+export const BODY = join(0.05, TORSO, mirrored(LEG));
 
 /** The parts of the skin, by the joint that moves them. */
 const SKIN: [joint: number, field: Field][] = [
-  [0, torso],
-  [4, leg],
-  [5, (x, y, z) => leg(-x, y, z)],
+  [0, TORSO],
+  [4, LEG],
+  [5, (x, y, z) => LEG(-x, y, z)],
 ];
 
 function makeBody(species: Species) {
   const tail = TAILS[species];
-  const whole = join(0.05, torso, mirrored(leg), tail.field);
+  const whole = join(0.05, TORSO, mirrored(LEG), tail.field);
   const field = cut(0.012, whole, (_x, y) => y - SOLES);
   const geometry = bend(
     sculpt(field, [-0.46, -0.03, -0.7], [0.46, 0.75, 0.22], 0.0165),
@@ -205,8 +204,18 @@ function makeBody(species: Species) {
   return geometry;
 }
 
+/** Trouser legs each go along with one leg only, however close they are to each other. */
+const apart =
+  (field: Field, side: number): Field =>
+  (x, y, z) =>
+    field(x, y, z) + Math.max(0, -x * side) * 6 * (1 - THREE.MathUtils.smoothstep(y, 0.11, 0.16));
+const TROUSER_SKIN = SKIN.map(([joint, field]): (typeof SKIN)[number] => [
+  joint,
+  joint === 0 ? field : apart(field, joint === 4 ? 1 : -1),
+]);
 /** Clothes follow the same joints as what's below them, but not the tail that comes out of them. */
-export const bendWithBody = (geometry: THREE.BufferGeometry) => bend(geometry, SKIN);
+export const bendWithBody = (geometry: THREE.BufferGeometry, hasLegs = false) =>
+  bend(geometry, hasLegs ? TROUSER_SKIN : SKIN);
 
 /** The same field, as seen from a joint instead of from between the soles. */
 const from =
@@ -216,7 +225,7 @@ const from =
 
 /**
  * What there is of a body around each of its joints, as seen from there. The belly and the chest both have all of the
- * torso, so there's no gap where it bends.
+ * TORSO, so there's no gap where it bends.
  */
 export function bodyAround(species: Species) {
   const { line, field } = TAILS[species];
@@ -226,10 +235,10 @@ export function bodyAround(species: Species) {
   });
   const last = TAIL.length - 2;
   return {
-    hips: from(torso, JOINTS.hips),
-    chest: from(torso, JOINTS.chest),
-    leftLeg: from(leg, JOINTS.leftLeg),
-    rightLeg: from((x, y, z) => leg(-x, y, z), JOINTS.rightLeg),
+    hips: from(TORSO, JOINTS.hips),
+    chest: from(TORSO, JOINTS.chest),
+    leftLeg: from(LEG, JOINTS.leftLeg),
+    rightLeg: from((x, y, z) => LEG(-x, y, z), JOINTS.rightLeg),
     /** From its root to its tip. */
     tail: pieces
       ? TAIL.slice(0, -1).map((joint, i) => {
@@ -961,7 +970,7 @@ function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
 function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
   const field = neckwearField(kind);
   const geometry = sculpt(field, [-0.26, 0.24, -0.24], [0.26, 0.6, 0.3], 0.008);
-  markFolds(geometry, join(0.001, field, torso));
+  markFolds(geometry, join(0.001, field, TORSO));
   // No line along the side that faces the neck, where it would only peek out
   const folds = geometry.getAttribute('fold');
   const position = geometry.getAttribute('position');
