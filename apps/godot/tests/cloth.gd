@@ -17,6 +17,7 @@ func run() -> void:
 	trails()
 	sits()
 	lifts()
+	leaps()
 	only_what_hangs()
 
 func moved(way: Dictionary, rate := 60, seconds := LASTS, cloth := Cloth.new(KNOWN)) -> Cloth:
@@ -61,6 +62,29 @@ func lifts() -> void:
 	var usual: float = far.call({ rising = -FALLING })
 	is_true(usual > CLEARLY, "the ends of a scarf don't lift in a fall")
 	is_true(far.call({ speed = Animal.RUN_SPEED, rising = -FALLING }) > usual - NEARLY, "the ends of a scarf lift less in a fall while running")
+
+func leaps() -> void:
+	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0))
+	look.neck = "scarf"
+	var animal := Animal.new(look, 0)
+	var state := Animal.State.new()
+	state.time = 0.0
+	var go := func(count: int) -> float:
+		var most := 0.0
+		for i in count:
+			state.time += 1000.0 / 60.0
+			animal.position.z += state.speed / 60.0
+			animal.update(state, 1.0 / 60.0)
+			most = maxf(most, animal._cloth.hem.length())
+		return most
+	state.speed = Animal.RUN_SPEED
+	is_true(go.call(60) > CLEARLY, "a scarf doesn't move with whoever runs")
+	state.speed = 0.0
+	go.call(120)
+	animal.position += Vector3(30.0, 12.0, 8.0)
+	animal.rotation.y += 2.5
+	is_true(go.call(60) < CLEARLY, "a scarf swings after whoever is suddenly somewhere else")
+	animal.free()
 
 # Nobody else needs any of that
 func only_what_hangs() -> void:
