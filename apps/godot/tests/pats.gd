@@ -5,8 +5,8 @@ const FRAME := 1.0 / 60
 # In seconds: until the paw is there, and until it goes back
 const THERE := 0.75
 const GOES := 2.4
-# How far the middle of the paw is from the spot at most, in metres, which is the paw itself and what it moves
-const TOUCHES := 0.13
+# How far the middle of the paw is from the spot at most, in metres: the paw itself, what it moves, and what the other one moves meanwhile
+const TOUCHES := 0.16
 const LONGEST := 0.26
 
 func run() -> void:

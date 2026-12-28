@@ -488,7 +488,8 @@ static func _shy_2(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.0, 2.6, time)
 	var looks := Poses.during(1.1, 1.9, time)
 	Fidgets.touch_head(pose, up, up, Fidgets.EYE - looks * 0.7)
-	pose.nod = up * (0.16 - looks * 0.1)
+	# Down into its paws, which don't get up to its eyes
+	pose.nod = up * (0.34 - looks * 0.3)
 	pose.chest_lean = 0.05
 	pose.twist = sin(time * 3.4) * 0.08
 	pose.squash = up * (1.0 - looks) * -0.04
@@ -581,7 +582,7 @@ static func _cry_1(pose: Joints, time: float, _effort: float) -> void:
 	var rub := sin(time * 11.0)
 	Fidgets.touch_head(pose, up, up, Fidgets.EYE + rub * 0.08)
 	pose.chest_lean = up * 0.12
-	pose.nod = up * 0.14
+	pose.nod = up * 0.28
 	pose.squash = sin(time * 14.0) * 0.012 - up * 0.04
 	pose.tail_lift = -0.28
 
