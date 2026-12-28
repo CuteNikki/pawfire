@@ -333,13 +333,17 @@ export function laterGarments(tools: Tools) {
     const outer = skirt(SHAPE);
     flares.pinafore = { ...flareOf(outer), from: SHAPE.waist };
     /** It goes on where the outer one ends, right behind that, or its hem would be a step at the sides. */
+    // Only a strip there: any more would come through in the lap of someone who sits.
+    const begins = (angle: number) => outer.low(angle) + 0.03;
     const below: Drape = {
       ...outer,
       far: (angle, down) => {
-        const [top, low] = [outer.top(angle), outer.low(angle)];
-        return outer.far(angle, (top - 0.32 + (0.32 - low + 0.02) * down) / (top - low)) - 0.0105;
+        const [top, low, from] = [outer.top(angle), outer.low(angle), begins(angle)];
+        const there = (top - from + (from - low + 0.02) * down) / (top - low);
+        return outer.far(angle, there) - byLevel([0.0105, 0.0135, 0.016]);
       },
-      top: () => 0.32,
+      top: begins,
+      rows: [5, 4, 3],
       low: (angle) => outer.low(angle) - 0.02,
       lining: 0.45,
     };
