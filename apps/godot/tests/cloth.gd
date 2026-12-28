@@ -16,6 +16,7 @@ func run() -> void:
 	settles()
 	trails()
 	sits()
+	lifts()
 	only_what_hangs()
 
 func moved(way: Dictionary, rate := 60, seconds := LASTS, cloth := Cloth.new(KNOWN)) -> Cloth:
@@ -49,6 +50,17 @@ func sits() -> void:
 	pose = Joints.new()
 	Poses.lie(pose, 0.0, 0.0)
 	is_true(moved({ pose = pose }).legs.x == 0.0, "it lies in the lap of someone who lies on their belly")
+
+# As the shader does it, with the line itself
+func lifts() -> void:
+	var line := RegEx.create_from_string("lifted \\+= (.*hem.*);").search(FileAccess.get_file_as_string("res://game/characters/loose_ends.gdshaderinc"))
+	var lifted := Expression.new()
+	is_true(line and lifted.parse(line.get_string(1), ["hem", "ENDS_SWING"]) == OK, "nothing says how far the ends of a scarf lift")
+	var far := func(way: Dictionary) -> float: return lifted.execute([moved(way).hem, 1.0])
+	is_true(far.call({ speed = Animal.RUN_SPEED }) < NEARLY, "the ends of a scarf lift off the chest of whoever runs")
+	var usual: float = far.call({ rising = -FALLING })
+	is_true(usual > CLEARLY, "the ends of a scarf don't lift in a fall")
+	is_true(far.call({ speed = Animal.RUN_SPEED, rising = -FALLING }) > usual - NEARLY, "the ends of a scarf lift less in a fall while running")
 
 # Nobody else needs any of that
 func only_what_hangs() -> void:
