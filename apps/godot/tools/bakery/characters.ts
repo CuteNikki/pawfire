@@ -63,7 +63,7 @@ const aroundTail = (x: number, y: number, z: number) => (z < HOLES && Math.abs(x
  * Rough shapes are flat between their corners. For thin cloth that would let out what's right below, so all of it is this much further
  * out at each level, in metres. Thick cloth would cover the lines around tails instead.
  */
-const LOOSER: Record<string, number[]> = { shirt: [0, 0, 0.0055], sweater: [0, 0, 0.0035], overalls: [0, 0, 0.0035], raincoat: [0, -0.003, -0.002] };
+const LOOSER: Record<string, number[]> = { shirt: [0, 0.002, 0.0055], sweater: [0, 0, 0.0035], overalls: [0, 0, 0.0035], raincoat: [0, -0.003, -0.002] };
 
 /** The number of a piece for a hat that lies so close to the head that its line would sink into it: see outline.gdshader. */
 const CLOSE_HAT = 9;
