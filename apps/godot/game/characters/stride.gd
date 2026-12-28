@@ -77,11 +77,14 @@ static func pace(speed: float) -> float: return PACE + speed * PACE_MORE
 
 ## How much of a round a foot is on the ground.
 func down(speed: float) -> float:
-	var ahead := maxf(speed, 0.01) * TAU / (pace(speed) * rate)
-	var much := (front + back) / ahead
+	var ahead := _ahead(speed)
 	# The body is slower meanwhile, which gives it longer
-	much = (front + back + 2.0 * surges * sin(minf(much * TAU, PI / 2.0))) / ahead
+	var much := (front + back + 2.0 * surges * sin(minf((front + back) / ahead * TAU, PI / 2.0))) / ahead
 	return minf(much, MOST_DOWN if later == 0.5 else 0.5)
+
+
+# How far it gets in a whole round, in metres
+func _ahead(speed: float) -> float: return maxf(speed, 0.01) * TAU / (pace(speed) * rate)
 
 
 ## Changes the pose: both legs, and how high up and how far ahead the body is. `stride` is in radians, where the left foot is right below
@@ -105,7 +108,7 @@ func go(pose: Joints, stride: float, speed: float, more := 1.0) -> float:
 	pose.hop = high * hops * more + VAULT * (0.5 + 0.5 * cos(at * TAU - ground * PI)) * (1.0 - air)
 	var surge := -sin((at - ground / 2.0) * TAU) * surges
 	pose.surge = surge
-	var ahead := maxf(speed, 0.01) * TAU / (pace(speed) * rate)
+	var ahead := _ahead(speed)
 	_foot(pose, true, fposmod(round_ + is_down / 2.0, 1.0), is_down, ahead, surge, more)
 	_foot(pose, false, fposmod(round_ - later + is_down / 2.0, 1.0), is_down, ahead, surge, more)
 	return high
@@ -132,10 +135,12 @@ func _foot(pose: Joints, is_left: bool, part: float, is_down: float, ahead: floa
 		var lift := sin(pow(goes, 0.8) * PI)
 		up = lifts * more * lift + pose.hop * GOES_ALONG
 		knee = folds * sin(pow(goes, 0.7) * PI)
-	var placed := LegJoints.standing(z - surge, up - pose.hop - pose.rise, tip - toes)
+	z -= surge
+	up -= pose.hop + pose.rise
+	var placed := LegJoints.standing(z, up, tip - toes)
 	if part >= is_down:
 		var bends := most_bent(placed.x)
-		if placed.y < -bends: placed = LegJoints.standing(z - surge, up - pose.hop - pose.rise, -bends - placed.x)
+		if placed.y < -bends: placed = LegJoints.standing(z, up, -bends - placed.x)
 		knee = minf(knee, placed.y + bends)
 	if is_left:
 		pose.left_leg = placed.x

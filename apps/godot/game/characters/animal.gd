@@ -185,10 +185,10 @@ const PASS_TRIES := 5
 const FAR_SWINGS := 1.0 / 45.0
 ## By how much an arm can turn before it's worked out again how it hangs, in radians: up close, and from far away.
 const SAME := 0.003
-const SAME_FAR := 0.02
+const SAME_FAR := 0.045
 ## By how much an arm can change before its curve is worked out again, in metres: up close, and from far away.
 const UNSEEN := 0.0003
-const UNSEEN_FAR := 0.004
+const UNSEEN_FAR := 0.008
 ## A back that's turned by less than this looks the same, as numbers of a quaternion. A cape falls onto someone whose chest points up
 ## less than the first of these, and hangs from the second.
 const BACK_UNSEEN := 0.002
@@ -260,6 +260,8 @@ const FOLDED := 0.5
 const GAIT_CHANGES := 0.55
 const GAIT_CHANGES_ON_THE_WAY := 2.5
 const STEPS_CATCH_UP := 18.0
+## They're there once this share of that is left.
+const CAUGHT_UP := 0.004
 ## How closely a body follows its pose: usually, while that's smooth by itself, and while it shakes something off. And how quickly it gets from one
 ## of them to another, and looks around.
 const FOLLOWS := 14.0
@@ -553,6 +555,7 @@ var _gait_outing: Outing
 var _gait_pose := Joints.new()
 ## How far its legs still are from where its steps have them.
 var _steps_off := Joints.new()
+var _steps_late := 0.0
 var _steps_anew := true
 ## How long ago it stopped, in seconds, and how fast it was, from 0 to 1.
 var _stopped := INF
@@ -1277,9 +1280,15 @@ func update(state: State, seconds: float) -> void:
 	_looked_by = look_share / maxf(1.0 - look_share, 0.01) / seconds if seconds else 0.0
 	# Feet would slide if they were late
 	if steps:
-		if _steps_anew: _steps_off.legs_between(target, pose)
-		pose.legs_beside(target, _steps_off)
-		_steps_off.legs_fade(exp(-STEPS_CATCH_UP * seconds))
+		if _steps_anew:
+			_steps_off.legs_between(target, pose)
+			_steps_late = 1.0
+		if _steps_late > CAUGHT_UP:
+			pose.legs_beside(target, _steps_off)
+			var left := exp(-STEPS_CATCH_UP * seconds)
+			_steps_off.legs_fade(left)
+			_steps_late *= left
+		else: pose.copy_legs(target)
 		_stepped = seconds
 	else: _stepped = 0.0
 	_steps_anew = not steps
