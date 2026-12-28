@@ -1,5 +1,5 @@
-// bun tools/pair.ts steps.ts [--no-export] [--release]: opens Pawfire and the Godot version next to each other, both as the same
-// player at everyone's camp, for `steps.ts` to do the same in both. It has `export default async ({ both, theirs, mine, sleep }) => {}`:
+// bun tools/pair.ts steps.ts [--no-export] [--release] [--later]: opens Pawfire and the Godot version next to each other, both
+// as the same player at everyone's camp, for `steps.ts` to do the same in both. It has `export default async ({ both, theirs, mine, sleep }) => {}`:
 //   await both.at({ x: 3, z: 3, yaw: 0 })                  puts the player there
 //   await both.camera([1, 2, 6], [0, 1, 0], 50)            holds the camera there, and lets go of it without anything
 //   await both.set({ season: 'fall', time: 'night' })      changes settings, with the names Pawfire has for them
@@ -22,7 +22,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { buildShaders } from './shaders/build';
+import { exportGame } from './export';
 import { cast, compareCast, numbersOf, type Person } from './cast';
 import { complete, LOOK } from './shot/spec';
 import { chromium, type Page } from '../../pawfire/branding/src/node_modules/playwright-core';
@@ -31,17 +31,9 @@ const ROOT = resolve(`${import.meta.dir}/..`);
 const PAWFIRE = `${ROOT}/../pawfire`;
 const OUT = `${ROOT}/build/pair-web`;
 const SHOTS = `${ROOT}/build/shots`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const [steps] = process.argv.slice(2);
-mkdirSync(OUT, { recursive: true });
 mkdirSync(SHOTS, { recursive: true });
-if (!process.argv.includes('--no-export')) {
-  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, process.argv.includes('--release') ? '--export-release' : '--export-debug', 'Web with tests', `${OUT}/index.html`]);
-  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/pack.gd', '--', OUT]);
-  const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line) && !/leaked/i.test(line));
-  if (problems.length) console.log([...new Set(problems)].slice(0, 20).join('\n'));
-}
-await buildShaders(OUT);
+await exportGame(OUT);
 
 const { default: play, options = {} } = await import(resolve(steps!));
 const { width = 1000, height = 700, isPhone = false, dark = false, settings = {}, look = {}, joins = true, together = false, roams = false } = options;
