@@ -472,14 +472,19 @@ var _patted_from := 0.0
 var _patted_higher := 0.0
 ## How far it bows for that, from 0 to 1.
 var _bowed := 0.0
+## How much of that. Whoever just patted the other one back stands closer, and there's less room for it.
+var _bows_far := 1.0
 ## Which paw it pats with, once that's known, whether the other one bows for it, where it is around them, and the way to them.
 var _pat_side := 0
 var _pats_well := false
-var _pats_seated := false
+## Whether that one pats it as well.
+var _pats_each_other := false
 var _pat_angle := 0.0
 var _pat_way := 0.0
 ## How far it steps towards them.
 var _pat_steps := 0.0
+var _pat_steps_to := 0.0
+var _pat_room := 0.0
 ## What its paw really reaches for, which never jumps.
 var _reached_for := Vector3.ZERO
 var _talking := 0.0
@@ -835,15 +840,25 @@ func pelt(from: Vector3) -> void: snow.hit(way_to(from), Rounds.chance_of([_seed
 
 
 ## Reaches for the head of `whom`, in every frame of a pat. How that's done is made up once, when it begins: with
-## at most so many metres to step closer for it.
-func reach_for_head(whom: Animal, room := Pats.STEPS) -> void:
+## at most so many metres to step closer for it. `whom` may pat it as well.
+func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> void:
 	var angle := whom.way_to(position)
-	if not _pat_side:
+	var is_new := not _pat_side
+	if is_new:
 		_pats_well = whom.can_bow() and not has_floatie
 		_pat_side = Pats.side_of(angle, has_lamp) if _pats_well else (-1 if way_to(whom.head_top()) > 0.0 and not has_lamp else 1)
-		_pats_seated = whom.emote == &"sit"
-		var apart := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
-		if _pats_well: _pat_steps = clampf(apart - Pats.apart(angle, _pats_seated, whom._hat, _hat, whom.position.y - position.y), -Pats.STEPS, minf(room, Pats.STEPS))
+		# With the same paw for both, as those are on either side of them
+		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
+		_pat_room = room
+	if _pats_well and (is_new or is_mutual != _pats_each_other):
+		_pats_each_other = is_mutual
+		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
+		var higher := whom.position.y - position.y
+		# Both come half of the way
+		if is_mutual: _pat_steps_to = (far - Pats.apart_from_each_other(whom._hat, _hat, higher)) / 2.0
+		else: _pat_steps_to = far - Pats.apart(angle, whom.emote == &"sit", whom._hat, _hat, higher)
+		_pat_steps_to = clampf(_pat_steps_to, -Pats.STEPS, minf(_pat_room, Pats.STEPS))
+		if is_new: _pat_steps = _pat_steps_to
 	_pat_angle = angle
 	_pat_way = way_to(whom.position)
 	if _pats_well: reach_for = whom.pat_spot_for(self, _pat_side)
@@ -1226,6 +1241,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if does: Poses.perform(take, to, _takes.since if does == &"sit" else emote_seconds)
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	if does == &"pat":
+		_pat_steps = move_toward(_pat_steps, _pat_steps_to, Pats.STEPS_AT * seconds)
 		if _pats_well: Pats.give(to, _pat_angle, _pat_way * side, to.right_reach, _pat_steps)
 		# Down to those who sit or lie
 		var down := clampf(EASY_REACH - (reach_for.y - position.y), 0.0, 0.5) if not _pats_well else 0.0
@@ -1266,7 +1282,8 @@ func _pose(state: State, seconds: float) -> Joints:
 	if attends: _react(to, still)
 	var enjoys := _bows() and still
 	_bowed = move_toward(_bowed, float(enjoys), seconds / Pats.BOWS_FOR)
-	if _bowed and can_bow(): Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), _patted_higher)
+	if not _bowed: _bows_far = 1.0 if not is_touch(emote) or not _pats_each_other else Pats.BACK_ALREADY
+	if _bowed and can_bow(): Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed) * _bows_far, _patted_higher)
 	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
 	if state.flies and not does: wings.steer(to)
 	if set_name != _way_name or style != _way_style or side != _way_side:

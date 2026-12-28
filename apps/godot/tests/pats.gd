@@ -55,6 +55,8 @@ func run() -> void:
 	# The free paw, wherever there's room
 	for angle: float in [-Pats.AHEAD, -Pats.ASIDE, Pats.ASIDE]: _pat({ angle = angle, lamp = true })
 	for what: StringName in [&"sits", &"lies", &"gets up", &"runs off", &"is left"]: for when: float in [0.5, 1.6]: _changes(what, when)
+	# And two who pat each other, at once or one after the other. Whoever does that later than this walks to a place of their own first.
+	for late: float in [0.0, 0.4, 1.0, 1.6, 2.5]: for hats: Array in [["none", "none"], ["straw", "none"], ["mushroom", "witch"]]: for angle: float in [Pats.AHEAD, -Pats.ASIDE]: _each_other(late, hats, angle)
 	# Everyone sees the same way, also from a little off
 	for angle: float in [0.45, 0.55, 1.4, -1.5]: is_equal(Pats.side_of(angle + 0.02, false), Pats.side_of(angle - 0.02, false), "%.2f: the same paw for everyone" % angle)
 
@@ -206,6 +208,53 @@ func _changes(what: StringName, when: float) -> void:
 	is_true(most[1] <= RUSHES, "%s after %.1f s: a paw jumps %.1f cm" % [what, when, most[1] * 100.0])
 	one.free()
 	other.free()
+
+func _each_other(late: float, hats: Array, angle: float) -> void:
+	var both: Array[Animal] = [_make("bear", hats[0], "someone"), _make("bunny", hats[1], "other")]
+	var states: Array[Animal.State] = []
+	for i in 2:
+		states.append(Animal.State.new())
+		states[i].grounded = true
+	both[0].position = Vector3.BACK.rotated(Vector3.UP, angle) * Pats.stands(angle, false, both[1]._hat, both[0]._hat, 0.0)
+	both[0].rotation.y = angle + PI
+	for i in 60: for k in 2: both[k].update(states[k], FRAME)
+	both[0].play(&"pat")
+	var air := INF
+	var miss := 0.0
+	var is_seen := false
+	var body_jump := 0.0
+	var paw_jump := 0.0
+	var before: Array[Vector3] = []
+	for i in ceili((late + 4.0) / FRAME):
+		if i == roundi(late / FRAME): both[1].play(&"pat")
+		var is_mutual := both[0].emote == &"pat" and both[1].emote == &"pat"
+		var now: Array[Vector3] = []
+		for k in 2:
+			var one := both[k]
+			var other := both[1 - k]
+			if one.emote == &"pat":
+				one.rotation.y += clampf(one.way_to(other.position) * Player.CALM_SLOWS, -Player.CALM_SPEED, Player.CALM_SPEED) * FRAME
+				one.reach_for_head(other, is_mutual)
+				if one.emote_seconds < BOWS: other.pat(one.position, one.is_patting())
+		for k in 2:
+			both[k].update(states[k], FRAME)
+			now.append_array([both[k].head_place().origin, both[k].hips_place().origin, both[k].paw_spot(true), both[k].paw_spot(false)])
+		for k in before.size():
+			if k % 4 > 1: paw_jump = maxf(paw_jump, now[k].distance_to(before[k]))
+			else: body_jump = maxf(body_jump, now[k].distance_to(before[k]))
+		before = now
+		if i % 4: continue
+		var places: Array[Transform3D] = [both[0].head_place().orthonormalized(), both[1].head_place().orthonormalized()]
+		air = minf(air, maxf(Pats.air(places[0], both[0]._hat, places[1], both[1]._hat), Pats.air(places[1], both[1]._hat, places[0], both[0]._hat)))
+		if not is_mutual or late > 1.0 or both[1].emote_seconds < 1.0 or both[0].emote_seconds > GOES: continue
+		is_seen = true
+		for one in both: miss = maxf(miss, one.paw_spot(one._pat_side < 0).distance_to(one.reach_for))
+	var named := "each other, %.1f s later, %s, %.2f" % [late, hats, angle]
+	is_true(air >= 0.0, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
+	if is_seen: is_true(miss <= SLIPS_TO, "%s: a paw is %.1f cm from the head" % [named, miss * 100.0])
+	is_true(body_jump <= BODY_JUMP, "%s: a body jumps %.1f cm" % [named, body_jump * 100.0])
+	is_true(paw_jump <= RUSHES, "%s: a paw jumps %.1f cm" % [named, paw_jump * 100.0])
+	for one in both: one.free()
 
 func _make(species: String, hat: String, who: String) -> Animal:
 	var animal := Animal.new(Looks.random_look(PawRandom.new(4).next).merged({ species = species, hat = hat, clothes = "none", neck = "none" }, true))

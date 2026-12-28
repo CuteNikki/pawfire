@@ -115,6 +115,10 @@ const TIPTOES := 0.025
 
 ## The most it steps ahead or back for it, in metres.
 const STEPS := 0.45
+## How fast that changes once the other one pats it as well, in m/s.
+const STEPS_AT := 0.8
+## How far whoever was first to stop bows for the rest of it, from 0 to 1.
+const BACK_ALREADY := 0.3
 
 
 ## Which paw it takes: the one towards the other's face, where it's seen, or the one without a lamp. -1 for the left one.
@@ -141,8 +145,10 @@ static func _is_out_of_reach(angle: float, other: float, sits: bool, hat: String
 
 ## How far it is from the arm's joint to the closest spot on that head or hat while it pats, in metres, with the two so far `apart_`.
 static func _reaches(angle: float, sits: bool, hat: String, own_hat: String, higher := 0.0, apart_ := apart(angle, sits, hat, own_hat, higher)) -> float:
-	var both := _while_patting(angle, sits, higher)
-	var is_left := angle >= 0.0
+	return _between_arm_and_head(_while_patting(angle, sits, higher), angle >= 0.0, angle, sits, hat, higher, apart_)
+
+
+static func _between_arm_and_head(both: Array[Joints], is_left: bool, angle: float, sits: bool, hat: String, higher: float, apart_: float) -> float:
 	var way := Vector3(sin(angle), 0.0, cos(angle))
 	var head := Animal.head_of(both[0])
 	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
@@ -173,6 +179,18 @@ static func _find_apart(angle: float, sits: bool, hat: String, own_hat: String, 
 	var both := _while_patting(angle, sits, higher)
 	var far := _between(both[0], both[1], angle, sits, hat, own_hat, higher)
 	return far - clampf(_reaches(angle, sits, hat, own_hat, higher, far) - TOO_FAR, 0.0, SPARE_AIR)
+
+
+## The same for two who pat each other. Nobody bows then: both lean over to the same side, with their heads past each other.
+static func apart_from_each_other(hat: String, own_hat: String, higher: float) -> float:
+	return _remember(&"each other", _find_apart_from_each_other, 0.0, false, hat, own_hat, higher)
+
+
+static func _find_apart_from_each_other(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
+	var both: Array[Joints] = [Joints.new(), Joints.new()]
+	for one in both: give(one, angle, 0.0, 1.0)
+	var far := _between(both[0], both[1], angle, sits, hat, own_hat, higher)
+	return far - clampf(_between_arm_and_head(both, false, angle, sits, hat, higher, far) - TOO_FAR, 0.0, SPARE_AIR)
 
 
 ## The same for where they stand before and after it, when both have their heads up. From there it takes a step closer.

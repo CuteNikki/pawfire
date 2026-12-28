@@ -25,6 +25,11 @@ const PAT_TURN := 1.35
 # How much time there is to walk to a place for a pat besides what that takes, or without getting any closer, in seconds
 const PATS_LATE := 0.5
 const GETS_CLOSER := 0.35
+# How long to wait for someone who may be on their way to pat them back, in seconds, and how fast those are at least, in m/s, and how
+# straight they come, in radians
+const WAITS_FOR_THEM := 1.2
+const COMES_AT := 0.4
+const COMES_FROM := 0.9
 # How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds
 const ARRIVED := 0.04
 const SLOW_DOWN := 0.4
@@ -289,6 +294,7 @@ func touch(what: StringName) -> void:
 	_errand = { touch = what, to = neighbor.id, left = ERRAND_SECONDS }
 	var whom: RemoteAvatar = _others.get(neighbor.id)
 	if what == &"pat" and whom and _bows_for_me(whom):
+		_errand.waits = WAITS_FOR_THEM
 		_errand.spots = _spots_to_pat(whom)
 		_next_spot(whom)
 
@@ -375,6 +381,19 @@ func _next_spot(other: RemoteAvatar) -> bool:
 # Walks to where someone can be patted from. Whoever doesn't get there does it from where they are if a paw still reaches, or tries
 # another place, and lets it be if there's none.
 func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
+	# Those who are being patted by them do it from right where they are
+	if other.animal.emote == &"pat" and other.animal.other == session.you:
+		_finish_errand()
+		return Vector2.ZERO
+	# When both are on their way to each other, only one of them walks, or they'd go around in circles
+	if session.you < String(_errand.to) and _errand.waits > 0.0 and _comes_here(other):
+		_errand.waits -= seconds
+		_errand.waited = true
+		return Vector2.ZERO
+	if _errand.get("waited"):
+		_errand.waited = false
+		_errand.spots = _spots_to_pat(other)
+		_next_spot(other)
 	var path: PackedVector2Array = _errand.path
 	var spot := Vector2(other.at().x, other.at().z) + path[0]
 	var far := spot.distance_to(_flat())
@@ -391,6 +410,9 @@ func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
 		elif not _next_spot(other): leave_plans(false, true)
 		return Vector2.ZERO
 	return _towards(spot.x, spot.y)
+
+func _comes_here(other: RemoteAvatar) -> bool:
+	return other.pose.speed > COMES_AT and absf(other.animal.way_to(me.at())) < COMES_FROM
 
 # Where to stand to touch someone, coming from where the player is
 func _place_beside(other: RemoteAvatar, what: StringName) -> Vector2:
@@ -733,7 +755,9 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 	shows = me.angler.phase == &"pull" or (me.angler.phase == &"carry" and me.angler.time < PROUD / 2)
 	var facing: Variant = null
 	if not is_moving: facing = way_back if way_back != null else (heading if heading != null else _facing())
-	if facing != null and (way_back != null or shows or (heading != null and is_calm)):
+	# Nor does anyone whirl around who is being patted
+	var pats_back := _patting != null and emote_now() == &"pat"
+	if facing != null and (way_back != null or shows or pats_back or (heading != null and is_calm)):
 		var wanted := clampf(angle_difference(yaw, facing) * CALM_SLOWS, -CALM_SPEED, CALM_SPEED)
 		_spin += (wanted - _spin) * (1 - exp(-CALM_EASE * seconds))
 		yaw += _spin * seconds
