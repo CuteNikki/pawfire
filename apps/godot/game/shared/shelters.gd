@@ -282,3 +282,37 @@ static func _push_once(shape: int, x: float, z: float, y: float, feet: float, ra
 	return Point.new(
 		(left + right) / 2 if left and right else left + right, (back + ahead) / 2 if back and ahead else back + ahead
 	)
+
+
+# --- For those who lie down or sit
+
+## The same as `floor_below` with what nobody gets on top of as well, which is INF there and taken for so much `wider`.
+static func solid_at(shape: int, x: float, z: float, wider: float) -> float:
+	var rounds := _rounds[shape]
+	# Planks stick out a bit as well, all around the middle
+	var top := maxf(floor_below(shape, x, z), floor_below(shape, signf(x) * maxf(0.0, absf(x) - wider), signf(z) * maxf(0.0, absf(z) - wider)))
+	for k in range(0, rounds.size(), 4):
+		if Exact.hypot(x - rounds[k], z - rounds[k + 1]) < rounds[k + 2] + wider: top = maxf(top, rounds[k + 3])
+	if top == INF: return INF
+	var blocks := _blocks[shape]
+	for k in range(0, blocks.size(), 7):
+		if blocks[k + 4] < WALL: continue
+		var dx := x - blocks[k]
+		var dz := z - blocks[k + 1]
+		if absf(dx * blocks[k + 6] - dz * blocks[k + 5]) < blocks[k + 2] + wider \
+			and absf(dx * blocks[k + 5] + dz * blocks[k + 6]) < blocks[k + 3] + wider: return INF
+	return top
+
+
+## The bench at a spot: the closest `spot` on its middle line, and which `way` that goes. Tables are no benches.
+static func bench_at(shape: int, x: float, z: float) -> Dictionary:
+	var blocks := _blocks[shape]
+	for k in range(0, blocks.size(), 7):
+		if blocks[k + 4] > HUT.bench.height: continue
+		var dx := x - blocks[k]
+		var dz := z - blocks[k + 1]
+		var across := dx * blocks[k + 6] - dz * blocks[k + 5]
+		if absf(across) >= blocks[k + 2] or absf(dx * blocks[k + 5] + dz * blocks[k + 6]) >= blocks[k + 3]: continue
+		var way := Vector2(blocks[k + 6], -blocks[k + 5])
+		return { spot = Vector2(blocks[k], blocks[k + 1]) + way * across, way = way }
+	return {}
