@@ -37,6 +37,15 @@ const AHEAD := -0.12
 const RAISED_WAY := Poses.ELBOW_UP * 0.9
 # Which way a forearm goes that offers something: ahead and out
 const OFFERS_WAY := 0.95
+## How far the hips go over the foot that carries somebody, in metres, and how far a foot steps out to its side or ahead.
+const OVER := 0.032
+const STEP := 0.055
+## Toes a little out, for standing on one leg.
+const HOME_OUT := Vector4(0, 0, 0.12, 0)
+## How far the toes of a foot are turned out that carries somebody, in radians.
+const CARRIES_OUT := 0.2
+## How much of what a landing takes is done by the knees.
+const KNEES_GIVE := 0.35
 
 
 # --- Arms that several of them need
@@ -88,6 +97,66 @@ static func _fists(pose: Joints, share := 1.0) -> void:
 	pose.right_arm_swing = lerpf(pose.right_arm_swing, -0.1, share)
 	pose.left_elbow = lerpf(pose.left_elbow, 1.5, share)
 	pose.right_elbow = lerpf(pose.right_elbow, 1.5, share)
+
+
+# --- Legs that several of them need
+
+## Its weight over one foot, by how far that is to the left, from -1 to 1. The other heel is up, by `heel`, and that knee turned in.
+static func _on(pose: Joints, side: float, heel := 0.8, turned := -0.3) -> void:
+	pose.shift += side * OVER
+	pose.sway += side * -0.03
+	var free := heel * maxf(0.0, -side)
+	Footwork.put(pose, true, Vector4(0, 0, maxf(0.0, side) * CARRIES_OUT + free * turned, free * -0.5))
+	free = heel * maxf(0.0, side)
+	Footwork.put(pose, false, Vector4(0, 0, maxf(0.0, -side) * CARRIES_OUT + free * turned, free * -0.5))
+
+
+## Nobody stands like a picture: what still moves while it stays somewhere for a while.
+static func _stirs(pose: Joints, time: float, share: float) -> void:
+	pose.chest_lean += sin(time * 5.2) * 0.022 * share
+	pose.chest_sway += sin(time * 3.7 + 1.0) * 0.025 * share
+	pose.shift += sin(time * 3.7) * 0.007 * share
+	pose.rise += sin(time * 5.2 + 1.5) * 0.004 * share
+	pose.tilt += sin(time * 4.4 + 2.0) * 0.035 * share
+	pose.left_elbow += sin(time * 4.6) * 0.07 * share
+	pose.right_elbow += sin(time * 4.6 + 1.2) * 0.07 * share
+
+
+## Up on its toes, by how much.
+static func _tiptoes(pose: Joints, share: float, turned := 0.0) -> void:
+	pose.rise += share * 0.022
+	Footwork.put(pose, true, Vector4(0, 0, turned, share * -0.45))
+	Footwork.put(pose, false, Vector4(0, 0, turned, share * -0.45))
+
+
+## Jumps whose landings are in the knees, with legs folded in the air. Returns how far up it is, as `Poses.bounce` does.
+static func _jumps(pose: Joints, phase: float, height: float, left := 1.0, right := 1.0) -> float:
+	var up := Poses.bounce(pose, phase, height)
+	pose.rise += minf(0.0, pose.squash) * KNEES_GIVE
+	_folds(pose, true, up * left)
+	_folds(pose, false, up * right)
+	return up
+
+
+## A leg in the air, with its knee ahead and its foot below it.
+static func _folds(pose: Joints, is_left: bool, share: float) -> void:
+	Footwork.raise(pose, is_left, share, -0.4, 0.9, 0.045)
+
+
+## A heel kicked up behind it.
+static func _kicks_back(pose: Joints, is_left: bool, share: float) -> void:
+	# Up first, or it would drag over the ground
+	if share > 0.0: Footwork.raise(pose, is_left, share, 0.45, 0.95, 0.045 / sqrt(share), 0.0, 0.2)
+
+
+## A foot that stamps, with its knee up as far as `share` says.
+static func _stamps(pose: Joints, is_left: bool, share: float) -> void:
+	Footwork.raise(pose, is_left, share, -0.6, 0.7, 0.05)
+
+
+## Impatient toes that go up and down, on a foot that's a little ahead.
+static func _taps(pose: Joints, is_left: bool, share: float, up: float) -> void:
+	Footwork.put(pose, is_left, Vector4(0.012 * share, 0.035 * share, 0.3 * share, 0.38 * up * share))
 
 
 # --- Waving
