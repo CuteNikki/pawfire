@@ -1,6 +1,7 @@
 // bun tools/play.ts tools/shaders/record.ts --release --cold: writes down all shaders the game has the browser compile, into
 // made/shaders.bin, for tools/shaders/page.ts to do that earlier. Again whenever shaders or Godot's version change: what's outdated in
-// there does no harm, but takes time for nothing.
+// there does no harm, but takes time for nothing. tools/shaders/check.ts says when that's so. With --to=build/other.bin, it only tries.
+import { RECORDING, sourceOf } from './check';
 import { isNeverDrawn } from './never';
 
 const [NOON, NIGHT] = [{ time: 'noon' }, { time: 'night' }];
@@ -47,6 +48,8 @@ const SETTLES = 1300;
 const PLACES = [[3, 3], [-26, 60], [36, -88], [60, -6], [9, 7], [0, -9]] as const;
 const DOES = ['wave', 'dance', 'sit', 'love', 'cry', 'sleep'];
 
+const TO = '--to=';
+
 /** Runs in the page before the game does. */
 const LISTEN = `(() => {
   const all = WebGL2RenderingContext.prototype;
@@ -87,6 +90,8 @@ interface Use {
 }
 
 export default async ({ open, sleep, bots }: any) => {
+  // What it's recorded from, even if someone changes a shader before this is done
+  const from = await sourceOf();
   const found = new Map<string, Heard & Use>();
   bots(12);
   const waiting = [...TOURS.entries()];
@@ -185,8 +190,8 @@ export default async ({ open, sleep, bots }: any) => {
     ...(scaled.size === 1 && { scaled: [...scaled][0] }),
     ...(phone.size === 1 && { phone: [...phone][0] }),
   }));
-  const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ lines, programs })), { level: 9 });
-  await Bun.write(`${import.meta.dir}/../../made/shaders.bin`, packed);
+  const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ from, lines, programs })), { level: 9 });
+  await Bun.write(process.argv.find((one) => one.startsWith(TO))?.slice(TO.length) ?? RECORDING, packed);
   const count = (season: string, shadows: boolean, isScaled: boolean, isPhone: boolean, first: string[] = []) =>
     programs.filter(
       ({ seasons, ...one }) =>

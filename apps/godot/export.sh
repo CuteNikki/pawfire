@@ -35,3 +35,5 @@ for old in build/programs/*-*; do
   case "$old" in *"-$version") continue ;; esac
   runs "${old#build/}" || rm -r "$old"
 done
+# Last, to be seen: whether what browsers compile beforehand is from these shaders
+bun tools/shaders/check.ts || true
