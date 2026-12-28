@@ -165,6 +165,7 @@ Object.assign(CampHistory.prototype, {
 const isOn = (one: any) => isBan(one.measure) && !one.liftedBy && (!one.until || one.until > new Date());
 const open = () => reports.filter((one) => !one.isHandled);
 Object.assign(ModerationStore.prototype, {
+  async discordOf(account: string) { return accounts.get(account)?.discordId ?? null; },
   async clean() {},
   async bans() { return measures.filter(isOn); },
   async add(taken: any) { measures.unshift({ ...taken, liftedBy: null }); },
