@@ -3,11 +3,12 @@ import * as THREE from 'three';
 
 import { SPECIES } from '@campfire/shared';
 
+import { backpackStrap, backsOf } from '../backs';
 import { earsAside, headField, JOINTS, TORSO } from '../cat-shapes';
+import { flares, laterGarments } from '../garments';
 import { ball, join, mirrored } from '../sculpt';
 import { onto } from '../sewing';
 import { FACES, straps } from './faces';
-import { addDrafts, backpackStrap, flares } from './garments';
 import { LIGHT_HATS } from './hats';
 import { groundOf } from './kit';
 
@@ -105,8 +106,8 @@ test('what hangs with a flare goes out more and more towards its hem, and never 
   };
   const makers = { trouserLeg: () => field, sewnOn: () => field, top: () => field, step: () => 0 };
   const shapes = { hem: noShape, wrist: noShape, sculptThing: noShape, sculptArm: noShape };
-  const lists = { GARMENTS: {}, THICKNESS: {}, TAIL_OUT: {}, BESIDE_ARM: {} };
-  addDrafts({ ...tools, ...makers, ...shapes, ...lists });
+  laterGarments({ ...tools, ...makers, ...shapes });
+  backsOf(field);
   expect(Object.keys(flares).toSorted()).toEqual(['cape', 'coat', 'pinafore', 'robe']);
   const wrong: string[] = [];
   for (const [name, { far, from, to }] of Object.entries(flares)) {

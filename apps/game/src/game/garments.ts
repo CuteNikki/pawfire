@@ -1,26 +1,7 @@
 import * as THREE from 'three';
 
-import { FOOT } from '../bands';
-import { ARM, bendWithBody, BODY, SHIN, TORSO } from '../cat-shapes';
-import { ball, cut, join, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from '../sculpt';
-import {
-  between,
-  CREAM,
-  cutAt,
-  dot,
-  GOLD,
-  grow,
-  INK,
-  keep,
-  onto,
-  patch,
-  piece,
-  rim,
-  thinLine,
-  union,
-  wire,
-} from '../sewing';
-import { OUTLINE_WIDTH } from '../toon';
+import { FOOT } from './bands';
+import { ARM, bendWithBody, BODY, SHIN, TORSO } from './cat-shapes';
 import {
   abs,
   band,
@@ -45,23 +26,42 @@ import {
   valleys,
   type Drape,
   type Flat,
-} from './kit';
+} from './drafts/kit';
+import { ball, cut, join, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
+import {
+  between,
+  CREAM,
+  cutAt,
+  dot,
+  GOLD,
+  grow,
+  INK,
+  keep,
+  onto,
+  patch,
+  piece,
+  rim,
+  thinLine,
+  union,
+  wire,
+} from './sewing';
+import { OUTLINE_WIDTH } from './toon';
 
-/** DRAFTS: clothes and things for the back. The game doesn't have them yet: `addDrafts` puts them next to its own. */
-interface Garment {
+/** The clothes that came later. They're made of the same parts as those in wardrobe.ts, which hands them over. */
+export type LaterClothes = 'pinafore' | 'hoodie' | 'pyjamas' | 'vest' | 'robe' | 'dragon' | 'sailor' | 'coat';
+export interface Garment {
+  /** What there's no fur to see of, on the body and on an arm, as solid shapes. */
   covers: { body: Field; arm?: Field };
-  hasLegs?: boolean;
   body: () => THREE.BufferGeometry[];
+  /** Whether each leg has its own part of it. */
+  hasLegs?: true;
+  /** On an arm that hangs down from its shoulder. */
   sleeve?: () => THREE.BufferGeometry[];
   /** For what doesn't follow the closest joints. */
   bends?: (geometry: THREE.BufferGeometry) => THREE.BufferGeometry;
 }
-/** What the game's own clothes are made with. */
-interface Tools {
-  GARMENTS: object;
-  THICKNESS: object;
-  TAIL_OUT: object;
-  BESIDE_ARM: object;
+/** What other clothes are made with. */
+export interface Tools {
   SHOULDERS: Field;
   BIB: Field;
   STRAPS: Field;
@@ -79,30 +79,34 @@ interface Tools {
   HOOD_BACK: number;
 }
 /** How far each stands off: in front of the chest, at the tail, and where an arm and its sleeve hang. */
-const OFF: Record<string, [chest: number, tail: number, besideArm: number, sleeve: number]> = {
-  pinafore: [0.02, 0.068, 0.066, 0],
+const OFF: Record<LaterClothes, [chest: number, tail: number, besideArm: number, sleeve: number]> = {
+  // What hangs loosely gives way to a paw
+  pinafore: [0.02, 0.068, 0.049, 0],
   hoodie: [0.024, 0.02, 0.022, 0.022],
-  pyjamas: [0.026, 0.026, 0.028, 0.022],
-  vest: [0.04, 0.045, 0.042, 0],
+  pyjamas: [0.026, 0.026, 0.035, 0.022],
+  vest: [0.04, 0.045, 0.037, 0],
   robe: [0.03, 0.055, 0.036, 0.03],
   dragon: [0.024, 0.022, 0.022, 0.022],
   sailor: [0.022, 0.014, 0.016, 0.02],
-  coat: [0.036, 0.06, 0.045, 0.034],
-  backpack: [0.012, 0, 0, 0],
-  wings: [0, 0, 0, 0],
-  cape: [0.012, 0, 0, 0],
+  coat: [0.036, 0.06, 0.045, 0.037],
 };
-const NOWHERE: Field = () => 1;
+const offOf = <T>(of: (off: (typeof OFF)[LaterClothes]) => T) =>
+  Object.fromEntries(Object.entries(OFF).map(([kind, off]) => [kind, of(off)])) as Record<LaterClothes, T>;
+/** The same as in wardrobe.ts. */
+export const LATER_THICKNESS = offOf(([chest]) => chest);
+export const LATER_TAIL_OUT = offOf(([, tail]) => tail);
+export const LATER_BESIDE_ARM = offOf(([, , body, sleeve]) => ({ body, sleeve }));
 /** A coat's neck goes on up into the head, or whoever looks up would show fur. */
 const IN_HEAD = 0.605;
 const BIG_LOW: Vector = [-0.42, 0.03, -0.42];
 const BIG_HIGH: Vector = [0.42, 0.62, 0.36];
-const sculptBig = (field: Field, cell = 0.0125) =>
+export const sculptBig = (field: Field, cell = 0.0125) =>
   markLine(sculpt(field, BIG_LOW, BIG_HIGH, cell), field, OUTLINE_WIDTH);
 /** Ink where one thing ends on another, everywhere around the body. */
-const inkOn = (around: Field, below: Field, by = 0.004, cell = 0.0105) =>
+export const inkOn = (around: Field, below: Field, by = 0.004, cell = 0.0105) =>
   rim(around, below, by, BIG_LOW, BIG_HIGH, cell);
-const spotOn = (field: Field, x: number, y: number, z: number, by = 0) => onto(field, new THREE.Vector3(x, y, z), by);
+export const spotOn = (field: Field, x: number, y: number, z: number, by = 0) =>
+  onto(field, new THREE.Vector3(x, y, z), by);
 
 /** Something flat on the front of the body, as seen from there. */
 const inFront = (ground: Field) => (x: number, y: number, by: number) => {
@@ -136,7 +140,7 @@ const roundButton = (
   const { at, out } = spotOn(ground, x, y, 0.3, by);
   return piece(dot(at, out, [size, 0.008]), dye, color);
 };
-const oval =
+export const oval =
   (cx: number, cy: number, across: number, up: number, turn = 0) =>
   (x: number, y: number) => {
     const [p, q] = [x - cx, y - cy];
@@ -163,7 +167,7 @@ export const flares: Record<
   string,
   { far: (angle: number, y: number) => number; from: number; to: (angle: number) => number }
 > = {};
-const flareOf = ({ far, top, low }: Drape) => ({
+export const flareOf = ({ far, top, low }: Drape) => ({
   far: (angle: number, y: number) => far(angle, (top(angle) - y) / (top(angle) - low(angle))),
   to: low,
 });
@@ -172,7 +176,6 @@ export const HANGS: Record<string, [from: number, to: number, moves: number]> = 
   pinafore: [0.33, 0.12, 0.4],
   robe: [0.262, 0.1, 0.3],
   coat: [0.29, 0.12, 0.25],
-  cape: [0.46, 0.12, 1],
 };
 const flareIn = (field: Field, to: number) => ({
   far: (angle: number, y: number) => reach(field, angle, y, 0),
@@ -217,77 +220,24 @@ const hangs =
     }
     return geometry;
   };
-/** What's behind the body is stiff, and goes along with the chest alone. */
-const CHEST = 6;
-const stiffBehind =
-  (z: number) =>
-  (geometry: THREE.BufferGeometry): THREE.BufferGeometry => {
-    bendWithBody(geometry);
-    const [position, joints, weights] = ['position', 'skinIndex', 'skinWeight'].map((name) =>
-      geometry.getAttribute(name),
-    ) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
-    for (let i = 0; i < position.count; i++) {
-      if (position.getZ(i) > z) continue;
-      joints.setXYZW(i, CHEST, 0, 0, 0);
-      weights.setXYZW(i, 1, 0, 0, 0);
-    }
-    return geometry;
-  };
-
 /** How close to the middle of the back an angle is, from 0 to 1, where tails are. */
-const atTail = (angle: number, wide: number) => {
+export const atTail = (angle: number, wide: number) => {
   const off = abs((((angle % (PI * 2)) + PI * 2) % (PI * 2)) - PI) / wide;
   return off < 1 ? (0.5 + 0.5 * cos(off * PI)) ** 0.8 : 0;
 };
 
-/** From the top of the bag over the shoulder and down in front, to where it gets narrow. */
-export const backpackStrap = (shoulders: Field, side: number) =>
-  band(
-    shoulders,
-    (
-      [
-        [0.07, 0.43, -0.15],
-        [0.084, 0.45, -0.12],
-        [0.098, 0.474, -0.07],
-        [0.112, 0.486, 0],
-        [0.112, 0.468, 0.08],
-        [0.118, 0.425, 0.125],
-        [0.124, 0.385, 0.14],
-        [STRAP_END[0], STRAP_END[1], STRAP_END[2]],
-      ] as const
-    ).map(([x, y, z]) => new THREE.Vector3(x * side, y, z)),
-    { half: 0.021, thick: 0.011, sink: 0.004 },
-  );
-const STRAP_END = [0.128, 0.345, 0.14] as const;
-/** What it hangs on: a thin strap from there back below the arm to the bottom of the bag. */
-const thinStrap = (shoulders: Field, side: number) =>
-  band(
-    shoulders,
-    (
-      [
-        STRAP_END,
-        [0.145, 0.318, 0.12],
-        [0.176, 0.3, 0.06],
-        [0.188, 0.296, -0.01],
-        [0.168, 0.3, -0.09],
-        [0.09, 0.315, -0.15],
-      ] as const
-    ).map(([x, y, z]) => new THREE.Vector3(x * side, y, z)),
-    { half: 0.0095, thick: 0.007, sink: 0.004 },
-  );
-
-export function addDrafts(tools: Tools) {
+export function laterGarments(tools: Tools) {
   const { SHOULDERS, BIB, STRAPS, trouserLeg, HEM, sewnOn, hem, wrist, top, step } = tools;
   const sculptThing: Tools['sculptThing'] = (...of) => capFolds(tools.sculptThing(...of));
   const sculptArm: Tools['sculptArm'] = (...of) => capFolds(tools.sculptArm(...of));
   const { HOOD_FRONT, HOOD_HIGH, HOOD_BACK } = tools;
-  const DRAFTS: Partial<Record<string, Garment>> = {};
+  const made: Partial<Record<LaterClothes, Garment>> = {};
 
   /** Turned up around the ankles, with a gap between them. */
-  const cuffsOf = (by: number, up: number) =>
-    [(_: number, y: number, z: number) => abs(y - HEM(z) - 0.008) - up, (x: number) => 0.008 - abs(x)].reduce(
+  const cuffsOf = (around: Field, up: number, hemAt = HEM) =>
+    [(_: number, y: number, z: number) => abs(y - hemAt(z) - 0.008) - up, (x: number) => 0.008 - abs(x)].reduce(
       (kept, only) => cut(0.02, kept, (x, y, z) => -only(x, y, z)),
-      grow(join(0.06, TORSO, mirrored(SHIN)), by),
+      around,
     );
   const legSeams = (cloth: Field) =>
     [1, -1].map((side) =>
@@ -369,7 +319,10 @@ export function addDrafts(tools: Tools) {
   }: Skirt): Drape => ({
     // Steeply down from the waistband, and out more and more: never a bulge, not in its folds and over a tail either
     far: (angle, down) =>
-      waistAt(angle) - inside + (flare + folds(angle, times) * deepest + 0.016 * atTail(angle, 1.1)) * down ** hollow,
+      waistAt(angle) -
+      inside +
+      (flare + folds(angle, times) * deepest * (1 - 0.9 * atTail(angle, 0.7)) + 0.016 * atTail(angle, 1.1)) *
+        down ** hollow,
     top: () => waist,
     low: (angle) => low - 0.005 * folds(angle, times) + arch * atTail(angle, 0.62),
     thick: 0.009,
@@ -379,7 +332,7 @@ export function addDrafts(tools: Tools) {
     rows: [11, 6, 4],
   });
 
-  // 1 A dungaree dress
+  // A dungaree dress
   {
     const waist = between(grow(TORSO, 0.0215), 0.343, 0.373);
     const cloth = keep(BIB, (_, y) => 0.335 - y);
@@ -390,8 +343,8 @@ export function addDrafts(tools: Tools) {
     const SHAPE = { waist: 0.36, low: 0.152, flare: 0.1, hollow: 1.6, folds: 11, deepest: 0.017, arch: 0.07 };
     const outer = skirt(SHAPE);
     flares.pinafore = { ...flareOf(outer), from: SHAPE.waist };
-    DRAFTS.pinafore = {
-      covers: { body: union(BIB, between(grow(BODY, 0.012), 0.24, 0.35)) },
+    made.pinafore = {
+      covers: { body: union(BIB, between(grow(BODY, 0.019), 0.235, 0.355)) },
       bends: hangs(0.34, 0.25),
       body: () => [
         piece(sculptThing(cloth), 'printed'),
@@ -421,7 +374,7 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 2 A hoodie
+  // A hoodie
   {
     const cloth = between(top(0.021, 1, 0, 0.205, 0.004), 0.165, IN_HEAD);
     const sleeve = between((x, y, z) => ARM(x, y, z) - 0.016 - 0.005 * (1 - step(y, -0.136)), -0.182, 0.1);
@@ -436,7 +389,7 @@ export function addDrafts(tools: Tools) {
       [0.0145, 0.388, 0.012, 0.015],
       [0.0385, 0.366, 0.012, 0.015],
     ] as const;
-    DRAFTS.hoodie = {
+    made.hoodie = {
       covers: { body: cloth, arm: sleeve },
       body: () => {
         const hood = foldedHood('printed', 'printed');
@@ -472,7 +425,7 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 3 Pajamas
+  // Pajamas
   {
     const shirt = between(
       join(
@@ -488,7 +441,7 @@ export function addDrafts(tools: Tools) {
       (_, y, z) => HEM(z) - y,
       (_, y) => y - 0.25,
     );
-    const cuffs = cuffsOf(0.03, 0.017);
+    const cuffs = cuffsOf(grow(join(0.06, TORSO, mirrored(SHIN)), 0.03), 0.017);
     const sleeve = between((x, y, z) => ARM(x, y, z) - 0.014 - 0.006 * smooth(-y, 0, 0.14), -0.168, 0.1);
     /** Two lapels that are folded open, and a collar around the neck. */
     const lapel = (side: number) => (x: number, y: number) => {
@@ -504,7 +457,7 @@ export function addDrafts(tools: Tools) {
     const open: Field = (x, y, z) => (z > 0.03 ? 0.05 + max(0, y - 0.45) * 0.4 - abs(x) : -1);
     const pocket = sewnOn(0.09, 0.345, 0.027, 0.027, 0.01);
     const trim = sewnOn(0.09, 0.368, 0.029, 0.006, 0.005);
-    DRAFTS.pyjamas = {
+    made.pyjamas = {
       covers: { body: union(shirt, legs), arm: sleeve },
       hasLegs: true,
       body: () => [
@@ -525,7 +478,7 @@ export function addDrafts(tools: Tools) {
         inkOn(
           keep(collar, open),
           keep(shirt, (_, y) => y - 0.47),
-          0.003,
+          0.005,
         ),
         ...[-1, 1].map((side) => piece(sewn(shirt, lapel(side), [side * 0.045, 0.435], 0.0085, 0.009), 'mark')),
         ...legSeams(legs).map((seam) => patch(seam)),
@@ -556,7 +509,7 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 4 A puffer vest
+  // A puffer vest
   {
     const PUFF = 0.066;
     const puffs = (y: number) => 0.022 + 0.013 * abs(sin(((y - 0.185) / PUFF) * PI)) ** 0.75;
@@ -582,11 +535,18 @@ export function addDrafts(tools: Tools) {
       (x, y, z) => abs(HOLE(x, y, z) - 0.006) - 0.011,
       (_, y) => y - 0.47,
     );
+    /** The line around a hole is drawn on: that of its inside would only be there in bits, between an arm and its edge. */
+    const inHole: Field = (x, y, z) => HOLE(x, y, z) - 0.014;
+    const holeLine = keep(
+      grow(BODY, 0.027),
+      (x, y, z) => abs(HOLE(x, y, z) + 0.008) - 0.005,
+      (_, y) => y - 0.47,
+    );
     const collar = keep(
       (x: number, y: number, z: number) => hypot(hypot(x, z * 1.05) - 0.149, (y - 0.468) * 0.95) - 0.027,
       (x, _, z) => (z > 0 ? 0.03 - abs(x) : -1),
     );
-    DRAFTS.vest = {
+    made.vest = {
       covers: {
         body: keep(
           grow(BODY, 0.02),
@@ -599,11 +559,15 @@ export function addDrafts(tools: Tools) {
       body: () => [
         piece(
           // Lines inside of its seams would only be there in bits
-          measure(sculptThing(vest, 0.0105), 'fold', (_, y) => NO_LINE * (1 - smooth(offSeam(y), 0.008, 0.02))),
+          noLineAt(
+            measure(sculptThing(vest, 0.0105), 'fold', (_, y) => NO_LINE * (1 - smooth(offSeam(y), 0.008, 0.02))),
+            inHole,
+          ),
           'printed',
         ),
         piece(thinLine(sculptThing(seams, 0.0065), NO_LINE), 'dark'),
-        piece(sculptThing(edging, 0.0085), 'dark'),
+        piece(thinLine(sculptThing(edging, 0.0085), NO_LINE), 'dark'),
+        piece(thinLine(sculptThing(holeLine, 0.0065), NO_LINE), 'own', INK),
         piece(sculptThing(collar, 0.0105), 'printed'),
         inkOn(
           union(vest, edging),
@@ -645,7 +609,7 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 5 A robe for a summer festival
+  // A robe for a summer festival
   {
     // Open in front, down to where the two halves of its collar cross
     const hung = hanging(0.021, 0.05, 1.1);
@@ -688,7 +652,7 @@ export function addDrafts(tools: Tools) {
       ball([0, 0.347, -0.206], [0.025, 0.027, 0.026]),
     );
     const sleeve = between((x, y, z) => (ARM(x, y, z) - 0.014 - 0.036 * smooth(-y, 0, 0.15)) * 0.85, -0.15, 0.1, 0.014);
-    DRAFTS.robe = {
+    made.robe = {
       covers: { body: robe, arm: between(grow(ARM, 0.01), -0.13, 0.1) },
       bends: hangs(0.25, 0.3),
       body: () => [
@@ -764,80 +728,93 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 6 A dragon onesie
+  // A dragon onesie
   {
+    // Down over the feet, for it to be one piece from the hood to the toes
+    const hemAt = (z: number) => HEM(z) - 0.042;
     const cloth = keep(
-      join(0.03, grow(TORSO, 0.021), trouserLeg(0.018)),
-      (_, y, z) => HEM(z) - y,
+      grow(BODY, 0.02),
+      (_, y, z) => hemAt(z) - y,
       (_, y) => y - IN_HEAD,
     );
-    const cuffs = cuffsOf(0.032, 0.02);
+    const cuffs = cuffsOf(grow(BODY, 0.032), 0.017, hemAt);
     const belly = oval(0, 0.29, 0.1, 0.13);
     const sleeve = between((x, y, z) => ARM(x, y, z) - 0.016 - 0.005 * (1 - step(y, -0.136)), -0.182, 0.1);
-    const collar = ring([0, 0.484, 0], [0.147, 0.142], 0.021, 1.2);
+    /** On the outside of the hood, which lies on the back upside down. */
+    const horns = mirrored(
+      join(
+        0.012,
+        stick([0.066, HOOD_HIGH - 0.06, -0.22], [0.09, HOOD_HIGH - 0.056, -0.27], 0.027, 0.019),
+        stick([0.09, HOOD_HIGH - 0.056, -0.27], [0.106, HOOD_HIGH - 0.016, -0.316], 0.019, 0.006),
+      ),
+    );
     /** The spikes down its back: soft, and flat from side to side. */
-    const spike = (y: number, size: number) => {
-      const { at, out } = spotOn(cloth, 0, y, -0.25, -0.012);
-      const up = new THREE.Vector3(0, 0.55, 0).add(out).normalize();
+    const spike = (on: Field, y: number, size: number) => {
+      const { at, out } = spotOn(on, 0, y, -0.32, -0.012);
+      const up = new THREE.Vector3(0, 0.95, 0).add(out).normalize();
       const profile = [
         [0, 0],
-        [0.56, 0],
-        [0.52, 0.16],
-        [0.43, 0.38],
-        [0.32, 0.6],
-        [0.2, 0.8],
-        [0.1, 0.94],
-        [0.05, 0.985],
-        [0, 1],
+        [0.4, 0],
+        [0.37, 0.25],
+        [0.3, 0.52],
+        [0.21, 0.8],
+        [0.13, 1.05],
+        [0.07, 1.2],
+        [0, 1.26],
       ];
       return new THREE.LatheGeometry(
         profile.map(([x, h]) => new THREE.Vector2(x! * size, h! * size)),
         20,
       )
-        .scale(0.5, 1, 1)
+        .scale(0.55, 1, 1)
         .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up))
         .translate(at.x, at.y, at.z);
     };
-    DRAFTS.dragon = {
+    made.dragon = {
       covers: { body: cloth, arm: sleeve },
       hasLegs: true,
-      body: () => [
-        piece(sculptThing(cloth, 0.0125, IN_HEAD + 0.02), 'printed'),
-        piece(sculptThing(cuffs, 0.0105), 'dark'),
-        inkOn(
-          union(cloth, cuffs),
-          keep(trouserLeg(0), (_, y) => y - 0.17),
-          0.016,
-        ),
-        piece(sewn(cloth, belly, [0, 0.29], 0.01, 0.011), 'mark'),
-        ...[0.363, 0.311, 0.259, 0.21].map((y) => {
-          const half = 0.1 * Math.sqrt(1 - ((y - 0.29) / 0.13) ** 2) - 0.013;
-          return piece(
-            thinLine(
-              wire(
-                [-1, -0.5, 0, 0.5, 1].map((t) => spotOn(cloth, t * half, y - (1 - t * t) * 0.006, 0.3, 0.01).at),
-                0.0042,
+      body: () => {
+        const hood = foldedHood('printed', 'dark');
+        return [
+          piece(sculptThing(cloth, 0.0125, IN_HEAD + 0.02), 'printed'),
+          piece(sculptThing(cuffs, 0.0105), 'dark'),
+          inkOn(
+            union(cloth, cuffs),
+            keep(BODY, (_, y) => y - 0.12),
+            0.014,
+          ),
+          ...hood.pieces,
+          inkOn(
+            hood.field,
+            keep(cloth, (_, y) => y - 0.468),
+            0.004,
+            0.0125,
+          ),
+          piece(sculptBig(horns, 0.0085), 'mark'),
+          piece(sewn(cloth, belly, [0, 0.29], 0.01, 0.011), 'mark'),
+          ...[0.363, 0.311, 0.259, 0.21].map((y) => {
+            const half = 0.1 * Math.sqrt(1 - ((y - 0.29) / 0.13) ** 2) - 0.013;
+            return piece(
+              thinLine(
+                wire(
+                  [-1, -0.5, 0, 0.5, 1].map((t) => spotOn(cloth, t * half, y - (1 - t * t) * 0.006, 0.3, 0.01).at),
+                  0.0042,
+                ),
+                1,
               ),
-              1,
-            ),
-            'dark',
-          );
-        }),
-        piece(sculptThing(collar, 0.0115), 'dark'),
-        inkOn(
-          collar,
-          keep(cloth, (_, y) => y - 0.48),
-          0.004,
-        ),
-        ...legSeams(cloth).map((seam) => patch(seam)),
-        ...(
-          [
-            [0.435, 0.085],
-            [0.358, 0.1],
-            [0.28, 0.082],
-          ] as const
-        ).map(([y, size]) => piece(spike(y, size), 'mark')),
-      ],
+              'dark',
+            );
+          }),
+          ...legSeams(cloth).map((seam) => patch(seam)),
+          ...(
+            [
+              [hood.field, HOOD_HIGH - 0.075, 0.075],
+              [cloth, 0.31, 0.09],
+              [cloth, 0.235, 0.08],
+            ] as const
+          ).map(([on, y, size]) => piece(spike(on, y, size), 'mark')),
+        ];
+      },
       sleeve: () => {
         const [cuff, rest] = cutAt(sculptArm(sleeve), -0.136);
         return [piece(rest, 'printed'), piece(cuff, 'dark'), wrist(sleeve, 0.007)];
@@ -845,7 +822,7 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 7 A sailor top
+  // A sailor top
   {
     const shirt = between(top(0.014, 1, 0, 0.206, 0.004), 0.175, 0.494);
     const sleeve = between((x, y, z) => ARM(x, y, z) - 0.013 - 0.008 * smooth(-y, 0, 0.09), -0.1, 0.1);
@@ -871,9 +848,9 @@ export function addDrafts(tools: Tools) {
     const knot = join(
       0.008,
       ball([0, 0.374, 0.187], [0.022, 0.02, 0.02]),
-      mirrored(stick([0.012, 0.368, 0.188], [0.05, 0.304, 0.2], 0.012, 0.03, 0.42)),
+      mirrored(stick([0.012, 0.368, 0.188], [0.048, 0.316, 0.196], 0.012, 0.028, 0.42)),
     );
-    DRAFTS.sailor = {
+    made.sailor = {
       covers: { body: shirt, arm: sleeve },
       body: () => {
         const [waist, rest] = cutAt(sculptThing(shirt), 0.206);
@@ -899,9 +876,9 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 8 A winter coat
+  // A winter coat
   {
-    const tufts = (x: number, y: number, z: number) => (sin(x * 85) + sin(y * 85) + sin(z * 85)) * 0.0035;
+    const tufts = (x: number, y: number, z: number) => (sin(x * 62) + sin(y * 62) + sin(z * 62)) * 0.0026;
     const wide = hanging(0.028, 0.06, 1.2);
     flares.coat = flareIn(wide, 0.14);
     const coat = between(wide, 0.125, IN_HEAD);
@@ -911,11 +888,13 @@ export function addDrafts(tools: Tools) {
     const sleeve = between(grow(ARM, 0.024), -0.165, 0.1);
     const cuff = between((x, y, z) => (ARM(x, y, z) - 0.034 - tufts(x, y, z)) * 0.85, -0.185, -0.14, 0.02);
     const pocket = sewnOn(0.12, 0.23, 0.032, 0.03, 0.012);
-    DRAFTS.coat = {
+    made.coat = {
       covers: { body: coat, arm: sleeve },
       bends: hangs(0.25, 0.3),
       body: () => {
-        const [neck, cloth] = cutAt(sculptBig(coat), 0.47).reverse() as [THREE.BufferGeometry, THREE.BufferGeometry];
+        const [below, neck] = cutAt(sculptBig(coat), 0.47);
+        // Not what's in the wool, which would come through that where a leg is lifted
+        const cloth = cutAt(below, 0.14)[1];
         return [
           piece(cloth, 'printed'),
           piece(neck, 'mark'),
@@ -928,12 +907,17 @@ export function addDrafts(tools: Tools) {
           ),
           // Not on its inside, where a chin is
           piece(
-            noLineAt(sculptBig(collar, 0.0125), (x, y, z) => max(hypot(x, z * 1.03) - 0.165, 0.462 - y)),
+            noLineAt(sculptBig(collar, 0.0125), (x, y, z) => max(hypot(x, z * 1.03) - 0.185, 0.47 - y)),
             'mark',
           ),
           inkOn(
             collar,
-            keep(coat, (_, y) => 0.38 - y),
+            // Not where its neck goes up into the head
+            keep(
+              coat,
+              (_, y) => 0.38 - y,
+              (_, y) => y - 0.485,
+            ),
             0.003,
           ),
           piece(
@@ -941,7 +925,7 @@ export function addDrafts(tools: Tools) {
               band(
                 coat,
                 [0.45, 0.39, 0.33, 0.27, 0.21, 0.14].map((y) => spotOn(coat, 0, y, 0.3).at),
-                { half: 0.024, thick: byLevel([0.008, 0.014, 0.024]) },
+                { half: 0.024, thick: byLevel([0.0055, 0.014, 0.024]) },
               ),
               0.6,
             ),
@@ -981,129 +965,5 @@ export function addDrafts(tools: Tools) {
     };
   }
 
-  // 16 A backpack
-  {
-    const LOW: Vector = [-0.18, 0.18, -0.36];
-    const HIGH: Vector = [0.18, 0.5, -0.05];
-    const box =
-      (cx: number, cy: number, cz: number, a: number, b: number, c: number, round: number): Field =>
-      (x, y, z) => {
-        const [p, q, r] = [abs(x - cx) - a + round, abs(y - cy) - b + round, abs(z - cz) - c + round];
-        return hypot(max(p, 0), max(q, 0), max(r, 0)) + min(0, max(p, q, r)) - round;
-      };
-    const bag = join(
-      0.02,
-      box(0, 0.37, -0.195, 0.105, 0.082, 0.058, 0.045),
-      ball([0, 0.38, -0.195], [0.107, 0.08, 0.062]),
-    );
-    const flapOver = keep(
-      grow(bag, 0.009),
-      (_, y, z) => 0.392 - y - max(0, -z - 0.2) * 0.1,
-      (_, __, z) => z + 0.165,
-    );
-    const pocket = box(0, 0.333, -0.254, 0.064, 0.034, 0.028, 0.022);
-    const make = (field: Field, cell = 0.0105) => markLine(sculpt(field, LOW, HIGH, cell), field, OUTLINE_WIDTH);
-    DRAFTS.backpack = {
-      covers: { body: NOWHERE },
-      bends: stiffBehind(-0.14),
-      body: () => [
-        piece(make(bag), 'printed'),
-        piece(make(flapOver, 0.0095), 'dark'),
-        piece(make(pocket, 0.0095), 'mark'),
-        piece(dot(new THREE.Vector3(0, 0.408, -0.266), new THREE.Vector3(0, 0, -1), [0.017, 0.009]), 'own', GOLD),
-        ...[-1, 1].flatMap((side) => {
-          const { at, out } = spotOn(SHOULDERS, STRAP_END[0] * side, STRAP_END[1], STRAP_END[2]);
-          return [
-            piece(thinLine(thinStrap(SHOULDERS, side), 0.6), 'dark'),
-            piece(thinLine(backpackStrap(SHOULDERS, side), 0.6), 'dark'),
-            // Its end is round
-            piece(thinLine(dot(at, out, [0.0225, 0.012]), 0.6), 'dark'),
-          ];
-        }),
-      ],
-    };
-  }
-
-  // 17 Like a butterfly's: two round parts on each side, leaning back a bit
-  {
-    const EDGE = 0.012;
-    const wing = (side: number) => {
-      const back = (x: number) => -0.16 - (abs(x) - 0.03) * 0.42;
-      const outline = join(
-        0.024,
-        (x, y) => oval(0.165, 0.468, 0.145, 0.088, 0.62)(x * side, y),
-        (x, y) => oval(0.12, 0.318, 0.096, 0.062, -0.55)(x * side, y),
-        (x, y) => hypot(x * side - 0.032, y - 0.39) - 0.03,
-      );
-      const layer =
-        (inside: number, thick: number): Field =>
-        (x, y, z) => {
-          const across = outline(x, y, z) + inside;
-          const deep = abs(z - back(x)) * 0.92 - thick;
-          return hypot(max(across + EDGE, 0), max(deep + EDGE, 0)) + min(0, max(across + EDGE, deep + EDGE)) - EDGE;
-        };
-      const spots: Field = (x, y) =>
-        min(oval(0.2, 0.5, 0.045, 0.032, 0.62)(x * side, y), oval(0.13, 0.31, 0.03, 0.022, -0.55)(x * side, y));
-      return [
-        piece(sculptBig(layer(0, 0.0125), 0.0105), 'dark'),
-        piece(thinLine(sculptBig(layer(0.021, 0.017), 0.0105), 1), 'plain'),
-        piece(thinLine(sculptBig(keep(layer(0.021, 0.0215), spots), 0.0085), 1), 'mark'),
-      ];
-    };
-    DRAFTS.wings = {
-      covers: { body: NOWHERE },
-      bends: stiffBehind(1),
-      body: () => [...wing(1), ...wing(-1)],
-    };
-  }
-
-  // 18 A short cape that ends above every tail
-  {
-    const [FROM, TO] = [1.9, PI * 2 - 1.9];
-    /** From the middle of its back to its front edges, where its hem comes up in one round line. */
-    const aside = (angle: number) => smooth(abs(angle - PI), 0.9, 2.4);
-    const FOLDS = 9;
-    const shape: Drape = {
-      far: (angle, down) => 0.15 + 0.02 * down + (0.145 + folds(angle, FOLDS) * 0.018) * down ** 1.6,
-      top: () => 0.482,
-      low: (angle) => 0.228 + 0.16 * aside(angle) - 0.004 * folds(angle, FOLDS) + 0.075 * atTail(angle, 0.62),
-      thick: 0.009,
-      from: FROM,
-      to: TO,
-      deep: 0.98,
-      lining: 1,
-      around: [72, 32, 16],
-      rows: [9, 5, 3],
-    };
-    flares.cape = { ...flareOf(shape), from: 0.482 };
-    const neck = ring([0, 0.478, 0], [0.148, 0.143], 0.02, 1.25);
-    DRAFTS.cape = {
-      covers: { body: NOWHERE },
-      bends: stiffBehind(1),
-      body: () => [
-        piece(drape(shape), 'printed'),
-        ...valleys(FOLDS)
-          .filter((angle) => angle > FROM + 0.2 && angle < TO - 0.2)
-          .map((angle, i) => piece(crease(shape, angle, 0.45 + (i % 2) * 0.15), 'dark')),
-        piece(sculptBig(neck, 0.0105), 'mark'),
-        inkOn(
-          neck,
-          keep(TORSO, (_, y) => 0.42 - y),
-          0.003,
-        ),
-        piece(
-          dot(new THREE.Vector3(0, 0.474, 0.16), new THREE.Vector3(0, -0.1, 1).normalize(), [0.026, 0.014]),
-          'own',
-          GOLD,
-        ),
-      ],
-    };
-  }
-
-  Object.assign(tools.GARMENTS, DRAFTS);
-  for (const [name, [chest, tail, body, sleeve]] of Object.entries(OFF)) {
-    Object.assign(tools.THICKNESS, { [name]: chest });
-    Object.assign(tools.TAIL_OUT, { [name]: tail });
-    Object.assign(tools.BESIDE_ARM, { [name]: { body, sleeve } });
-  }
+  return made as Record<LaterClothes, Garment>;
 }
