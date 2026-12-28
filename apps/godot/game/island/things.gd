@@ -256,7 +256,7 @@ func _add_fire(prop: Prop, number: int) -> void:
 func _make_flames() -> void:
 	flames = MultiMesh.new()
 	flames.transform_format = MultiMesh.TRANSFORM_3D
-	flames.mesh = Flames.sheets(Flames.EMBERS, Flames.PUFFS)
+	flames.mesh = Flames.sheets(Flames.EMBERS, Flames.PUFFS, Flames.WAFTS)
 	flames.instance_count = fires.size()
 	for i in fires.size(): _show_fire(i)
 	var node := MultiMeshInstance3D.new()
