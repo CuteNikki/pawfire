@@ -20,6 +20,7 @@ func run() -> void:
 	is_equal([Sounds.the().settings.menu_volume, soundscape.voice._settings.hears_until, Sounds.the().is_silenced(&"rain")], [40, 30, true], "settings")
 	Settings.change({ &"menu_volume": 100, &"hears_until": 20, &"silenced": [] })
 	await interface()
+	soundscape.free()
 	session.free()
 
 func interface() -> void:

@@ -29,8 +29,8 @@ const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
 const LEVELS_OF_CLOTHES: Levels = { 0: 0.0013, 1: 0.004, 2: 0.0095 };
 /** The lines around tails have few triangles to begin with. */
 const LEVELS_OF_RIMS: Levels = { 0: 0.0003, 1: 0.0006, 2: 0.001 };
-/** How many triangles what's worn may have at each level, by what its name begins with, and how much further off it is with each try until then. */
-const MOST: Record<string, number[]> = { clothes: [7000, 2600, 1050], hat: [5700, 1800, 800], neck: [2600, 800, 300], glasses: [1200, 850, 300] };
+/** How many triangles something may have at each level, by a part of its name, and how much further off it is with each try until then. */
+const MOST: Record<string, number[]> = { clothes: [7000, 2600, 1050], hat: [5700, 1800, 800], neck: [2600, 800, 300], glasses: [1200, 850, 300], head: [6600, 2300, 700], body: [6500, 2000, 750] };
 const COARSER = 1.04;
 /** How deep what's sewn on has to be inside of the cloth to be left out, in metres. */
 const SEWN_IN = 0.004;
@@ -163,7 +163,7 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
   for (let k = 0; k < all; k++) own[k * 4 + 3]! += (close ? CLOSE_HAT : piece[k]) * 8 + fold[k] * 0.9;
   for (const [i, error] of Object.entries(levels).map(([level, error]) => [Number(level), error] as const)) {
     const made = (off: number) => Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, off), (corner) => corner + first)));
-    const most = MOST[name.split('-')[0]!]?.[i] ?? Infinity;
+    const most = name.split('-').map((part) => MOST[part]).find((one) => one)?.[i] ?? Infinity;
     let off = error;
     let index = made(off);
     while (index.length / 3 > most) index = made((off *= COARSER));
