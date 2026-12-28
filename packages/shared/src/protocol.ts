@@ -70,6 +70,8 @@ export interface Pose {
   gait?: number;
   /** How far down they are: 1 in a crouch, 2 on all fours. */
   low?: Low;
+  /** Whether they doze, as nothing has been done with them for long. Nobody does that in a crouch. */
+  dozes?: true;
 }
 
 /** How many ways to walk there are at most, as many as fit into half a byte beside none. */
@@ -187,6 +189,8 @@ export type ClientEvent =
   | { type: 'get-up' }
   /** To know how long an answer takes, which is a `pong`. */
   | { type: 'ping' }
+  /** Says every now and then that their game goes on, which stands still in a browser's tab in the background. */
+  | { type: 'awake' }
   /** `at` is how many moves there were before that one, to know which position it's for. */
   | { type: 'play'; move: Move; at: number }
   | { type: 'give-up' }
@@ -356,7 +360,7 @@ const isLow = (value: unknown): value is Low => value === 1 || value === 2;
 
 function parsePose(value: unknown): Pose | null {
   if (!isRecord(value)) return null;
-  const { x, y, z, yaw, speed, grounded, flies, gait, low } = value;
+  const { x, y, z, yaw, speed, grounded, flies, gait, low, dozes } = value;
   const numbers = [x, y, z, yaw, speed];
   if (!numbers.every((number) => Number.isFinite(number)) || typeof grounded !== 'boolean') return null;
   return {
@@ -369,6 +373,7 @@ function parsePose(value: unknown): Pose | null {
     ...(flies === true && { flies }),
     ...(isGait(gait) && { gait }),
     ...(isLow(low) && { low }),
+    ...(dozes === true && !isLow(low) && { dozes }),
   } as Pose;
 }
 
@@ -481,6 +486,7 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'snowball':
     case 'get-up':
     case 'ping':
+    case 'awake':
     case 'give-up':
       return { type: event.type };
     case 'sit-down': {

@@ -55,6 +55,13 @@ test('how far down someone is arrives beside all of that, and takes up nothing',
   expect(readMoves(plain.buffer).moves[0]?.[1]).not.toHaveProperty('low');
 });
 
+test('that someone dozes takes up nothing either', () => {
+  const pose: Pose = { x: 1, y: 0, z: 2, yaw: 0, speed: 0, grounded: true, gait: GAITS };
+  const packed = packMoves({ time: 0, moves: [[3, { ...pose, dozes: true }]] });
+  expect(packed.length).toBe(packMoves({ time: 0, moves: [[3, pose]] }).length);
+  expect(readMoves(packed.buffer).moves[0]?.[1]).toEqual({ ...pose, dozes: true });
+});
+
 test('whoever is further away can wait', () => {
   expect(turnsAt(3)).toBe(1);
   expect(turnsAt(50)).toBeGreaterThan(1);
