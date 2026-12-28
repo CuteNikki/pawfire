@@ -55,32 +55,38 @@ const spot = (side: number, around: number, up: number, away: number) => {
   return onHead(out).addScaledVector(out, away);
 };
 
-/** Whose arms lie on something else than a plain head, or end behind an ear or gills. All others have the same. */
+/** Whose arms lie on something else than a plain head, or end before an ear or gills. All others have the same. */
 const OWN_ARMS: readonly Species[] = ['fox', 'redPanda', 'raccoon', 'monkey', 'dog', 'sheep', 'axolotl'];
 /** Whose glasses fit a head. */
 export const glassesFit = (species: Species): Species | 'usual' => (OWN_ARMS.includes(species) ? species : 'usual');
 
-/** How far around an arm ends, in degrees: hidden in what grows on the side there, or else shortly past where a head is widest. */
+/** How far around an arm ends, in degrees: shortly before what grows on the side there, or else shortly past where a head is widest. */
 function endOf(fit: Species) {
   const [ground, whole] = [groundOf(fit), headField(fit, true)];
-  let [sum, all, widest, most] = [0, 0, 0, 0];
+  let [widest, most] = [0, 0];
   for (let around = 70; around <= 110; around++) {
-    const out = towards(around, 0);
-    const at = onHead(out, ground);
-    if (at.x > most) [widest, most] = [around, at.x];
-    const thick = onHead(out, whole).distanceTo(at);
-    if (thick < ROOTED) continue;
-    sum += thick * around;
-    all += thick;
+    const { x } = onHead(towards(around, 0), ground);
+    if (x > most) [widest, most] = [around, x];
+    // Ears and gills move, so an arm that went into one would be seen to end in nothing
+    for (let up = LOWEST; up <= HIGHEST; up += 2) {
+      const out = towards(around, up);
+      if (onHead(out, whole).distanceTo(onHead(out, ground)) > ROOTED) return around - BEFORE_EAR;
+    }
   }
-  return all ? { end: sum / all, hidden: true } : { end: widest + PAST, hidden: false };
+  return widest + PAST;
 }
-/** From how thick on something is an ear and not a cheek, in metres, and how far past the middle of a head arms go, in degrees. */
-const ROOTED = 0.03;
+/** Between which heights an arm is there, in degrees up. */
+const [LOWEST, HIGHEST] = [-8, 4];
+/** From how thick on something is an ear and not a cheek, in metres. */
+const ROOTED = 0.01;
+/** How far before an ear an arm ends, and how far past the middle of a head if there's none, in degrees. */
+const BEFORE_EAR = 5;
 const PAST = 3;
 
 /** Where arms begin, on everyone: in front of whatever heads differ in, and off the head. */
 const HINGE = { around: 58, up: -1, away: 0.017 };
+/** How far around the longest arms go from there, in degrees. */
+const LONGEST = 33;
 /** How thick an arm is there. */
 const AT_HINGE = 0.0078;
 
@@ -132,16 +138,19 @@ function tube(
 /** An arm along the side of a head, close to it, to a tip that's bent down a little. It ends before it could be seen from behind. */
 function arm(side: number, fit: Species) {
   const ground = groundOf(fit);
-  const { end, hidden } = endOf(fit);
+  const end = endOf(fit);
+  // The bend is the same on everyone, and what's before it is shorter where there's less room
+  const share = (end - HINGE.around) / LONGEST;
   const beside = (before: number, up: number, off = OFF_FUR) => {
     const out = towards((end - before) * side, up);
     return onHead(out, ground).addScaledVector(out, off);
   };
   const spots = [
     hingeOf(side),
-    beside(18, 1.5, 0.005),
-    beside(9, 1.8),
-    ...(hidden ? [beside(0, 3)] : [beside(3.5, 0.2), beside(0, -4.5)]),
+    beside(18 * share, 1.5, 0.005),
+    beside(3.5 + 5.5 * share, 1.8),
+    beside(3.5, 0.2),
+    beside(0, -4.5),
   ];
   const steps = 12;
   return tube(
