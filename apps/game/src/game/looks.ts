@@ -142,6 +142,12 @@ export const MOUTH_NAMES: Record<Mouth, string> = {
   smirk: 'Smirk',
   tiny: 'Tiny',
   tongue: 'Tongue',
+  fangs: 'Fangs',
+  grin: 'Grin',
+  underbite: 'Underbite',
+  blep: 'Blep',
+  wobbly: 'Wobbly',
+  pout: 'Pout',
 };
 
 export const NECK_NAMES: Record<Neckwear, string> = {
