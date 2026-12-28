@@ -132,6 +132,22 @@ skipDarkLights();
 const INK = '#2b2030';
 export const OUTLINE_WIDTH = 0.011;
 
+/**
+ * How much closer to the camera than it is something is drawn that hangs down from the neck, in metres, for what lies under
+ * it not to cut into its line. Up at the head it's where it is.
+ */
+const HANGS = { nearer: 0.045, from: 0.44, to: 0.475 };
+/** Draws what's around a neck like that. Its line needs the same. */
+export function drawNearer(shader: Parameters<THREE.Material['onBeforeCompile']>[0]) {
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <project_vertex>',
+    `#include <project_vertex>
+    float nearer = ${HANGS.nearer} * (1.0 - smoothstep(${HANGS.from}, ${HANGS.to}, position.y));
+    vec4 closer = projectionMatrix * (mvPosition + vec4(0.0, 0.0, nearer, 0.0));
+    gl_Position.z = closer.z / closer.w * gl_Position.w;`,
+  );
+}
+
 const lines = new Set<THREE.Material>();
 let linesShown = true;
 /** Draws the lines around everything, or leaves them all out. */
@@ -140,9 +156,9 @@ export function showLines(on: boolean) {
   for (const line of lines) line.visible = on;
 }
 
-export function makeOutline(width = OUTLINE_WIDTH) {
+export function makeOutline(width = OUTLINE_WIDTH, hangs = false) {
   const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  material.defines = { LINE_WIDTH: width.toFixed(5) };
+  material.defines = { LINE_WIDTH: width.toFixed(5), ...(hangs && { HANGS: '' }) };
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
@@ -150,6 +166,7 @@ export function makeOutline(width = OUTLINE_WIDTH) {
     );
     // Shapes without folds don't have this, and get 0 for it
     shader.vertexShader = `attribute float fold;\n${shader.vertexShader}`;
+    if (hangs) drawNearer(shader);
   };
   material.visible = linesShown;
   lines.add(material);
@@ -179,6 +196,8 @@ export function lineLike({ defines }: THREE.Material) {
  */
 export const outline = makeOutline();
 export const jointOutline = makeOutline();
+/** For what's around a neck. */
+export const neckOutline = makeOutline(OUTLINE_WIDTH, true);
 const stretchOutline = makeOutline();
 
 const thinLines = new Map<number, THREE.Material>();

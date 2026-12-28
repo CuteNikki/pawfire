@@ -9,6 +9,7 @@ import {
   flat,
   join,
   markFolds,
+  markLine,
   measure,
   mirrored,
   ring,
@@ -19,6 +20,7 @@ import {
   type Field,
   type Vector,
 } from './sculpt';
+import { OUTLINE_WIDTH } from './toon';
 
 /**
  * The cat's shape, in metres, standing on y = 0 and looking along +z. The body is one skin over these
@@ -958,18 +960,20 @@ function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
 }
 
 function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
+  const { smoothstep } = THREE.MathUtils;
   const field = neckwearField(kind);
   const geometry = sculpt(field, [-0.26, 0.24, -0.24], [0.26, 0.6, 0.3], 0.008);
-  markFolds(geometry, join(0.001, field, torso));
-  // No line along the side that faces the neck, where it would only peek out
+  markLine(geometry, field, OUTLINE_WIDTH);
+  // No line along the side that faces the neck, where it would only peek out. What hangs down from there has one all around.
   const folds = geometry.getAttribute('fold');
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
   for (let i = 0; i < position.count; i++) {
     const [x, z] = [position.getX(i), position.getZ(i)];
     const outward = (x * normal.getX(i) + z * normal.getZ(i)) / Math.hypot(x, z);
+    const isAround = smoothstep(position.getY(i), NECK_HEIGHT - 0.075, NECK_HEIGHT - 0.045);
     if (Math.hypot(x, z) > 0.2) continue;
-    folds.setX(i, Math.max(folds.getX(i), 1 - THREE.MathUtils.smoothstep(outward, 0.1, 0.6)));
+    folds.setX(i, Math.max(folds.getX(i), isAround * (1 - smoothstep(outward, 0.1, 0.6))));
   }
   return geometry;
 }
