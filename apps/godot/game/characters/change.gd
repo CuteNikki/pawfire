@@ -65,11 +65,19 @@ var _from: Joints
 var _after: StringName
 var _pose := Joints.new()
 var _takes_its_time := false
+## How far the pose it turns into is turned around, without a jump after a whole turn.
+var _twist := 0.0
 
 
 ## How far a paw has to reach for something for that to take longer to end, and how long that takes whoever jumps then, in seconds.
 const IS_OUT := 0.3
 const JUMPS_WITH_PAW_OUT := 0.3
+
+## How long it takes to turn back from the middle of a turn, for each radian of it, in seconds.
+const TURNS_IN := 0.28
+## From how far on it's one that takes the feet along, in radians.
+const TURNED := 0.8
+
 
 ## Whether a paw is behind its back, from where it takes a while to get around the body.
 static func _is_behind(joints: Joints) -> bool:
@@ -83,6 +91,9 @@ static func posture_of(action: StringName) -> String:
 
 func _init(from: Joints, before: StringName, after: StringName) -> void:
 	_from = Joints.new().copy(from)
+	# Whoever is in the middle of a turn goes on the short way
+	_from.twist = wrapf(from.twist, -PI, PI)
+	_twist = _from.twist
 	_after = after
 	var was := posture_of(before)
 	var is_now := posture_of(after)
@@ -100,19 +111,26 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 	elif way:
 		_seconds = way[0]
 		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
-	else: _seconds = 0.55 if before == after or is_out else 0.32
+	else: _seconds = 0.55 if before == after or is_out or &"dance" in [before, after] else 0.32
 	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
 
 
 ## The pose `seconds` later, on the way to `to`.
 func update(to: Joints, seconds: float) -> Joints:
 	if not _time and _takes_its_time and _is_behind(_from) != _is_behind(to): _seconds = maxf(_seconds, AROUND_SECONDS)
+	if not _time: _seconds = maxf(_seconds, absf(wrapf(to.twist - _twist, -PI, PI)) * TURNS_IN)
 	_time += seconds
 	progress = minf(1.0, _time / _seconds)
 	_pose.copy(_from)
 	if onto: return _roll_over(to)
 	var gone := Poses.smooth(0.0, 1.0, progress)
 	_pose.blend(to, gone, gone)
+	# What it turns into may be turning itself, all the way around
+	_twist += wrapf(to.twist - _twist, -PI, PI)
+	_pose.twist = lerpf(_from.twist, _twist, gone)
+	# Its feet go around with it, and only stand by themselves where it isn't turned around
+	if absf(_twist - _from.twist) > TURNED:
+		_pose.loose = lerpf(_from.loose, to.loose, Poses.smooth(0.75, 1.0, progress) if _from.loose > to.loose else Poses.smooth(0.0, 0.25, progress))
 	if _halfway: _pose.lean_to(_halfway, Poses.during(0.0, 1.0, progress) * 0.9)
 	# From its back or side it turns onto its belly first, and half around always the same way
 	_pose.roll = _from.roll + RemoteMotion.turn(_from.roll, to.roll) * Poses.smooth(0.0, 0.65, progress)
