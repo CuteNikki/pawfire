@@ -72,7 +72,7 @@ func _stay_out(action: StringName, place: StringName, style: int, what: StringNa
 			animal.update(state, FRAME)
 			for is_left: bool in [true, false]:
 				if (animal.pose.left_head if is_left else animal.pose.right_head) < THERE: continue
-				var out := ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left), hat)
+				var out := ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left), animal._hat)
 				least = minf(least, out)
 				arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
 				if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.98: most = maxf(most, out)

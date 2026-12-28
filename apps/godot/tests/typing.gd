@@ -214,7 +214,7 @@ func _look_at_ways(what: String, hat: String, clothes: String) -> void:
 				# Where that is, is up to what's in it
 				if (animal._left_holds if is_left else animal._right_holds) > 0.5: continue
 				var paw := ArmSpots.paw(animal, is_left)
-				head = minf(head, ArmSpots.out_of_head(animal, paw, hat))
+				head = minf(head, ArmSpots.out_of_head(animal, paw, animal._hat))
 				chest = minf(chest, ArmSpots.out_of_chest(paw))
 				if (animal.pose.left_head if is_left else animal.pose.right_head) == 0.0: arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
 				long = maxf(long, ArmSpots.length(animal, is_left))
