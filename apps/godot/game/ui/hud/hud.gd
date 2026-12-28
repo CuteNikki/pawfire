@@ -291,7 +291,7 @@ func _snow_hint(is_quiet: bool) -> Variant:
 	# Phones have a button for it
 	if _has_learned or Ui.device == &"touch" or not UiState.the.snowball or is_quiet: return null
 	return H.panel(&"Hint", H.row([
-		KeyCap.key("Right") if Ui.device == &"pad" else KeyCap.key(Keys.name_for(&"snowball")), H.label("Throw it" if UiState.the.snowball == &"held" else "Make a snowball", &"Bold"),
+		KeyCap.key("Right" if Ui.device == &"pad" else Keys.name_for(&"snowball"), &"KeyCapRound"), H.label("Throw it" if UiState.the.snowball == &"held" else "Make a snowball", &"Bold"),
 	]), { &"size_flags_horizontal": H.MIDDLE })
 
 func render() -> Variant:

@@ -10,14 +10,14 @@ const NAMES := {
 const SHAPES := { &"south": &"x", &"east": &"circle", &"west": &"square", &"north": &"triangle" }
 const HEIGHT := 24
 
-static func _cap(inner: Dictionary) -> Dictionary:
-	return H.panel(&"KeyCap", H.of(CenterContainer, {}, inner), { &"custom_minimum_size": Vector2(HEIGHT, HEIGHT), &"size_flags_vertical": H.MIDDLE, &"size_flags_horizontal": H.MIDDLE })
+static func _cap(inner: Dictionary, kind := &"KeyCap") -> Dictionary:
+	return H.panel(kind, H.of(CenterContainer, {}, inner), { &"custom_minimum_size": Vector2(HEIGHT, HEIGHT), &"size_flags_vertical": H.MIDDLE, &"size_flags_horizontal": H.MIDDLE })
 
-static func key(name: String) -> Dictionary: return _cap(H.label(name, &"Bold"))
+static func key(name: String, kind := &"KeyCap") -> Dictionary: return _cap(H.label(name, &"Bold"), kind)
 
-static func button(which: StringName) -> Dictionary:
-	if Pad.family == &"playstation" and which in SHAPES: return _cap(H.icon(SHAPES[which], 14))
-	return key(NAMES[Pad.family].get(which, String(which).capitalize()))
+static func button(which: StringName, kind := &"KeyCap") -> Dictionary:
+	if Pad.family == &"playstation" and which in SHAPES: return _cap(H.icon(SHAPES[which], 14), kind)
+	return key(NAMES[Pad.family].get(which, String(which).capitalize()), kind)
 
 # The key for a button that can be clicked as well, unless there are none, or the player knows them all
 static func shown(action: StringName) -> String:
@@ -26,7 +26,7 @@ static func shown(action: StringName) -> String:
 # It next to what the button says
 static func menu(action: StringName) -> Variant: return key(shown(action)) if shown(action) else null
 
-# What to press for something that can be tapped as well, with whatever the player uses
-static func action(name: StringName, which: StringName) -> Variant:
+# What to press for something that can be tapped as well, with whatever the player uses. At the end of a pill it's a &"KeyCapRound".
+static func action(name: StringName, which: StringName, kind := &"KeyCap") -> Variant:
 	if Ui.device == &"touch": return null
-	return button(which) if Ui.device == &"pad" else key(Keys.name_for(name))
+	return button(which, kind) if Ui.device == &"pad" else key(Keys.name_for(name), kind)
