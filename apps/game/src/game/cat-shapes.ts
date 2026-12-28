@@ -899,6 +899,19 @@ export function headField(species: Species, bare: boolean) {
   return crown && !bare ? join(crown.melt, face, mirrored(crown.field)) : face;
 }
 
+/** A head as straps lie on it: with its muzzle, cheeks and wool, but without ears that hang or stand off its sides. */
+const grounds = new Map<Species, Field>();
+export function groundOf(species: Species): Field {
+  let field = grounds.get(species);
+  if (!field) {
+    const { muzzle, muzzleMelt, aside, crown } = HEADS[species];
+    const face = join(muzzleMelt, SKULL, muzzle);
+    field = !aside ? headField(species, true) : crown && !crown.horns ? join(0.05, face, mirrored(crown.field)) : face;
+    grounds.set(species, field);
+  }
+  return field;
+}
+
 function makeHead(species: Species, bare: boolean) {
   const { inside, front, colored, crown, aside } = HEADS[species];
   const field = headField(species, bare);

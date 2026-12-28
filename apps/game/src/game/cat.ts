@@ -598,7 +598,9 @@ export class Cat {
       ]),
       ...(clothes === 'none' ? [] : [{ piece: 'clothes', shape: garmentShape(clothes), joints: body } as const]),
       ...(hat === 'none' ? [] : [{ piece: 'hat', shape: hatShape(hat, species), joints: at.head } as const]),
-      ...(glasses === 'none' ? [] : [{ piece: 'glasses', shape: glassesShape(glasses), joints: at.head } as const]),
+      ...(glasses === 'none'
+        ? []
+        : [{ piece: 'glasses', shape: glassesShape(glasses, species), joints: at.head } as const]),
       ...(neck === 'none'
         ? []
         : [{ piece: 'neckwear', shape: catShapes.neckwear(neck), joints: at.neckwear } as const]),
@@ -659,7 +661,7 @@ export class Cat {
     }
     glasses.clear();
     if (look.glasses !== 'none' && glassesFabric.materials.hat) {
-      glasses.add(outlined(glassesShape(look.glasses), glassesFabric.materials.hat, outline));
+      glasses.add(outlined(glassesShape(look.glasses, look.species), glassesFabric.materials.hat, outline));
     }
     for (const part of this.garment) {
       part.visible = look.clothes !== 'none';

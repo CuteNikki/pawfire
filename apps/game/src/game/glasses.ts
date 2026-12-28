@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { GLASSES, type Glasses } from '@campfire/shared';
+import { GLASSES, SPECIES, type Glasses, type Species } from '@campfire/shared';
 
-import { onHead } from './cat-shapes';
-import { CREAM, INK, piece, thinLine, towards, wire } from './sewing';
+import { made } from './bands';
+import { groundOf, headField, onHead } from './cat-shapes';
+import type { Field } from './sculpt';
+import { CREAM, INK, onto, piece, thinLine, towards, wire } from './sewing';
 import { once } from './shape-store';
 
 /** Glasses, seen from the middle of the head. They sit in front of the eyes, which are in the same place on every animal. */
@@ -18,8 +20,11 @@ const FACES = [25, -5] as const;
 /** How far in front of the fur the middle of a lens is, and how thick the wire is, in metres. */
 const AWAY = 0.024;
 const WIRE = 0.0095;
-/** How far off the fur the middle of a wire that lies on it is. */
-const ON_FUR = 0.0075;
+/** The arms get thinner from the lenses to their tips. */
+const ARM = [0.0082, 0.0066] as const;
+/** Where they lie on the fur they're flat, or they'd stick out from behind: how thick they are there, and how far off it their middle is. */
+const FLAT = 0.003;
+const OFF_FUR = 0.0012;
 
 /** The edge of a lens, by the angle around its middle: across, away from the nose, and up. */
 type Edge = (angle: number) => [across: number, up: number];
@@ -50,11 +55,78 @@ const spot = (side: number, around: number, up: number, away: number) => {
   return onHead(out).addScaledVector(out, away);
 };
 
-function make(kind: Exclude<Glasses, 'none'>) {
+/** Whose arms lie on something else than a plain head, or end behind an ear or gills. All others have the same. */
+const OWN_ARMS: readonly Species[] = ['fox', 'redPanda', 'raccoon', 'monkey', 'dog', 'sheep', 'axolotl'];
+/** Whose glasses fit a head. */
+export const glassesFit = (species: Species): Species | 'usual' => (OWN_ARMS.includes(species) ? species : 'usual');
+
+/** How far around an arm ends, in degrees: hidden in what grows on the side there, or else shortly past where a head is widest. */
+function endOf(fit: Species) {
+  const [ground, whole] = [groundOf(fit), headField(fit, true)];
+  let [sum, all, widest, most] = [0, 0, 0, 0];
+  for (let around = 70; around <= 110; around++) {
+    const out = towards(around, 0);
+    const at = onHead(out, ground);
+    if (at.x > most) [widest, most] = [around, at.x];
+    const thick = onHead(out, whole).distanceTo(at);
+    if (thick < ROOTED) continue;
+    sum += thick * around;
+    all += thick;
+  }
+  return all ? { end: sum / all, hidden: true } : { end: widest + PAST, hidden: false };
+}
+/** From how thick on something is an ear and not a cheek, in metres, and how far past the middle of a head arms go, in degrees. */
+const ROOTED = 0.03;
+const PAST = 3;
+
+/** An arm through some spots, thinner towards its end, which is round. */
+function arm(spots: THREE.Vector3[], ground: Field) {
+  const curve = new THREE.CatmullRomCurve3(spots, false, 'centripetal');
+  const [first, last] = ARM;
+  const long = curve.getLength();
+  const [steps, sides] = [15, 8];
+  const straight = 1 - last / long;
+  // Closer to each other where it bends, and around its tip
+  const rings = [
+    ...Array.from({ length: steps }, (_, i) => [(1 - (1 - i / (steps - 1)) ** 1.5) * straight, 1] as const),
+    ...[0.45, 0.8, 0.96].map((by) => [straight + (1 - straight) * by, Math.sqrt(1 - by * by)] as const),
+  ];
+  const corners = rings.flatMap(([share, wide]) => {
+    const far = (first + (last - first) * share) * wide;
+    const high = THREE.MathUtils.lerp(first, FLAT, THREE.MathUtils.smoothstep(share, 0.1, 0.6)) * wide;
+    const spot = curve.getPointAt(share);
+    const along = curve.getTangentAt(share);
+    // Never into the fur, whatever is between two spots
+    const near = onto(ground, spot, OFF_FUR);
+    const [at, { out }] = [ground(spot.x, spot.y, spot.z) < OFF_FUR ? near.at : spot, near];
+    const up = out.addScaledVector(along, -out.dot(along)).normalize();
+    const aside = along.clone().cross(up);
+    return Array.from({ length: sides }, (_, k) => {
+      const angle = (k / sides) * TURN;
+      return at
+        .clone()
+        .addScaledVector(up, cos(angle) * high)
+        .addScaledVector(aside, sin(angle) * far);
+    });
+  });
+  const tip = corners.push(onto(ground, curve.getPointAt(1), OFF_FUR).at) - 1;
+  const index = rings.slice(1).flatMap((_, i) =>
+    Array.from({ length: sides }, (__, k) => {
+      const [a, b] = [i * sides + k, i * sides + ((k + 1) % sides)];
+      return [a, b, b + sides, a, b + sides, a + sides];
+    }).flat(),
+  );
+  for (let k = 0; k < sides; k++) index.push(tip - sides + k, tip - sides + ((k + 1) % sides), tip);
+  return thinLine(made(corners, index), 0.6);
+}
+
+function make(kind: Exclude<Glasses, 'none'>, fit: Species | 'usual') {
   const edge = EDGES[kind];
   const pieces: THREE.BufferGeometry[] = [];
   const inner: THREE.Vector3[] = [];
-  const temples: THREE.Vector3[][] = [];
+  const own = fit === 'usual' ? 'cat' : fit;
+  const ground = groundOf(own);
+  const { end, hidden } = endOf(own);
   for (const side of [-1, 1]) {
     const facing = new THREE.Quaternion().setFromUnitVectors(AHEAD, towards(FACES[0] * side, FACES[1]));
     const middle = spot(side, ...EYE, AWAY);
@@ -92,13 +164,29 @@ function make(kind: Exclude<Glasses, 'none'>) {
     }
     const outermost = around.reduce((best, at) => (at.x * side > best.x * side ? at : best));
     inner.push(place(edge(kind === 'hearts' ? TURN * 0.8 : PI * 0.96)));
-    // Along the side of the head, and lower behind it, where hats end
-    const temple = [outermost, spot(side, 60, -2, 0.019), spot(side, 78, 1, 0.01), spot(side, 98, 1, ON_FUR)];
-    temples.push([...temple, spot(side, 122, -3, ON_FUR), spot(side, 150, -10, ON_FUR)]);
+    // Along the side of the head, close to it, to a tip that's bent down a little. It ends before it could be seen from behind.
+    const beside = (before: number, up: number, off = OFF_FUR) => {
+      const out = towards((end - before) * side, up);
+      return onHead(out, ground).addScaledVector(out, off);
+    };
+    const hinge = towards(58 * side, -1);
+    const off = onHead(hinge, ground).addScaledVector(hinge, 0.017);
+    pieces.push(
+      piece(
+        arm(
+          [
+            outermost,
+            off,
+            beside(18, 1.5, 0.005),
+            beside(9, 1.8),
+            ...(hidden ? [beside(0, 3)] : [beside(3.5, 0.2), beside(0, -4.5)]),
+          ],
+          ground,
+        ),
+        'plain',
+      ),
+    );
   }
-  // One wire all around the head: ends would lie on the fur with nothing to hold on to, as most ears are on top
-  const [from, to] = temples as [THREE.Vector3[], THREE.Vector3[]];
-  pieces.push(piece(wire([...from, spot(1, 180, -13, ON_FUR), ...to.reverse()], WIRE * 0.85, false, 44), 'plain'));
   const [right, left] = inner as [THREE.Vector3, THREE.Vector3];
   const over = right.clone().lerp(left, 0.5);
   over.set(0, over.y + 0.012, onHead(towards(0, -3)).z + 0.02);
@@ -106,5 +194,16 @@ function make(kind: Exclude<Glasses, 'none'>) {
   return mergeGeometries(pieces);
 }
 
-export const glassesShape = (kind: Exclude<Glasses, 'none'>) => once(`${kind} glasses`, () => make(kind));
-export const glassesTasks = () => GLASSES.flatMap((kind) => (kind === 'none' ? [] : [() => glassesShape(kind)]));
+export const glassesShape = (kind: Exclude<Glasses, 'none'>, species: Species) => {
+  const fit = glassesFit(species);
+  return once(`${kind} glasses ${fit}`, () => make(kind, fit));
+};
+/** Each with an animal of everyone it fits. */
+export const glassesTasks = () =>
+  GLASSES.flatMap((kind) =>
+    kind === 'none'
+      ? []
+      : SPECIES.filter((species) => species === 'cat' || glassesFit(species) === species).map(
+          (species) => () => glassesShape(kind, species),
+        ),
+  );

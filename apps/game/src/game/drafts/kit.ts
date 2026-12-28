@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 
-import type { Species } from '@campfire/shared';
-
 import { band as bandAt, HALFWAY, lineOn as lineAt, made, STEP, type Band, type Under } from '../bands';
-import { headField, HEADS, SKULL } from '../cat-shapes';
-import { join, mirrored, type Field } from '../sculpt';
+import type { Field } from '../sculpt';
 import { onto } from '../sewing';
+
+export { groundOf } from '../cat-shapes';
 
 export { made };
 
@@ -17,19 +16,6 @@ type Spot = THREE.Vector3;
 /** Which of the three levels is made. */
 export const level = () => Number(Reflect.get(globalThis, 'draftLevel') ?? 0);
 const at = <T>(of: readonly [T, T, T]) => of[level()]!;
-
-/** A head as straps lie on it: with its muzzle, cheeks and wool, but without ears that hang or stand off its sides. */
-const grounds = new Map<Species, Field>();
-export function groundOf(species: Species): Field {
-  let field = grounds.get(species);
-  if (!field) {
-    const { muzzle, muzzleMelt, aside, crown } = HEADS[species];
-    const face = join(muzzleMelt, SKULL, muzzle);
-    field = !aside ? headField(species, true) : crown && !crown.horns ? join(0.05, face, mirrored(crown.field)) : face;
-    grounds.set(species, field);
-  }
-  return field;
-}
 
 /** Where something is from outside, level with `y` and so many degrees around from the front to the left. */
 export function around(field: Field, degrees: number, y: number, by = 0) {
