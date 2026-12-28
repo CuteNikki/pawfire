@@ -19,6 +19,7 @@ func run() -> void:
 	is_true(not _land.springs.is_empty(), "there's a hot spring")
 	for spring in _land.springs: _look_at(Vector3(spring.x, spring.water + DEEP, spring.z), spring.water, "in a hot spring")
 	_in_a_puddle()
+	_no_river_in_the_sea()
 	# Nothing on land
 	_count()
 	_stay(Vector3(_land.spawn.x, _land.terrain_height(_land.spawn.x, _land.spawn.z), _land.spawn.z), 3)
@@ -105,3 +106,16 @@ func _faces_up() -> void:
 		var turns := (places[i + 1] - places[i]).cross(places[i + 2] - places[i]).y
 		# Every other one of a strip is the other way around, and clockwise is the front
 		is_true((turns if i % 2 else -turns) > 0, "a ring faces up")
+
+# Between any two spots of the picture that tells where the river is, its middle is only where it really is
+func _no_river_in_the_sea() -> void:
+	const FLOWS := 4.0
+	var sea := Sea.new()
+	var image := sea._river(_land).get_image()
+	var wrong := 0
+	for y in image.get_height(): for x in image.get_width() - 1:
+		var far := image.get_pixel(x, y).b
+		var next := image.get_pixel(x + 1, y).b
+		if minf(far, next) > FLOWS + 1.0 and image.get_pixel(x, y).g * image.get_pixel(x + 1, y).g < 0.0 and lerpf(far, next, 0.5) < FLOWS: wrong += 1
+	is_equal(wrong, 0, "spots far from the river where the sea would flow")
+	sea.free()
