@@ -196,8 +196,9 @@ export class Session {
       },
       event: (event) =>
         this.inTurn(connection, event, (arrived) => {
-          // Whoever is blocked talks to everyone else
-          if ((event.type === 'chat' || event.type === 'typing') && relationTo(event.id) === 'blocked') return;
+          // Whoever is blocked talks to everyone else. That they stopped writing still counts, as they may have begun before.
+          if ((event.type === 'chat' || (event.type === 'typing' && event.on)) && relationTo(event.id) === 'blocked')
+            return;
           playEvent(event);
           // Before they are even there, if they don't get in
           if (event.type === 'measure') {
