@@ -188,7 +188,13 @@ static func _usual() -> Dictionary[StringName, Variant]:
 	var all := defaults.duplicate()
 	# Phones have less to draw with, and get hot
 	if DisplayServer.is_touchscreen_available() and is_phone(): all.merge(QUALITIES[&"medium"], true)
+	all[&"less_motion"] = _wants_less_motion()
 	return all
+
+# Whether the player has asked their device for that
+static func _wants_less_motion() -> bool:
+	if OS.has_feature("web"): return true if JavaScriptBridge.eval("matchMedia('(prefers-reduced-motion: reduce)').matches", true) else false
+	return DisplayServer.accessibility_should_reduce_animation() == 1
 
 # How many pixels the island is drawn with for each one of the page, along one side. On screens with very fine pixels, twice as many
 # as the page has are enough.
@@ -200,7 +206,7 @@ static func is_phone() -> bool: return OS.has_feature("mobile") or OS.has_featur
 var values: Dictionary[StringName, Variant] = {}
 
 func _init() -> void:
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else OldSettings.find()
 	values = read(saved)
 	# Only for this time: -- --settings={"season":"fall"}
 	for argument in OS.get_cmdline_user_args():
