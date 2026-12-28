@@ -76,11 +76,18 @@ func _ready() -> void:
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
-	BrowserPage.prepare_shaders(world.season_seen())
+	_finish_shaders()
 	await FirstPress.come(self)
 	BrowserPage.show_game()
 	_curtain.leave()
 	music.begin()
+
+# Everything that the menu doesn't show yet, while someone looks at it
+func _finish_shaders() -> void:
+	if not OS.has_feature("web"): return
+	await BrowserPage.prepare_shaders(world.season_seen())
+	# Phones don't get them beforehand, so there it would only have them wait now instead of later
+	if not Settings.is_phone(): await world.try_night()
 
 func _add_layer(at: int, parts: Array) -> void:
 	var layer := CanvasLayer.new()

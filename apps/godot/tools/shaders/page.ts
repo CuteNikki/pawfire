@@ -68,6 +68,8 @@ declare global {
     /** The one that was compiled before, in its place. */
     ready?: WebGLProgram;
     isStandIn?: boolean;
+    /** Whether it only says how far away something is, for shadows. */
+    isDark?: boolean;
   }
   interface WebGLShader {
     text?: string;
@@ -91,6 +93,8 @@ const STAND_IN = [
   '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }',
   '#version 300 es\nprecision mediump float;\nout vec4 color;\nvoid main() { color = vec4(0.0); }',
 ] as const;
+const DARK = /^#define MODE_(RENDER_DEPTH|MIPMAP)\b/m;
+const COLORS = /^(layout\(.*\) )?out /m;
 /** Browsers learn about all of a program's numbers with the first one they are asked for, even if there's none with that name. */
 const ANY = '_';
 /** For how long to work on them before the page gets its turn, in ms. */
@@ -155,6 +159,7 @@ class Compiler {
   /** Those the driver isn't done with yet. */
   private readonly going = new Set<WebGLProgram>();
   private readonly own;
+  private readonly warmer;
   private standIn: WebGLProgram | null = null;
   lines: string[] = [];
 
@@ -174,6 +179,7 @@ class Compiler {
       getShaderParameter: gl.getShaderParameter.bind(gl),
       getProgramParameter: gl.getProgramParameter.bind(gl),
     };
+    this.warmer = new Warmer(gl);
     this.listen();
     this.remember();
   }
@@ -278,6 +284,7 @@ class Compiler {
       own.attachShader(program, shader);
       gl.deleteShader(shader);
     }
+    program.isDark = DARK.test(fragment) || !COLORS.test(fragment);
     this.finishLink(program, places, hands);
     return program;
   }
@@ -301,6 +308,7 @@ class Compiler {
     if (!own.getProgramParameter(program, gl.LINK_STATUS)) return;
     gl.getUniformLocation(program, ANY);
     gl.getUniformBlockIndex(program, ANY);
+    this.warmer.warm(program);
   }
 
   /** Until the driver works on fewer than that. */
@@ -312,6 +320,133 @@ class Compiler {
     const found: string[] = [];
     for (let i = 0; i < parts.length; i += 2) found.push(...this.lines.slice(parts[i]!, parts[i]! + parts[i + 1]!));
     return found.join('\n');
+  }
+}
+
+/** Its own places in the graphics card, which Godot never comes to: past all the pictures for pixels, and the last one for numbers. */
+const SAMPLERS: Record<string, number> = {};
+const WebGL = WebGL2RenderingContext;
+for (const [i, kind] of (
+  [
+    'SAMPLER_2D',
+    'SAMPLER_2D_ARRAY',
+    'SAMPLER_CUBE',
+    'SAMPLER_3D',
+    'SAMPLER_2D_SHADOW',
+    'SAMPLER_2D_ARRAY_SHADOW',
+    'SAMPLER_CUBE_SHADOW',
+    'INT_SAMPLER_2D',
+    'UNSIGNED_INT_SAMPLER_2D',
+    'UNSIGNED_INT_SAMPLER_2D_ARRAY',
+  ] as const
+).entries())
+  SAMPLERS[WebGL[kind]] = i;
+const [INTS, UINTS] = [
+  [WebGL.INT, WebGL.INT_VEC2, WebGL.INT_VEC3, WebGL.INT_VEC4] as number[],
+  [WebGL.UNSIGNED_INT, WebGL.UNSIGNED_INT_VEC2, WebGL.UNSIGNED_INT_VEC3, WebGL.UNSIGNED_INT_VEC4] as number[],
+];
+const COLUMNS: Record<number, number> = { [WebGL.FLOAT_MAT2]: 2, [WebGL.FLOAT_MAT3]: 3, [WebGL.FLOAT_MAT4]: 4 };
+
+/**
+ * Draws nothing with a program, once. Drivers only finish one when it's first drawn with, however long ago it was linked, and everything
+ * waits for that. So it's better done before anyone plays.
+ */
+class Warmer {
+  private readonly corners;
+  private readonly picture;
+  /** For shadows, which have no colors. */
+  private readonly dark;
+  private readonly numbers;
+  private readonly pictures;
+  private readonly block;
+  private readonly most;
+
+  constructor(private readonly gl: WebGL2RenderingContext) {
+    this.pictures = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number;
+    this.block = (gl.getParameter(gl.MAX_UNIFORM_BUFFER_BINDINGS) as number) - 1;
+    this.most = gl.getParameter(gl.MAX_VERTEX_ATTRIBS) as number;
+    this.corners = gl.createVertexArray();
+    this.numbers = gl.createBuffer();
+    this.picture = gl.createFramebuffer();
+    this.dark = gl.createFramebuffer();
+    this.keep(() => {
+      const [target, depth] = [gl.createTexture(), gl.createRenderbuffer()];
+      const held = gl.getParameter(gl.RENDERBUFFER_BINDING) as WebGLRenderbuffer | null;
+      const before = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
+      gl.bindTexture(gl.TEXTURE_2D, target);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1);
+      gl.bindTexture(gl.TEXTURE_2D, before);
+      gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.dark);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 1, 1);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, held);
+      gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      gl.drawBuffers([gl.NONE]);
+      gl.bufferData(gl.UNIFORM_BUFFER, gl.getParameter(gl.MAX_UNIFORM_BLOCK_SIZE) as number, gl.STATIC_DRAW);
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, this.block, this.numbers);
+    });
+  }
+
+  /** Everything is as Godot left it afterwards. The browser knows all of that by itself. */
+  private keep(work: () => void) {
+    const { gl } = this;
+    const [program, corners, picture, numbers, block] = [
+      gl.CURRENT_PROGRAM,
+      gl.VERTEX_ARRAY_BINDING,
+      gl.DRAW_FRAMEBUFFER_BINDING,
+      gl.ARRAY_BUFFER_BINDING,
+      gl.UNIFORM_BUFFER_BINDING,
+    ].map((about) => gl.getParameter(about) as unknown);
+    gl.bindVertexArray(this.corners);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.picture);
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.numbers);
+    work();
+    gl.useProgram(program as WebGLProgram | null);
+    gl.bindVertexArray(corners as WebGLVertexArrayObject | null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, picture as WebGLFramebuffer | null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, numbers as WebGLBuffer | null);
+    gl.bindBuffer(gl.UNIFORM_BUFFER, block as WebGLBuffer | null);
+  }
+
+  warm(program: WebGLProgram) {
+    const { gl } = this;
+    this.keep(() => {
+      if (program.isDark) gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.dark);
+      gl.useProgram(program);
+      const count = (about: number) => gl.getProgramParameter(program, about) as number;
+      for (let i = 0; i < count(gl.ACTIVE_UNIFORMS); i++) {
+        const uniform = gl.getActiveUniform(program, i);
+        const kind = uniform && SAMPLERS[uniform.type];
+        if (kind !== undefined)
+          gl.uniform1iv(gl.getUniformLocation(program, uniform!.name), new Array<number>(uniform!.size).fill(this.pictures + (kind ?? 0)));
+      }
+      for (let i = 0; i < count(gl.ACTIVE_UNIFORM_BLOCKS); i++) gl.uniformBlockBinding(program, i, this.block);
+      for (let at = 0; at < this.most; at++) gl.disableVertexAttribArray(at);
+      // Zeros come from the other buffer, as one can only be for one thing
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.zeros());
+      for (let i = 0; i < count(gl.ACTIVE_ATTRIBUTES); i++) {
+        const { name, type } = gl.getActiveAttrib(program, i)!;
+        const first = gl.getAttribLocation(program, name);
+        if (first < 0) continue;
+        for (let at = first; at < first + (COLUMNS[type] ?? 1); at++) {
+          gl.enableVertexAttribArray(at);
+          if (INTS.includes(type) || UINTS.includes(type)) gl.vertexAttribIPointer(at, 4, INTS.includes(type) ? gl.INT : gl.UNSIGNED_INT, 0, 0);
+          else gl.vertexAttribPointer(at, 4, gl.FLOAT, false, 0, 0);
+        }
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    });
+  }
+
+  private made: WebGLBuffer | null = null;
+  private zeros() {
+    if (this.made) return this.made;
+    const { gl } = this;
+    this.made = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.made);
+    gl.bufferData(gl.ARRAY_BUFFER, 3 * 4 * 4, gl.STATIC_DRAW);
+    return this.made;
   }
 }
 
