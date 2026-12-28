@@ -619,6 +619,18 @@ export const TAIL_OUT: Record<Clothes, number> = {
   overalls: 0.02,
 };
 
+/**
+ * How far clothes stand off to the side where an arm hangs down, and a sleeve off the arm on its inside: that much further out
+ * a hanging arm needs to be for not sinking into them.
+ */
+export const BESIDE_ARM: Record<Clothes, { body: number; sleeve: number }> = {
+  none: { body: 0, sleeve: 0 },
+  shirt: { body: 0.018, sleeve: 0.025 },
+  sweater: { body: 0.033, sleeve: 0.031 },
+  raincoat: { body: 0.047, sleeve: 0.03 },
+  overalls: { body: 0.0215, sleeve: 0 },
+};
+
 /** What there is to do to have all hats and clothes ready. */
 export const wardrobeTasks = () => [
   ...(Object.keys(COVERING) as (keyof typeof COVERING)[]).map((hat) => () => hatShape(hat, 'cat')),
