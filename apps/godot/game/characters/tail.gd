@@ -19,6 +19,13 @@ const TURN_BEND := 0.035
 const RISE_BEND := 0.06
 const MOST_TURNING := 8.0
 const MOST_RISING := 6.0
+## How far a wind of 8 m/s pushes each part aside, or down and up when it comes from ahead or behind, how much it sways in it, how
+## fast in radians a second, and how much later each part does.
+const BLOWN: Array[float] = [0.1, 0.18, 0.26, 0.34]
+const SWAY := 0.3
+const SWAY_SPEED := 5.2
+const SWAY_DELAY := 0.8
+const MOST_BREEZE := 1.6
 ## How much of all that a short tail does.
 const SHORT_SHARE := 0.4
 ## Longer steps would make the springs overshoot more and more.
@@ -29,6 +36,10 @@ var short := false
 ## How each part is turned, and how big the first one is.
 var turns: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY]
 var size := Vector3.ONE
+## The wind as the animal feels it: x to its left and y ahead, where 1 is about 8 m/s.
+var breeze := Vector2.ZERO
+## What the swaying in it goes by, in seconds: the same for everyone who sees this tail.
+var clock := 0.0
 
 var _time := 0.0
 ## How steeply each part goes up while the cat just stands there.
@@ -50,6 +61,7 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 	var free := 1.0 - pose.rest
 	var turning := clampf(turning_, -MOST_TURNING, MOST_TURNING) * TURN_BEND * free
 	var rising := clampf(rising_, -MOST_RISING, MOST_RISING) * RISE_BEND * free
+	var blown := breeze.limit_length(MOST_BREEZE) * free
 	var damping := DAMPING + (1.0 - DAMPING) * pose.rest
 	var share := SHORT_SHARE if short else 1.0
 	_time += seconds
@@ -59,8 +71,9 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 		var steepness := _steepness[i]
 		var firmness := FIRMNESS[i]
 		var flat := (_steepness[i - 1] if i else 0.0) - steepness
-		var bend_to := (pose.tail_lift + pose.tail_curl * CURL[i] + pose.tail_flat * flat - rising) * share
-		var side_to := (pose.tail_wag * WAG[i] + pose.tail_swing + pose.tail_tip * FLICK[i] - turning) * share
+		var pushed := blown * BLOWN[i] * (1.0 + SWAY * sin(clock * SWAY_SPEED - i * SWAY_DELAY))
+		var bend_to := (pose.tail_lift + pose.tail_curl * CURL[i] + pose.tail_flat * flat - rising + pushed.y * sin(steepness)) * share
+		var side_to := (pose.tail_wag * WAG[i] + pose.tail_swing + pose.tail_tip * FLICK[i] - turning - pushed.x) * share
 		var slowing := 2.0 * damping * sqrt(firmness)
 		var bend := _bend[i]
 		var side := _side[i]

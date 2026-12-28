@@ -18,6 +18,14 @@ const WITH_MOUTH: Dictionary[StringName, Vector2] = {
 const FIRM_ROOT := 210.0
 const FIRM_TIP := 115.0
 const DAMPING := 0.4
+## What a wind of 8 m/s does: from ahead it lays them back, and from the side it swings them over. How much they flutter in it,
+## how fast in radians a second, how much later the tip does, and the most wind they feel.
+const BLOWN_BACK := 0.42
+const BLOWN_ASIDE := 0.36
+const FLUTTER := 0.13
+const FLUTTER_SPEED := 23.0
+const FLUTTER_DELAY := 0.9
+const MOST_BREEZE := 1.6
 ## Longer steps would make the springs overshoot more and more.
 const LONGEST_STEP := 1.0 / 60.0
 ## How far they trail behind: for each m/s up, and each radian a second the head tilts, nods or turns, and the most of each.
@@ -59,6 +67,8 @@ var soaked := 0.0
 var ducked := 0.0
 var wind := 0.0
 var shaking := 0.0
+## The wind as it feels it: x to its left and y ahead, where 1 is about 8 m/s.
+var breeze := Vector2.ZERO
 ## Whether something sits between them.
 var tickled := false
 
@@ -111,6 +121,9 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 	var tilt := clampf(tilting, -MOST, MOST) * TRAIL_TILTING * calm
 	var nod := clampf(nodding, -MOST, MOST) * TRAIL_NODDING * calm
 	var turn := clampf(turning, -MOST_TURNING, MOST_TURNING) * TRAIL_TURNING * calm
+	# Laid back to get under something, they're out of it
+	var blown := breeze.limit_length(MOST_BREEZE) * calm * (1.0 - ducked)
+	var blows := blown.length()
 	var steps := maxi(1, ceili(seconds / LONGEST_STEP))
 	var step := seconds / steps
 	var length := _joints.size()
@@ -123,8 +136,8 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 		var winking := (eyes == &"wink" and side < 0.0) or (eyes == &"winkLeft" and side > 0.0)
 		var droop := clampf(mood.x + soaked * 0.7 + ducked + (0.3 if winking else 0.0), DROOP_LEAST, DROOP_MOST)
 		var hanging := maxf(0.0, droop)
-		var swing := clampf(up + (tilt - turn) * side + twitching * TWITCH_FAR + flapping, SWING_IN, SWING_OUT)
-		var behind := mood.y + wind * 0.5 + ducked * 0.5 + nod - listening + twitching * 0.2
+		var swing := clampf(up + (tilt - turn) * side + twitching * TWITCH_FAR + flapping + blown.x * side * BLOWN_ASIDE, SWING_IN, SWING_OUT)
+		var behind := mood.y + wind * 0.5 + ducked * 0.5 + nod - listening + twitching * 0.2 - blown.y * BLOWN_BACK
 		# Down already, there's nothing left to flop over
 		var flopped := _flop[ear] * calm * (1.0 - hanging) if awake else 0.0
 		for i in length:
@@ -133,7 +146,8 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 			var firmness := lerpf(FIRM_ROOT, FIRM_TIP, float(i) / length)
 			var share := UNDER_HAT_SHARE if under_hat and joint.height < UNDER_HAT_TOP else 1.0
 			var out_to := (droop * joint.out + swing * joint.swing) * share
-			var back_to := (behind * joint.lean - hanging * joint.fold - flopped * joint.flop) * share
+			var flutter := sin(time * FLUTTER_SPEED + side - i * FLUTTER_DELAY) * FLUTTER * blows * (i + 1.0) / length
+			var back_to := (behind * joint.lean + flutter - hanging * joint.fold - flopped * joint.flop) * share
 			var slowing := 2.0 * DAMPING * sqrt(firmness)
 			var out := _out[at]
 			var back := _back[at]

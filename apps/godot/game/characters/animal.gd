@@ -26,6 +26,10 @@ const BELL := 11
 const STRETCH := 12
 const LOWER_ARM := 16
 const EARS := 18
+## How much of the wind is left under a roof, how quickly it gets there, as a share of the rest per second, and what's close enough.
+const LEFT_UNDER_ROOF := 0.1
+const FEELS_SHELTER := 4.0
+const ALMOST := 0.005
 
 const HIPS_AT := Vector3(0, 0.2, 0)
 const CHEST_AT := Vector3(0, 0.33, 0)
@@ -161,10 +165,11 @@ const LEANING: Array[StringName] = [&"hungry", &"hopeful"]
 ## One for every way to jump.
 static var JUMP_FACES := [[&"wide", &"oh"], [&"happy", &"grin"], [&"open", &"grin"], [&"stars", &"laugh"], [&"wide", &"grin"]]
 
-## How far away the shapes of a level begin, in metres on a usual screen, and which files they are. The last one
-## has no lines anymore.
-const LEVELS_FROM: Array[float] = [0.0, 4.0, 7.5, 18.0, 34.0]
-const LEVELS_FILE: Array[int] = [0, 0, 1, 2, 2]
+## How far away the shapes of a level begin, in metres on a usual screen, and which files they are.
+const LEVELS_FROM: Array[float] = [0.0, 4.0, 7.5, 18.0]
+const LEVELS_FILE: Array[int] = [0, 0, 1, 2]
+## From here on it has no lines anymore.
+const LINES_END := 34.0
 ## How much closer someone has to come again for more, for nobody to go back and forth, and how much closer all of this is in
 ## a crowd.
 const LINGERS := 0.9
@@ -180,6 +185,8 @@ const FAR_CROWDED := 10.0
 ## How much of the world a pixel covers a metre away from the camera, on a usual screen 1080 pixels high, and on this one.
 static var usual_pixel := 2.0 * tan(deg_to_rad(50.0 / 2.0)) / 1080.0
 static var pixel := usual_pixel
+## How many are drawn for each of them along one side: fewer than one where the picture is only enlarged to that size.
+static var fineness := 1.0
 ## Whether there are lines around everything.
 static var has_lines := true
 
@@ -199,6 +206,8 @@ class State:
 	## Whether it sits on an edge, with its legs over it.
 	var dangling := false
 	var sinking := false
+	## Whether it's in a tent or has another roof above it.
+	var sheltered := false
 	## How deep it stands or swims in the water, in metres.
 	var depth := 0.0
 	## Whether it stands in a puddle.
@@ -267,6 +276,7 @@ var _skin: Skin
 var _paint := ShaderMaterial.new()
 var _key := ""
 var _level := 0
+var _is_plain := false
 var _wanted_key := ""
 var _caster_key := ""
 var _wanted_caster := ""
@@ -371,6 +381,8 @@ var _bell_speed_x := 0.0
 var _bell_speed_z := 0.0
 var _floatie: MeshInstance3D
 var _tries_floatie := false
+## How much of the wind gets to it, from 0 to 1.
+var in_wind := 1.0
 var _shadow := ContactShadow.new()
 var _hearts: Floating
 var _snores: Floating
@@ -556,7 +568,10 @@ func _set_paint() -> void:
 
 ## Leaves out what can't be seen from this far away, in metres.
 func set_distance(distance: float, crowded: bool) -> void:
-	var away := distance * maxf(1.0, pixel / usual_pixel) / (CROWDED if crowded else 1.0)
+	var away := distance / (CROWDED if crowded else 1.0)
+	_is_plain = away * maxf(1.0, pixel / usual_pixel) > LINES_END * (LINGERS if _is_plain else 1.0)
+	# Bigger pixels hide more of a shape, also those that are only drawn that big
+	away *= maxf(1.0, pixel / minf(1.0, fineness) / usual_pixel)
 	var level := _level_at(away)
 	if level < _level: level = mini(_level, _level_at(away / LINGERS))
 	var far := distance > (FAR_CROWDED if crowded else FAR) * (LINGERS if is_far else 1.0)
@@ -565,7 +580,7 @@ func set_distance(distance: float, crowded: bool) -> void:
 		is_far = far
 		_want_shapes()
 		_cast()
-	_paint.next_pass = line() if has_lines and _level < LEVELS_FROM.size() - 1 else null
+	_paint.next_pass = line() if has_lines and not _is_plain else null
 	if _key != _wanted_key or _caster_key != _wanted_caster: _show_shape(false, away)
 
 
@@ -1288,6 +1303,15 @@ func within_reach(is_left: bool, spot: Vector3) -> Vector3:
 	return (spot - at).limit_length(ARM_LENGTH * (1.0 + LONGEST_REACH) + PAW + SHRUG) + at
 
 
+## There's no wind under water, and hardly any under a roof.
+func _feel_shelter(state: State, seconds: float) -> void:
+	var now := 0.0 if state.sinking else (LEFT_UNDER_ROOF if state.sheltered else 1.0)
+	if now == in_wind: return
+	in_wind += (now - in_wind) * (1.0 - exp(-FEELS_SHELTER * seconds))
+	if absf(now - in_wind) < ALMOST: in_wind = now
+	_mesh.set_instance_shader_parameter(&"in_wind", in_wind)
+
+
 ## The tail and the ears trail behind when the cat turns, jumps or falls.
 func _swing_tail(state: State, seconds: float) -> void:
 	var yaw := rotation.y + pose.twist
@@ -1297,6 +1321,11 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_yaw_before = yaw
 	_height_before = height
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
+	# As it feels it: from ahead, behind or a side
+	_feel_shelter(state, seconds)
+	var breeze := Wind.at(global_position).rotated(rotation.y) * in_wind
+	_tail.breeze = breeze
+	_tail.clock = _time
 	_tail.update(pose, turning, _rising, seconds)
 
 	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
@@ -1309,6 +1338,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_ears.soaked = float(state.sinking or (wet.is_dripping() and wet.soaked != &"feet" and not shakes))
 	_ears.ducked = state.ducked
 	_ears.wind = minf(1.0, state.speed / RUN_SPEED) ** 2
+	_ears.breeze = breeze
 	_ears.shaking = 0.0 if wet.soaked == &"feet" else shakes
 	_ears.tickled = has_guest
 	_ears.update(_face_eyes, _face_mouth, pose.rest, _seed, _time, seconds)

@@ -51,17 +51,31 @@ static func over_trees(close: Array[Prop], x: float, z: float, above: float, wid
 # to being `away` metres from the fire as it can: how far it's from there for each of its parts
 static func way_around(close: Array[Prop], away: float, wide: float) -> PackedFloat32Array:
 	var lanes := int((TO - FROM) / STEP) + 1
+	var usual := PackedFloat64Array()
+	for lane in lanes: usual.append((FROM + lane * STEP - away) ** 2 * FAR)
+	var spots := PackedVector2Array()
+	var reaches := PackedFloat64Array()
+	for prop in close:
+		if LOW.has(prop.kind): continue
+		spots.append(Vector2(prop.x, prop.z))
+		reaches.append(reach_of(prop) + wide)
 	var costs := PackedFloat32Array()
 	for part in PARTS:
 		var way := Vector2(sin(TAU * part / PARTS), cos(TAU * part / PARTS))
-		for lane in lanes:
-			var far := FROM + lane * STEP
-			var cost := (far - away) ** 2 * FAR
-			for prop in close:
-				if LOW.has(prop.kind): continue
-				var inside := reach_of(prop) + wide - sqrt((way.x * far - prop.x) ** 2 + (way.y * far - prop.z) ** 2)
-				if inside > 0: cost += THROUGH * (1 + inside)
-			costs.append(cost)
+		var own := usual.duplicate()
+		for i in spots.size():
+			var spot := spots[i]
+			var reach := reaches[i]
+			# Only the lanes that lead through it
+			var aside := absf(way.cross(spot))
+			if aside >= reach: continue
+			var middle := way.dot(spot)
+			var half := sqrt(reach * reach - aside * aside)
+			for lane in range(maxi(0, floori((middle - half - FROM) / STEP)), mini(lanes, ceili((middle + half - FROM) / STEP) + 1)):
+				var far := FROM + lane * STEP
+				var inside := reach - sqrt((way.x * far - spot.x) ** 2 + (way.y * far - spot.y) ** 2)
+				if inside > 0: own[lane] += THROUGH * (1 + inside)
+		costs.append_array(PackedFloat32Array(Array(own)))
 	# Three times around, of which the one in the middle ends where it began: neither end of the whole way says where that is
 	var best := PackedFloat32Array()
 	best.resize(lanes)

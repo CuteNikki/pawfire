@@ -38,7 +38,7 @@ func grow() -> void:
 	# They have to know where the bushes are to get around them
 	creatures.bushes = nature.growing.bushes()
 	creatures.flowers = nature.growing.shared_flowers
-	await creatures.make(land, Nature.GROWS)
+	await creatures.make(land, Pause.SPARE)
 	is_grown = true
 	grown.emit()
 

@@ -17,6 +17,16 @@ func run() -> void:
 	is_equal(Computer.own_of(users, 4368), { busy = 0.0, memory = 351.0 }, "the newest line, with nothing to do")
 	is_equal(Computer.own_of(users, 278), {}, "one that doesn't use it")
 	is_equal(Computer.own_of(["    0       4368     G      -      -      -      -      -      -      -      -    pawfire"], 4368), {}, "or where nobody knows")
+	# There's no program with such a high number
+	var gone := PackedStringArray(Array(users).map(func(line: String) -> String: return line.replace("1862", "9991862").replace("4368", "9994368")))
+	is_equal(Computer.others_of(gone, 9994368), { "kwin_wayland": 0.45 }, "the others that use it")
+	is_equal(Computer.others_of(gone, 9991862), { "pawfire-test.x8": 0.09 }, "with the end of the name if nobody knows more")
+	var twice: PackedStringArray = ["    0    9994368     G      9      1      -      -      -      -    349      0    a", "    0    9994368     G      3      1      -      -      -      -    349      0    a", "    0    9994369     G      5      1      -      -      -      -    349      0    a"]
+	is_equal(Computer.others_of(twice, 1), { "a": 0.14 }, "with the most each had, and all that belong to the same program")
+	twice.reverse()
+	is_equal(Computer.others_of(twice, 1), { "a": 0.14 }, "in any order")
+	is_equal(Computer.average([{ heat = 60.0, card = { busy = 0.5 }, others = { a = 0.4 } }, { heat = 70.0, others = {} }]), { heat = 65.0, card = { busy = 0.5 }, others = { a = 0.2 } }, "the average")
+	is_equal(Computer.average([]), {}, "of nothing")
 	is_equal(Computer.memory_of(["MemTotal:       32000000 kB", "MemFree:         1000000 kB", "MemAvailable:   20480000 kB", ""]), { used = 11250.0, room = 31250.0 }, "how much memory is in use")
 	is_equal(Computer.memory_of([]), {}, "or nobody knows")
 	is_equal([16303, 8188, 11264, 10240, 24564, 31719, 15800, 7600].map(Computer.built_in), [16, 8, 11, 10, 24, 32, 16, 8], "how much is built in")

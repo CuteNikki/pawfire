@@ -1,6 +1,6 @@
 // Everything that grows on an island or lies around there: what shaders of three.js were changed by in scatter.ts, seasons.ts,
 // settled.ts and crowd.ts of Pawfire. Each kind of plant defines which of it there is:
-// - SWAY: moves in the wind, more the higher up. - GIVE_WAY: leans aside for whoever walks through. - GROWING: how big it gets in
+// - SWAY: moves in the wind, more the higher up. - TREE: bends further in it than what is small, and its leaves flutter. - GIVE_WAY: leans aside for whoever walks through. - GROWING: how big it gets in
 // each season. - SHED: loses its leaves in winter. - SEASONAL: its greens change. - FADING: gets smaller far away.
 // - SNOWY, SNOW_ROUNDED, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - SAME_BEHIND: lit the same from
 // behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned. - BOTH_SIDES_CAST: also the
@@ -9,6 +9,9 @@
 #include "res://game/island/settled.gdshaderinc"
 #ifdef CLEAR
 #include "res://game/island/see_through.gdshaderinc"
+#endif
+#ifdef SWAY
+#include "res://game/sky/wind.gdshaderinc"
 #endif
 
 // Seconds, for the wind
@@ -31,6 +34,20 @@ const vec3 BRIGHTNESS = vec3(0.2126, 0.7152, 0.0722);
 
 uniform vec3 color : source_color = vec3(1.0);
 uniform float sways = 0.0;
+#ifdef SWAY
+// It rocks by itself, leans the way the wind blows, and rocks harder in it: each times `sways`
+const float ROCKS = 0.85;
+#ifdef TREE
+const float LEANS = 5.5;
+const float ROCKS_MORE = 1.8;
+#else
+const float LEANS = 2.9;
+const float ROCKS_MORE = 0.9;
+#endif
+// Leaves flutter this far, in metres of a plant that isn't scaled, from this far around the trunk on
+const float FLUTTERS = 0.035;
+const vec2 TRUNK = vec2(0.25, 0.8);
+#endif
 // How far it leans, and how high and wide it is, in metres
 uniform float gives = 0.0;
 uniform float size = 1.0;
@@ -82,8 +99,17 @@ vec3 in_season(vec3 before, vec3 root) {
 vec3 moved(vec3 corner, vec3 back, mat4 matrix, vec3 eye) {
 	vec3 root = matrix[3].xyz;
 #ifdef SWAY
-	float gust = sin(air_time * 1.6 + root.x * 0.35 + root.z * 0.25) + 0.4 * sin(air_time * 3.7 + root.x);
-	corner.xz += gust * sways * corner.y * corner.y;
+	float blow = blows_at(root.xz, air_time);
+	float rock = sin(air_time * fits(1.6) + root.x * 0.35 + root.z * 0.25) + 0.4 * sin(air_time * fits(3.7) + root.x);
+	float aside = sin(air_time * fits(2.3) + root.x * 0.6 - root.z * 0.45);
+	vec2 pushed = WIND_WAY * (rock * ROCKS + blow * (LEANS + rock * ROCKS_MORE)) + vec2(-WIND_WAY.y, WIND_WAY.x) * aside * (ROCKS * 0.4 + blow * ROCKS_MORE);
+	pushed *= sways * corner.y * corner.y;
+#ifdef TREE
+	pushed += vec2(sin(air_time * fits(9.0) + dot(corner, vec3(7.0, 5.0, 3.0))), cos(air_time * fits(7.7) + dot(corner, vec3(4.0, 6.0, 8.0)))) * FLUTTERS * blow * smoothstep(TRUNK.x, TRUNK.y, length(corner.xz));
+#endif
+	// The wind doesn't turn along with the plant, which only gets as far over as it's long
+	vec3 bent = corner + vec3(dot(matrix[0].xz, pushed), 0.0, dot(matrix[2].xz, pushed)) / length(matrix[1].xyz);
+	corner = bent * (length(corner) / max(length(bent), 1e-4));
 #endif
 #ifdef SHED
 	corner = mix(corner, back, season.w);

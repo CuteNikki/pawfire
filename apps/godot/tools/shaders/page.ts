@@ -20,13 +20,19 @@ interface Program {
   hands: Hands | null;
   /** The only seasons it's for, without them it's for all, */
   seasons?: string[];
-  /** and whether it's only for those with shadows or without. */
+  /** and whether it's only for those with shadows or without, */
   shadows?: boolean;
+  /** for a picture that's drawn smaller or bigger than it's shown, or only as big as that, */
+  scaled?: boolean;
+  /** and only for phones, where shadows have simpler edges, or for all others. */
+  phone?: boolean;
 }
 /** What the island looks like, as far as it takes other shaders. */
 interface Look {
   season: string;
   shadows: boolean;
+  scaled: boolean;
+  phone: boolean;
 }
 type Place = [at: number, name: string];
 type Hands = [names: string[], mode: number];
@@ -40,7 +46,11 @@ interface Wanted {
 declare global {
   interface Window {
     /** `prepare` begins with what an island takes that looks like that, and `made` is how many the game had to make by itself, for tests. */
-    pawfireShaders: { areComing: boolean; prepare(season: string, shadows: boolean): void; made(): number };
+    pawfireShaders: {
+      areComing: boolean;
+      prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, isPlaying: boolean): void;
+      made(): number;
+    };
   }
   interface WebGLProgram {
     wanted?: Wanted;
@@ -64,15 +74,31 @@ const ATTRIBUTES: WebGLContextAttributes = {
 };
 /** For how long to work on them before the page gets its turn, in ms. */
 const WORKS = 8;
+/** How many to have the driver work on while someone plays, as pictures wait for all of them. Behind the loading screen, it gets all at once. */
+const AT_ONCE = 2;
 /** How often to look whether they are done, in ms. */
 const LOOKS = 20;
 /** What it looked like the last time, which is where this begins before the game knows what it is now. */
 const LAST = 'campfire:shaders';
 /** All of these take the program first. */
 const ABOUT_PROGRAMS = [
-  'getActiveAttrib', 'getActiveUniform', 'getActiveUniformBlockName', 'getActiveUniformBlockParameter', 'getActiveUniforms',
-  'getAttribLocation', 'getFragDataLocation', 'getProgramInfoLog', 'getProgramParameter', 'getTransformFeedbackVarying', 'getUniform',
-  'getUniformBlockIndex', 'getUniformIndices', 'getUniformLocation', 'uniformBlockBinding', 'useProgram', 'validateProgram',
+  'getActiveAttrib',
+  'getActiveUniform',
+  'getActiveUniformBlockName',
+  'getActiveUniformBlockParameter',
+  'getActiveUniforms',
+  'getAttribLocation',
+  'getFragDataLocation',
+  'getProgramInfoLog',
+  'getProgramParameter',
+  'getTransformFeedbackVarying',
+  'getUniform',
+  'getUniformBlockIndex',
+  'getUniformIndices',
+  'getUniformLocation',
+  'uniformBlockBinding',
+  'useProgram',
+  'validateProgram',
 ] as const;
 
 const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -187,14 +213,18 @@ class Compiler {
     this.own.linkProgram(program);
   }
 
+  /** False if that's done already. */
   begin({ vertex, fragment, places, hands }: Program) {
     const { gl, own } = this;
     const [above, below] = [this.textOf(vertex), this.textOf(fragment)];
     const key = keyOf(above, below, places, hands);
-    if (this.made.has(key) || this.begun.has(key)) return;
+    if (this.made.has(key) || this.begun.has(key)) return false;
     this.begun.add(key);
     const program = gl.createProgram();
-    for (const [kind, text] of [[gl.VERTEX_SHADER, above], [gl.FRAGMENT_SHADER, below]] as const) {
+    for (const [kind, text] of [
+      [gl.VERTEX_SHADER, above],
+      [gl.FRAGMENT_SHADER, below],
+    ] as const) {
       const shader = gl.createShader(kind)!;
       own.shaderSource(shader, text);
       own.compileShader(shader);
@@ -203,6 +233,7 @@ class Compiler {
     }
     this.finishLink(program, places, hands);
     this.ready.set(key, program);
+    return true;
   }
 
   /** Until the driver is done with all of them, where that can be asked without waiting for it. */
@@ -222,11 +253,19 @@ class Compiler {
 /** All that's recorded, and what works on it: null where there's nothing to do that with. */
 let recorded: Promise<{ compiler: Compiler; programs: Program[] } | null> = Promise.resolve(null);
 let round = 0;
-window.pawfireShaders = { areComing: false, prepare: (season, shadows) => void prepare({ season, shadows }), made: () => 0 };
+window.pawfireShaders = {
+  areComing: false,
+  prepare: (season, shadows, scaled, phone, isPlaying) => void prepare({ season, shadows, scaled, phone }, isPlaying),
+  made: () => 0,
+};
+
+/** What someone holds in their hands, before the game says it. */
+const isPhone = () => matchMedia('(pointer: coarse)').matches;
+/** Phones only do this with ?shaders in the address: it's not tried on them yet, and they have less memory. */
+const WISHED = 'shaders';
 
 async function load() {
-  // Not tried on phones yet, which have less memory
-  if (matchMedia('(pointer: coarse)').matches) return null;
+  if (isPhone() && !new URLSearchParams(location.search).has(WISHED)) return null;
   const answer = await fetch('shaders.bin');
   if (!answer.ok || !answer.body) return null;
   const text = new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
@@ -240,11 +279,14 @@ async function load() {
   return { compiler, programs };
 }
 
-const isFor = ({ season, shadows }: Look, program: Program) =>
-  (program.seasons?.includes(season) ?? true) && (program.shadows ?? shadows) === shadows;
+const isFor = ({ season, shadows, scaled, phone }: Look, program: Program) =>
+  (program.seasons?.includes(season) ?? true) &&
+  (program.shadows ?? shadows) === shadows &&
+  (program.scaled ?? scaled) === scaled &&
+  (program.phone ?? phone) === phone;
 
 /** The game waits for as long as they are coming. */
-async function prepare(look: Look) {
+async function prepare(look: Look, isPlaying = false) {
   const mine = ++round;
   window.pawfireShaders.areComing = true;
   try {
@@ -252,15 +294,16 @@ async function prepare(look: Look) {
     const all = await recorded;
     if (!all) return;
     let until = performance.now() + WORKS;
+    let begun = 0;
     for (const program of all.programs) {
-      if (!isFor(look, program)) continue;
-      all.compiler.begin(program);
+      if (!isFor(look, program) || !all.compiler.begin(program)) continue;
+      if (isPlaying && ++begun % AT_ONCE === 0) await all.compiler.finish();
       if (performance.now() < until) continue;
       await pause();
       until = performance.now() + WORKS;
     }
     await all.compiler.finish();
-    performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}`);
+    performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}`);
   } catch {
     // Then the game makes them by itself
   } finally {
@@ -270,10 +313,15 @@ async function prepare(look: Look) {
 
 function last(): Look {
   try {
-    const { season, shadows } = JSON.parse(localStorage.getItem(LAST) ?? '');
-    return { season: String(season), shadows: shadows !== false };
+    const { season, shadows, scaled, phone } = JSON.parse(localStorage.getItem(LAST) ?? '');
+    return {
+      season: String(season),
+      shadows: shadows !== false,
+      scaled: scaled ?? isPhone(),
+      phone: phone ?? isPhone(),
+    };
   } catch {
-    return { season: '', shadows: true };
+    return { season: '', shadows: true, scaled: isPhone(), phone: isPhone() };
   }
 }
 

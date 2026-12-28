@@ -20,6 +20,7 @@ func run() -> void:
 	_look_at_ground(nature)
 	await _look_at_pictures(nature.maps)
 	if FileAccess.file_exists(PLACES): _look_at_places(nature)
+	_work_spare_time()
 	nature.free()
 
 func _look_at_ground(nature: Nature) -> void:
@@ -41,6 +42,16 @@ func _look_at_pictures(maps: GroundMaps) -> void:
 	var kept := GroundPictures.of(maps.land)
 	var now := await maps.ask(Pause.new(INF))
 	is_true(kept.about.get_data() == now.about.get_data() and kept.beaches.get_data() == now.beaches.get_data(), "the kept pictures of the ground")
+
+# Less work in each frame while they are late, and more again once they aren't
+func _work_spare_time() -> void:
+	var pause := Pause.new(Pause.SPARE)
+	for i in 20: pause._adapt(25, 16)
+	is_equal(pause.most, 25 * Pause.LEAST_SHARE, "milliseconds of work in late frames")
+	for i in 200: pause._adapt(16, 16)
+	is_equal(pause.most, Pause.MOST, "milliseconds of work in frames that are on time")
+	for i in 20: pause._adapt(4, 2.8)
+	is_equal(pause.most, Pause.LEAST, "milliseconds of work on a screen that shows 360 frames a second")
 
 func _look_at_places(nature: Nature) -> void:
 	var wanted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PLACES))

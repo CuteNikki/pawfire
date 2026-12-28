@@ -92,23 +92,24 @@ func visit(is_bedtime: bool) -> void:
 func _away(critter: Critter) -> float: return Vector2(critter.home.x - host.at.x, critter.home.z - host.at.z).length_squared()
 
 # It flutters around its flowers, and sits down on some
-func plan(number: int) -> Trip:
+func plan(number: int, pause: Pause) -> Trip:
 	var random := chances_of([name, number])
 	var best: Trip
 	for i in HOMES:
 		var home := creatures.find_flower(random)
 		if home == Vector3.INF: return null
-		var trip := _trip_from(home, random)
+		var trip := await _trip_from(home, random, pause)
 		if not best or trip.places.size() > best.places.size(): best = trip
 		if best.places.size() >= STOPS_LEAST: break
 	if best.places.is_empty(): best.add(creatures.find_flower(random), SITS_FOR.y, true)
 	return best.finish(GETS_THERE, random.next())
 
-func _trip_from(home: Vector3, random: PawRandom) -> Trip:
+func _trip_from(home: Vector3, random: PawRandom, pause: Pause) -> Trip:
 	var trip := Trip.new()
 	var from := home
 	var rests := true
 	for i in STOPS:
+		if pause.is_due(): await pause.over()
 		rests = not rests and random.next() < SITS
 		var there := _place_next_to(from, home, rests, random)
 		# It only sits down on flowers, or flies on if it gets to none

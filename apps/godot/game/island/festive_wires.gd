@@ -13,6 +13,8 @@ const THICK := 0.012
 const PIECES := 20
 const SIDES := 3
 const BULB := 0.05
+# What tells the shader that the wind may take it: see game/island/thing.gdshaderinc
+const STRING := 2.0
 
 
 # `tied` is where they're tied to, in any order
@@ -33,7 +35,7 @@ static func hang(land: Land, tied: Array[Vector3], colors: Array, lights: FairyL
 		var count := roundi(from.distance_to(to) / APART)
 		for k in range(1, count):
 			var spot := from.lerp(to, float(k) / count) + Vector3.DOWN * (sag * _hangs(float(k) / count) + BELOW)
-			lights.add(spot, Color(colors[(k - 1) % colors.size()] as String).srgb_to_linear(), BULB)
+			lights.add(spot, Color(colors[(k - 1) % colors.size()] as String).srgb_to_linear(), BULB, FairyLights.GLOW, FairyLights.ALL_WAYS, true, _hangs(float(k) / count))
 
 
 static func _hangs(along: float) -> float: return 1 - (along * 2 - 1) ** 2
@@ -53,6 +55,7 @@ static func _draw(joiner: ThingJoiner, spots: PackedVector3Array) -> void:
 			made.places.append(spots[i] + out * THICK)
 			made.normals.append(out)
 			paints.append_array([color.r, color.g, color.b, ThingBuilder.BARE])
+			made.more.append_array([_hangs(float(i) / last), 0.0, 0.0, STRING])
 			if i == last: continue
 			var a := i * SIDES + side
 			var b := i * SIDES + (side + 1) % SIDES

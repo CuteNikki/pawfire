@@ -12,7 +12,7 @@ uniform float time;
 // As KINDS in particles.gd: how quickly it stops in the air, how fast it falls in the end, how long it lies there
 const vec3 FLIES[] = { vec3(0.6, 6.0, 0.1), vec3(3.2, 1.5, 1.2), vec3(3.4, 0.5, 2.5), vec3(2.4, 0.48, 7.0) };
 const vec3 SIZES[] = { vec3(0.045, 0.08, 0.045), vec3(0.06, 0.05, 0.24), vec3(0.09, 0.08, 0.12), vec3(0.14, 0.13, 0.22) };
-const vec3 WIND = vec3(0.34, 0.0, 0.2);
+#include "res://game/sky/wind.gdshaderinc"
 const float SHRINKS = 0.6;
 const float GROWS = 0.25;
 // Leaves and petals go from side to side on their way down: how fast, how far in metres, and how far over they lean
@@ -33,7 +33,8 @@ void vertex() {
 	float left = min(1.0, 1.0 - (rested - flies.z) / SHRINKS);
 	if (age < 0.0 || left <= 0.0) VERTEX = vec3(0.0, 0.0, 1e4);
 	else {
-		vec3 goes = vec3(0.0, -flies.y, 0.0) + (floats ? WIND : vec3(0.0));
+		// The wind takes it along as fast as when it began
+		vec3 goes = vec3(WIND_WAY.x * COLOR.a, -flies.y, WIND_WAY.y * COLOR.a);
 		float slowed = 1.0 - exp(-flies.x * flown);
 		vec3 at = MODEL_MATRIX[3].xyz + goes * flown + (speed - goes) * slowed / flies.x;
 		float yaw = when.z;

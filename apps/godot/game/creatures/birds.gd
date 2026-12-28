@@ -80,6 +80,10 @@ const CLOSEST := 0.2
 # How far apart the spots on its way are looked at, in metres, and how quickly it gets as high as it should be
 const LOOKS_EVERY := 0.4
 const LIFTS := 6.0
+# How many steps it flies on at once until it looks whether anything is in the way
+const LOOKS_ON := 4
+# And how many of them are its start
+const STARTS_FOR := 12
 # How many metres it goes up or down at most for each one ahead, how high it is at most for each one it still has to go, and how close to
 # the ground it has to be when it lands, in metres
 const STEEPEST := 1.3
@@ -96,8 +100,7 @@ const MIDDLE := 0.12
 
 # What each of them is up to
 var _minds: Dictionary[Critter, Mind] = {}
-# The ways that were found when their trips were made up, by the bird's number
-var _planned: Dictionary[int, Dictionary] = {}
+var _arc := Arc.new(1)
 
 class Mind:
 	extends RefCounted
@@ -161,18 +164,22 @@ func plan(number: int, pause: Pause) -> Trip:
 		if best.size() >= STOPS_LEAST: break
 	var trip := Trip.new()
 	for place in best: trip.add(place, random.between(STAYS_FOR.x, STAYS_FOR.y))
-	# Which of its stops it gets to from which
-	var ways: Dictionary[Vector3, Known] = {}
-	for from in best:
-		ways[from] = Known.new()
-		for to in best:
-			if Vector2(to.x - from.x, to.z - from.z).length() < FLIES_OFF.x / 2: continue
-			if pause.is_due(): await pause.over()
-			var climb := climb_to(from, to)
-			if climb: ways[from].add(to, climb)
-		ways[from].are_all = ways[from].places.size() >= WAYS_OUT
-	_planned[number] = ways
 	return trip.finish(GETS_THERE, random.next())
+
+# The ways out of a spot, or null if none are known. Which of its stops it gets to from each of them is only looked for once it's needed.
+func _ways_from(critter: Critter, mind: Mind, spot: Vector3) -> Known:
+	if mind.ways.has(spot): return mind.ways[spot]
+	# The second half of its trip is the way back
+	var stops := critter.trip.places.slice(0, critter.trip.places.size() / 2 + 1)
+	if not stops.has(spot): return null
+	var ways := Known.new()
+	mind.ways[spot] = ways
+	for to in stops:
+		if Vector2(to.x - spot.x, to.z - spot.z).length() < FLIES_OFF.x / 2: continue
+		var climb := climb_to(spot, to)
+		if climb: ways.add(to, climb)
+	ways.are_all = ways.places.size() >= WAYS_OUT
+	return ways
 
 # One after the other, from each of which it gets to the next one
 func _places_from(from: Vector3, random: PawRandom, pause: Pause) -> Array[Vector3]:
@@ -193,7 +200,7 @@ func _place_next_to(from: Vector3, random: PawRandom, pause: Pause, is_first: bo
 			var spot := creatures.on_ground(from.x + sin(turn) * far, from.z + cos(turn) * far)
 			if spot.y <= MEADOW or not creatures.is_free(spot, LAND_ROOM, FROM_CAMPS) or not has_room(spot): continue
 			# It comes back the same way
-			if climb_to(from, spot, most) and climb_to(spot, from, most): return spot
+			if _gets_there(from, spot, most): return spot
 	return Vector3.INF
 
 # The hops around a spot: some on the spot, for it to look around
@@ -214,9 +221,7 @@ func _hops_around(critter: Critter, spot: Vector3) -> Trip:
 	return trip.finish(INF, random.next())
 
 func _mind_of(critter: Critter) -> Mind:
-	if not _minds.has(critter):
-		_minds[critter] = Mind.new()
-		_minds[critter].ways.assign(_planned[critter.number])
+	if not _minds.has(critter): _minds[critter] = Mind.new()
 	return _minds[critter]
 
 # Where one should be by now: at its stop, or where it went when someone scared it, until it's time for the next one
@@ -227,6 +232,67 @@ static func _height(rest: float, whole: float, climb: float) -> float: return si
 
 # How fast it is on its way, in m/s
 static func _pace(rest: float, whole: float) -> float: return PACE * minf(minf(1, 0.35 + (1 - rest / whole) * 4), 0.12 + rest * 0.35)
+
+# A way it may fly, and what is known about it so far
+class Flight:
+	extends RefCounted
+	var from: Vector3
+	var to: Vector3
+	var whole: float
+	var steps: int
+	# What it comes past, the first one first, and from which step to which
+	var passes: Array[Obstacles.Thing]
+	var firsts := PackedInt32Array()
+	var lasts := PackedInt32Array()
+	var has_planks: bool
+	# The ground in each step, however high it flies
+	var ground := PackedFloat32Array()
+	# With how much climb it flies, how high it is in each step, and at the last one
+	var climb := 0.0
+	var heights := PackedFloat32Array()
+	var y := 0.0
+	# What was in the way last, and in which step
+	var blocks: Obstacles.Thing
+	var blocked_at := 0
+	# In how many steps from the start on it goes up as steeply as it can. What's in the way there is with any higher climb, too.
+	var rises_for := 0
+	var is_closed := false
+
+# What's the same in each step of all flights that are as long as this one, there and back, and however high: see `_next_height`
+class Arc:
+	extends RefCounted
+	var whole: float
+	var steps: int
+	# How far from its closer end it is, in metres, and how much room it needs there
+	var asides := PackedFloat64Array()
+	var rooms := PackedFloat64Array()
+	# How high above the line it should be, how much of the way is left by then, and how high above its end it may be for that
+	var arcs := PackedFloat64Array()
+	var shares := PackedFloat64Array()
+	var glides := PackedFloat64Array()
+	# How much closer to that it gets, and how many metres at most
+	var eases := PackedFloat64Array()
+	var steepest := PackedFloat64Array()
+
+	func _init(its_whole: float) -> void:
+		whole = its_whole
+		steps = ceili(whole / LOOKS_EVERY)
+
+	# Works it out up to a step
+	func reach(last: int) -> void:
+		for i in range(arcs.size(), last + 1):
+			var done := i / float(steps)
+			var rest := whole * (1 - done)
+			var pace := Birds._pace(rest, whole)
+			var seconds := whole / steps / pace
+			var soon := maxf(0, rest - pace / LIFTS)
+			asides.append(minf(done, 1 - done) * whole)
+			rooms.append(minf(CLEAR, CLEAR_AT_ENDS + asides[i] * CLEARS_BY))
+			arcs.append(Birds._height(soon, whole, 1))
+			shares.append(soon / whole)
+			glides.append(soon * GLIDES)
+			eases.append(1 - exp(-LIFTS * seconds))
+			steepest.append(pace * STEEPEST * seconds)
 
 # How high it is after so many seconds: over the treetops if it goes far, and gliding down to where it lands. It takes a moment to get to
 # where it should be, so it looks ahead.
@@ -241,40 +307,105 @@ static func _next_height(y: float, from: float, to: float, rest: float, whole: f
 func has_room(spot: Vector3) -> bool: return creatures.obstacles.is_open(spot + Vector3.UP * MIDDLE, BODY_ROOM)
 
 # How much higher than usual it has to fly for nothing to be in its way, or 0 if there always is
-func climb_to(from: Vector3, to: Vector3, most := CLIMBS[-1]) -> float:
-	var way := Vector2(to.x - from.x, to.z - from.z)
-	var whole := maxf(1, way.length())
-	var steps := ceili(whole / LOOKS_EVERY)
-	# What it comes past in each step
-	var passes := {}
-	for body in creatures.obstacles.along(from, to, CLEAR):
-		var a := Vector2(from.x - body.x, from.z - body.z)
-		var middle := -a.dot(way) / maxf(way.length_squared(), 0.0001)
-		var half := sqrt(maxf(0, (body.reach + CLEAR) ** 2 - (a + way * middle).length_squared())) / whole
-		for i in range(floori(clampf(middle - half, 0, 1) * steps), ceili(clampf(middle + half, 0, 1) * steps) + 1):
-			if passes.has(i): passes[i].append(body)
-			else: passes[i] = [body]
-	var ground := PackedFloat32Array()
-	for climb in CLIMBS: if climb <= most and _is_way_open(from, to, whole, steps, climb, ground, passes): return climb
+func climb_to(from: Vector3, to: Vector3) -> float: return _climb_of(_flight(from, to), CLIMBS[-1])
+
+# Whether it gets there and back without flying much higher than `most`
+func _gets_there(from: Vector3, to: Vector3, most: float) -> bool:
+	# Most ways that are closed are that where they start, so it looks there first, on both sides
+	var there := _flight(from, to)
+	if _is_closed(there): return false
+	var back := _flight(to, from)
+	return not _is_closed(back) and _climb_of(there, most) > 0 and _climb_of(back, most) > 0
+
+func _flight(from: Vector3, to: Vector3) -> Flight:
+	var flight := Flight.new()
+	flight.from = from
+	flight.to = to
+	flight.whole = maxf(1, Vector2(to.x - from.x, to.z - from.z).length())
+	flight.steps = ceili(flight.whole / LOOKS_EVERY)
+	flight.passes = creatures.obstacles.along(from, to, CLEAR)
+	for body in flight.passes:
+		flight.firsts.append(floori(body.begins * flight.steps))
+		flight.lasts.append(ceili(body.ends * flight.steps))
+	flight.has_planks = creatures.obstacles.comes_by_planks(from, to, CLOSEST)
+	return flight
+
+func _is_closed(flight: Flight) -> bool: return not _comes_past(flight, CLIMBS[0], mini(STARTS_FOR, flight.steps)) and flight.is_closed
+
+func _climb_of(flight: Flight, most: float) -> float:
+	for climb in CLIMBS:
+		if climb > most: break
+		if _comes_past(flight, climb, flight.steps) and _fly_on(flight, climb, flight.steps) and flight.y <= flight.to.y + LANDS_FROM: return climb
+		if flight.is_closed: break
 	return 0
 
-# Flies there step by step. `ground` is how high that is in each one, as far as it's known already.
-func _is_way_open(from: Vector3, to: Vector3, whole: float, steps: int, climb: float, ground: PackedFloat32Array, passes: Dictionary) -> bool:
-	var y := from.y
-	for i in steps + 1:
-		var done := i / float(steps)
-		var spot := from.lerp(to, done)
-		if ground.size() == i: ground.append(maxf(0, creatures.land.terrain_height(spot.x, spot.z)))
-		var rest := whole * (1 - done)
-		if i: y = _next_height(y, from.y, to.y, rest, whole, climb, ground[i], whole / steps / _pace(rest, whole))
-		var aside := minf(done, 1 - done) * whole
-		if aside > NEAR_GROUND and y < ground[i] + OVER_GROUND: return false
-		spot.y = y
-		if i and i < steps and creatures.land.is_by_planks(spot.x, spot.z) and creatures.obstacles.is_in_planks(spot, CLOSEST): return false
-		if not passes.has(i): continue
-		spot.y += MIDDLE
-		for body: Obstacles.Thing in passes[i]: if body.depth(spot, minf(CLEAR, CLEAR_AT_ENDS + aside * CLEARS_BY)) > 0: return false
-	return y <= to.y + LANDS_FROM
+# Whether nothing is in its way up to a step. It looks at what it comes past, the first one first, and flies only as far as it has to
+# for that.
+func _comes_past(flight: Flight, climb: float, until: int) -> bool:
+	if flight.climb != climb:
+		flight.climb = climb
+		flight.heights.clear()
+		# What was in the way last time mostly still is
+		if flight.blocks and (not _fly_on(flight, climb, flight.blocked_at) or _is_in_way(flight, flight.blocks, flight.blocked_at)): return false
+	for number in flight.passes.size():
+		var last := mini(flight.lasts[number], until)
+		var body := flight.passes[number]
+		var bottom := body.y + body.low - MIDDLE - Obstacles.ROUNDS
+		var top := body.y + body.high - MIDDLE + Obstacles.ROUNDS
+		for i in range(flight.firsts[number], last + 1):
+			if i >= flight.heights.size() and not _fly_on(flight, climb, mini(i + LOOKS_ON, last)): return false
+			if flight.heights[i] > top + CLEAR or flight.heights[i] < bottom - CLEAR or not _is_in_way(flight, body, i): continue
+			flight.blocks = body
+			flight.blocked_at = i
+			flight.is_closed = i < flight.rises_for
+			return false
+	return true
+
+func _is_in_way(flight: Flight, body: Obstacles.Thing, step: int) -> bool:
+	var spot := flight.from.lerp(flight.to, step / float(flight.steps))
+	spot.y = flight.heights[step]
+	spot.y += MIDDLE
+	return body.depth(spot, _arc.rooms[step]) > 0
+
+# Step by step up to one of them. Returns whether nothing is in the way there, neither the ground nor any planks.
+func _fly_on(flight: Flight, climb: float, last: int) -> bool:
+	var first := flight.heights.size()
+	if first > last: return true
+	var steps := flight.steps
+	if _arc.whole != flight.whole: _arc = Arc.new(flight.whole)
+	var ground := flight.ground
+	if ground.size() <= last: creatures.land.add_heights(ground, flight.from, flight.to, steps, ground.size(), last)
+	_arc.reach(last)
+	var from := flight.from.y
+	var to := flight.to.y
+	var y := flight.y if first else from
+	var heights := flight.heights
+	var arcs := _arc.arcs
+	var shares := _arc.shares
+	var glides := _arc.glides
+	var eases := _arc.eases
+	var steepest := _arc.steepest
+	var asides := _arc.asides
+	if not first: flight.rises_for = 1
+	for i in range(first, last + 1):
+		var floor_now := maxf(0, ground[i])
+		if i:
+			var should := maxf(minf(arcs[i] * climb + lerpf(to, from, shares[i]), to + glides[i]), floor_now)
+			var most := steepest[i]
+			var rises := (should - y) * eases[i]
+			if rises >= most:
+				rises = most
+				if flight.rises_for == i: flight.rises_for = i + 1
+			y = maxf(floor_now, y + maxf(-most, rises))
+		if asides[i] > NEAR_GROUND and y < floor_now + OVER_GROUND: return false
+		heights.append(y)
+	flight.y = y
+	if not flight.has_planks: return true
+	for i in range(maxi(first, 1), mini(last + 1, steps)):
+		var spot := flight.from.lerp(flight.to, i / float(steps))
+		spot.y = flight.heights[i]
+		if creatures.land.is_by_planks(spot.x, spot.z) and creatures.obstacles.is_in_planks(spot, CLOSEST): return false
+	return true
 
 func put(critter: Critter) -> void:
 	super(critter)
@@ -301,12 +432,17 @@ func _look_ahead() -> void:
 	for critter in near:
 		if critter.awake == 0: continue
 		var mind := _mind_of(critter)
-		if not _knows(mind, mind.goal): return _look_from(critter, mind.goal)
+		if not _knows(critter, mind, mind.goal): return _look_from(critter, mind.goal)
 		if mind.knows_stops: continue
-		for place in critter.trip.places: if not _knows(mind, place): return _look_from(critter, place)
+		for place in critter.trip.places:
+			var is_new := not mind.ways.has(place)
+			if not _knows(critter, mind, place): return _look_from(critter, place)
+			if is_new: return
 		mind.knows_stops = true
 
-static func _knows(mind: Mind, spot: Vector3) -> bool: return mind.ways.has(spot) and mind.ways[spot].are_all
+func _knows(critter: Critter, mind: Mind, spot: Vector3) -> bool:
+	var ways := _ways_from(critter, mind, spot)
+	return ways != null and ways.are_all
 
 func move(critter: Critter, seconds: float) -> bool:
 	var mind := _mind_of(critter)
@@ -445,8 +581,8 @@ func _is_someone_at(spot: Vector3, within: float) -> bool:
 # The first place out of those it gets to from a spot where nobody is, or else the one that's the furthest from everyone. Which one comes
 # first is up to its trip, and not to how it got here, for it to be the same on every screen. Vector3.INF if there's none.
 func _way_from(critter: Critter, mind: Mind, spot: Vector3) -> Vector3:
-	if not mind.ways.has(spot): return Vector3.INF
-	var ways := mind.ways[spot]
+	var ways := _ways_from(critter, mind, spot)
+	if not ways: return Vector3.INF
 	for i in critter.trip.places.size():
 		var stop := critter.trip.next(i)
 		if ways.places.has(stop) and not _is_someone_at(stop, FROM_PEOPLE): return stop

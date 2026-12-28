@@ -64,6 +64,10 @@ static func end_of(of: StringName) -> float:
 	var most: float = GRAPHS[of].least
 	for line: StringName in GRAPHS[of].lines:
 		for value in values.get(line, PackedFloat32Array()) as PackedFloat32Array: if value > most: most = value
+	return even_end(most)
+
+# The next even number that a graph can end at
+static func even_end(most: float) -> float:
 	var power := pow(10, floorf(log(most) / log(10) + 0.0001))
 	for end in ENDS: if end * power >= most - 0.0001: return end * power
 	return most

@@ -221,9 +221,9 @@ func _falls() -> void:
 	some.share = 0.0
 	var tree: Prop = land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"oak")[0]
 	var from := Vector3(tree.x, tree.y + 3.0, tree.z)
-	some.let_go(tree, from, &"fall")
+	some.let_go(tree, from, &"fall", Rounds.Chance.new(1))
 	is_equal(some.next_flake, 0, "without many of them, others don't fall")
-	some.let_go(tree, from, &"fall", true)
+	some.let_go(tree, from, &"fall", Rounds.Chance.new(1), 0.0, true)
 	is_equal(some.next_flake, 1, "a leaf that's looked at always does")
 	some.free()
 

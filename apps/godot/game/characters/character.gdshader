@@ -3,6 +3,7 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled;
 // All paint of a character: fur, face, neckwear, hat and clothes, each by where a corner was before it was bent.
 #define SOFT
 #include "res://game/light.gdshaderinc"
+#include "res://game/characters/loose_ends.gdshaderinc"
 
 // What corners know: CUSTOM0 has the three numbers of their own that go by the piece (which side of the body, how far from
 // the colored parts of a head, or the color of fabric), and in the last one 8 times the piece, how fabric is dyed, and how
@@ -116,6 +117,7 @@ void vertex() {
 	dye = int(CUSTOM0.w + 0.01) % 8;
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
+	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, spot, MODEL_MATRIX);
 	STEP_OUT;
 }
 

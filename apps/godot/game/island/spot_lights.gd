@@ -3,11 +3,12 @@ extends Node3D
 # What shines or moves by itself at an island's special places, all year: the lanterns of the old tree and of the tables, the
 # lighthouse, hot springs with their steam, and the buoys (spots.ts, boards.ts and floatie.ts of Pawfire)
 
-# How big the lanterns in the old tree are, and where each hangs, seen from its foot, in metres
+# How big the lanterns in the old tree are, and what each hangs on, seen from its foot, with how long its string is, in metres
 const LANTERN_HIGH := 0.4
-const LANTERNS: Array[Vector3] = [
-	Vector3(1.84, 3.38, 0.56), Vector3(-1.87, 3.78, 0.935), Vector3(0.54, 3.36, 2.25), Vector3(-0.34, 3.295, -2.04),
-	Vector3(1.9, 3.98, -1.805), Vector3(-2.43, 3.38, -0.99), Vector3(2.975, 3.445, -0.34), Vector3(-1.615, 3.415, 2.565),
+const LANTERN_WIDE := 0.25
+const LANTERNS: Array[Vector4] = [
+	Vector4(1.84, 5.38, 0.56, 2.0), Vector4(-1.87, 5.68, 0.935, 1.9), Vector4(0.54, 5.46, 2.25, 2.1), Vector4(-0.34, 5.595, -2.04, 2.3),
+	Vector4(1.9, 5.58, -1.805, 1.6), Vector4(-2.43, 5.28, -0.99, 1.9), Vector4(2.975, 4.745, -0.34, 1.3), Vector4(-1.615, 4.915, 2.565, 1.5),
 ]
 const TOWER_LAMP := 7.05
 # The little lantern on a table: where its glass is, and where its light comes from, seen from its middle, and how bright that is
@@ -19,6 +20,8 @@ const WATER_REACH := 2.95
 const WATER_AROUND := 48
 const WATER_ROWS := 12
 const PUFFS := 26
+# How far the wind may take them, in metres
+const STEAM_DRIFTS := 5.0
 # One every so many metres, further out than anyone gets
 const BUOYS_APART := 8.5
 
@@ -31,7 +34,9 @@ func make(land: Land, lamps: Lamps, pause: Pause) -> void:
 	for prop in land.props:
 		var at := Things.place_of(prop)
 		if prop.kind == &"oldTree":
-			for lantern in LANTERNS: lights.add(at * (lantern + Vector3.DOWN * LANTERN_HIGH / 2), _paint("#ffd68a"), 0.0, 1.7)
+			for lantern in LANTERNS:
+				var below := Vector3.DOWN * (lantern.w + LANTERN_HIGH / 2)
+				lights.add(at * (Vector3(lantern.x, lantern.y, lantern.z) + below), _paint("#ffd68a"), 0.0, 1.7, FairyLights.ALL_WAYS, true, 0.0, at.basis * below, ThingShape.HANGS)
 		elif prop.kind == &"lighthouse":
 			lights.add(at * Vector3(0, TOWER_LAMP, 0), _paint("#ffe6a3"), 0.24, 5)
 			_make_tower(shelf, at)
@@ -53,6 +58,16 @@ func make(land: Land, lamps: Lamps, pause: Pause) -> void:
 
 func update(_seconds: float, _eyes: Vector3, dark: float) -> void:
 	for light in tables: light.glow = dark * TABLE_BRIGHT
+
+
+# The wind swings the lanterns of the old tree
+static func loosen(tree: ThingShape) -> ThingShape:
+	if not tree.more:
+		var longest := 0.0
+		for lantern in LANTERNS: longest = maxf(longest, lantern.w)
+		# The bench below them is lower than that
+		tree.hang(LANTERNS.map(func(one: Vector4) -> Vector3: return Vector3(one.x, one.y, one.z)), LANTERN_WIDE, longest + LANTERN_HIGH * 2)
+	return tree
 
 
 static func _paint(color: String) -> Color: return Color(color).srgb_to_linear()
@@ -116,7 +131,7 @@ func _make_steam(springs: Array[Spring]) -> void:
 			var way := Vector2.from_angle(random.next() * TAU) * sqrt(random.next()) * Spot.SPRING.radius * 0.9
 			numbers.append_array([1.0, 0.0, 0.0, spring.x + way.x, 0.0, 1.0, 0.0, spring.water, 0.0, 0.0, 1.0, spring.z + way.y, (i + random.next()) / PUFFS, 0.0, 0.0, 0.0])
 	var node := _copies(quad, numbers, _material("steam", 2))
-	node.extra_cull_margin = 3
+	node.extra_cull_margin = STEAM_DRIFTS
 
 
 func _make_buoys(shelf: ThingShelf, spots: Array[Point]) -> void:

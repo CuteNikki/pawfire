@@ -37,6 +37,9 @@ const HALO := { &"lantern": 0.62, &"torch": 0.95 }
 const BLOWN_BY := 0.13
 const BLOWN_MOST := 0.8
 const FASTEST := 8.0
+# The same for the wind of the weather, and how far that swings a lantern, as a share of how long it hangs
+const WEATHER_BLOWS := 0.55
+const WEATHER_SWINGS := 0.3
 # How many of its colors, from the first on, are the player's
 const COLORED := 2
 # The glass over the flame behind it, and the halo over all
@@ -159,7 +162,11 @@ func update(seconds: float) -> void:
 	var ahead := Vector3(sin(yaw), 0.0, cos(yaw))
 	var side := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var up := Vector3.UP
-	if kind == &"lantern": up = grip - _swing.update(grip, -MIDDLE.lantern, seconds)
+	var weather := Wind.at(grip) * _animal.in_wind
+	var wind := Vector3(weather.x, 0.0, weather.y)
+	if kind == &"lantern":
+		up = grip - _swing.update(grip, -MIDDLE.lantern, seconds)
+		up = up.normalized() - wind * WEATHER_SWINGS * (0.8 + 0.3 * sin(SharedTime.short() * 4.7 + grip.x))
 	else: up += side * LEAN_SIDE + ahead * LEAN_AHEAD
 	up = up.normalized()
 	ahead = (ahead - up * ahead.dot(up)).normalized()
@@ -174,7 +181,7 @@ func update(seconds: float) -> void:
 	if glow == 0.0: return
 	# It flares up as it's lit. Flames go up, whichever way it's held, and only a lantern keeps the wind off them.
 	var flame: float = FLAME_SIZE[kind] * glow * (1.0 + sin(glow * PI) * 0.6)
-	var blown := (_wind * -BLOWN_BY).limit_length(BLOWN_MOST) if kind == &"torch" else Vector3.ZERO
+	var blown := (wind * WEATHER_BLOWS - _wind * BLOWN_BY).limit_length(BLOWN_MOST) if kind == &"torch" else Vector3.ZERO
 	var upright := Basis(Quaternion(Vector3.UP, (blown + Vector3.UP).normalized())) * flame * size
 	_flames.global_transform = Transform3D(upright, global_transform * Vector3(0.0, FLAME_AT[kind], 0.0))
 	_halo.position.y = MIDDLE[kind]
