@@ -145,6 +145,14 @@ const HEAD_AROUND := 0.3
 const ARM_OUT := 0.036
 const ARM_SPOTS: Array[float] = [0.35, 0.5, 0.65, 0.8]
 const BEND_TRIES := 4
+## How much longer an arm is that's folded all the way, as its curve cuts the corner at the elbow.
+const ELBOW_LONGER := 0.23
+## The least that an arm bends whose paw is put somewhere, how long it is before it bends less than its elbow would, how short it gets,
+## in metres and by how much of its length, and where its elbow goes: out, down and back.
+const LEAST_BEND := 0.05
+const EASY_LENGTH := 0.25
+const SHORTEST_REACH := -0.4
+const ELBOW_HANGS := Vector3(0.7, -1.0, -0.35)
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## How much of it is left while it has a stick in its mouth.
 const LOOK_EATING := 0.2
@@ -1062,8 +1070,38 @@ func _apply() -> void:
 	if pose.raised_stretch:
 		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.left_arm) * cos(pose.left_arm_swing))
 		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.right_arm) * cos(pose.right_arm_swing))
+	if pose.left_elbow: _fold(true, pose.left_elbow, pose.left_elbow_way)
+	if pose.right_elbow: _fold(false, pose.right_elbow, pose.right_elbow_way)
 	_left_leg = _leg(1.0, pose.left_leg)
 	_right_leg = _leg(-1.0, pose.right_leg)
+
+
+## Folds an arm at its elbow, `far` in radians: its upper part stays where it is, and what's below it goes `way`, as in `Joints`.
+func _fold(is_left: bool, far: float, way: float) -> void:
+	var length := ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer)) * (1.0 + ELBOW_LONGER * (1.0 - cos(far)))
+	var elbow := Vector3.DOWN * (length - WRIST_TO_PAW) / 2.0
+	var to := Vector3(sin(way) if is_left else -sin(way), 0.0, cos(way))
+	var paw := elbow + (Vector3.DOWN * cos(far) + to * sin(far)) * (length + WRIST_TO_PAW) / 2.0
+	# Everything else goes by the straight line from the shoulder to the paw, and by how far the arm is off it
+	var straight := Quaternion(Vector3.DOWN, paw.normalized())
+	var bend := (straight.inverse() * elbow - Vector3.DOWN * (paw.length() - WRIST_TO_PAW) / 2.0) / 2.0
+	var longer := paw.length() / ARM_LENGTH - 1.0
+	if is_left:
+		_left_turn *= straight
+		_left_longer = longer
+		_left_bend = bend
+	else:
+		_right_turn *= straight
+		_right_longer = longer
+		_right_bend = bend
+
+
+## How far the middle of an arm is off the straight line if its paw is put somewhere, seen from the chest: its elbow hangs down beside
+## the body, the more so the closer the paw is.
+func _hanging(is_left: bool, paw: Vector3) -> Vector3:
+	var out := ELBOW_HANGS if is_left else Vector3(-ELBOW_HANGS.x, ELBOW_HANGS.y, ELBOW_HANGS.z)
+	var off := out - out.project(paw)
+	return off.normalized() * sqrt(LEAST_BEND * LEAST_BEND + maxf(0.0, EASY_LENGTH * EASY_LENGTH - paw.length_squared())) / 4.0
 
 
 ## While it stands, the feet stay where they are and the hips move over them.
@@ -1149,7 +1187,8 @@ func _touch_head(is_left: bool, amount: float) -> void:
 	var before := _left_turn if is_left else _right_turn
 	var turned := (Quaternion(usual.normalized(), paw.normalized()) * before).slerp(Quaternion(Vector3.DOWN, paw.normalized()), amount)
 	var longer := paw.length() / ARM_LENGTH - 1.0
-	var bend := turned.inverse() * _around_head(head, shoulder, shoulder + paw)
+	var own := before * (_left_bend if is_left else _right_bend)
+	var bend := turned.inverse() * _around_head(head, shoulder, shoulder + paw, own.lerp(_hanging(is_left, paw), amount))
 	if is_left:
 		_left_bend = bend
 		_left_at = shoulder
@@ -1162,9 +1201,8 @@ func _touch_head(is_left: bool, amount: float) -> void:
 		_right_longer = longer
 
 
-## How far the middle of an arm has to go off the straight line from a shoulder to a paw, for all of it to stay outside of the head.
-func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3) -> Vector3:
-	var bend := Vector3.ZERO
+## How far the middle of an arm has to go off the straight line from a shoulder to a paw, for all of it to stay outside of the head, if it is `bend` by itself.
+func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3, bend: Vector3) -> Vector3:
 	var to_head := head.affine_inverse()
 	var reach := paw - shoulder
 	for time in BEND_TRIES:
@@ -1221,14 +1259,19 @@ func _put_paw(is_left: bool, amount: float, to: Vector3) -> void:
 	# The arm's joint goes along a little, and is put back by the next pose
 	var shrug := spot.normalized() * SHRUG * amount
 	spot -= shrug
-	var longer := lerpf(_left_longer if is_left else _right_longer, clampf((spot.length() - PAW) / ARM_LENGTH - 1.0, 0.0, LONGEST_REACH), amount)
-	var turned := (_left_turn if is_left else _right_turn).slerp(Quaternion(Vector3.DOWN, spot.normalized()), amount)
+	var longer := lerpf(_left_longer if is_left else _right_longer, clampf((spot.length() - PAW) / ARM_LENGTH - 1.0, SHORTEST_REACH, LONGEST_REACH), amount)
+	var before := _left_turn if is_left else _right_turn
+	var turned := before.slerp(Quaternion(Vector3.DOWN, spot.normalized()), amount)
+	var own := before * (_left_bend if is_left else _right_bend)
+	var bend := turned.inverse() * own.lerp(_hanging(is_left, spot.normalized() * ARM_LENGTH * (1.0 + longer)), amount)
 	if is_left:
 		_left_at += shrug
+		_left_bend = bend
 		_left_turn = turned
 		_left_longer = longer
 	else:
 		_right_at += shrug
+		_right_bend = bend
 		_right_turn = turned
 		_right_longer = longer
 

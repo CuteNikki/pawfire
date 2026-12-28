@@ -29,6 +29,9 @@ const LANDS_HARD := 0.55
 
 ## How much longer an arm gets to wave next to its head instead of below it, by its own length.
 const WAVES_HIGH := 0.6
+## Which way an elbow folds for the paw to go up or down from there, if the arm is held out to its side.
+const ELBOW_UP := PI / 2.0
+const ELBOW_DOWN := -PI / 2.0
 
 ## Staying where it is, up there.
 static var HOVERING: Array[Callable] = [_hovering_1, _hovering_2, _hovering_3]
@@ -409,11 +412,16 @@ static func hug(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = 0.06
 	pose.tilt = 0.07
 	# One arm higher than the other's, and one lower
-	pose.right_arm = 0.24 - squeeze * 0.05
+	pose.right_arm = 0.62 - squeeze * 0.02
 	pose.left_arm = pose.right_arm
-	pose.left_arm_swing = -1.0
-	pose.right_arm_swing = -1.24
-	pose.stretch = 0.7 + squeeze * 0.1
+	pose.left_arm_swing = -0.68
+	pose.right_arm_swing = -0.92
+	# Elbows out, and paws on the other one's sides
+	pose.left_elbow = 0.76 + squeeze * 0.04
+	pose.right_elbow = pose.left_elbow
+	pose.left_elbow_way = ELBOW_DOWN
+	pose.right_elbow_way = ELBOW_DOWN
+	pose.stretch = 0.7
 	pose.squash = squeeze * -0.02
 	pose.tail_wag = sin(time * 4.0) * 0.3
 
@@ -1800,6 +1808,11 @@ static func perform(take: Callable, pose: Joints, time: float) -> void:
 	pose.left_arm_swing = _late.left_arm_swing
 	pose.right_arm_swing = _late.right_arm_swing
 	take.call(_late.copy(_before), maxf(0.0, time - 0.12), 0.0)
+	# The lower part of an arm follows the upper one
+	pose.left_elbow = _late.left_elbow
+	pose.right_elbow = _late.right_elbow
+	pose.left_elbow_way = _late.left_elbow_way
+	pose.right_elbow_way = _late.right_elbow_way
 	pose.tail_wag = _late.tail_wag
 	pose.tail_lift = _late.tail_lift
 	pose.tail_swing = _late.tail_swing
