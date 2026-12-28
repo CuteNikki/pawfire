@@ -17,7 +17,7 @@ const WHISKERS: Array[String] = ["none", "short", "long", "curly", "droopy", "do
 const NECKWEAR: Array[String] = ["none", "collar", "bandana", "scarf", "bow"]
 const CLOTHS: Array[String] = ["cherry", "pumpkin", "sun", "pine", "lagoon", "denim", "plum", "petal", "chalk", "coal"]
 const CLOTH_PATTERNS: Array[String] = ["plain", "stripes", "dots"]
-const HATS: Array[String] = ["none", "beanie", "santa", "straw", "flowers", "frog", "mushroom", "party", "crown", "witch", "antennae", "sprout", "ribbon"]
+const HATS: Array[String] = ["none", "beanie", "santa", "straw", "flowers", "frog", "mushroom", "party", "crown", "witch", "antennae", "sprout", "ribbon", "tiara"]
 # Worn together with any hat
 const GLASSES: Array[String] = ["none", "round", "square", "hearts", "stars", "shades"]
 const CLOTHES: Array[String] = ["none", "shirt", "sweater", "raincoat", "overalls"]
@@ -96,6 +96,7 @@ const HAT_COLORS := {
 	antennae = { hatColor = "coal", hatPattern = "plain", hatMark = "sun" },
 	sprout = { hatColor = "pine", hatPattern = "plain", hatMark = "chalk" },
 	ribbon = { hatColor = "petal", hatPattern = "plain", hatMark = "cherry" },
+	tiara = { hatColor = "sun", hatPattern = "plain", hatMark = "petal" },
 }
 const GLASSES_COLORS := {
 	none = {},
@@ -154,7 +155,7 @@ const LATER := { glasses = "none", glassesColor = "coal" }
 # list goes here. This can go once there are no such servers.
 const OLDER := {
 	mouth = { fangs = "fang", grin = "smile", underbite = "fang", blep = "tongue", wobbly = "cat", pout = "tiny" },
-	hat = { party = "none", crown = "none", witch = "none", antennae = "none", sprout = "none", ribbon = "none" },
+	hat = { party = "none", crown = "none", witch = "none", antennae = "none", sprout = "none", ribbon = "none", tiara = "none" },
 }
 
 # A look that another version of the game made, as far as this one knows it: without anything that only comes later, and with what
