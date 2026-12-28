@@ -145,6 +145,7 @@ func is_ready() -> bool: return scene != null
 # What only camps need, which the menu doesn't wait for
 func get_ready() -> void:
 	await Later.arrives(Later.THINGS)
+	await BrowserPage.prepare_shaders(season_seen(), true)
 
 # Goes to an island, with everything on it. What was there before stays until the new one is there.
 func travel(size: String, seed_number: int) -> void:

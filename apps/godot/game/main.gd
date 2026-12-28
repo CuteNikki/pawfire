@@ -53,6 +53,8 @@ func _ready() -> void:
 	WindowMode.start(get_window())
 	for setting: StringName in [&"display", &"frames", &"resolution", &"smoothing", &"speakers_id"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
+	# The island is made while the browser still compiles what it takes to draw it, so nothing of it may be drawn that early
+	get_viewport().disable_3d = OS.has_feature("web")
 	# That takes much longer than the island
 	var shaders := SHADERS_PART if ShaderTour.is_due() else 0.0
 	if shaders:
@@ -68,11 +70,14 @@ func _ready() -> void:
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
 	world.traveled.disconnect(tell)
+	await BrowserPage.prepare_shaders(world.season_seen(), false, world.heaven.dark > Lamps.DUSK.x)
+	get_viewport().disable_3d = false
 	# The first pictures take the longest
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
 	BrowserPage.show_game()
+	BrowserPage.prepare_shaders(world.season_seen())
 	_curtain.leave()
 	music.begin()
 

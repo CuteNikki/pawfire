@@ -1,7 +1,10 @@
+import { isNeverDrawn } from './never';
+
 /**
  * Compiles the game's shaders before the game asks for them, and hands them over once it does. Godot makes each at the moment it's
  * first drawn and waits for it, which stops everything for as long as that takes: up to several seconds where a lot is new. In here,
- * the graphics driver works on all of them at once, while the game itself is still being loaded.
+ * the graphics driver works on all of them at once, while the game itself is still being loaded. Only what the menu shows comes that
+ * early, and the rest once someone looks at it. More than half of what Godot makes is never drawn with, and that isn't compiled at all.
  *
  * It has nothing to do with the game otherwise. For any shader that isn't in the recording, everything goes on as without this file.
  */
@@ -18,6 +21,8 @@ interface Program {
   places: Place[];
   /** What the vertex shader hands back, for particles. */
   hands: Hands | null;
+  /** Whether the menu already takes it: at any time, or only while fires and lamps give light. */
+  first?: 'always' | 'dark';
   /** The only seasons it's for, without them it's for all, */
   seasons?: string[];
   /** and whether it's only for those with shadows or without, */
@@ -33,7 +38,11 @@ interface Look {
   shadows: boolean;
   scaled: boolean;
   phone: boolean;
+  /** Whether fires and lamps give light, for what comes first. */
+  dark: boolean;
 }
+/** Only what the menu shows, as fast as possible, or everything: a few at a time while someone looks at the game, or as fast as possible. */
+type How = 'first' | 'gently' | 'all';
 type Place = [at: number, name: string];
 type Hands = [names: string[], mode: number];
 
@@ -45,10 +54,12 @@ interface Wanted {
 }
 declare global {
   interface Window {
+    /** Where the files next to the page really are, once they are named after what's in them: tools/publish.ts */
+    pawfireFiles?: Record<string, string>;
     /** `prepare` begins with what an island takes that looks like that, and `made` is how many the game had to make by itself, for tests. */
     pawfireShaders: {
       areComing: boolean;
-      prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, isPlaying: boolean): void;
+      prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How): void;
       made(): number;
     };
   }
@@ -56,6 +67,7 @@ declare global {
     wanted?: Wanted;
     /** The one that was compiled before, in its place. */
     ready?: WebGLProgram;
+    isStandIn?: boolean;
   }
   interface WebGLShader {
     text?: string;
@@ -72,12 +84,22 @@ const ATTRIBUTES: WebGLContextAttributes = {
   preserveDrawingBuffer: true,
   powerPreference: 'high-performance',
 };
+/** For what is never drawn with: as little as there can be, and Godot only finds out that it takes none of its numbers. */
+const STAND_IN = [
+  '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }',
+  '#version 300 es\nprecision mediump float;\nout vec4 color;\nvoid main() { color = vec4(0.0); }',
+] as const;
 /** For how long to work on them before the page gets its turn, in ms. */
 const WORKS = 8;
-/** How many to have the driver work on while someone plays, as pictures wait for all of them. Behind the loading screen, it gets all at once. */
-const AT_ONCE = 2;
+/**
+ * How many the driver works on at a time. That many keep all of its threads busy, and with everything at once the page would have to wait
+ * for all of them with whatever it asks the graphics card next, also for the engine to go on loading.
+ */
+const AT_ONCE = 16;
+/** The same while someone plays, as pictures wait for all of them. */
+const AT_ONCE_GENTLY = 2;
 /** How often to look whether they are done, in ms. */
-const LOOKS = 20;
+const LOOKS = 4;
 /** What it looked like the last time, which is where this begins before the game knows what it is now. */
 const LAST = 'campfire:shaders';
 /** All of these take the program first. */
@@ -126,7 +148,10 @@ class Compiler {
   readonly made = new Set<string>();
   /** Those that were begun, whether the game has them by now or not. */
   private readonly begun = new Set<string>();
+  /** Those the driver isn't done with yet. */
+  private readonly going = new Set<WebGLProgram>();
   private readonly own;
+  private standIn: WebGLProgram | null = null;
   lines: string[] = [];
 
   constructor(private readonly gl: WebGL2RenderingContext) {
@@ -178,7 +203,7 @@ class Compiler {
     gl.transformFeedbackVaryings = (program: WebGLProgram, names: Iterable<string>, mode: number) => void (wantedOf(program).hands = [[...names], mode]);
     gl.linkProgram = (program) => this.link(program, wantedOf(program));
     gl.deleteProgram = (program) => {
-      if (program?.ready) own.deleteProgram(program.ready);
+      if (program?.ready && !program.ready.isStandIn) own.deleteProgram(program.ready);
       own.deleteProgram(program);
     };
     const all = gl as unknown as Record<string, (program: WebGLProgram | null, ...others: unknown[]) => unknown>;
@@ -191,7 +216,13 @@ class Compiler {
   private link(program: WebGLProgram, { shaders, places, hands }: Wanted) {
     const { gl, own } = this;
     const textOf = (kind: number) => shaders.find((shader) => own.getShaderParameter(shader, gl.SHADER_TYPE) === kind)?.text ?? '';
-    const key = keyOf(textOf(gl.VERTEX_SHADER), textOf(gl.FRAGMENT_SHADER), places, hands);
+    const [vertex, fragment] = [textOf(gl.VERTEX_SHADER), textOf(gl.FRAGMENT_SHADER)];
+    if (isNeverDrawn(vertex)) {
+      program.ready = this.standIn ??= Object.assign(this.compile(...STAND_IN, [], null), { isStandIn: true });
+      program.wanted = undefined;
+      return;
+    }
+    const key = keyOf(vertex, fragment, places, hands);
     const ready = this.ready.get(key);
     // Each has values of its own, so nobody else can have it as well
     this.ready.delete(key);
@@ -215,15 +246,22 @@ class Compiler {
 
   /** False if that's done already. */
   begin({ vertex, fragment, places, hands }: Program) {
-    const { gl, own } = this;
     const [above, below] = [this.textOf(vertex), this.textOf(fragment)];
     const key = keyOf(above, below, places, hands);
     if (this.made.has(key) || this.begun.has(key)) return false;
     this.begun.add(key);
+    const program = this.compile(above, below, places, hands);
+    this.ready.set(key, program);
+    this.going.add(program);
+    return true;
+  }
+
+  private compile(vertex: string, fragment: string, places: readonly Place[], hands: Hands | null) {
+    const { gl, own } = this;
     const program = gl.createProgram();
     for (const [kind, text] of [
-      [gl.VERTEX_SHADER, above],
-      [gl.FRAGMENT_SHADER, below],
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
     ] as const) {
       const shader = gl.createShader(kind)!;
       own.shaderSource(shader, text);
@@ -232,15 +270,20 @@ class Compiler {
       gl.deleteShader(shader);
     }
     this.finishLink(program, places, hands);
-    this.ready.set(key, program);
-    return true;
+    return program;
   }
 
-  /** Until the driver is done with all of them, where that can be asked without waiting for it. */
-  async finish() {
-    if (!this.parallel) return;
-    const isDone = (program: WebGLProgram) => this.own.getProgramParameter(program, this.parallel!.COMPLETION_STATUS_KHR);
-    while (!this.gl.isContextLost() && ![...this.ready.values()].every(isDone)) await pause(LOOKS);
+  /** How many the driver isn't done with yet, or none where that can't be asked without waiting for it. */
+  private count() {
+    const { gl, own, parallel, going } = this;
+    if (!parallel || gl.isContextLost()) going.clear();
+    else for (const program of going) if (own.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) !== false) going.delete(program);
+    return going.size;
+  }
+
+  /** Until the driver works on fewer than that. */
+  async wait(most = 1) {
+    while (this.count() >= most) await pause(LOOKS);
   }
 
   private textOf(parts: number[]) {
@@ -255,24 +298,26 @@ let recorded: Promise<{ compiler: Compiler; programs: Program[] } | null> = Prom
 let round = 0;
 window.pawfireShaders = {
   areComing: false,
-  prepare: (season, shadows, scaled, phone, isPlaying) => void prepare({ season, shadows, scaled, phone }, isPlaying),
+  prepare: (season, shadows, scaled, phone, dark, how) => void prepare({ season, shadows, scaled, phone, dark }, how),
   made: () => 0,
 };
 
 /** What someone holds in their hands, before the game says it. */
 const isPhone = () => matchMedia('(pointer: coarse)').matches;
-/** Phones only do this with ?shaders in the address: it's not tried on them yet, and they have less memory. */
+/** Phones only compile them earlier with ?shaders in the address: it's not tried on them yet, and they have less memory. */
 const WISHED = 'shaders';
+const FILE = 'shaders.bin';
 
 async function load() {
-  if (isPhone() && !new URLSearchParams(location.search).has(WISHED)) return null;
-  const answer = await fetch('shaders.bin');
-  if (!answer.ok || !answer.body) return null;
-  const text = new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
+  const isWanted = !isPhone() || new URLSearchParams(location.search).has(WISHED);
+  const file = isWanted ? fetch(window.pawfireFiles?.[FILE] ?? FILE).catch(() => null) : null;
   if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   const gl = document.querySelector('canvas')?.getContext('webgl2', ATTRIBUTES);
   if (!gl) return null;
   const compiler = new Compiler(gl);
+  const answer = await file;
+  if (!answer?.ok || !answer.body) return null;
+  const text = new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
   const { lines, programs } = JSON.parse(await text) as Recorded;
   compiler.lines = lines;
   window.pawfireShaders.made = () => compiler.made.size;
@@ -286,7 +331,7 @@ const isFor = ({ season, shadows, scaled, phone }: Look, program: Program) =>
   (program.phone ?? phone) === phone;
 
 /** The game waits for as long as they are coming. */
-async function prepare(look: Look, isPlaying = false) {
+async function prepare(look: Look, how: How) {
   const mine = ++round;
   window.pawfireShaders.areComing = true;
   try {
@@ -294,16 +339,19 @@ async function prepare(look: Look, isPlaying = false) {
     const all = await recorded;
     if (!all) return;
     let until = performance.now() + WORKS;
-    let begun = 0;
-    for (const program of all.programs) {
+    const mostNeeded = all.programs.filter(({ first }) => first === 'always');
+    const next = look.dark ? all.programs.filter(({ first }) => first === 'dark') : [];
+    for (const program of how === 'first' ? [...mostNeeded, ...next] : all.programs) {
       if (!isFor(look, program) || !all.compiler.begin(program)) continue;
-      if (isPlaying && ++begun % AT_ONCE === 0) await all.compiler.finish();
+      await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : AT_ONCE);
+      // Whatever was asked for since then takes these too
+      if (mine !== round) return;
       if (performance.now() < until) continue;
       await pause();
       until = performance.now() + WORKS;
     }
-    await all.compiler.finish();
-    performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}`);
+    await all.compiler.wait();
+    performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}: ${how}`);
   } catch {
     // Then the game makes them by itself
   } finally {
@@ -319,14 +367,12 @@ function last(): Look {
       shadows: shadows !== false,
       scaled: scaled ?? isPhone(),
       phone: phone ?? isPhone(),
+      dark: true,
     };
   } catch {
-    return { season: '', shadows: true, scaled: isPhone(), phone: isPhone() };
+    return { season: '', shadows: true, scaled: isPhone(), phone: isPhone(), dark: true };
   }
 }
 
 recorded = load().catch(() => null);
-void prepare(last());
-
-// For TypeScript to take it as a module, which only those can add to what the page has
-export {};
+void prepare(last(), 'first');

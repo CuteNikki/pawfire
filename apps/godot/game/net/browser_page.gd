@@ -28,13 +28,16 @@ func run_in_background(step: Callable) -> void:
 	window.setInterval(callback, BACKGROUND)
 
 # Has the page compile what it takes to draw an island in a season with these settings, and waits for it: without that, the
-# game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts)
-static func prepare_shaders(season: String) -> void:
+# game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts). Until the menu is there that's only what
+# the menu shows, without what only fires and lamps in the dark take if `is_dark` isn't, and later on everything, a few at a time unless
+# someone waits for it.
+static func prepare_shaders(season: String, is_waiting := false, is_dark := true) -> void:
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	if not shaders: return
+	var how := "first" if not FrameReport.arrived_after else "all" if is_waiting else "gently"
 	var until := Time.get_ticks_msec() + SHADERS
-	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), FrameReport.arrived_after > 0)
+	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, how)
 	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
 
 # How far the game is, from 0 to 1, for the page's loading screen
