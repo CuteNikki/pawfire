@@ -121,8 +121,10 @@ const EASY_REACH := 0.75
 const PATS_LEANING := 0.2
 const PATS_FROM := 0.5
 const PATS_REACH := 0.26
-## The direction an arm takes on its way up to a spot, for the left one, and how much of it.
+## The direction an arm takes on its way up to a spot, for the left one, from ahead or from behind the back, and how much of it.
 const WAY_UP := Vector3(0.6, 0.0, 0.8)
+const WAY_AROUND := Vector3(1.0, 0.0, 0.0)
+const IS_BEHIND := 0.5
 const WAY_OUT := 2.0
 ## How far to its own side of someone's head a cat puts its paw. 0 is right on top.
 const PAT_SIDE := 0.9
@@ -1728,7 +1730,8 @@ func _put_paw(is_left: bool, amount: float, to: Vector3) -> void:
 	var before := _left_turn if is_left else _right_turn
 	# Out to its own side and ahead on the way there, never straight past the shoulder, where an arm would whirl around
 	var from := before * Vector3.DOWN
-	var over := WAY_UP if is_left else Vector3(-WAY_UP.x, WAY_UP.y, WAY_UP.z)
+	var over := WAY_UP.lerp(WAY_AROUND, smoothstep(0.0, IS_BEHIND, -from.z)).normalized()
+	if not is_left: over.x = -over.x
 	var goes := (from.lerp(spot.normalized(), amount) + over * amount * (1.0 - amount) * WAY_OUT).normalized()
 	var turned := Quaternion(over, goes) * Quaternion(from, over) * before
 	var own := before * (_left_bend if is_left else _right_bend)
