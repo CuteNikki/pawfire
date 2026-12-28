@@ -1107,7 +1107,8 @@ export class CatPaint {
     // Whoever shows a tongue anyway has to look different with it out
     if (mouth === 'blep' && eyes === 'open' && SHOWS_TONGUE.has(look.mouth)) eyes = 'happy';
     const colors = coatColors(look);
-    const aroundMouth = look.pattern === 'points' && !OWN_FACES.has(look.species) ? colors.eyes : colors.light;
+    const pointed = look.pattern === 'points' && !OWN_FACES.has(look.species);
+    const aroundMouth = pointed ? colors.eyes : look.species === 'axolotl' ? colors.coat : colors.light;
     // Newer eyes, brows, lashes and whiskers are only drawn in the Godot game: here they look like what's closest
     uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, olderLook(look), lineOn(colors.eyes), fineness));
     uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(aroundMouth), fineness));
