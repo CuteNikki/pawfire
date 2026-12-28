@@ -22,9 +22,11 @@ type Levels = Record<number, number>;
 const LEVELS: Levels = Object.fromEntries((process.env.LEVELS ?? '0.001,0.003,0.008').split(',').map((error, level) => [level, Number(error)]));
 /** The same for what's made of many small things, where half a millimetre more doesn't show. */
 const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
-/** Cloth is smooth, and shows it less than a face does. A coat has so many parts that each has to do with fewer. */
+/** Cloth is smooth, and shows it less than a face does. */
 const LEVELS_OF_CLOTHES: Levels = { 0: 0.0013, 1: 0.004, 2: 0.0095 };
-const LEVELS_OF_COATS: Levels = { 0: 0.0015, 1: 0.0045, 2: 0.012 };
+/** How many triangles what's worn may have at each level, by what its name begins with, and how much further off it is with each try until then. */
+const MOST: Record<string, number[]> = { clothes: [7000, 2600, 1050], hat: [5700, 1800, 800], neck: [2600, 800, 300], glasses: [1200, 850, 300] };
+const COARSER = 1.04;
 /** How deep what's sewn on has to be inside of the cloth to be left out, in metres. */
 const SEWN_IN = 0.004;
 /** How deep something has to be inside of something else to be left out, in metres. */
@@ -124,7 +126,12 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
   const close = name.startsWith('hat-ribbon');
   for (let k = 0; k < all; k++) own[k * 4 + 3]! += (close ? CLOSE_HAT : piece[k]) * 8 + fold[k] * 0.9;
   for (const [i, error] of Object.entries(levels).map(([level, error]) => [Number(level), error] as const)) {
-    const index = Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, error), (corner) => corner + first)));
+    const made = (off: number) => Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, off), (corner) => corner + first)));
+    const most = MOST[name.split('-')[0]!]?.[i] ?? Infinity;
+    let off = error;
+    let index = made(off);
+    while (index.length / 3 > most) index = made((off *= COARSER));
+    if (off > error) console.log(`${name}-${i} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`);
     // The front of a triangle is on the other side there
     for (let k = 0; k < index.length; k += 3) [index[k + 1], index[k + 2]] = [index[k + 2]!, index[k + 1]!];
     if (i === 0) triangles += index.length / 3;
@@ -242,7 +249,7 @@ for (const kind of CLOTHES) {
   // Clothes are solid shapes, with a body and arms in them, and what's sewn on goes on below them
   const { body, arm } = wardrobe.coveredBy(kind) as { body: Field; arm?: Field };
   const hides: Hides = (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP || (piece === 7 ? arm! : body)(...spot) < -SEWN_IN;
-  await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), hides, {}, kind === 'raincoat' ? LEVELS_OF_COATS : LEVELS_OF_CLOTHES);
+  await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), hides, {}, LEVELS_OF_CLOTHES);
 }
 /** What the shape of a hat is called that fits an animal. */
 const hatFile = (hat: string, kind: string) => {
