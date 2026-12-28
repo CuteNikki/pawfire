@@ -38,6 +38,11 @@ static func note() -> void:
 	if _last_at: add((at - _last_at) / 1000000.0)
 	_last_at = at
 
+# The time in another tab or window, where there are hardly any frames or none, isn't one that took as long as that
+static func forget() -> void:
+	times.clear()
+	_last_at = 0
+
 # Another one that took this long, in seconds
 static func add(took: float) -> void:
 	times.append(took)

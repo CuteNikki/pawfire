@@ -26,12 +26,14 @@ var _has_learned := FileAccess.file_exists(LEARNED) or OldSettings.has_thrown()
 var _held_snow := false
 var _offer := OfferButton.new()
 var _neighbor := NeighborButton.new()
+var _page := BrowserPage.new()
 
 func mounted() -> void:
 	watch(&"phase", &"players", &"camp", &"friends", &"party", &"party_invites", &"channels", &"light", &"board", &"snowball", &"ghost", &"is_photo")
 	watch_screen()
 	watch_settings(&"keys", &"show_keys", &"performance", &"voice", &"walk_side", &"touch_size", &"touch_visibility")
 	_follow(UiState.the.changed, _hear)
+	_page.listen("visibilitychange", func(_event: Variant) -> void: Frames.forget())
 	props.ui.chat.opened.connect(func(_on: bool) -> void: rerender())
 	props.ui.menu.page_changed.connect(func(_page: StringName) -> void: rerender())
 	for one: Array in [[_offer, AboveWorld.offer_slot], [_neighbor, AboveWorld.neighbor_slot]]:
@@ -168,6 +170,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # Nothing is held anymore in another window
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN: Frames.forget()
 	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT: return
 	for action: StringName in [&"talk", &"party", &"players"]: act(action, false)
 	if _wheel: _wheel.close()
