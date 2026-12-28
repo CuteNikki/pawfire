@@ -244,7 +244,20 @@ func emote(picked: StringName, move := "") -> void:
 		stop_emote()
 		_seat = seat.merged({ left = ERRAND_SECONDS, arrive = act.bind(&"sit") })
 		return
+	if Animal.is_lying(next) and not Animal.is_lying(now) and body.grounded:
+		var way := _way_to_lie(yaw)
+		if way != yaw:
+			# Somebody is where their head would go
+			stop_emote()
+			_seat = { x = body.x, z = body.z, yaw = way, left = ERRAND_SECONDS, arrive = act.bind(next) }
+			return
 	act(next, Choreography.new(Protocol.DANCE_MOVES.find(move) if move else _mixed_dance(), session.now()) if next == &"dance" else null)
+
+# The closest to `way` that has room for them to lie down
+func _way_to_lie(way: float) -> float:
+	var others: Array[Animal] = []
+	for other: RemoteAvatar in _others.values(): others.append(other.animal)
+	return LyingSpots.way_for(Here.land, _things(), body, way, me.animal, others)
 
 # Joins the neighbor's dance, move for move
 func dance_along() -> void:
@@ -331,6 +344,7 @@ func _go_back(seconds: float) -> Dictionary:
 	# There's no walking up onto a log
 	var can_reach: bool = Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
 	if is_far and can_reach and _before.left > -BACK_SECONDS: return _before
+	if not is_far and Animal.is_lying(_before.emote): _before.yaw = _way_to_lie(_before.yaw)
 	heading = _before.yaw
 	is_calm = true
 	var resumes: bool = not is_far and _before.emote and not emote_now()

@@ -297,7 +297,7 @@ static func _find_stands(angle: float, sits: bool, hat: String, own_hat: String,
 	var got := Joints.new()
 	bow(got, angle, 0.0, sits, 1.0)
 	# The bow begins first and ends last
-	var around := maxf(_between(Joints.new(), Joints.new(), angle, sits, hat, own_hat, higher) + LOOKS_AROUND + (_wider(hat) + _wider(own_hat)) * SWAYS, _between(got, Joints.new(), angle, sits, hat, own_hat, higher))
+	var around := maxf(_between(Joints.new(), Joints.new(), angle, sits, hat, own_hat, higher) + LOOKS_AROUND + (wider(hat) + wider(own_hat)) * SWAYS, _between(got, Joints.new(), angle, sits, hat, own_hat, higher))
 	return maxf(around, apart(angle, sits, hat, own_hat, higher))
 
 
@@ -309,7 +309,7 @@ static func _between(got: Joints, given: Joints, angle: float, sits: bool, hat: 
 	# Only the half of it that's towards the other one
 	var outline := _outline(hat, head.basis.inverse() * way)
 	# A brim gets into the way with its edge, which no spot of the other head may be close to
-	var brim := _outline(own_hat, own.basis.inverse() * -way) if _wider(own_hat) > _wider(hat) else PackedVector3Array()
+	var brim := _outline(own_hat, own.basis.inverse() * -way) if wider(own_hat) > wider(hat) else PackedVector3Array()
 	# Closer by the air there is, until that's right. Nothing can get into the way sooner than that.
 	var far := FURTHEST
 	for time in TRIES:
@@ -337,7 +337,7 @@ const SAME_HEIGHT := 0.03
 
 
 ## How far a hat goes out further than a head, in metres.
-static func _wider(hat: String) -> float: return _width(hat) - _width("none")
+static func wider(hat: String) -> float: return _width(hat) - _width("none")
 
 
 static func _width(hat: String) -> float:
