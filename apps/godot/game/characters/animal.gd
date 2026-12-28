@@ -249,6 +249,8 @@ const LEAST_BEND := 0.05
 const EASY_LENGTH := 0.25
 const SHORTEST_REACH := -0.4
 const ELBOW_HANGS := Vector3(0.7, -1.0, -0.35)
+## How much a palm has to be turned for it to matter, as in `Joints`.
+const PALM_TURNS_FROM := 0.004
 ## How much steeper the lower part of an arm goes down than the upper one, in radians. All beyond that comes from the shoulder: arms are
 ## short, and one that hangs down from an elbow up there looks broken.
 const ELBOW_DROPS := 0.4
@@ -337,7 +339,7 @@ const CROUCH_PUSHES := 0.85
 ## How dark it is below someone on all fours, against someone who lies there.
 const FOURS_SHADOW := 0.65
 const CROUCH_RISES := 0.1
-const FOURS_DUCK := 0.32
+const FOURS_DUCK := 0.25
 const DUCKS_FOLLOWS := 10.0
 ## How long it takes to get paws on the ground or up from there, in seconds, and to jump off it. How long until they walk, how high they step
 ## for that, in metres, how quickly they feel how high the ground is, and how far above it an arm ends.
@@ -346,7 +348,7 @@ const LEAVES_GROUND := 0.12
 const PAWS_SET_OFF := 0.22
 const PAWS_STEP := 0.03
 const PAWS_FEEL := 18.0
-const PAW_ON_GROUND := 0.01
+const PAW_ON_GROUND := 0.017
 ## Of what it is in, the bits that are about water, see `_is_in`.
 const IS_IN_WATER := 3
 const TAKES_HOLD := 0.3
@@ -2225,8 +2227,8 @@ static func _out_of(size: Vector2, paw: Vector3) -> Vector3:
 
 ## How far the middle of an arm is off the straight line if its paw is put somewhere, seen from the chest: its elbow hangs down beside
 ## the body, the more so the closer the paw is.
-func _hanging(is_left: bool, paw: Vector3) -> Vector3:
-	var out := ELBOW_HANGS if is_left else Vector3(-ELBOW_HANGS.x, ELBOW_HANGS.y, ELBOW_HANGS.z)
+func _hanging(is_left: bool, paw: Vector3, to := ELBOW_HANGS) -> Vector3:
+	var out := to if is_left else Vector3(-to.x, to.y, to.z)
 	var off := out - out.project(paw)
 	return off.normalized() * sqrt(LEAST_BEND * LEAST_BEND + maxf(0.0, EASY_LENGTH * EASY_LENGTH - paw.length_squared())) * ELBOW_SHARE / 2.0
 
@@ -2320,11 +2322,12 @@ func _put_paws_down(state: State) -> void:
 	var steps := sin(_paws_walk * PI) * PAWS_STEP
 	var slope := Quaternion(Vector3.UP, state.ground)
 	var back := _chest.affine_inverse()
+	var elbow := back.basis * Sneaks.ELBOW_TO
 	for is_left: bool in [true, false]:
 		var spot := Vector3(Sneaks.PAW_AT.x, 0.0, Sneaks.PAW_AT.y).lerp(Sneaks.paw(is_left, _paws_stride, _paws_speed), walks)
 		spot.y += steps + PAW_ON_GROUND
 		if not is_left: spot.x = -spot.x
-		_put_paw(is_left, share, back * (slope * spot + Vector3.UP * (_paws_up.x if is_left else _paws_up.y)))
+		_put_paw(is_left, share, back * (slope * spot + Vector3.UP * (_paws_up.x if is_left else _paws_up.y)), elbow, Sneaks.ELBOW_FOLDS)
 
 
 ## How much lower its head is than that of someone who stands, in metres, because it wants to be.
@@ -2559,8 +2562,8 @@ func _hold(seconds: float) -> void:
 	if _right_holds > 0.01: _put_paw(false, _right_holds, _right_spot)
 
 
-## Brings a paw to a spot, seen from the chest, or as close as it gets.
-func _put_paw(is_left: bool, amount: float, to: Vector3) -> void:
+## Brings a paw to a spot, seen from the chest, or as close as it gets. `folds` is how much of the usual its elbow folds for that.
+func _put_paw(is_left: bool, amount: float, to: Vector3, elbow_to := ELBOW_HANGS, folds := 1.0) -> void:
 	var spot := to - (_left_at if is_left else _right_at)
 	# The arm's joint goes along a little, and is put back by the next pose
 	var shrug := spot.normalized() * SHRUG * amount
@@ -2574,7 +2577,7 @@ func _put_paw(is_left: bool, amount: float, to: Vector3) -> void:
 	var goes := (from.lerp(spot.normalized(), amount) + over * amount * (1.0 - amount) * WAY_OUT).normalized()
 	var turned := Quaternion(over, goes) * Quaternion(from, over) * before
 	var own := before * (_left_bend if is_left else _right_bend)
-	var bend := turned.inverse() * own.lerp(_hanging(is_left, spot.normalized() * ARM_LENGTH * (1.0 + longer)), amount)
+	var bend := turned.inverse() * own.lerp(_hanging(is_left, spot.normalized() * ARM_LENGTH * (1.0 + longer), elbow_to) * folds, amount)
 	if is_left:
 		_left_at += shrug
 		_left_bend = bend
@@ -2939,6 +2942,10 @@ func _show_bones() -> void:
 func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 	var arm := LEFT_ARM if is_left else RIGHT_ARM
 	var turn := _left_turn if is_left else _right_turn
+	var palm := pose.left_palm if is_left else -pose.right_palm
+	if absf(palm) > PALM_TURNS_FROM:
+		turn *= Quaternion(Vector3.DOWN, palm * PI)
+		bend = Quaternion(Vector3.UP, palm * PI) * bend
 	_skeleton.set_bone_pose_position(arm, _left_at if is_left else _right_at)
 	var unseen := UNSEEN_FAR if is_far else UNSEEN
 	if absf((_left_longer_shown if is_left else _right_longer_shown) - longer) * ARM_LENGTH <= unseen and (_left_bend_shown if is_left else _right_bend_shown).distance_squared_to(bend) <= unseen * unseen:

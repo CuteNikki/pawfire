@@ -28,6 +28,10 @@ var left_elbow := 0.0
 var right_elbow := 0.0
 var left_elbow_way := 0.0
 var right_elbow_way := 0.0
+## An arm turned around its own length, inwards: a palm faces ahead at 0 while it hangs down, or up where it's held out ahead, and the
+## other way at 1, as for a paw that's put on something.
+var left_palm := 0.0
+var right_palm := 0.0
 ## 1 for a paw that goes to the spot the cat reaches for, whatever its arm does otherwise.
 var left_reach := 0.0
 var right_reach := 0.0
@@ -127,6 +131,8 @@ func reset() -> Joints:
 	right_elbow = 0.0
 	left_elbow_way = 0.0
 	right_elbow_way = 0.0
+	left_palm = 0.0
+	right_palm = 0.0
 	left_reach = 0.0
 	right_reach = 0.0
 	stretch = 0.0
@@ -197,6 +203,8 @@ func copy(from: Joints) -> Joints:
 	right_elbow = from.right_elbow
 	left_elbow_way = from.left_elbow_way
 	right_elbow_way = from.right_elbow_way
+	left_palm = from.left_palm
+	right_palm = from.right_palm
 	left_reach = from.left_reach
 	right_reach = from.right_reach
 	stretch = from.stretch
@@ -260,6 +268,8 @@ func copy_followers(from: Joints) -> Joints:
 	right_elbow = from.right_elbow
 	left_elbow_way = from.left_elbow_way
 	right_elbow_way = from.right_elbow_way
+	left_palm = from.left_palm
+	right_palm = from.right_palm
 	tail_wag = from.tail_wag
 	tail_lift = from.tail_lift
 	tail_swing = from.tail_swing
@@ -347,6 +357,8 @@ func blend(to: Joints, share: float, look_share: float) -> void:
 	right_elbow += (to.right_elbow - right_elbow) * share
 	left_elbow_way += (to.left_elbow_way - left_elbow_way) * share
 	right_elbow_way += (to.right_elbow_way - right_elbow_way) * share
+	left_palm += (to.left_palm - left_palm) * share
+	right_palm += (to.right_palm - right_palm) * share
 	left_reach += (to.left_reach - left_reach) * share
 	right_reach += (to.right_reach - right_reach) * share
 	stretch += (to.stretch - stretch) * share
@@ -450,6 +462,8 @@ func blend_by_parts(to: Joints, hips: float, chest: float, arms: float, last: fl
 	right_elbow += (to.right_elbow - right_elbow) * last
 	left_elbow_way += (to.left_elbow_way - left_elbow_way) * last
 	right_elbow_way += (to.right_elbow_way - right_elbow_way) * last
+	left_palm += (to.left_palm - left_palm) * last
+	right_palm += (to.right_palm - right_palm) * last
 	tail_wag += (to.tail_wag - tail_wag) * last
 	tail_curl += (to.tail_curl - tail_curl) * last
 	tail_swing += (to.tail_swing - tail_swing) * last
@@ -637,6 +651,9 @@ func mirror() -> void:
 	kept = left_elbow_way
 	left_elbow_way = right_elbow_way
 	right_elbow_way = kept
+	kept = left_palm
+	left_palm = right_palm
+	right_palm = kept
 	kept = left_reach
 	left_reach = right_reach
 	right_reach = kept

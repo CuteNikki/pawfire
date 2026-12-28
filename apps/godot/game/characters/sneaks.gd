@@ -13,22 +13,32 @@ const STRAIGHTER := Vector3(0.14, 0.3, 0.16)
 ## How far down someone sneaks, against how far down they crouch.
 const SNEAKS_DOWN := 0.68
 ## All fours: how far down the hips are, in metres, and how far they, the chest and the head lean, in radians.
-const FOURS_DOWN := 0.05
-const FOURS_LEAN := 0.8
-const FOURS_FOLD := 0.12
-const FOURS_NOD := -0.76
-## Where paws stand then, out to their own side and ahead of the hips, in metres, and how far feet are behind and out.
-const PAW_AT := Vector2(0.145, 0.26)
-const FOOT_AT := Vector4(0.02, -0.055, 0.2, 0.0)
+const FOURS_DOWN := 0.0
+const FOURS_LEAN := 1.02
+const FOURS_FOLD := 0.16
+const FOURS_NOD := -1.14
+## And how far the head is up above the back then, in metres.
+const FOURS_HEAD := 0.13
+## Where paws stand then, out to their own side and ahead of the hips, in metres, straight below the shoulders, where elbows go, and how far
+## feet are behind and out.
+const PAW_AT := Vector2(0.15, 0.205)
+const ELBOW_TO := Vector3(0.25, 0.0, -1.0)
+## Legs are rather short than folded: how much of the usual their elbows fold.
+const ELBOW_FOLDS := 0.2
+## How much further ahead their steps are, or they would step on the feet behind them.
+const PAWS_AHEAD := 0.045
+const FOOT_AT := Vector4(0.0, -0.085, 0.12, 0.0)
 ## How far a paw gets with each step, for how much of a round it's on the ground, and how high it's lifted in between, in metres.
 const PAW_REACHES := 0.075
 const PAW_DOWN := 0.52
-const PAW_LIFTS := 0.06
+const PAW_LIFTS := 0.04
+## How much later than the foot on the same side it is, in rounds: a quarter, as with all who walk on four, so none steps on the other.
+const PAW_LATER := 0.25
 
 # For the feet of those who sneak and of those who crawl, see `Gaits`
 static var SNEAKS := Stride.new(0.09, 0.12, 0.12, 0.55, 0.05, 0.5, 0.0, 0.008, 1.65)
 static var CREEPS := Stride.new(0.04, 0.12, 0.0, 0.5, 0.045, 0.45, 0.0, 0.008, 1.65).on_toes(0.22)
-static var STEPS := Stride.new(0.05, 0.11, 0.0, 0.5, 0.045, 0.4, 0.0, 0.006, 1.75)
+static var STEPS := Stride.new(0.02, 0.11, 0.0, 0.22, 0.04, 0.35, 0.0, 0.004, 2.9)
 
 static var SETS: Dictionary[StringName, Array] = {
 	&"crouch": [_hides, _paws_on_knees, _peeks, _one_paw_down],
@@ -68,12 +78,14 @@ static func _crouch(pose: Joints, time: float) -> void:
 static func _hides(pose: Joints, time: float, _effort: float) -> void:
 	_crouch(pose, time)
 	Landing.arms(pose, 1.0, 0.3, -1.05, 0.95, -0.35)
+	Landing.palms(pose, 1.0)
 	pose.look_turn += sin(time * 0.9) * 0.2
 
 
 static func _paws_on_knees(pose: Joints, time: float, _effort: float) -> void:
 	_crouch(pose, time)
 	Landing.arms(pose, 1.0, 0.62, -0.75, 0.45, 0.35)
+	Landing.palms(pose, 1.0)
 	pose.chest_lean -= 0.08
 	pose.nod += 0.04
 	pose.sway += sin(time * 1.1) * 0.03
@@ -87,6 +99,7 @@ static func _peeks(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.3, 1.9, part, 0.35) + Poses.held(2.5, 4.1, part, 0.35)
 	var side := 1.0 if part < 2.2 else -1.0
 	Landing.arms(pose, 1.0, 0.4, -1.0, 0.9, -0.2)
+	Landing.palms(pose, 1.0)
 	pose.rise += up * 0.03
 	pose.chest_lean -= up * 0.12
 	pose.nod += up * 0.06
@@ -106,6 +119,7 @@ static func _one_paw_down(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod -= 0.14
 	Landing.left_arm(pose, 1.0, 0.7, 0.5, 0.7, 0.5)
 	Landing.right_arm(pose, 1.0, 0.25, -1.0, 0.1, 0.0)
+	pose.right_palm = 1.0
 	pose.tail_wag += sin(time * 2.0) * 0.2
 
 
@@ -140,6 +154,7 @@ static func _sneaks(pose: Joints, stride: float, effort: float) -> void:
 	pose.right_elbow = 1.0 - late * 0.3
 	pose.left_elbow_way = 0.1
 	pose.right_elbow_way = 0.1
+	Landing.palms(pose, 1.0)
 	pose.look_turn += sin(stride * 0.23) * 0.25
 
 
@@ -155,6 +170,7 @@ static func _creeps(pose: Joints, stride: float, effort: float) -> void:
 	pose.right_elbow = 1.35 - late * 0.2
 	pose.left_elbow_way = -0.5
 	pose.right_elbow_way = -0.5
+	Landing.palms(pose, 1.0)
 	pose.tilt += sin(stride * 0.3) * 0.06
 
 
@@ -179,8 +195,10 @@ static func _get_on_paws(pose: Joints) -> void:
 	pose.lean = FOURS_LEAN
 	pose.chest_lean = FOURS_FOLD
 	pose.nod = FOURS_NOD
+	pose.head_ahead = -FOURS_HEAD
 	# About where the ground is, for the way there and back
 	Landing.arms(pose, 1.0, 0.1, -FOURS_LEAN - FOURS_FOLD, 0.25, 0.0)
+	Landing.palms(pose, 1.0)
 	pose.tail_lift += 0.25
 
 
@@ -259,13 +277,14 @@ static func _prowls(pose: Joints, stride: float, effort: float) -> void:
 	pose.tail_tip += sin(stride * 0.8) * 0.4
 
 
-## Where a paw is that walks along: out to its own side, up from the ground and ahead, in metres. Each goes with the foot on the other side,
-## and like that one stays where it is on the ground while the body goes over it.
+## Where a paw is that walks along: out to its own side, up from the ground and ahead, in metres. Like a foot it stays where it
+## is on the ground while the body goes over it.
 static func paw(is_left: bool, stride: float, speed: float) -> Vector3:
 	var round_ := stride * STEPS.rate / TAU
-	var part := fposmod(round_ - (0.5 if is_left else 0.0) + PAW_DOWN / 2.0, 1.0)
+	var part := fposmod(round_ - PAW_LATER - (0.0 if is_left else 0.5) + PAW_DOWN / 2.0, 1.0)
 	# On the ground it goes back just as fast as its owner goes ahead
 	var far := minf(speed * TAU / (Stride.pace(speed) * STEPS.rate) * PAW_DOWN / 2.0, PAW_REACHES * 2.0)
-	if part < PAW_DOWN: return Vector3(PAW_AT.x, 0.0, PAW_AT.y + far * (1.0 - 2.0 * part / PAW_DOWN))
+	var ahead := PAW_AT.y + PAWS_AHEAD
+	if part < PAW_DOWN: return Vector3(PAW_AT.x, 0.0, ahead + far * (1.0 - 2.0 * part / PAW_DOWN))
 	var goes := (part - PAW_DOWN) / (1.0 - PAW_DOWN)
-	return Vector3(PAW_AT.x + sin(goes * PI) * 0.01, sin(goes * PI) * PAW_LIFTS, PAW_AT.y + far * (smoothstep(0.0, 1.0, goes) * 2.0 - 1.0))
+	return Vector3(PAW_AT.x + sin(goes * PI) * 0.01, sin(goes * PI) * PAW_LIFTS, ahead + far * (smoothstep(0.0, 1.0, goes) * 2.0 - 1.0))

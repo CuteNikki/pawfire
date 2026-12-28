@@ -186,6 +186,12 @@ static func arms(pose: Joints, share: float, arm: float, swing: float, elbow: fl
 	right_arm(pose, share, arm, swing, elbow, way)
 
 
+## Palms down, or towards whatever a paw is put on.
+static func palms(pose: Joints, share: float) -> void:
+	pose.left_palm = lerpf(pose.left_palm, 1.0, share)
+	pose.right_palm = lerpf(pose.right_palm, 1.0, share)
+
+
 static func left_arm(pose: Joints, share: float, arm: float, swing: float, elbow: float, way: float) -> void:
 	pose.left_arm = lerpf(pose.left_arm, arm, share)
 	pose.left_arm_swing = lerpf(pose.left_arm_swing, swing, share)
@@ -295,6 +301,7 @@ static func _on_all_fours(of: Landing, pose: Joints) -> void:
 	var down := of._paws_down(pose)
 	of._bend_over(pose, down)
 	arms(pose, down, 0.35, PAW_AHEAD, 0.0, 0.0)
+	palms(pose, down)
 
 
 # One paw on the ground and the other one behind it, as a hero would
@@ -305,6 +312,7 @@ static func _like_a_hero(of: Landing, pose: Joints) -> void:
 	pose.chest_sway += down * 0.1
 	left_arm(pose, down, 1.3, 0.9, 0.2, 0.0)
 	right_arm(pose, down, 0.15, PAW_AHEAD, 0.0, 0.0)
+	pose.right_palm = lerpf(pose.right_palm, 1.0, down)
 
 
 # Both paws ahead and one leg far out
@@ -315,6 +323,7 @@ static func _leg_out(of: Landing, pose: Joints) -> void:
 	pose.shift -= down * 0.05
 	pose.sway -= down * 0.1
 	arms(pose, down, 0.35, PAW_AHEAD, 0.0, 0.0)
+	palms(pose, down)
 
 
 # So far that paws get to the ground, with the head held up above it
