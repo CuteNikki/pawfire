@@ -22,6 +22,22 @@ func run() -> void:
 	if FileAccess.file_exists(PLACES): _look_at_places(nature)
 	_work_spare_time()
 	nature.free()
+	await _fall_again()
+
+# Fallen leaves are only made once someone sees fall, and only once, however quickly the season changes meanwhile
+func _fall_again() -> void:
+	var nature := Nature.new()
+	root.add_child(nature)
+	await nature.make(Here.land, INF)
+	nature.growing.pause = Pause.new(1.0)
+	var count := func() -> int: return nature.growing.kinds.filter(func(kind: Plants.Kind) -> bool: return kind.name == &"fallen").size()
+	is_equal(count.call(), 0, "no fallen leaves in summer")
+	for season: StringName in [&"fall", &"summer", &"fall", &"summer", &"fall"]:
+		nature.season = season
+		await process_frame
+	for i in 600: await process_frame
+	is_equal(count.call(), 1, "fallen leaves are only made once")
+	nature.free()
 
 func _look_at_ground(nature: Nature) -> void:
 	is_equal(Footing.ground_at(Here.land, 3, 3), &"dirt", "ground in the camp")

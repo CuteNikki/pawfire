@@ -1,30 +1,22 @@
-// bun tools/play.ts steps.ts [--no-export] [--release] [--cold]: plays the whole game in a browser nobody sees, on a Pawfire
+// bun tools/play.ts steps.ts [--no-export] [--release] [--later] [--cold]: plays the whole game in a browser nobody sees, on a Pawfire
 // server of its own that is started here on a free port, in an empty folder, and stopped again. `steps.ts` has
 // `export default async ({ open, sleep, address }) => {}`: `open(name?, options)` opens the game for one more player, and gives
 // back Playwright's page with `shot(name)`, which saves build/shots/<name>.png. With `init` as an option, that script runs in the
-// page before anything else does. --cold leaves out the shaders that are compiled beforehand.
+// page before anything else does. --cold leaves out the shaders that are compiled beforehand, and tools/export.ts knows the other flags.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { bots } from './bots';
-import { buildShaders } from './shaders/build';
+import { exportGame } from './export';
 import { chromium, type Page } from '../../pawfire/branding/src/node_modules/playwright-core';
 
 const ROOT = resolve(import.meta.dir, '..');
 const PAWFIRE = resolve(ROOT, '../pawfire');
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const OUT = `${ROOT}/build/play-web`;
 const steps = process.argv.slice(2).find((one) => !one.startsWith('--'));
-mkdirSync(OUT, { recursive: true });
 mkdirSync(`${ROOT}/build/shots`, { recursive: true });
-if (!process.argv.includes('--no-export')) {
-  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, process.argv.includes('--release') ? '--export-release' : '--export-debug', 'Web with tests', `${OUT}/index.html`]);
-  const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line));
-  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/pack.gd', '--', OUT]);
-  if (problems.length) console.log([...new Set(problems)].slice(0, 40).join('\n'));
-}
-// The shaders that are compiled beforehand, unless --cold wants to see what it's like without them
-await buildShaders(OUT);
+await exportGame(OUT);
+// The shaders that are compiled beforehand are there, unless --cold wants to see what it's like without them
 if (process.argv.includes('--cold')) rmSync(`${OUT}/shaders.bin`, { force: true });
 const free = Bun.serve({ port: 0, fetch: () => new Response() });
 const port = free.port!;

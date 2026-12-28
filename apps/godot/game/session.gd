@@ -58,8 +58,24 @@ const CALLED := {
 const TURNED := { stop = "stopped the seasons from changing", go = "let the seasons change by themselves" }
 const FRIEND_SOUNDS := { asked = &"asked", invited = &"asked", accepted = &"friendly", online = &"friendly" }
 const PARTY_SOUNDS := { invited = &"asked", called = &"asked", joined = &"friendly", promoted = &"friendly", left = &"left", declined = &"left", removed = &"left", ended = &"left" }
+# How long `get_ready` may take, in ms, before the player gets in without
+const READY_WITHIN := 25_000.0
+# From so many messages on, those about where everyone is are put together while they wait, as there are that many of them
+const MANY := 200
 # Hears from the server before everyone else looks at what's here
 const FIRST := -100
+
+# What everything waits for, but not longer than until then
+class Wait:
+	extends RefCounted
+	signal over
+	var until := ServerClock.here() + READY_WITHIN
+	var is_over := false
+
+	func end() -> void:
+		if is_over: return
+		is_over = true
+		over.emit()
 
 # What the world has to do, both may stay empty:
 # Makes another island, `make_island(size: String, seed: int)`, and may take its time, while what the server says waits
@@ -179,6 +195,7 @@ var last_measure := ""
 # What the server said, one after the other. Another island takes a moment to make, and the rest waits for it.
 var waiting: Array[Array] = []
 var is_busy := false
+var _wait: Wait
 # When everyone sees a new look, or 0
 var look_due_at := 0.0
 var last_pose := {}
@@ -225,6 +242,8 @@ func step() -> void:
 	accounts.step(now)
 	typing.step(now)
 	if look_due_at > 0 and now >= look_due_at: show_look()
+	# While nobody looks at the game, no frame comes that would get anything ready, and nobody sees that it isn't
+	if _wait and (now >= _wait.until or browser.is_hidden()): _wait.end()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and accounts: accounts.program.ask_now()
@@ -311,6 +330,7 @@ func disconnect_all() -> void:
 	connection = null
 	next = null
 	waiting.clear()
+	if _wait: _wait.end()
 	if is_moving: update({ is_moving = false })
 
 func is_in_menu() -> bool: return phase == "menu" or phase == "joining"
@@ -357,6 +377,7 @@ func fail(reason: String, line: int) -> void:
 	leave(text)
 
 func take(event: Dictionary, arrived: float, line: int) -> void:
+	if waiting.size() >= MANY and event.type == "moves" and _joins_last(event, arrived, line): return
 	waiting.append([event, arrived, line])
 	if is_busy: return
 	is_busy = true
@@ -364,13 +385,34 @@ func take(event: Dictionary, arrived: float, line: int) -> void:
 		var first: Array = waiting.pop_front()
 		if is_ours(first[2]) and first[0].has("about") and make_island.is_valid():
 			var about: Dictionary = first[0].about
+			if get_ready.is_valid(): await _be_ready()
 			@warning_ignore("redundant_await")
-			if get_ready.is_valid(): await get_ready.call()
-			@warning_ignore("redundant_await")
-			if not is_here(about): await make_island.call(about.island, int(about.seed))
+			if is_ours(first[2]) and not is_here(about): await make_island.call(about.island, int(about.seed))
 		# Not from a camp that the player has left in the meantime
 		if is_ours(first[2]): handle(first[0], first[1], first[2])
 	is_busy = false
+
+# Puts a message about where some are now into the one before, if that's all there was in between
+func _joins_last(event: Dictionary, arrived: float, line: int) -> bool:
+	var last: Array = waiting[-1]
+	if last[2] != line or last[0].type != "moves": return false
+	var latest := {}
+	for move: Array in last[0].moves + event.moves: latest[move[0]] = move
+	waiting[-1] = [event.merged({ moves = latest.values() }, true), arrived, line]
+	return true
+
+# Until `get_ready` is done, or it has taken too long
+func _be_ready() -> void:
+	var wait := Wait.new()
+	_wait = wait
+	_get_ready(wait)
+	if not wait.is_over: await wait.over
+	_wait = null
+
+func _get_ready(wait: Wait) -> void:
+	@warning_ignore("redundant_await")
+	await get_ready.call()
+	wait.end()
 
 func is_here(about: Dictionary) -> bool: return island.size == about.island and island.seed == int(about.seed)
 

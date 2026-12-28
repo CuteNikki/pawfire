@@ -2,14 +2,19 @@
 # Exports the game for the browser and as a program for Linux and Windows
 cd "$(dirname "$0")" || exit 1
 GODOT="$HOME/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64"
-"$GODOT" --headless --path . --export-release Web 2>&1 | grep -iE "error|fail"
+# Made next to the one that others may be playing, which only changes once everything is there
+next=build/next
+rm -rf "$next"
+mkdir -p "$next"
+"$GODOT" --headless --path . --export-release Web "$next/index.html" 2>&1 | grep -iE "error|fail"
 # What the browser gets once the game runs
-"$GODOT" --headless --path . --script tools/pack.gd -- build/web 2>&1 | grep -iE "error|fail"
+"$GODOT" --headless --path . --script tools/pack.gd -- "$next" 2>&1 | grep -iE "error|fail"
 # The page loads this for those who talk to others
-bun tools/voice/build.ts build/web
+bun tools/voice/build.ts "$next"
 # And these, for the first picture to be there much sooner
-bun tools/shaders/build.ts build/web
-bun tools/publish.ts build/web
+bun tools/shaders/build.ts "$next"
+bun tools/publish.ts "$next" build/web || echo "build/web is still the one from before"
+rm -rf "$next"
 # A program reads from its own file for as long as it runs, so whoever plays with it needs theirs to stay: each one has its own
 version=$(date +%m%d-%H%M%S)
 mkdir -p "build/programs/linux-$version" "build/programs/windows-$version"
@@ -30,3 +35,5 @@ for old in build/programs/*-*; do
   case "$old" in *"-$version") continue ;; esac
   runs "${old#build/}" || rm -r "$old"
 done
+# Last, to be seen: whether what browsers compile beforehand is from these shaders
+bun tools/shaders/check.ts || true

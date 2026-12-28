@@ -96,6 +96,8 @@ var nature := &"summer"
 var loose: Dictionary[int, PackedInt32Array] = {}
 var materials: Array[ShaderMaterial] = []
 var _is_made := false
+# Whether there are fallen leaves, or will be soon
+var _has_fallen := false
 
 # `pause` lets a frame pass every now and then
 func make(its_land: Land, its_shapes: NatureShapes, its_pause: Pause, its_giving_way: GivingWay) -> void:
@@ -122,7 +124,7 @@ func make(its_land: Land, its_shapes: NatureShapes, its_pause: Pause, its_giving
 	await _tulips(taken)
 	await _roses()
 	_is_made = true
-	if nature == &"fall": await _fallen()
+	await _let_fall()
 	_collect()
 
 # Nothing grows through logs, nor through what else is on the ground
@@ -603,9 +605,14 @@ func set_nature(its_nature: StringName) -> void:
 	if its_nature == nature: return
 	nature = its_nature
 	if not _is_made: return
-	# Nobody needs those the rest of the year, and there are thousands of them
-	if nature == &"fall" and not kinds.any(func(kind: Kind) -> bool: return kind.name == &"fallen"): await _fallen()
+	await _let_fall()
 	_collect()
+
+# Nobody needs fallen leaves the rest of the year, and there are thousands of them
+func _let_fall() -> void:
+	if nature != &"fall" or _has_fallen: return
+	_has_fallen = true
+	await _fallen()
 
 func _collect() -> void:
 	if not _is_made: return

@@ -19,6 +19,7 @@ const LACES_LAG := 0.8
 
 var caught: Dictionary
 var length: float
+# Both it and its shape are only there once the browser has them
 var paint: ShaderMaterial
 
 
@@ -28,15 +29,19 @@ static func length_of(of: Dictionary) -> float: return clampf(0.16 + of.size / 1
 func _init(from: Dictionary) -> void:
 	caught = from
 	length = length_of(from)
-	var kind: String = from.kind
+	Later.when_there(Later.THINGS, _take_shape)
+
+
+func _take_shape() -> void:
+	var kind: String = caught.kind
 	var shape := kind
 	var file := "fish"
 	if kind == "boot":
 		file = "boots"
-		shape = SHOES[int(from.style) % SHOES.size()]
+		shape = SHOES[int(caught.style) % SHOES.size()]
 	elif kind == "blahaj": file = "blahaj"
 	mesh = HeldShapes.open(file).meshes[shape]
-	paint = paint_for(from, HeldShapes.open(file), shape)
+	paint = paint_for(caught, HeldShapes.open(file), shape)
 	material_override = paint
 
 
@@ -56,4 +61,4 @@ static func paint_for(from: Dictionary, shapes: HeldShapes, shape: String) -> Sh
 
 # How far it swings to the side, in metres, for its laces
 func swing(swung: Vector3) -> void:
-	if caught.kind == "boot": paint.set_shader_parameter(&"laces_swing", swung * LACES_LAG)
+	if paint and caught.kind == "boot": paint.set_shader_parameter(&"laces_swing", swung * LACES_LAG)

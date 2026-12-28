@@ -16,6 +16,8 @@ signal played(name: StringName, volume: float, pitch: float, place: Variant)
 
 const MADE := "res://made/sounds/%s.res"
 const LATER := "res://made/sounds/later/%s.res"
+# How long they wait for the browser to get what there is to see, in seconds
+const AFTER_THINGS := 15.0
 
 # The settings it knows. Volumes are in percent, `background` is what there is to hear while the player is somewhere else: 'all',
 # 'messages' or 'nothing', and `silenced` has the kinds of `SoundRecipes` that are turned off.
@@ -180,9 +182,10 @@ func _input(event: InputEvent) -> void:
 	if _is_awake: return
 	_is_awake = ((event is InputEventMouseButton or event is InputEventKey) and event.is_pressed()) or (event is InputEventScreenTouch and not event.pressed)
 
-# The game can begin without most of them
+# The game can begin without most of them. What there is to see has the line for itself first, but not forever.
 func _wait_for_others() -> void:
-	for pack: String in [Later.THINGS, Later.SOUNDS]: await Later.arrives(pack)
+	await Later.arrives(Later.THINGS, AFTER_THINGS)
+	await Later.arrives(Later.SOUNDS)
 	for name in SoundRecipes.ALL:
 		if not _cooked.has(name): _waiting.append(name)
 

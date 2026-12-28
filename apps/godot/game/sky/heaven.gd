@@ -95,9 +95,11 @@ var precipitation := Precipitation.new()
 var flying := Particles.new()
 var feet := Feet.new(flying)
 var fireflies := Fireflies.new()
-# Only there while it's their time of the year
+# Only there while it's their time of the year, and once the browser is ready to draw them
 var fireworks: Fireworks
 var hearts: FloatingHearts
+var _wanted := ""
+var _prepared := ""
 var dome := ShaderMaterial.new()
 var islands := MeshInstance3D.new()
 var islands_material := ShaderMaterial.new()
@@ -205,14 +207,15 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	celebrate()
 
 func celebrate() -> void:
-	if (season == "newyear") != (fireworks != null):
+	if season != _wanted: _prepare()
+	if (_prepared == "newyear") != (fireworks != null):
 		if fireworks:
 			fireworks.queue_free()
 			fireworks = null
 		else:
 			fireworks = Fireworks.new()
 			add_child(fireworks)
-	if (season == "valentines") != (hearts != null):
+	if (_prepared == "valentines") != (hearts != null):
 		if hearts:
 			hearts.queue_free()
 			hearts = null
@@ -224,6 +227,16 @@ func celebrate() -> void:
 	if hearts:
 		hearts.visible = particles > 0
 		hearts.update(now, particles)
+
+func _prepare() -> void:
+	# The menu has waited for its first season already
+	var is_first := not _wanted
+	var wanted := season
+	_wanted = wanted
+	_prepared = ""
+	if not is_first: await BrowserPage.prepare_shaders(wanted)
+	# It may have changed again by now
+	if wanted == _wanted: _prepared = wanted
 
 func change_weather(seconds: float) -> void:
 	season_now.update(Season.nature_of(season), seconds)

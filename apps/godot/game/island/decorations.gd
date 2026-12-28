@@ -75,6 +75,8 @@ var fineness := 1.0:
 			for pair in [party.paints, party.bending]: pair.give(&"fineness", value)
 var party: Party
 var shown := &""
+# How often that has changed: whatever was being made for an earlier one isn't wanted anymore, also if it's the same season again
+var _changes := 0
 var season := &"summer":
 	set(value):
 		season = value
@@ -103,15 +105,19 @@ func _change() -> void:
 	var wanted := season
 	if wanted == shown: return
 	shown = wanted
+	_changes += 1
+	var change := _changes
 	if party: party.queue_free()
 	party = null
 	if not FESTIVITIES.has(wanted): return
 	await Later.arrives(Later.THINGS)
+	if change != _changes: return
 	await BrowserPage.prepare_shaders(String(wanted))
+	if change != _changes: return
 	var made := Party.new()
 	await _fill(made, wanted, Pause.new(WORKS))
 	# It may have changed again by now
-	if wanted != season or not is_inside_tree():
+	if change != _changes or not is_inside_tree():
 		made.free()
 		return
 	var shows: Array[Node] = made.get_children().filter(func(one: Node3D) -> bool: return one.visible)

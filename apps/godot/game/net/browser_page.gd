@@ -20,6 +20,9 @@ func listen(event: String, heard: Callable) -> void:
 	callbacks.append(callback)
 	window.addEventListener(event, callback)
 
+# Whether the game is in a tab that nobody looks at
+func is_hidden() -> bool: return window != null and window.document.hidden
+
 # Browsers stop all games in tabs that nobody looks at, but the camp goes on
 func run_in_background(step: Callable) -> void:
 	if not window: return

@@ -31,6 +31,17 @@ func run() -> void:
 	decorations.season = &"summer"
 	await _settle()
 	is_equal(_parties().size(), 0, "nothing is left of them in summer")
+	# The same season again while it's still being made for the first time
+	for wait: int in [0, 1, 3]:
+		for season: StringName in [&"christmas", &"summer", &"christmas", &"summer", &"christmas"]:
+			decorations.season = season
+			for i in wait: await process_frame
+		await _settle()
+		for i in LEAVES * 4: await process_frame
+		is_equal(_parties().size(), 1, "only once, however often it was asked for, %d frames each" % wait)
+		decorations.season = &"summer"
+		await _settle()
+		is_equal(_parties().size(), 0, "and all of it goes")
 	# The island is left while they are made
 	decorations.season = &"christmas"
 	await process_frame
