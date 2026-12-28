@@ -171,7 +171,7 @@ static func _wave_5(pose: Joints, time: float, _effort: float) -> void:
 	# The elbow leads, and the paw comes after it
 	_wave(pose, false, sin(Poses.beat_of(time) * 0.9 - 0.7), side * 0.12)
 	pose.left_arm = 0.7
-	pose.left_elbow = 0.3
+	pose.left_elbow = 0.4
 	pose.shift = side * -0.03
 	pose.sway = side * -0.04
 	pose.chest_sway = -0.14 + side * -0.08

@@ -35,9 +35,13 @@ static var PALM := Held.new(0.55, -1.0, 1.1, -1.2, 0.12)
 ## Beside the cheek, for waving and threatening. With the shoulder up, or the arm goes into the head.
 static var RAISED := Held.new(1.7, 0.3, 0.42, 1.26, 0.35)
 
+## Off while there's something on the back of whoever poses, which paws would go into: they go on the hips instead.
+static var is_back_free := true
+
 
 ## `share` is how much of the way there, from 0 to 1.
 static func left(pose: Joints, spot: Held, share := 1.0) -> void:
+	if spot == BEHIND and not is_back_free: spot = HIP
 	pose.left_arm = lerpf(pose.left_arm, spot.out, share)
 	pose.left_arm_swing = lerpf(pose.left_arm_swing, spot.swing, share)
 	pose.left_elbow = lerpf(pose.left_elbow, spot.elbow, share)
@@ -46,6 +50,7 @@ static func left(pose: Joints, spot: Held, share := 1.0) -> void:
 
 
 static func right(pose: Joints, spot: Held, share := 1.0) -> void:
+	if spot == BEHIND and not is_back_free: spot = HIP
 	pose.right_arm = lerpf(pose.right_arm, spot.out, share)
 	pose.right_arm_swing = lerpf(pose.right_arm_swing, spot.swing, share)
 	pose.right_elbow = lerpf(pose.right_elbow, spot.elbow, share)

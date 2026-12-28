@@ -27,6 +27,8 @@ const LONGEST := 0.26
 # How far something turns in a step, in radians, and how far down it gets by that at most, in metres
 const TURNS := 0.005
 const EVENLY := 0.005
+# What's worn on the back, for the middle of a paw: how far it goes to each side, and how far back it begins, in metres
+const BAG := Vector2(0.14, 0.1)
 # Sets in which arms are somewhere else than beside the body: on the ground, in the air, or around somebody
 const NOT_HERE: Array[StringName] = [&"lie", &"lieLeft", &"lieRight", &"lieBack", &"sleep", &"hover", &"fly", &"soar", &"fall", &"jump"]
 # What's how many seconds behind
@@ -45,6 +47,9 @@ func run() -> void:
 		for emote: StringName in Emotes.SETS: for style in Poses.ways_of(emote).size(): _look_at(EveryWay.new({ clothes = clothes }).does(emote, style), clothes)
 	for emote: StringName in [&"idle", &"sit"]: for manner in EveryWay.MANNERS: for at in EveryWay.spots(): _look_at(_someone().does(emote, 0).reacts(manner, at))
 	_look_at(_someone().does(&"idle", 0).reacts(&"", Vector3(0, 1, EveryWay.FAR)))
+	for named: StringName in EveryWay.sets():
+		if named in NOT_HERE: continue
+		for style in Poses.ways_of(named).size(): _stays_off(named, style)
 	for emote: StringName in Emotes.SETS: _use_the_free_paw(emote)
 	for part: String in ["head", "chest", "hips", "leftArm", "leftLeg"]: _rests_evenly(part)
 	for named: StringName in EveryWay.sets(): for take: Callable in Poses.ways_of(named): _follow(take)
@@ -61,6 +66,21 @@ func _follow(take: Callable) -> void:
 			take.call(then, maxf(0.0, time - FOLLOWS[key]), 0.0)
 			off = maxf(off, absf(float(then.get(key)) - float(pose.get(key))))
 	is_true(off < 0.0001, "%s: something that follows is %.4f off" % [take.get_method(), off])
+
+# No paw goes into what's worn on the back
+func _stays_off(named: StringName, style: int) -> void:
+	var one := EveryWay.new({ back = "backpack" }).does(named, style)
+	var animal := one.animal
+	var into := INF
+	for i in int(one.lasts / FRAME):
+		one.step(i)
+		if i * FRAME < BEGINS: continue
+		for is_left: bool in [true, false]:
+			if (animal._left_holds if is_left else animal._right_holds) > 0.01: continue
+			var paw := ArmSpots.paw(animal, is_left)
+			into = minf(into, maxf(absf(paw.x) - BAG.x, paw.z + BAG.y))
+	is_true(into > 0.0, "%s: a paw is %.1f cm in what's on the back" % [one.title, -into * 100.0])
+	animal.free()
 
 # With a lamp in one paw, all ways of an emote are done with the other one
 func _use_the_free_paw(emote: StringName) -> void:
