@@ -44,7 +44,7 @@ const LENGTHS: Dictionary[StringName, Vector2] = {
 	&"hover": Vector2(6, 11),
 	&"fly": Vector2(5, 9),
 	&"soar": Vector2(6, 11),
-	&"dance": Vector2(2.8, 4.8),
+	&"dance": Vector2(Dances.PHRASE, Dances.PHRASE * 1.6),
 	&"sit": Vector2(5, 10),
 	&"openArms": Vector2(5, 9),
 	&"lie": Vector2(6, 12),

@@ -4,7 +4,7 @@ extends "res://tests/checks.gd"
 const FRAME := 1.0 / 60
 const LASTS := 5.0
 # Those that fold their arms, by set
-const FOLDS: Dictionary[StringName, Array] = { &"dance": [&"_dance_5", &"_dance_9"], &"wave": [&"_wave_1"], &"hug": [&"hug", &"_hug_2", &"_hug_3"] }
+const FOLDS: Dictionary[StringName, Array] = { &"dance": [&"_disco", &"_ripple"], &"wave": [&"_wave_1"], &"hug": [&"hug", &"_hug_2", &"_hug_3"] }
 # How far the middle of an arm stays out of the head, that of a paw out of head and chest, and the furthest a paw gets in a frame, in metres
 const ARM_OUT := 0.025
 const PAW_OUT := 0.035

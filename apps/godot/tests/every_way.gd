@@ -60,7 +60,7 @@ func _init(wears: Dictionary) -> void:
 	state.rain = &"none"
 
 # The names of all sets of ways, as `Poses.ways_of` has them
-static func sets() -> Array: return Poses.POSES.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys()
+static func sets() -> Array: return Poses.POSES.keys() + [&"dance"] + Emotes.SETS.keys() + Fidgets.SETS.keys()
 
 func does(named: StringName, style: int) -> EveryWay:
 	action = StringName(String(named).get_slice(" ", 0))

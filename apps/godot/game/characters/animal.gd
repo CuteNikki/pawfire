@@ -1173,7 +1173,7 @@ func update(state: State, seconds: float) -> void:
 	_glance = 0.0
 	var target := _pose(state, seconds)
 	# Changes are smooth by themselves
-	var pace := -90.0 if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (-30.0 if _change else -14.0)
+	var pace := -90.0 if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (-30.0 if _change or emote == &"dance" else -14.0)
 	var share := 1.0 - exp(pace * seconds)
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
@@ -1359,7 +1359,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		# Every stop makes the next walk start with either foot
 		_stride = 0.0 if side > 0 else PI
 		if not does: take.call(to, _takes.since if action == &"idle" else _time, 0.0)
-	if does: Poses.perform(take, to, _takes.since if does == &"sit" else emote_seconds)
+	if does: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	if does == &"pat":
 		if _pats_longer: to.right_reach = Poses.reach_at(emote_seconds - _pats_longer)
