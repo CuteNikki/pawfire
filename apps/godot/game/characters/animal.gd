@@ -170,7 +170,7 @@ const BODY_NARROWS := 0.24
 ## How far the middle of a paw stays away from it, in metres: enough for its line to show if its arm only hangs there, and for all of
 ## the paw if it's folded, which it is from so many radians on.
 const PAW_HANGS := 0.014
-const PAW_BESIDE := 0.052
+const PAW_BESIDE := 0.066
 const HANG_TRIES := 2
 const FOLDED := 0.5
 ## How much further that is with something on, in metres, by `clothes`.

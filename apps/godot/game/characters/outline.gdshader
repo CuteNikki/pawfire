@@ -31,7 +31,9 @@ const float HAT_BEHIND = 0.045;
 void vertex() {
 	int piece = int(CUSTOM0.w + 0.01) / 8;
 	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
-	VERTEX += NORMAL * WIDTH * (1.0 - fract(CUSTOM0.w + 0.01) / 0.9);
+	// A shoulder is a fold only while it's in the body, where its line is hidden anyway, and not once it's lifted out of it
+	float fold = piece == ARM ? 0.0 : fract(CUSTOM0.w + 0.01) / 0.9;
+	VERTEX += NORMAL * WIDTH * (1.0 - fold);
 	float behind = piece == HAT ? HAT_BEHIND : (piece == HEAD ? HEAD_BEHIND : BEHIND);
 	if (piece == ARM) behind = mix(BEHIND, ARM_BEHIND, smoothstep(ARM_FROM.x, ARM_FROM.y, CUSTOM1.y));
 	if (piece == BODY || piece == CLOTHES) {
