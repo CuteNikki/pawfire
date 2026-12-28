@@ -4,7 +4,7 @@ extends RefCounted
 ## wherever those of someone would be: `Arms` has the places that several of them need.
 
 static var SETS: Dictionary[StringName, Array] = {
-	&"wave": [_wave_1, _wave_2, _wave_3, _wave_4, _wave_5],
+	&"wave": [_wave_1, _wave_2, _wave_3, _wave_4, _wave_5, _wave_6, _wave_7],
 	&"bow": [_bow_1, _bow_2, _bow_3],
 	&"yes": [_yes_1, _yes_2, _yes_3, _yes_4, _yes_5],
 	&"no": [_no_1, _no_2, _no_3, _no_4, _no_5],
@@ -179,74 +179,127 @@ static func _wave(pose: Joints, is_left: bool, wave: float, higher := 0.0) -> vo
 		pose.right_elbow_way = WAVES_WAY
 
 
-# From the elbow, with its head making room for the paw
+# From the elbow, with its head making room for the paw, and its knees going along
 static func _wave_1(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.1, time, 0.3)
 	var wave := sin(Poses.beat_of(time) * 2.2)
+	var slow := sin(Poses.beat_of(time) * 1.1)
 	_wave(pose, false, wave)
-	pose.left_elbow = 0.4
-	pose.shift = 0.03
-	pose.sway = 0.03
+	pose.left_arm = 0.5 + slow * 0.08
+	pose.left_elbow = 0.55 - slow * 0.2
+	pose.left_elbow_way = 0.5
+	pose.rise = on * -0.008 * (1.0 + wave)
+	_on(pose, on * (0.85 + slow * 0.15))
 	# Its shoulder lifts, and its head stays nearly upright
 	pose.chest_sway = -0.2 + wave * 0.03
-	pose.chest_twist = 0.12
+	pose.chest_twist = 0.12 + slow * 0.05
 	pose.tilt = -0.05 - wave * 0.03
 	# The tail joins in
 	Poses.raise(pose)
 	pose.tail_wag = wave * -0.45
 
 
-# With both, from one side to the other
+# With both, from one foot to the other
 static func _wave_2(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.1, time, 0.3)
 	var side := sin(Poses.beat_of(time) * 1.2)
-	_wave(pose, true, -side)
-	_wave(pose, false, side)
-	pose.shift = side * -0.035
-	pose.sway = side * -0.06
+	_wave(pose, true, -side, side * -0.06)
+	_wave(pose, false, side, side * 0.06)
+	pose.rise = on * -0.012 * absf(side)
+	_on(pose, -side * on)
+	pose.sway = side * -0.02
 	pose.chest_sway = side * 0.1
 	pose.tilt = side * 0.08
 	pose.tail_wag = side * 0.35
 
 
-# On its toes, to be seen from far away, and the other paw on its hip
+# Jumping, to be seen from far away, with the other paw on its hip
 static func _wave_3(pose: Joints, time: float, _effort: float) -> void:
 	var wave := sin(Poses.beat_of(time) * 2.6)
-	Poses.bounce(pose, Poses.beat_of(time) * 1.3, 0.09)
+	var up := _jumps(pose, Poses.beat_of(time) * 0.95, 0.11, 1.0, 0.7)
 	Arms.left(pose, Arms.HIP, Poses.smooth(0.0, 0.3, time))
+	pose.left_elbow -= up * 0.15
 	_wave(pose, false, wave, 0.12)
 	pose.chest_sway = -0.18 + wave * 0.04
-	pose.chest_lean = -0.06
+	pose.chest_lean -= 0.06
 	pose.tilt = -0.04
 	pose.tail_wag = sin(Poses.beat_of(time) * 1.3) * 0.35
 
 
-# Only a little one, with one foot up
+# Only a little one, with a heel up behind it
 static func _wave_4(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.15, 2.05, time, 0.35)
 	var wave := sin(Poses.beat_of(time) * 3.2) * Poses.held(0.15, 2.0, time, 0.25)
 	pose.left_arm = 0.4
-	pose.left_arm_swing = 0.3
-	pose.left_elbow = 0.6
+	pose.left_arm_swing = 0.3 * on
+	pose.left_elbow = 0.4 + 0.4 * on
+	pose.left_elbow_way = Poses.ELBOW_UP * 0.5
 	_wave(pose, false, wave * 0.6, -0.12)
-	pose.chest_sway = -0.14
+	pose.shift = on * -OVER
+	pose.chest_sway = -0.06
 	pose.tilt = -0.1 + wave * 0.02
-	pose.chest_lean = 0.05
-	pose.twist = sin(time * 3.0) * 0.08
-	pose.left_leg = Poses.held(0.2, 2.0, time) * 0.3
+	pose.chest_lean = on * 0.07
+	pose.twist = sin(time * 3.0) * 0.08 * on
+	pose.rise = sin(time * 6.0) * 0.004 * on
+	Footwork.put(pose, false, HOME_OUT * on * 1.5)
+	_kicks_back(pose, true, on)
 	pose.tail_wag = wave * 0.3
 
 
 # All of it goes along, slowly, as if someone was on a ship
 static func _wave_5(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.1, time, 0.3)
 	var side := sin(Poses.beat_of(time) * 0.9)
 	# The elbow leads, and the paw comes after it
 	_wave(pose, false, sin(Poses.beat_of(time) * 0.9 - 0.7), side * 0.12)
-	pose.left_arm = 0.7
-	pose.left_elbow = 0.4
-	pose.shift = side * -0.03
-	pose.sway = side * -0.04
+	pose.left_arm = 0.7 - side * 0.15
+	pose.left_elbow = 0.85 + side * 0.2
+	pose.left_elbow_way = 0.6
+	pose.rise = on * -0.014 * cos(Poses.beat_of(time) * 1.8)
+	_on(pose, on * -side, 1.0, 0.2)
 	pose.chest_sway = -0.14 + side * -0.08
 	pose.tilt = -0.03 + side * -0.05
-	pose.hop = Poses.held(0.2, 2.0, time) * 0.03
 	Poses.raise(pose)
+	pose.tail_wag = side * 0.3
+
+
+# From wide feet, with the whole arm going over
+static func _wave_6(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.15, time, 0.4)
+	var side := sin(Poses.beat_of(time) * 1.4)
+	var after := sin(Poses.beat_of(time) * 1.4 - 0.8)
+	_wave(pose, false, after * 0.8, side * -0.22)
+	Arms.left(pose, Arms.HIP, on)
+	pose.shift = on * side * 0.035
+	pose.chest_sway = -0.16 + side * 0.09
+	pose.chest_twist = 0.1 - side * 0.08
+	pose.rise = on * -0.012
+	pose.tilt = -0.04 - after * 0.05
+	var out := on * STEP
+	Footwork.put(pose, true, Vector4(out, 0, 0.3 * on, 0), 0.02 * sin(on * PI))
+	Footwork.put(pose, false, Vector4(out, 0, 0.3 * on, -0.3 * on * maxf(0.0, side)))
+	pose.tail_wag = side * -0.4
+
+
+# First with one paw and then with the other, and onto the other foot for it
+static func _wave_7(pose: Joints, time: float, _effort: float) -> void:
+	var other := Poses.smooth(0.95, 1.3, time)
+	var wave := sin(Poses.beat_of(time) * 2.6)
+	var side := 1.0 - other * 2.0
+	var on := Poses.held(0.0, 2.1, time, 0.3)
+	_wave(pose, false, wave)
+	pose.right_arm = lerpf(pose.right_arm, 0.55, other)
+	pose.right_elbow = lerpf(pose.right_elbow, 0.5, other)
+	pose.left_arm = lerpf(0.55, WAVES, other)
+	pose.left_arm_swing = other * WAVES_BACK
+	pose.left_elbow = lerpf(0.5, WAVES_FOLDED - wave * WAVES_SWINGS, other)
+	pose.left_elbow_way = WAVES_WAY
+	pose.rise = Poses.during(0.9, 1.35, time) * -0.022
+	_on(pose, side * on)
+	pose.chest_sway = side * -0.18
+	pose.chest_twist = side * 0.12
+	pose.tilt = side * -0.04
+	pose.tail_wag = wave * 0.35
 
 
 # --- Bowing
