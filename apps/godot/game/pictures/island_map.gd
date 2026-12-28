@@ -35,11 +35,18 @@ const ROOFS := {
 const SCALED := { &"pine": [1.5, PINE], &"oak": [2.0, OAK], &"birch": [1.1, BIRCH], &"rock": [0.95, ROCK] }
 const ROUND := { &"oldTree": [4.6, OAK], &"stone": [0.8, STONE], &"lighthouse": [2.1, LIGHTHOUSE], &"campfire": [1.5, FIRE] }
 
+# How many numbers a shape has, and which there are: see `island_things.gdshader`
+const SHAPE := 16
+enum { DISC, HALF_DISC, BOX }
+
 var land: Land
 # What the island around the player is drawn with, which knows all of it already
 var _maps: GroundMaps
 var _ground := ColorRect.new()
-var _things := Node2D.new()
+var _things := MultiMeshInstance2D.new()
+# All shapes on it, one after the other as a MultiMesh keeps them: see `_shape`
+var _shapes: PackedFloat32Array = []
+var _stands := Transform2D.IDENTITY
 # How many pixels a metre is. Everything is drawn in pixels, as edges are only smooth over one of them then.
 var _share := 1.0
 
@@ -49,7 +56,16 @@ func _init(its_land: Land, maps: GroundMaps = null) -> void:
 	disable_3d = true
 	render_target_update_mode = UPDATE_DISABLED
 	add_child(_ground)
-	_things.draw.connect(_draw_things)
+	# As one draw: with a shape of its own for each tree they were thousands of buffers, which is too much for phones
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://game/pictures/island_things.gdshader")
+	_things.material = paint
+	_things.multimesh = MultiMesh.new()
+	_things.multimesh.transform_format = MultiMesh.TRANSFORM_2D
+	_things.multimesh.use_colors = true
+	_things.multimesh.use_custom_data = true
+	_things.multimesh.mesh = QuadMesh.new()
+	(_things.multimesh.mesh as QuadMesh).size = Vector2(2, 2)
 	add_child(_things)
 	_fit(PIXELS)
 
@@ -58,7 +74,12 @@ func _fit(pixels: int) -> void:
 	_ground.size = size
 	_share = pixels / (land.half * 2)
 	_things.position = Vector2(size) / 2.0
-	_things.queue_redraw()
+	_shapes.clear()
+	_draw_things()
+	@warning_ignore("integer_division")
+	_things.multimesh.instance_count = _shapes.size() / SHAPE
+	_things.multimesh.buffer = _shapes
+	_shapes.clear()
 
 # Draws it once more, sharp enough to get closer to
 func sharpen(on: bool) -> void:
@@ -132,16 +153,25 @@ func _round(at: Vector2, radius: float, colors: Array) -> void:
 	_disc(at, radius, colors[0])
 	_disc(at - Vector2(0.22, 0.26) * radius, radius * 0.62, colors[1])
 
-func _disc(at: Vector2, radius: float, color: Color) -> void: _things.draw_circle(at * _share, radius * _share, color, true, -1, true)
+# Puts a shape around a point, as far to each side as that, with the numbers in the order MultiMesh has them in: where it is, its color, and
+# what the shader wants to know
+func _shape(kind: int, at: Vector2, reach: Vector2, color: Color, turned := 0.0) -> void:
+	var to := _stands * Transform2D(turned, at)
+	_shapes.append_array([
+		to.x.x, to.y.x, 0.0, to.origin.x * _share, to.x.y, to.y.y, 0.0, to.origin.y * _share, color.r, color.g, color.b, color.a,
+		kind, reach.x * _share, reach.y * _share, 0.0,
+	])
 
-func _box(from: Vector2, room: Vector2, color: Color) -> void: _things.draw_rect(Rect2(from * _share, room * _share), color, true, -1, true)
+func _disc(at: Vector2, radius: float, color: Color) -> void: _shape(DISC, at, Vector2(radius, radius), color)
+
+func _box(from: Vector2, room: Vector2, color: Color) -> void: _shape(BOX, from + room / 2, room / 2, color)
 
 # Has everything be seen from there, until it's back at the fire
-func _stand(at := Vector2.ZERO, turned := 0.0) -> void: _things.draw_set_transform(at * _share, turned)
+func _stand(at := Vector2.ZERO, turned := 0.0) -> void: _stands = Transform2D(turned, at)
 
 # From one end to the other, as wide as it is
 func _bar(from: Vector2, to: Vector2, wide: float, color: Color, is_round := true) -> void:
-	_things.draw_line(from * _share, to * _share, color, wide * _share, true)
+	_shape(BOX, (from + to) / 2, Vector2(from.distance_to(to), wide) / 2, color, (to - from).angle())
 	if is_round: for end: Vector2 in [from, to]: _disc(end, wide / 2, color)
 
 func _draw_things() -> void:
@@ -178,10 +208,7 @@ func _draw_roof(prop: Prop) -> void:
 	# One half of it, and then the other one
 	if roof.falls == &"around":
 		_disc(Vector2.ZERO, roof.half, colors[0])
-		var points := PackedVector2Array()
-		for i in 25: points.append(Vector2.from_angle(PI + PI * i / 24) * Vector2(roof.half, roof.depth) * _share)
-		_things.draw_colored_polygon(points, colors[1])
-		_things.draw_polyline(points, colors[1], 1, true)
+		_shape(HALF_DISC, Vector2.ZERO, Vector2(roof.half, roof.depth), colors[1])
 	elif roof.falls == &"sides":
 		_box(Vector2(0, -roof.depth), Vector2(roof.half, roof.depth * 2), colors[0])
 		_box(Vector2(-roof.half, -roof.depth), Vector2(roof.half, roof.depth * 2), colors[1])
