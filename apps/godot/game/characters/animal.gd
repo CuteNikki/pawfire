@@ -493,7 +493,6 @@ var has_floatie := false:
 		has_floatie = on
 		_show_floatie()
 ## Whether it hops along on both feet at once.
-var feet_together := false
 ## How many times it did what it does now, as far as everyone who sees it knows.
 var count := 0
 ## What it does because it was told to, or an empty name.
@@ -1292,6 +1291,13 @@ func is_patted() -> bool: return _patted < PAT_SECONDS
 func sinking() -> float: return _under
 ## How many steps it has taken.
 func steps() -> int: return _feet.count
+## Which foot took the last one: 1 for the left, -1 for the right, 0 for both at once.
+func step_side() -> int: return _feet.side
+## Where the sole of a foot is in the world: 1 for the left one, -1 for the right one, and 0 for halfway between them.
+func foot_at(side: int) -> Vector3:
+	if not side: return (foot_at(1) + foot_at(-1)) / 2.0
+	var foot := _left_leg * _left_foot if side > 0 else _right_leg * _right_foot
+	return global_transform * (_hips * (foot * LegJoints.SOLE))
 ## Whether its paw is where it reaches for.
 func is_patting() -> bool: return emote == &"pat" and maxf(pose.left_reach, pose.right_reach) > 0.6
 ## How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one.
@@ -1430,6 +1436,8 @@ func update(state: State, seconds: float) -> void:
 	_lags = (1.0 - share) * seconds / share if share else 0.0
 	var target := _pose(state, seconds)
 	var steps := _gait.is_valid() and not state.floating
+	var stands := state.grounded and not state.floating
+	_feet.update(not stands or target.left_down, not stands or target.right_down)
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
@@ -1667,8 +1675,6 @@ func _pose(state: State, seconds: float) -> Joints:
 		var effort := minf(1.0, maxf(speed, _usual_speed * KEEPS_STEPS) / RUN_SPEED)
 		_takes.wag(&"walk" if low else gait, to, _seed, _time, _stride, effort)
 		_walk(take, to, state.outing, effort, seconds)
-		_feet.update(to.hop)
-		feet_together = to.left_leg == to.right_leg
 	else:
 		# Every stop makes the next walk start with either foot
 		_stride = 0.0 if side > 0 else PI

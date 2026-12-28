@@ -527,27 +527,27 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 # --- Feet
 
 # What is below someone's feet, for steps, prints and sounds
-func ground_below(pose: Pose) -> StringName:
-	return Footing.felt_below(Here.land, pose.place(), heaven.weather_now.snow_cover, scene.nature.puddles)
+func ground_below(at: Vector3) -> StringName:
+	return Footing.felt_below(Here.land, at, heaven.weather_now.snow_cover, scene.nature.puddles)
 
-static func _is_in_water(pose: Pose) -> bool:
+static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
 	const IN_WATER := 0.05
-	return (pose.y < -IN_WATER and Here.land.terrain_height(pose.x, pose.z) < 0) or Here.land.in_spring(pose.x, pose.y, pose.z) > 0
+	return (at.y < -IN_WATER and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
-func _step(id: Variant, pose: Pose) -> void:
-	var ground := ground_below(pose)
+func _step(id: Variant, pose: Pose, at: Vector3) -> void:
+	var ground := ground_below(at)
 	var one: Avatar = everyone.get(id)
-	noises.step(pose.place(), pose.speed, ground, _is_in_water(pose), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
-	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), minf(0.35, pose.speed / 18))
+	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
+	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
 func _jump(id: Variant, pose: Pose) -> void:
 	noises.jump(pose.place(), id == session.you)
 	if scene.nature.puddles.is_in(pose.x, pose.z): scene.nature.splashes.puddle(pose.place(), PUDDLE_JUMP)
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
-	var ground := ground_below(pose)
-	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose), id == session.you)
+	var ground := ground_below(pose.place())
+	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you)
 	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * strength)
 
 # --- Every frame
@@ -833,12 +833,15 @@ func _follow_sky() -> void:
 func _find_walkers(seconds: float) -> void:
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, feet_together = false })
+		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO })
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
-		walker.steps = one.animal.steps()
+		var steps := one.animal.steps()
+		if steps != walker.steps:
+			walker.steps = steps
+			walker.side = one.animal.step_side()
+			walker.foot = one.animal.foot_at(walker.side)
 		walker.wide = 0.42 if one.is_afloat() else Splashes.WIDE
-		walker.feet_together = one.animal.feet_together
 		if not _visitor_of.has(id):
 			_visitor_of[id] = Visitor.new()
 			_visitor_of[id].id = id

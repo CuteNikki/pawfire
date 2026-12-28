@@ -26,6 +26,8 @@ const SINKING_GONE := 3.4
 ## How quickly someone steps from one foot to the other to turn around, in radians a second, and how far a foot turns at most.
 const SHUFFLES := 12.0
 const SHUFFLE_FAR := 0.45
+## Feet that are lifted less than this share of it only roll on the ground.
+const HARDLY_SHUFFLES := 0.3
 ## How long it takes to come to rest after a walk, in seconds.
 const SETTLES := 0.9
 
@@ -547,6 +549,8 @@ static func shuffle(pose: Joints, time: float, turning: float, amount: float) ->
 	pose.right_leg_turn -= cos(step) * far
 	pose.left_lift += maxf(0.0, foot) * 0.04 * amount
 	pose.right_lift += maxf(0.0, -foot) * 0.04 * amount
+	pose.left_down = foot <= 0.0 or amount < HARDLY_SHUFFLES
+	pose.right_down = foot >= 0.0 or amount < HARDLY_SHUFFLES
 	pose.left_toes -= maxf(0.0, foot) * 0.3 * amount
 	pose.right_toes -= maxf(0.0, -foot) * 0.3 * amount
 	pose.shift += foot * -0.018 * amount
