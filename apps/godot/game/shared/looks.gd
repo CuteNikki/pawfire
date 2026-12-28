@@ -14,7 +14,7 @@ const EYE_COLORS := { ink = "#4a3540", amber = "#d98a2b", leaf = "#6a9f45", sea 
 const MORE_EYES: Array[String] = ["#e9b93c", "#b55a34", "#8c7a3a", "#2f8f6b", "#62c2a4", "#6db7ea", "#35508f", "#b49be8", "#ec7fa5", "#c23b3f", "#7b4a35", "#8f9bab", "#26222b"]
 const NOSE_COLORS := { pink = "#e58a94", coral = "#d9635c", mauve = "#a8708c", cocoa = "#7a4a3c", ink = "#3a2a33" }
 const MORE_NOSES: Array[String] = ["#f0a987", "#c4517a", "#6b7183", "#1f1a22"]
-const EYE_SHAPES: Array[String] = ["round", "almond", "dreamy", "button", "slit", "sparkly"]
+const EYE_SHAPES: Array[String] = ["round", "almond", "dreamy", "button", "slit", "sparkly", "shiny", "tilted", "droopy", "tired", "fierce", "cartoon", "tiny", "heart", "star", "swirl"]
 const LASHES: Array[String] = ["none", "short", "long", "winged", "curled", "full", "lower", "doll"]
 const BROWS: Array[String] = ["none", "dots", "lines", "thick", "bushy", "arched", "worried", "cross", "raised", "notched", "wavy"]
 const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue", "fangs", "grin", "underbite", "blep", "wobbly", "pout"]
@@ -206,6 +206,7 @@ const LATER := {
 # Servers from before these ignore every look with one, so nobody could join them: what comes closest there. Whatever is new to a
 # list goes here. This can go once there are no such servers.
 const OLDER := {
+	eyeShape = { shiny = "round", tilted = "almond", droopy = "dreamy", tired = "dreamy", fierce = "almond", cartoon = "round", tiny = "button", heart = "sparkly", star = "sparkly", swirl = "round" },
 	whiskers = { wide = "long", wavy = "curly", bent = "droopy", single = "short", bushy = "long", moustache = "curly", walrus = "droopy" },
 	lashes = { winged = "short", curled = "long", full = "long", lower = "none", doll = "long" },
 	brows = { thick = "lines", bushy = "lines", arched = "lines", worried = "lines", cross = "lines", raised = "lines", notched = "lines", wavy = "lines" },

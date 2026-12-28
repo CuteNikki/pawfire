@@ -10,8 +10,15 @@ const LIFTS: Dictionary[StringName, float] = {
 const BROWS_UP := 7.4
 const WORRIES: Dictionary[StringName, float] = {&"teary": 0.28, &"scared": 0.3}
 const SIZES: Dictionary[StringName, float] = {&"wide": 1.13, &"stars": 1.13, &"scared": 1.1, &"teary": 1.1}
-## Eyes that are smaller than others.
-const SMALLER: Dictionary[String, float] = {"button": 0.76}
+## How big eyes are for the lashes all around them, and while they're closed.
+const GROWN: Dictionary[String, float] = {"button": 0.76, "tiny": 0.5, "shiny": 1.13, "cartoon": 1.1}
+const GROWN_CLOSED: Dictionary[String, float] = {"tiny": 0.7}
+## What an eye looks like in a moment that isn't for its usual shape: half closed, wide awake, or shining with joy.
+const WHILE_SLEEPY: Array[String] = ["button", "slit", "cartoon", "tiny", "heart", "star", "swirl"]
+const WHILE_WIDE: Dictionary[String, String] = {"dreamy": "round", "tired": "round"}
+const WHILE_GLAD: Dictionary[String, String] = {"almond": "stars", "button": "button", "tiny": "tiny", "heart": "heart", "star": "star", "cartoon": "star"}
+## How much higher brows are above some eyes.
+const BROW_LIFTS: Dictionary[String, float] = {"cartoon": 1.4, "shiny": 1.6, "tiny": -3.0, "tilted": -0.8, "tired": -1.4, "fierce": 0.6}
 ## How far eyes move to look somewhere, in degrees.
 const GLANCES: Dictionary[StringName, Vector2] = {&"left": Vector2(3.4, 0), &"right": Vector2(-3.4, 0), &"up": Vector2(0, 3.4)}
 ## How big noses are.
@@ -30,14 +37,19 @@ const NOWHERE := Vector4(FaceCells.NONE, 0, 0, 0)
 ## The outer corner of every eye, from its middle, where lashes begin.
 const CORNERS: Dictionary[String, Vector2] = {
 	"round": Vector2(7.05, 5.82), "button": Vector2(5.22, 4.31), "almond": Vector2(10, 3.8), "stars": Vector2(10, 3.8), "dreamy": Vector2(9, 3),
-	"sleepyRound": Vector2(9, -3), "sleepySlit": Vector2(9, -3), "sleepyButton": Vector2(9, -3),
+	"shiny": Vector2(8, 6.6), "tilted": Vector2(11, 5.8), "droopy": Vector2(9, -1.5), "tired": Vector2(9, 1.5), "fierce": Vector2(9, 9), "cartoon": Vector2(7.8, 6.6),
+	"tiny": Vector2(3, 2.6),
 }
+const SLEEPY_CORNER := Vector2(9, -3)
 ## The lashes that go around an eye, and how far down on the outside and how high the lid is that they are on.
 const ALL_AROUND: Array[String] = ["full", "lower", "doll"]
 const LIDS: Dictionary[String, Vector2] = {
-	"almond": Vector2(0, 2.2), "stars": Vector2(0, 2.2), "dreamy": Vector2(0, 0), "sleepyRound": Vector2(0.18, -3.4), "sleepySlit": Vector2(0.18, -3.4),
-	"sleepyButton": Vector2(0.18, -3.4),
+	"almond": Vector2(0, 2.2), "stars": Vector2(0, 2.2), "dreamy": Vector2(0, 0), "tilted": Vector2(-0.42, -0.4),
+	"droopy": Vector2(0.4, 0.2), "tired": Vector2(0.03, -2.8), "fierce": Vector2(-0.56, -1.7),
 }
+const SLEEPY_LID := Vector2(0.18, -3.4)
+## How much higher than others the bottom of an eye is.
+const BOTTOMS: Dictionary[String, float] = {"almond": 2.2, "stars": 2.2, "tilted": 2.6}
 
 static var _furs: Texture2DArray
 static var _ears: Texture2DArray
@@ -131,11 +143,12 @@ func _place_eye(eyes: StringName, is_left: bool) -> void:
 	var glance: Vector2 = GLANCES.get(eyes, Vector2.ZERO)
 	var kind := shape
 	if eyes == &"winkLeft" or eyes == &"wink": eyes = &"open" if is_left == (eyes == &"wink") else &"happy"
-	if eyes in ARCS or eyes == &"squeezed": kind = eyes
-	elif eyes == &"sleepy": kind = {"button": "sleepyButton", "slit": "sleepySlit"}.get(shape, "sleepyRound")
-	elif eyes == &"stars": kind = {"almond": "stars", "button": "button"}.get(shape, "sparkly")
-	# Wide awake, there's no heavy lid
-	elif shape == "dreamy" and size > 1.0: kind = "round"
+	if eyes in ARCS or eyes == &"squeezed":
+		kind = eyes
+		size = GROWN_CLOSED.get(shape, 1.0)
+	elif eyes == &"sleepy": kind = "sleepy" + (shape if shape in WHILE_SLEEPY else "round").capitalize()
+	elif eyes == &"stars": kind = WHILE_GLAD.get(shape, "sparkly")
+	elif size > 1.0: kind = WHILE_WIDE.get(shape, shape)
 	_paint.set_shader_parameter(&"left_eye" if is_left else &"right_eye", Vector4(FaceCells.eye(kind, is_left), size, glance.x, glance.y))
 	var lash := _lash_on(kind, eyes, size)
 	lash += Vector4(0, 0, glance.x * (1.0 if is_left else -1.0), glance.y)
@@ -156,13 +169,12 @@ func _lash_on(kind: String, eyes: StringName, size: float) -> Vector4:
 		if lashes == "lower" and laughs: return NOWHERE
 		state = "closed"
 		if around and laughs: lashes = "long"
-		if laughs or not around: at = Vector2(37.2, ARCS[eyes])
-	elif not around: at += CORNERS.get(kind, CORNERS.round) * size
+		if laughs or not around: at += Vector2(7.2, ARCS[eyes] - at.y) * size
+	elif not around: at += (SLEEPY_CORNER if eyes == &"sleepy" else CORNERS.get(kind, CORNERS.round)) * size
 	else:
-		var lid: Vector2 = LIDS.get(kind, Vector2.ZERO)
-		# Those below stay where they are, whatever the lid does
-		if lashes == "lower": lid = Vector2(0, maxf(lid.y, 0.0))
-		elif kind in LIDS:
+		var lid: Vector2 = SLEEPY_LID if eyes == &"sleepy" else LIDS.get(kind, Vector2.ZERO)
+		if lashes == "lower": lid = Vector2(0, BOTTOMS.get(kind, 0.0))
+		elif eyes == &"sleepy" or kind in LIDS:
 			state = "lid"
 			down = lid.x
 			if eyes == &"sleepy": lashes = "full"
@@ -171,14 +183,17 @@ func _lash_on(kind: String, eyes: StringName, size: float) -> Vector4:
 
 
 ## How big they are, which is smaller around small eyes.
-func _lashes_grow(eyes: StringName) -> float: return SIZES.get(eyes, 1.0) * (SMALLER.get(_look.eyeShape, 1.0) if _look.lashes in ALL_AROUND and eyes != &"sleepy" and eyes not in ARCS else 1.0)
+func _lashes_grow(eyes: StringName) -> float:
+	if eyes in ARCS: return GROWN_CLOSED.get(_look.eyeShape, 1.0)
+	if eyes == &"sleepy": return 1.0
+	return SIZES.get(eyes, 1.0) * (GROWN if _look.lashes in ALL_AROUND else GROWN_CLOSED).get(_look.eyeShape, 1.0)
 
 
 ## They go up and down with the eyes, and up in the middle for whoever is sad or scared.
 func _place_brows(eyes: StringName) -> void:
 	var kind: String = _look.brows
 	var scared := eyes == &"scared"
-	var up: float = BROWS_UP + LIFTS.get(eyes, 0.0)
+	var up: float = BROWS_UP + LIFTS.get(eyes, 0.0) + BROW_LIFTS.get(_look.eyeShape, 0.0)
 	var worry: float = WORRIES.get(eyes, 0.0)
 	# Everyone has some while they're scared
 	if kind == "none" and scared: kind = "lines"

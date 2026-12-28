@@ -50,10 +50,63 @@ static func _sparkle(art: Sketch, x: float, y: float, size: float) -> void:
 	art.fill(WHITE)
 
 
+## In the light color of an eye, on a dark one.
+static func _heart(art: Sketch, x: float, y: float, size: float) -> void:
+	art.begin()
+	art.move_to(x, y - size * 0.95)
+	art.curve(x - size * 1.7, y + size * 0.1, x - size * 0.95, y + size * 1.3, x, y + size * 0.45)
+	art.curve(x + size * 0.95, y + size * 1.3, x + size * 1.7, y + size * 0.1, x, y - size * 0.95)
+	art.fill(IRIS.lerp(WHITE, 0.2))
+
+
+static func _star(art: Sketch, x: float, y: float, size: float) -> void:
+	art.begin()
+	for i in 10:
+		var to := Vector2.from_angle(PI / 2.0 + i * PI / 5.0) * size * (0.5 if i % 2 else 1.0)
+		if i: art.line_to(x + to.x, y + to.y)
+		else: art.move_to(x + to.x, y + to.y)
+	art.close()
+	art.fill(IRIS.lerp(WHITE, 0.2))
+	art.stroke(IRIS.lerp(WHITE, 0.2), 1.0)
+
+
+## Those with something else in them than a round pupil. Returns whether it was one of them.
+static func _special_eye(art: Sketch, kind: String, x: float, width: float, height: float) -> bool:
+	match kind:
+		"tiny": art.oval(x, EYE.y, width * 0.42, height * 0.43, LINE)
+		"cartoon":
+			# Mostly white, with both of them looking a little inwards
+			art.oval(x, EYE.y, width * 1.1, height * 1.1, INK)
+			art.oval(x, EYE.y, width * 1.1 - 1.5, height * 1.1 - 1.5, WHITE)
+			var pupil := x - signf(x) * width * 0.18
+			art.oval(pupil, EYE.y - height * 0.08, width * 0.72, height * 0.72, IRIS)
+			art.oval(pupil, EYE.y - height * 0.08, width * 0.5, height * 0.52, INK)
+			art.oval(pupil - width * 0.24, EYE.y + height * 0.2, width * 0.24, height * 0.2, WHITE)
+		"heart", "star":
+			art.oval(x, EYE.y, width, height, INK)
+			if kind == "heart": _heart(art, x, EYE.y - 0.4, width * 0.66)
+			else: _star(art, x, EYE.y - 0.3, width * 0.76)
+			art.oval(x - width * 0.42, EYE.y + height * 0.56, width * 0.2, height * 0.14, WHITE, 0.3)
+		"swirl":
+			art.oval(x, EYE.y, width, height, INK)
+			art.oval(x, EYE.y, width - 1.5, height - 1.6, IRIS.lerp(WHITE, 0.35))
+			art.begin()
+			art.move_to(x, EYE.y)
+			const STEPS := 40
+			for i in range(1, STEPS + 1):
+				var far := i / float(STEPS)
+				var way := Vector2.from_angle(far * TAU * 2.2) * far * 0.84
+				art.line_to(x + way.x * width, EYE.y + way.y * height)
+			art.stroke(INK, 1.5)
+		_: return false
+	return true
+
+
 ## A round eye with its shine, as most shapes have it.
 static func _round_eye(art: Sketch, look: Dictionary, x: float, size: float, sparkling: bool) -> void:
 	var width := EYE_WIDTH * size
 	var height := EYE_HEIGHT * size
+	if _special_eye(art, look.eyeShape, x, width, height): return
 	if look.eyeShape == "button":
 		art.oval(x, EYE.y, width * 0.74, height * 0.72, IRIS.darkened(0.6))
 		art.oval(x - width * 0.2, EYE.y + height * 0.28, width * 0.28, height * 0.22, WHITE, 0.3)
@@ -74,8 +127,15 @@ static func _round_eye(art: Sketch, look: Dictionary, x: float, size: float, spa
 		_sparkle(art, x - width * 0.12, EYE.y + height * 0.22, width * 0.78)
 		_sparkle(art, x + width * 0.42, EYE.y - height * 0.46, width * 0.36)
 		return
+	if look.eyeShape == "shiny":
+		# Wet all over, with light along the bottom
+		art.oval(x - width * 0.24, EYE.y + height * 0.36, width * 0.5, height * 0.42, WHITE, 0.3)
+		art.oval(x + width * 0.4, EYE.y - height * 0.3, width * 0.3, height * 0.24, WHITE)
+		art.oval(x + width * 0.5, EYE.y + height * 0.3, width * 0.14, height * 0.11, WHITE)
+		art.oval(x - width * 0.34, EYE.y - height * 0.5, width * 0.15, height * 0.12, WHITE)
+		return
 	# Below the lid, for those with one
-	var top := 0.2 if look.eyeShape in ["almond", "dreamy"] else 0.42
+	var top: float = { "almond": 0.2, "dreamy": 0.2, "droopy": 0.24, "tired": 0.0, "fierce": 0.0 }.get(look.eyeShape, 0.42)
 	art.oval(x - width * 0.28, EYE.y + height * top, width * 0.42, height * 0.36, WHITE, 0.3)
 	art.oval(x + width * 0.38, EYE.y - height * 0.42, width * 0.2, height * 0.17, WHITE)
 	art.oval(x + width * 0.42, EYE.y + height * 0.2, width * 0.1, height * 0.08, WHITE)
@@ -109,10 +169,38 @@ static func _open_eye(art: Sketch, look: Dictionary, x: float, size: float, spar
 	if look.eyeShape == "dreamy" and size <= 1.0:
 		_under_lid(art, look, x, size, sparkling, Vector3(4.0, 10.0, 3.0))
 		return
-	if look.eyeShape != "almond":
-		_round_eye(art, look, x, size, sparkling)
-		return
-	# Pointed at both ends, and up on the outside
+	match look.eyeShape:
+		"droopy": _under_lid(art, look, x, size, sparkling, Vector3(7.5, 11.0, -1.5))
+		"fierce": _under_lid(art, look, x, size, sparkling, Vector3(-1.0, 6.0, 9.0))
+		"tired":
+			_under_lid(art, look, x, size, sparkling, Vector3(3.0, 5.5, 1.5))
+			# A shade below it
+			art.begin()
+			art.move_to(x - side * 5.4, EYE.y - 13.2)
+			art.quad(x + side * 0.6, EYE.y - 15.8, x + side * 6.6, EYE.y - 12.4)
+			art.stroke(LINE, 1.5)
+		"shiny": _round_eye(art, look, x, size * 1.14, sparkling)
+		"tilted":
+			# Lying on its side, and up on the outside
+			art.save()
+			art.translate(x, EYE.y)
+			art.turn(side * 0.34)
+			art.oval(0.0, 0.0, 10.2, 7.6, INK)
+			art.oval(0.0, -0.6, 8.8, 5.9, art.along(0.0, -7.6, 0.0, 3.4, { 0.0: IRIS.lerp(WHITE, 0.25), 0.45: IRIS, 1.0: INK }))
+			art.restore()
+			art.oval(x - 2.6, EYE.y + 2.2, 3.2, 3.0, WHITE, 0.3)
+			art.oval(x + 3.4, EYE.y - 2.8, 1.6, 1.6, WHITE)
+			art.begin()
+			art.move_to(x - side * 9.8, EYE.y - 2.6)
+			art.quad(x - side * 2.6, EYE.y + 9.6, x + side * 11.0, EYE.y + 5.8)
+			art.stroke(LINE, 2.7)
+		"almond": _almond(art, look, x, size, sparkling)
+		_: _round_eye(art, look, x, size, sparkling)
+
+
+## Pointed at both ends, and up on the outside.
+static func _almond(art: Sketch, look: Dictionary, x: float, size: float, sparkling: bool) -> void:
+	var side := signf(x)
 	var inner := x - side * 9.4 * size
 	var outer := x + side * 10.0 * size
 	var low := EYE.y - 3.2 * size
@@ -301,7 +389,7 @@ static func eye(art: Sketch, kind: String, side: float) -> void:
 			art.line_to(x + side * 6.0, EYE.y - 6.0)
 			art.stroke(LINE, 2.7)
 		# Half open, under a heavy lid. It hangs down on the outside, as the other way around looks angry.
-		"sleepyRound", "sleepySlit", "sleepyButton": _under_lid(art, {"eyeShape": kind.trim_prefix("sleepy").to_lower()}, x, 1.0, false, Vector3(1.0, 7.5, -3.0))
+		"sleepyRound", "sleepySlit", "sleepyButton", "sleepyCartoon", "sleepyTiny", "sleepyHeart", "sleepyStar", "sleepySwirl": _under_lid(art, {"eyeShape": kind.trim_prefix("sleepy").to_lower()}, x, 1.0, false, Vector3(1.0, 7.5, -3.0))
 		"stars": _open_eye(art, {"eyeShape": "almond"}, x, 1.0, true)
 		_: _open_eye(art, {"eyeShape": kind}, x, 1.0)
 

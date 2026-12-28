@@ -23,6 +23,7 @@ func run() -> void:
 	for brows in Looks.BROWS: is_true(Looks.older_look(look.merged({ brows = brows }, true)).brows in ["none", "dots", "lines"], "and brows like " + brows)
 	for lashes in Looks.LASHES: is_true(Looks.older_look(look.merged({ lashes = lashes }, true)).lashes in ["none", "short", "long"], "and lashes like " + lashes)
 	for whiskers in Looks.WHISKERS: is_true(Looks.older_look(look.merged({ whiskers = whiskers }, true)).whiskers in ["none", "short", "long", "curly", "droopy", "dots"], "and whiskers like " + whiskers)
+	for shape in Looks.EYE_SHAPES: is_true(Looks.older_look(look.merged({ eyeShape = shape }, true)).eyeShape in ["round", "almond", "dreamy", "button", "slit", "sparkly"], "and eyes like " + shape)
 	for hat in Looks.HATS: is_true(Looks.older_look(look.merged({ hat = hat }, true)).hat in ["none", "beanie", "straw", "frog", "mushroom", "flowers", "santa"], "and a hat for " + hat)
 	for clothes in Looks.CLOTHES: is_true(Looks.older_look(look.merged({ clothes = clothes }, true)).clothes in ["none", "shirt", "sweater", "raincoat", "overalls"], "and clothes for " + clothes)
 

@@ -35,7 +35,11 @@ const WHISKERS := {
 	&"none": "None", &"short": "Short", &"long": "Long", &"curly": "Curly", &"droopy": "Droopy", &"dots": "Dots", &"wide": "Wide", &"wavy": "Wavy",
 	&"bent": "Bent", &"single": "Single", &"bushy": "Bushy", &"moustache": "Moustache", &"walrus": "Walrus",
 }
-const EYE_SHAPES := { &"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly" }
+const EYE_SHAPES := {
+	&"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly",
+	&"shiny": "Shiny", &"tilted": "Tilted", &"droopy": "Droopy", &"tired": "Tired", &"fierce": "Fierce", &"cartoon": "Cartoon",
+	&"tiny": "Tiny", &"heart": "Hearts", &"star": "Stars", &"swirl": "Dizzy",
+}
 const LASHES := {
 	&"none": "None", &"short": "Short", &"long": "Long", &"winged": "Winged", &"curled": "Curled", &"full": "Full", &"lower": "Lower", &"doll": "Doll",
 }

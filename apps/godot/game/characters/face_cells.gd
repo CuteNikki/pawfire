@@ -22,6 +22,8 @@ const LIP_AT := Vector2(27, -23)
 
 const EYES: Array[String] = [
 	"round", "almond", "dreamy", "button", "slit", "sparkly", "stars", "sleepyRound", "sleepySlit", "sleepyButton", "closed", "cozy", "happy", "squeezed",
+	"shiny", "tilted", "droopy", "tired", "fierce", "cartoon", "tiny", "heart", "star", "swirl",
+	"sleepyCartoon", "sleepyTiny", "sleepyHeart", "sleepyStar", "sleepySwirl",
 ]
 const LASHES: Array[String] = ["short", "long", "winged", "curled", "full", "lower", "doll"]
 ## Each of them for an eye that is open, one under a lid and a closed one.
