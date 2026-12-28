@@ -371,12 +371,16 @@ float curl(vec4 tube, float higher) {
 
 vec3 cloth_paint() {
 	float up = spot.y + curl(neck_top, spot.y - neck_top.x) - curl(neck_bottom, neck_bottom.x - spot.y);
-	// Laid out flat: metres around the neck, and up
-	float stripe = abs(mod(around(spot, 0.12, 0.052) + up, 0.052) - 0.026) - 0.009;
-	vec2 sheet = vec2(around(spot, 0.15, 0.044), up);
-	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
-	float marked = cloth_print > 1 ? length(cell) - 0.0095 : (cloth_print > 0 ? stripe : 1.0);
-	return mix(cloth_color, cloth_mark, below(0.0, marked));
+	if (cloth_print == 0) return cloth_color;
+	// Laid out flat: metres around the neck, and up. Stripes go aslant.
+	bool dots = cloth_print > 1;
+	float each = dots ? 0.044 : 0.052;
+	float laid = round(TAU * (dots ? 0.15 : 0.12) / each) * each;
+	vec2 sheet = vec2(atan(spot.x, spot.z) / TAU * laid, up);
+	vec2 sheet_x = vec2(turned(dFdx(spot), laid), dFdx(up));
+	vec2 sheet_y = vec2(turned(dFdy(spot), laid), dFdy(up));
+	mat2 lies = (dots ? mat2(1.0) : mat2(vec2(1.0), vec2(-1.0, 1.0))) * ((dots ? 0.074 : 0.062) / each);
+	return mix(cloth_color, cloth_mark, printed(cloth_print, lies * sheet, lies * sheet_x, lies * sheet_y, dots ? 0.574 : 0.72));
 }
 
 // A seam, a slit that ends in a round hole, and a shine

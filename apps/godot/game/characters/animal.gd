@@ -50,7 +50,7 @@ const RIGHT_SHOULDER := Vector3(-0.112, 0.095, 0)
 # than deep, as in `neckwearField` of Pawfire
 const TUBES := {
 	collar = [Vector4(0.493, 0.139, 0.018, 1.04)],
-	bandana = [Vector4(0.487, 0.15, 0.032, 1.09)],
+	bandana = [Vector4(0.487, 0.158, 0.031, 1.07)],
 	scarf = [Vector4(0.501, 0.158, 0.035, 1.07), Vector4(0.457, 0.17, 0.034, 1.08)],
 	bow = [Vector4(0.487, 0.132, 0.021, 1.04)],
 }
