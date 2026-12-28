@@ -528,6 +528,20 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, faces, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [, , moves]]) => [kind, { moves, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+/** How far what's on a face goes out of a head in those directions, for paws not to go into it: the furthest around each of them, as tubes are thin. */
+const BESIDE = [[0, 0, 0], [0.05, 0, 0], [-0.05, 0, 0], [0, 0.05, 0], [0, -0.05, 0], [0, 0, 0.05], [0, 0, -0.05]] as const;
+const FROM_OUTSIDE = 0.8;
+makeFor(2);
+const outOfFaces = Object.fromEntries(Object.entries(faceShapes).map(([kind, make]) => {
+  const shape = new THREE.Mesh(mergeGeometries((make as any)('cat')), new THREE.MeshBasicMaterial());
+  const head = shapes.groundOf('cat');
+  return [kind, Array.from({ length: CELLS * CELLS }, (_, i) => Math.max(0, ...BESIDE.map(([x, y, z]) => {
+    const way = cellWay(i).add(new THREE.Vector3(x, y, z)).normalize();
+    const [hit] = new THREE.Raycaster(way.clone().multiplyScalar(FROM_OUTSIDE), way.clone().negate(), 0, FROM_OUTSIDE).intersectObject(shape);
+    return hit ? FROM_OUTSIDE - hit.distance - shapes.onHead(way, head).length() : 0;
+  })))];
+}));
+makeFor(0);
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, faces, outOfFaces, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [, , moves]]) => [kind, { moves, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();

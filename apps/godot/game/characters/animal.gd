@@ -498,6 +498,8 @@ var _usual_speed := 0.0
 var _bounce := 10.0
 ## The name of its hat, as it sits on this animal.
 var _hat := "none"
+## How far what it wears on its face goes out of its head, by direction, or nothing.
+var _mask := PackedFloat32Array()
 ## How far its clothes keep the bell from its chest, in metres.
 var _padding := 0.0
 ## How much further its arms are from its body for that.
@@ -565,6 +567,7 @@ func set_look(to: Dictionary) -> void:
 	_ears.under_hat = covered
 	_colors = Paints.of_coat(look)
 	_hat = CharacterShapes.hat_on(look)
+	_mask = CharacterShapes.out_of_face(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
 	_room = CharacterShapes.info.besideArm[look.clothes].body
 	_left_hangs.far = INF
@@ -1705,10 +1708,12 @@ static func _weights_of_spots() -> Array[Vector3]:
 	return weights
 
 
-## Where the middle of a paw is that touches the head, hat and all, in a direction from the middle of the head.
+## Where the middle of a paw is that touches the head, hat, mask and all, in a direction from the middle of the head.
 func _beside_head(way: Vector3) -> Vector3:
 	var out := way.normalized()
-	return CharacterShapes.on_head(out, _hat) + out * PAW_OUT
+	var on := CharacterShapes.on_head(out, _hat)
+	if _mask: on = out * maxf(on.length(), CharacterShapes.on_head(out, "none").length() + Ways.between(_mask, out))
+	return on + out * PAW_OUT
 
 
 ## Its paws on what it holds.

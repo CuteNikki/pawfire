@@ -62,6 +62,10 @@ static func on_head(way: Vector3, hat: String) -> Vector3:
 	return way * Ways.between(info.crowns[hat], way)
 
 
+## How far what someone wears on their face goes out of their head in each direction, or nothing without it.
+static func out_of_face(look: Dictionary) -> PackedFloat32Array: return info.outOfFaces.get(look.get("face", "none"), PackedFloat32Array())
+
+
 ## How far a bare head goes out at most, from its middle. Whatever is further away than that can't be in it.
 static func widest_head() -> float:
 	if not _widest_head: for out: float in info.crowns["none"]: _widest_head = maxf(_widest_head, out)
