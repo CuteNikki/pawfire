@@ -166,9 +166,9 @@ const LINGERS := 0.9
 const CROWDED := 0.6
 ## The level that whoever just came has, until there was time for a finer shape: it's quick to make.
 const ARRIVES := 3
-## The shape a shadow is made of, by that of its owner: nobody can tell from it how fine they are, but it's drawn once more for
-## every side of every light.
-const SHADOWS_FILE: Array[int] = [1, 2, 2]
+## The shape a shadow is made of: nobody can tell from it how fine its owner is, also by a fire that throws it far, but it's drawn once
+## more for every side of every light.
+const SHADOWS_FILE := 2
 ## From how many metres away on it's not even that, but the simple one all of them have together: usually, and in a crowd.
 const FAR := 16.0
 const FAR_CROWDED := 10.0
@@ -594,8 +594,7 @@ static func _level_at(away: float) -> int:
 func _want_shapes() -> void:
 	var file := LEVELS_FILE[_level]
 	_wanted_key = CharacterShapes.key_of(look, file)
-	var shadow := SHADOWS_FILE[file]
-	_wanted_caster = "" if is_far or shadow == file else CharacterShapes.key_of(look, shadow)
+	_wanted_caster = "" if is_far or file == SHADOWS_FILE else CharacterShapes.key_of(look, SHADOWS_FILE)
 
 
 ## Until there's time to make the right one, it keeps the shape it has.
