@@ -22,7 +22,7 @@ func _join() -> void: if props.is_introducing and _can_join(): props.join.call()
 
 func _name_field() -> Dictionary:
 	return H.column([
-		H.label("Name", &"Bold"),
+		H.label("Name", &"Bold") if not Ui.is_flat() else null,
 		H.of(UiField, { &"shown": UiState.the.my_name, &"placeholder_text": "Your name", &"max_length": Protocol.MAX_NAME_LENGTH, &"accessibility_name": "Name" }, null, {
 			&"typed": Ui.game.change_name, &"sent": _join,
 			# The keyboard of a phone would cover the rest
@@ -65,8 +65,7 @@ func render() -> Variant:
 	var state := UiState.the
 	var target: String = "the camp" if state.target and not state.target.name else state.target.get("name", Camps.EVERYONES_CAMP.name)
 	# On a phone on its side they are next to each other, or there's hardly any room left to pick something
-	const FLAT := 480.0
-	var is_flat := Ui.size.y < FLAT
+	var is_flat := Ui.is_flat()
 	var wide := 0 if is_flat and props.is_introducing else H.FILL
 	var tool := func(words: String, icon: StringName, on_press: Callable) -> Dictionary:
 		return H.button("" if wide == 0 else words, &"Outline", on_press, { &"icon": icon, &"size_flags_horizontal": wide, &"accessibility_name": words, &"tooltip_text": words if wide == 0 else "" })
