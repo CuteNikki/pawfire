@@ -289,9 +289,8 @@ func _rest(what: StringName) -> void:
 # the place, or with an empty one. That goes on for a few frames if it isn't easy, and ends if they do something else meanwhile. Whoever
 # `stays` only gets the place where they are.
 func _look_for(kinds: Array[StringName], spots: RestingSpots, then: Callable, stays := false) -> void:
-	_looks = { kinds = kinds, spots = spots, then = then, stays = stays }
+	_looks = { kinds = kinds, spots = spots, then = then, stays = stays, frame = Engine.get_process_frames() }
 	_begin_to_look()
-	_look_on()
 
 func _begin_to_look() -> void:
 	var spots: RestingSpots = _looks.spots
@@ -305,7 +304,9 @@ func _begin_to_look() -> void:
 	else: spots.look_for(kind)
 
 func _look_on() -> void:
-	var ends := Time.get_ticks_usec() + LOOKS_FOR
+	if not _looks: return
+	# What they had to look around for counts as well, if that was in this frame
+	var ends: int = Time.get_ticks_usec() + LOOKS_FOR - (_looks.spots.looked_around_for if _looks.frame == Engine.get_process_frames() else 0)
 	while _looks:
 		var left := ends - Time.get_ticks_usec()
 		if left <= 0 or not (_looks.spots as RestingSpots).go_on(left): return

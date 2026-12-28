@@ -140,6 +140,8 @@ var _middle: Vector2
 var found := {}
 ## How much work it was, for tests, as the time that takes depends on what else a computer does: columns that were looked at.
 var worked := 0
+## How long it took to find out what's around, in millionths of a second.
+var looked_around_for := 0
 ## What it's looking for: their shape, the places to try as x, z, which way they face and what it counts for, and how many it has tried.
 var _shape: Shape
 var _left: Array[Vector4] = []
@@ -190,6 +192,7 @@ static func _in_order(rings: Array[float], turns := TURNS) -> Array[Vector4]:
 
 ## `others` is everyone who is there, and `soon` where some of them will be in a moment.
 func _init(its_land: Land, its_things: Array[Prop], its_body: Body, its_yaw: float, its_one: Animal, others: Array[Animal] = [], soon := PackedVector3Array()) -> void:
+	var began := Time.get_ticks_usec()
 	land = its_land
 	things = its_things
 	# They may get elsewhere while it's still looking
@@ -204,6 +207,7 @@ func _init(its_land: Land, its_things: Array[Prop], its_body: Body, its_yaw: flo
 	_look_around()
 	for other in others: _add_other(_shape_of(other, other.emote), other.position, other.rotation.y)
 	for spot in soon: _add_other(_shape_for("stand", "cat", "none", false), spot, 0.0)
+	looked_around_for = Time.get_ticks_usec() - began
 
 
 ## Whether they fit in right where they are, or in a place as `find` has it.
