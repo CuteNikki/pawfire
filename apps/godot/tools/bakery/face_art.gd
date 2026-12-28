@@ -9,6 +9,7 @@ const Sketch := preload("res://tools/bakery/sketch.gd")
 const IRIS := Color(1, 0, 0)
 const WHITE := Color(0, 1, 0)
 const LINE := Color(0, 0, 1)
+const EDGE := Color(0, 1, 0)
 const INK := Color(0, 0, 0)
 const MOUTH := Color(1, 0, 0)
 const TONGUE := Color(0, 1, 0)
@@ -24,14 +25,17 @@ const DARK := Color(0, 1, 0)
 const EYE := Vector2(30, -8)
 const EYE_WIDTH := 8.2
 const EYE_HEIGHT := 10.4
-## Whiskers on one side of the face, 1 being its left, by where they start, bend and end. The middle of the cheek is at 0, 0.
+## Whiskers of the left cheek, by where they start, bend and end, and bend and end again. The middle of the cheek is at 0, 0.
 const WHISKER_LINES: Dictionary[String, Array] = {
-	"none": [],
 	"short": [[-1.0, 2.5, 6.0, 4.1, 13.0, 5.8], [-1.0, -2.5, 6.0, -4.1, 13.0, -5.8]],
 	"long": [[0.0, 4.0, 14.0, 9.0, 27.0, 9.5], [1.0, 0.0, 15.0, 1.5, 29.0, -0.5], [0.0, -4.0, 13.0, -7.0, 26.0, -11.0]],
 	"curly": [[0.0, 3.0, 18.0, 4.0, 18.0, 12.0], [0.0, -3.0, 18.0, -5.0, 21.0, 2.0]],
 	"droopy": [[0.0, 3.0, 14.0, 6.0, 19.0, -5.0], [-1.0, -2.0, 10.0, -2.0, 14.0, -13.0]],
-	"dots": [],
+	"wide": [[-2.0, 2.4, 13.0, 4.2, 29.0, 4.4], [-2.0, -2.4, 13.0, -3.4, 29.0, -3.6]],
+	"wavy": [[-1.0, 3.0, 5.0, 9.0, 11.0, 5.4, 17.0, 1.6, 24.0, 7.6], [-1.0, -4.0, 5.0, 2.0, 11.0, -1.6, 17.0, -5.4, 24.0, 0.6]],
+	"bent": [[-1.0, 3.0, 5.0, 5.5, 11.0, 8.0, 15.0, 5.5, 19.0, 3.0], [-1.0, -2.0, 6.0, -2.0, 13.0, -2.0, 16.0, -5.5, 19.0, -9.0]],
+	"single": [[-2.0, 0.0, 12.0, 1.6, 26.0, 7.0]],
+	"bushy": [[-1.0, 6.0, 9.0, 12.6, 20.0, 15.0], [0.0, 3.4, 13.0, 7.8, 26.0, 8.6], [1.0, 0.4, 14.0, 2.0, 28.0, 1.0], [0.0, -2.6, 13.0, -4.4, 26.0, -7.0], [-1.0, -5.4, 9.0, -9.0, 20.0, -13.4]],
 }
 ## Wide where it starts, and pointed at its outer end.
 const THICK_BROW := "M-6.8 -2.6C-10 -1.4 -9.4 3.4 -6 4.2C0 5.6 6.4 4 9.8 -1.6C4.6 0 0 -0.6 -6.8 -2.6Z"
@@ -163,19 +167,41 @@ static func _flame(art: Sketch, size: float, y: float, color: Color) -> void:
 	art.restore()
 
 
-static func _whiskers(art: Sketch, whiskers: String, side: float, color: Color) -> void:
-	var x := side * 49.0
-	var y := -23.0
-	if whiskers == "dots":
+## The whiskers of the left cheek.
+static func whiskers(art: Sketch, kind: String) -> void:
+	const X := 49.0
+	const Y := -23.0
+	match kind:
 		# Where they would grow, beside the mouth
-		for spot: Vector2 in [Vector2(-24, 0), Vector2(-20, -3.6), Vector2(-19, 2.4)]: art.oval(x + side * spot.x, y + spot.y, 1.0, 1.0, color)
-		return
-	if whiskers == "none": return
+		"dots":
+			for spot: Vector2 in [Vector2(-24, 0), Vector2(-20, -3.6), Vector2(-19, 2.4)]: art.oval(X + spot.x, Y + spot.y, 1.0, 1.0, LINE)
+		# Half of one, from below the nose up into a curl
+		"moustache":
+			art.begin()
+			art.move_to(0.6, -16.9)
+			art.curve(5.0, -14.2, 9.0, -16.6, 13.0, -17.6)
+			art.curve(18.0, -18.8, 21.6, -16.4, 20.6, -12.0)
+			art.curve(26.4, -16.4, 23.4, -23.0, 16.4, -23.0)
+			art.curve(9.6, -23.0, 6.0, -18.6, 0.6, -17.8)
+		# Hanging down over the corners of the mouth
+		"walrus":
+			art.begin()
+			art.move_to(0.4, -16.2)
+			art.curve(6.0, -13.6, 16.0, -15.0, 18.6, -23.0)
+			art.quad(20.2, -28.0, 18.4, -33.0)
+			for tuft: Array in [[15.8, -29.6, 13.6, -32.0], [12.2, -28.0, 10.0, -29.2], [8.4, -24.0, 6.4, -24.4], [4.6, -20.4, 0.4, -18.8]]: art.quad(tuft[0], tuft[1], tuft[2], tuft[3])
+	if kind in FaceCells.BELOW_NOSE:
+		# With a light edge, to be seen on dark fur as well
+		art.close()
+		art.stroke(EDGE, 1.6)
+		art.fill(LINE)
+	if kind not in WHISKER_LINES: return
 	art.begin()
-	for one: Array in WHISKER_LINES[whiskers]:
-		art.move_to(x + side * one[0], y + one[1])
-		art.quad(x + side * one[2], y + one[3], x + side * one[4], y + one[5])
-	art.stroke(color, 1.7)
+	for one: Array in WHISKER_LINES[kind]:
+		art.move_to(X + one[0], Y + one[1])
+		# Two numbers for each bend and each end
+		for at in range(2, one.size(), 4): art.quad(X + one[at], Y + one[at + 1], X + one[at + 2], Y + one[at + 3])
+	art.stroke(LINE, 2.6 if kind == "single" else 1.7)
 
 
 ## Draws the light part of a face, and whatever markings an animal has there.
@@ -452,9 +478,6 @@ static func cheek(art: Sketch, kind: String) -> void:
 			art.stroke(Color(BLUSH, 0.8), 1.8)
 	if kind != "freckles": return
 	for spot: Vector2 in [Vector2(-5, 1.5), Vector2(0, -2), Vector2(4.5, 2)]: art.oval(x + spot.x, y + spot.y, 1.15, 1.25, Color(FRECKLE, 0.75))
-
-
-static func whiskers(art: Sketch, kind: String) -> void: _whiskers(art, kind, 1.0, LINE)
 
 
 ## What's on the fur of a head: the name of an animal, whose forehead has to stay free if it ends in 2, or of a pattern.

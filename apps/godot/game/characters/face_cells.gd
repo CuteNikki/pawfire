@@ -18,6 +18,7 @@ const EYE_AT := Vector2(30, -8)
 const MOUTH_AT := Vector2(0, -24)
 const NOSE_AT := Vector2(0, -14)
 const CHEEK_AT := Vector2(49, -23)
+const LIP_AT := Vector2(27, -23)
 
 const EYES: Array[String] = [
 	"round", "almond", "dreamy", "button", "slit", "sparkly", "stars", "sleepyRound", "sleepySlit", "sleepyButton", "closed", "cozy", "happy", "squeezed",
@@ -34,7 +35,9 @@ const OWN_MOUTHS: Array[String] = ["smile", "grin", "laugh", "talk", "blep"]
 const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue", "teeth", "fangs", "grin", "underbite", "blep", "wobbly", "pout"]
 const TOOTHY: Array[String] = ["fang", "teeth", "fangs", "grin", "underbite"]
 const CHEEKS: Array[String] = ["blush", "rosy", "freckles", "hearts", "lines"]
-const WHISKERS: Array[String] = ["short", "long", "curly", "droopy", "dots"]
+const WHISKERS: Array[String] = ["short", "long", "curly", "droopy", "dots", "wide", "wavy", "bent", "single", "bushy", "moustache", "walrus"]
+## Those below the nose, whose cells are closer to it.
+const BELOW_NOSE: Array[String] = ["moustache", "walrus"]
 const NONE := -1
 
 const FIRST_NOSE := LARGE_FROM * COLUMNS
@@ -75,6 +78,7 @@ static func lash(kind: String, state: String) -> int: return FIRST_LASHES + LASH
 static func lash_at(kind: String, state: String) -> Vector2: return Vector2.ZERO if state == "closed" else { "full": Vector2(0, 7), "lower": Vector2(0, -8) }.get(kind, Vector2.ZERO)
 static func brow(kind: String) -> int: return FIRST_BROW + BROWS.find(kind)
 static func cheek(kind: String) -> int: return NONE if kind == "none" else FIRST_CHEEK + CHEEKS.find(kind)
+static func whiskers_at(kind: String) -> Vector2: return LIP_AT if kind in BELOW_NOSE else CHEEK_AT
 static func whiskers(kind: String) -> int: return NONE if kind == "none" else FIRST_WHISKERS + WHISKERS.find(kind)
 
 

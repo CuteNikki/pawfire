@@ -48,7 +48,7 @@ func features() -> void:
 		all.append(cell(FaceCells.CHEEK_AT, FaceCells.CHEEK_SPAN))
 		Art.cheek(all[-1], kind)
 	for kind in FaceCells.WHISKERS:
-		all.append(cell(FaceCells.CHEEK_AT, FaceCells.CHEEK_SPAN))
+		all.append(cell(FaceCells.whiskers_at(kind), FaceCells.CHEEK_SPAN))
 		Art.whiskers(all[-1], kind)
 	var small: Array[Drawing] = []
 	for shape in FaceCells.PLAIN_MOUTHS: small.append(mouth(shape, "cat"))

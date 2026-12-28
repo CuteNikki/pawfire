@@ -59,6 +59,7 @@ uniform vec3 mouth_line;
 uniform vec3 nose_color;
 uniform vec3 blush;
 uniform vec3 whisker_line;
+uniform vec3 whisker_edge;
 uniform vec3 brow_line;
 // A cell, how big it is, and how far it's moved
 uniform vec4 left_eye = vec4(0.0, 1.0, 0.0, 0.0);
@@ -77,6 +78,7 @@ uniform vec3 nose = vec3(-1.0, 1.0, 1.0);
 uniform bool nose_line;
 uniform int cheek_cell = -1;
 uniform int whisker_cell = -1;
+uniform vec2 whiskers_at = vec2(49.0, -23.0);
 uniform ivec2 fur_layers;
 uniform vec3 face_light;
 uniform vec3 face_dark;
@@ -310,7 +312,7 @@ vec3 head_color(vec3 ear) {
 		vec2 half_way = angles * side;
 		vec2 cheek = half_way - vec2(49.0, -23.0);
 		lay(fur, cell(cheek_cell, cheek, CHEEK_SPAN, dx, dy), blush, FRECKLE, blush, blush);
-		lay(fur, cell(whisker_cell, cheek, CHEEK_SPAN, dx, dy), whisker_line, whisker_line, whisker_line, whisker_line);
+		lay(fur, cell(whisker_cell, half_way - whiskers_at, CHEEK_SPAN, dx, dy), whisker_line, whisker_edge, whisker_line, whisker_line);
 		vec4 eye = is_left ? left_eye : right_eye;
 		vec4 lash = is_left ? left_lash : right_lash;
 		vec2 at = (angles - vec2(30.0 * side.x, -8.0) - eye.zw) / eye.y;

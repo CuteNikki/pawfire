@@ -27,7 +27,7 @@ func other_look() -> Dictionary:
 	look.brows = pick(Looks.BROWS)
 	look.lashes = pick(Looks.LASHES)
 	look.cheeks = pick(["none"] + FaceCells.CHEEKS)
-	look.whiskers = pick(["none"] + FaceCells.WHISKERS)
+	look.whiskers = pick(Looks.WHISKERS)
 	return look
 
 func place(look: Dictionary, at: Vector3, yaw: float) -> Animal:

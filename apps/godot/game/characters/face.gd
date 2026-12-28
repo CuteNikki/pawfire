@@ -80,14 +80,15 @@ func become(look: Dictionary, colors: Dictionary[String, Color]) -> void:
 	var pointed: bool = look.pattern == "points" and species not in Paints.OWN_FACES
 	var mark := Looks.color_of(Looks.COAT_COLORS, look.mark)
 	var around_mouth := colors.eyes if pointed else colors.light
-	var on_cheeks := mark if pointed else (colors.coat if species in DARK_CHEEKS else colors.light)
+	# The dark part of a pointed face ends where most whiskers begin
+	var on_cheeks := (mark if look.whiskers == "dots" else colors.coat) if pointed else (colors.coat if species in DARK_CHEEKS else colors.light)
 	# Above the dark parts around eyes, where some are light
 	var on_brows := colors.light if species in LIGHT_BROWS else (colors.coat if look.pattern == "mask" and species not in Paints.OWN_FACES else colors.eyes)
 	var iris := func(name: String) -> Color: return Looks.color_of(Looks.EYE_COLORS, name)
 	for part: Array in [
 		[&"iris_left", iris.call(look.otherEye)], [&"iris_right", iris.call(look.eyes)], [&"eye_line", Paints.line_on(colors.eyes)],
 		[&"brow_line", Paints.line_on(on_brows)], [&"mouth_line", Paints.line_on(around_mouth)], [&"nose_color", Looks.color_of(Looks.NOSE_COLORS, look.nose)], [&"blush", Looks.color_of(Looks.BLUSH_COLORS, look.blush)],
-		[&"whisker_line", Paints.line_on(on_cheeks)],
+		[&"whisker_line", Paints.line_on(around_mouth if look.whiskers in FaceCells.BELOW_NOSE else on_cheeks)], [&"whisker_edge", colors.light],
 	]: _paint.set_shader_parameter(part[0], _screen(part[1]))
 	_paint.set_shader_parameter(&"face_light", Paints.linear(colors.light))
 	_paint.set_shader_parameter(&"face_dark", Paints.linear(colors.eyes))
@@ -98,6 +99,7 @@ func become(look: Dictionary, colors: Dictionary[String, Color]) -> void:
 	_paint.set_shader_parameter(&"pattern_fades", look.pattern == "points")
 	_paint.set_shader_parameter(&"cheek_cell", FaceCells.cheek(look.cheeks))
 	_paint.set_shader_parameter(&"whisker_cell", FaceCells.whiskers(look.whiskers))
+	_paint.set_shader_parameter(&"whiskers_at", FaceCells.whiskers_at(look.whiskers))
 
 
 static func _screen(color: Color) -> Vector3: return Vector3(color.r, color.g, color.b)
