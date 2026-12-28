@@ -591,7 +591,7 @@ func below_neckwear() -> void:
 	for level in LEVELS:
 		for clothes: String in Looks.CLOTHES: for neck: String in Looks.NECKWEAR:
 			if clothes == "none": continue
-			var shape := "coatTied" if clothes == "coat" and neck in ["bandana", "scarf"] else clothes
+			var shape := "coatTied" if clothes == "coat" and neck != "none" else clothes
 			var pieces := CharacterShapes.key_of(wearing({ clothes = clothes, neck = neck }), level).split(" ")
 			is_true("clothes-%s-%d" % [shape, level] in pieces, "%s with %s isn't made of %s at level %d" % [clothes, neck, shape, level])
 			if shape != clothes: is_true("clothes-%s-%d" % [clothes, level] not in pieces, "%s with %s is there twice" % [clothes, neck])

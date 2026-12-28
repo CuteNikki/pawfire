@@ -111,7 +111,7 @@ func _turned(way: Vector3, animal: Animal) -> Vector3:
 
 # Where it hangs by itself, and where behind the arms
 func _on_back(at: Vector3, rest: Vector3, down: float, animal: Animal) -> Array[Vector3]:
-	var back_out: Vector2 = animal._mesh.get_instance_shader_parameter(&"back_out")
+	var back_out: Vector3 = animal._mesh.get_instance_shader_parameter(&"back_out")
 	var by := (rest - known.BACK_MIDDLE as Vector3).normalized() * lerpf(back_out.x, back_out.y, smoothstep(0.0, known.BACK_BEHIND, -rest.z))
 	var around := Vector2(rest.x, rest.z)
 	if down > 0.0:

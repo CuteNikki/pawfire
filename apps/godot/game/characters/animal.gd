@@ -387,6 +387,7 @@ var look: Dictionary = {}
 ## Whether a bell hangs at its neck, and whether there's anything on its back, as both are asked for in every frame.
 var _has_bell := false
 var _has_back := false
+var _is_neck_moved := false
 var pose := Joints.new()
 var wings := Wings.new()
 var wet: Wet
@@ -620,10 +621,11 @@ func set_look(to: Dictionary) -> void:
 	_colors = Paints.of_coat(look)
 	_hat = CharacterShapes.hat_on(look)
 	_mask = CharacterShapes.out_of_face(look)
-	_padding = CharacterShapes.info.thickness[look.clothes]
+	_padding = maxf(CharacterShapes.info.thickness[look.clothes], _neck_out())
 	_room = CharacterShapes.info.besideArm[look.clothes].body
 	_has_bell = look.neck == "collar"
 	_has_back = look.back != "none"
+	_is_neck_moved = _neck_out() != 0.0
 	if not _has_bell: bell_speed = 0.0
 	_left_hangs.far = INF
 	_right_hangs.far = INF
@@ -744,6 +746,15 @@ func _make_room() -> void:
 		_skeleton.set_bone_pose_scale(ear, Vector3.ONE * float(room.size))
 
 
+## How much further out than on fur the band around its neck goes, for clothes and the collar of a cape to be below it, in metres.
+func _neck_out() -> float:
+	if look.neck == "none": return 0.0
+	var known: Dictionary = CharacterShapes.info.neckOut
+	var out: float = known[look.clothes][look.neck]
+	if look.back != "cape" or (out < 0.0): return out
+	return known.cape[look.neck] if look.clothes == "none" or known.cape[look.neck] < 0.0 else maxf(out, known.cape[look.neck])
+
+
 static func _vector(from: Array) -> Vector3: return Vector3(from[0], from[1], from[2])
 
 
@@ -783,9 +794,9 @@ func _set_paint() -> void:
 	_paint.set_shader_parameter(&"back_print", Paints.PRINTS.find(look.backPattern))
 	var out: Array = CharacterShapes.info.backOut[look.clothes]
 	var caped: bool = look.back == "cape"
-	# The clasp and the collar of a cape are below what's tied over them
-	var chest: float = 0.0 if caped and look.neck in Cloth.ENDS else out[0]
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector2(chest, out[2 if caped else 1]))
+	# The clasp and the collar of a cape are below what's around the neck
+	var chest: float = 0.0 if caped and look.neck != "none" else out[0]
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector3(chest, out[2 if caped else 1], _neck_out()))
 	_arms_shown.clear()
 	if caped: _arms_shown.resize(6)
 	else: for one: MeshInstance3D in [_mesh, _caster]: for side: String in ["left", "right"]: one.set_instance_shader_parameter(StringName(side + "_shoulder"), Vector4.ZERO)
@@ -1198,7 +1209,7 @@ func update(state: State, seconds: float) -> void:
 		_swings = 0.0
 	if _has_bell: _swing_bell(state, seconds)
 	if _cloth: _swing_cloth(state, seconds)
-	if _has_back: _turn_back()
+	if _has_back or _is_neck_moved: _turn_back()
 	_update_face(state, seconds)
 	_show_bones()
 	if emote or snacking or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)

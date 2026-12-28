@@ -15,8 +15,8 @@ instance uniform vec4 cloth_around : instance_index(3);
 // Where cloth that can lie in a lap begins to hang, as a plane that faces up: the x and z of its way up, how high that is now, and how
 // high it is on someone who stands. All 0 without such cloth.
 instance uniform vec4 waist : instance_index(6);
-// How much further out what's on the back is than on bare fur, on the chest and behind, in metres
-instance uniform vec2 back_out : instance_index(4);
+// How much further out what's on the back is than on bare fur, on the chest and behind, and what's around the neck, in metres
+instance uniform vec3 back_out : instance_index(4);
 // How the chest is turned against the whole character, as the x, y and z of a quaternion, and how much a cape lies on it, from 0 to 1
 instance uniform vec4 back_turned : instance_index(5);
 // Where the arms of someone with a cape are: their shoulders and how thick those arms are, their elbows and their paws. All 0 without one.
@@ -47,6 +47,21 @@ const float HANGS_FROM = 0.44;
 const float HANGS_TO = 0.475;
 
 float hangs_nearer(vec3 rest) { return HANGS_NEARER * (1.0 - smoothstep(HANGS_FROM, HANGS_TO, rest.y)); }
+
+vec3 turned_with_back(vec3 way) {
+	return way + 2.0 * cross(back_turned.xyz, cross(back_turned.xyz, way) + sqrt(max(1.0 - dot(back_turned.xyz, back_turned.xyz), 0.0)) * way);
+}
+
+// How far from the middle of the neck begins what's in front of all clothes anyway, loops, knots and ends, and from where on none of it
+// is moved in or out
+const float NECK_FREE = 0.16;
+const vec2 NECK_KEPT = vec2(0.185, 0.24);
+
+// How far something around the neck is moved, for clothes to be all below or all above it
+vec3 on_neck(vec3 rest) {
+	float around = length(rest.xz);
+	return turned_with_back(vec3(rest.x, 0.0, rest.z) / max(around, 0.01)) * back_out.z * (1.0 - smoothstep(NECK_FREE, back_out.z < 0.0 ? NECK_KEPT.x : NECK_KEPT.y, around));
+}
 
 // How far a corner is moved, by where it is, where it was before it was bent, and where the character is. Only ever away from the chest.
 vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
@@ -182,10 +197,6 @@ vec3 behind_arms(vec3 at, vec3 rest, float down, vec3 way) {
 		max(behind_half(at, way, right_shoulder.xyz, right_elbow, right_shoulder.w), behind_half(at, way, right_elbow, right_paw, right_shoulder.w)));
 	far = max(far, 0.0) * smoothstep(CAPE_FREE.x, CAPE_FREE.y, down);
 	return way * far + vec3(0.0, far * CAPE_RISES, 0.0);
-}
-
-vec3 turned_with_back(vec3 way) {
-	return way + 2.0 * cross(back_turned.xyz, cross(back_turned.xyz, way) + sqrt(max(1.0 - dot(back_turned.xyz, back_turned.xyz), 0.0)) * way);
 }
 
 // A cape hangs as loosely as cloth can

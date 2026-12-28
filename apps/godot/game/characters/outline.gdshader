@@ -51,7 +51,7 @@ const float SLEEVES_BEHIND = 0.1;
 
 void vertex() {
 	int piece = int(CUSTOM0.w + 0.01) / 8;
-	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
+	if (piece == NECKWEAR) VERTEX += on_neck(CUSTOM1.xyz) + end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
 	else if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, CUSTOM1.xyz, CUSTOM2.w, legs.w, MODEL_MATRIX);
 	else if (piece == BODY) VERTEX += below_lap(VERTEX, CUSTOM1.xyz);
 	else if (piece == BACK) VERTEX += on_back(VERTEX, CUSTOM1.xyz, CUSTOM2.w, MODEL_MATRIX);

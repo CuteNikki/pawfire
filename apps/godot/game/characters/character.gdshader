@@ -129,7 +129,7 @@ void vertex() {
 	dye = int(CUSTOM0.w + 0.01) % 8;
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
-	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, spot, MODEL_MATRIX);
+	if (piece == NECKWEAR) VERTEX += on_neck(spot) + end_blown(VERTEX, spot, MODEL_MATRIX);
 	if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, spot, CUSTOM2.w, legs.w, MODEL_MATRIX);
 	else if (piece == BODY) VERTEX += below_lap(VERTEX, spot);
 	else if (piece == BACK) VERTEX += on_back(VERTEX, spot, CUSTOM2.w, MODEL_MATRIX);
