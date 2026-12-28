@@ -1,4 +1,4 @@
-import { SEND_RATE, type Pose, type ServerEvent } from './protocol';
+import { GAITS, SEND_RATE, type Pose, type ServerEvent } from './protocol';
 
 /** How far away, in metres, others move as smoothly as they can, or a little less so, and how many turns the rest waits. */
 const EVERY = [
@@ -18,6 +18,8 @@ const EACH = 11;
 /** What someone is up to, as bits. */
 const GROUNDED = 1;
 const FLIES = 2;
+/** The upper half of them is in which way they walk, or 0 for those whose game doesn't say. */
+const GAIT = 16;
 /** Steps per metre, per turn and per metre a second. */
 const FINE = { flat: 128, up: 256, turn: 65_536 / (Math.PI * 2), speed: 20 };
 /** Whoever flies is higher up and faster than those would reach, so they are coarser for them. */
@@ -30,11 +32,11 @@ const short = (value: number) => rounded(value, -32_768, 32_767);
 export function packMoves({ time, moves }: Omit<Moves, 'type'>) {
   const view = new DataView(new ArrayBuffer(HEAD + moves.length * EACH));
   view.setFloat64(0, time);
-  moves.forEach(([number, { x, y, z, yaw, speed, grounded, flies }], i) => {
+  moves.forEach(([number, { x, y, z, yaw, speed, grounded, flies, gait = 0 }], i) => {
     const at = HEAD + i * EACH;
     const { flat, up, turn, speed: pace } = flies ? FLYING : FINE;
     view.setUint8(at, number);
-    view.setUint8(at + 1, (grounded ? GROUNDED : 0) | (flies ? FLIES : 0));
+    view.setUint8(at + 1, (grounded ? GROUNDED : 0) | (flies ? FLIES : 0) | (gait * GAIT));
     view.setInt16(at + 2, short(x * flat));
     view.setInt16(at + 4, short(y * up));
     view.setInt16(at + 6, short(z * flat));
@@ -51,6 +53,7 @@ export function readMoves(buffer: ArrayBuffer): Moves {
   for (let at = HEAD; at + EACH <= buffer.byteLength; at += EACH) {
     const doing = view.getUint8(at + 1);
     const flies = (doing & FLIES) > 0;
+    const gait = Math.floor(doing / GAIT) & GAITS;
     const { flat, up, turn, speed } = flies ? FLYING : FINE;
     moves.push([
       view.getUint8(at),
@@ -62,6 +65,7 @@ export function readMoves(buffer: ArrayBuffer): Moves {
         speed: view.getUint8(at + 10) / speed,
         grounded: (doing & GROUNDED) > 0,
         ...(flies && { flies }),
+        ...(gait > 0 && { gait }),
       },
     ]);
   }

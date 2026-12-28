@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { FLIGHT } from './movement';
 import { packMoves, readMoves, turnsAt } from './moves';
-import type { Pose } from './protocol';
+import { GAITS, type Pose } from './protocol';
 
 test('moves arrive as they were sent, but for a few millimetres', () => {
   const poses: [number, Pose][] = [
@@ -28,6 +28,19 @@ test('those who fly arrive as high up and as fast as they are', () => {
   const pose: Pose = { x: 90, y: FLIGHT.top, z: -140, yaw: 1, speed: FLIGHT.fast, grounded: false, flies: true };
   const read = readMoves(packMoves({ time: 0, moves: [[3, pose]] }).buffer).moves[0]?.[1];
   expect(read).toMatchObject({ y: FLIGHT.top, speed: FLIGHT.fast, grounded: false, flies: true });
+});
+
+test('in which way someone walks arrives beside what they do, and takes up nothing', () => {
+  const pose: Pose = { x: 1, y: 0, z: 2, yaw: 0, speed: 3.6, grounded: true };
+  const plain = packMoves({ time: 0, moves: [[3, pose]] });
+  for (let gait = 1; gait <= GAITS; gait++) {
+    const packed = packMoves({ time: 0, moves: [[3, { ...pose, gait }]] });
+    expect(packed.length).toBe(plain.length);
+    // The first two bits are all that older games look at
+    expect((packed[9] ?? 0) & 3).toBe(plain[9] ?? 0);
+    expect(readMoves(packed.buffer).moves[0]?.[1]).toEqual({ ...pose, speed: expect.closeTo(3.6), gait });
+  }
+  expect(readMoves(plain.buffer).moves[0]?.[1]).not.toHaveProperty('gait');
 });
 
 test('whoever is further away can wait', () => {
