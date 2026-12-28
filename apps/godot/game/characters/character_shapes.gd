@@ -62,6 +62,10 @@ static func on_head(way: Vector3, hat: String) -> Vector3:
 	return way * Ways.between(info.crowns[hat], way)
 
 
+## How far what someone wears on their face goes out of their head in each direction, or nothing without it.
+static func out_of_face(look: Dictionary) -> PackedFloat32Array: return info.outOfFaces.get(look.get("face", "none"), PackedFloat32Array())
+
+
 ## How far a bare head goes out at most, from its middle. Whatever is further away than that can't be in it.
 static func widest_head() -> float:
 	if not _widest_head: for out: float in info.crowns["none"]: _widest_head = maxf(_widest_head, out)
@@ -117,6 +121,9 @@ static func key_of(look: Dictionary, level: int) -> String:
 	# Those are of several pieces, as most of them are the same on everyone
 	if look.hat != "none": for piece: String in info.hats[look.hat].pieces[look.species][str(level)]: parts.append("%s-%d" % [piece, level])
 	if look.glasses != "none": for piece: String in info.glasses[look.glasses][look.species][str(level)]: parts.append("%s-%d" % [piece, level])
+	# Looks from before there were any don't have it
+	var face: String = look.get("face", "none")
+	if face != "none": for piece: String in info.faces[face][look.species][str(level)]: parts.append("%s-%d" % [piece, level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])
 	return " ".join(parts)
 
