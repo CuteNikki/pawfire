@@ -29,6 +29,8 @@ const TIPPED := 2.2
 static var SETS: Dictionary[StringName, Array] = {
 	&"doze": [_droops, _leans_head, _snores],
 	&"doze sit": [_droops_seated, _tilts_seated, _snores_seated],
+	&"doze spring": [_snores_soaked],
+	&"doze springSit": [_snores_soaked_seated],
 	&"wake": [_starts, Fidgets._stretches],
 	&"wake sit": [_starts_seated, Fidgets._stretches_seated],
 }
@@ -82,8 +84,12 @@ func is_dozing() -> bool: return dozed >= 0.0
 func is_waking(style: int) -> bool: return awake < WAKES[style % WAKES.size()]
 
 
+## Those that breathe through their mouth, with their head back.
+static var SNORING: Array[Callable] = [_snores, _snores_seated, _snores_soaked, _snores_soaked_seated]
+
+
 ## What it looks like. `style` is the way in which it does that, and `time` the clock that all of them have.
-func face(style: int, lies: bool, seed_: int, time: float) -> Expressions.Beat:
+func face(style: int, lies: bool, snores: bool, seed_: int, time: float) -> Expressions.Beat:
 	if dozed < 0.0: return _at(_WAKES_UP[style % _WAKES_UP.size()], awake, _SLEEPS)
 	if dozed < (LIES_ASLEEP if lies else SINKS.x): return _at(_LIES_DOWN if lies else _DOZES_OFF, dozed, _SLEEPS)
 	if dozed > SINKS.y:
@@ -92,10 +98,7 @@ func face(style: int, lies: bool, seed_: int, time: float) -> Expressions.Beat:
 			Dream.SMILES: return _GLAD
 			Dream.MUMBLES: return _MUMBLES if sin(dream.since * 15.0) > 0.0 else _SLEEPS
 			Dream.TIPS: if not lies and dream.since > TIPS_AT and dream.since < TIPPED + 0.3: return _HALF_AWAKE
-	# With its head back it breathes through its mouth
-	return _BREATHES_IN if not lies and style == SNORING and cos(time * BREATHES) > 0.0 else _SLEEPS
-
-const SNORING := 2
+	return _BREATHES_IN if not lies and snores and cos(time * BREATHES) > 0.0 else _SLEEPS
 
 static func _at(beats: Array, time: float, after: Expressions.Beat) -> Expressions.Beat:
 	for beat: Expressions.Beat in beats:
@@ -217,6 +220,16 @@ static func _snores_seated(pose: Joints, time: float, dozed_for: float) -> void:
 	pose.right_arm = lerpf(pose.right_arm, 0.55, much)
 	pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.6, much)
 	pose.right_arm_swing = lerpf(pose.right_arm_swing, 0.6, much)
+
+
+# --- In a hot spring, where heads have to stay up
+
+static func _snores_soaked(pose: Joints, time: float, dozed_for: float) -> void:
+	_snores(pose, time, dozed_for)
+	pose.rise -= smoothstep(0.0, 1.4, dozed_for) * 0.035
+
+
+static func _snores_soaked_seated(pose: Joints, time: float, dozed_for: float) -> void: Fidgets._in_there(pose, time, dozed_for, _snores)
 
 
 # --- Waking up. These only get for how long they have been awake.

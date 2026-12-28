@@ -60,6 +60,8 @@ const FRIEND_SOUNDS := { asked = &"asked", invited = &"asked", accepted = &"frie
 const PARTY_SOUNDS := { invited = &"asked", called = &"asked", joined = &"friendly", promoted = &"friendly", left = &"left", declined = &"left", removed = &"left", ended = &"left" }
 # How long `get_ready` may take, in ms, before the player gets in without
 const READY_WITHIN := 25_000.0
+# How often to say that the game goes on, in ms
+const AWAKE_EVERY := 20_000.0
 # From so many messages on, those about where everyone is are put together while they wait, as there are that many of them
 const MANY := 200
 # Hears from the server before everyone else looks at what's here
@@ -200,6 +202,7 @@ var _wait: Wait
 var look_due_at := 0.0
 var last_pose := {}
 var pose_told_at := 0.0
+var awake_told_at := -INF
 
 # Another folder and server are for tests
 func _init(its_storage := Storage.new(), origin := ServerAddress.origin) -> void:
@@ -237,6 +240,7 @@ func _process(_delta: float) -> void: step()
 func step() -> void:
 	var now := ServerClock.here()
 	if connection: connection.step()
+	if connection and connection.was_welcomed and now - awake_told_at >= AWAKE_EVERY: tell_awake()
 	if next: next.step()
 	lobby.step(now)
 	accounts.step(now)
@@ -767,6 +771,11 @@ func tell_pose(pose: Pose, at_once := false) -> void:
 	last_pose = message
 	pose_told_at = time
 	send({ type = "move", pose = message })
+
+# That the game goes on, however little happens in it: a browser stops it in the background, and then the server lets the player doze
+func tell_awake() -> void:
+	awake_told_at = ServerClock.here()
+	send({ type = "awake" })
 
 # `seed_number` is that of a dance, or which way an emote is done, and `to` is whom they open their arms for
 func emote(emote_name: String, seed_number := -1, to := "") -> void:

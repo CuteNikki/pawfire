@@ -99,7 +99,8 @@ func does(named: StringName, style: int) -> EveryWay:
 			state.speed = WALKS if what == &"walking" else RUNS
 			animal._usual_speed = state.speed
 	elif action == &"doze" or action == &"wake":
-		if what == &"sit": animal.play(&"sit")
+		if what in [&"sit", &"springSit"]: animal.play(&"sit")
+		if what in [&"spring", &"springSit"]: state.place = &"spring"
 		if action == &"wake":
 			animal._dozing = Dozing.new()
 			animal._dozing.sleep(INF)

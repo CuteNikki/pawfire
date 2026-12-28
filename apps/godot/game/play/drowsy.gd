@@ -13,12 +13,12 @@ const TOO_WET: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 const PUSHED := 0.25
 
 var dozes := false
+# In seconds, which tests replace
+var clock := func() -> float: return Time.get_ticks_msec() / 1000.0
 var _since := 0.0
 var _struck := -1
 
-func _init() -> void: _since = _now()
-
-static func _now() -> float: return Time.get_ticks_msec() / 1000.0
+func _init() -> void: stir()
 
 # For everything that a window hears
 func hear(event: InputEvent) -> void:
@@ -27,7 +27,7 @@ func hear(event: InputEvent) -> void:
 
 # Someone does something with them, or something happens to them
 func stir() -> void:
-	_since = _now()
+	_since = clock.call()
 	dozes = false
 
 # `can` is whether they have nothing else to do, `place` one of `Fidgets.PLACES`, and `lightning` that of `CampNow`
@@ -35,4 +35,4 @@ func update(can: bool, place: StringName, lightning: Dictionary) -> void:
 	var is_close: bool = lightning and lightning.shape != _struck and lightning.far < Weather.STRIKES.close
 	if lightning: _struck = lightning.shape
 	if not can or place in TOO_WET or is_close: stir()
-	elif not dozes: dozes = _now() - _since > (SOONER if place in COZY else AFTER)
+	elif not dozes: dozes = clock.call() - _since > (SOONER if place in COZY else AFTER)

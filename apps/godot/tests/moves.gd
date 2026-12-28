@@ -20,4 +20,6 @@ func run() -> void:
 			is_equal(Pose.from(pose.to_message()).gait, pose.gait, "gait in a message")
 			is_equal(pose.low, int(right.get("low", 0)), "low")
 			is_equal(Pose.from(pose.to_message()).low, pose.low, "low in a message")
+			is_equal(pose.dozes, right.get("dozes", false), "dozes")
+			is_equal(Pose.from(pose.to_message()).dozes, pose.dozes, "dozes in a message")
 	for one: Array in wanted.turns: is_equal(MovePackets.turns_at(one[0]), one[1], "turns at %s" % one[0])

@@ -152,6 +152,12 @@ func move_and_dance() -> void:
 	is_true(bee.motions[ada.you].poses.any(func(pose: Pose) -> bool: return pose.gait == ADAS_WALK), "and in which way she walked")
 	is_true(bee.motions[ada.you].poses.any(func(pose: Pose) -> bool: return pose.low == ADAS_LOW), "and that she was on all fours")
 	is_equal(bee.motions[ada.you].poses[-1].low, 0, "until she stood up")
+	var sleeps := Pose.at(from.place(), turned)
+	sleeps.dozes = true
+	ada.tell_pose(sleeps, true)
+	await until(func() -> bool: return bee.motions[ada.you].poses[-1].dozes, "someone else sees her doze")
+	ada.tell_pose(Pose.at(from.place(), turned), true)
+	await until(func() -> bool: return not bee.motions[ada.you].poses[-1].dozes, "and that she woke up")
 	await seconds(0.5)
 	var motion: RemoteMotion = bee.motions[ada.you]
 	var shown := motion.at(bee.clock.playback_time())

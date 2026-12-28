@@ -593,6 +593,7 @@ func _show_board(board: Dictionary) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and controls: controls.let_go()
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN: drowsy.stir()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN: HeldMouse.set_away(what == NOTIFICATION_APPLICATION_FOCUS_OUT)
 
 func _process(delta: float) -> void:
