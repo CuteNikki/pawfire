@@ -588,9 +588,13 @@ func _show_board(board: Dictionary) -> void:
 	if board.get("turn") == "mine" and UiState.the.board.get("turn") == "theirs": Ui.game.buzz()
 	UiState.the.change({ &"board": board })
 
+# Browsers only tell the window that it's not the one in front anymore, and not the program
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and controls: controls.let_go()
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN: HeldMouse.set_away(what == NOTIFICATION_APPLICATION_FOCUS_OUT)
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			if controls: controls.let_go()
+			HeldMouse.set_away(true)
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN: HeldMouse.set_away(false)
 
 func _process(delta: float) -> void:
 	if not scene: return
