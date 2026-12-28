@@ -26,6 +26,8 @@ instance uniform vec3 left_paw : instance_index(9);
 instance uniform vec4 right_shoulder : instance_index(10);
 instance uniform vec3 right_elbow : instance_index(11);
 instance uniform vec3 right_paw : instance_index(12);
+// The middle of a short tail below a cape, and how thick it is. All 0 for a long one, which gets out of the way by itself.
+instance uniform vec4 short_tail : instance_index(13);
 
 // Where an end begins below the knot, and where it's all loose
 const float KNOT = 0.44;
@@ -173,7 +175,7 @@ const vec2 COLLAR = vec2(0.45, 0.475);
 // On someone who lies down a cape falls onto the back: this far around the middle, and by how much of the way there
 const float CAPE_LIES = 0.197;
 const float CAPE_FLAT = 0.85;
-// A cape hangs behind the arms, whatever those do: it goes back from them, and a little aside the further aside it is, and rises with that.
+// A cape hangs behind the arms and a short tail, whatever those do: it goes back from them, and a little aside the further aside it is, and rises with that.
 // It's laid over an arm like a tent, this many times as wide as it's thick, and only so far below its collar.
 const float CAPE_ASIDE = 1.2;
 const float CAPE_RISES = 0.3;
@@ -202,6 +204,7 @@ vec3 behind_arms(vec3 at, vec3 facing, float down, vec3 way) {
 	float far = max(
 		max(behind_half(at, way, left_shoulder.xyz, left_elbow, left_shoulder.w), behind_half(at, way, left_elbow, left_paw, left_shoulder.w)),
 		max(behind_half(at, way, right_shoulder.xyz, right_elbow, right_shoulder.w), behind_half(at, way, right_elbow, right_paw, right_shoulder.w)));
+	if (short_tail.w > 0.0) far = max(far, behind_half(at, way, short_tail.xyz, short_tail.xyz, short_tail.w));
 	far += (CAPE_THICK.x + CAPE_THICK.y * max(far, 0.0)) * smoothstep(-CAPE_OUTSIDE, CAPE_OUTSIDE, dot(facing, way));
 	far = max(far, 0.0) * smoothstep(CAPE_FREE.x, CAPE_FREE.y, down);
 	return way * far + vec3(0.0, far * CAPE_RISES, 0.0);

@@ -200,6 +200,11 @@ const BACK_UNSEEN := 0.002
 const CAPE_FALLS := Vector2(0.3, 0.75)
 ## How thick an arm is without a sleeve, with a little air around it, for a cape to stay behind it, in metres.
 const BEHIND_ARM := 0.082
+## The same for tails that are too short to hang below a cape: where their middle is, seen from their joint, and how thick they are.
+const SHORT_TAILS: Dictionary[String, Vector4] = {
+	bunny = Vector4(0.0, 0.038, -0.1, 0.1), bear = Vector4(0.0, 0.03, -0.077, 0.06),
+	deer = Vector4(0.0, 0.065, -0.105, 0.06), sheep = Vector4(0.0, 0.036, -0.085, 0.085),
+}
 ## Where on the lower joint of an arm the elbow is, as a share of the way to the wrist.
 const ELBOW_ON_LOWER := 0.55
 ## How far the middle of an arm stays away from the head, in metres, where on it that's looked at, from its shoulder to its wrist, and
@@ -516,6 +521,8 @@ var _hangs := ""
 var _back_turned := Vector4.ZERO
 ## Only with a cape: where a shoulder, an elbow and a paw are as far as that knows, for both arms.
 var _arms_shown := PackedVector3Array()
+## And where the middle of a short tail is.
+var _tail_shown := Vector4.ZERO
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -920,6 +927,8 @@ func _set_paint() -> void:
 	var chest: float = 0.0 if caped and look.neck != "none" else out[0]
 	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector3(chest, out[2 if caped else 1], _neck_out()))
 	_arms_shown.clear()
+	_tail_shown = Vector4.ZERO
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", _tail_shown)
 	if caped: _arms_shown.resize(6)
 	else: for one: MeshInstance3D in [_mesh, _caster]: for side: String in ["left", "right"]: one.set_instance_shader_parameter(StringName(side + "_shoulder"), Vector4.ZERO)
 
@@ -2547,6 +2556,16 @@ func _show_arms_to_cape() -> void:
 		one.set_instance_shader_parameter(&"right_paw", _arms_shown[5])
 
 
+## And where a short tail is.
+func _show_tail_to_cape() -> void:
+	var tail := SHORT_TAILS[look.species]
+	var at := _skeleton.get_bone_global_pose(TAIL) * Vector3(tail.x, tail.y, tail.z)
+	var now := Vector4(at.x, at.y, at.z, tail.w)
+	if now.distance_squared_to(_tail_shown) < UNSEEN * UNSEEN: return
+	_tail_shown = now
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", now)
+
+
 ## Hands all of that to the skeleton.
 func _show_bones() -> void:
 	var bones := _skeleton
@@ -2570,7 +2589,9 @@ func _show_bones() -> void:
 		bones.set_bone_pose_rotation(BELL, _turned(_bell_x, 0.0, _bell_z))
 		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
-	if _arms_shown: _show_arms_to_cape()
+	if _arms_shown:
+		_show_arms_to_cape()
+		if look.species in SHORT_TAILS: _show_tail_to_cape()
 	_paint.set_shader_parameter(&"head_turn", _head.basis)
 	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.from_scale(Vector3.ONE * _ring_size()), Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y + _ring_up, 0.0))
 
