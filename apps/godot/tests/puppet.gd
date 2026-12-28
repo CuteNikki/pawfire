@@ -173,6 +173,10 @@ func _controls() -> Array:
 		if one is Label and one.text and one.autowrap_mode == TextServer.AUTOWRAP_OFF:
 			var needs: float = one.get_theme_font(&"font").get_string_size(one.text, HORIZONTAL_ALIGNMENT_LEFT, -1, one.get_theme_font_size(&"font_size")).x
 			if needs > rect.size.x + 1.5 and not one.text.contains("\n"): wrong.append("text cut: needs %d of %d" % [needs, rect.size.x])
+		if one is LineEdit and not one.text:
+			var room: float = rect.size.x - one.get_theme_stylebox(&"normal").get_minimum_size().x
+			var needs: float = one.get_theme_font(&"font").get_string_size(one.placeholder_text, HORIZONTAL_ALIGNMENT_LEFT, -1, one.get_theme_font_size(&"font_size")).x
+			if needs > room + 1: wrong.append("what's said in the empty field is cut: needs %d of %d" % [needs, room])
 		var is_used := one is BaseButton or one is Slider or one is LineEdit
 		if (is_used or wrong) and not scrolls and not screen.encloses(rect): wrong.append("off the screen")
 		if is_used and scrolls and (rect.position.x < scrolls.get_global_rect().position.x - 1 or rect.end.x > scrolls.get_global_rect().end.x + 1): wrong.append("wider than what it's in")

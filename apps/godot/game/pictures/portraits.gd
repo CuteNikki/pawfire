@@ -40,7 +40,7 @@ func picture_of(look: Dictionary, then: Callable) -> Texture2D:
 	return null
 
 func _process(_seconds: float) -> void:
-	if not _waiting or ServerClock.here() - _taken_at < APART: return
+	if not _waiting or ServerClock.here() - _taken_at < APART or not can_take(): return
 	# Whoever went through some animals quickly only waits for the faces of the last one
 	for one: String in _waiting.keys(): if not _waiting[one][1].any(func(then: Callable) -> bool: return then.is_valid()): _waiting.erase(one)
 	if not _waiting: return
@@ -50,7 +50,7 @@ func _process(_seconds: float) -> void:
 		_animal = Animal.new(look)
 		_animal.rotation.y = TURN
 		_animal.blinks = false
-		add_child(_animal)
+		stage.add_child(_animal)
 	if _shown != name:
 		_shown = name
 		_animal.set_look(look)

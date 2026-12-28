@@ -1,0 +1,54 @@
+extends "res://tests/checks.gd"
+# What a controller holds, and that nothing of it stays held once it's gone
+
+const WHICH := 3
+
+class Game extends UiGame:
+	var talks: Array = []
+	var sinks: Array = []
+	func press_talk(channel: StringName, is_down: bool) -> void: talks.append([channel, is_down])
+	func sink(is_down: bool) -> void: sinks.append(is_down)
+
+func _button(which: int, button: JoyButton, is_down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = which
+	event.button_index = button
+	event.pressed = is_down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _push(which: int, axis: JoyAxis, by: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = which
+	event.axis = axis
+	event.axis_value = by
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func run() -> void:
+	var game := Game.new()
+	Ui.game = game
+	var ui := GameUi.new()
+	root.add_child(ui)
+	await process_frame
+	UiState.the.change({ &"phase": &"playing", &"channels": UiState.the.channels.merged({ &"party": { &"is_connected": true, &"is_on": false, &"listens_only": false } }, true) })
+	is_true(not UiState.the.is_in_menu(), "someone plays")
+	Input.joy_connection_changed.emit(WHICH, true)
+	_push(WHICH, JOY_AXIS_LEFT_Y, -1.0)
+	_button(WHICH, JOY_BUTTON_DPAD_LEFT, true)
+	_button(WHICH, JOY_BUTTON_B, true)
+	Pad.walk = Vector2.UP
+	Pad.look = Vector2.RIGHT
+	is_equal([game.talks, game.sinks], [[[&"party", true]], [true]], "talks and gets down while the buttons are held")
+	Input.joy_connection_changed.emit(WHICH + 1, false)
+	is_equal([game.talks.size(), Pad.walk], [1, Vector2.UP], "another controller doesn't matter")
+	Input.joy_connection_changed.emit(WHICH, false)
+	is_equal([game.talks.back(), game.sinks.back()], [[&"party", false], false], "nobody is heard, or stays down, with an empty battery")
+	is_equal([Pad.walk, Pad.look], [Vector2.ZERO, Vector2.ZERO], "nor walks on")
+	is_true(not Pad.held.values().has(true), "nothing is held")
+	_button(WHICH, JOY_BUTTON_LEFT_SHOULDER, true)
+	is_true(ui.hud.has_wheel(), "a wheel opens")
+	Input.joy_connection_changed.emit(WHICH, false)
+	await process_frame
+	is_true(not ui.hud.has_wheel(), "and is closed without picking anything")
+	ui.free()

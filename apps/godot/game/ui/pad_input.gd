@@ -27,6 +27,17 @@ var _wait := 0.0
 var _down: Dictionary[StringName, StringName] = {}
 var _wheel_button := &""
 
+func _ready() -> void: Input.joy_connection_changed.connect(_follow_connection)
+
+# Whatever was held when the battery ran out is let go of, as nobody hears about that: they would walk on, and be heard by others
+func _follow_connection(which: int, is_there: bool) -> void:
+	if is_there or which != _which: return
+	_wheel_button = &""
+	if ui.hud.wheel(): ui.hud.wheel().close()
+	for button: StringName in Pad.held.keys(): _hold(button, false)
+	Pad.walk = Vector2.ZERO
+	Pad.look = Vector2.ZERO
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion:
 		if absf(event.axis_value) > PUSHED:
