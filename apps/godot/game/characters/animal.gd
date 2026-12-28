@@ -144,11 +144,9 @@ const HEAD_REACH := 1.1
 const HEAD_SHRUG := 0.06
 ## From this share of the way to its head on, a paw goes around it instead of through it.
 const HEAD_AROUND := 0.3
-## How far the middle of an arm stays away from the head, in metres, where on it that's looked at, from its shoulder to its wrist, and
-## how often it moves out for that.
+## How far the middle of an arm stays away from the head, in metres, and where on it that's looked at, from its shoulder to its wrist.
 const ARM_OUT := 0.036
 const ARM_SPOTS: Array[float] = [0.35, 0.5, 0.65, 0.8]
-const BEND_TRIES := 4
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## How much of it is left while it has a stick in its mouth.
 const LOOK_EATING := 0.2
@@ -1183,21 +1181,21 @@ func _touch_head(is_left: bool, amount: float) -> void:
 ## How far the middle of an arm has to go off the straight line from a shoulder to a paw, for all of it to stay outside of the head.
 func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3) -> Vector3:
 	var bend := Vector3.ZERO
+	var most := 0.0
 	var to_head := head.affine_inverse()
-	var reach := paw - shoulder
-	for time in BEND_TRIES:
-		var most := Vector3.ZERO
-		var elbow := _elbow(reach, bend)
-		var wrist := reach + (elbow - reach).normalized() * WRIST_TO_PAW
-		for along: float in ARM_SPOTS:
-			var on := to_head * (shoulder + _along_arm(elbow, wrist, along))
-			var way := on.normalized()
-			var inside := CharacterShapes.on_head(way, "none").length() + ARM_OUT - on.length()
-			# The closer to one of its ends, the more the middle has to move for it
-			if inside > 0.0 and inside * inside > most.length_squared(): most = head.basis * way * inside / (4.0 * along * (1.0 - along))
-		if not most: break
-		bend += most
-	return bend
+	var from := to_head * shoulder
+	var to_wrist := to_head.basis * (paw - shoulder)
+	to_wrist -= to_wrist.normalized() * WRIST_TO_PAW
+	var skull: PackedFloat32Array = CharacterShapes.info.crowns["none"]
+	for along: float in ARM_SPOTS:
+		var on := from + to_wrist * along
+		var way := on.normalized()
+		var inside := Ways.between(skull, way) + ARM_OUT - on.length()
+		if inside <= most: continue
+		# The closer to one of its ends, the more the middle has to move for it
+		most = inside / (4.0 * along * (1.0 - along))
+		bend = way * most
+	return head.basis * bend
 
 
 ## Where the middle of a paw is that touches the head, hat and all, in a direction from the middle of the head.
@@ -1388,11 +1386,6 @@ func _show_joint(joint: int, first: Quaternion, at: Vector3, way: Vector3, along
 ## The corner that an arm goes around in a curve, seen from its shoulder.
 static func _elbow(paw: Vector3, bend: Vector3) -> Vector3:
 	return paw.normalized() * (paw.length() - WRIST_TO_PAW) / 2.0 + bend * 2.0
-
-
-## Where an arm is, from its shoulder at 0 to its wrist at 1.
-static func _along_arm(elbow: Vector3, wrist: Vector3, along: float) -> Vector3:
-	return elbow * 2.0 * along * (1.0 - along) + wrist * along * along
 
 
 func _update_face(state: State, seconds: float) -> void:
