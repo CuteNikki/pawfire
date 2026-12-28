@@ -158,13 +158,12 @@ func _heading() -> Dictionary:
 	var here: String = UiState.the.about().get("name", "")
 	if page == &"camp": title = here if here else "Camp"
 	if page == &"camps": title = "Camps" if _is_home() else "Other camps"
-	# In the corner, as far from both sides
-	const CORNER := 16.0
-	var off := CORNER - (12.0 if Ui.is_small() else 24.0)
+	# The icons of both buttons are where what's below begins and ends
+	const PAST := -6
 	return H.row([
-		H.room(Vector4(-6, 0, 0, 0), H.button("", &"BackButton", back, { &"icon": &"arrow-left", &"tooltip_text": "Back", &"least": Vector2(32, 32), &"accessibility_name": "Back" }), { &"size_flags_vertical": H.MIDDLE }),
+		H.room(Vector4(PAST, 0, 0, 0), H.button("", &"BackButton", back, { &"icon": &"arrow-left", &"tooltip_text": "Back", &"least": Vector2(32, 32), &"accessibility_name": "Back" }), { &"size_flags_vertical": H.MIDDLE }),
 		UiSnug.of(H.label(title, &"Title", { &"size_flags_horizontal": H.FILL }), H.room(Vector4(26, 0, 0, 0), H.view(CollectionCount)) if page == &"catches" else null),
-		H.room(Vector4(0, off, off, 0), H.button("", &"IconButton", close, { &"icon": &"x", &"tooltip_text": "Close", &"least": Vector2(32, 32), &"accessibility_name": "Close" }), { &"size_flags_vertical": 0 }) if not _is_home() else null,
+		H.room(Vector4(0, 0, PAST, 0), H.button("", &"IconButton", close, { &"icon": &"x", &"tooltip_text": "Close", &"least": Vector2(32, 32), &"accessibility_name": "Close" }), { &"size_flags_vertical": H.MIDDLE }) if not _is_home() else null,
 	], 8, { &"custom_minimum_size": Vector2(0, 36) })
 
 func _page() -> Variant:
