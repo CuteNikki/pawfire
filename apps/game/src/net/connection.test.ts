@@ -39,8 +39,8 @@ afterEach(() => {
   Object.assign(globalThis, usual);
 });
 
-const witch: Look = { ...randomLook(), hat: 'witch', glasses: 'stars' };
-const bare: Look = { ...witch, hat: 'none' };
+const witch: Look = { ...randomLook(), hat: 'witch', mouth: 'fangs', glasses: 'stars' };
+const bare: Look = { ...witch, hat: 'none', mouth: 'fang' };
 const { glasses: _glasses, glassesColor: _color, ...before } = bare;
 
 function connect(look: Look, type: 'join' | 'menu' = 'join') {
@@ -64,7 +64,7 @@ const looksOf = ({ heard }: Socket) => heard.map((event) => ('look' in event ? e
 test('an older server hears of someone without what it does not know, and a newer one goes by the whole look', () => {
   // The first one who joins counts, and the last one in the menu
   expect(looksOf(connect(witch).socket)).toEqual([witch, bare]);
-  expect(looksOf(connect({ ...witch, hat: 'santa' }).socket)).toHaveLength(1);
+  expect(looksOf(connect({ ...bare, hat: 'santa' }).socket)).toHaveLength(1);
   expect(looksOf(connect(witch, 'menu').socket)).toEqual([bare, witch]);
 });
 
