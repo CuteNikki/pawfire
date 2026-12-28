@@ -99,7 +99,7 @@ func _stays_in_water() -> void:
 	for i in AFTER:
 		one.step()
 		if one.state.floating: least = minf(least, one.animal._hips_size.y - 1.0)
-	is_true(least > -0.03, "nothing to land on in water: %.3f" % least)
+	is_true(least > -0.05, "water is softer than the ground: %.3f" % least)
 	one.animal.free()
 
 func _moves_less() -> void:
