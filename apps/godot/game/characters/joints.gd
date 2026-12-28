@@ -84,6 +84,64 @@ var loose := 0.0
 var rest := 0.0
 
 
+## Everything as it is in a new one, which takes half as long as a copy of one.
+func reset() -> Joints:
+	hop = 0.0
+	lean = 0.0
+	sway = 0.0
+	twist = 0.0
+	shift = 0.0
+	surge = 0.0
+	chest_lean = 0.0
+	chest_sway = 0.0
+	chest_twist = 0.0
+	squash = 0.0
+	nod = 0.0
+	tilt = 0.0
+	left_arm = 0.45
+	right_arm = 0.45
+	left_arm_swing = 0.0
+	right_arm_swing = 0.0
+	left_elbow = 0.0
+	right_elbow = 0.0
+	left_elbow_way = 0.0
+	right_elbow_way = 0.0
+	left_reach = 0.0
+	right_reach = 0.0
+	stretch = 0.0
+	raised_stretch = 0.0
+	reach_side = 0.0
+	reach_up = 0.0
+	left_head = 0.0
+	right_head = 0.0
+	paw_height = 0.0
+	left_leg = 0.0
+	right_leg = 0.0
+	leg_spread = 0.0
+	dangle = 0.0
+	tail_lift = 0.0
+	tail_wag = 0.0
+	tail_roll = 0.0
+	tail_curl = 0.0
+	tail_swing = 0.0
+	tail_tip = 0.0
+	tail_flat = 0.0
+	tail_shake = 0.0
+	tail_puff = 0.0
+	head_shift = 0.0
+	head_ahead = 0.0
+	head_sink = 0.0
+	head_turn = 0.0
+	look_turn = 0.0
+	look_tilt = 0.0
+	look_nod = 0.0
+	roll = 0.0
+	bell_tuck = 0.0
+	loose = 0.0
+	rest = 0.0
+	return self
+
+
 func copy(from: Joints) -> Joints:
 	hop = from.hop
 	lean = from.lean
