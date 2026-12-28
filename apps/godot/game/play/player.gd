@@ -35,7 +35,8 @@ const COMES_FROM := 0.9
 const BEGINS_IN := 0.4
 # How far ahead to look where others are going, in seconds, and which ways there are about as long, in metres
 const LOOKS_AHEAD := 0.6
-const SAME_WAY := 0.15
+const SAME_WAY := 0.3
+const SEEN_LATE := 0.25
 # How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds
 const ARRIVED := 0.04
 const SLOW_DOWN := 0.4
@@ -439,6 +440,8 @@ func _is_taken(spot: Vector2, whom: Avatar) -> bool:
 		var far := at.distance_to(spot)
 		var goes := at + Vector2(sin(other.animal.rotation.y), cos(other.animal.rotation.y)) * minf(far, other.pose.speed * LOOKS_AHEAD)
 		if goes.distance_to(spot) > PatSpots.ELBOW_ROOM: continue
+		# They're further by now than what's seen of them
+		far -= other.pose.speed * SEEN_LATE
 		if far < own - SAME_WAY or (far < own + SAME_WAY and id < session.you): return true
 	return false
 
