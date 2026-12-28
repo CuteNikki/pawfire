@@ -32,6 +32,16 @@ test('reads the events it knows', () => {
     expect(parse({ type: 'move', pose: { ...pose, gait } })).toEqual({ type: 'move', pose });
   for (const low of [1, 2])
     expect(parse({ type: 'move', pose: { ...pose, low } })).toEqual({ type: 'move', pose: { ...pose, low } } as never);
+  expect(parse({ type: 'move', pose: { ...pose, dozes: true } })).toEqual({
+    type: 'move',
+    pose: { ...pose, dozes: true },
+  });
+  expect(parse({ type: 'move', pose: { ...pose, low: 1, dozes: true } })).toEqual({
+    type: 'move',
+    pose: { ...pose, low: 1 },
+  });
+  for (const dozes of [false, 1, 'yes', null])
+    expect(parse({ type: 'move', pose: { ...pose, dozes } })).toEqual({ type: 'move', pose });
   for (const low of [0, 3, -1, 1.5, '1', true, null])
     expect(parse({ type: 'move', pose: { ...pose, low } })).toEqual({ type: 'move', pose });
   expect(parse({ type: 'emote', emote: 'wave' })).toEqual({ type: 'emote', emote: 'wave' });

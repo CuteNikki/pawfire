@@ -103,6 +103,18 @@ test('everyone learns how far down someone is, also who comes later', () => {
   expect(join('cleo')[0]).toMatchObject({ players: [{ id: 'anna' }, { id: 'ben', pose: { low: 2 } }, {}] });
 });
 
+test('everyone learns who dozes, also who comes later, and that they go on sitting', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  join('ben');
+  camp.handle('ben', { type: 'emote', emote: 'sit' });
+  const { pose: at } = (join('dora')[0] as Extract<ServerEvent, { type: 'welcome' }>).players[1]!;
+  camp.handle('ben', { type: 'move', pose: { ...at, dozes: true } });
+  camp.sendMoves();
+  expect(anna.at(-1)).toMatchObject({ type: 'moves', moves: [[1, { dozes: true }]] });
+  expect(join('cleo')[0]).toMatchObject({ players: [{}, { id: 'ben', emote: 'sit', pose: { dozes: true } }, {}, {}] });
+});
+
 test('nobody is seen flying just because they say so', () => {
   const { camp, join } = setup();
   const anna = join('anna');

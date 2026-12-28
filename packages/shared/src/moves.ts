@@ -18,9 +18,9 @@ const EACH = 11;
 /** What someone is up to, as bits. */
 const GROUNDED = 1;
 const FLIES = 2;
-/** Two of them are how far down they are, or 0 for those who stand. */
+/** Two of them are how far down they are, or 0 for those who stand. What's left of them is for those who doze. */
 const LOW = 4;
-const LOWEST = 2;
+const DOZES = 3;
 /** The upper half of them is in which way they walk, or 0 for those whose game doesn't say. */
 const GAIT = 16;
 /** Steps per metre, per turn and per metre a second. */
@@ -35,11 +35,14 @@ const short = (value: number) => rounded(value, -32_768, 32_767);
 export function packMoves({ time, moves }: Omit<Moves, 'type'>) {
   const view = new DataView(new ArrayBuffer(HEAD + moves.length * EACH));
   view.setFloat64(0, time);
-  moves.forEach(([number, { x, y, z, yaw, speed, grounded, flies, gait = 0, low = 0 }], i) => {
+  moves.forEach(([number, { x, y, z, yaw, speed, grounded, flies, gait = 0, low = 0, dozes }], i) => {
     const at = HEAD + i * EACH;
     const { flat, up, turn, speed: pace } = flies ? FLYING : FINE;
     view.setUint8(at, number);
-    view.setUint8(at + 1, (grounded ? GROUNDED : 0) | (flies ? FLIES : 0) | (low * LOW) | (gait * GAIT));
+    view.setUint8(
+      at + 1,
+      (grounded ? GROUNDED : 0) | (flies ? FLIES : 0) | ((dozes ? DOZES : low) * LOW) | (gait * GAIT),
+    );
     view.setInt16(at + 2, short(x * flat));
     view.setInt16(at + 4, short(y * up));
     view.setInt16(at + 6, short(z * flat));
@@ -57,7 +60,7 @@ export function readMoves(buffer: ArrayBuffer): Moves {
     const doing = view.getUint8(at + 1);
     const flies = (doing & FLIES) > 0;
     const gait = Math.floor(doing / GAIT) & GAITS;
-    const low = Math.min(LOWEST, Math.floor(doing / LOW) & 3) as 0 | Low;
+    const low = (Math.floor(doing / LOW) & 3) as 0 | Low | typeof DOZES;
     const { flat, up, turn, speed } = flies ? FLYING : FINE;
     moves.push([
       view.getUint8(at),
@@ -70,7 +73,7 @@ export function readMoves(buffer: ArrayBuffer): Moves {
         grounded: (doing & GROUNDED) > 0,
         ...(flies && { flies }),
         ...(gait > 0 && { gait }),
-        ...(low !== 0 && { low }),
+        ...(low === DOZES ? { dozes: true } : low !== 0 && { low }),
       },
     ]);
   }

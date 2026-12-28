@@ -70,6 +70,8 @@ export interface Pose {
   gait?: number;
   /** How far down they are: 1 in a crouch, 2 on all fours. */
   low?: Low;
+  /** Whether they doze, as nothing has been done with them for long. Nobody does that in a crouch. */
+  dozes?: true;
 }
 
 /** How many ways to walk there are at most, as many as fit into half a byte beside none. */
@@ -356,7 +358,7 @@ const isLow = (value: unknown): value is Low => value === 1 || value === 2;
 
 function parsePose(value: unknown): Pose | null {
   if (!isRecord(value)) return null;
-  const { x, y, z, yaw, speed, grounded, flies, gait, low } = value;
+  const { x, y, z, yaw, speed, grounded, flies, gait, low, dozes } = value;
   const numbers = [x, y, z, yaw, speed];
   if (!numbers.every((number) => Number.isFinite(number)) || typeof grounded !== 'boolean') return null;
   return {
@@ -369,6 +371,7 @@ function parsePose(value: unknown): Pose | null {
     ...(flies === true && { flies }),
     ...(isGait(gait) && { gait }),
     ...(isLow(low) && { low }),
+    ...(dozes === true && !isLow(low) && { dozes }),
   } as Pose;
 }
 
