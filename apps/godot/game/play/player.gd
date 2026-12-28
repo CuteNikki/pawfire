@@ -33,6 +33,9 @@ const SAME_LEVEL := 0.6
 const LEAP := 5.0
 # How quickly those who fly get to their speed, and stop
 const FLIGHT_EASE := 7.0
+# The same for up and down, where there's nothing around to see it coming, and how fast that is in a hurry, in m/s
+const LIFT_EASE := 5.0
+const LIFT_FAST := 18.0
 # What whoever opens their arms whispers
 const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
 # How far apart those who hug or hand over food are, and those who pat from the middle of the other's head, in metres
@@ -487,24 +490,44 @@ func act(what: StringName, dance: Choreography = null, other := "") -> void:
 # --- Others
 
 # Walks up to whoever is there, to pat or hug them. Those who don't expect a hug see open arms first.
-func touch(what: StringName) -> void:
-	if not is_playing or not neighbor or _errand: return
-	if what == &"hug" and not neighbor.open:
+func touch(what: StringName) -> void: if neighbor: _touch(what, neighbor.id)
+
+# The same with someone who may not be the closest, and says why if it can't be
+func touch_someone(what: StringName, id: String) -> void:
+	var whom: RemoteAvatar = _others.get(id)
+	if not is_playing or not whom: return
+	if table.sits: me.warn("I have to get up first", WARNS)
+	elif _errand or Animal.is_touch(emote_now()) or sinking >= 0: me.warn("Not right now", WARNS)
+	elif whom.animal.emote == &"hug": Ui.game.add_about(id, whom.called, "{name} is being hugged already", "error")
+	elif not _is_close(whom, FAR): Ui.game.add_about(id, whom.called, "{name} is too far away", "error")
+	else: _touch(what, id)
+
+func _is_close(other: RemoteAvatar, most: float) -> bool:
+	var here := me.at()
+	var at := other.at()
+	return Vector2(at.x - here.x, at.z - here.z).length() <= most and absf(at.y - here.y) <= SAME_LEVEL
+
+# Open arms are for one player, and nobody else gets to hug them
+func _is_open(other: RemoteAvatar) -> bool: return other.animal.emote == &"openArms" and other.animal.other == session.you
+
+func _touch(what: StringName, id: String) -> void:
+	var whom: RemoteAvatar = _others.get(id)
+	if not is_playing or not whom or _errand: return
+	if what == &"hug" and not _is_open(whom):
 		if emote_now() == &"openArms":
 			stop_emote()
 			return
 		_choose(&"openArms")
-		act(&"openArms", null, neighbor.id)
-		session.say(OFFERS.pick_random(), neighbor.id)
+		act(&"openArms", null, id)
+		session.say(OFFERS.pick_random(), id)
 		return
 	var before := _remember() if what == &"hug" else {}
 	if Animal.is_lasting(emote_now()): stop_emote()
 	_before = before
 	leave_plans(false, true, true, true)
 	me.thrower.stop()
-	_errand = { touch = what, to = neighbor.id, left = ERRAND_SECONDS }
-	var whom: RemoteAvatar = _others.get(neighbor.id)
-	if what == &"pat" and whom and _bows_for_me(whom):
+	_errand = { touch = what, to = id, left = ERRAND_SECONDS }
+	if what == &"pat" and _bows_for_me(whom):
 		_errand.waits = WAITS_FOR_THEM
 		_errand.spots = _spots_to_pat(whom)
 		if not _next_spot(whom): leave_plans(false, true)
@@ -741,8 +764,7 @@ func find_neighbor() -> void:
 		var mine := me.animal.dance()
 		closest = {
 			id = id, name = other.called,
-			# Open arms are for one player, and nobody else gets to hug them
-			open = other.animal.emote == &"openArms" and other.animal.other == session.you,
+			open = _is_open(other),
 			dances = dance != null and (mine == null or mine.seed_ != dance.seed_),
 			hungry = me.skewer.phase == &"hold" and not other.skewer.phase and not other.angler.phase,
 			treat = Cooking.describe_snack(food, session.now()) if food else "",
@@ -840,14 +862,16 @@ func fly(on: bool) -> void:
 		# Still allowed to until they are down, and caught in the middle of the fall
 		flight = &"up"
 		_drift = Vector3(body.vx, body.rise, body.vz)
+		_show_flight()
 	elif on: session.set_flying(true)
 	elif flight:
 		flight = &"landing"
+		_show_flight()
 		# On from there no faster than anyone can be on foot, or the server would put them back once they're down
 		var slower := minf(1.0, Movement.RUN_SPEED / maxf(Vector2(_drift.x, _drift.z).length(), 0.001))
 		body.vx = _drift.x * slower
 		body.vz = _drift.z * slower
-		body.rise = minf(_drift.y, 0.0)
+		body.rise = _drift.y
 		body.pace = maxf(Movement.WALK_SPEED, Exact.hypot(body.vx, body.vz))
 		if not Here.land.is_too_far(body.x, body.z): return
 		# There's nothing out there to land on
@@ -867,17 +891,28 @@ func be_ghost(hidden: bool, flying: bool) -> void:
 		elif not flight: _drift = Vector3(body.vx, body.rise, body.vz)
 		flight = &"up"
 		sinking = -1.0
+	_show_flight()
+
+# Taking off has to wait for the server, but not coming down, or going up again before that. The server calls it flying until they
+# are down, and whatever turns flying on and off goes by what's shown.
+func _show_flight() -> void:
+	var flies := flight == &"up"
+	if session.ghost.flying != flies: session.update({ ghost = { hidden = session.ghost.hidden, flying = flies } })
 
 # Straight ahead, up, down and through everything
 func _soar(seconds: float) -> void:
 	# On phones, every tap gives a little push
-	if controls.take_jump(): _drift.y = Movement.FLIGHT_SPEED
+	if controls.take_jump() and not controls.holds_lift(): _drift.y = Movement.FLIGHT_SPEED
 	controls.take_sink()
 	var pushed := controls.direction()
 	var ahead := Vector2(sin(orbit.yaw), cos(orbit.yaw))
 	var way := Vector3(pushed.x * ahead.y + pushed.y * ahead.x, controls.lift(), pushed.y * ahead.y - pushed.x * ahead.x).limit_length(1.0)
-	way *= Movement.FLIGHT_FAST if controls.runs() else Movement.FLIGHT_SPEED
+	var hurries := controls.runs()
+	var fast := Movement.FLIGHT_FAST if hurries else Movement.FLIGHT_SPEED
+	way *= Vector3(fast, LIFT_FAST if hurries else Movement.FLIGHT_SPEED, fast)
+	var lift := lerpf(_drift.y, way.y, 1 - exp(-LIFT_EASE * seconds))
 	_drift = _drift.lerp(way, 1 - exp(-FLIGHT_EASE * seconds))
+	_drift.y = lift
 	var x := body.x + _drift.x * seconds
 	var z := body.z + _drift.z * seconds
 	if Movement.can_fly_to(Here.land, x, z):
@@ -987,6 +1022,8 @@ func walk(seconds: float) -> void:
 		if table.sits: table.forget()
 		_soar(seconds)
 		return
+	# Whoever was on their way up when they stopped flying doesn't stop dead
+	if flight == &"landing" and body.rise > 0: body.rise *= exp(-LIFT_EASE * seconds)
 	if flight == &"landing" and body.grounded:
 		flight = &""
 		tell()
@@ -1297,13 +1334,23 @@ func take_offer() -> void:
 		&"takeOff", &"takeOffDone", &"takeOffBurning": session.take_off()
 		&"eat": session.eat()
 		&"takeFloatie", &"returnFloatie":
-			me.animal.has_floatie = offer.kind == &"takeFloatie"
-			session.set_floatie(me.animal.has_floatie)
+			_wear_floatie(offer.kind == &"takeFloatie")
 		&"cast": _cast()
 		&"reel", &"hooked": session.reel()
 		&"letGo", &"throwBack":
 			var water: Variant = _find_water()
 			if water != null: _let_go(water)
+
+func _wear_floatie(on: bool) -> void:
+	me.animal.has_floatie = on
+	session.set_floatie(on)
+
+# Puts a floatie on or takes it off, away from the racks as well. Not where only that keeps them from going under.
+func toggle_floatie() -> void:
+	if not is_playing: return
+	if sinking >= 0: me.warn("Too late!", WARNS)
+	elif me.animal.has_floatie and not flight and Here.land.is_deep(body.x, body.z, body.y): me.warn("Too deep here", WARNS)
+	else: _wear_floatie(not me.animal.has_floatie)
 
 # Where the player's line would go: into the water ahead, if they're standing or sitting still. A Vector2, or null.
 func _find_fish() -> Variant:

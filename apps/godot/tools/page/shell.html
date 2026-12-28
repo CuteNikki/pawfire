@@ -35,6 +35,12 @@
       .dark body {
         background: #2b2030;
       }
+      /* That of the game's titles: tools/shaders/build.ts */
+      @font-face {
+        font-family: Fredoka;
+        src: url('fredoka-latin.woff2') format('woff2');
+        font-weight: 300 700;
+      }
       #canvas {
         display: block;
       }
@@ -74,6 +80,7 @@
         z-index: 100;
         --paw: url('paw.svg');
         --lit: url('paw-lit.svg');
+        color: #4a3527;
         display: grid;
         place-items: center;
         background: oklch(0.98 0.016 82);
@@ -85,6 +92,7 @@
       .dark #loading {
         --paw: url('paw-dark.svg');
         --lit: url('paw-lit-dark.svg');
+        color: #f6e9dc;
         background: #2b2030;
       }
       #loading[hidden] {
@@ -92,7 +100,26 @@
       }
       #loading.done {
         opacity: 0;
+      }
+      /* All that's pressed is for the game, which begins with it: first_press.gd. The fields for phones are for later. */
+      #loading.waits,
+      #loading.done,
+      #loading.waits:not(.done) ~ .cover {
         pointer-events: none;
+      }
+      /* There from the beginning, unseen, for its font to be loaded in time */
+      #start {
+        position: absolute;
+        inset: auto 0 14%;
+        margin: 0;
+        padding: 0 1rem;
+        text-align: center;
+        font: 500 1.25rem / 1.5 Fredoka, system-ui, sans-serif;
+        opacity: 0;
+        transition: opacity 0.6s ease-out;
+      }
+      .waits #start {
+        opacity: 1;
       }
       #loading > div {
         position: relative;
@@ -135,6 +162,7 @@
         <div class="paw"></div>
         <div class="light"><div class="lit"></div></div>
       </div>
+      <p id="start" aria-hidden="true"></p>
     </div>
     <p id="problem" role="alert" hidden></p>
     <noscript><p>Pawfire needs JavaScript.</p></noscript>
@@ -143,9 +171,39 @@
       const GODOT_CONFIG = $GODOT_CONFIG;
       const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
       const loading = document.getElementById('loading');
-      // The game says when its first picture is there: BrowserPage.show_game
+      const start = document.getElementById('start');
+      start.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to start' : 'Click or press any key to start';
+      // How much bigger the paw gets, how long that takes there and back, and when it begins, as the light has to be up first. In ms.
+      const GROWS = 0.1;
+      const BEAT = 2000;
+      const LIGHT_RISES = 600;
+      // Not an animation in CSS: with the game drawing behind it, Chrome left out the whole paw for as long as one ran
+      function pulse() {
+        const paw = loading.querySelector('div');
+        const from = performance.now() + LIGHT_RISES;
+        const step = () => {
+          const since = Math.max(0, performance.now() - from);
+          paw.style.transform = `scale(${1 + (GROWS * (1 - Math.cos((since / BEAT) * 2 * Math.PI))) / 2})`;
+          if (loading.isConnected) requestAnimationFrame(step);
+        };
+        step();
+      }
+      // The game says when its first picture is there, and waits for the player: BrowserPage.show_wait
+      window.pawfireWaits = (isStill) => {
+        rise(1);
+        loading.classList.add('waits');
+        if (!isStill) pulse();
+        loading.ariaLabel = start.textContent;
+      };
+      // Whether a controller's button lets the page make sounds, as in Chrome. Godot turns them on with any key, also one that's none.
+      window.pawfireWakes = () => {
+        if (!navigator.userActivation?.hasBeenActive) return false;
+        canvas.dispatchEvent(new KeyboardEvent('keyup'));
+        return true;
+      };
+      // Here it goes on: BrowserPage.show_game
       window.pawfireArrived = () => {
-        loading.addEventListener('transitionend', () => loading.remove());
+        loading.addEventListener('transitionend', ({ target }) => target === loading && loading.remove());
         loading.classList.add('done');
       };
       // How much of the light is for what's loaded, and the rest for the island

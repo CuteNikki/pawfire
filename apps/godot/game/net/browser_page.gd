@@ -55,7 +55,19 @@ static func address_of(file: String) -> String:
 	var named: Variant = window.pawfireFiles[file] if window.pawfireFiles else null
 	return str(window.document.baseURI).get_slice("?", 0).get_slice("#", 0).get_base_dir().path_join(str(named) if named else file)
 
-# The first picture is there: takes away the page's loading screen
+# The first picture is there, and the page's loading screen says that it's up to the player now: see FirstPress
+static func show_wait() -> void:
+	if not OS.has_feature("web"): return
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	if window.pawfireWaits: window.pawfireWaits(Settings.of(&"less_motion"))
+
+# Godot only turns the sound on for keys, the mouse and fingers. Returns whether a controller was enough for this browser.
+static func wake_sounds() -> bool:
+	if not OS.has_feature("web"): return true
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	return true if window.pawfireWakes and window.pawfireWakes() else false
+
+# Takes away the page's loading screen
 static func show_game() -> void:
 	if not OS.has_feature("web"): return
 	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")

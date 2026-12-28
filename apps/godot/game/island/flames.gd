@@ -8,6 +8,8 @@ const SHADER := "res://game/island/flames.gdshader"
 const SIZE := 1.3
 const EMBERS := 18
 const PUFFS := 5
+# Of the smoke that always goes up from a campfire
+const WAFTS := 12
 # Those of a lantern or a torch
 const HASTE := 1.4
 
@@ -33,15 +35,16 @@ static func material(haste: float) -> ShaderMaterial:
 
 
 # The sheet of the flames, and smaller ones for embers and smoke, with room around it for wherever the shader puts them
-static func sheets(embers: int, puffs: int) -> ArrayMesh:
+static func sheets(embers: int, puffs: int, wafts := 0) -> ArrayMesh:
 	var places := PackedVector3Array()
 	var spots := PackedVector2Array()
 	var colors := PackedColorArray()
 	var index := PackedInt32Array()
-	for i in 1 + embers + puffs:
+	for i in 1 + embers + puffs + wafts:
 		var first := places.size()
 		var kind := Color(0, 0, 0)
-		if i > embers: kind = Color(1, float(i - 1 - embers) / puffs, 0)
+		if i > embers + puffs: kind = Color(1, float(i - 1 - embers - puffs) / wafts, 1)
+		elif i > embers: kind = Color(1, float(i - 1 - embers) / puffs, 0)
 		elif i > 0: kind = Color(0.5, float(i - 1) / embers, 0)
 		for corner: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)]:
 			places.append(Vector3(corner.x * SIZE / 2, corner.y * SIZE, 0) if i == 0 else Vector3(corner.x / 2, corner.y - 0.5, 0))
@@ -56,6 +59,6 @@ static func sheets(embers: int, puffs: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = index
 	var made := ArrayMesh.new()
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	# Embers and steam drift off in the wind
-	made.custom_aabb = AABB(Vector3(-4, -0.2, -4), Vector3(8, 3.4, 8)) if embers else AABB(Vector3(-1, -0.2, -1), Vector3(2, 1.8, 2))
+	# Embers, steam and smoke drift off in the wind
+	made.custom_aabb = AABB(Vector3(-6, -0.2, -6), Vector3(12, 7.5, 12)) if embers else AABB(Vector3(-1, -0.2, -1), Vector3(2, 1.8, 2))
 	return made

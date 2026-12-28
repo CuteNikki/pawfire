@@ -8,9 +8,10 @@ const NOW := {
 }
 const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
+const BLOCKED := "You blocked {name}. Unblock them first"
 const FAILED := "That didn't work. Try again in a moment."
 # The commands that are about someone at the camp
-const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate"]
+const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
@@ -22,7 +23,9 @@ static func circle() -> Dictionary:
 	var friends := state.friends
 	var elsewhere := []
 	for one: Dictionary in friends.get("friends", []): if not one.player and one.isOnline: elsewhere.append({ id = one.id, name = one.name, friend = one.id })
+	var wrote := (others() + elsewhere).filter(_is_last)
 	return Commands.NOBODY.merged({
+		last = wrote[0] if wrote else {},
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
 		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),
 		role = "" if not state.party else "leader" if state.party.leader == state.party.you else "member",
@@ -228,6 +231,12 @@ static func _do(asked: Dictionary) -> void:
 		"vanish": Ui.game.set_hidden(not state.ghost.hidden)
 		"announce": Ui.game.announce(asked.text)
 		"goto": Ui.game.go_to(asked.to.id)
+		"emote": Ui.game.emote(asked.emote, asked.move)
+		"light": Ui.game.set_light(not state.light)
+		"floatie": Ui.game.toggle_floatie()
+		"pat", "hug":
+			if Ui.game.relation_to(asked.to.id) == "blocked": Ui.game.add_about(asked.to.id, asked.to.name, BLOCKED, "error")
+			else: Ui.game.touch_someone(asked.name, asked.to.id)
 		"bring": Ui.game.bring(asked.to.id)
 		"report": state.change({ &"asking": { about = "report", id = asked.to.id, name = asked.to.name } })
 		"camp-moderator":
@@ -251,7 +260,7 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 	var state := UiState.the
 	var keep := { text = line, closes = false }
 	if to and Ui.game.relation_to(to.id) == "blocked":
-		Ui.game.add_about(to.id, to.name, "You blocked {name}. Unblock them first", "error")
+		Ui.game.add_about(to.id, to.name, BLOCKED, "error")
 		return keep
 	if is_asked: state.change({ &"whisper_to": to, &"to_party": false })
 	if to and not state.players.has(to.id) and not to.get("friend"):
@@ -302,6 +311,8 @@ static func complete(picked: Dictionary, typed: String, rest: String) -> Diction
 		"person": return write.call("%s@%s" % [picked.command, picked.someone.name])
 		"time": set_time(Commands.times[picked.word].change)
 		"zone": set_time({ zone = picked.zone })
+		"emote": Ui.game.emote(picked.word)
+		"dance": Ui.game.emote("dance", picked.word)
 		"weather": set_weather(picked.word)
 		"season": set_season(picked.word)
 		"rule": return write.call("/gamerules %s " % picked.rule)

@@ -211,6 +211,13 @@ const SAME_FAR := 0.045
 ## By how much an arm can change before its curve is worked out again, in metres: up close, and from far away.
 const UNSEEN := 0.0003
 const UNSEEN_FAR := 0.008
+## From where to where legs and feet count as moved, as the cosine of how far they're turned: 0.3 and 0.6 radians for legs, and 0.6 and
+## 0.9 for feet, which tip a little on those who just stand there. How long folds take to be closed again, in seconds, and in
+## which steps lines get thicker, as nobody sees less.
+const LEG_MOVED := Vector2(0.955, 0.825)
+const FOOT_MOVED := Vector2(0.825, 0.62)
+const FOLDS_CLOSE := 1.2
+const LINE_STEP := 0.05
 ## A back that's turned by less than this looks the same, as numbers of a quaternion. A cape falls onto someone whose chest points up
 ## less than the first of these, and hangs from the second.
 const BACK_UNSEEN := 0.002
@@ -503,7 +510,6 @@ var has_floatie := false:
 		has_floatie = on
 		_show_floatie()
 ## Whether it hops along on both feet at once.
-var feet_together := false
 ## How many times it did what it does now, as far as everyone who sees it knows.
 var count := 0
 ## What it does because it was told to, or an empty name.
@@ -587,6 +593,9 @@ var _back_turned := Vector4.ZERO
 var _arms_shown := PackedVector3Array()
 ## And where the middle of a short tail is.
 var _tail_shown := Vector4.ZERO
+## How far its legs have moved from how they were made, from 0 to 1, and what the lines know of that.
+var _legs_moved := 0.0
+var _legs_moved_shown := 0.0
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -1302,6 +1311,13 @@ func is_patted() -> bool: return _patted < PAT_SECONDS
 func sinking() -> float: return _under
 ## How many steps it has taken.
 func steps() -> int: return _feet.count
+## Which foot took the last one: 1 for the left, -1 for the right, 0 for both at once.
+func step_side() -> int: return _feet.side
+## Where the sole of a foot is in the world: 1 for the left one, -1 for the right one, and 0 for halfway between them.
+func foot_at(side: int) -> Vector3:
+	if not side: return (foot_at(1) + foot_at(-1)) / 2.0
+	var foot := _left_leg * _left_foot if side > 0 else _right_leg * _right_foot
+	return global_transform * (_hips * (foot * LegJoints.SOLE))
 ## Whether its paw is where it reaches for.
 func is_patting() -> bool: return emote == &"pat" and maxf(pose.left_reach, pose.right_reach) > 0.6
 ## How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one.
@@ -1440,6 +1456,8 @@ func update(state: State, seconds: float) -> void:
 	_lags = (1.0 - share) * seconds / share if share else 0.0
 	var target := _pose(state, seconds)
 	var steps := _gait.is_valid() and not state.floating
+	var stands := state.grounded and not state.floating
+	_feet.update(not stands or target.left_down, not stands or target.right_down)
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
@@ -1509,6 +1527,7 @@ func update(state: State, seconds: float) -> void:
 	if _cloth: _swing_cloth(state, seconds)
 	if _has_back or _is_neck_moved: _turn_back()
 	_update_face(state, seconds)
+	if not _is_plain: _open_folds(state.grounded and not state.floating, seconds)
 	_show_bones()
 	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
 
@@ -1700,8 +1719,6 @@ func _pose(state: State, seconds: float) -> Joints:
 		var effort := minf(1.0, maxf(speed, _usual_speed * KEEPS_STEPS) / RUN_SPEED)
 		_takes.wag(&"walk" if low else gait, to, _seed, _time, _stride, effort)
 		_walk(take, to, state.outing, effort, seconds)
-		_feet.update(to.hop)
-		feet_together = to.left_leg == to.right_leg
 	else:
 		# Every stop makes the next walk start with either foot
 		_stride = 0.0 if side > 0 else PI
@@ -1791,7 +1808,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), smoothstep(0.0, 1.0, _bows_far))
 		if _wears_ring(): Poses.arms_over_ring(to, false, _time, 0.0)
 	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
-	if state.flies and not does: wings.steer(to)
+	if state.flies and not does: wings.steer(to, _time)
 	if _began:
 		_began = false
 		_way_name = &""
@@ -2855,6 +2872,26 @@ func _show_tail_to_cape() -> void:
 	if now.distance_squared_to(_tail_shown) < UNSEEN * UNSEEN: return
 	_tail_shown = now
 	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", now)
+
+
+## Lines are thinner in folds, and those between the legs are open once those move. They stay as they are for legs that hardly do, and
+## only go back once somebody stands again, not between two steps. In the air and in water nobody stands on them, and no dance keeps them still.
+func _open_folds(on_ground: bool, seconds: float) -> void:
+	var dances := emote == &"dance"
+	var stays := dances or _gait.is_valid()
+	if stays and _legs_moved == 1.0: return
+	var is_open := float(dances or not on_ground)
+	for leg: Basis in [_left_leg.basis, _right_leg.basis]: is_open = maxf(is_open, smoothstep(LEG_MOVED.x, LEG_MOVED.y, _alike(leg)))
+	for foot: Basis in [_left_foot.basis, _right_foot.basis]: is_open = maxf(is_open, smoothstep(FOOT_MOVED.x, FOOT_MOVED.y, _alike(foot)))
+	_legs_moved = maxf(is_open, _legs_moved - (0.0 if stays else seconds / FOLDS_CLOSE))
+	var shown := snappedf(_legs_moved, LINE_STEP)
+	if shown == _legs_moved_shown: return
+	_legs_moved_shown = shown
+	_mesh.set_instance_shader_parameter(&"legs_moved", shown)
+
+
+# The cosine of how far something is turned
+static func _alike(way: Basis) -> float: return (way.x.x + way.y.y + way.z.z - 1.0) / 2.0
 
 
 ## Hands all of that to the skeleton.

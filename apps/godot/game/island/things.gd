@@ -104,8 +104,10 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		var shape := _shape_of(prop, number)
 		var at := place_of(prop)
 		var key := _group_of(prop)
-		if not casts.has(key): casts[key] = ThingJoiner.new()
-		casts[key].add_shadow(shape, at)
+		# Each has a lantern of its own, which leaves out its shadow
+		var cast_key := "table %d" % number if prop.kind == &"table" else key
+		if not casts.has(cast_key): casts[cast_key] = ThingJoiner.new()
+		casts[cast_key].add_shadow(shape, at)
 		if SINGLE.has(prop.kind): _stand(shape, at, paints.tents if prop.kind == &"tent" else paints.signs if prop.kind == &"sign" else paints.things)
 		elif prop.kind == &"stone": stones.add(shape, at)
 		else:
@@ -129,12 +131,16 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	for key in groups: _draw(groups[key].shape().mesh(), paints.things.whole)
 	if pause.is_due(): await pause.over()
 	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
-	for key in casts: _cast(casts[key])
+	var table_casts: Array[MeshInstance3D] = []
+	for key in casts:
+		var cast := _cast(casts[key])
+		if key.begins_with("table "): table_casts.append(cast)
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)
 	await spots.make(land, lamps, pause)
 	table_lights = spots.tables
+	for i in table_lights.size(): table_lights[i].cast = table_casts[i]
 	shelf.forget()
 	decorations.season = season
 	add_child(decorations)
@@ -250,7 +256,7 @@ func _add_fire(prop: Prop, number: int) -> void:
 func _make_flames() -> void:
 	flames = MultiMesh.new()
 	flames.transform_format = MultiMesh.TRANSFORM_3D
-	flames.mesh = Flames.sheets(Flames.EMBERS, Flames.PUFFS)
+	flames.mesh = Flames.sheets(Flames.EMBERS, Flames.PUFFS, Flames.WAFTS)
 	flames.instance_count = fires.size()
 	for i in fires.size(): _show_fire(i)
 	var node := MultiMeshInstance3D.new()

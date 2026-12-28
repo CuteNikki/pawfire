@@ -44,6 +44,7 @@ func make(land: Land, lamps: Lamps, pause: Pause) -> void:
 			lights.add(at * TABLE_GLASS, _paint("#ffc163"), 0.019, 0.26, FairyLights.ALL_WAYS, false)
 			var light := Lamps.Glow.new()
 			light.at = at * TABLE_LIGHT
+			light.table = Vector2(cos(prop.rotation), sin(prop.rotation))
 			tables.append(light)
 			lamps.add(light)
 	lights.finish()

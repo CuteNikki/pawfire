@@ -76,8 +76,9 @@ func _ready() -> void:
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
-	BrowserPage.show_game()
 	BrowserPage.prepare_shaders(world.season_seen())
+	await FirstPress.come(self)
+	BrowserPage.show_game()
 	_curtain.leave()
 	music.begin()
 

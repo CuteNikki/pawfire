@@ -22,6 +22,8 @@ var _table: TablePanel
 var _players_button: HudButton
 var _players: UiPopover
 var _is_players_held := false
+# Which camp they are at, which is null for everyone's camp and in the menu
+var _camp_code: Variant = null
 var _has_learned := FileAccess.file_exists(LEARNED) or OldSettings.has_thrown()
 var _held_snow := false
 var _offer := OfferButton.new()
@@ -57,6 +59,16 @@ func _hear(name: StringName) -> void:
 	if _wheel and not _is_available(_wheel_name): _wheel.close()
 	elif _wheel and _wheel_name == &"interact" and name in [&"neighbor", &"friends", &"party", &"muted", &"players", &"channels"]: _wheel.change(_entries())
 	if name == &"phase" and not is_playing(): close_all()
+	if name == &"camp": _follow_camp()
+
+# Another camp starts with nothing open, but for the chat, where they may be writing
+func _follow_camp() -> void:
+	var code: Variant = UiState.the.about().get("code")
+	if _camp_code == code: return
+	_camp_code = code
+	if not is_playing(): return
+	close_all()
+	props.ui.menu.close()
 
 static func is_playing() -> bool: return not UiState.the.is_in_menu()
 func has_wheel() -> bool: return _wheel != null
@@ -294,7 +306,7 @@ func _snow_hint(is_quiet: bool) -> Variant:
 	# Phones have a button for it
 	if _has_learned or Ui.device == &"touch" or not UiState.the.snowball or is_quiet: return null
 	return H.panel(&"Hint", H.row([
-		KeyCap.key("Right") if Ui.device == &"pad" else KeyCap.key(Keys.name_for(&"snowball")), H.label("Throw it" if UiState.the.snowball == &"held" else "Make a snowball", &"Bold"),
+		KeyCap.key("Right" if Ui.device == &"pad" else Keys.name_for(&"snowball"), &"KeyCapRound"), H.label("Throw it" if UiState.the.snowball == &"held" else "Make a snowball", &"Bold"),
 	]), { &"size_flags_horizontal": H.MIDDLE })
 
 func render() -> Variant:

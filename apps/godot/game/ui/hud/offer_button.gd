@@ -27,6 +27,6 @@ static func _play(seat: Dictionary) -> String:
 func render() -> Variant:
 	var offer := UiState.the.offer
 	if not offer: return null
-	return pill(KeyCap.action(&"offer", &"west"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], func() -> void:
+	return pill(KeyCap.action(&"offer", &"west", &"KeyCapRound"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], func() -> void:
 		if wheel(): props.open.call(wheel())
 		else: Ui.game.take_offer())

@@ -46,10 +46,14 @@ const SWITCHES := 0.25
 # Another lamp gets the shadows once it's this much closer, in metres
 const CLOSER := 1.5
 const MOST := 12
+# How many pixels each has in the picture for the shaders
+const PIXELS_EACH := 3
 # The layer of what's drawn only once, with their light on it, but without shadows from them: its shader has `#define ONE_ROUND`,
 # see game/light.gdshaderinc. Nothing that's lit and seen through can do without: Godot would draw all of them once for every light,
 # one kind after the other, and where they are in front of each other, that adds up to far too much.
 const ONE_ROUND := 1 << 4
+# The layer of the table that the lamp with shadows stands on, see `_leave_out`
+const OWN_TABLE := 1 << 5
 # The layers that the two lights with shadows have light on by themselves
 const LIGHTS := ~(Animal.IS_ONE | Animal.HAS_LIGHT | ONE_ROUND)
 # From so far away, in metres, nobody sees what a lamp shines on
@@ -71,6 +75,10 @@ class Glow:
 	var color := Color(LAMP_COLOR).srgb_to_linear() * LAMP_BRIGHT
 	var reach := LAMP_REACH
 	var fades := LAMP_FADES
+	# Which way the table is turned that it stands on, as its cosine and sine, and whatever has that table's shadow. The shaders work out the one
+	# from its own lamp.
+	var table := Vector2.ZERO
+	var cast: MeshInstance3D
 
 
 # A light that goes from one lamp to another
@@ -111,12 +119,13 @@ var numbers := PackedFloat32Array()
 var fire_color := Color(FIRE_COLOR).srgb_to_linear()
 var shown_count := -1
 var _eyes := Vector3.ZERO
+var _left_out: MeshInstance3D
 
 
 func _init() -> void:
 	for i in MOST: slots.append(_slot(i))
 	for light in [fire_light, lamp_light]: add_child(light)
-	numbers.resize(MOST * 2 * 4 + 8)
+	numbers.resize((MOST + 1) * PIXELS_EACH * 4)
 	picture = ImageTexture.create_from_image(_image())
 	RenderingServer.global_shader_parameter_set("lamps", picture)
 
@@ -135,7 +144,7 @@ static func make_light(is_fire: bool) -> OmniLight3D:
 	light.light_specular = 0
 	light.shadow_enabled = true
 	light.light_cull_mask = LIGHTS
-	light.shadow_caster_mask = ~Crowd.SUN_ONLY if is_fire else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT)
+	light.shadow_caster_mask = ~Crowd.SUN_ONLY if is_fire else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT | OWN_TABLE)
 	light.shadow_normal_bias = 1.0
 	light.shadow_bias = 0.05
 	light.visible = false
@@ -228,7 +237,10 @@ func update(seconds: float, eyes: Vector3) -> void:
 			lamp_light.shadow_opacity = shown
 			lamp_light.omni_range = lamp.reach * MARGIN
 			_tell("lamp", lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
-		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
+			RenderingServer.global_shader_parameter_set("lamp_table", lamp.table)
+			# It goes with its island, which its light outlasts by a moment
+			_leave_out(lamp.cast if is_instance_valid(lamp.cast) else null)
+		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades, lamp.table)
 	if not lamp_light.visible: RenderingServer.global_shader_parameter_set("lamp_light", Vector4.ZERO)
 	if in_picture: picture.update(_image())
 	if in_picture != shown_count:
@@ -247,14 +259,23 @@ static func _slot(i: int) -> Slot:
 	return slot
 
 
+# The table that the lamp with shadows stands on, or null for none, has no shadow from it but that of the shaders
+func _leave_out(cast: MeshInstance3D) -> void:
+	if not is_instance_valid(_left_out): _left_out = null
+	if cast == _left_out: return
+	if _left_out: _left_out.layers = 1
+	_left_out = cast
+	if cast: cast.layers = OWN_TABLE
+
+
 # For one of the two with shadows
 static func _tell(which: String, at: Vector3, reach: float, color: Color, fades: float) -> void:
 	RenderingServer.global_shader_parameter_set(which + "_at", Vector4(at.x, at.y, at.z, reach))
 	RenderingServer.global_shader_parameter_set(which + "_light", Vector4(color.r / PI, color.g / PI, color.b / PI, fades))
 
 
-func _put(i: int, at: Vector3, reach: float, color: Color, fades: float) -> int:
-	var to := i * 8
+func _put(i: int, at: Vector3, reach: float, color: Color, fades: float, table := Vector2.ZERO) -> int:
+	var to := i * PIXELS_EACH * 4
 	numbers[to] = at.x
 	numbers[to + 1] = at.y
 	numbers[to + 2] = at.z
@@ -263,7 +284,9 @@ func _put(i: int, at: Vector3, reach: float, color: Color, fades: float) -> int:
 	numbers[to + 5] = color.g / PI
 	numbers[to + 6] = color.b / PI
 	numbers[to + 7] = fades
+	numbers[to + 8] = table.x
+	numbers[to + 9] = table.y
 	return i + 1
 
 
-func _image() -> Image: return Image.create_from_data((MOST + 1) * 2, 1, false, Image.FORMAT_RGBAF, numbers.to_byte_array())
+func _image() -> Image: return Image.create_from_data((MOST + 1) * PIXELS_EACH, 1, false, Image.FORMAT_RGBAF, numbers.to_byte_array())

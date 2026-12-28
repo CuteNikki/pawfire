@@ -5,10 +5,12 @@ extends RefCounted
 #
 #   feet.follow(walkers, eyes, seconds, heaven)
 #
-# `walkers` has everyone: any id > { pose: Pose, steps: how many they made so far, feet_together: whether they hop along }.
-# `ground_at.call(pose)` says what is below someone's feet, such as `Footing.felt_at`.
+# `walkers` has everyone: any id > { pose: Pose, steps: how many they made so far, side: which foot that was, 1 for the left one, -1 for the
+# right one and 0 for both, foot: where it came down }.
+# `ground_at.call(at)` says what is below someone's feet, such as `Footing.felt_at`.
 
-signal stepped(id: Variant, pose: Pose)
+# A foot, or both, came down there
+signal stepped(id: Variant, pose: Pose, at: Vector3)
 signal jumped(id: Variant, pose: Pose)
 # Up to 1 for the hardest landing
 signal landed(id: Variant, pose: Pose, strength: float)
@@ -23,8 +25,6 @@ const HARDEST := 9.0
 # How far from their feet someone touches flowers and bushes, in metres, and how far they get until they do again
 const TOUCH := 0.3
 const BRUSH := 0.35
-# The same for footprints
-const STRIDE := 0.42
 # Between two steps there's this share of what a step throws up, for every `BRUSH` metres
 const TRAIL := 0.15
 # How loud plants are when someone gets through them, and leaves on the ground
@@ -38,14 +38,12 @@ class Seen:
 	var grounded: bool
 	var steps: int
 	var brushed_at: Vector3
-	var printed_at: Vector3
-	var side := 1
 
 var particles: Particles
 # What there is to brush against and to leave prints on, or null for none
 var plants: Plants
 var footprints: Footprints
-var ground_at := func(_pose: Pose) -> StringName: return &"sand"
+var ground_at := func(_at: Vector3) -> StringName: return &"sand"
 # How dry the ground is, from 0 to 1
 var dry := 1.0
 # Its own clock, in seconds, for how old prints are
@@ -68,7 +66,6 @@ func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) 
 			last = Seen.new()
 			last.y = at.y
 			last.brushed_at = at
-			last.printed_at = at
 			last.grounded = pose.grounded
 			last.steps = walkers[id].steps
 			seen[id] = last
@@ -85,32 +82,25 @@ func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker
 		# The frame it lands in is shorter than the others
 		var hard := (maxf(last.falls, falls) - LANDS_FROM) / (HARDEST - LANDS_FROM)
 		if hard > 0:
-			particles.thump(at, ground_at.call(pose), minf(1, hard))
+			particles.thump(at, ground_at.call(at), minf(1, hard))
 			landed.emit(id, pose, minf(1, hard))
-			leave_print(pose, at, 0)
+			if footprints: footprints.leave_both(at, pose.yaw, ground_at.call(at), time)
 	elif not pose.grounded and last.grounded and falls < 0:
-		particles.thump(Vector3(at.x, last.y, at.z), ground_at.call(pose), 0)
+		particles.thump(Vector3(at.x, last.y, at.z), ground_at.call(at), 0)
 		jumped.emit(id, pose)
 	if Vector2(at.x - last.brushed_at.x, at.z - last.brushed_at.z).length_squared() > BRUSH * BRUSH:
 		brush(id, pose, at)
-		if pose.grounded: particles.step(at, pose.yaw, pose.speed, ground_at.call(pose), 0, TRAIL, dry)
+		if pose.grounded: particles.step(at, pose.yaw, pose.speed, ground_at.call(at), TRAIL, dry)
 		last.brushed_at = at
-	var steps: bool = pose.grounded and walker.steps != last.steps
-	if steps:
-		particles.step(at, pose.yaw, pose.speed, ground_at.call(pose), 1 if walker.steps % 2 else -1, 1, dry)
-		stepped.emit(id, pose)
-	# Hopping along, both feet leave one where they land
-	if walker.get("feet_together", false):
-		if steps: leave_print(pose, at, 0)
-	elif pose.grounded and Vector2(at.x - last.printed_at.x, at.z - last.printed_at.z).length_squared() > STRIDE * STRIDE:
-		leave_print(pose, at, last.side)
-		last.printed_at = at
-		last.side = -last.side
-
-func leave_print(pose: Pose, at: Vector3, side: int) -> void:
+	if not pose.grounded or walker.steps == last.steps: return
+	# What it stands on is as high as its owner is, however steep that is
+	var foot := Vector3(walker.foot.x, at.y, walker.foot.z)
+	var ground: StringName = ground_at.call(foot)
+	particles.step(foot, pose.yaw, pose.speed, ground, 1, dry)
+	stepped.emit(id, pose, foot)
 	if not footprints: return
-	var ground: StringName = ground_at.call(pose)
-	if ground: footprints.leave(at, pose.yaw, ground, side, time)
+	if walker.side: footprints.leave(foot, pose.yaw, ground, walker.side, time)
+	else: footprints.leave_both(foot, pose.yaw, ground, time)
 
 # What comes off plants, and fallen leaves, when someone moves through them
 func brush(id: Variant, pose: Pose, at: Vector3) -> void:

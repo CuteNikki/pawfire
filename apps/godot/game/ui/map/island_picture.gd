@@ -22,6 +22,12 @@ var is_square := true:
 		is_square = next
 		clip_children = CLIP_CHILDREN_ONLY if next else CLIP_CHILDREN_DISABLED
 
+# How round its corners are, if it's a square
+var radius := UiTheme.RADIUS_LARGE:
+	set(next):
+		radius = next
+		queue_redraw()
+
 var _picture: Texture2D
 # Drawn within the round corners of this
 var _inner := Control.new()
@@ -51,7 +57,7 @@ func _ask() -> void:
 	_inner.queue_redraw()
 
 # What can be seen of it
-func _draw() -> void: if is_square: draw_style_box(UiTheme.box(Color.WHITE, UiTheme.RADIUS_LARGE), Rect2(Vector2.ZERO, size))
+func _draw() -> void: if is_square: draw_style_box(UiTheme.box(Color.WHITE, radius), Rect2(Vector2.ZERO, size))
 
 func _draw_inner() -> void:
 	var all := Rect2(Vector2.ZERO, size)

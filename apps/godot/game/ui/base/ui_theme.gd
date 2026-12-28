@@ -6,6 +6,12 @@ const RADIUS_SMALL := 7
 const RADIUS := 11
 const RADIUS_LARGE := 14
 const RADIUS_PANEL := 22
+# What's in the corner of something round is less round by the gap between them, or that isn't as wide around the corner. See
+# tests/corners.gd, which measures all of it.
+const POPOVER_ROOM := 4
+const IN_POPOVER := RADIUS - POPOVER_ROOM
+const CHAT_ROOM := 6
+const IN_CHAT := RADIUS_PANEL - CHAT_ROOM
 const ROUND := 100
 
 const TEXT := 14
@@ -182,13 +188,15 @@ static func _buttons(theme: Theme) -> void:
 	_button(theme, &"PillOn", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": Vector4(8, 6, 14, 6), &"shadow": 5 })
 	_button(theme, &"PillOnPlain", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(14, 6), &"shadow": 5 })
 	_button(theme, &"Thumb", [&"card", 0.8], [&"card", 0.8], &"card-foreground", { &"radius": ROUND, &"room": sides(10, 10), &"icon": 30, &"shadow": 5 })
-	_button(theme, &"Soft", &"muted", &"accent", &"foreground", { &"room": sides(8, 4) })
-	_button(theme, &"SoftOn", &"primary", [&"primary", 0.9], &"primary-foreground", { &"room": sides(8, 4) })
-	_button(theme, &"SoftDanger", &"destructive-fill", [&"destructive-fill", 0.9], &"white", { &"room": sides(8, 4) })
+	# A key at the start of it is as far from every side
+	for how: Array in [["", sides(8, 4)], ["Key", Vector4(4, 4, 8, 4)]]:
+		_button(theme, StringName("Soft" + how[0]), &"muted", &"accent", &"foreground", { &"room": how[1] })
+		_button(theme, StringName("SoftOn" + how[0]), &"primary", [&"primary", 0.9], &"primary-foreground", { &"room": how[1] })
+		_button(theme, StringName("SoftDanger" + how[0]), &"destructive-fill", [&"destructive-fill", 0.9], &"white", { &"room": how[1] })
 	# In a list that opens
 	_button(theme, &"Item", null, &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
-	_button(theme, &"Suggestion", null, &"accent", &"foreground", { &"radius": RADIUS_LARGE, &"room": sides(10, 5), &"weight": 600 })
-	_button(theme, &"SuggestionOn", &"accent", &"accent", &"foreground", { &"radius": RADIUS_LARGE, &"room": sides(10, 5), &"weight": 600 })
+	_button(theme, &"Suggestion", null, &"accent", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, 5), &"weight": 600 })
+	_button(theme, &"SuggestionOn", &"accent", &"accent", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, 5), &"weight": 600 })
 	_button(theme, &"ItemOn", &"accent", &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
 	_button(theme, &"Send", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(8, 8) })
 	_button(theme, &"SwitchRow", null, null, &"foreground", { &"radius": RADIUS_PANEL, &"room": sides(Rows.side(), 14) })
@@ -206,7 +214,7 @@ static func _panels(theme: Theme) -> void:
 	_panel(theme, &"MenuHome", shaded(card.call(RADIUS_PANEL, 16 if is_small else 20 if Ui.is_short() else 24), 18, 12))
 	# Phones have no room to waste around what's on a page
 	_panel(theme, &"MenuPage", shaded(card.call(RADIUS_PANEL, 12 if is_small else 24), 18, 12))
-	_panel(theme, &"Popover", shaded(card.call(RADIUS, 4), 8, 4))
+	_panel(theme, &"Popover", shaded(card.call(RADIUS, POPOVER_ROOM), 8, 4))
 	# Settings or players, one below the other
 	_panel(theme, &"Group", lined(box(Color.TRANSPARENT, RADIUS_PANEL, Vector4.ONE), Ui.color(&"border")))
 	_panel(theme, &"Track", box(Ui.color(&"muted"), RADIUS_LARGE, sides(4, 4)))
@@ -218,6 +226,8 @@ static func _panels(theme: Theme) -> void:
 	_panel(theme, &"DangerBox", box(Ui.color(&"destructive-fill"), RADIUS_LARGE, sides(16, 14)))
 	_panel(theme, &"GameBadge", box(Ui.color(&"name-blue"), ROUND, sides(3, 3)))
 	_panel(theme, &"KeyCap", lined(box(Ui.color(&"muted"), RADIUS_SMALL, sides(7, 1)), Ui.color(&"input")))
+	# At the end of a pill, which it fills
+	_panel(theme, &"KeyCapRound", lined(box(Ui.color(&"muted"), ROUND, sides(7, 1)), Ui.color(&"input")))
 	_panel(theme, &"Tag", box(Ui.color(&"tag", 0.75), ROUND, sides(10, 3)))
 	_panel(theme, &"Bubble", shaded(box(Ui.color(&"card"), RADIUS_PANEL, sides(16, 8)), 4, 2))
 	_panel(theme, &"BubbleWhisper", shaded(box(Ui.color(&"whisper"), RADIUS_PANEL, sides(16, 8)), 4, 2))
@@ -235,13 +245,13 @@ static func _panels(theme: Theme) -> void:
 	_panel(theme, &"SaidParty", box(Ui.color(&"party"), RADIUS_LARGE, sides(8, 8)))
 	_panel(theme, &"SaidWhisper", box(Ui.color(&"whisper"), RADIUS_LARGE, sides(8, 8)))
 	_panel(theme, &"ChatPanel", shaded(card.call(RADIUS_PANEL, 0), 18, 12))
-	var form := box(Ui.color(&"muted"), 0, sides(6, 6))
-	for corner: Corner in [CORNER_TOP_LEFT, CORNER_TOP_RIGHT] if Ui.device == &"touch" else [CORNER_BOTTOM_LEFT, CORNER_BOTTOM_RIGHT]: form.set_corner_radius(corner, RADIUS_PANEL - 1)
+	var form := box(Ui.color(&"muted"), 0, sides(CHAT_ROOM, CHAT_ROOM))
+	for corner: Corner in [CORNER_TOP_LEFT, CORNER_TOP_RIGHT] if Ui.device == &"touch" else [CORNER_BOTTOM_LEFT, CORNER_BOTTOM_RIGHT]: form.set_corner_radius(corner, RADIUS_PANEL)
 	form.set_border_width(SIDE_BOTTOM if Ui.device == &"touch" else SIDE_TOP, 1)
 	form.border_color = Ui.color(&"border")
 	_panel(theme, &"ChatForm", form)
 	# Without anything said yet, it fills the panel
-	_panel(theme, &"ChatFormAlone", box(Ui.color(&"muted"), RADIUS_PANEL - 1, sides(6, 6)))
+	_panel(theme, &"ChatFormAlone", box(Ui.color(&"muted"), RADIUS_PANEL, sides(CHAT_ROOM, CHAT_ROOM)))
 	_panel(theme, &"Reader", box(Ui.color(&"accent"), ROUND, Vector4(10, 2, 10, 2)))
 	_panel(theme, &"ReaderParty", box(Ui.color(&"party"), ROUND, Vector4(10, 2, 3, 2)))
 	_panel(theme, &"ReaderWhisper", box(Ui.color(&"whisper"), ROUND, Vector4(10, 2, 3, 2)))

@@ -142,7 +142,7 @@ func _enter(one: Dictionary) -> bool:
 	# Nothing was picked yet, so it only asks
 	if _picked == 0 and Commands.is_question(_text): return false
 	# Nor is there more to say
-	if one.kind == "command" and not one.command.needs and _text.strip_edges().to_lower() == Commands.usage_of(one.command): return false
+	if one.kind == "command" and Commands.is_whole(one.command, _text): return false
 	_complete(one)
 	return true
 
@@ -167,11 +167,12 @@ func _reader() -> Dictionary:
 func _form(is_alone: bool) -> Dictionary:
 	var state := UiState.the
 	var needs := ChatTalk.needs_reader()
+	# There's no room for more words on phones
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
 		_reader() if not needs else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
 			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
-			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party else "Say something, or / for more",
+			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",
 		}, null, { &"typed": _type, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
 		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
 	], 6)))
