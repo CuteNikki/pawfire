@@ -2,9 +2,9 @@ class_name Portraits
 extends Studio
 # Pictures of characters' faces for the interface
 
-# What fits in a picture, in metres: a head with its ears, up to the edge of a circle
+# What fits in a picture, in metres: a head with its ears, up to the edge of a circle, and how far above the head's its middle is
 const FRAME := 1.16
-const HEAD_HEIGHT := 0.79
+const ABOVE_HEAD := 0.005
 # How much more fits in it with a tall hat, as a share of how much higher that is: up to its tip
 const TALL_HATS := 1.4
 const TURN := 0.28
@@ -23,7 +23,7 @@ var _taken_at := -APART
 func _init() -> void:
 	super(PIXELS, SHEET, false)
 	high = FRAME
-	middle = Vector2(0, HEAD_HEIGHT)
+	middle = Vector2(0, Animal.head_height() + ABOVE_HEAD)
 
 static func _name_of(look: Dictionary) -> String:
 	var parts := look.keys()
@@ -63,4 +63,4 @@ func _process(_seconds: float) -> void:
 func _frame(hat: String) -> void:
 	var more: float = CharacterShapes.info.hats[hat].taller.cat * TALL_HATS
 	high = FRAME + more
-	middle = Vector2(0, HEAD_HEIGHT + more / 2)
+	middle = Vector2(0, Animal.head_height() + ABOVE_HEAD + more / 2)

@@ -38,6 +38,9 @@ const vec3 HORNS = vec3(0.71569, 0.50888, 0.27468);
 // As if a head were an egg: the muzzle and the ears would bend the edge of the shade into odd shapes
 const vec3 EGG = vec3(0.13, 0.09, 0.09);
 
+// How high up the soles are where a body was sculpted
+uniform float soles;
+
 // All colors are linear
 uniform sampler2D faces : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray furs : filter_linear_mipmap, repeat_enable;
@@ -179,7 +182,7 @@ vec3 body_color(vec3 p, float aside) {
 	float to_light = melt(ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)), ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
 	to_light = min(to_light, distance(p, tail_end.xyz) - tail_end.w);
 	// Feet and the tip of the tail, unless that is light
-	float to_paws = max(p.y - 0.1, -0.16 - p.z);
+	float to_paws = max(p.y - soles - 0.078, -0.16 - p.z);
 	if (tail_end.w == 0.0 && kind == 0) to_paws = min(to_paws, max(0.4 - p.y, p.z + 0.3));
 	float to_beans = to_paw(vec2(abs(p.x) - 0.105, p.z - 0.032) / 1.2);
 	// Three strokes across the back that end in a point, and rings around the tail
@@ -211,7 +214,7 @@ vec3 body_color(vec3 p, float aside) {
 		ball(p, vec3(0.0, 0.3, -0.42), vec3(0.12, 0.1, 0.12)));
 	// A tail with colors of its own keeps them
 	if (kind == RINGED || kind == BARE) to_spots = max(to_spots, -0.2 - p.z);
-	return fur_color(to_light, to_bands, to_marks, to_paws, to_spots, to_beans, p.y < 0.077);
+	return fur_color(to_light, to_bands, to_marks, to_paws, to_spots, to_beans, p.y < soles + 0.055);
 }
 
 vec3 arm_color(vec3 p, float aside) {

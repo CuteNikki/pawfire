@@ -3,6 +3,8 @@
 import { mkdirSync } from 'node:fs';
 
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
+/** How much longer legs are than in Pawfire, in metres: cloth cut through the feet of whoever sat. Everything else follows from it. */
+Reflect.set(globalThis, 'longerLegs', 0.025);
 const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
 const GAME = `${PAWFIRE}/apps/game/src/game`;
 const OUT = `${import.meta.dir}/../../raw/characters`;
@@ -293,6 +295,6 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();

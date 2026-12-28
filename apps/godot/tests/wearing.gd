@@ -59,6 +59,7 @@ func run() -> void:
 	bows()
 	names()
 	beside()
+	feet()
 
 # Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
 func mouths() -> void:
@@ -293,9 +294,26 @@ func names() -> void:
 		if hat == "none": continue
 		for species: String in Looks.SPECIES:
 			var taller: float = CharacterShapes.info.hats[hat].taller[species]
-			var gap := Avatar.LABEL_HEIGHT + taller - Animal.HEAD_AT.y - top_of(hat, species)
+			var gap := Avatar.LABEL_HEIGHT + taller - top_of(hat, species)
 			is_true(gap > NAME_GAP, "the name of a %s is %.3f above its %s" % [species, gap, hat])
 			is_true(taller >= 0.0 and taller < 0.4, "%s makes a %s %.3f taller" % [hat, species, taller])
+
+# Feet stick out ahead of whoever sits, where their soles are seen: no cloth is in front of them. And bodies end where they stand
+func feet() -> void:
+	var soles: float = CharacterShapes.info.soles
+	for species: String in Looks.SPECIES:
+		var lowest := INF
+		var body: CharacterPart = known["%s-body-0" % species]
+		for i in body.positions.size(): if body.joints[i * JOINTS] not in LEFT_ARM + RIGHT_ARM: lowest = minf(lowest, body.positions[i].y)
+		is_true(absf(lowest - soles) < 0.002, "a %s ends %.3f from its soles" % [species, lowest - soles])
+	for clothes: String in Looks.CLOTHES:
+		if clothes == "none": continue
+		var front := 0.0
+		var cloth: CharacterPart = known["clothes-%s-0" % clothes]
+		for i in cloth.positions.size():
+			var at := cloth.positions[i]
+			if cloth.joints[i * JOINTS] not in LEFT_ARM + RIGHT_ARM and absf(absf(at.x) - Animal.LEG_AT.x) < 0.03 and absf(at.y - Animal.LEG_AT.y) < 0.06: front = maxf(front, at.z)
+		is_true(front < Animal.LEG_AT.y - soles, "%s reach %.3f ahead, and soles only %.3f" % [clothes, front, Animal.LEG_AT.y - soles])
 
 # How far clothes stand off beside an arm is what's known about them, for arms to hang down next to them and not in them
 func beside() -> void:
