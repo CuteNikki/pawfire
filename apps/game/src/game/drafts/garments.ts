@@ -639,9 +639,10 @@ export function addDrafts(tools: Tools) {
     const cord = between(grow(TORSO, 0.043), 0.289, 0.305, 0.006);
     const bow = join(
       0.012,
-      mirrored(stick([0.02, 0.318, -0.215], [0.085, 0.345, -0.215], 0.02, 0.038, 0.55)),
-      mirrored(stick([0.02, 0.302, -0.212], [0.088, 0.262, -0.206], 0.016, 0.026, 0.5)),
-      ball([0, 0.315, -0.217], [0.025, 0.028, 0.026]),
+      // High enough for a short tail to come out below it
+      mirrored(stick([0.02, 0.35, -0.203], [0.085, 0.379, -0.196], 0.02, 0.036, 0.55)),
+      mirrored(stick([0.02, 0.341, -0.204], [0.098, 0.318, -0.196], 0.016, 0.024, 0.5)),
+      ball([0, 0.347, -0.206], [0.025, 0.027, 0.026]),
     );
     const sleeve = between((x, y, z) => (ARM(x, y, z) - 0.014 - 0.036 * smooth(-y, 0, 0.15)) * 0.85, -0.15, 0.1, 0.014);
     DRAFTS.robe = {
