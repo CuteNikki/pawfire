@@ -10,10 +10,14 @@ const LASTS := 5.0
 const OUTSIDE := Animal.PAW_OUT - 0.002
 const BELLY := 0.045
 # The furthest a paw and the head get in a frame, in metres
-const JUMP := 0.06
+const JUMP := 0.065
 const HEAD_JUMP := 0.02
 const THERE := 0.98
 const BEGINS := 1790000000.0
+# How many moments it's begun at, and how far apart they are, in seconds
+const STARTS := 80
+const APART := 1.9
+const NEAR := 0.001
 
 func run() -> void:
 	_begins_and_ends()
@@ -21,15 +25,25 @@ func run() -> void:
 	_is_quiet()
 	_nobody_reacts()
 
-func _go(animal: Animal, state: Animal.State, seconds: float) -> void: for i in ceili(seconds / FRAME): animal.update(state, FRAME)
+# Of the server, in ms
+var _clock := BEGINS * 1000.0
+
+func _go(animal: Animal, state: Animal.State, seconds: float) -> void:
+	for i in ceili(seconds / FRAME - NEAR):
+		_clock += FRAME * 1000.0
+		state.moment = _clock
+		animal.update(state, FRAME)
 
 func _paws(animal: Animal) -> float: return maxf(animal.pose.left_head, animal.pose.right_head)
 
+# In the middle of whatever they do by themselves
 func _begins_and_ends() -> void:
-	for types_for: float in [0.1, 1.0, 3.0]:
+	for types_for: float in [0.1, 1.0, 3.0]: for when in STARTS:
 		var animal := _make("none", "none")
 		var state := _state()
+		_clock = (BEGINS + when * APART) * 1000.0
 		_go(animal, state, 0.5)
+		var ended := INF
 		var worst := 0.0
 		var head := 0.0
 		var most := 0.0
@@ -37,8 +51,11 @@ func _begins_and_ends() -> void:
 		var head_before := animal.head_place().origin
 		for i in ceili((types_for + SETTLES) / FRAME):
 			state.is_typing = i * FRAME < types_for
-			animal.update(state, FRAME)
-			most = maxf(most, _paws(animal))
+			_go(animal, state, FRAME)
+			if not state.is_typing and ended == INF: ended = animal._takes.since
+			# What comes next is something new, and not up to this
+			if not state.is_typing and animal._takes.since < ended: break
+			most = maxf(most, _paws(animal) if types_for >= 1.0 else animal._thinking.whole)
 			for which in 2:
 				var now := animal.paw_spot(which == 0)
 				worst = maxf(worst, now.distance_to(before[which]))

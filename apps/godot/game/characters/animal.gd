@@ -172,6 +172,8 @@ const BODY_NARROWS := 0.24
 const PAW_HANGS := 0.014
 const PAW_BESIDE := 0.066
 const HANG_TRIES := 2
+## What began this close to each other is the same, in seconds.
+const SAME_TAKE := 0.05
 const FOLDED := 0.5
 ## How much further that is with something on, in metres, by `clothes`.
 const CLOTHES_ROOM: Dictionary[String, float] = { "none": 0.0, "shirt": 0.018, "sweater": 0.032, "raincoat": 0.042, "overalls": 0.03 }
@@ -264,6 +266,8 @@ var notice: Notice
 ## Whether they are writing something, as of the last update.
 var is_typing := false
 var _thinking := Thinking.new()
+## When that began which it would have done by itself, had it not been busy with something else, in seconds.
+var _missed := -INF
 ## Where its left paw holds a lantern or a torch, seen from its chest.
 var lamp := Vector3.ZERO
 var has_lamp := false:
@@ -979,7 +983,13 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
 	var is_calm := action == &"idle" or action == &"sit"
 	# Whoever swims has all paws in the water
-	if is_calm and (notice or busy or state.is_typing or (state.floating and not does)): style = 0
+	if is_calm:
+		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
+		var began := _time - _takes.since
+		if notice or busy or state.is_typing or (state.floating and not does):
+			style = 0
+			_missed = began
+		elif absf(began - _missed) < SAME_TAKE: style = 0
 	var take: Callable = Poses.ways_of(set_name)[style]
 	if is_calm and _mood == action:
 		var its := Fidgets.face_of(take, _takes.since)

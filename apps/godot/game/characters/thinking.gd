@@ -4,7 +4,7 @@ extends RefCounted
 ## do so with their head.
 
 ## How long it takes to begin and to stop, in seconds, so that a single second of typing is no start either.
-const BEGINS := 0.4
+const BEGINS := 0.5
 const ENDS := 0.3
 ## How far the head is to its side, if that's all.
 const HEAD_TILT := 0.1
