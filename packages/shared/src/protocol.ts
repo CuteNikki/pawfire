@@ -119,6 +119,8 @@ export interface Player {
   snack: Snack | null;
   /** Whether they have a snowball in their paw. */
   snowball: boolean;
+  /** Whether they said that they are away for a while. Older servers don't know. */
+  afk?: boolean;
 }
 
 export type ClientEvent =
@@ -152,6 +154,8 @@ export type ClientEvent =
   | { type: 'look'; look: Look }
   | { type: 'floatie'; on: boolean }
   | { type: 'light'; on: boolean }
+  /** They are away for a while, or back. The game says so once they move. */
+  | { type: 'afk'; on: boolean }
   /** Changes what the camp is like: its name, who can come, and how many. */
   | { type: 'details'; details: CampDetails }
   /** Changes what time it is for the whole camp. */
@@ -266,6 +270,8 @@ export type ServerEvent =
   | { type: 'floatie'; id: string; on: boolean }
   /** Someone else takes out their lantern or torch, or puts it away. */
   | { type: 'light'; id: string; on: boolean }
+  /** Someone else is away for a while, or back. */
+  | { type: 'afk'; id: string; on: boolean }
   /**
    * Someone changed what time it is. `set` if that was to another time, rather than only stopping it or going on.
    * Without an `id` the clock was only put right.
@@ -451,6 +457,7 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     }
     case 'floatie':
     case 'light':
+    case 'afk':
       return typeof event.on === 'boolean' ? { type: event.type, on: event.on } : null;
     case 'details': {
       const details = parseDetails(event.details);

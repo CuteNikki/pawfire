@@ -364,6 +364,7 @@ export class Camp {
       carries: null,
       snack: null,
       snowball: false,
+      afk: false,
     };
     const now = this.now();
 
@@ -541,6 +542,7 @@ export class Camp {
         return;
       case 'floatie':
       case 'light':
+      case 'afk':
         if (!member.emotes.take(this.now())) return;
         player[event.type] = event.on;
         this.broadcast({ type: event.type, id, on: event.on }, id);

@@ -70,6 +70,7 @@ test('reads the events it knows', () => {
   expect(parse({ type: 'chat', text: 'hi' })).toEqual({ type: 'chat', text: 'hi' });
   expect(parse({ type: 'party-chat', text: ' hi ' })).toEqual({ type: 'party-chat', text: 'hi' });
   expect(parse({ type: 'chat', text: 'hi', to: 'you' })).toEqual({ type: 'chat', text: 'hi', to: 'you' });
+  expect(parse({ type: 'afk', on: true })).toEqual({ type: 'afk', on: true });
   expect(parse({ type: 'roll', of: 'coin', side: 1 })).toEqual({ type: 'roll', of: 'coin' });
   const action = { type: 'chat', text: 'looks at the stars', action: true } as const;
   expect(parse(action)).toEqual(action);

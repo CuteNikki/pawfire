@@ -601,7 +601,7 @@ test('whoever goes under in deep water comes back on the beach, and nowhere else
   expect(mia).toEqual([]);
 });
 
-test.each(['floatie', 'light'] as const)('a %s shows to everyone, also to those who join later', (type) => {
+test.each(['floatie', 'light', 'afk'] as const)('%s shows to everyone, also to those who join later', (type) => {
   const { camp, join } = setup();
   const anna = join('anna');
   join('ben');
