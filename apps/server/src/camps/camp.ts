@@ -27,6 +27,7 @@ import {
   openSky,
   partsOf,
   pickCatch,
+  ROLLS,
   shiftSky,
   tablesOn,
   TOUCH_REACH,
@@ -46,6 +47,7 @@ import {
   type Point,
   type Pose,
   type Role,
+  type Roll,
   type ServerEvent,
   type Sky,
   type SkyChange,
@@ -377,6 +379,7 @@ export class Camp {
       carries: null,
       snack: null,
       snowball: false,
+      afk: false,
     };
     const now = this.now();
 
@@ -558,6 +561,7 @@ export class Camp {
         return;
       case 'floatie':
       case 'light':
+      case 'afk':
         if (!member.emotes.take(this.now())) return;
         player[event.type] = event.on;
         this.broadcast({ type: event.type, id, on: event.on }, id);
@@ -641,7 +645,11 @@ export class Camp {
       case 'chat':
         this.stopTyping(member);
         if (!member.chats.take(this.now())) return;
-        this.say(member, event.text, event.to);
+        this.say(member, event);
+        return;
+      case 'roll':
+        // As often as they can write, as it ends up between the messages
+        if (!member.hidden && member.chats.take(this.now())) this.roll(player, event.of);
         return;
       case 'typing':
         // Whoever writes to someone else now has stopped writing to the first one
@@ -936,17 +944,24 @@ export class Camp {
     return other !== undefined && (!other.hidden || other.whispersTo.has(from));
   }
 
-  private say({ player: { id, name }, send, hidden, whispersTo }: Member, text: string, to: string | undefined) {
+  private say(
+    { player: { id, name }, send, hidden, whispersTo }: Member,
+    { text, to, action }: Extract<ClientEvent, { type: 'chat' }>,
+  ) {
     if (to === undefined) {
       // They would give away that they are here
       if (hidden) return;
-      this.broadcast({ type: 'chat', id, name, text });
+      this.broadcast({ type: 'chat', id, name, text, ...(action && { action }) });
       return;
     }
     const other = this.members.get(to);
     if (!other || to === id || !this.reaches(id, to)) return;
     if (hidden) whispersTo.add(to);
     for (const tell of [send, other.send]) tell({ type: 'chat', id, name, text, to });
+  }
+
+  private roll({ id, name }: Player, of: Roll) {
+    this.broadcast({ type: 'roll', id, name, of, side: 1 + Math.floor(this.random() * ROLLS[of]) });
   }
 
   private startTyping(member: Member, to: string | undefined) {
