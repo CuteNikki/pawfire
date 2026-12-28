@@ -1343,7 +1343,7 @@ func update(state: State, seconds: float) -> void:
 	_ring_goes = 1.0 - exp(-RING_FOLLOWS * seconds) if _has_moved else 1.0
 	_apply()
 	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
-	if pose.rest >= 0.01: _settle(state.ground if state.is_on_ground else Vector3.UP)
+	if pose.rest >= 0.01: _settle(state.ground)
 	_find_places()
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
