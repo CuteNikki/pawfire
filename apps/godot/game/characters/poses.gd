@@ -1412,20 +1412,19 @@ static func _falling_2(pose: Joints, time: float, _effort: float) -> void:
 static func perform(take: Callable, pose: Joints, time: float) -> void:
 	_before.copy(pose)
 	take.call(pose, time, 0.0)
-	take.call(_late.copy(_before), maxf(0.0, time - 0.045), 0.0)
+	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.045), 0.0)
 	pose.chest_lean = _late.chest_lean
 	pose.chest_sway = _late.chest_sway
 	pose.chest_twist = _late.chest_twist
-	take.call(_late.copy(_before), maxf(0.0, time - 0.08), 0.0)
+	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.08), 0.0)
 	pose.left_arm = _late.left_arm
 	pose.right_arm = _late.right_arm
 	pose.nod = _late.nod
 	pose.tilt = _late.tilt
 	pose.head_turn = _late.head_turn
-	take.call(_late.copy(_before), maxf(0.0, time - 0.11), 0.0)
+	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.12), 0.0)
 	pose.left_arm_swing = _late.left_arm_swing
 	pose.right_arm_swing = _late.right_arm_swing
-	take.call(_late.copy(_before), maxf(0.0, time - 0.12), 0.0)
 	# The lower part of an arm follows the upper one
 	pose.left_elbow = _late.left_elbow
 	pose.right_elbow = _late.right_elbow

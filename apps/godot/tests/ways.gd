@@ -21,6 +21,13 @@ const GOES_DOWN := 0.65
 const LONGEST := 0.26
 # Sets in which arms are somewhere else than beside the body: on the ground, in the air, or around somebody
 const NOT_HERE: Array[StringName] = [&"lie", &"lieLeft", &"lieRight", &"lieBack", &"sleep", &"hover", &"fly", &"soar", &"fall", &"jump"]
+# What's how many seconds behind
+const FOLLOWS: Dictionary[StringName, float] = {
+	&"chest_lean": 0.045, &"chest_sway": 0.045, &"chest_twist": 0.045,
+	&"left_arm": 0.08, &"right_arm": 0.08, &"nod": 0.08, &"tilt": 0.08, &"head_turn": 0.08,
+	&"left_arm_swing": 0.12, &"right_arm_swing": 0.12, &"left_elbow": 0.12, &"right_elbow": 0.12, &"left_elbow_way": 0.12, &"right_elbow_way": 0.12,
+	&"tail_wag": 0.12, &"tail_lift": 0.12, &"tail_swing": 0.12,
+}
 
 func run() -> void:
 	for named: StringName in EveryWay.sets():
@@ -28,6 +35,20 @@ func run() -> void:
 		for style in Poses.ways_of(named).size(): _look_at(_someone().does(named, style))
 	for emote: StringName in [&"idle", &"sit"]: for manner in EveryWay.MANNERS: for at in EveryWay.spots(): _look_at(_someone().does(emote, 0).reacts(manner, at))
 	_look_at(_someone().does(&"idle", 0).reacts(&"", Vector3(0, 1, EveryWay.FAR)))
+	for named: StringName in EveryWay.sets(): for take: Callable in Poses.ways_of(named): _follow(take)
+
+# What comes later than the rest is the same as if everything had been worked out for back then
+func _follow(take: Callable) -> void:
+	var off := 0.0
+	for i in 60:
+		var time := i * 0.11
+		var pose := Joints.new()
+		Poses.perform(take, pose, time)
+		for key: StringName in FOLLOWS:
+			var then := Joints.new()
+			take.call(then, maxf(0.0, time - FOLLOWS[key]), 0.0)
+			off = maxf(off, absf(float(then.get(key)) - float(pose.get(key))))
+	is_true(off < 0.0001, "%s: something that follows is %.4f off" % [take.get_method(), off])
 
 func _someone() -> EveryWay: return EveryWay.new({})
 

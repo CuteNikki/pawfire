@@ -60,6 +60,14 @@ static func on_head(way: Vector3, hat: String) -> Vector3:
 	return way * Ways.between(info.crowns[hat], way)
 
 
+## How far a bare head goes out at most, from its middle. Whatever is further away than that can't be in it.
+static func widest_head() -> float:
+	if not _widest_head: for out: float in info.crowns["none"]: _widest_head = maxf(_widest_head, out)
+	return _widest_head
+
+static var _widest_head := 0.0
+
+
 ## Where a paw takes hold of a hat, as a direction from the middle of the head to its left. That goes by how far down it comes and how
 ## much it covers: for those who wear none, or something small on top, it's the forehead.
 static func hat_edge(hat: String) -> Vector3:

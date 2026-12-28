@@ -141,6 +141,28 @@ func copy(from: Joints) -> Joints:
 	return self
 
 
+## Only what comes after the rest of the body in `Poses.perform`, which needs this several times for everyone who does something.
+func copy_followers(from: Joints) -> Joints:
+	chest_lean = from.chest_lean
+	chest_sway = from.chest_sway
+	chest_twist = from.chest_twist
+	left_arm = from.left_arm
+	right_arm = from.right_arm
+	nod = from.nod
+	tilt = from.tilt
+	head_turn = from.head_turn
+	left_arm_swing = from.left_arm_swing
+	right_arm_swing = from.right_arm_swing
+	left_elbow = from.left_elbow
+	right_elbow = from.right_elbow
+	left_elbow_way = from.left_elbow_way
+	right_elbow_way = from.right_elbow_way
+	tail_wag = from.tail_wag
+	tail_lift = from.tail_lift
+	tail_swing = from.tail_swing
+	return self
+
+
 ## Goes a part of the way to another one, and another part of it with where it looks.
 func blend(to: Joints, share: float, look_share: float) -> void:
 	hop += (to.hop - hop) * share
