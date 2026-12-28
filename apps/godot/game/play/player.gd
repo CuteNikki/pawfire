@@ -48,6 +48,9 @@ const ARMS_LENGTH := 1.25
 const HANDING := 1.1
 # Turned this far, in radians, they face the same way already
 const SAME_WAY_ROUND := 0.03
+# How often those who lie or sit look whether somebody is in them, and how close together two begin at the same time, in seconds
+const LOOKS_BESIDE := 0.5
+const SAME_MOMENT := 0.7
 # Those who touch stand side by side as seen from the camera, or one would hide the other. At most this much of the way between
 # them, from 0 to 1, goes towards the camera or away from it.
 const IN_LINE := 0.05
@@ -139,6 +142,7 @@ var _hops := false
 var _seat := {}
 # What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
 var _before := {}
+var _looked_beside := 0.0
 # Who they hand food to or get it from, and for how long they face each other: { other, left }
 var _hands := {}
 var _patting: Avatar = null
@@ -289,6 +293,28 @@ func _resting_spots(way: float) -> RestingSpots:
 		var faces := other.animal.rotation.y
 		if other.pose.speed > COMES_AT: soon.append(other.animal.position + Vector3(sin(faces), 0.0, cos(faces)) * other.pose.speed * LOOKS_AHEAD)
 	return RestingSpots.new(Here.land, _things(), body, way, me.animal, others, soon)
+
+# When two lie down in the same place at once, whoever came second sits up, or whose name comes later if nobody can tell
+func _give_way(seconds: float) -> void:
+	_looked_beside -= seconds
+	if _looked_beside > 0: return
+	_looked_beside = LOOKS_BESIDE
+	var emote := emote_now()
+	if table.sits or not body.grounded or is_in_water() or is_busy() or (emote != &"sit" and not Animal.is_lying(emote)): return
+	for id: String in _others:
+		var other := _others[id].animal
+		if other.emote != &"sit" and not Animal.is_lying(other.emote): continue
+		if not RestingSpots.are_in_each_other(me.animal, other): continue
+		var before := other.emote_seconds - me.animal.emote_seconds
+		# The other one may believe the same about them
+		var is_stuck := minf(other.emote_seconds, me.animal.emote_seconds) > SAME_MOMENT + LOOKS_BESIDE * 4
+		if absf(before) > SAME_MOMENT and not is_stuck:
+			if before < 0: continue
+		elif session.you < id: continue
+		var place := _place_for(&"sit", _resting_spots(yaw))
+		if place: _settle_at(place, &"sit")
+		else: stop_emote()
+		return
 
 # Joins the neighbor's dance, move for move
 func dance_along() -> void:
@@ -790,6 +816,7 @@ func walk(seconds: float) -> void:
 	# Whoever takes over the wheel has changed their mind
 	if is_steering or jumps: leave_plans(false, false, true)
 	if _patting: _before = _remember()
+	_give_way(seconds)
 	var back := _go_back(seconds)
 	if _hands:
 		_hands.left -= seconds
