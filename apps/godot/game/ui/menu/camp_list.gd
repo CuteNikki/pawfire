@@ -19,8 +19,9 @@ static func target_of(camp: Dictionary) -> Dictionary: return { code = camp.code
 func _peek(camp: Dictionary) -> void:
 	const WIDTH := 304.0
 	var button: UiButton = _maps[camp.code]
-	var side := minf(minf(WIDTH, Ui.size.x - 40), Ui.size.y - 120)
-	UiPopover.open(button, func() -> Variant: return IslandPicture.of(camp.island, camp.seed, { &"custom_minimum_size": Vector2(side, side) }), 0)
+	var side := floorf(minf(minf(WIDTH, Ui.size.x - 40), UiPopover.most_room(button) - 8))
+	var popover := UiPopover.open(button, func() -> Variant: return IslandPicture.of(camp.island, camp.seed, { &"custom_minimum_size": Vector2(side, side) }))
+	popover.never_scrolls()
 
 func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 	var state := UiState.the
