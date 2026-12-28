@@ -121,6 +121,8 @@ vec3 cloth_moved(vec3 vertex, vec3 rest, float down, float moves, mat4 model) {
 // What's on the back lies on the clothes below it, whatever those are: this far away from the middle of the chest
 const vec3 BACK_MIDDLE = vec3(0.0, 0.38, 0.0);
 const float BACK_BEHIND = 0.1;
+// Between which heights the collar of a cape begins
+const vec2 COLLAR = vec2(0.45, 0.475);
 // On someone who lies down a cape falls onto the back: this far around the middle, and by how much of the way there
 const float CAPE_LIES = 0.197;
 const float CAPE_FLAT = 0.85;
@@ -128,6 +130,8 @@ const float CAPE_FLAT = 0.85;
 vec3 on_back(vec3 vertex, vec3 rest, float down, mat4 model) {
 	vec3 out_there = normalize(rest - BACK_MIDDLE);
 	float behind = smoothstep(0.0, BACK_BEHIND, -rest.z);
+	// What isn't moved out in front has something tied over its collar, which stays below that all around
+	if (back_out.x == 0.0) behind *= 1.0 - smoothstep(COLLAR.x, COLLAR.y, rest.y);
 	vec3 by = out_there * mix(back_out.x, back_out.y, behind);
 	if (down > 0.0) {
 		float around = length(rest.xz);

@@ -752,7 +752,10 @@ func _set_paint() -> void:
 	_paint.set_shader_parameter(&"clothes_print", Paints.PRINTS.find(look.clothesPattern))
 	_paint.set_shader_parameter(&"back_print", Paints.PRINTS.find(look.backPattern))
 	var out: Array = CharacterShapes.info.backOut[look.clothes]
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector2(out[0], out[2 if look.back == "cape" else 1]))
+	var caped: bool = look.back == "cape"
+	# The clasp and the collar of a cape are below what's tied over them
+	var chest: float = 0.0 if caped and look.neck in Cloth.ENDS else out[0]
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector2(chest, out[2 if caped else 1]))
 
 
 # Shapes by how far away it is

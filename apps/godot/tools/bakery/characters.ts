@@ -434,7 +434,7 @@ const LONG = Object.keys(CUFFS);
 /** A skirt or a loose shirt lies on a big tail, which has only a bit of a line above it then: none is better, up to so many metres. */
 const SHORTEST_RIMS: Record<string, number> = { pinafore: 0.3, pyjamas: 0.14 };
 /** Straps and sashes have fewer corners from further away, and are thicker for rough cloth not to come through them. */
-const BY_LEVEL = ['robe', 'coat'];
+const BY_LEVEL = ['robe', 'coat', 'pinafore'];
 async function saveEach(name: string, parts: () => any[], hides: Hides, levels: Levels) {
   for (const [level, error] of perLevel(levels)) {
     Reflect.set(globalThis, 'draftLevel', level);
