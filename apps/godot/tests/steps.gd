@@ -19,8 +19,8 @@ const ELBOW_STIRS := 0.05
 # In so many frames of an emote some part of it gets this far, in metres
 const WINDOW := 15
 const STIRS := 0.003
-# How far lower a foot may be than when someone stands, which is a little above the ground, and what counts as standing on it, in metres
-const IN := 0.009
+# How far lower a foot may be than when someone stands, which is 12 mm above the ground, and what counts as standing on it, in metres
+const IN := 0.01
 const STANDS := 0.003
 # How far a foot on the ground may get in a frame, and in those that turn on their feet or set off for long steps
 const SLIDES := 0.009
