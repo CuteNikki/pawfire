@@ -125,6 +125,7 @@ static func key_of(look: Dictionary, level: int) -> String:
 	var face: String = look.get("face", "none")
 	if face != "none": for piece: String in info.faces[face][look.species][str(level)]: parts.append("%s-%d" % [piece, level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])
+	if look.back != "none": parts.append("back-%s-%d" % [look.back, level])
 	return " ".join(parts)
 
 

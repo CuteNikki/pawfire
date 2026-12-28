@@ -17,6 +17,7 @@ const int HAT = 5;
 const int CLOTHES = 6;
 const int GLASSES = 8;
 const int CLOSE_HAT = 9;
+const int BACK = 10;
 const int FACE = 11;
 
 // What an animal has on its body whatever the pattern
@@ -110,6 +111,9 @@ uniform vec3 face_dye;
 uniform vec3 clothes_dye;
 uniform vec3 clothes_mark;
 uniform int clothes_print;
+uniform vec3 back_dye;
+uniform vec3 back_mark;
+uniform int back_print;
 
 varying vec3 own;
 varying vec3 spot;
@@ -126,7 +130,8 @@ void vertex() {
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
 	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, spot, MODEL_MATRIX);
-	if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, spot, CUSTOM2.w, MODEL_MATRIX);
+	if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, spot, CUSTOM2.w, legs.w, MODEL_MATRIX);
+	else if (piece == BACK) VERTEX += on_back(VERTEX, spot, CUSTOM2.w, MODEL_MATRIX);
 	vec4 closer = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, hangs_nearer(spot), 0.0));
 	STEP_OUT;
 	if (piece == NECKWEAR && !IN_SHADOW_PASS) POSITION.z = closer.z / closer.w * POSITION.w;
@@ -447,7 +452,8 @@ void fragment() {
 	else if (piece == CLOTHES) {
 		paint = fabric(clothes_dye, clothes_mark, clothes_print, 0.17, 1.0);
 		shade = chin;
-	} else paint = fabric(clothes_dye, clothes_mark, clothes_print, 0.08, 1.0);
+	} else if (piece == BACK) paint = fabric(back_dye, back_mark, back_print, 0.22, 1.0);
+	else paint = fabric(clothes_dye, clothes_mark, clothes_print, 0.08, 1.0);
 	// A thin line of light along the top of the shape, inside the drawn outline
 	if (piece != HEAD && piece != BELL) {
 		float edge = 1.0 - max(dot(normalize(-(VIEW_MATRIX * vec4(stands_at, 1.0)).xyz), NORMAL), 0.0);

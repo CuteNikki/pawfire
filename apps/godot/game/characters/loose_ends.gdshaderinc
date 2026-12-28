@@ -12,6 +12,8 @@ instance uniform vec4 hem : instance_index(1);
 instance uniform vec4 legs : instance_index(2);
 // How far ahead its front is where it begins to hang and at the hem, and how far to the side its sides are at both, in metres
 instance uniform vec4 cloth_around : instance_index(3);
+// How much further out what's on the back is than on bare fur, on the chest and behind, in metres
+instance uniform vec2 back_out : instance_index(4);
 
 // Where an end begins below the knot, and where it's all loose
 const float KNOT = 0.44;
@@ -51,8 +53,6 @@ vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
 	return vec3(clamp(aside, -ENDS_MOST, ENDS_MOST), min(lifted, ENDS_MOST) * 0.4, clamp(lifted, 0.0, ENDS_MOST)) * loose;
 }
 
-// Only once the line around a character does the same, or they'd part: see `cloth_moved` in outline.gdshader
-const bool CLOTH_MOVES = false;
 // How far a wind of 8 m/s moves the loosest hem, in metres, and how much it flutters
 const float CLOTH_BLOWN = 0.07;
 const float CLOTH_FLUTTERS = 0.4;
@@ -81,10 +81,10 @@ const vec2 LAP_FRONT = vec2(0.0, 0.1);
 const float CLOTH_LIES = 0.014;
 const float CLOTH_SPREADS = 0.7;
 
-// How far a corner of cloth is moved, where `down` is how far it is on the way to the hem, from 0 to 1
-vec3 cloth_moved(vec3 vertex, vec3 rest, float down, mat4 model) {
-	if (!CLOTH_MOVES || down <= 0.0) return vec3(0.0);
-	float loose = pow(down, 1.4) * legs.w * (1.0 - smoothstep(STANDS, LIES, distance(vertex, rest))) * (1.0 - legs.x);
+// How far a corner of cloth is moved, where `down` is how far it is on the way to the hem, and `moves` how easily it does, both from 0 to 1
+vec3 cloth_moved(vec3 vertex, vec3 rest, float down, float moves, mat4 model) {
+	if (down <= 0.0) return vec3(0.0);
+	float loose = pow(down, 1.4) * moves * (1.0 - smoothstep(STANDS, LIES, distance(vertex, rest))) * (1.0 - legs.x);
 	vec2 out_there = rest.xz / max(length(rest.xz), 0.01);
 	vec2 at = model[3].xz;
 	vec3 blown = transpose(mat3(model)) * vec3(WIND_WAY.x, 0.0, WIND_WAY.y);
@@ -114,4 +114,14 @@ vec3 cloth_moved(vec3 vertex, vec3 rest, float down, mat4 model) {
 		by += vec3(out_there.x * CLOTH_SPREADS, 1.0, out_there.y * CLOTH_SPREADS) * sunk;
 	}
 	return by;
+}
+
+// What's on the back lies on the clothes below it, whatever those are: this far away from the middle of the chest
+const vec3 BACK_MIDDLE = vec3(0.0, 0.38, 0.0);
+const float BACK_BEHIND = 0.1;
+// A cape hangs as loosely as cloth can
+vec3 on_back(vec3 vertex, vec3 rest, float down, mat4 model) {
+	vec3 out_there = normalize(rest - BACK_MIDDLE);
+	float behind = smoothstep(0.0, BACK_BEHIND, -rest.z);
+	return out_there * mix(back_out.x, back_out.y, behind) + cloth_moved(vertex, rest, down, 1.0, model);
 }

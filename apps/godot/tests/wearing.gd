@@ -62,6 +62,10 @@ const SOLE_AT := Vector2(0.105, 0.03)
 const SOLE_SIZE := Vector2(0.066, 0.082)
 # How far off the shapes for further away may be, in metres: much less than a pixel there
 const ROUGH: Array[float] = [0.0005, 0.0005, 0.003]
+# The lowest puff of a vest and the ends of a knot are pressed in by feet that are pulled in all the way, by so much
+const PRESSED: Dictionary[String, float] = { vest = 0.005, sailor = 0.0075 }
+# Clothes that lie on top of a long tail have no line around it
+const LIES_ON_TAILS: Array[String] = ["pinafore"]
 # How far around a neck a coat is, and how much a chin goes up for whoever looks up, in metres
 const NECK_WIDE := 0.13
 const LOOKS_UP := 0.02
@@ -78,6 +82,7 @@ func run() -> void:
 			for glasses: String in Looks.GLASSES: is_there({ species = species, glasses = glasses }, level)
 			for face: String in Looks.FACES: is_there({ species = species, face = face }, level)
 		for neck: String in Looks.NECKWEAR: is_there({ neck = neck }, level)
+		for back: String in Looks.BACKS: is_there({ back = back }, level)
 	for name in known: is_whole(name, known[name])
 	for species: String in Looks.SPECIES:
 		for level in LEVELS:
@@ -141,7 +146,7 @@ func is_drawn(one: Image, what: String, pieces: int) -> void:
 	is_equal(found, pieces, "pieces of %s" % what)
 
 func wearing(what: Dictionary) -> Dictionary:
-	return { species = "cat", clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true)
+	return { species = "cat", clothes = "none", hat = "none", glasses = "none", neck = "none", back = "none" }.merged(what, true)
 
 func is_there(what: Dictionary, level: int) -> void:
 	for name in CharacterShapes.key_of(wearing(what), level).split(" "):
@@ -407,7 +412,8 @@ func soles_free() -> void:
 	for level in LEVELS:
 		var foot := foot_of(known["cat-body-%d" % level])
 		for clothes: String in Looks.CLOTHES:
-			if clothes == "none": continue
+			# Hems that hang are laid over the legs when they're drawn
+			if clothes == "none" or clothes in CharacterShapes.info.hangs: continue
 			var cloth: CharacterPart = known["clothes-%s-%d" % [clothes, level]]
 			var near: Array[int] = []
 			for i in cloth.positions.size():
@@ -437,7 +443,7 @@ func soles_free() -> void:
 					if sole and sole.position.y - at.y > most:
 						most = sole.position.y - at.y
 						how = "%s, legs at %.2f" % [bent[one], one[0]]
-			is_true(most < ROUGH[level], "%s-%d is %.4f in front of a sole: %s" % [clothes, level, most, how])
+			is_true(most < ROUGH[level] + PRESSED.get(clothes, 0.0), "%s-%d is %.4f in front of a sole: %s" % [clothes, level, most, how])
 	animal.free()
 
 # Only a left leg
@@ -478,7 +484,7 @@ func tail_rims() -> void:
 		if clothes == "none": continue
 		for species: String in Looks.SPECIES:
 			var what := "%s-%s" % [clothes, species]
-			is_true(what in CharacterShapes.info.rims, "%s has no line around its tail" % what)
+			is_true(what in CharacterShapes.info.rims or clothes in LIES_ON_TAILS and not CharacterShapes.species(species).tail.short, "%s has no line around its tail" % what)
 			if clothes not in ["raincoat", "overalls"] or not CharacterShapes.species(species).tail.short: continue
 			for level in LEVELS:
 				var rim: CharacterPart = known["tail-%s-%d" % [what, level]]
@@ -491,6 +497,9 @@ func tail_rims() -> void:
 				for i in ways.size() - 1: most = maxf(most, ways[i + 1] - ways[i])
 				is_true(most < RIM_GAP, "the line around the tail of %s-%d has a gap of %.2f" % [what, level, most])
 
+# What hangs loosely gives way to a paw, and a wide sleeve to the chest, by so much, in metres
+const GIVES_WAY: Dictionary[String, Dictionary] = { pinafore = { body = 0.0575 }, robe = { body = 0.013, sleeve = 0.02 }, coat = { body = 0.013 } }
+
 # How far clothes stand off beside an arm is what's known about them, for arms to hang down next to them and not in them
 func beside() -> void:
 	for clothes: String in Looks.CLOTHES:
@@ -499,7 +508,7 @@ func beside() -> void:
 		if clothes != "none":
 			measured.body = stands_off("clothes-%s-0" % clothes, false, BESIDE)
 			measured.sleeve = stands_off("clothes-%s-0" % clothes, true, ALONG_ARM)
-		for what: String in measured: is_true(absf(measured[what] - off[what]) < RIGHT, "the %s of %s stands off by %.4f and not %.4f" % [what, clothes, measured[what], off[what]])
+		for what: String in measured: is_true(absf(measured[what] - GIVES_WAY.get(clothes, {}).get(what, 0.0) - off[what]) < RIGHT, "the %s of %s stands off by %.4f and not %.4f" % [what, clothes, measured[what], off[what]])
 
 # At most, to the side, and for an arm on the side that faces the body
 func stands_off(name: String, is_arm: bool, heights: Array) -> float:
