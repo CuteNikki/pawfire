@@ -705,14 +705,19 @@ static func _jump_5(pose: Joints, _time: float, _effort: float) -> void:
 # Out to the side and forward, as straight up the head would hide it
 static func _wave_1(pose: Joints, time: float, _effort: float) -> void:
 	var wave := sin(beat_of(time) * 2.2)
-	pose.right_arm = 2.2 + wave * 0.36
-	pose.right_arm_swing = 0.4
-	pose.raised_stretch = WAVES_HIGH
+	# Out to its side, and up from the elbow on, which hardly moves
+	pose.right_arm = 1.7 + wave * 0.06
+	pose.right_arm_swing = 0.3
+	pose.right_elbow = 0.42 + wave * 0.42
+	pose.right_elbow_way = ELBOW_UP * 0.8
+	pose.raised_stretch = 0.35
+	pose.left_elbow = 0.4
 	pose.shift = 0.03
-	pose.sway = 0.05
-	pose.chest_sway = -0.02 + wave * 0.035
+	pose.sway = 0.03
+	# Its head makes room for the paw
+	pose.chest_sway = -0.12 + wave * 0.03
 	pose.chest_twist = 0.12
-	pose.tilt = 0.12
+	pose.tilt = -0.13 - wave * 0.03
 	# The tail joins in
 	raise(pose)
 	pose.tail_wag = wave * -0.45
