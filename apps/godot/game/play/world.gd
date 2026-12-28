@@ -516,6 +516,7 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 	if on == &"water":
 		scene.nature.splashes.plop(at.x, at.z, SNOW_PLOP)
 		return
+	if scene.things.douse(at) >= 0: noises.hiss(at)
 	noises.snow(at, &"breaks")
 	heaven.flying.burst(at, 1.0, way)
 	if on == &"branches": heaven.flying.burst(at - Vector3(0, BELOW_BRANCHES, 0), OFF_BRANCHES)
