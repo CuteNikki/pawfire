@@ -36,6 +36,10 @@ const CHEST_AT := Vector3(0, 0.33, 0)
 const HEAD_AT := Vector3(0, 0.795, 0.01)
 const ARM_AT := Vector3(0.112, 0.425, 0)
 const LEG_AT := Vector3(0.1, 0.18, 0)
+## Whoever sits with their feet up has them further ahead, as with bent knees, or they'd be in the belly and cloth would come through
+## the soles: from which angle on, and by how much for each radian further, in metres.
+const FEET_UP := -1.36
+const FEET_AHEAD := 0.11
 const ARM_LENGTH := 0.2
 ## Where the paw begins.
 const WRIST := -0.12
@@ -1087,7 +1091,7 @@ func _apply() -> void:
 func _leg(side: float, swing: float) -> Transform3D:
 	var planting := 1.0 - maxf(pose.rest, pose.loose)
 	var turned := Quaternion(Basis.from_euler(Vector3(swing, pose.leg_spread * side, 0.0), EULER_ORDER_YXZ))
-	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y, 0.0)
+	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y, pose.rest * maxf(0.0, FEET_UP - swing) * FEET_AHEAD)
 	if planting < 0.01: return Transform3D(Basis(turned), at)
 	var back := _hips_turn.inverse()
 	# Where the leg would be if the hips were straight up

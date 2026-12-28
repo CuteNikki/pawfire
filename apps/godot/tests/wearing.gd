@@ -35,6 +35,16 @@ const ALONG_ARM := [-0.18, -0.06]
 const AROUND := 0.02
 # How well it's known how far something stands off
 const RIGHT := 0.003
+const LEFT_LEG := 4
+const RIGHT_LEG := 5
+const WAIST := 6
+# For how many seconds someone sits in each way
+const SITS_FOR := 8
+# Where a sole's soft parts are, seen from below, and how far around that no cloth may be
+const SOLE_AT := Vector2(0.105, 0.03)
+const SOLE_SIZE := Vector2(0.066, 0.082)
+# How far off the shapes for further away may be, in metres: much less than a pixel there
+const ROUGH: Array[float] = [0.0005, 0.0005, 0.003]
 # Where a tail comes out of any clothes
 const TAIL_OUT := -0.14
 
@@ -60,6 +70,7 @@ func run() -> void:
 	names()
 	beside()
 	feet()
+	soles_free()
 
 # Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
 func mouths() -> void:
@@ -298,7 +309,7 @@ func names() -> void:
 			is_true(gap > NAME_GAP, "the name of a %s is %.3f above its %s" % [species, gap, hat])
 			is_true(taller >= 0.0 and taller < 0.4, "%s makes a %s %.3f taller" % [hat, species, taller])
 
-# Feet stick out ahead of whoever sits, where their soles are seen: no cloth is in front of them. And bodies end where they stand
+# Bodies end where they stand
 func feet() -> void:
 	var soles: float = CharacterShapes.info.soles
 	for species: String in Looks.SPECIES:
@@ -306,14 +317,65 @@ func feet() -> void:
 		var body: CharacterPart = known["%s-body-0" % species]
 		for i in body.positions.size(): if body.joints[i * JOINTS] not in LEFT_ARM + RIGHT_ARM: lowest = minf(lowest, body.positions[i].y)
 		is_true(absf(lowest - soles) < 0.002, "a %s ends %.3f from its soles" % [species, lowest - soles])
-	for clothes: String in Looks.CLOTHES:
-		if clothes == "none": continue
-		var front := 0.0
-		var cloth: CharacterPart = known["clothes-%s-0" % clothes]
-		for i in cloth.positions.size():
-			var at := cloth.positions[i]
-			if cloth.joints[i * JOINTS] not in LEFT_ARM + RIGHT_ARM and absf(absf(at.x) - Animal.LEG_AT.x) < 0.03 and absf(at.y - Animal.LEG_AT.y) < 0.06: front = maxf(front, at.z)
-		is_true(front < Animal.LEG_AT.y - soles, "%s reach %.3f ahead, and soles only %.3f" % [clothes, front, Animal.LEG_AT.y - soles])
+
+# Whichever way someone sits or lies, no cloth is in front of their soles. All animals have the same feet, and both are alike.
+func soles_free() -> void:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(3).next))
+	var ways: Array[Callable] = [Poses.sit, Poses.lie, Poses.lie_on_side, Poses.lie_on_back]
+	for some: Array in Fidgets.SITTING: for way: Callable in some: if way not in ways: ways.append(way)
+	is_true(ways.size() > 30, "only %d ways to sit" % ways.size())
+	# Many of them are the same for the legs and the waist
+	var bent: Dictionary[Array, String] = {}
+	for way in ways: for i in SITS_FOR * 10:
+		var pose := Joints.new()
+		way.call(pose, i / 10.0, 1.0)
+		for leg: float in [pose.left_leg, pose.right_leg]: bent[[snappedf(leg, 0.02), snappedf(pose.leg_spread, 0.02), snappedf(pose.chest_lean, 0.03), snappedf(pose.chest_twist, 0.03), snappedf(pose.chest_sway, 0.03)]] = way.get_method()
+	var to_hips := Transform3D(Basis.IDENTITY, -Animal.HIPS_AT)
+	for level in LEVELS:
+		var foot := foot_of(known["cat-body-%d" % level])
+		for clothes: String in Looks.CLOTHES:
+			if clothes == "none": continue
+			var cloth: CharacterPart = known["clothes-%s-%d" % [clothes, level]]
+			var near: Array[int] = []
+			for i in cloth.positions.size():
+				var at := cloth.positions[i]
+				if cloth.joints[i * JOINTS] not in LEFT_ARM + RIGHT_ARM and at.z > 0.0 and at.y < 0.45 and at.x > -0.06: near.append(i)
+			var most := 0.0
+			var how := ""
+			for one: Array in bent:
+				animal.pose = Joints.new()
+				animal.pose.rest = 1.0
+				animal.pose.leg_spread = one[1]
+				var leg := animal._leg(1.0, one[0])
+				var bones: Dictionary[int, Transform3D] = {
+					0: to_hips,
+					LEFT_LEG: leg * Transform3D(Basis.IDENTITY, -Animal.LEG_AT),
+					RIGHT_LEG: animal._leg(-1.0, one[0]) * Transform3D(Basis.IDENTITY, -Animal.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
+					WAIST: Transform3D(Basis(Animal._turned(one[2], one[3], one[4])), Animal.CHEST_AT - Animal.HIPS_AT) * Transform3D(Basis.IDENTITY, -Animal.CHEST_AT),
+				}
+				# As seen from the foot
+				var back := bones[LEFT_LEG].affine_inverse()
+				for joint in bones: bones[joint] = back * bones[joint]
+				for i in near:
+					var at := Vector3.ZERO
+					for k in range(i * JOINTS, (i + 1) * JOINTS): if cloth.weights[k] > 0.0: at += bones[cloth.joints[k]] * cloth.positions[i] * cloth.weights[k]
+					if Vector2((at.x - SOLE_AT.x) / SOLE_SIZE.x, (at.z - SOLE_AT.y) / SOLE_SIZE.y).length() > 1.0: continue
+					var sole := foot.intersect_ray(Vector3(at.x, -1.0, at.z), Vector3.UP)
+					if sole and sole.position.y - at.y > most:
+						most = sole.position.y - at.y
+						how = "%s, legs at %.2f" % [bent[one], one[0]]
+			is_true(most < ROUGH[level], "%s-%d is %.4f in front of a sole: %s" % [clothes, level, most, how])
+	animal.free()
+
+# Only a left leg
+func foot_of(body: CharacterPart) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for i in range(0, body.index.size(), 3):
+		var three := body.index.slice(i, i + 3)
+		if Array(three).all(func(corner: int) -> bool: return body.joints[corner * JOINTS] == LEFT_LEG): for corner in three: faces.append(body.positions[corner])
+	var foot := TriangleMesh.new()
+	foot.create_from_faces(faces)
+	return foot
 
 # How far clothes stand off beside an arm is what's known about them, for arms to hang down next to them and not in them
 func beside() -> void:
