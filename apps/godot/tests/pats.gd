@@ -1,54 +1,131 @@
 extends "res://tests/checks.gd"
-# Whether a pat really touches the head it's for, with an arm that's only as long as an arm, and with the same paw all the time
+# Pats as the world plays them, with both of them moving: the paw gets onto the head or the hat, with the same paw all the time, an arm
+# that's only as long as an arm, air between their heads, and no jump from the first moment until it's over
 
 const FRAME := 1.0 / 60
-# In seconds: until the paw is there, and until it goes back
-const THERE := 0.75
+# In seconds: until the paw is there, until it goes back, and until both stand there again
+const THERE := 0.85
 const GOES := 2.4
-# How far the middle of the paw is from the spot at most, in metres: the paw itself, what it moves, and what the other one moves meanwhile
-const TOUCHES := 0.16
+const OVER := 3.8
+# From when on it no longer reaches for that head, as `World` has it
+const BOWS := 2.75
+# How far the middle of the paw is from the spot at most, in metres, and for those who don't duck, whose heads are out of reach
+const TOUCHES := 0.075
+const TOUCHES_LYING := 0.16
 const LONGEST := 0.26
+# The furthest a paw and a head get in a frame, in metres
+const PAW_JUMP := 0.08
+const HEAD_JUMP := 0.037
+# How far apart their heads stay while it pats, in metres
+const AIR := 0.01
+# How far up on the head the paw is at least, in radians from its middle
+const UP := 0.35
+# The same from further down a slope, or from where someone in the browser game stands
+const UP_ELSEWHERE := 0.2
 
 func run() -> void:
-	for how: StringName in [&"idle", &"sit", &"lie"]: for style in Poses.ways_of(&"pat").size(): for species: String in ["cat", "axolotl", "bunny"]:
-		_pat(how, style, species)
+	var n := 0
+	for hat: String in Looks.HATS: for angle: float in [Pats.AHEAD, -Pats.ASIDE, 2.8]: for sits: bool in [false, true]:
+		n += 1
+		# Whoever sits is patted from ahead only if there's no other room
+		_pat({ hat = hat, angle = angle, how = &"sit" if sits else &"", style = n % 4, species = Looks.SPECIES[n % Looks.SPECIES.size()] })
+	for own_hat: String in Looks.HATS: _pat({ own_hat = own_hat, angle = Pats.ASIDE, style = 1 })
+	# Every kind with every other
+	for one in Looks.SPECIES.size(): for other in Looks.SPECIES.size():
+		n += 1
+		_pat({ own_species = Looks.SPECIES[one], species = Looks.SPECIES[other], hat = Looks.HATS[n % Looks.HATS.size()], angle = Pats.AHEAD if n % 2 else Pats.ASIDE, style = n % 4 })
+	for up: float in [-0.25, 0.25]: for angle: float in [Pats.AHEAD, Pats.ASIDE]: _pat({ up = up, angle = angle })
+	for style in 4: for how: StringName in [&"lie", &"sleep"]: _pat({ how = how, style = style })
+	_pat({ ring = true })
+	for how: StringName in [&"dance", &"cheer"]: _pat({ how = how, angle = Pats.ASIDE })
+	# Someone in the browser game stands further away, and turned to one side
+	for turned: float in [-1.35, 1.35]: _pat({ angle = 0.9, apart = 0.85, turned = turned })
+	_pat({ angle = Pats.ASIDE, leaves = true })
+	_pat({ angle = Pats.ASIDE, slow = true })
+	# Everyone sees the same way, also from a little off
+	for angle: float in [0.45, 0.55, 1.4, -1.5]: is_equal(Pats.side_of(angle + 0.02), Pats.side_of(angle - 0.02), "%.2f: the same paw for everyone" % angle)
 
-func _pat(how: StringName, style: int, species: String) -> void:
-	var state := Animal.State.new()
-	state.grounded = true
-	var other := _make(species, "other")
-	other.rotation.y = 0.0 if how == &"lie" else 0.5
-	if how != &"idle": other.play(how)
-	for i in ceili(1.0 / FRAME): other.update(state, FRAME)
-	var one := _make("cat", "someone")
-	var head := other.head_top()
-	one.position = Vector3(head.x if how == &"lie" else 0.0, 0.0, (head.z if how == &"lie" else 0.0) + Player.APART[&"pat"])
-	one.rotation.y = PI
+func _pat(how: Dictionary) -> void:
+	var pose: StringName = how.get("how", &"")
+	var lies := Animal.is_lying(pose)
+	var ducks: bool = not lies and not how.has("ring")
+	var frame := FRAME * (2.0 if how.has("slow") else 1.0)
+	var states: Array[Animal.State] = []
+	for i in 2:
+		var state := Animal.State.new()
+		state.grounded = true
+		states.append(state)
+	var other := _make(how.get("species", "cat"), how.get("hat", "none"), "other")
+	other.rotation.y = 0.0 if lies else 0.5
+	if how.has("ring"):
+		other.has_floatie = true
+		states[1].floating = true
+	if pose: other.play(pose, Choreography.new(3, 0) if pose == &"dance" else null)
+	for i in 40: other.update(states[1], 0.03)
+	var one := _make(how.get("own_species", "bear"), how.get("own_hat", "none"), "someone")
+	var angle: float = how.get("angle", Pats.AHEAD)
+	var sits := pose == &"sit"
+	var up: float = how.get("up", 0.0)
+	var way := Vector3.BACK.rotated(Vector3.UP, other.rotation.y + angle)
+	if ducks: one.position = way * float(how.get("apart", Pats.stands(angle, sits, other._hat, one._hat, -up))) + Vector3.UP * up
+	else: one.position = (other.head_top() * Vector3(1, 0, 1)) + way * Player.APART[&"pat"]
+	one.rotation.y = atan2(-way.x, -way.z) + float(how.get("turned", 0.0 if ducks else Player.PAT_TURN))
 	var takes := EveryWay.Fixed.new()
-	takes.its_style = style
+	takes.its_style = how.get("style", 0)
+	for i in 30: one.update(states[0], 0.03)
 	one._takes = takes
 	one.play(&"pat")
-	var furthest := 0.0
-	var longest := 0.0
-	var paws := {}
-	for i in ceili(GOES / FRAME):
-		one.reach_for = other.pat_spot(one.position)
-		other.update(state, FRAME)
-		one.update(state, FRAME)
-		if i * FRAME < THERE: continue
-		var is_left := one.pose.left_reach > one.pose.right_reach
-		paws[is_left] = true
-		furthest = maxf(furthest, one.paw_spot(is_left).distance_to(one.reach_for))
-		longest = maxf(longest, ArmSpots.length(one, is_left))
-	var named := "%s, %s %s" % [(Poses.ways_of(&"pat")[style] as Callable).get_method(), species, how]
-	is_true(furthest <= TOUCHES, "%s: the paw is %.1f cm from the head" % [named, furthest * 100.0])
-	is_true(longest <= LONGEST, "%s: the arm is %.1f cm long" % [named, longest * 100.0])
-	is_equal(paws.size(), 1, "%s: with how many paws" % named)
+	var miss := 0.0
+	var long := 0.0
+	var air := INF
+	var least_up := INF
+	var paw_jump := 0.0
+	var head_jump := 0.0
+	var sides := {}
+	var before: Array[Vector3] = []
+	for i in ceili(OVER / frame):
+		var time := i * frame
+		if how.has("leaves") and time > 1.6:
+			states[1].speed = 3.0
+			other.position += Vector3.BACK.rotated(Vector3.UP, other.rotation.y) * 3.0 * frame
+			if other.position.distance_to(one.position) > 1.6: one.stop_looping()
+		if one.emote == &"pat":
+			one.reach_for_head(other)
+			if time < BOWS: other.pat(one.position, one.is_patting())
+		other.update(states[1], frame)
+		one.update(states[0], frame)
+		var is_left := one._pat_side < 0
+		var now: Array[Vector3] = [one.to_local(one.paw_spot(true)), one.to_local(one.paw_spot(false)), other.to_local(other.head_place().origin)]
+		if before:
+			paw_jump = maxf(paw_jump, maxf(now[0].distance_to(before[0]), now[1].distance_to(before[1])))
+			head_jump = maxf(head_jump, now[2].distance_to(before[2]))
+		before = now
+		for left: bool in [true, false]: long = maxf(long, ArmSpots.length(one, left))
+		if one.emote == &"pat": sides[one._way_side] = true
+		if time < THERE or time > GOES: continue
+		miss = maxf(miss, one.paw_spot(is_left).distance_to(one.reach_for))
+		if ducks and i % 10 == 0:
+			var place := other.head_place().orthonormalized()
+			var own := one.head_place().orthonormalized()
+			# Beside a thin tip, one of the two finds far too little
+			air = minf(air, maxf(Pats.air(own, one._hat, place, other._hat), Pats.air(place, other._hat, own, one._hat)))
+			least_up = minf(least_up, asin((place.basis.inverse() * (one.reach_for - place.origin)).normalized().y))
+	var named := str(how)
+	is_equal(sides.size(), 1, "%s: with how many paws" % named)
+	is_true(long <= LONGEST, "%s: an arm is %.1f cm long" % [named, long * 100.0])
+	# Those who walk away or dance keep moving by themselves
+	var slower := 2.0 if how.has("slow") else 1.0
+	is_true(paw_jump <= PAW_JUMP * slower, "%s: a paw jumps %.1f cm" % [named, paw_jump * 100.0])
+	if not how.has("leaves"): is_true(head_jump <= HEAD_JUMP * slower, "%s: the head jumps %.1f cm" % [named, head_jump * 100.0])
+	if not how.has("leaves") and not how.has("ring"): is_true(miss <= (TOUCHES if ducks else TOUCHES_LYING), "%s: the paw is %.1f cm from the head" % [named, miss * 100.0])
+	if ducks and not how.has("leaves"):
+		is_true(air >= AIR, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
+		is_true(least_up >= (UP_ELSEWHERE if up or how.has("apart") else UP), "%s: the paw is %.2f up on the head" % [named, least_up])
 	one.free()
 	other.free()
 
-func _make(species: String, who: String) -> Animal:
-	var animal := Animal.new(Looks.random_look(PawRandom.new(4).next).merged({ species = species, hat = "none", clothes = "none", neck = "none" }, true))
+func _make(species: String, hat: String, who: String) -> Animal:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(4).next).merged({ species = species, hat = hat, clothes = "none", neck = "none" }, true))
 	root.add_child(animal)
 	animal.set_who(who)
 	return animal
