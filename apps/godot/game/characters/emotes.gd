@@ -5,7 +5,7 @@ extends RefCounted
 
 static var SETS: Dictionary[StringName, Array] = {
 	&"wave": [_wave_1, _wave_2, _wave_3, _wave_4, _wave_5, _wave_6, _wave_7],
-	&"bow": [_bow_1, _bow_2, _bow_3],
+	&"bow": [_bow_1, _bow_2, _bow_3, _bow_4, _bow_5],
 	&"yes": [_yes_1, _yes_2, _yes_3, _yes_4, _yes_5],
 	&"no": [_no_1, _no_2, _no_3, _no_4, _no_5],
 	&"shrug": [_shrug_1, _shrug_2, _shrug_3, _shrug_4, _shrug_5],
@@ -304,46 +304,111 @@ static func _wave_7(pose: Joints, time: float, _effort: float) -> void:
 
 # --- Bowing
 
-# One paw on its belly, and the other one out of the way
+# One paw on its belly, the other one out of the way, and a foot back
 static func _bow_1(pose: Joints, time: float, _effort: float) -> void:
-	var down := Poses.held(0.1, 2.0, time, 0.5)
+	var steps := Poses.held(0.0, 2.15, time, 0.35)
+	var down := Poses.held(0.15, 2.0, time, 0.5)
 	pose.lean = down * 0.24
 	pose.chest_lean = down * 0.5
 	pose.nod = down * 0.22
+	pose.rise = down * -0.016
+	pose.shift = steps * 0.02
 	Arms.right(pose, Arms.BELLY, Poses.held(0.0, 2.1, time, 0.3))
 	pose.left_arm = 0.4 + down * 0.8
 	pose.left_arm_swing = down * 0.6
-	pose.left_elbow = 0.3 + down * 0.35
+	pose.left_elbow = 0.3 + down * 0.35 + Poses.during(0.3, 0.9, time) * 0.3
+	Footwork.put(pose, true, Vector4(0, 0, steps * 0.15, 0))
+	Footwork.put(pose, false, Vector4(0, steps * -0.07, steps * 0.15, steps * -0.45), 0.015 * sin(steps * PI))
 	pose.tail_lift = down * 0.22
+	_stirs(pose, time, down)
 
 
-# Paws out and one foot back, as with a dress
+# Paws out and one foot behind the other, as with a dress
 static func _bow_2(pose: Joints, time: float, _effort: float) -> void:
-	var down := Poses.held(0.1, 2.0, time, 0.45)
-	pose.right_arm = 0.5 + down * 0.15
-	pose.left_arm = pose.right_arm
+	var steps := Poses.held(0.0, 2.15, time, 0.4)
+	var down := Poses.held(0.2, 2.0, time, 0.5)
+	var swishes := sin(time * 5.0) * 0.08 * down
+	pose.right_arm = 0.5 + down * 0.15 + swishes
+	pose.left_arm = 0.5 + down * 0.15 - swishes
 	pose.right_arm_swing = 0.1
 	pose.left_arm_swing = pose.right_arm_swing
 	pose.right_elbow = 0.2 + down * 1.15
 	pose.left_elbow = pose.right_elbow
 	pose.right_elbow_way = Poses.ELBOW_UP * 0.8
 	pose.left_elbow_way = pose.right_elbow_way
-	pose.left_leg = down * 0.5
-	pose.squash = down * -0.08
+	pose.rise = down * -0.03
+	pose.squash = down * -0.03
+	pose.shift = steps * -0.02
 	pose.chest_lean = down * 0.22
 	pose.nod = down * 0.2
 	pose.tilt = down * 0.14
+	Footwork.put(pose, true, Vector4(steps * -0.055, steps * -0.075, steps * 0.1, steps * -0.5), 0.015 * sin(steps * PI))
+	Footwork.put(pose, false, Vector4(0, 0, steps * 0.35, 0))
 	pose.tail_wag = sin(time * 5.0) * 0.25
+	_stirs(pose, time, down)
 
 
-# Quick and proper, with its paws behind its back
+# Quick and proper, with its heels together and its paws behind its back
 static func _bow_3(pose: Joints, time: float, _effort: float) -> void:
 	var down := Poses.held(0.15, 1.0, time, 0.3) + Poses.held(1.2, 2.0, time, 0.3) * 0.6
+	var on := Poses.held(0.0, 2.2, time, 0.35)
+	# Up on its toes before each of them
+	var tips := Poses.during(0.0, 0.35, time) * 0.6 + Poses.during(0.8, 1.35, time)
 	Arms.both(pose, Arms.BEHIND, Poses.held(0.0, 2.2, time, 0.45))
 	pose.lean = down * 0.2
-	pose.chest_lean = down * 0.4
-	pose.nod = down * 0.26
+	pose.chest_lean = down * 0.4 - tips * 0.06
+	pose.nod = down * 0.26 - tips * 0.04
+	_tiptoes(pose, tips, on * 0.35)
 	pose.tail_lift = 0.08 + down * 0.25
+
+
+# As on a stage: a paw that rolls down from above, over a heel put ahead
+static func _bow_4(pose: Joints, time: float, _effort: float) -> void:
+	var steps := Poses.held(0.0, 2.15, time, 0.4)
+	var down := Poses.held(0.45, 2.0, time, 0.55)
+	var rolls := (time - 0.45) * 8.0
+	var on := steps * (1.0 - down * 0.35)
+	pose.surge = down * -0.025
+	pose.shift = steps * -0.025
+	pose.rise = down * -0.024
+	pose.lean = down * 0.16
+	pose.chest_lean = down * 0.46 - steps * 0.06
+	pose.nod = down * 0.2 - (steps - down) * 0.1
+	pose.chest_twist = steps * 0.14 - down * 0.3
+	pose.right_arm = lerpf(0.45, 1.3, on) - down * 0.45
+	pose.right_arm_swing = down * -0.45
+	pose.right_elbow = lerpf(0.4, 0.95, steps) + down * sin(rolls) * 0.3
+	pose.right_elbow_way = lerpf(Poses.ELBOW_UP * 0.85, cos(rolls) * 0.5, down)
+	pose.left_arm = 0.45 + steps * 0.4
+	pose.left_arm_swing = steps * 0.4 + down * 0.25
+	pose.left_elbow = 0.35 + steps * 0.8
+	pose.left_elbow_way = 0.6
+	Footwork.put(pose, true, Vector4(steps * 0.015, steps * 0.08, steps * 0.25, steps * 0.42), 0.012 * sin(steps * PI))
+	Footwork.put(pose, false, Vector4(0, 0, steps * 0.3, 0))
+	pose.tail_lift = down * 0.3
+
+
+# One for each side of the audience, with a paw on its heart
+static func _bow_5(pose: Joints, time: float, _effort: float) -> void:
+	var first := Poses.held(0.05, 1.1, time, 0.35)
+	var second := Poses.held(1.05, 2.1, time, 0.35)
+	var down := first + second
+	var side := first - second
+	var on := Poses.held(0.0, 2.15, time, 0.3)
+	Arms.right(pose, Arms.BELLY, on)
+	pose.left_arm = 0.45 + on * 0.35 + down * 0.15
+	pose.left_arm_swing = on * 0.3
+	pose.left_elbow = 0.35 + on * 0.3 + down * 0.4
+	pose.left_elbow_way = 0.7
+	pose.twist = side * 0.28
+	pose.chest_twist = side * 0.16
+	pose.lean = down * 0.12
+	pose.chest_lean = down * 0.42
+	pose.nod = down * 0.18
+	pose.rise = down * -0.016
+	_on(pose, side, 0.9, 0.2)
+	pose.tail_wag = side * 0.35
+	pose.tail_lift = down * 0.15
 
 
 # --- Yes and no
