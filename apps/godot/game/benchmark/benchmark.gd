@@ -119,8 +119,8 @@ func _process(_seconds: float) -> void:
 	if state in [&"before", &"result"] and not world.session.is_in_menu(): close()
 	if state != &"running": return
 	# A mistake in a script ends the run without a word
-	if run.step != _step:
-		_step = run.step
+	if run.beats != _step:
+		_step = run.beats
 		_step_at = ServerClock.here()
 		_step_frames = 0
 	_step_frames += 1

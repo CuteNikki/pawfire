@@ -19,8 +19,9 @@ const LOOKS := 0.1
 # once more.
 const AWAY := 3000.0
 # How many frames are drawn each time with something left out or not, how many come first for everything to be as it stays, how
-# often all of that is done at most, and after how many ms no other round begins
-const COSTS := { frames = 6, before = 3, rounds = 4, budget = 25000.0 }
+# often all of that is done at most, and after how many ms no other round begins. Slow devices draw fewer of them, for one round to
+# take about half of that, but never less than so many.
+const COSTS := { frames = 6, least = 2, before = 3, rounds = 4, budget = 25000.0 }
 # Where what there is of a report stays while it's being made
 const TRAIL := "user://benchmark"
 const PLAYER := "player"
@@ -42,6 +43,8 @@ var computer := Computer.new()
 var name := "Getting ready"
 var step := 0
 var steps := 1
+# Goes up with whatever gets done, also within a step
+var beats := 0
 # Whether nobody should see what goes on: from the end of a scene until the next one is as it stays
 var is_covered := true:
 	set(on):
@@ -49,6 +52,7 @@ var is_covered := true:
 		covered.emit()
 # See BenchmarkReport
 var report := {}
+var _drawn_each: int = COSTS.frames
 # Why it ends before the end, or ""
 var why := ""
 
@@ -124,6 +128,7 @@ func _begin(what: String) -> bool:
 	if why: return false
 	name = what
 	step += 1
+	beats += 1
 	probe.trace.scene = what
 	progressed.emit()
 	_leave_trail()
@@ -237,7 +242,10 @@ func _find_costs() -> void:
 		# From here on everything stands still
 		world.process_mode = Node.PROCESS_MODE_DISABLED
 		actor.stage.is_paused = true
-		for part in LeaveOut.parts(world):
+		var parts := LeaveOut.parts(world)
+		if not turn: _drawn_each = _count_for(parts.size())
+		for part in parts:
+			beats += 1
 			# With it, twice without, and with it again: whatever gets slower or faster meanwhile does so for both
 			var first := _measure()
 			var put_back: Callable = part[1].call()
@@ -254,9 +262,14 @@ func _find_costs() -> void:
 		var tries: Array = saves[part]
 		report.costs.append({ name = part, saves = FrameSums.middle(tries), apart = tries.max() - tries.min() })
 
+# How many frames are drawn for each, for one round with all of them not to take too long. Every one is measured four times.
+func _count_for(parts: int) -> int:
+	var takes: float = probe.burst(COSTS.before).all
+	return clampi(floori(COSTS.budget / 2 / (parts * 4 * takes)) - COSTS.before, COSTS.least, COSTS.frames)
+
 func _measure() -> float:
 	probe.burst(COSTS.before)
-	return probe.burst(COSTS.frames).all
+	return probe.burst(_drawn_each).all
 
 # Notes what's going on within a scene, for whoever wants to know what a page didn't survive
 static func note(what: String) -> void:
