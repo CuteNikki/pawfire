@@ -41,9 +41,9 @@ const RIPPLE_WIDE := 0.36
 const RIPPLE_ENDS := 0.2
 ## How far the upper and the lower part of an arm turn for it, in radians, and how much less the lower one does up than down, as there's
 ## a head.
-const RIPPLE_UPPER := 1.0
-const RIPPLE_LOWER := 1.6
-const RIPPLE_ROOM := 0.6
+const RIPPLE_UPPER := 0.75
+const RIPPLE_LOWER := 1.15
+const RIPPLE_ROOM := 0.3
 
 ## Staying where it is, up there.
 static var HOVERING: Array[Callable] = [_hovering_1, _hovering_2, _hovering_3]
@@ -1361,7 +1361,7 @@ static func _dance_9(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_elbow_way = ELBOW_UP
 	pose.right_elbow_way = ELBOW_UP
 	pose.stretch = 0.35
-	pose.chest_sway = (shoulder - other_shoulder) * 0.32
+	pose.chest_sway = (shoulder - other_shoulder) * 0.26
 	var side := 1.0 - at * 2.0
 	pose.sway = side * -0.07
 	pose.shift = side * 0.035

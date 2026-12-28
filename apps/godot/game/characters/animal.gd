@@ -157,6 +157,24 @@ const LEAST_BEND := 0.05
 const EASY_LENGTH := 0.25
 const SHORTEST_REACH := -0.4
 const ELBOW_HANGS := Vector3(0.7, -1.0, -0.35)
+## How much steeper the lower part of an arm goes down than the upper one, in radians. All beyond that comes from the shoulder: arms are
+## short, and one that hangs down from an elbow up there looks broken.
+const ELBOW_DROPS := 0.4
+const SINK_TRIES := 3
+## How wide and deep half a body is at its middle and further down, how far that is below the chest's middle, and how much narrower it
+## gets with every metre up from there, in metres.
+const BODY_MIDDLE := Vector2(0.185, 0.165)
+const BODY_BELLY := Vector2(0.198, 0.176)
+const BODY_FALLS := 0.1
+const BODY_NARROWS := 0.24
+## How far the middle of a paw stays away from it, in metres: enough for its line to show if its arm only hangs there, and for all of
+## the paw if it's folded, which it is from so many radians on.
+const PAW_HANGS := 0.014
+const PAW_BESIDE := 0.052
+const HANG_TRIES := 2
+const FOLDED := 0.5
+## How much further that is with something on, in metres, by `clothes`.
+const CLOTHES_ROOM: Dictionary[String, float] = { "none": 0.0, "shirt": 0.018, "sweater": 0.032, "raincoat": 0.042, "overalls": 0.03 }
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## Where they need their paws for their hat and to stay on their feet.
 const ROUGH: Array[StringName] = [&"storm", &"blizzard"]
@@ -382,6 +400,8 @@ var _bounce := 10.0
 var _hat := "none"
 ## How far its clothes keep the bell from its chest, in metres.
 var _padding := 0.0
+## How much further its arms are from its body for that.
+var _room := 0.0
 var _bell_x := 0.0
 var _bell_z := 0.0
 var _bell_speed_x := 0.0
@@ -442,6 +462,7 @@ func set_look(to: Dictionary) -> void:
 	_colors = Paints.of_coat(look)
 	_hat = CharacterShapes.hat_on(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
+	_room = CLOTHES_ROOM[look.clothes]
 	_make_room()
 	_set_paint()
 	_face.become(look, _colors)
@@ -1106,17 +1127,33 @@ func _apply() -> void:
 		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.left_arm) * cos(pose.left_arm_swing))
 		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.right_arm) * cos(pose.right_arm_swing))
 	if pose.left_elbow: _fold(true, pose.left_elbow, pose.left_elbow_way)
+	else: _left_turn = _hung(_left_turn, _left_at, _left_longer)
 	if pose.right_elbow: _fold(false, pose.right_elbow, pose.right_elbow_way)
+	else: _right_turn = _hung(_right_turn, _right_at, _right_longer)
 	_left_leg = _leg(1.0, pose.left_leg)
 	_right_leg = _leg(-1.0, pose.right_leg)
 
 
-## Folds an arm at its elbow, `far` in radians: its upper part stays where it is, and what's below it goes `way`, as in `Joints`.
+## Folds an arm at its elbow, `far` in radians: its upper part stays where it is, and what's below it goes `way`, as in `Joints`. Only if
+## that would hang down from there, the upper part goes along, and a paw never gets into the body.
 func _fold(is_left: bool, far: float, way: float) -> void:
 	var length := ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer)) * (1.0 + ELBOW_LONGER * (1.0 - cos(far)))
-	var elbow := Vector3.DOWN * (length - WRIST_TO_PAW) / 2.0
 	var to := Vector3(sin(way) if is_left else -sin(way), 0.0, cos(way))
-	var paw := elbow + (Vector3.DOWN * cos(far) + to * sin(far)) * (length + WRIST_TO_PAW) / 2.0
+	var turn := _left_turn if is_left else _right_turn
+	var lower := Vector3.DOWN * cos(far) + to * sin(far)
+	var upper := Vector3.DOWN
+	var least := asin(clampf(-(turn * lower).y, -1.0, 1.0)) - ELBOW_DROPS
+	var sinks := 0.0
+	# A fold to the front takes more than that much to go down by it
+	for time in SINK_TRIES:
+		var lacks := least - asin(clampf(-(turn * upper).y, -1.0, 1.0))
+		if lacks <= 0.0: break
+		sinks = minf(sinks + lacks, absf(far))
+		upper = Vector3.DOWN * cos(sinks) + to * sin(sinks) * signf(far)
+	var elbow := upper * (length - WRIST_TO_PAW) / 2.0
+	var paw := elbow + lower * (length + WRIST_TO_PAW) / 2.0
+	var shoulder := _left_at if is_left else _right_at
+	paw = turn.inverse() * (_beside_body(shoulder + turn * paw, lerpf(PAW_HANGS, PAW_BESIDE, minf(absf(far) / FOLDED, 1.0))) - shoulder)
 	# Everything else goes by the straight line from the shoulder to the paw, and by how far the arm is off it
 	var straight := Quaternion(Vector3.DOWN, paw.normalized())
 	var bend := (straight.inverse() * elbow - Vector3.DOWN * (paw.length() - WRIST_TO_PAW) / 2.0) / 2.0
@@ -1129,6 +1166,34 @@ func _fold(is_left: bool, far: float, way: float) -> void:
 		_right_turn *= straight
 		_right_longer = longer
 		_right_bend = bend
+
+
+## Turns a straight arm away from the body, if its paw would hang in there.
+func _hung(turn: Quaternion, shoulder: Vector3, longer: float) -> Quaternion:
+	# It keeps its length, so it isn't quite there after the first turn
+	for time in HANG_TRIES:
+		var to_paw := turn * Vector3.DOWN * ARM_LENGTH * (1.0 + longer)
+		var paw := shoulder + to_paw
+		var outside := _beside_body(paw, PAW_HANGS)
+		if outside == paw: break
+		turn = Quaternion(to_paw.normalized(), (outside - shoulder).normalized()) * turn
+	return turn
+
+
+## Where the middle of a paw is that would be in the body, seen from the chest: out from there, to the side or ahead, and so far away.
+func _beside_body(paw: Vector3, away: float) -> Vector3:
+	var room := Vector2.ONE * (away + _room)
+	var half := BODY_MIDDLE - Vector2.ONE * paw.y * BODY_NARROWS if paw.y > 0.0 else BODY_MIDDLE.lerp(BODY_BELLY, minf(-paw.y / BODY_FALLS, 1.0))
+	var outside := _out_of(half + room, paw)
+	if outside.y > 0.0: return outside
+	# The hips turn and tilt by themselves
+	var on_hips := _chest_turn * outside + CHEST_AT - HIPS_AT
+	return outside.lerp(_chest_turn.inverse() * (_out_of(BODY_BELLY + room, on_hips) - CHEST_AT + HIPS_AT), minf(1.0, -outside.y / BODY_FALLS))
+
+
+static func _out_of(size: Vector2, paw: Vector3) -> Vector3:
+	var far := (Vector2(paw.x, paw.z) / size).length()
+	return paw if far >= 1.0 or far == 0.0 else Vector3(paw.x / far, paw.y, paw.z / far)
 
 
 ## How far the middle of an arm is off the straight line if its paw is put somewhere, seen from the chest: its elbow hangs down beside

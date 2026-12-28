@@ -42,9 +42,21 @@ static func arm_out_of_head(animal: Animal, is_left: bool) -> float:
 	for i in range(ARM_FROM, 11): least = minf(least, out_of_head(animal, shoulder(animal, is_left) + turn(animal, is_left) * Animal._along_arm(corner, wrist, i / 10.0)))
 	return least
 
+# How much steeper the lower part of an arm goes down than the upper one, in radians
+static func drops(animal: Animal, is_left: bool) -> float:
+	var corner := elbow(animal, is_left)
+	return _down(paw(animal, is_left) - corner) - _down(corner - shoulder(animal, is_left))
+
+static func _down(way: Vector3) -> float: return asin(clampf(-way.normalized().y, -1.0, 1.0))
+
+# The same as `out_of_chest`, for the hips and what's below them
+static func out_of_hips(animal: Animal, spot: Vector3) -> float: return _out_of(&"hips", animal._hips.affine_inverse() * (animal._chest * spot))
+
 # How far something is out of the chest without clothes: beyond its outermost corner, in the direction where that's the furthest
-static func out_of_chest(spot: Vector3) -> float:
-	var corners: PackedVector3Array = CharacterShapes.info.low.chest
+static func out_of_chest(spot: Vector3) -> float: return _out_of(&"chest", spot)
+
+static func _out_of(part: StringName, spot: Vector3) -> float:
+	var corners: PackedVector3Array = CharacterShapes.info.low[part]
 	var most := -INF
 	for way in _ways: most = maxf(most, way.dot(spot - corners[Ways.nearest(-way)]))
 	return most
