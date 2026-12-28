@@ -344,7 +344,8 @@ interface Garment {
 
 const LOW: Vector = [-0.32, 0.03, -0.3];
 const HIGH: Vector = [0.32, 0.56, 0.32];
-const sculptThing = (field: Field, cell = 0.0125) => markLine(sculpt(field, LOW, HIGH, cell), field, OUTLINE_WIDTH);
+const sculptThing = (field: Field, cell = 0.0125, high = HIGH[1]) =>
+  markLine(sculpt(field, LOW, [HIGH[0], high, HIGH[2]], cell), field, OUTLINE_WIDTH);
 const ARM_LOW: Vector = [-0.14, -0.31, -0.14];
 const ARM_HIGH: Vector = [0.14, 0.12, 0.14];
 const sculptArm = (field: Field) => markLine(sculpt(field, ARM_LOW, ARM_HIGH, 0.0115), field, OUTLINE_WIDTH);
@@ -412,10 +413,15 @@ const SWEATER_SLEEVE = between((x, y, z) => ARM(x, y, z) - 0.012 - 0.005 * (1 - 
 /** How far a raincoat stands off: a bit wider towards the bottom, but hardly in front, where feet come up when someone sits down. */
 const wide = (y: number, z = 1) =>
   0.022 + max(0, 0.32 - y) * (0.14 - 0.115 * THREE.MathUtils.smoothstep(z, -0.02, 0.11));
-const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, COLLAR);
+/** Its neck goes on up into the head: whoever looks up would show fur above the collar otherwise. */
+const [COAT_NECK, IN_HEAD] = [0.488, 0.605];
+const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, IN_HEAD);
+/** How far something is from the head above it, as that sits. */
+const BELOW_HEAD: Field = (x, y, z) => SKULL(x - JOINTS.head[0], y - JOINTS.head[1], z - JOINTS.head[2]);
 const RAINCOAT_SLEEVE = between(grow(ARM, 0.021), -0.17, 0.1);
-/** How far behind the neck the edge of its hood is. */
+/** How far behind the neck the edge of its hood is, and how high up it begins at the collar and is behind the neck. */
 const HOOD_BACK = 0.2;
+const [HOOD_FRONT, HOOD_HIGH] = [0.503, 0.507];
 /** At the wrist. */
 const TURNED_UP = between(grow(ARM, 0.03), -0.18, -0.138, 0.018);
 /** A trouser leg, which lies on the foot in front instead of ending in it. */
@@ -513,36 +519,48 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     body: () => {
       const front: Field = (_, __, z) => 0.02 - z;
       const on = (by: number, ...only: Field[]) => sculptThing(keep(grow(RAINCOAT, by), ...only), 0.0105);
-      // Folded down around the neck, up to the hood behind it, and open in front
+      // Folded down around the neck, up to the hood behind it, and open in front. It ends right below the head all around.
       const collar = keep(
         grow(TORSO, 0.037),
-        (_, y, z) => 0.452 - z * 0.1 - y,
-        (_, y) => y - 0.502,
+        (_, y, z) => 0.466 - z * 0.1 - y,
+        (x, y, z) => 0.006 - BELOW_HEAD(x, y, z),
+        (_, y) => y - 0.57,
         (_, __, z) => -0.05 - z,
-        (x, y, z) => (z > 0 ? 0.004 + max(0, 0.485 - y) * 0.55 - abs(x) : -1),
+        (x, y, z) => (z > 0 ? 0.004 + max(0, 0.505 - y) * 0.6 - abs(x) : -1),
       );
       // The hood, folded back: its edge is a soft roll from one shoulder to the other, right behind the collar, and a bag hangs from it
       const edge = Array.from({ length: 15 }, (_, i) => (i - 7) * 11).map((degrees): [spot: Vector, thick: number] => {
         const [aside, back] = [sin((degrees * PI) / 180), cos((degrees * PI) / 180)];
-        return [[aside * 0.158, 0.483 - back * 0.011, -0.012 - back * HOOD_BACK], 0.02 + back * 0.014];
+        return [
+          [aside * 0.158, HOOD_FRONT + (HOOD_HIGH - HOOD_FRONT) * back, -0.012 - back * HOOD_BACK],
+          0.02 + back * 0.014,
+        ];
       });
       const roll = join(0.012, ...edge.slice(1).map(([to, thick], i) => stick(edge[i]![0], to, edge[i]![1], thick)));
       const bag = cut(
         0.012,
-        join(0.06, ball([0, 0.43, -0.164], [0.15, 0.066, 0.086]), ball([0, 0.385, -0.178], [0.075, 0.045, 0.064])),
+        join(
+          0.06,
+          ball([0, HOOD_HIGH - 0.042, -0.164], [0.15, 0.066, 0.086]),
+          ball([0, HOOD_HIGH - 0.087, -0.178], [0.075, 0.045, 0.064]),
+        ),
         // Open at the top
-        ball([0, 0.5, -0.15], [0.13, 0.05, 0.062]),
+        ball([0, HOOD_HIGH + 0.028, -0.15], [0.13, 0.05, 0.062]),
       );
       const hood = union(roll, bag);
       // It's dark in there
       const inside = new THREE.CircleGeometry(1, 16, 0, PI)
         .rotateX(-PI / 2)
         .scale(0.158, 1, HOOD_BACK)
-        .translate(0, 0.474, -0.012);
-      const seam = [0.43, 0.4, 0.37, 0.35].map((y) => onto(bag, new THREE.Vector3(0, y, -0.3), 0).at);
+        .translate(0, HOOD_HIGH + 0.002, -0.012);
+      const seam = [-0.042, -0.072, -0.102, -0.122].map(
+        (y) => onto(bag, new THREE.Vector3(0, HOOD_HIGH + y, -0.3), 0).at,
+      );
+      const [cloth, neck] = cutAt(sculptThing(RAINCOAT, 0.0125, IN_HEAD + 0.02), COAT_NECK);
       const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95 - 0.009, 0.115, 0.146);
       return [
-        piece(sculptThing(RAINCOAT), 'printed'),
+        piece(cloth, 'printed'),
+        piece(neck, 'dark'),
         piece(sculptThing(seamed), 'dark'),
         rim(
           union(RAINCOAT, seamed),
@@ -560,16 +578,16 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         piece(thinLine(wire(seam, 0.0055, false, 6), 1), 'dark'),
         rim(
           hood,
-          keep(RAINCOAT, (_, y) => y - 0.47),
+          keep(RAINCOAT, (_, y) => y - HOOD_HIGH),
           0.004,
           [-0.24, 0.27, -0.28],
-          [0.24, 0.5, 0.02],
+          [0.24, 0.54, 0.02],
           0.0125,
         ),
-        piece(thinLine(sculptThing(collar, 0.0105), 1), 'dark'),
+        piece(thinLine(sculptThing(collar, 0.0105, 0.6), 1), 'dark'),
         rim(
           collar,
-          keep(TORSO, (_, y) => y - 0.495),
+          keep(TORSO, (_, y) => y - 0.515),
           0.034,
           // Not behind it, where the hood is
           [LOW[0], LOW[1], -0.05],
@@ -583,7 +601,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
             front,
             (x) => abs(x) - 0.023,
             (_, y) => 0.122 - y,
-            (_, y) => y - 0.475,
+            (_, y) => y - 0.49,
           ),
         ),
         // Two pockets, each with a flap over it
