@@ -167,6 +167,26 @@ const [LOWER_EDGE, SOFT_EDGE] = [0.5, 0.2];
 /** Shapes of clothes for below some neckwear are by what those are called: everything else about them is the same. */
 const SAME_AS: Record<string, string> = Object.fromEntries(Object.entries(wardrobe.BELOW_NECKWEAR as Record<string, Record<string, string>>).flatMap(([kind, others]) => Object.values(others).map((other) => [other, kind])));
 const isKnitted = (name: string, own: number) => (KNITTED[name]?.includes(Math.floor(own + 0.01) % 8)) ?? false;
+/** The legs of a body: from here up, in metres, they turn into the belly, where nothing is calmed anymore. */
+const LEGS_TO = [0.17, 0.25] as const;
+/** How much less they face up than they do. */
+const LESS_UP = 0.8;
+/**
+ * Which way a body faces, for its light. The tops of its feet are almost level with a sun that stands behind it: it would only just graze
+ * some triangles there and not others, which are jagged spots. So its legs are lit almost as if they went straight down.
+ */
+function calmed(piece: ArrayLike<number>, position: ArrayLike<number>, normal: ArrayLike<number>) {
+  const ways = Float32Array.from(normal);
+  for (let i = 0; i < piece.length; i++) {
+    const up = normal[i * 3 + 1]!;
+    if (piece[i] !== 0 || up <= 0) continue;
+    const share = THREE.MathUtils.smoothstep(LEGS_TO[1] - position[i * 3 + 1]!, 0, LEGS_TO[1] - LEGS_TO[0]);
+    const way = new THREE.Vector3(normal[i * 3], up * (1 - LESS_UP * share), normal[i * 3 + 2]).normalize();
+    way.toArray(ways, i * 3);
+  }
+  return ways;
+}
+
 /** Fewer triangles for something at a level, that's off by up to so many metres. */
 interface Ready { made(off: number): Uint32Array; write(level: number, index: Uint32Array): void }
 /** `hides` says what's never seen, and `under` what isn't with each of the things worn over it. Of all pieces, only `kept` corners count. */
@@ -177,6 +197,7 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
   const all = position.length / 3;
   const hidden = (by: Hides, level = 0) => Array.from({ length: all }, (_, i) => by([position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], piece[i], joints[i * 4] !== joints[0] || weights[i * 4] < 0.99, level));
   const never = hidden(hides);
+  const facing = name.endsWith('-body') ? calmed(piece, position, numbers('normal')) : numbers('normal');
   const seen = seenOf(shape.index.array, (i: number) => never[i]!).filter((corner: number) => !kept || kept.has(corner));
   // One after the other: both arms are in the same place before they're bound to their joints
   let from = 0;
@@ -247,7 +268,7 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
     const pick = (from: ArrayLike<number>, size: number) => Float32Array.from({ length: used.length * size }, (_, k) => from[used[Math.floor(k / size)]! * size + (k % size)]!);
     meshes[`${name}-${i}`] = {
       position: pack.add(pick(looser?.[i] ? Float32Array.from(position, (at: number, k: number) => at + numbers('normal')[k] * looser[i]!) : position, 3)),
-      normal: pack.add(pick(numbers('normal'), 3)),
+      normal: pack.add(pick(facing, 3)),
       own: pack.add(pick(own, 4)),
       round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : 0, (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255, downThere(corner) * 255]), Math.round)),
       joints: pack.add(Int32Array.from(pick(joints, 4))),
