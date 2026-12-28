@@ -43,6 +43,9 @@ var is_settled: bool:
 # Whether the camera looks at the board, or is on its way there: the picture makes room for the panel
 var wants_panel: bool:
 	get: return is_settled and not _looks_around and boards.views[_seated.table].play != null
+# Whether the camera is anywhere else than where the player has it
+var has_camera: bool:
+	get: return wants_panel or _leaning > 0
 # Whether the camera looks at the board, which has the mouse and the fingers for itself then
 var leans: bool:
 	get: return wants_panel and _leaning > LEAN.points
@@ -274,7 +277,12 @@ func input(event: InputEvent) -> bool:
 # The mouse has left the picture, or is over something else
 func leave() -> void: if leans: choice.point_at_nothing()
 
-func _point(at: Vector2) -> void: choice.point(_camera.project_ray_origin(at), _camera.project_ray_normal(at))
+# The engine's own rays go wrong once the picture is moved over, as it is for the panel (see `OrbitCamera.shift`)
+func _point(at: Vector2) -> void:
+	var share := at / _camera.get_viewport().get_visible_rect().size * 2.0 - Vector2.ONE
+	var seen := _camera.get_camera_projection().inverse() * Vector4(share.x, -share.y, 0, 1)
+	var way := _camera.global_basis * (Vector3(seen.x, seen.y, seen.z) / seen.w)
+	choice.point(_camera.global_position, way.normalized())
 
 func _press(at: Vector2, is_down: bool) -> void:
 	_point(at)
