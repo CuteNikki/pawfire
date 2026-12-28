@@ -17,7 +17,7 @@ const SLIPS_TO := 0.1
 const TOUCHES_LYING := 0.16
 const LONGEST := 0.26
 # The furthest a paw and a head get in a frame, in metres
-const PAW_JUMP := 0.09
+const PAW_JUMP := 0.085
 const HEAD_JUMP := 0.037
 # When one of them does something else in the middle of it: how fast that one runs, in m/s, and how far a body and a paw get in a frame
 const RUNS := 4.0
