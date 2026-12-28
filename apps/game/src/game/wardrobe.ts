@@ -463,6 +463,8 @@ const [COAT_NECK, IN_HEAD] = [0.488, 0.605];
 const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, IN_HEAD);
 /** How far something is from the head above it, as that sits. */
 const BELOW_HEAD: Field = (x, y, z) => SKULL(x - JOINTS.head[0], y - JOINTS.head[1], z - JOINTS.head[2]);
+/** Up to where its hem surely covers it. */
+const IN_HEM = 0.136;
 const RAINCOAT_SLEEVE = between(grow(ARM, 0.021), -0.17, 0.1);
 /** How far behind the neck the edge of its hood is, and how high up it begins at the collar and is behind the neck. */
 const HOOD_BACK = 0.2;
@@ -601,7 +603,9 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       const seam = [-0.042, -0.072, -0.102, -0.122].map(
         (y) => onto(bag, new THREE.Vector3(0, HOOD_HIGH + y, -0.3), 0).at,
       );
-      const [cloth, neck] = cutAt(sculptThing(RAINCOAT, 0.0125, IN_HEAD + 0.02), COAT_NECK);
+      const [below, neck] = cutAt(sculptThing(RAINCOAT, 0.0125, IN_HEAD + 0.02), COAT_NECK);
+      // Not what's in its hem, which would come through that where a leg is lifted
+      const cloth = cutAt(below, IN_HEM)[1];
       const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95 - 0.009, 0.115, 0.146);
       return [
         piece(cloth, 'printed'),
