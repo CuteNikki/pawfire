@@ -1368,18 +1368,21 @@ func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 		_right_longer_shown = longer
 		_right_bend_shown = bend
 	var upper := STRETCH if is_left else STRETCH + 2
-	_show_joint(upper, first, elbow * 2.0 / 3.0, elbow * 4.0 / 3.0 + (wrist - elbow) * 2.0 / 3.0, 1.0 / 3.0)
-	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, (elbow * 2.0 + wrist) / 3.0, elbow * 2.0 / 3.0 + (wrist - elbow) * 4.0 / 3.0, 2.0 / 3.0)
-	_show_joint(upper + 1, first, wrist, wrist - elbow, 1.0)
+	# Only what's right above the paw gets longer, or a short sleeve would reach the paw
+	var reach := (wrist.length() * 2.0 + elbow.length() + wrist.distance_to(elbow)) / 3.0
+	var usual := minf(1.0, -WRIST / reach)
+	_show_joint(upper, first, elbow, wrist, 1.0 / 3.0, usual / 3.0)
+	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, elbow, wrist, 2.0 / 3.0, usual * 2.0 / 3.0)
+	_show_joint(upper + 1, first, elbow, wrist, 1.0, 1.0)
 
 
-# One of the joints of an arm, seen from its shoulder, which itself is turned by `first`: where it is, which way the arm goes there, and
-# how much of the way to the wrist that is
-func _show_joint(joint: int, first: Quaternion, at: Vector3, way: Vector3, along: float) -> void:
-	var turn := Quaternion(Vector3.DOWN, way.normalized())
+# One of the joints of an arm, seen from its shoulder, which itself is turned by `first`: how much of the way to the wrist it is in the
+# shape, and how much right now
+func _show_joint(joint: int, first: Quaternion, elbow: Vector3, wrist: Vector3, shaped: float, along: float) -> void:
+	var turn := Quaternion(Vector3.DOWN, (elbow * (1.0 - 2.0 * along) + wrist * along).normalized())
 	var back := first.inverse()
 	_skeleton.set_bone_pose_rotation(joint, back * turn)
-	_skeleton.set_bone_pose_position(joint, back * (at - turn * Vector3(0.0, WRIST * along, 0.0)))
+	_skeleton.set_bone_pose_position(joint, back * (_along_arm(elbow, wrist, along) - turn * Vector3(0.0, WRIST * shaped, 0.0)))
 
 
 ## The corner that an arm goes around in a curve, seen from its shoulder.
