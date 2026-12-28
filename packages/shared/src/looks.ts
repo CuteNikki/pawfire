@@ -49,7 +49,20 @@ export type Lashes = (typeof LASHES)[number];
 export const BROWS = ['none', 'dots', 'lines'] as const;
 export type Brows = (typeof BROWS)[number];
 
-export const MOUTHS = ['cat', 'smile', 'fang', 'smirk', 'tiny', 'tongue'] as const;
+export const MOUTHS = [
+  'cat',
+  'smile',
+  'fang',
+  'smirk',
+  'tiny',
+  'tongue',
+  'fangs',
+  'grin',
+  'underbite',
+  'blep',
+  'wobbly',
+  'pout',
+] as const;
 export type Mouth = (typeof MOUTHS)[number];
 
 export const CHEEKS = ['none', 'blush', 'rosy', 'freckles', 'hearts', 'lines'] as const;
@@ -95,6 +108,7 @@ export const HATS = [
   'antennae',
   'sprout',
   'ribbon',
+  'tiara',
 ] as const;
 export type Hat = (typeof HATS)[number];
 
@@ -189,7 +203,7 @@ const PARTS = Object.keys(OPTIONS) as (keyof Look)[];
 const LATER: Partial<Look> = { glasses: 'none', glassesColor: 'coal' };
 
 /**
- * A look that another version of the game made, as far as this one knows it: without a hat that only comes later, and with what
+ * A look that another version of the game made, as far as this one knows it: without anything that only comes later, and with what
  * there wasn't yet. Everything that a server says goes through this, see `readLooks`.
  */
 export const knownLook = (value: object): Look =>
@@ -212,10 +226,30 @@ export function parseLook(value: unknown): Look | null {
   return PARTS.every((part) => typeof given[part] === 'string') ? knownLook(given) : null;
 }
 
-/** Servers from before these ignore every look with one, so nobody could join them. This can go once there are none of those. */
-const NEW_HATS: readonly Hat[] = ['party', 'crown', 'witch', 'antennae', 'sprout', 'ribbon'];
+/**
+ * Servers from before these ignore every look with one, so nobody could join them: what comes closest there. Whatever is new to a
+ * list goes here. This can go once there are no such servers.
+ */
+const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } = {
+  mouth: { fangs: 'fang', grin: 'smile', underbite: 'fang', blep: 'tongue', wobbly: 'cat', pout: 'tiny' },
+  hat: {
+    party: 'none',
+    crown: 'none',
+    witch: 'none',
+    antennae: 'none',
+    sprout: 'none',
+    ribbon: 'none',
+    tiara: 'none',
+  },
+};
 /** The look as a server from before then knows it, or the same one if it does. */
-export const olderLook = (look: Look): Look => (NEW_HATS.includes(look.hat) ? { ...look, hat: 'none' } : look);
+export function olderLook(look: Look): Look {
+  const known = PARTS.map((part) => [
+    part,
+    (OLDER[part] as Record<string, string> | undefined)?.[look[part]] ?? look[part],
+  ]);
+  return known.some(([part, value]) => look[part as keyof Look] !== value) ? Object.fromEntries(known) : look;
+}
 
 /** Whether two cats look just the same. */
 export const sameLook = (a: Look, b: Look) => PARTS.every((part) => a[part] === b[part]);
@@ -255,6 +289,7 @@ export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   antennae: { hatColor: 'coal', hatPattern: 'plain', hatMark: 'sun' },
   sprout: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
   ribbon: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'cherry' },
+  tiara: { hatColor: 'sun', hatPattern: 'plain', hatMark: 'petal' },
 };
 export const GLASSES_COLORS: Record<Glasses, Partial<Look>> = {
   none: {},

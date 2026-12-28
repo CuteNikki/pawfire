@@ -17,7 +17,7 @@ import {
 
 import type { Feeling, Notice } from './awareness';
 import { castShadows } from './casters';
-import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
+import { CatPaint, type EyesShape } from './cat-paint';
 import {
   armOut,
   armsOverRing,
@@ -75,6 +75,7 @@ import { Footfalls } from './footfalls';
 import { glassesShape } from './glasses';
 import { Head } from './head';
 import { CLOTH_PAINTS } from './looks';
+import type { MouthShape } from './mouths';
 import { Quiet } from './quiet';
 import { turn } from './remote-motion';
 import { chanceOf, Rounds, seedOf } from './rounds';

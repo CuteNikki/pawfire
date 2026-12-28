@@ -142,6 +142,12 @@ export const MOUTH_NAMES: Record<Mouth, string> = {
   smirk: 'Smirk',
   tiny: 'Tiny',
   tongue: 'Tongue',
+  fangs: 'Fangs',
+  grin: 'Grin',
+  underbite: 'Underbite',
+  blep: 'Blep',
+  wobbly: 'Wobbly',
+  pout: 'Pout',
 };
 
 export const NECK_NAMES: Record<Neckwear, string> = {
@@ -166,6 +172,7 @@ export const HAT_NAMES: Record<Hat, string> = {
   antennae: 'Antennae',
   sprout: 'Sprout',
   ribbon: 'Hair bow',
+  tiara: 'Tiara',
 };
 /** Those with fabric to print on. */
 export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog'];
@@ -198,6 +205,7 @@ export const MARKED: readonly (Hat | Clothes)[] = [
   'witch',
   'antennae',
   'ribbon',
+  'tiara',
   'shirt',
   'raincoat',
   'overalls',

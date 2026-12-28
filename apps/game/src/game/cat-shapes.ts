@@ -50,17 +50,21 @@ export const TAIL: readonly Vector[] = [
   [0, 0.475, -0.425],
 ];
 
-const torso = join(
+/** Without legs. */
+export const TORSO = join(
   0.04,
   join(0.12, ball([0, 0.26, 0], [0.198, 0.165, 0.17]), ball([0, 0.42, 0], [0.142, 0.15, 0.128])),
   // The neck, up into the head
   stick([0, 0.42, 0.003], [0, 0.6, 0.003], 0.118, 0.118),
 );
-const leg = join(
-  0.05,
-  stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084),
-  ball([0.105, 0.077, 0.03], [0.09, 0.058, 0.112]),
-);
+/**
+ * How much longer legs are in the new game, in metres, so that nobody sits on their own feet. Its tools say so before they load this,
+ * and convert the shapes. Here they stay as they are.
+ */
+const LONGER = Number(Reflect.get(globalThis, 'longerLegs') ?? 0);
+/** The left one, down to its foot. */
+export const SHIN = stick(JOINTS.leftLeg, [0.103, 0.105 - LONGER, 0.005], 0.088, 0.084);
+export const LEG = join(0.05, SHIN, ball([0.105, 0.077 - LONGER, 0.03], [0.09, 0.058, 0.112]));
 /** A tail's middle line in short pieces, as a curve through its joints. `along` counts joints from its root. */
 function tailLine(joints: readonly Vector[], widths: readonly number[]) {
   const curve = new THREE.CatmullRomCurve3(joints.map((joint) => new THREE.Vector3(...joint)));
@@ -146,7 +150,7 @@ TAILS.axolotl.field = flat(TAILS.axolotl.field, 0.042);
 export const tailOf = (species: Species) => TAILS[species];
 
 /** How high up the round paws are cut off, for flat soles to stand on. */
-export const SOLES = 0.022;
+export const SOLES = 0.022 - LONGER;
 
 /** The chest's place among the joints, and between which heights the belly turns into it. */
 const CHEST = { joint: 6, from: 0.23, to: 0.43 };
@@ -171,18 +175,18 @@ function alongTail(tail: TailLine, spot: Vector) {
 }
 
 /** The body without its tail, for clothes. */
-export const BODY = join(0.05, torso, mirrored(leg));
+export const BODY = join(0.05, TORSO, mirrored(LEG));
 
 /** The parts of the skin, by the joint that moves them. */
 const SKIN: [joint: number, field: Field][] = [
-  [0, torso],
-  [4, leg],
-  [5, (x, y, z) => leg(-x, y, z)],
+  [0, TORSO],
+  [4, LEG],
+  [5, (x, y, z) => LEG(-x, y, z)],
 ];
 
 function makeBody(species: Species) {
   const tail = TAILS[species];
-  const whole = join(0.05, torso, mirrored(leg), tail.field);
+  const whole = join(0.05, TORSO, mirrored(LEG), tail.field);
   const field = cut(0.012, whole, (_x, y) => y - SOLES);
   const geometry = bend(
     sculpt(field, [-0.46, -0.03, -0.7], [0.46, 0.75, 0.22], 0.0165),
@@ -207,8 +211,18 @@ function makeBody(species: Species) {
   return geometry;
 }
 
+/** Trouser legs each go along with one leg only, however close they are to each other. */
+const apart =
+  (field: Field, side: number): Field =>
+  (x, y, z) =>
+    field(x, y, z) + Math.max(0, -x * side) * 6 * (1 - THREE.MathUtils.smoothstep(y, 0.11, 0.16));
+const TROUSER_SKIN = SKIN.map(([joint, field]): (typeof SKIN)[number] => [
+  joint,
+  joint === 0 ? field : apart(field, joint === 4 ? 1 : -1),
+]);
 /** Clothes follow the same joints as what's below them, but not the tail that comes out of them. */
-export const bendWithBody = (geometry: THREE.BufferGeometry) => bend(geometry, SKIN);
+export const bendWithBody = (geometry: THREE.BufferGeometry, hasLegs = false) =>
+  bend(geometry, hasLegs ? TROUSER_SKIN : SKIN);
 
 /** The same field, as seen from a joint instead of from between the soles. */
 const from =
@@ -218,7 +232,7 @@ const from =
 
 /**
  * What there is of a body around each of its joints, as seen from there. The belly and the chest both have all of the
- * torso, so there's no gap where it bends.
+ * TORSO, so there's no gap where it bends.
  */
 export function bodyAround(species: Species) {
   const { line, field } = TAILS[species];
@@ -228,10 +242,10 @@ export function bodyAround(species: Species) {
   });
   const last = TAIL.length - 2;
   return {
-    hips: from(torso, JOINTS.hips),
-    chest: from(torso, JOINTS.chest),
-    leftLeg: from(leg, JOINTS.leftLeg),
-    rightLeg: from((x, y, z) => leg(-x, y, z), JOINTS.rightLeg),
+    hips: from(TORSO, JOINTS.hips),
+    chest: from(TORSO, JOINTS.chest),
+    leftLeg: from(LEG, JOINTS.leftLeg),
+    rightLeg: from((x, y, z) => LEG(-x, y, z), JOINTS.rightLeg),
     /** From its root to its tip. */
     tail: pieces
       ? TAIL.slice(0, -1).map((joint, i) => {
@@ -844,6 +858,7 @@ export const OPEN_HATS = [
   'antennae',
   'sprout',
   'ribbon',
+  'tiara',
 ] as const satisfies readonly Hat[];
 export type OpenHat = (typeof OPEN_HATS)[number];
 export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]).includes(hat);
@@ -851,6 +866,14 @@ export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]
 export const isCovered = (hat: Hat) => hat !== 'none' && !isOpen(hat);
 /** Whether there's wool on top of a head, which is much higher than a skull. */
 export const hasWool = (species: Species) => species === 'sheep';
+/** Which of the shapes of a hat fits a head: most have only one, and another on wool. A bow sits next to an ear, wherever that is. */
+export type Fit = 'usual' | 'wool' | 'bunny' | 'aside';
+const EARS_ASIDE: ReadonlySet<Species> = new Set(['monkey', 'dog', 'otter', 'deer', 'axolotl']);
+export function fitOf(hat: Hat, species: Species): Fit {
+  if (isOpen(hat) && hasWool(species)) return 'wool';
+  if (hat !== 'ribbon') return 'usual';
+  return species === 'bunny' ? 'bunny' : EARS_ASIDE.has(species) ? 'aside' : 'usual';
+}
 /** Whether a head looks different then. */
 const hasCrown = (species: Species) => HEADS[species].crown !== undefined;
 const headKey = (species: Species, bare: boolean) =>
@@ -932,29 +955,55 @@ export const NECK_HEIGHT = 0.487;
 const NECK: Vector = [0, NECK_HEIGHT, 0.004];
 
 function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
+  const { smoothstep } = THREE.MathUtils;
   const [, y] = NECK;
   switch (kind) {
     case 'collar':
       // A strap: thin, but tall
       return ring([0, y + 0.006, 0.005], [0.139, 0.134], 0.018, 1.7);
     case 'bandana': {
-      const cloth = stick([0, y - 0.015, 0.138], [0, y - 0.155, 0.206], 0.098, 0.012, 0.3);
-      const knot = mirrored(stick([0.01, y, -0.15], [0.06, y - 0.055, -0.185], 0.022, 0.026, 0.6));
-      return join(0.035, ring(NECK, [0.15, 0.138], 0.032), cloth, knot);
+      // A cloth that lies on the chest, in a point, with a fold or two across it
+      const tip = y - 0.165;
+      const cloth: Field = (x, up, z) => {
+        const low = smoothstep(y - up, 0.02, 0.06);
+        const fold = 0.005 * Math.sin((up + Math.abs(x) * 0.7) * 52) * low * smoothstep(up, tip + 0.02, tip + 0.08);
+        const sheet = Math.abs(TORSO(x, up, z) - 0.03 - fold) - 0.004;
+        const edge = Math.max((Math.abs(x) - (up - tip) * 0.86) * 0.76, up - y - 0.01, 0.03 - z);
+        return Math.hypot(Math.max(sheet, 0), Math.max(edge, 0)) + Math.min(0, Math.max(sheet, edge)) - 0.006;
+      };
+      // Tied behind, with both ends to the sides
+      const knot = ball([0, y - 0.004, -0.182], [0.027, 0.026, 0.024]);
+      const ends = mirrored(stick([0.018, y - 0.004, -0.186], [0.078, y - 0.012, -0.172], 0.011, 0.023, 0.45));
+      return join(0.012, ring(NECK, [0.158, 0.148], 0.031), cloth, join(0.008, knot, ends));
     }
     case 'scarf': {
-      const wrap = join(
-        0.015,
-        ring([0, y + 0.014, 0.004], [0.158, 0.148], 0.04, 0.8),
-        ring([0, y - 0.03, 0.008], [0.17, 0.158], 0.038, 0.8),
+      // The lower turn climbs behind the neck, where it lies in a hood instead of cutting through it
+      const lower = ring([0, y - 0.03, 0.013], [0.17, 0.153], 0.038, 0.8);
+      const wrap = join(0.015, ring([0, y + 0.014, 0.004], [0.158, 0.148], 0.04, 0.8), (a, b, c) =>
+        lower(a, b - 0.03 * smoothstep(-c, -0.02, 0.09), c),
       );
-      const end = stick([0.075, y - 0.035, 0.175], [0.1, y - 0.19, 0.198], 0.042, 0.05, 0.5);
-      return join(0.012, wrap, end);
+      // Both ends come out of a loop that goes around it, each with a fringe
+      const loop = stick([0.068, y + 0.016, 0.158], [0.08, y - 0.048, 0.18], 0.036, 0.04, 0.75);
+      const end = (x: number, length: number, z: number, lean: number): Field => {
+        const at = (along: number, aside = 0): Vector => [x + along * lean + aside, y - 0.05 - along, z + along * 0.12];
+        const cloth = stick(at(0), at(length), 0.03, 0.04, 0.34);
+        const fringe = [-0.03, -0.01, 0.01, 0.03].map((aside) =>
+          stick(at(length + 0.02, aside), at(length + 0.056, aside * 1.15), 0.0095, 0.0085, 0.9),
+        );
+        return (a, b, c) => Math.min(cloth(a, b, c), ...fringe.map((one) => one(a, b, c)));
+      };
+      return join(0.006, wrap, loop, end(0.092, 0.105, 0.183, 0.2), end(0.05, 0.07, 0.178, -0.18));
     }
     case 'bow': {
-      const loop = mirrored(stick([0.022, y - 0.03, 0.172], [0.098, y - 0.024, 0.176], 0.02, 0.054, 0.55));
-      const middle = ball([0, y - 0.03, 0.179], [0.03, 0.034, 0.028]);
-      return join(0.01, ring(NECK, [0.132, 0.127], 0.021), loop, middle);
+      const loop = stick([0.022, y - 0.03, 0.172], [0.098, y - 0.024, 0.176], 0.02, 0.054, 0.55);
+      // Where the knot gathers the cloth
+      const folded = [0.3, -0.3].reduce<Field>(
+        (left, angle) =>
+          cut(0.006, left, stick([0.024, y - 0.03, 0.196], [0.082, y - 0.029 + 0.062 * angle, 0.212], 0.009, 0.004)),
+        loop,
+      );
+      const middle = ball([0, y - 0.03, 0.182], [0.028, 0.034, 0.03]);
+      return join(0.006, ring(NECK, [0.132, 0.127], 0.021), mirrored(folded), middle);
     }
   }
 }

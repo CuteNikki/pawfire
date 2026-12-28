@@ -1,7 +1,8 @@
 import type { PickedEmote, Touch } from '@campfire/shared';
 
 import type { Feeling } from './awareness';
-import type { EyesShape, MouthShape } from './cat-paint';
+import type { EyesShape } from './cat-paint';
+import type { MouthShape } from './mouths';
 import { Rounds } from './rounds';
 
 /** One face, for a while, and how the head moves along with it, in radians: left, to its side and down. */
