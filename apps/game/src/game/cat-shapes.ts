@@ -866,13 +866,25 @@ export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]
 export const isCovered = (hat: Hat) => hat !== 'none' && !isOpen(hat);
 /** Whether there's wool on top of a head, which is much higher than a skull. */
 export const hasWool = (species: Species) => species === 'sheep';
-/** Which of the shapes of a hat fits a head: most have only one, and another on wool. A bow sits next to an ear, wherever that is. */
-export type Fit = 'usual' | 'wool' | 'bunny' | 'aside';
+/**
+ * Which of the shapes of a hat fits a head: most have only one, and another on wool. A bow sits next to an ear, wherever that is, and
+ * what goes over the feet of ears is made for whoever has those.
+ */
+export type Fit = 'usual' | 'wool' | 'aside' | Species;
+const EARS_ON_TOP: ReadonlySet<Species> = new Set(['cat', 'fox', 'redPanda', 'raccoon', 'bear', 'mouse']);
+/** Whose ears begin so far ahead and so close to the middle that a band in front of them, or a crown between them, is on their feet. */
+const EARS_AHEAD: ReadonlySet<Species> = new Set(['cat', 'fox', 'redPanda', 'raccoon']);
 const EARS_ASIDE: ReadonlySet<Species> = new Set(['monkey', 'dog', 'otter', 'deer', 'axolotl']);
 export function fitOf(hat: Hat, species: Species): Fit {
   if (isOpen(hat) && hasWool(species)) return 'wool';
-  if (hat !== 'ribbon') return 'usual';
-  return species === 'bunny' ? 'bunny' : EARS_ASIDE.has(species) ? 'aside' : 'usual';
+  if (hat === 'flowers') return EARS_ON_TOP.has(species) ? species : 'usual';
+  if (hat !== 'ribbon') return hat !== 'sprout' && isOpen(hat) && EARS_AHEAD.has(species) ? species : 'usual';
+  return EARS_ASIDE.has(species) ? 'aside' : species;
+}
+/** What a hat that leaves the top of a head free lies on. */
+export function belowHat(hat: OpenHat, species: Species): Field {
+  if (hasWool(species)) return WOOLLY_SKULL;
+  return EARS_ON_TOP.has(species) && fitOf(hat, species) === species ? headField(species, true) : SKULL;
 }
 /** Whether a head looks different then. */
 const hasCrown = (species: Species) => HEADS[species].crown !== undefined;

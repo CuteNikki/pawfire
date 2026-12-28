@@ -1,8 +1,24 @@
 import * as THREE from 'three';
 
-import { headField, onHead, type Fit, type OpenHat } from './cat-shapes';
+import { band, FOOT, inkAlong, inkBeside, lineOn } from './bands';
+import { onHead, SKULL, type Fit, type OpenHat } from './cat-shapes';
 import { ball, join, markLine, sculpt, stick, type Field } from './sculpt';
-import { bobble, dot, grow, keep, patch, piece, rim, Seat, spikes, thinLine, towards, union, wire } from './sewing';
+import {
+  bobble,
+  dot,
+  grow,
+  keep,
+  onto,
+  patch,
+  piece,
+  rim,
+  Seat,
+  spikes,
+  thinLine,
+  towards,
+  union,
+  wire,
+} from './sewing';
 import { OUTLINE_WIDTH } from './toon';
 import type { HatShape } from './wardrobe';
 
@@ -14,30 +30,69 @@ const LEAVES = ['#6f9c4e', '#86b35c'] as const;
  * On top of a head, between its ears: further ahead a head goes down steeply, and a hat there looks like falling off.
  * Wool is uneven, so it lies on the highest of what's below it.
  */
-const seat = (head: Field) => {
+const seat = (below: Field, fit: Fit) => {
+  // Between ears, and not on them
+  const head = fit === 'wool' ? below : SKULL;
   const at = onHead(towards(0, 86), head);
   for (let around = 0; around < 360; around += 45) at.y = max(at.y, onHead(towards(around, 74), head).y);
   return new Seat(at, 0.06);
 };
 
-/** The line around the foot of what's on top of a head. */
-const onTop = (around: Field, head: Field) =>
-  rim(around, head, 0.006, [-0.18, 0.12, -0.2], [0.18, 0.42, 0.18], 0.0085, 0.0075);
+/**
+ * Where what stands on top of a head meets it: `spot` is one of its sides at a height there, and `top` how high that side goes. There's
+ * nothing where an ear is around all of it.
+ */
+function footOf(place: Seat, head: Field, spot: (y: number) => THREE.Vector3, top: number) {
+  const isIn = (y: number) => {
+    const at = place.place(spot(y));
+    return head(at.x, at.y, at.z) < 0;
+  };
+  if (isIn(top)) return undefined;
+  let [low, high] = [-0.25, top];
+  for (let k = 0; k < 14; k++) {
+    const middle = (low + high) / 2;
+    if (isIn(middle)) low = middle;
+    else high = middle;
+  }
+  return spot(high);
+}
+/** The line around the foot of what's on top of a head: `far` is how far out its side is there, by the angle and the height. */
+function lineAround(
+  place: Seat,
+  head: Field,
+  far: (angle: number, y: number) => number,
+  top: (angle: number) => number,
+) {
+  const steps = 64;
+  const feet = Array.from({ length: steps }, (_, i) => {
+    const angle = (i / steps) * TURN;
+    const side = (y: number) => new THREE.Vector3(sin(angle), 0, cos(angle)).multiplyScalar(far(angle, y)).setY(y);
+    const foot = footOf(place, head, side, top(angle));
+    return foot && place.place(foot);
+  });
+  return inkAlong(head, feet, (_, i) => new THREE.Vector3(sin((i / steps) * TURN), 0, cos((i / steps) * TURN)));
+}
 
 /** Where a bow is on a head, in degrees around and up, and how much it's tilted. */
-const BOW_AT: Record<Fit, readonly [around: number, up: number, tilt: number]> = {
-  usual: [44, 48, -0.25],
+const BESIDE_AN_EAR = [44, 48, -0.25] as const;
+const BOW_AT: Partial<Record<Fit, readonly [around: number, up: number, tilt: number]>> = {
   bunny: [46, 60, -0.25],
   aside: [56, 52, -0.25],
   wool: [52, 52, -0.25],
 };
 
+/** How high above the fur the middle of a bow is, in metres. */
+const LIFTED = 0.028;
+
 /** Hats that leave the top of a head free. They lie on whatever is there: a bare skull, or wool. */
 export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
-  flowers: (head) => {
-    /** The wreath lies in front of the ears, and behind them. */
+  flowers: (head, fit) => {
+    /** The wreath lies in front of the ears, and behind them. Those on top of a head are inside of it: it goes around below them. */
+    const isBelow = fit !== 'usual' && fit !== 'wool';
     const wreath = (around: number) => {
-      const out = towards(around, 46 - 12 * abs(around / 180));
+      const aside = abs(((around + 180) % 360) - 180);
+      const lower = isBelow ? 21 * Math.exp(-(((aside - 90) / 27) ** 4)) : 0;
+      const out = towards(around, 46 - (12 * (isBelow ? aside : abs(around))) / 180 - lower);
       return { out, at: onHead(out, head) };
     };
     const spots = [-62, -37, -13, 12, 36, 61, 118, 149, 180, 211, 242].map(wreath);
@@ -103,8 +158,8 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       ],
     };
   },
-  party: (head) => {
-    const place = seat(head);
+  party: (head, fit) => {
+    const place = seat(head, fit);
     const [foot, tip, low, high] = [0.096, 0.014, -0.03, 0.235];
     /** How wide it is that high up. */
     const wide = (y: number) => foot + ((tip - foot) * (y - low)) / (high - low);
@@ -125,7 +180,12 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       pieces: () => [
         piece(place.sculpt(cone, [-0.13, -0.05, -0.13], [0.13, 0.27, 0.13], 0.011), 'plain'),
         piece(thinLine(place.sculpt(ruffle, [-0.14, -0.05, -0.14], [0.14, 0.05, 0.14], 0.0095), 0.35), 'mark'),
-        onTop(place.placed(ruffle), head),
+        lineAround(
+          place,
+          head,
+          (angle) => 0.107 + sin(angle * 11) * 0.005,
+          () => 0.02,
+        ),
         piece(place.sculpt(pompom, [-0.08, 0.17, -0.08], [0.08, 0.33, 0.08], 0.0075), 'mark'),
         ...rows.flatMap(([y, by, size]) =>
           [0, 1, 2, 3].map((i) => {
@@ -138,8 +198,8 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       ],
     };
   },
-  crown: (head) => {
-    const place = seat(head);
+  crown: (head, fit) => {
+    const place = seat(head, fit);
     const wide = (y: number) => 0.112 + y * 0.16;
     /** A band with five points. */
     const gold: Field = keep(
@@ -156,11 +216,17 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       field: place.placed((x, y, z) => max(hypot(x, z) - 0.12, y - 0.1, -y - 0.04)),
       pieces: () => [
         piece(thinLine(place.sculpt(gold, [-0.16, -0.09, -0.16], [0.16, 0.13, 0.16], 0.0085), 0.6), 'plain'),
-        onTop(place.placed(gold), head),
+        lineAround(
+          place,
+          head,
+          (_, y) => wide(y) + 0.014,
+          (angle) => 0.05 + spikes(angle, 5) * 0.062,
+        ),
+        // Down into the fur, or there would be a second edge above that line
         patch(
           place.sculpt(
-            keep(grow(gold, 0.006), (_, y) => abs(y + 0.004) - 0.011),
-            [-0.16, -0.04, -0.16],
+            keep(grow(gold, 0.006), (_, y) => abs(y + 0.0315) - 0.0385),
+            [-0.16, -0.09, -0.16],
             [0.16, 0.03, 0.16],
             0.009,
           ),
@@ -194,17 +260,32 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       ],
     };
   },
-  antennae: (head) => {
-    /** From one side to the other in front of the ears, over whatever bumps there are, and into the fur at its ends. */
+  antennae: (fur, fit) => {
+    /** Wool is uneven, and a band goes straight over that: as far out as the highest of it nearby. */
+    const reaches = Array.from({ length: 73 }, (_, i) => {
+      const angle = ((i * 5 - 180) * PI) / 180;
+      return fit === 'wool' ? onHead(new THREE.Vector3(sin(angle), cos(angle), 0.32).normalize(), fur).length() : 0;
+    });
+    const nearby = (i: number) => [-2, -1, 0, 1, 2].map((by) => reaches[(i + by + 72) % 72]!);
+    const highest = reaches.map((_, i) => max(...nearby(i)));
+    const even = highest.map(
+      (_, i) => [-2, -1, 0, 1, 2].reduce((sum, by) => sum + highest[(i + by + 72) % 72]!, 0) / 5,
+    );
+    const head: Field =
+      fit === 'wool'
+        ? (x, y, z) => {
+            const at = ((atan2(x, y) * 180) / PI + 180) / 5;
+            const [before, share] = [Math.floor(at), at % 1];
+            return (hypot(x, y, z) - even[before]! * (1 - share) - even[(before + 1) % 72]! * share) * 0.9;
+          }
+        : fur;
+    /** From one side to the other in front of the ears. */
     const over = (aside: number) => {
-      const way = (by: number) => {
-        const angle = ((aside + by) * PI) / 180;
-        return new THREE.Vector3(sin(angle), cos(angle), 0.32).normalize();
-      };
-      const far = max(...[-14, -7, 0, 7, 14].map((by) => onHead(way(by), head).length()));
-      return way(0).multiplyScalar(far + (abs(aside) > 90 ? -0.03 : 0.003));
+      const angle = (aside * PI) / 180;
+      return onHead(new THREE.Vector3(sin(angle), cos(angle), 0.32).normalize(), head);
     };
-    const band = [-98, -84, -56, -28, 0, 28, 56, 84, 98].map(over);
+    const [half, thick] = [0.0165, 0.017];
+    const spots = [-92, -76, -57, -38, -19, 0, 19, 38, 57, 76, 92].map(over);
     const stalks = [-1, 1].map((side) => {
       const at = over(side * 24);
       const bend = (x: number, y: number, z: number) => at.clone().add(new THREE.Vector3(x * side, y, z));
@@ -213,16 +294,24 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
     const ends = stalks.map((stalk) => stalk.at(-1) as THREE.Vector3);
     return {
       field: (x, y, z) => min(...ends.map((at) => hypot(x - at.x, y - at.y, z - at.z) - 0.04)),
-      pieces: () => [
-        // A line would only be there in bits, where it's off the fur
-        piece(thinLine(wire(band, 0.018), 1), 'plain'),
-        ...stalks.map((stalk) => piece(wire(stalk, 0.0105), 'plain')),
-        ...ends.map(({ x, y, z }) => piece(new THREE.SphereGeometry(0.04, 18, 12).translate(x, y, z), 'mark')),
-      ],
+      pieces: () => {
+        const line = lineOn(head, spots, false);
+        return [
+          piece(band(head, spots, { half, thick, line: FOOT }), 'plain'),
+          ...[1, -1].map((ahead) => inkBeside(head, line, half, new THREE.Vector3(0, 0, ahead), 0.0115)),
+          // Its ends hold on to the head with something round
+          ...[spots[0]!, spots.at(-1)!].map((end) => {
+            const { at, out } = onto(head, end, 0);
+            return piece(dot(at, out, [0.031, 0.021]), 'plain');
+          }),
+          ...stalks.map((stalk) => piece(wire(stalk, 0.0105), 'plain')),
+          ...ends.map(({ x, y, z }) => piece(new THREE.SphereGeometry(0.04, 18, 12).translate(x, y, z), 'mark')),
+        ];
+      },
     };
   },
-  sprout: (head) => {
-    const place = seat(head);
+  sprout: (head, fit) => {
+    const place = seat(head, fit);
     const stem = [
       [0, -0.02, 0],
       [0.004, 0.04, 0.002],
@@ -260,27 +349,33 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
   },
   ribbon: (head, fit) => {
     // At the foot of an ear, partly in front of its inner edge, and tilted as the head is there
-    const [around, up, tilt] = BOW_AT[fit];
+    const [around, up, tilt] = BOW_AT[fit] ?? BESIDE_AN_EAR;
     const out = towards(around, up);
-    // An ear's foot is thick, so it's further out there, and hangs down more
-    const [away, bend] = fit === 'usual' ? [0.044, 2.4] : [0.026, 1.3];
-    const below = fit === 'usual' ? headField('cat', true) : head;
-    const at = onHead(out, below).addScaledVector(out, away);
+    const at = onHead(out, head);
     const facing = new THREE.Quaternion()
       .setFromUnitVectors(new THREE.Vector3(0, 0, 1), out)
       .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt));
     const made = (shape: THREE.BufferGeometry) => shape.applyQuaternion(facing).translate(at.x, at.y, at.z);
     const back = facing.clone().invert();
     const spot = new THREE.Vector3();
-    /** What's measured from the knot, measured from the head instead. */
+    /** What's measured from the knot, measured from the head instead. How far out it is counts from the fur: it lies on that everywhere. */
     const onIt =
       (field: Field): Field =>
       (x, y, z) => {
         spot.set(x, y, z).sub(at).applyQuaternion(back);
-        return field(spot.x, spot.y, spot.z);
+        return field(spot.x, spot.y, head(x, y, z) - LIFTED) * 0.85;
       };
-    const sewn = (field: Field, cell = 0.0095) =>
-      made(markLine(sculpt(field, [-0.17, -0.15, -0.07], [0.17, 0.1, 0.07], cell), field, OUTLINE_WIDTH));
+    /** The same, but where it's made. */
+    const lying =
+      (field: Field): Field =>
+      (x, y, z) => {
+        spot.set(x, y, z).applyQuaternion(facing).add(at);
+        return field(x, y, head(spot.x, spot.y, spot.z) - LIFTED) * 0.85;
+      };
+    const sewn = (upright: Field, cell = 0.0095) => {
+      const field = lying(upright);
+      return made(markLine(sculpt(field, [-0.17, -0.15, -0.1], [0.17, 0.11, 0.16], cell), field, OUTLINE_WIDTH));
+    };
     /** Narrow at the knot, and round at its end, which is a bit higher. */
     const loop = (side: number): Field =>
       join(
@@ -295,8 +390,9 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
         const along = x * aside - y * ahead;
         const across = abs(x * ahead + y * aside);
         const [wide, far] = [0.006 + along * 0.17, 0.088 + across * 0.8];
-        const flat = abs(z + 0.008 + along * along * bend) - 0.003;
-        const [beside, beyond] = [across - wide, (along - far) * 0.78];
+        const flat = abs(z + 0.015) - 0.003;
+        // Only this way from the knot: a thin rest of it would come out on the other side
+        const [beside, beyond] = [max(across - wide, -along), (along - far) * 0.78];
         const edge = max(beside, beyond) < 0 ? max(beside, beyond, -along) : hypot(max(beside, 0), max(beyond, 0));
         return (max(edge, flat) < 0 ? max(edge, flat) : hypot(max(edge, 0), max(flat, 0))) - 0.01;
       };
@@ -308,8 +404,8 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
         piece(sewn(ball([0, 0, 0.012], [0.026, 0.031, 0.034])), 'mark'),
         rim(
           onIt(union(loop(-1), loop(1), tail(-1), tail(1))),
-          below,
-          0.009,
+          head,
+          0.006,
           [at.x - 0.17, at.y - 0.17, at.z - 0.17],
           [at.x + 0.17, at.y + 0.13, at.z + 0.17],
           0.0095,
@@ -317,8 +413,8 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       ],
     };
   },
-  tiara: (head) => {
-    const place = seat(head);
+  tiara: (head, fit) => {
+    const place = seat(head, fit);
     /** From one ear to the other over the front of the head, in radians to each side, in one arch with a soft tip. */
     const reach = 1.2;
     const wide = 0.158;
@@ -332,6 +428,15 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       const edge = max((y - height(angle)) * 0.75, -y - 0.07, (abs(angle) - reach) * wide);
       return max(shell, edge) * 0.9;
     };
+    /** Where it stands on the forehead, from one end to the other. Its ends go down into the fur, and ears are around them. */
+    const STEPS = 40;
+    const foot = Array.from({ length: STEPS }, (_, i) => {
+      const angle = ((i / (STEPS - 1)) * 2 - 1) * reach;
+      const side = (y: number) =>
+        new THREE.Vector3(sin(angle), 0, cos(angle)).multiplyScalar(wide + y * 0.15 + 0.008).setY(y);
+      const at = footOf(place, head, side, height(angle));
+      return { at: at && place.place(at), aside: new THREE.Vector3(sin(angle), 0, cos(angle)) };
+    });
     /** Where they are, and how big. */
     const pearls = [
       [0, 0.0155],
@@ -346,15 +451,11 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       field: place.placed(metal),
       pieces: () => [
         piece(thinLine(place.sculpt(metal, [-0.19, -0.09, -0.03], [0.19, 0.13, 0.19], 0.0085), 0.6), 'plain'),
-        // Where it stands on the forehead
-        rim(
-          place.placed(metal),
+        inkAlong(
           head,
-          0.008,
-          [-0.2, place.at.y - 0.12, place.at.z - 0.04],
-          [0.2, place.at.y + 0.06, place.at.z + 0.21],
-          0.0075,
-          0.0065,
+          foot.map(({ at }) => at),
+          (_, i) => foot[i]!.aside,
+          false,
         ),
         // One stone in the middle, longer than wide
         piece(

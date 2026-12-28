@@ -6,10 +6,10 @@ import type { Clothes, Hat, Species } from '@campfire/shared';
 import { inkBelow } from './bands';
 import {
   ARM,
+  belowHat,
   bendWithBody,
   BODY,
   fitOf,
-  hasWool,
   headField,
   isOpen,
   JOINTS,
@@ -21,7 +21,6 @@ import {
   stretchable,
   TORSO,
   type OpenHat,
-  WOOLLY_SKULL,
 } from './cat-shapes';
 import { OPEN } from './open-hats';
 import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
@@ -363,7 +362,7 @@ function hatOf(hat: Exclude<Hat, 'none'>, species: Species) {
   if (!isOpen(hat)) return COVERING[hat];
   const name = hatName(hat, species);
   let shape = hats.get(name);
-  if (!shape) hats.set(name, (shape = OPEN[hat](hasWool(species) ? WOOLLY_SKULL : SKULL, fitOf(hat, species))));
+  if (!shape) hats.set(name, (shape = OPEN[hat](belowHat(hat, species), fitOf(hat, species))));
   return shape;
 }
 
