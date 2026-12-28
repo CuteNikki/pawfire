@@ -104,6 +104,8 @@ func go(action: StringName, outing: Outing) -> void:
 	style = outing.way(action)
 	side = 1
 	since = 0.0
+	# Otherwise whoever stops soon would go on standing in the way they walked
+	_action = &""
 
 
 ## What a tail does, on its own time, so that it doesn't always go with the same pose. Changes the pose. `beat` is what the
