@@ -110,6 +110,7 @@ func _init(its_session: Session) -> void:
 	for part: Node in [heaven, lamps, me, far_shadows, snowballs, orbit, portraits, finds, maps]: add_child(part)
 	lamps.add(me.lamp.light)
 	above.add(me.tag)
+	above.own = me.tag
 	_wet_rod(me.angler)
 	player = Player.new(self)
 	view = MenuView.new(self)

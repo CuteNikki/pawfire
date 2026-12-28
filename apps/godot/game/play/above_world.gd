@@ -10,6 +10,12 @@ const PAST := 200.0
 static var neighbor_slot := _slot()
 static var offer_slot := _slot()
 
+# What the player says, and the tag of whoever is close enough to do something with, or null
+var own: NameTag
+var neighbor: NameTag
+# How far the player's words are moved up, in pixels
+var _up := 0.0
+
 # Where each of them is in the world
 var _spots: Dictionary[Control, Vector3] = {}
 var _shown: Array[Control] = []
@@ -40,6 +46,7 @@ func add(label: Control) -> void:
 
 func take_out(label: Control) -> void:
 	_spots.erase(label)
+	if label == neighbor: neighbor = null
 	label.queue_free()
 
 # Where it is from now on, or nowhere to be seen
@@ -66,6 +73,21 @@ func update(camera: Camera3D) -> void:
 	_shown.sort_custom(func(a: Control, b: Control) -> bool: return from.distance_squared_to(_spots[a]) > from.distance_squared_to(_spots[b]))
 	for i in _shown.size(): if _shown[i].z_index != i: _shown[i].z_index = i
 	_arrange_slots()
+	_make_room(camera.get_process_delta_time())
+
+# The player mostly looks at whoever they talk to, whose name would be in front of what they say. So that goes up, above the name
+# and all the other one says.
+func _make_room(seconds: float) -> void:
+	const EDGE := 8.0
+	const GAP := 4.0
+	const GLIDES := 12.0
+	var up := 0.0
+	if own and own.visible and neighbor and neighbor.visible and own.has_bubbles():
+		var mine := Rect2(own.position + own.box.position, own.box.size)
+		var theirs := Rect2(neighbor.position + neighbor.box.position, neighbor.box.size)
+		if mine.grow(GAP).intersects(theirs): up = clampf(mine.end.y - theirs.position.y + GAP, 0.0, maxf(0.0, mine.position.y - EDGE))
+	_up = lerpf(_up, up, 1.0 - exp(-GLIDES * seconds))
+	if own: own.position.y -= roundf(_up)
 
 # What's to press is never cut off by the edge of the screen, below what someone says, or below each other
 func _arrange_slots() -> void:

@@ -73,6 +73,9 @@ var is_typing := false:
 		_typed_for = 0.0
 		queue_redraw()
 
+# All it takes up, from its place: as wide as the widest part, and as high as all of them
+var box := Rect2()
+
 var _said: Array[Bubble] = []
 var _remark: Bubble = null
 var _action: Bubble = null
@@ -184,8 +187,10 @@ static func _box(color: Color, corner: int, has_shadow: bool) -> StyleBoxFlat:
 
 func _draw() -> void:
 	var bottom := 0.0
+	box = Rect2()
 	if slot:
 		bottom -= slot.get_combined_minimum_size().y if slot.get_child_count() == 0 else (slot.get_child(0) as Control).size.y
+		_takes(-2.0 * bottom if slot.get_child_count() == 0 else (slot.get_child(0) as Control).size.x, bottom)
 		if level >= 0: _draw_meter(Vector2((slot.get_child(0) as Control).size.x / 2.0 + GAP + METER / 2.0 if slot.get_child_count() else 0.0, bottom / 2.0), METER)
 	elif called and not is_nameless:
 		if not _name_size: _shape_name()
@@ -195,6 +200,7 @@ func _draw() -> void:
 			_name_line.draw(get_canvas_item(), at + NAME_PAD, Ui.color(&"tag-foreground", name_shown))
 			if level >= 0: _draw_meter(Vector2(_name_size.x / 2.0 + GAP + METER / 2.0, -METER / 2.0), METER)
 		bottom -= _name_size.y
+		_takes(_name_size.x, bottom)
 	elif level >= 0:
 		_draw_meter(Vector2(0, -METER_ALONE / 2.0), METER_ALONE)
 		bottom -= METER_ALONE
@@ -202,6 +208,8 @@ func _draw() -> void:
 	if _remark != null: bottom = _draw_bubble(_remark, bottom)
 	if is_typing: bottom = _draw_dots(bottom)
 	for i in range(_said.size() - 1, -1, -1): bottom = _draw_bubble(_said[i], bottom)
+
+func _takes(wide: float, top: float) -> void: box = box.merge(Rect2(-wide / 2.0, top, wide, -top))
 
 func _draw_bubble(bubble: Bubble, bottom: float) -> float:
 	var at := Vector2(-bubble.size.x / 2.0, bottom - GAP - bubble.size.y).round()
@@ -213,6 +221,7 @@ func _draw_bubble(bubble: Bubble, bottom: float) -> float:
 		var side := ICON * Ui.text_scale
 		var spot := Vector2(bubble.words.get_line_object_rect(0, bubble.kind).position.x, (bubble.words.get_line_size(0).y - side) / 2.0)
 		draw_texture_rect(UiIcon.of(ICONS[bubble.kind]), Rect2(at + BUBBLE_PAD + spot, Vector2.ONE * side), false, Ui.color(&"whisper-foreground" if bubble.kind == &"whisper" else &"white"))
+	_takes(bubble.size.x, at.y)
 	return at.y
 
 func _draw_dots(bottom: float) -> float:
@@ -220,6 +229,7 @@ func _draw_dots(bottom: float) -> float:
 	var wide := (DOTS * DOT + (DOTS - 1) * GAP + DOTS_PAD * 2) * grown
 	var at := Vector2(-wide / 2.0, bottom - GAP - DOTS_HIGH * grown).round()
 	draw_style_box(_box(Ui.color(&"card"), CORNER, true), Rect2(at, Vector2(wide, DOTS_HIGH * grown)))
+	_takes(wide, at.y)
 	for i in DOTS:
 		var up := 0.0
 		if not Ui.is_calm:

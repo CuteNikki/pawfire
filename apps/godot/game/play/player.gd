@@ -742,6 +742,7 @@ func find_neighbor() -> void:
 		if _others.has(neighbor.get("id", "")): _others[neighbor.id].tag.slot = null
 		if closest: _others[closest.id].tag.slot = AboveWorld.neighbor_slot
 		else: world.above.hide_label(AboveWorld.neighbor_slot)
+		world.above.neighbor = _others[closest.id].tag if closest else null
 	if closest.get("treat") and not neighbor.get("treat"): Ui.game.buzz()
 	neighbor = closest
 	UiState.the.change({ &"neighbor": closest })
