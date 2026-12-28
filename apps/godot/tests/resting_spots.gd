@@ -30,8 +30,12 @@ const KNOBBLY: Array[String] = ["log", "tent", "shelter"]
 const KNOT := 0.12
 const HEAD := 0.38
 const GIVES_WAY: Array[String] = ["bush", "berry", "fern", "reeds", "egg", "", "flames"]
-# What it may take for one of them on this computer, in milliseconds, with room for others who are busy on it
-const SLOWEST := 15.0
+# How long it looks in a frame, in millionths of a second, what that may take on this computer, in milliseconds, with room for others who are
+# busy on it, and how many frames it may be
+const BUDGET := 1000
+const SLOWEST := 2.0
+const AGAIN := 6
+const MOST_FRAMES := 25
 
 # Someone in one pose, seen from their feet: the corners of each part around its middle
 class Posed:
@@ -46,6 +50,7 @@ var posed: Dictionary[String, Posed] = {}
 var animals: Dictionary[String, Animal] = {}
 var found := {}
 var times: Array[float] = []
+var most_frames := 0
 var tells := false
 # How often someone who found a place was looked at again there, and how often there was no room any more
 var stays := 0
@@ -59,23 +64,26 @@ func run() -> void:
 	for island: String in ([only] if only else ISLANDS): if island != "none": await _on(island)
 	times.sort()
 	if times:
-		print("  it takes %.2f ms in the middle, %.2f ms for 99 of 100, %.2f ms at most" % [times[times.size() / 2], times[times.size() * 99 / 100], times[-1]])
-		is_true(times[times.size() * 99 / 100] < SLOWEST, "it doesn't take long to find a place")
+		print("  the longest frame takes %.2f ms in the middle, %.2f ms for 99 of 100, %.2f ms at most, and it's %d frames at most" % [times[times.size() / 2], times[times.size() * 99 / 100], times[-1], most_frames])
+		is_true(times[-1] < SLOWEST, "no frame takes long to look for a place")
+		is_true(most_frames <= MOST_FRAMES, "it doesn't take long to find one")
 	await _next_to_others()
 	is_true(moves < stays * 0.002, "whoever has found a place has room there: %d of %d haven't" % [moves, stays])
 	for animal: Animal in animals.values(): animal.free()
 
 # What people are posed in
-func _kinds() -> Array[StringName]: return KINDS
+func _kinds() -> Array[StringName]: return KINDS + ([&""] as Array[StringName])
 
 func _pose(species: String, hat: String) -> void:
 	for kind in _kinds():
-		var one := EveryWay.new({ species = species, hat = hat }).does(kind, 0)
+		var one := EveryWay.new({ species = species, hat = hat })
+		if kind: one.does(kind, 0)
 		for i in ceili(LIES / FRAME) * 2: one.animal.update(one.state, FRAME)
 		var shape := Posed.new()
 		var head := one.animal.head_place().origin
 		shape.middles.assign([head, (one.animal.chest_place().origin + one.animal.hips_place().origin) / 2.0])
-		for i in 2: shape.parts.append(PackedVector3Array())
+		shape.middles.append(shape.middles[1])
+		for i in 3: shape.parts.append(PackedVector3Array())
 		var had := {}
 		var corners := _corners(one.animal)
 		var arrays := []
@@ -84,13 +92,13 @@ func _pose(species: String, hat: String) -> void:
 		arrays[Mesh.ARRAY_INDEX] = CharacterShapes.take(CharacterShapes.key_of(one.animal.look, 0), true).surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 		shape.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		for corner: Array in corners:
-			var part := 0 if corner[1] == Animal.HEAD or corner[1] >= Animal.EARS else (1 if corner[1] in [Animal.HIPS, Animal.CHEST, Animal.LEFT_LEG, Animal.RIGHT_LEG, Animal.LEFT_FOOT, Animal.RIGHT_FOOT] else -1)
+			var part := 0 if corner[1] == Animal.HEAD or corner[1] >= Animal.EARS else (2 if corner[1] >= Animal.TAIL and corner[1] < Animal.TAIL + Tail.PARTS else 1)
 			var cell := [part, Vector3i((corner[0] / GRID).round())]
 			# Ears that lie below them are in the ground
-			if part < 0 or cell in had or corner[0].y < 0.02: continue
+			if cell in had or corner[0].y < 0.02: continue
 			had[cell] = true
 			shape.parts[part].append(corner[0])
-		shape.on.assign([Vector3.ZERO, Vector3(head.x, 0, head.z)] if kind != &"sit" else [Vector3(0, 0, -0.05)])
+		shape.on.assign([Vector3.ZERO, Vector3(head.x, 0, head.z)] if Animal.is_lying(kind) else [Vector3(0, 0, -0.05)])
 		posed["%s %s %s" % [species, hat, kind]] = shape
 		one.animal.free()
 	var animal := Animal.new(Looks.random_look(PawRandom.new(4).next).merged({ species = species, hat = hat, clothes = "none", neck = "none", back = "none", face = "none", glasses = "none" }, true))
@@ -175,10 +183,7 @@ func _try(where: String, x: float, z: float, from: float, n: int) -> void:
 		var who := PEOPLE[(n + k) % PEOPLE.size()]
 		var name := "%s %s" % [who[0], who[1]]
 		var yaw := (n * 7 + k * 3) * TAU / 16
-		var before := Time.get_ticks_usec()
-		var spots := RestingSpots.new(land, [], body, yaw, animals[name])
-		var place := spots.find(KINDS[k])
-		times.append((Time.get_ticks_usec() - before) / 1000.0)
+		var place := _find(body, yaw, animals[name], KINDS[k])
 		var of := "%s, %s: %s" % [where, name, KINDS[k]]
 		found["places"] = found.get("places", 0) + 1
 		if not place:
@@ -194,6 +199,30 @@ func _try(where: String, x: float, z: float, from: float, n: int) -> void:
 		is_true(absf(there.y - body.y) < 0.45 and Movement.is_reachable(land, there.x, there.y, there.z), "%s: %.2f m higher up, where nobody gets" % [of, there.y - body.y])
 		_look(of, there, place.yaw, posed["%s %s" % [name, KINDS[k]]])
 		if k % 3 == n % 3: _turn(of, there, place.yaw, name, KINDS[k], [], k)
+
+# The place as the game finds it, bit by bit, and how long the longest of those frames took. Whoever else is busy on this computer
+# can make one of them longer, so that's looked at again.
+func _find(body: Body, yaw: float, animal: Animal, kind: StringName) -> Dictionary:
+	var place := {}
+	var least := INF
+	for i in AGAIN:
+		var longest := 0.0
+		var frames := 0
+		var before := Time.get_ticks_usec()
+		var spots := RestingSpots.new(land, [], body, yaw, animal)
+		spots.look_for(kind)
+		var is_done := false
+		while not is_done:
+			is_done = spots.go_on(BUDGET)
+			longest = maxf(longest, (Time.get_ticks_usec() - before) / 1000.0)
+			before = Time.get_ticks_usec()
+			frames += 1
+		least = minf(least, longest)
+		most_frames = maxi(most_frames, frames)
+		place = spots.found
+		if least < SLOWEST: break
+	times.append(least)
+	return place
 
 # Whoever is there turns to other ways, but only as far as there's room
 func _turn(of: String, there: Body, yaw: float, name: String, kind: StringName, others: Array[Animal], n: int) -> void:
@@ -229,11 +258,12 @@ func _look(of: String, there: Body, yaw: float, shape: Posed) -> void:
 			var hit := world.through(middle, short)
 			if hit in GIVES_WAY or (hit in KNOBBLY and _is_on(hit, there, at * corner)): continue
 			# Ears and hats may touch a branch where they sit
+			if part == 2 and hit != "someone": continue
 			if hit == "pine" and sits and far > HEAD: continue
 			into = hit
 			deep = maxf(deep, far)
 		if into: _count("in %s" % into)
-		is_true(not into, "%s: %s has its %s in it, at %s" % [of, into, "head" if part == 0 else "body", there.place()])
+		is_true(not into, "%s: %s has its %s in it, at %s" % [of, into, ["head", "body", "tail"][part], there.place()])
 	for spot in shape.on:
 		var from := at * (spot + Vector3.UP * 0.3)
 		var to := at * (spot + Vector3.DOWN * HANGS)
@@ -253,6 +283,9 @@ const FROM_FIRE := 1.6
 const PAIRS := 1500
 const FAR := 1.6
 const LOGS := 4
+# So many times someone is this close at most to someone who lies there, in metres
+const GIVING_WAY := 60
+const SAME_PLACE := 0.8
 
 # What stands around on that island, for those who need it
 var _things: Things
@@ -349,6 +382,7 @@ func _next_to_others() -> void:
 	_things = Things.new()
 	root.add_child(_things)
 	await _things.make(land, Here.extras, Lamps.new(), INF)
+	await _gives_way(at, lying)
 	var logs: Array[Prop] = land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"log")
 	for log_prop: Prop in logs.slice(0, LOGS):
 		var along := Vector2(cos(log_prop.rotation), -sin(log_prop.rotation)) * log_prop.scale
@@ -364,6 +398,30 @@ func _next_to_others() -> void:
 		_ends(others)
 	_things.free()
 	_in_each_other(at, lying)
+
+# Of two who lie in the same place one ends up beside the other, and nowhere in them
+func _gives_way(at: Vector2, lying: Array[StringName]) -> void:
+	var random := PawRandom.new(5)
+	var counts := { &"sit": 0, &"": 0 }
+	for i in GIVING_WAY:
+		await _starts()
+		var others: Array[Animal] = [_someone(PEOPLE[i % PEOPLE.size()], lying[i % lying.size()], _body_at(at.x, at.y), 0.0)]
+		var way := random.next() * TAU
+		var far := random.next() * SAME_PLACE
+		var body := _body_at(at.x + sin(way) * far, at.y + cos(way) * far)
+		for who in PEOPLE:
+			var name := "%s %s" % [who[0], who[1]]
+			var yaw := random.next() * TAU
+			for kind: StringName in [&"sit", &""]:
+				var place := RestingSpots.new(land, [], body, yaw, animals[name], others).find(kind)
+				if not place:
+					is_true(kind == &"sit", "%s finds nowhere to stand next to someone %.2f m away who lies there" % [name, far])
+					continue
+				counts[kind] += 1
+				_look("%s beside someone who lies there: %s" % [name, kind if kind else &"stands"], _body_at(place.x, place.z), place.yaw, posed["%s %s" % [name, kind]])
+				break
+		_ends(others)
+	print("  of those who give way %d sit and %d stand" % [counts[&"sit"], counts[&""]])
 
 # Whether two are in each other is about what's drawn as well
 func _in_each_other(at: Vector2, lying: Array[StringName]) -> void:

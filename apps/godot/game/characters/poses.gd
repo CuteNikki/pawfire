@@ -650,36 +650,32 @@ static func knock(time: float, after: float) -> float: return time / after * exp
 static func push(time: float, after: float) -> float: return pow(knock(time, after), 2.0)
 
 
-## How long coming down in water goes on, in seconds, how quickly it bobs up and down, in radians a second, and how much of that is left
-## after a second, as a power.
-const PLUNGES := 1.3
-const BOBS := 10.0
-const BOBS_LESS := 3.6
+## How long coming down in water goes on, in seconds.
+const PLUNGES := 1.9
 
-## Down into water that takes all of it, `time` seconds ago: nothing to land on, so arms go out and up, and whoever is carried goes under a little
-## and comes up again. `deep` is from 0 to 1. Changes the pose.
+## Down into water that takes all of it, `time` seconds ago: arms stay behind while the body still sinks, float up and come down slowly, one
+## after the other, the back gives a little and the head goes after it. `Plunge` moves all of it. `deep` is from 0 to 1. Changes the pose.
 static func plunge(pose: Joints, time: float, hard: float, deep: float, floats: bool) -> void:
 	var much := deep * (1.0 - smooth(PLUNGES * 0.6, PLUNGES, time))
-	var arms := knock(time, 0.2) * much
-	var paws := knock(time - 0.07, 0.24) * much
-	pose.left_arm += arms * (0.75 + hard * 0.3)
-	pose.right_arm += arms * (0.75 + hard * 0.3)
-	pose.left_arm_swing -= arms * 0.15
-	pose.right_arm_swing -= arms * 0.15
+	var arms := knock(time, 0.26) * much
+	var other := knock(time - 0.05, 0.31) * much
+	var paws := knock(time - 0.1, 0.32) * much
+	var gives := knock(time - 0.04, 0.2) * much
+	pose.left_arm = lerpf(pose.left_arm, 1.45 + hard * 0.3, minf(arms, 1.0))
+	pose.right_arm = lerpf(pose.right_arm, 1.45 + hard * 0.3, minf(other, 1.0))
+	pose.left_arm_swing -= arms * 0.2
+	pose.right_arm_swing -= other * 0.2
 	pose.left_elbow = lerpf(pose.left_elbow, 0.85, minf(paws, 1.0))
 	pose.right_elbow = lerpf(pose.right_elbow, 0.85, minf(paws, 1.0))
 	pose.left_elbow_way = lerpf(pose.left_elbow_way, ELBOW_UP, minf(paws, 1.0))
 	pose.right_elbow_way = lerpf(pose.right_elbow_way, ELBOW_UP, minf(paws, 1.0))
-	# Chin up, out of the splash
-	pose.nod -= arms * 0.14
-	pose.tail_lift += paws * 0.2
-	if not floats:
-		pose.rise -= knock(time, 0.12) * much * 0.014
-		return
-	var bob := sin(time * BOBS) * exp(-time * BOBS_LESS) * much
-	pose.hop -= bob * (0.12 + hard * 0.08)
-	pose.lean += sin(time * BOBS - 1.2) * exp(-time * BOBS_LESS) * much * 0.1
-	pose.leg_spread += arms * 0.25
+	# Down after the body, and then up, out of the splash
+	pose.lean += gives * 0.1
+	pose.chest_lean += gives * 0.09
+	pose.nod += (knock(time - 0.03, 0.11) * 0.1 - knock(time - 0.18, 0.3) * 0.17) * much
+	pose.sway += (other - arms) * 0.12
+	pose.tail_lift += paws * 0.35
+	if floats: pose.leg_spread += arms * 0.25
 
 
 ## Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose.

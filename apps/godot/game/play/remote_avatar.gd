@@ -46,7 +46,7 @@ func _init(player: Dictionary, its_motion: RemoteMotion) -> void:
 	if player.carries: angler.carry(player.carries)
 	if player.snack: skewer.take(player.snack, true)
 	if player.snowball: thrower.have()
-	if player.emote: animal.play(StringName(player.emote), dance_of(player.dance))
+	if player.emote: act_out(StringName(player.emote), dance_of(player.dance))
 
 static func dance_of(dance: Variant) -> Choreography: return Choreography.new(int(dance.seed), dance.since) if dance else null
 
@@ -97,7 +97,7 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	# The last bit of the way there may be late, and wouldn't be the way off again
 	if animal.emote_seconds > ARRIVES_LATE and moves_on(to, (to.y - pose.y) / passed if passed else 0.0): animal.stop_looping()
 	if _pending and now >= _pending.at:
-		if _pending.emote: animal.play(_pending.emote, _pending.dance, _pending.to, _pending.times)
+		if _pending.emote: act_out(_pending.emote, _pending.dance, _pending.to, _pending.times)
 		else: animal.stop_looping()
 		_pending = {}
 	update(to, passed, clock.time(now), view, motion.moment, motion.outing)

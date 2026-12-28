@@ -40,9 +40,9 @@ const SHAKES := { &"feet": [0.4, 1.45], &"belly": [0.7, 1.12], &"all": [1.0, 0.9
 const SHAKING := 0.15
 # A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second. It rings
 # again after so many seconds, or sooner on someone who shakes themselves.
-const BELL_FROM := 1.2
+const BELL_FROM := 1.6
 const BELL_LOUDEST := 15.0
-const BELL_APART := 0.3
+const BELL_APART := 0.2
 const BELL_SHAKEN := 0.13
 # What there is to hear of a snowball
 const SNOW_SOUNDS := {
@@ -79,13 +79,12 @@ static func _of(ground: StringName) -> StringName:
 func jump(at: Vector3, is_me: bool) -> void: Sounds.play_at(&"jump", at, STEPS, OWN if is_me else 1.0)
 
 # Back on the ground, up to 1 for the hardest landing. Water has a splash of its own.
-func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool, has_bell := false) -> void:
+func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool) -> void:
 	if in_water: return
 	Sounds.play_at(&"landing", at, USUAL, 0.25 + 0.75 * strength, 1.15 - 0.3 * strength)
 	# The splash of both feet has all there is to hear of a step
 	if ground == &"puddle": Sounds.play_at(&"puddle", at, USUAL, 0.6 + 0.4 * strength)
 	else: step(at, speed, ground, false, is_me, false, 1.2)
-	if has_bell: Sounds.play_at(&"bell", at, STEPS, strength)
 
 # Plants that someone walks through, up to 1 for the loudest
 func brush(at: Vector3, speed: float, amount: float) -> void:

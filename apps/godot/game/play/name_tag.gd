@@ -34,7 +34,7 @@ const DOT_ROUND := 1.2
 const DOT_MOVES := 0.72
 const DOT_LATER := 0.16
 const ICONS := { &"whisper": &"lock", &"warning": &"triangle-alert" }
-const COLORS := { &"usual": [&"card", &"card-foreground"], &"whisper": [&"whisper", &"card-foreground"], &"warning": [&"destructive-fill", &"white"] }
+const COLORS := { &"usual": [&"card", &"card-foreground"], &"whisper": [&"whisper", &"card-foreground"], &"warning": [&"destructive-fill", &"white"], &"action": [&"card", &"muted-foreground"] }
 
 class Bubble:
 	var words: TextParagraph
@@ -75,6 +75,7 @@ var is_typing := false:
 
 var _said: Array[Bubble] = []
 var _remark: Bubble = null
+var _action: Bubble = null
 var _typed_for := 0.0
 var _name_line := TextLine.new()
 var _name_size := Vector2.ZERO
@@ -95,7 +96,7 @@ static func widest() -> float: return WIDEST * Ui.text_scale
 # Long ones stay longer, in seconds
 static func reading_time(text: String) -> float: return maxf(SHOWN_LEAST, NOTICE + text.length() / LETTERS)
 
-func has_bubbles() -> bool: return not _said.is_empty() or _remark != null or is_typing
+func has_bubbles() -> bool: return not _said.is_empty() or _remark != null or _action != null or is_typing
 
 # `parts` are { text, mention }, as Mentions has them
 func say(parts: Array, seconds: float, is_whisper: bool) -> void:
@@ -114,6 +115,12 @@ func hush() -> void:
 	_remark = null
 	queue_redraw()
 
+# What they do right now, in words such as "waves", or nothing for an empty text
+func act(text: String, seconds := 0.0) -> void:
+	if not text and _action == null: return
+	_action = _bubble([{ text = text, mention = false }], seconds, &"action") if text else null
+	queue_redraw()
+
 func show_voice(loud: float, silenced := false) -> void:
 	# In so many steps that nobody sees them
 	loud = snappedf(loud, 0.05) if loud >= 0.0 else -1.0
@@ -129,6 +136,9 @@ func update(seconds: float) -> void:
 	if _remark != null:
 		_remark.left -= seconds
 		if _remark.left <= 0: hush()
+	if _action != null:
+		_action.left -= seconds
+		if _action.left <= 0: act("")
 	if not _said: return
 	var count := _said.size()
 	for bubble in _said: bubble.left -= seconds
@@ -143,7 +153,7 @@ func _bubble(parts: Array, seconds: float, kind: StringName) -> Bubble:
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	if kind in ICONS: words.add_object(kind, Vector2(ICON, ICON) * Ui.text_scale + Vector2(GAP, 0), INLINE_ALIGNMENT_CENTER)
-	for part: Dictionary in parts: words.add_string(part.text, UiFonts.of(&"sans", 800 if part.mention else 600), text_size())
+	for part: Dictionary in parts: words.add_string(part.text, UiFonts.of(&"sans", 800 if part.mention else 600, false, kind == &"action"), text_size())
 	var most := widest() - BUBBLE_PAD.x * 2
 	words.width = most
 	# As wide as its longest line, which the others are in the middle of
@@ -188,6 +198,7 @@ func _draw() -> void:
 	elif level >= 0:
 		_draw_meter(Vector2(0, -METER_ALONE / 2.0), METER_ALONE)
 		bottom -= METER_ALONE
+	if _action != null: bottom = _draw_bubble(_action, bottom)
 	if _remark != null: bottom = _draw_bubble(_remark, bottom)
 	if is_typing: bottom = _draw_dots(bottom)
 	for i in range(_said.size() - 1, -1, -1): bottom = _draw_bubble(_said[i], bottom)

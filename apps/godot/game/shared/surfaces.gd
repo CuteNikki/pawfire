@@ -504,7 +504,7 @@ const RACK := { half = 0.72, back = -0.1, front = 0.28 }
 const ROPES := { high = 2.3, falls = 1.467, from = 1.79, out = 0.707, half = 1.55, thick = 0.12 }
 const WIDER_CLOTH := 0.12
 const PEGS := { reach = 2.0, high = 0.17 }
-## How much wider than what players stand on a log is, and how far around a spot rocks and planks are looked at, in metres.
+## How much wider than what players stand on a log is, and how far around a spot planks are looked at, in metres.
 const BARK := 0.08
 ## The same for what's round, and the step in front of a lighthouse, in metres.
 const WIDER_ROUND: Dictionary[StringName, float] = { &"stone": 0.09, &"lighthouse": 0.09, &"post": 0.03 }
@@ -560,10 +560,6 @@ static func solid_at(prop: Prop, x: float, z: float, y: float, wider: float) -> 
 		Form.ROUND: return INF
 		Form.TABLE: return INF if absf(across) < TABLE_HALF and absf(along) < TABLE_BENCH else -INF
 		Form.RAIL: return INF if absf(across) < Deck.BRIDGE.length / 2 + wider and absf(along) < Deck.BRIDGE.thick + wider else -INF
-		Form.ROCK:
-			var edge := _rock_edges[prop.shape] + wider
-			if across * across + along * along > edge * edge: return -INF
-			for out in AROUND_IT: top = maxf(top, RockShapes.height_at(prop.shape, across + out.x / prop.scale, along + out.y / prop.scale))
 		Form.OLD_TREE:
 			if across * across + along * along < Spot.OLD_TREE.trunk * Spot.OLD_TREE.trunk: return INF
 			var inwards := 1.0 - wider / maxf(1.0, sqrt(across * across + along * along))
@@ -578,6 +574,14 @@ static func solid_at(prop: Prop, x: float, z: float, y: float, wider: float) -> 
 		Form.LOG: top = _top(prop, maxf(0.0, absf(across) - BARK), maxf(0.0, absf(along) - BARK))
 		_: top = _top(prop, across, along)
 	return prop.y + top * prop.scale
+
+
+## The same for a rock, right there.
+static func rock_at(prop: Prop, x: float, z: float) -> float:
+	if prop.form < 0: _look_at(prop)
+	var dx := (x - prop.x) / prop.scale
+	var dz := (z - prop.z) / prop.scale
+	return prop.y + _top(prop, dx * prop.aside - dz * prop.ahead, dx * prop.ahead + dz * prop.aside) * prop.scale
 
 
 ## The same in a tent for whoever is inside: its floor and its bed, and the cloth behind them.

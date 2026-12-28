@@ -547,8 +547,7 @@ func _jump(id: Variant, pose: Pose) -> void:
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose)
-	var one: Avatar = everyone.get(id)
-	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose), id == session.you, one != null and one.animal.look.get("neck") == "collar")
+	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose), id == session.you)
 	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * strength)
 
 # --- Every frame
