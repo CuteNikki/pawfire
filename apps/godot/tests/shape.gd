@@ -1,10 +1,13 @@
 extends "res://tests/checks.gd"
-# Nobody is pressed flat or stretched by what they do: bodies give a little, and the rest is up to legs, backs and arms. Heads always keep
-# their shape.
+# Nobody is pressed flat or stretched by what they do: bodies give a little, and the rest is up to legs, backs and arms. Heads give
+# less than half of that.
 
 # How much of its height anybody can lose or gain
 const GIVES := 0.08
-const HEAD_GIVES := 0.001
+const HEAD_GIVES := 0.04
+# And in and after jumps
+const GIVES_JUMPING := 0.125
+const HEAD_GIVES_JUMPING := 0.058
 const JUMPS: Array[float] = [0.3, 0.45, 0.7, 1.0, 1.5]
 const PEOPLE := 16
 const BATH := 0.6
@@ -33,7 +36,7 @@ func run() -> void:
 	floats.animal.has_floatie = true
 	_watch("puts on a swim ring", floats.animal, floats.state, 2.0)
 
-func _watch(named: String, animal: Animal, state: Animal.State, seconds: float, change := Callable()) -> void:
+func _watch(named: String, animal: Animal, state: Animal.State, seconds: float, change := Callable(), gives := GIVES, head_gives := HEAD_GIVES) -> void:
 	var least := 1.0
 	var most := 1.0
 	var head := 0.0
@@ -44,8 +47,8 @@ func _watch(named: String, animal: Animal, state: Animal.State, seconds: float, 
 		least = minf(least, animal._hips_size.y)
 		most = maxf(most, animal._hips_size.y)
 		head = maxf(head, _bent(animal._skeleton.get_bone_global_pose(Animal.HEAD).basis))
-	is_true(least >= 1.0 - GIVES and most <= 1.0 + GIVES, "%s: %.0f%% to %.0f%% of its height" % [named, least * 100.0, most * 100.0])
-	is_true(head <= HEAD_GIVES, "%s: its head is %.1f%% out of shape" % [named, head * 100.0])
+	is_true(least >= 1.0 - gives and most <= 1.0 + gives, "%s: %.0f%% to %.0f%% of its height" % [named, least * 100.0, most * 100.0])
+	is_true(head <= head_gives, "%s: its head is %.1f%% out of shape" % [named, head * 100.0])
 	animal.free()
 
 # How far from its real shape something is: its sides longer or shorter, or no longer square to each other
@@ -63,7 +66,7 @@ func _lands(air: float, who: int) -> void:
 	one.animal.set_who("jumps %d" % who)
 	_watch("%d lands after %.2f s" % [who, air], one.animal, one.state, air + 1.5, func(time: float) -> void:
 		one.state.grounded = time >= air
-		one.state.above = 0.0 if one.state.grounded else 1.0)
+		one.state.above = 0.0 if one.state.grounded else 1.0, GIVES_JUMPING, HEAD_GIVES_JUMPING)
 
 func _shakes(who: int) -> void:
 	var one := EveryWay.new({}).does(&"idle", 0)
