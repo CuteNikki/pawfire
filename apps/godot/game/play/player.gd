@@ -7,6 +7,23 @@ extends RefCounted
 const EYE_HEIGHT := 0.85
 const EYES_SIT := 0.72
 const EYES_LIE := 0.42
+# And at those who crouch or are on all fours
+const EYES_LOW: Array[float] = [EYE_HEIGHT, 0.68, 0.52]
+# How fast those sneak and crawl, in m/s
+const LOW_SPEEDS: Array[float] = [Movement.WALK_SPEED, 1.4, 0.8]
+const CROUCHES := 1
+const CRAWLS := 2
+# How long the button is held until someone who crouches gets down on all fours, in seconds
+const CRAWLS_AFTER := 0.4
+# How deep water can be for either, in metres, where whoever has a floatie stands up sooner to swim, and how long someone can be in the air without getting up, in seconds
+const CROUCHES_IN := 0.25
+const CRAWLS_IN := 0.06
+const LOW_IN_AIR := 0.25
+# How fast heads get ahead of the feet on the way down, and how fast those go back who have something in front of it, in m/s, and how
+# often to look whether there's room to stand up, in seconds
+const HEADS_GO := 1.5
+const GOES_BACK := Movement.SLIP_SPEED
+const LOOKS_UP := 0.1
 # How close someone has to be to do something together, in metres, and how far they can go before that ends
 const NEAR := 2.5
 const FAR := 3.0
@@ -167,6 +184,15 @@ var _patting: Avatar = null
 var _pat_side := 1.0
 # How fast they turn when they're calm, in radians a second
 var _spin := 0.0
+# How low they are, see `Pose.low`, for how long the button for that has been held, and for how long they have been in the air
+var _low := 0
+var _held_low := -1.0
+var _in_air := 0.0
+# How far ahead of their feet their head is, whether they would like to stand up as soon as there's room, and how soon to look for that
+var _head_ahead := 0.0
+var _gets_up := false
+var _looks_up := 0.0
+var _ran := false
 # How they turn around while they sit or lie
 var _scoots := Scoots.new()
 var _tap_keys := 0
@@ -196,6 +222,7 @@ func pose() -> Pose:
 	_pose.speed = speed
 	_pose.grounded = body.grounded
 	_pose.flies = flight == &"up"
+	_pose.low = _low
 	return _pose
 
 func tell() -> void: session.tell_pose(pose(), true)
@@ -207,7 +234,7 @@ func is_busy() -> bool: return me.angler.is_fishing or me.skewer.phase != &""
 # Where the camera looks at
 func eyes(low_as := -1.0) -> Vector3:
 	var emote := emote_now()
-	var high := low_as if low_as >= 0 else (EYES_LIE if Animal.is_lying(emote) else (EYES_SIT if emote == &"sit" else EYE_HEIGHT))
+	var high := low_as if low_as >= 0 else (EYES_LIE if Animal.is_lying(emote) else (EYES_SIT if emote == &"sit" else EYES_LOW[_low]))
 	# The camera doesn't go under with them
 	return Vector3(body.x, (body.y if sinking < 0 else maxf(body.y, -Movement.WADE_DEPTH)) + high, body.z)
 
@@ -220,6 +247,7 @@ func move_to(to: Pose) -> void:
 	body.grounded = to.grounded
 	yaw = to.yaw
 	speed = 0.0
+	_low = 0
 	sinking = -1.0
 	_seat = {}
 	_looks = {}
@@ -340,7 +368,14 @@ func _settle_at(place: Dictionary, what: StringName) -> void:
 		act(what)
 		return
 	stop_emote()
-	_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = act.bind(what) }
+	_step_to(place, act.bind(what))
+
+func _step_to(place: Dictionary, then: Callable) -> void:
+	_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = then }
+
+# Where whoever is low can stand up, which is mostly right there, or nowhere if there's something above them all around
+func _place_to_stand() -> Dictionary:
+	return RestingSpots.new(Here.land, _things(), body, yaw, me.animal).find(&"rise")
 
 func _resting_spots(way: float) -> RestingSpots:
 	var others: Array[Animal] = []
@@ -413,6 +448,15 @@ func _choose(picked: StringName) -> void:
 
 func act(what: StringName, dance: Choreography = null, other := "") -> void:
 	leave_plans(false, true, true, true)
+	if _low and what != &"sit" and not Animal.is_lying(what):
+		var place := _place_to_stand()
+		if not place:
+			me.warn("No room to stand up", WARNS)
+			return
+		if place.x != body.x or place.z != body.z or place.yaw != yaw:
+			_step_to(place, act.bind(what, dance, other))
+			return
+	_low = 0
 	# Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first, or the last steps
 	# would end an emote that lasts until the player moves.
 	if not controls.direction():
@@ -748,6 +792,7 @@ func _sink(seconds: float) -> void:
 	var land := Here.land
 	controls.take_jump()
 	sinking += seconds
+	_low = 0
 	var target := -Movement.WADE_DEPTH - 0.04 - Poses.sink_depth(sinking, Movement.SINK_DEPTH - Movement.WADE_DEPTH)
 	body.y += (target - body.y) * (1 - exp(-14 * seconds))
 	if land.terrain_height(body.x, body.z) > -Movement.SINK_DEPTH:
@@ -813,6 +858,7 @@ func be_ghost(hidden: bool, flying: bool) -> void:
 func _soar(seconds: float) -> void:
 	# On phones, every tap gives a little push
 	if controls.take_jump(): _drift.y = Movement.FLIGHT_SPEED
+	controls.take_sink()
 	var pushed := controls.direction()
 	var ahead := Vector2(sin(orbit.yaw), cos(orbit.yaw))
 	var way := Vector3(pushed.x * ahead.y + pushed.y * ahead.x, controls.lift(), pushed.y * ahead.y - pushed.x * ahead.x).limit_length(1.0)
@@ -828,6 +874,7 @@ func _soar(seconds: float) -> void:
 	body.rise = 0.0
 	if way.x or way.z: yaw += angle_difference(yaw, atan2(way.x, way.z)) * (1 - exp(-10 * seconds))
 	if way: me.animal.stop_looping()
+	_low = 0
 	speed = Vector2(_drift.x, _drift.z).length()
 	leave_plans()
 
@@ -853,6 +900,63 @@ func _is_tapping(way: float, seconds: float) -> bool:
 	_tap_keys = keys
 	return taps
 
+# Up and down between standing, crouching and all fours. Returns whether they jump.
+func _get_low(seconds: float, jumps: bool) -> bool:
+	var was := _low
+	var runs := controls.means_to_run()
+	var sinks := controls.take_sink() and body.grounded
+	_in_air = 0.0 if body.grounded else _in_air + seconds
+	if sinks and (Animal.is_lasting(emote_now()) or _seat): stop_emote()
+	if sinks:
+		_held_low = 0.0
+		_seat = {}
+		var goes_on := _low == CROUCHES and not _gets_up and _lowest(true) == CRAWLS
+		_gets_up = _low and not _gets_up and not goes_on
+		if goes_on: _low = CRAWLS
+		elif not _low: _low = CROUCHES
+	elif _held_low >= 0.0:
+		_held_low += seconds
+		if not controls.holds_sink(): _held_low = -1.0
+		elif _held_low >= CRAWLS_AFTER:
+			_held_low = -1.0
+			if _low == CROUCHES: _low = _lowest(true)
+	if jumps or (runs and not _ran) or is_touching() or _patting: _gets_up = true
+	_ran = runs
+	if _low: _low = mini(_low, _lowest())
+	if _low and _gets_up: _get_up(seconds)
+	if not _low: _gets_up = false
+	if _low != was: tell()
+	# Getting up from all fours comes first
+	return jumps and not _low and was != CRAWLS
+
+# Nobody stands up into something, but with a step away from it, or later if they're on their way
+func _get_up(seconds: float) -> void:
+	_looks_up -= seconds
+	if _looks_up > 0.0 or _seat: return
+	_looks_up = LOOKS_UP
+	var place := _place_to_stand()
+	if not place:
+		if not controls.direction():
+			me.warn("No room to stand up", WARNS)
+			_gets_up = false
+	elif place.x == body.x and place.z == body.z and place.yaw == yaw: _low = 0
+	elif not controls.direction() and not is_touching() and not _patting: _step_to(place, func() -> void: _seat = {})
+
+# How low they can get right here, with what they have. `asks` is whether they want to know why not any lower.
+func _lowest(asks := false) -> int:
+	if _in_air > LOW_IN_AIR or is_floating(): return 0
+	var depth := Here.land.in_spring(body.x, body.y, body.z)
+	if Here.land.terrain_height(body.x, body.z) < 0: depth = maxf(depth, -body.y)
+	if depth > (CRAWLS_IN if me.animal.has_floatie else CROUCHES_IN): return 0
+	var why := ""
+	if depth > CRAWLS_IN: why = "Too deep to crawl"
+	elif me.animal.has_floatie: why = "Your floatie is in the way"
+	elif me.animal.has_lamp or is_busy() or me.angler.phase or me.thrower.phase: why = "You need both paws to crawl"
+	elif asks and not Headroom.has_room(Here.land, _things(), body, yaw, CRAWLS): why = "No room to crawl here"
+	if not why: return CRAWLS
+	if asks: me.warn(why, WARNS)
+	return CROUCHES
+
 func _turn_to(way: float) -> void:
 	heading = way
 	is_calm = false
@@ -877,11 +981,14 @@ func walk(seconds: float) -> void:
 		_sink(seconds)
 		return
 	if table.sits:
+		_low = 0
+		controls.take_sink()
 		_stay(seconds)
 		return
 	scooping = maxf(0.0, scooping - seconds)
 	if scooping > 0:
 		controls.take_jump()
+		controls.take_sink()
 		if heading != null: yaw += angle_difference(yaw, heading) * (1 - exp(-14 * seconds))
 		return
 	var pushed := controls.direction()
@@ -898,6 +1005,7 @@ func walk(seconds: float) -> void:
 		# Getting up comes first
 		stop_emote()
 		jumps = false
+	jumps = _get_low(seconds, jumps)
 	# Whoever takes over the wheel has changed their mind
 	if is_steering or jumps: leave_plans(false, false, true)
 	if _patting: _before = _remember()
@@ -922,7 +1030,10 @@ func walk(seconds: float) -> void:
 	if _swam: goes *= 1.0 - Swimming.SLOWER * me.animal.swimming.tired()
 	_intent.x = goes.x
 	_intent.z = goes.y
-	_intent.run = controls.runs()
+	if _low and body.grounded:
+		_intent.x *= LOW_SPEEDS[_low] / Movement.WALK_SPEED
+		_intent.z *= LOW_SPEEDS[_low] / Movement.WALK_SPEED
+	_intent.run = controls.runs() and not _low
 	_intent.jump = jumps or _hops
 	_intent.floats = me.animal.has_floatie
 	_intent.swims = not me.animal.swimming.is_over()
@@ -949,7 +1060,14 @@ func walk(seconds: float) -> void:
 		heading = null
 		me.animal.stop_looping()
 		return
+	var faced := yaw
 	_turn_around(seconds, is_moving, way, way_back)
+	_head_ahead = move_toward(_head_ahead, Headroom.AHEAD[_low], HEADS_GO * seconds)
+	if _low and body.grounded and not Headroom.make_room(Here.land, _things(), body, yaw, _low, _head_ahead, GOES_BACK * seconds):
+		# Between two things there's no way on, nor around
+		body.x = before_x
+		body.z = before_z
+		yaw = faced
 	if is_moving or not body.grounded: me.animal.stop_looping()
 	if seconds > 0: speed = Exact.hypot(body.x - before_x, body.z - before_z) / seconds
 

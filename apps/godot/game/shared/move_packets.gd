@@ -9,6 +9,9 @@ const EACH := 11
 # What someone is up to, as bits
 const GROUNDED := 1
 const FLIES := 2
+# How low they are, see `Pose.low`, takes two bits
+const LOW := 4
+const LOWEST := 2
 # The upper half of them is in which way they walk, see `Pose.gait`
 const GAIT := 16
 # Steps per metre, per turn and per metre a second. Whoever flies is higher up and faster than those would reach, so they are
@@ -35,7 +38,7 @@ static func pack_moves(time: float, moves: Array) -> PackedByteArray:
 	for move: Array in moves:
 		var pose: Pose = move[1]
 		packet.put_u8(move[0])
-		packet.put_u8((GROUNDED if pose.grounded else 0) | (FLIES if pose.flies else 0) | pose.gait * GAIT)
+		packet.put_u8((GROUNDED if pose.grounded else 0) | (FLIES if pose.flies else 0) | pose.low * LOW | pose.gait * GAIT)
 		packet.put_16(clampi(rounded(pose.x * FLAT), -32768, 32767))
 		packet.put_16(clampi(rounded(pose.y * (FLYING_UP if pose.flies else UP)), -32768, 32767))
 		packet.put_16(clampi(rounded(pose.z * FLAT), -32768, 32767))
@@ -58,6 +61,8 @@ static func read_moves(bytes: PackedByteArray) -> Dictionary:
 		var pose := Pose.new()
 		pose.flies = (doing & FLIES) > 0
 		pose.grounded = (doing & GROUNDED) > 0
+		@warning_ignore("integer_division")
+		pose.low = mini(LOWEST, doing / LOW & 3)
 		@warning_ignore("integer_division")
 		pose.gait = doing / GAIT
 		pose.x = packet.get_16() / FLAT

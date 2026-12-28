@@ -281,10 +281,13 @@ func _thumbs() -> Array:
 		return HudButton.of(icon, label, &"", does, {
 			&"theme_type_variation": &"Thumb", &"icon_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"is_quick": true, &"least": Vector2(side, side) * large, &"modulate": Color(1, 1, 1, seen if is_there else 0.0), &"disabled": not is_there, &"size_flags_horizontal": H.MIDDLE,
 		})
+	var down: Dictionary = button.call(&"chevrons-down", "Crouch", 56, Ui.game.sink.bind(true), true)
+	down.on[&"lifted"] = Ui.game.sink.bind(false)
 	const EDGE := 12.0
 	return [_free(Ui.safe + Vector4(EDGE, 0, EDGE, EDGE * 2 * large), [
 		button.call(&"snowflake", "Snowball", 56, Ui.game.snowball, UiState.the.snowball != &""),
 		button.call(&"chevrons-up", "Jump", 72, Ui.game.jump, true),
+		down,
 	], Control.SIZE_SHRINK_END if is_right else Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_END)]
 
 func _snow_hint(is_quiet: bool) -> Variant:

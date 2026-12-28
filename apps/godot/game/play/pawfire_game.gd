@@ -174,6 +174,7 @@ func emote(name: String, its_move := "") -> void: world.player.emote(StringName(
 func stop_emote() -> void: world.player.stop_emote()
 func current_emote() -> String: return String(world.player.emote_now())
 func jump() -> void: world.controls.jump()
+func sink(is_down: bool) -> void: world.controls.sink(is_down)
 func snowball() -> void: world.player.snowball()
 func set_light(on: bool) -> void: world.set_light(on)
 func take_offer() -> void: world.player.take_offer()

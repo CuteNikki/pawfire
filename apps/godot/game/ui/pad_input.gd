@@ -54,7 +54,8 @@ func _lift(button: StringName) -> void:
 		_wheel_button = &""
 		if ui.hud.wheel(): ui.hud.wheel().let_go()
 	if _down.has(button):
-		ui.hud.act(_down[button], false)
+		if _down[button] == &"sink": Ui.game.sink(false)
+		else: ui.hud.act(_down[button], false)
 		_down.erase(button)
 
 func _press(button: StringName) -> void:
@@ -71,7 +72,11 @@ func _press(button: StringName) -> void:
 	elif ACTIONS.has(button):
 		if button == &"east" and UiState.the.ghost.flying: return
 		_down[button] = ACTIONS[button]
-		ui.hud.act(ACTIONS[button], true)
+		var did := ui.hud.act(ACTIONS[button], true)
+		# With nothing to accept it's the one for getting down
+		if button == &"east" and not did:
+			_down[button] = &"sink"
+			Ui.game.sink(true)
 		if ui.hud.wheel(): _wheel_button = button
 
 # --- In a menu

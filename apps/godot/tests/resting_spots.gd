@@ -86,8 +86,11 @@ func run() -> void:
 	is_true(moves < stays * 0.005, "whoever has found a place has room there: %d of %d haven't" % [moves, stays])
 	for animal: Animal in animals.values(): animal.free()
 
+# What people are posed in
+func _kinds() -> Array[StringName]: return KINDS + ([&""] as Array[StringName])
+
 func _pose(species: String, hat: String, moment := 0) -> void:
-	for kind: StringName in KINDS + [&""]:
+	for kind in _kinds():
 		var one := EveryWay.new({ species = species, hat = hat })
 		one.animal._time += moment * MOMENT
 		if kind: one.does(kind, 0)

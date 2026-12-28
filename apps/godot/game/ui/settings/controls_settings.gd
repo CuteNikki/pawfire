@@ -5,9 +5,9 @@ class_name ControlsSettings
 static func _pad_controls() -> Array:
 	var sticks := ["Right stick", "Left stick"] if Settings.of(&"swap_sticks") else ["Left stick", "Right stick"]
 	return [
-		[sticks[0], "Walk"], [sticks[1], "Look around"], [&"r2", "Run"], [&"south", "Jump"], [&"l1", "Emotes"], [&"north", "Interact"],
+		[sticks[0], "Walk"], [sticks[1], "Look around"], [&"r2", "Run"], [&"south", "Jump"], [&"east", "Crouch, or down while flying"], [&"l1", "Emotes"], [&"north", "Interact"],
 		[&"west", "Use what is in front of you"], [&"menu", "Menu"], [sticks[0] + ", a little", "Turn on the spot"], [sticks[0] + ", pressed", "Keep running"],
-		["Up and down", "Zoom"], [&"east", "Accept a hug, go back"], [&"r1", "Lantern or torch"], [&"l2", "Talk, while held"], ["Left", "Talk to your party"],
+		["Up and down", "Zoom"], [&"east", "Accept a hug, go back"], ["Hold it or press it again", "Crawl"], [&"r1", "Lantern or torch"], [&"l2", "Talk, while held"], ["Left", "Talk to your party"],
 		["Right", "Make or throw a snowball"], [&"view", "See who is here"],
 	]
 
@@ -15,7 +15,7 @@ static func _touch_controls() -> Array:
 	var thumbs := ["Left thumb", "Right thumb"] if Settings.of(&"walk_side") == &"left" else ["Right thumb", "Left thumb"]
 	return [
 		[thumbs[0], "Walk"], ["Push all the way" if Settings.of(&"always_run") else "Push further", "Run"], [thumbs[1], "Look around"], ["Two fingers", "Zoom"],
-		["Push a little", "Turn on the spot"], ["Tap a name", "Interact"],
+		["Push a little", "Turn on the spot"], ["Tap a name", "Interact"], ["Arrow down", "Crouch"], ["Hold it or tap it again", "Crawl"],
 	]
 
 static func list(controls: Array) -> Array:

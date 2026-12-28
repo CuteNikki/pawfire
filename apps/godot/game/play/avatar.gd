@@ -5,6 +5,8 @@ extends Node3D
 
 # How high above the middle of their head their name is, in metres, for those without long ears
 const LABEL_HEIGHT := 0.635
+# How far ahead of the feet the head of someone who is low is, for each metre that it's further down
+const AHEAD_OF_FEET := 1.7
 # How long the mouth still moves after a voice was heard, in seconds
 const MOUTH_SECONDS := 0.15
 # How long it shows what someone caught or cooked, in seconds
@@ -150,7 +152,9 @@ func _burn() -> void:
 	_tail_fire = null
 
 func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
-func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows(), 0)
+func label_spot() -> Vector3:
+	var spot := animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows() - animal.ducks(), 0)
+	return spot + animal.basis.z * animal.ducks() * AHEAD_OF_FEET if animal.ducks() else spot
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")
@@ -216,6 +220,17 @@ func _find_slope(to: Pose) -> void:
 	# Whether there's ground all around them, which has room for their shadow
 	var deck := _planks_below(land, at)
 	_state.is_on_ground = not _is_on_top(land, at) and (not deck or _to_edge(deck, at) >= REACH)
+
+# How much higher than the slope below their feet the ground is where paws of someone on all fours go
+func _feel_ground(to: Pose) -> void:
+	var land := Here.land
+	for is_left: bool in [true, false]:
+		var spot := Vector3(Sneaks.PAW_AT.x if is_left else -Sneaks.PAW_AT.x, 0.0, Sneaks.PAW_AT.y)
+		spot.y = -(spot.x * _state.ground.x + spot.z * _state.ground.z) / _state.ground.y
+		var at := to.place() + spot.rotated(Vector3.UP, to.yaw)
+		var higher: float = Surfaces.surface_at(land, at.x, at.z, to.y, Movement.STEP_HEIGHT).height - at.y
+		# Beyond an edge a paw stays in the air
+		_state.paws[0 if is_left else 1] = higher if absf(higher) < Movement.STEP_HEIGHT else 0.0
 
 # How much what someone is on goes up for each metre towards x and z. What there is to stand on is level, unlike the island itself, and
 # bridges go up along their planks.
@@ -295,6 +310,7 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 	_state.speed = to.speed
 	_state.grounded = to.grounded
 	_state.flies = to.flies
+	_state.low = to.low
 	_state.ducked = _ducked
 	_state.time = time
 	_state.moment = moment
@@ -338,6 +354,7 @@ func _look_around(to: Pose) -> void:
 		_state.is_on_ground = false
 		_state.ground = Vector3.UP
 	else: _find_slope(to)
+	if to.low == Sneaks.CRAWLS: _feel_ground(to)
 	_state.above = -1.0 if depth > 0 else (0.0 if to.grounded else maxf(0.0, to.y - Surfaces.surface_at(land, to.x, to.z, to.y, 0.0).height))
 	_state.sinking = is_sinking
 	_state.depth = depth
