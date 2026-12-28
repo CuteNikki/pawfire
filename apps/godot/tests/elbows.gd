@@ -16,8 +16,8 @@ const LONGEST := 0.42
 const HANGS_OUT := 0.008
 const HIPS_OUT := 0.035
 const DROPS_MORE := 0.12
-# How far aside an arm at rest is at most, in radians
-const ASIDE := 0.85
+# How far aside an arm at rest is at most, in radians: a wide coat takes some room, and one that is a little bent looks further out
+const ASIDE := 1.0
 # While they swing, they bend, and get around what's worn
 const ASIDE_WALKING := 1.15
 const NEAR := 0.0001
