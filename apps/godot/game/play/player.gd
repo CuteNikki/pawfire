@@ -30,6 +30,9 @@ const GETS_CLOSER := 0.35
 const WAITS_FOR_THEM := 1.2
 const COMES_AT := 0.4
 const COMES_FROM := 0.9
+# How far ahead to look where others are going, in seconds, and which ways there are about as long, in metres
+const LOOKS_AHEAD := 0.6
+const SAME_WAY := 0.15
 # How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds
 const ARRIVED := 0.04
 const SLOW_DOWN := 0.4
@@ -397,6 +400,10 @@ func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
 		_errand.spots = _spots_to_pat(other)
 		_next_spot(other)
 	var path: PackedVector2Array = _errand.path
+	if _is_taken(Vector2(other.at().x, other.at().z) + path[-1], other) and not _next_spot(other):
+		leave_plans(false, true)
+		return Vector2.ZERO
+	path = _errand.path
 	var spot := Vector2(other.at().x, other.at().z) + path[0]
 	_hops = path.size() == 1 and PatSpots.hops(Here.land, _things(), body, spot, other.at().y)
 	if not body.grounded: return _towards(spot.x, spot.y)
@@ -414,6 +421,19 @@ func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
 		elif not _next_spot(other): leave_plans(false, true)
 		return Vector2.ZERO
 	return _towards(spot.x, spot.y)
+
+# Whether someone else gets to a place first, by where they're going
+func _is_taken(spot: Vector2, whom: Avatar) -> bool:
+	var own := spot.distance_to(_flat())
+	for id: String in _others:
+		var other := _others[id]
+		if other == whom: continue
+		var at := Vector2(other.at().x, other.at().z)
+		var far := at.distance_to(spot)
+		var goes := at + Vector2(sin(other.animal.rotation.y), cos(other.animal.rotation.y)) * minf(far, other.pose.speed * LOOKS_AHEAD)
+		if goes.distance_to(spot) > PatSpots.ELBOW_ROOM: continue
+		if far < own - SAME_WAY or (far < own + SAME_WAY and id < session.you): return true
+	return false
 
 func _comes_here(other: RemoteAvatar) -> bool:
 	return other.pose.speed > COMES_AT and absf(other.animal.way_to(me.at())) < COMES_FROM
