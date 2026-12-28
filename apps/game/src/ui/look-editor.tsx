@@ -286,7 +286,7 @@ export function LookEditor() {
           />
           <Choices
             label='Lashes'
-            options={LASHES}
+            options={LASHES.filter((lashes) => olderLook({ ...look, lashes }).lashes === lashes)}
             names={LASH_NAMES}
             value={look.lashes}
             onChange={(lashes) => setLook({ lashes })}

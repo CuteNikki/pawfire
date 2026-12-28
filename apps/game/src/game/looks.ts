@@ -143,7 +143,16 @@ export const EYE_SHAPE_NAMES: Record<EyeShape, string> = {
   sparkly: 'Sparkly',
 };
 
-export const LASH_NAMES: Record<Lashes, string> = { none: 'None', short: 'Short', long: 'Long' };
+export const LASH_NAMES: Record<Lashes, string> = {
+  none: 'None',
+  short: 'Short',
+  long: 'Long',
+  winged: 'Winged',
+  curled: 'Curled',
+  full: 'Full',
+  lower: 'Lower',
+  doll: 'Doll',
+};
 
 export const BROW_NAMES: Record<Brows, string> = {
   none: 'None',

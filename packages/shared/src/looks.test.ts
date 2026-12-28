@@ -8,6 +8,7 @@ import {
   FIRST_LOOKS,
   fitting,
   HATS,
+  LASHES,
   lookAt,
   LOOKS_VERSION,
   MOUTHS,
@@ -91,11 +92,13 @@ test('older servers hear of nothing that they do not know', () => {
   expect(olderLook({ ...look, hat: 'tiara', mouth: 'fangs' })).toEqual({ ...look, hat: 'none', mouth: 'fang' });
   // What those from before the first new hat know
   const known = {
+    lashes: ['none', 'short', 'long'],
     brows: ['none', 'dots', 'lines'],
     hat: ['none', 'beanie', 'straw', 'frog', 'mushroom', 'flowers', 'santa'],
     mouth: ['cat', 'smile', 'fang', 'smirk', 'tiny', 'tongue'],
     clothes: ['none', 'shirt', 'sweater', 'raincoat', 'overalls'],
   };
+  for (const lashes of LASHES) expect(known.lashes).toContain(olderLook({ ...look, lashes }).lashes);
   for (const brows of BROWS) expect(known.brows).toContain(olderLook({ ...look, brows }).brows);
   for (const hat of HATS) expect(known.hat).toContain(olderLook({ ...look, hat }).hat);
   for (const mouth of MOUTHS) expect(known.mouth).toContain(olderLook({ ...look, mouth }).mouth);

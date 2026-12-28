@@ -93,7 +93,7 @@ export type Nose = (typeof NOSES)[number] | OwnColor;
 export const EYE_SHAPES = ['round', 'almond', 'dreamy', 'button', 'slit', 'sparkly'] as const;
 export type EyeShape = (typeof EYE_SHAPES)[number];
 
-export const LASHES = ['none', 'short', 'long'] as const;
+export const LASHES = ['none', 'short', 'long', 'winged', 'curled', 'full', 'lower', 'doll'] as const;
 export type Lashes = (typeof LASHES)[number];
 
 export const BROWS = [
@@ -393,6 +393,7 @@ export function parseLook(value: unknown): Look | null {
  * list goes here. This can go once there are no such servers.
  */
 const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } = {
+  lashes: { winged: 'short', curled: 'long', full: 'long', lower: 'none', doll: 'long' },
   brows: {
     thick: 'lines',
     bushy: 'lines',
@@ -445,6 +446,7 @@ export function olderLook(look: Look): Look {
 export const LOOKS_VERSION = 4;
 export const FIRST_LOOKS = 1;
 const SINCE: { [Part in keyof Look]?: Partial<Record<Look[Part], number>> } = {
+  lashes: { winged: 4, curled: 4, full: 4, lower: 4, doll: 4 },
   brows: { thick: 4, bushy: 4, arched: 4, worried: 4, cross: 4, raised: 4, notched: 4, wavy: 4 },
   mouth: { fangs: 2, grin: 2, underbite: 2, blep: 2, wobbly: 2, pout: 2 },
   hat: { tiara: 2, bucket: 3, headphones: 3, earmuffs: 3, chef: 3 },
