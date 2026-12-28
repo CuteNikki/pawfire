@@ -33,7 +33,7 @@ func _actions(id: String, name: String) -> Variant:
 		People.buttons([
 			People.small(Wheels.RELATIONS[relation][0], _does.bind(Ui.game.ask_player.bind(id, name)), { &"is_off": Wheels.RELATIONS[relation][1] }),
 			People.small(asked if asked else "Invite to party", _does.bind(Ui.game.invite_to_party.bind(id, name)), { &"is_off": asked != "" or relation == "blocked" }),
-			People.small("Unblock", _does.bind(Ui.game.unblock_player.bind(id, name))) if relation == "blocked" else People.small("Block", _asks("block", id, name)),
+			People.small("Unblock", _does.bind(Ui.game.unblock_player.bind(id, name))) if relation == "blocked" else null if theirs else People.small("Block", _asks("block", id, name)),
 			People.small("Report", _asks("report", id, name)),
 			People.small("Send out", _asks("send-out", id, name)) if may_send else null,
 			People.small("Keep out", _asks("keep-out", id, name)) if may_send else null,

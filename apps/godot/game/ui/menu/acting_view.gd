@@ -17,10 +17,10 @@ func run(action: Callable) -> bool:
 	rerender()
 	return worked
 
-# The chat says more about it, but is behind the menu that the game opens with
+# The chat says more about it, but it may be behind the menu
 func _wrong() -> String:
 	var state := UiState.the
-	if not state.is_in_menu() or not state.chat: return ""
+	if not state.chat: return ""
 	var last: Dictionary = state.chat[-1]
 	if last.key <= _since or last.tone != "error": return ""
 	return "".join(last.parts.map(func(part: Dictionary) -> String: return part.text))

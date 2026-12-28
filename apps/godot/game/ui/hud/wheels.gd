@@ -78,7 +78,9 @@ static func interactions(id: String, gives: bool, dances: bool) -> Array:
 		manage.append(slice("party", asked if asked else "Invite to party" if takes_invites else "No party invites", &"headset", asked != "" or not takes_invites or is_blocked))
 	if state.channels.near: manage.append(slice("mute", "Unmute" if state.muted.has(id) else "Mute", &"volume-2" if state.muted.has(id) else &"volume-x", is_blocked))
 	if state.account:
-		manage.append(slice("unblock", "Unblock", &"undo-2") if is_blocked else slice("block", "Block", &"ban"))
+		if is_blocked: manage.append(slice("unblock", "Unblock", &"undo-2"))
+		# Those who look after the game can only be reported
+		elif not theirs: manage.append(slice("block", "Block", &"ban"))
 		manage.append(slice("report", "Report", &"flag"))
 	# For the owner of the camp and those who help, which has nothing to do with those who look after the whole game
 	var camp := []

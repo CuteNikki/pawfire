@@ -6,6 +6,7 @@ extends RefCounted
 const ADDRESS := "/api/friends"
 const BLOCKS := "/api/blocks"
 const FAILED := "That didn't work. Try again in a moment."
+const IS_STAFF := "{name} looks after the game, so nobody can block them. If they misuse that, report them"
 # What someone is to the player, and where that is in the server's answer
 const KINDS := { friend = "friends", asking = "asking", asked = "asked", blocked = "blocked" }
 # What asking someone to be friends is called, and whether that's still to be done
@@ -75,13 +76,27 @@ func change(method: String, address: String) -> bool:
 	await read()
 	return worked
 
+# The name of someone who is a friend, or may become one
+func called(id: String) -> String:
+	for kind: String in ["friends", "asking", "asked"]:
+		for one: Dictionary in session.friends.get(kind, []): if one.id == id: return one.name
+	return ""
+
 # These take the id of the friendship
 func accept(id: String) -> bool: return await change("PUT", "%s/%s" % [ADDRESS, id])
 # Ends it, says no, or takes asking back
 func drop(id: String) -> bool: return await change("DELETE", "%s/%s" % [ADDRESS, id])
 # To the camp the player is at
 func invite(id: String) -> bool: return await change("POST", "%s/%s/invite" % [ADDRESS, id])
-func block(id: String) -> bool: return await change("POST", "%s/%s/block" % [ADDRESS, id])
+func block(id: String) -> bool:
+	var who := session.chat.who_is(id, called(id))
+	var answer := await session.api.ask("POST", "%s/%s/block" % [ADDRESS, id])
+	await read()
+	if not session.api.is_fine(answer): return false
+	if not answer.body is Dictionary or answer.body.get("result") != "staff": return true
+	session.chat.add_about(who, IS_STAFF, "error")
+	return false
+
 func unblock(id: String) -> bool: return await change("DELETE", "%s/%s" % [BLOCKS, id])
 
 # Tells in the chat how one of the above went. It's here, as whoever asked may be closed before there's an answer.
@@ -131,6 +146,7 @@ func block_player(player: String, called: String) -> void:
 	match result:
 		"blocked": session.chat.add_about(who, "You blocked {name}")
 		"guest": session.chat.add_about(who, "You blocked {name} for a day, as they play without an account")
+		"staff": session.chat.add_about(who, IS_STAFF, "error")
 		_: session.chat.add_about(who, "{name} isn't here anymore" if result else FAILED, "error")
 
 # Lets someone at the camp again, and tells in the chat how it went
