@@ -66,6 +66,12 @@ static func on_head(way: Vector3, hat: String) -> Vector3:
 static func out_of_face(look: Dictionary) -> PackedFloat32Array: return info.outOfFaces.get(look.get("face", "none"), PackedFloat32Array())
 
 
+## Whether they wear something on their face that gets into the face of someone right in front of them.
+static func is_out_ahead(look: Dictionary) -> bool: return look.glasses != "none" or look.get("face", "none") in OUT_AHEAD
+
+const OUT_AHEAD: Array[String] = ["snorkel", "eyepatch", "bandit", "blossom"]
+
+
 ## How far a bare head goes out at most, from its middle. Whatever is further away than that can't be in it.
 static func widest_head() -> float:
 	if not _widest_head: for out: float in info.crowns["none"]: _widest_head = maxf(_widest_head, out)

@@ -139,6 +139,32 @@ static func gets_there(angle: float, sits: bool, hat: String, own_hat: String, h
 	return far >= LEAST_FAR and far <= MOST_FAR
 
 
+## Whether what's on that `face` would be in the head of whoever pats it from there, as a snorkel goes up along one side.
+static func is_in_the_way(face: String, angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> bool:
+	if face not in CharacterShapes.info.outOfFaces: return false
+	var side := -1.0 if angle < 0.0 else 1.0
+	return _remember(StringName("%s in the way %d" % [face, side]), _find_in_the_way.bind(face, side), angle, sits, hat, own_hat, higher)
+
+
+static func _find_in_the_way(angle: float, sits: bool, hat: String, own_hat: String, higher: float, face: String, side: float) -> bool:
+	var both := _while_patting(angle * side, sits, further(angle, sits, hat, own_hat, higher))
+	var head := Animal.head_of(both[0])
+	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
+	var way := Vector3(sin(angle * side), 0.0, cos(angle * side))
+	var own := Transform3D(Basis(Vector3.UP, angle * side + PI), way * apart(angle, sits, hat, own_hat, higher)) * Animal.head_of(both[1])
+	var over := own.affine_inverse() * head
+	var out: PackedFloat32Array = CharacterShapes.info.outOfFaces[face]
+	for i in out.size():
+		if out[i] <= 0.0: continue
+		var on := Ways.way_of(i)
+		var at := over * (CharacterShapes.on_head(on, hat) + on * out[i])
+		if at.length() < CharacterShapes.on_head(at.normalized(), own_hat).length() + CLEAR: return true
+	return false
+
+## How much air there has to be for that, in metres.
+const CLEAR := 0.01
+
+
 static func _find_reach(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
 	var both := _while_patting(angle, sits, further(angle, sits, hat, own_hat, higher))
 	return _between_arm_and_head(both, angle >= 0.0, angle, sits, hat, higher, apart(angle, sits, hat, own_hat, higher))
@@ -256,6 +282,13 @@ static func _closest(both: Array[Joints], is_left: bool, angle: float, sits: boo
 static func beside_rings(one: Animal, other: Animal) -> float: return BESIDE_RINGS[int(one.has_floatie) + int(other.has_floatie)]
 
 const BESIDE_RINGS: Array[float] = [0.0, 0.54, 0.68]
+## How far apart two who pat each other are at least when one or both of them wear something like glasses, in metres. Brims keep those apart.
+static func beside_glasses(one: Animal, other: Animal, higher: float) -> float:
+	var room := BESIDE_GLASSES[int(CharacterShapes.is_out_ahead(one.look)) + int(CharacterShapes.is_out_ahead(other.look))]
+	return apart_from_each_other("none", "none", higher) + room if room else 0.0
+
+## How much further apart than without it.
+const BESIDE_GLASSES: Array[float] = [0.0, 0.01, 0.09]
 ## How much further two who pat each other lean over then, in radians, as there are two rings between them.
 static func over_rings(least: float) -> float: return OVER_RINGS if least == BESIDE_RINGS[2] else 0.0
 

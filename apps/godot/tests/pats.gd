@@ -83,6 +83,9 @@ func run() -> void:
 	for late: float in [0.0, 0.4, 1.0, 1.6, 2.5]: for hats: Array in [["none", "none"], ["straw", "none"], ["mushroom", "witch"]]: for angle: float in [Pats.SIDE, -Pats.SIDE]: _each_other(late, hats, angle)
 	for when: float in [0.6, 1.0, 1.8]: for hats: Array in [["none", "none"], ["straw", "none"], ["none", "witch"]]: for angle: float in [Pats.SIDE, -Pats.SIDE]: _sits_instead(when, hats, angle)
 	for late: float in [0.0, 1.0]: for rings: int in [1, 2]: for floats: bool in [false, true]: _each_other(late, ["none", "none"], Pats.SIDE, rings, floats)
+	# With things on their faces, from where those aren't in the way
+	for glasses: String in Looks.GLASSES: if glasses != "none": _faces({ glasses = glasses })
+	for face: String in Looks.FACES: if face != "none": _faces({ face = face })
 	# Two from either side of the same one, whoever is looked at first
 	for late: float in [0.0, 0.6]: for sits: bool in [false, true]: for first in 2: _two_sides(late, sits, first)
 	# Everyone sees the same way, also from a little off
@@ -367,6 +370,60 @@ func _sits_instead(when: float, hats: Array, angle: float) -> void:
 	is_true(air >= 0.0, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
 	is_true(jump <= RUSHES, "%s: a paw jumps %.1f cm" % [named, jump * 100.0])
 	for one in both: one.free()
+
+func _faces(wears: Dictionary) -> void:
+	var free := 0
+	for angle: float in [Pats.SIDE, -Pats.SIDE]: for is_mutual: bool in [false, true]:
+		if wears.has("face") and Pats.is_in_the_way(wears.face, angle, false, "none", "none", 0.0): continue
+		free += 1
+		var both: Array[Animal] = [_make("bear", "none", "someone"), _make("bunny", "none", "other")]
+		for one in both: one.set_look(one.look.merged({ glasses = "none", face = "none" }, true).merged(wears, true))
+		var state := Animal.State.new()
+		state.grounded = true
+		both[0].position = Vector3.BACK.rotated(Vector3.UP, angle) * Pats.stands(angle, false, "none", "none", 0.0)
+		both[0].rotation.y = angle + PI
+		for i in 60: for one in both: one.update(state, FRAME)
+		both[0].play(&"pat")
+		var most := -INF
+		var tangled := 0
+		var miss := 0.0
+		for i in ceili(GOES / FRAME):
+			if i == LATER and is_mutual: both[1].play(&"pat")
+			for k in 2:
+				var one := both[k]
+				var other := both[1 - k]
+				if one.emote != &"pat": continue
+				one.rotation.y += clampf(one.way_to(other.position) * Player.CALM_SLOWS, -Player.CALM_SPEED, Player.CALM_SPEED) * FRAME
+				one.reach_for_head(other, one.can_pat_back(other))
+				other.pat(one.position, one.is_patting())
+			for one in both: one.update(state, FRAME)
+			if i * FRAME < THERE + (FRAME * LATER * 2.0 if is_mutual else 0.0) or i % 6: continue
+			most = maxf(most, maxf(Worn.in_head(both[0], both[1]), Worn.in_head(both[1], both[0])))
+			tangled = maxi(tangled, Worn.tangled(both[0], both[1]))
+			miss = maxf(miss, both[0].paw_spot(both[0]._pat_side < 0).distance_to(both[0].reach_for))
+		var named := "%s at %.1f%s" % [wears, angle, ", both" if is_mutual else ""]
+		is_true(most <= 0.0, "%s: %.1f cm of it are in the other one's head" % [named, most * 100.0])
+		is_equal(tangled, 0, "%s: tangled" % named)
+		is_true(miss <= SLIPS_TO, "%s: the paw is %.1f cm from the head" % [named, miss * 100.0])
+		for one in both: one.free()
+	is_true(free >= 2, "%s: there's a side to pat them from" % wears)
+	# Whoever puts that on in the middle of it, where it gets in the way
+	if free == 4: return
+	var one := _make("bear", "none", "one")
+	var whom := _make("cat", "none", "whom")
+	var stands := Animal.State.new()
+	stands.grounded = true
+	one.position = Vector3.BACK.rotated(Vector3.UP, Pats.SIDE) * Pats.stands(Pats.SIDE, false, "none", "none", 0.0)
+	one.rotation.y = Pats.SIDE + PI
+	one.play(&"pat")
+	for i in 90:
+		if i == 60: whom.set_look(whom.look.merged(wears, true))
+		if one.emote == &"pat":
+			one.reach_for_head(whom)
+			whom.pat(one.position, one.is_patting())
+		for animal: Animal in [one, whom]: animal.update(stands, FRAME)
+	is_equal(one.emote, &"", "%s put on in the middle of it" % wears)
+	for animal: Animal in [one, whom]: animal.free()
 
 func _two_sides(late: float, sits: bool, first: int) -> void:
 	var whom := _make("cat", "none", "whom")

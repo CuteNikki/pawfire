@@ -37,12 +37,35 @@ func run() -> void:
 			_pair(one, whom, at, atan2(prop.ahead, prop.aside) + turned, true, Surfaces.surface_at(land, at.x, at.y, INF, 0.0).height, "sits on a log %.1f" % along)
 		seated += pairs - beyond[0]
 		unreached += nowhere - beyond[1]
+	_with_a_snorkel(one, whom)
 	is_true(unreached <= seated * NOWHERE_ON_LOGS, "no place for %d of %d on logs" % [unreached, seated])
 	is_true(pairs > 200, "%d pairs" % pairs)
 	is_true(nowhere <= pairs * NOWHERE, "no place for %d of %d" % [nowhere, pairs])
 	print("  no place for %d of %d" % [nowhere, pairs])
 	one.free()
 	whom.free()
+
+# From the side where the tube isn't, wherever they come from
+func _with_a_snorkel(one: Animal, whom: Animal) -> void:
+	var before := whom.look
+	whom.set_look(before.merged({ face = "snorkel" }, true))
+	whom.emote = &""
+	whom.rotation.y = 0.0
+	var seen := 0
+	for far in range(5, 60, 3): for turn in 16:
+		var at := Vector2.from_angle(turn * TAU / 16) * far
+		var free := land.terrain_height(at.x, at.y) > 0.4 and land.props.all(func(prop: Prop) -> bool: return Vector2(prop.x, prop.z).distance_to(at) > prop.radius + 2.5)
+		if not free or seen >= 6: continue
+		seen += 1
+		whom.position = Vector3(at.x, land.floor_height(at.x, at.y), at.y)
+		for i in WAYS:
+			var body := _body(at + Vector2.from_angle((i + 0.5) * TAU / WAYS) * FROM)
+			one.position = Vector3(body.x, body.y, body.z)
+			var spots := PatSpots.find(land, things, body, one, whom, [])
+			var first := spots[0][-1]
+			is_true(first.x < 0.0, "with a snorkel, from %d: to its right" % i)
+	is_true(seen > 0, "there's an open spot")
+	whom.set_look(before)
 
 func _pair(one: Animal, whom: Animal, at: Vector2, yaw: float, sits: bool, height: float, named: String) -> void:
 	whom.position = Vector3(at.x, land.floor_height(at.x, at.y) if is_nan(height) else height, at.y)

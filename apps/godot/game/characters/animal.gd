@@ -931,16 +931,20 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 	elif _pats_well and (not whom.can_bow() or (_pats_each_other and whom.emote == &"sit")):
 		stop_looping()
 		return
-	var hats := "%s %s" % [whom._hat, _hat]
+	var hats := "%s %s %s %s %s" % [whom._hat, _hat, whom.look.face, whom.look.glasses, look.glasses]
 	# Those who just arrived are seen getting there for a moment longer, and a new hat takes up other room
 	if _pats_well and (emote_seconds < SETTLES or (is_mutual and not _pats_each_other) or hats != _pat_hats):
 		_pat_hats = hats
+		# Nor does anyone go on through a snorkel that's put on
+		if not is_new and not is_mutual and Pats.is_in_the_way(whom.look.face, angle, whom.emote == &"sit", whom._hat, _hat, whom.position.y - position.y):
+			stop_looping()
+			return
 		_pats_each_other = is_mutual or (_pats_each_other and not is_new)
 		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
 		var higher := whom.position.y - position.y
 		var least := Pats.beside_rings(self, whom)
 		# Both come half of the way
-		if _pats_each_other: _pat_steps_to = (far - Pats.apart_from_each_other(whom._hat, _hat, higher, least)) / 2.0
+		if _pats_each_other: _pat_steps_to = (far - maxf(Pats.apart_from_each_other(whom._hat, _hat, higher, least), Pats.beside_glasses(self, whom, higher))) / 2.0
 		else: _pat_steps_to = far - maxf(least, Pats.apart(angle, whom.emote == &"sit", whom._hat, _hat, higher))
 		_pat_over = Pats.over_rings(least) if _pats_each_other else 0.0
 		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom._hat, _hat, higher, least)
