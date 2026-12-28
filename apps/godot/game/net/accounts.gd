@@ -23,6 +23,8 @@ var program: ProgramSignIn
 var copy: Dictionary
 # When to send it, or 0
 var due_at := 0.0
+# When to ask again who plays, or 0
+var ask_at := 0.0
 var is_sending := false
 signal was_sent
 # Changes of the privacy that aren't answered yet
@@ -84,6 +86,7 @@ func schedule(wait: float) -> void: due_at = ServerClock.here() + wait
 
 func step(now: float) -> void:
 	program.step(now)
+	if ask_at > 0 and now >= ask_at: check()
 	if due_at == 0 or now < due_at: return
 	due_at = 0
 	send()
@@ -164,6 +167,7 @@ func signed_in(answer: Dictionary) -> void:
 	show(copy.mine)
 
 func check() -> void:
+	ask_at = 0
 	var answer := await session.api.ask("GET", ADDRESS)
 	var status: Variant = answer.body.get("status") if Api.is_fine(answer) and answer.body is Dictionary else null
 	match status:
@@ -173,7 +177,10 @@ func check() -> void:
 			else: session.update({ account = "guest" })
 		null:
 			# It goes on with what's on this device
-			if not copy: return
+			if not copy:
+				# Servers without accounts do answer
+				if answer.status < HTTPClient.RESPONSE_BAD_REQUEST or answer.status >= HTTPClient.RESPONSE_INTERNAL_SERVER_ERROR: ask_at = ServerClock.here() + RETRY
+				return
 			session.update({ account = "signed-in" })
 			schedule(RETRY)
 
