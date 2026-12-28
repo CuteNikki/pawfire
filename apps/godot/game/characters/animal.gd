@@ -238,6 +238,9 @@ const LEGS_PUSH := Vector2(0.5, 1.4)
 ## What began this close to each other is the same, in seconds.
 const SAME_TAKE := 0.05
 const FOLDED := 0.5
+## In thick clothes elbows stay bent this far, in radians, if that's how far they are folded.
+const KEEPS_BENT := 0.9
+const CLOTH_TRIES := 6
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## Where someone with a lamp has time for something else than the weather and the fire.
 const LAMP_PLACES: Array[StringName] = [&"", &"late"]
@@ -1397,7 +1400,7 @@ func _fold(is_left: bool, far: float, way: float) -> void:
 	var elbow := upper * (length - WRIST_TO_PAW) / 2.0
 	var paw := elbow + lower * (length + WRIST_TO_PAW) / 2.0
 	var shoulder := _left_at if is_left else _right_at
-	paw = turn.inverse() * (_beside_body(shoulder + turn * paw, lerpf(PAW_HANGS, PAW_BESIDE, minf(absf(far) / FOLDED, 1.0))) - shoulder)
+	paw = turn.inverse() * (_beside_cloth(shoulder, shoulder + turn * paw, lerpf(PAW_HANGS, PAW_BESIDE, minf(absf(far) / FOLDED, 1.0)), length * cos(minf(absf(far), KEEPS_BENT) / 2.0)) - shoulder)
 	# Everything else goes by the straight line from the shoulder to the paw, and by how far the arm is off it
 	var straight := Quaternion(Vector3.DOWN, paw.normalized())
 	var bend := (straight.inverse() * elbow - Vector3.DOWN * (paw.length() - WRIST_TO_PAW) / 2.0) * ELBOW_SHARE
@@ -1437,6 +1440,17 @@ func _beside_body(paw: Vector3, away: float) -> Vector3:
 	# The hips turn and tilt by themselves
 	var on_hips := _chest_turn * outside + CHEST_AT - HIPS_AT
 	return outside.lerp(_chest_turn.inverse() * (_out_of(BODY_BELLY + room, on_hips) - CHEST_AT + HIPS_AT), minf(1.0, -outside.y / BODY_FALLS))
+
+
+## The same in clothes, which push it further out than the arm gets with a bent elbow: then it moves along the cloth, closer to its shoulder.
+func _beside_cloth(shoulder: Vector3, paw: Vector3, away: float, longest: float) -> Vector3:
+	var spot := _beside_body(paw, away)
+	if not _room: return spot
+	for time in CLOTH_TRIES:
+		var arm := spot - shoulder
+		if arm.length() <= longest: break
+		spot = _beside_body(shoulder + arm.limit_length(longest), away)
+	return spot
 
 
 static func _out_of(size: Vector2, paw: Vector3) -> Vector3:
@@ -1547,7 +1561,7 @@ func _touch_head(is_left: bool, amount: float) -> void:
 	var outside := _beside_head(spot)
 	if outside.length_squared() > spot.length_squared(): paw = paw.lerp(head * outside - shoulder, minf(1.0, amount / HEAD_AROUND))
 	# On its way there it passes the chest
-	paw = _beside_body(shoulder + paw, PAW_BESIDE * amount) - shoulder
+	paw = _beside_cloth(shoulder, shoulder + paw, PAW_BESIDE * amount, maxf(paw.length(), EASY_LENGTH * cos(KEEPS_BENT / 2.0))) - shoulder
 	var before := _left_turn if is_left else _right_turn
 	var turned := (Quaternion(usual.normalized(), paw.normalized()) * before).slerp(Quaternion(Vector3.DOWN, paw.normalized()), amount)
 	var longer := paw.length() / ARM_LENGTH - 1.0
