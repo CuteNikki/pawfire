@@ -921,7 +921,7 @@ export function laterGarments(tools: Tools) {
     const sleeve = between(grow(ARM, 0.024), -0.165, 0.1);
     const cuff = between((x, y, z) => (ARM(x, y, z) - 0.034 - tufts(x, y, z)) * 0.85, -0.185, -0.14, 0.02);
     // Above where it bends in the lap of someone who sits, or it would stand up there
-    const pocket = sewnOn(0.122, 0.28, 0.03, 0.026, 0.012);
+    const pocket = sewnOn(0.112, 0.328, 0.027, 0.022, 0.01);
     const woolCollar = () => [
       // Not on its inside, where a chin is
       piece(
@@ -966,7 +966,7 @@ export function laterGarments(tools: Tools) {
           'dark',
         ),
         ...[-1, 1].flatMap((side) =>
-          pocketOn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.122, 0.28], 0.008, 0.008, 'dark'),
+          pocketOn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.112, 0.328], 0.008, 0.008, 'dark'),
         ),
         // Wooden toggles in loops. Under the end of a scarf there's only room for a flat one,
         // and at the roughest level a single one would be left as a splinter.
