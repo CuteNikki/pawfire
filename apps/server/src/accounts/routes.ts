@@ -120,10 +120,10 @@ export function accountRoutes({
 
         const text = await request.text();
         if (text.length > LARGEST) return answer({ error: 'too large' }, 413);
-        const { revision, save: sent } = (parseJson(text) ?? {}) as Record<string, unknown>;
+        const { revision, save: sent, looks } = (parseJson(text) ?? {}) as Record<string, unknown>;
         const save = parseSave(sent);
         if (!save || !Number.isSafeInteger(revision)) return answer({ error: 'not a save' }, 400);
-        const result = await accounts.write(account.id, revision as number, save);
+        const result = await accounts.write(account.id, revision as number, save, looks);
         if (!result) return answer({ error: 'signed out' }, 401);
         if (result.written) return answer({ revision: result.account.revision });
         return answer({ revision: result.account.revision, save: result.account.save }, 409);

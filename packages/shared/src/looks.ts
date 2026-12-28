@@ -251,6 +251,36 @@ export function olderLook(look: Look): Look {
   return known.some(([part, value]) => look[part as keyof Look] !== value) ? Object.fromEntries(known) : look;
 }
 
+/**
+ * Which looks this game knows, for the server to keep what an older one can't: it goes along with everything that's saved. It goes up
+ * when anything new can be picked, which is then in `SINCE`. Games from before there was this know the first ones.
+ */
+export const LOOKS_VERSION = 2;
+export const FIRST_LOOKS = 1;
+const SINCE: { [Part in keyof Look]?: Partial<Record<Look[Part], number>> } = {
+  mouth: { fangs: 2, grin: 2, underbite: 2, blep: 2, wobbly: 2, pout: 2 },
+  hat: { tiara: 2 },
+};
+const isKnown = (part: keyof Look, value: string, version: number) =>
+  ((SINCE[part] as Record<string, number> | undefined)?.[value] ?? FIRST_LOOKS) <= version;
+
+/** What a game that only knows the looks of that `version` makes of one, which is what it saves again: see `knownLook`. */
+export const lookAt = (version: number, look: Look): Look =>
+  knownLook(
+    Object.fromEntries(PARTS.map((part) => [part, isKnown(part, look[part], version) ? look[part] : undefined])),
+  );
+
+/** What the fur of an animal looks like, which says whether it's still the same one in something else. */
+const FUR = ['species', 'coat', 'pattern', 'mark'] as const;
+/** The look that such a game sent, with what it couldn't know of the one from before if that's the same character. */
+export function withUnknown(version: number, before: Look, sent: Look): Look {
+  if (FUR.some((part) => before[part] !== sent[part])) return sent;
+  const seen = lookAt(version, before);
+  return Object.fromEntries(
+    PARTS.map((part) => [part, seen[part] !== before[part] && sent[part] === seen[part] ? before[part] : sent[part]]),
+  ) as unknown as Look;
+}
+
 /** Whether two cats look just the same. */
 export const sameLook = (a: Look, b: Look) => PARTS.every((part) => a[part] === b[part]);
 

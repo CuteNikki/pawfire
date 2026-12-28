@@ -2,6 +2,7 @@ import {
   cleanText,
   joinCollections,
   joinKept,
+  LOOKS_VERSION,
   MAX_NAME_LENGTH,
   mergeSaves,
   parseSave,
@@ -82,7 +83,7 @@ async function sendNow() {
   if (!copy || !isNews(copy)) return;
   const { id, revision, mine } = copy;
   try {
-    const response = await ask('PUT', ADDRESS, { revision, save: mine });
+    const response = await ask('PUT', ADDRESS, { revision, save: mine, looks: LOOKS_VERSION });
     // Signed out, or as someone else, while it was on its way
     if (copy?.id !== id) return;
     if (response.status === 401) {
@@ -181,7 +182,12 @@ export function startAccount() {
   // Whoever closes the page right after a change. The answer won't be heard, so it's compared the next time
   window.addEventListener('pagehide', () => {
     if (!copy || !isNews(copy)) return;
-    void ask('PUT', ADDRESS, { revision: copy.revision, save: copy.mine }, { keepalive: true }).catch(() => {});
+    void ask(
+      'PUT',
+      ADDRESS,
+      { revision: copy.revision, save: copy.mine, looks: LOOKS_VERSION },
+      { keepalive: true },
+    ).catch(() => {});
   });
   window.addEventListener('online', () => void check());
   void check();

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { randomLook, type Look } from './looks';
-import { joinKept, KEPT_LOOKS, mergeSaves, parseSave, sameSave, type Save } from './saves';
+import { FIRST_LOOKS, lookAt, LOOKS_VERSION, randomLook, type Look } from './looks';
+import { joinKept, keepUnknown, KEPT_LOOKS, mergeSaves, parseSave, sameSave, type Save } from './saves';
 
 /** A few that are surely different. */
 const looks = Array.from({ length: 30 }, () => randomLook()).filter(
@@ -58,4 +58,54 @@ test('what does not fit stays behind', () => {
   const { kept, left } = joinKept(looks.slice(0, 10), looks.slice(8, 15));
   expect(kept).toEqual(looks.slice(0, KEPT_LOOKS));
   expect(left).toEqual(looks.slice(KEPT_LOOKS, 15));
+});
+
+test('a game that is older than some looks does not take them away', () => {
+  const crowned: Look = { ...a, hat: 'tiara', mouth: 'pout' };
+  const stored: Save = { ...base, look: crowned, kept: [crowned, b] };
+  const seen = lookAt(FIRST_LOOKS, crowned);
+  expect(seen).not.toEqual(crowned);
+  const sent = { ...stored, name: 'Biscuit', look: seen, kept: [seen, b] };
+  // Games from before there was a version don't send one
+  for (const version of [FIRST_LOOKS, undefined, 'new', null])
+    expect(keepUnknown(stored, sent, version)).toEqual({ ...stored, name: 'Biscuit' });
+  // Whoever knows them has taken them off
+  expect(keepUnknown(stored, sent, LOOKS_VERSION)).toEqual(sent);
+  expect(keepUnknown(null, sent, FIRST_LOOKS)).toEqual(sent);
+});
+
+test('what an older game does change counts', () => {
+  const crowned: Look = { ...a, hat: 'tiara', mouth: 'pout' };
+  const stored: Save = { ...base, look: crowned, kept: [crowned] };
+  const seen = lookAt(FIRST_LOOKS, crowned);
+  const eyes = a.eyes === 'sea' ? 'leaf' : 'sea';
+  // Other eyes, with the same hat and mouth as before
+  expect(keepUnknown(stored, { ...stored, look: { ...seen, eyes }, kept: [] }, FIRST_LOOKS)).toEqual({
+    ...stored,
+    look: { ...crowned, eyes },
+    kept: [],
+  });
+  // Another hat, and only the mouth from before
+  expect(keepUnknown(stored, { ...stored, look: { ...seen, hat: 'frog' } }, FIRST_LOOKS).look).toEqual({
+    ...crowned,
+    hat: 'frog',
+  });
+  // Another character doesn't get them
+  const other: Look = { ...seen, species: a.species === 'fox' ? 'bear' : 'fox' };
+  expect(keepUnknown(stored, { ...stored, look: other }, FIRST_LOOKS).look).toEqual(other);
+});
+
+test('characters that look the same to an older game all stay', () => {
+  const [bare, crowned] = [
+    { ...a, hat: 'none', mouth: 'cat' },
+    { ...a, hat: 'tiara', mouth: 'cat' },
+  ] as [Look, Look];
+  const stored: Save = { ...base, look: bare, kept: [bare, crowned] };
+  expect(lookAt(FIRST_LOOKS, crowned)).toEqual({ ...bare, hat: lookAt(FIRST_LOOKS, crowned).hat });
+  const seen = stored.kept.map((look) => lookAt(FIRST_LOOKS, look));
+  expect(keepUnknown(stored, { ...stored, kept: seen }, FIRST_LOOKS)).toEqual(stored);
+  const many = { ...stored, kept: [crowned, ...looks].slice(0, KEPT_LOOKS) };
+  expect(keepUnknown(many, { ...many, kept: looks.slice(0, KEPT_LOOKS) }, FIRST_LOOKS).kept.length).toBeLessThanOrEqual(
+    KEPT_LOOKS,
+  );
 });

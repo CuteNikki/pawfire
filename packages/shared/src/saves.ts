@@ -1,5 +1,5 @@
 import { joinCollections, parseCollection, sameCollection, type Collection } from './collection';
-import { parseSavedLook, sameLook, type Look } from './looks';
+import { FIRST_LOOKS, lookAt, LOOKS_VERSION, parseSavedLook, sameLook, withUnknown, type Look } from './looks';
 import type { Role } from './moderation';
 import type { Privacy } from './privacy';
 import { MAX_NAME_LENGTH } from './protocol';
@@ -65,6 +65,27 @@ export const sameSave = (one: Save, other: Save) =>
   sameLook(one.look, other.look) &&
   sameKept(one.kept, other.kept) &&
   sameCollection(one.catches, other.catches);
+
+/**
+ * What a game sent that only knows the looks of that version (see `LOOKS_VERSION`), with everything `stored` has that it couldn't
+ * know. It would be lost otherwise, as soon as someone changes anything in a tab that has been open for longer.
+ */
+export function keepUnknown(stored: Save | null, sent: Save, version: unknown): Save {
+  const knows = Number.isSafeInteger(version) ? (version as number) : FIRST_LOOKS;
+  if (!stored || knows >= LOOKS_VERSION) return sent;
+  const seenAs = (look: Look) => (one: Look) => sameLook(lookAt(knows, one), look);
+  const kept: Look[] = [];
+  for (const look of sent.kept) {
+    // Two that only differ in what it doesn't know are one there
+    const same = stored.kept.filter(seenAs(look));
+    kept.push(...(same.length ? same : [look]).filter((one) => !has(kept, one)));
+  }
+  return {
+    ...sent,
+    look: [stored.look, ...stored.kept].find(seenAs(sent.look)) ?? withUnknown(knows, stored.look, sent.look),
+    kept: kept.slice(0, KEPT_LOOKS),
+  };
+}
 
 /** Both one after the other, without the same one twice. What doesn't fit is `left`. */
 export function joinKept(first: Look[], second: Look[]) {

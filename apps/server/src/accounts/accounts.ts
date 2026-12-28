@@ -1,4 +1,12 @@
-import { parsePrivacy, parseSave, type Person, type Privacy, type Role, type Save } from '@campfire/shared';
+import {
+  keepUnknown,
+  parsePrivacy,
+  parseSave,
+  type Person,
+  type Privacy,
+  type Role,
+  type Save,
+} from '@campfire/shared';
 
 import type { Database } from '../database';
 import { dataOf } from './data';
@@ -101,9 +109,21 @@ export class Accounts {
     };
   }
 
-  /** Saves what was made of `revision`. When there's a newer one from another device, nothing is lost: that one comes back. */
-  async write(id: string, revision: number, save: Save): Promise<{ written: boolean; account: Account } | null> {
+  /**
+   * Saves what was made of `revision`. When there's a newer one from another device, nothing is lost: that one comes back. `knows` is
+   * which looks the game knew that made it, as others stay as they were.
+   */
+  async write(
+    id: string,
+    revision: number,
+    sent: Save,
+    knows: unknown,
+  ): Promise<{ written: boolean; account: Account } | null> {
     const sql = await this.database.get();
+    // If another one is saved right after this, nothing is written below
+    const [before]: Row[] =
+      await sql`SELECT id, revision, save FROM accounts WHERE id = ${id} AND revision = ${revision}`;
+    const save = keepUnknown(before ? read(before).save : null, sent, knows);
     const [written]: Row[] = await sql`
       UPDATE accounts SET save = ${JSON.stringify(save)}::text::jsonb, revision = revision + 1, saved_at = now()
       WHERE id = ${id} AND revision = ${revision}

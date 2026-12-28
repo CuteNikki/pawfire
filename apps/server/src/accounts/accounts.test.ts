@@ -1,7 +1,7 @@
 import { SQL } from 'bun';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { randomLook, type Save } from '@campfire/shared';
+import { FIRST_LOOKS, lookAt, LOOKS_VERSION, randomLook, type Save } from '@campfire/shared';
 
 import { setUpAccounts } from '.';
 import { openDatabase } from '../database';
@@ -81,8 +81,8 @@ describe.skipIf(!url)('accounts', () => {
       return response.headers.get('Location');
     };
     const account = async () => (await go('/api/account')).json();
-    const put = (revision: number, save: unknown, headers = {}) =>
-      go('/api/account', { method: 'PUT', body: JSON.stringify({ revision, save }), headers });
+    const put = (revision: number, save: unknown, headers = {}, looks?: number) =>
+      go('/api/account', { method: 'PUT', body: JSON.stringify({ revision, save, looks }), headers });
     return { cookies, go, start, signIn, account, put };
   }
   const save = (name: string): Save => ({ name, look: randomLook(), kept: [randomLook()], catches: {} });
@@ -132,6 +132,21 @@ describe.skipIf(!url)('accounts', () => {
     const late = await one.put(0, second);
     expect(late.status).toBe(409);
     expect(await late.json()).toEqual({ revision: 1, save: first });
+  });
+
+  test('keeps looks that an older game does not know', async () => {
+    const one = browser();
+    await one.signIn('223');
+    const first = save('Crowned');
+    first.look.hat = 'tiara';
+    await one.put(0, first, {}, LOOKS_VERSION);
+    const bare = { ...first, name: 'Renamed', look: { ...first.look, hat: 'none' } };
+    const { hat } = lookAt(FIRST_LOOKS, first.look);
+    expect((await one.put(1, { ...bare, look: { ...first.look, hat } })).status).toBe(200);
+    expect(await one.account()).toMatchObject({ revision: 2, save: { name: 'Renamed', look: { hat: 'tiara' } } });
+    // One that knows them can take it off
+    await one.put(2, bare, {}, LOOKS_VERSION);
+    expect(await one.account()).toMatchObject({ revision: 3, save: { look: { hat: 'none' } } });
   });
 
   test('takes no code without the browser that asked for it', async () => {
