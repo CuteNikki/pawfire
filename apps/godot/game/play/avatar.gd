@@ -282,7 +282,8 @@ func _what_place(to: Pose, has_roof: bool) -> StringName:
 		var fire := Here.burning_near(to.x, to.z)
 		var level := Here.land.terrain_height(fire.x, fire.z) if fire else INF
 		if fire and Exact.hypot(fire.x - to.x, fire.z - to.z) < WARMS and absf(level - to.y) < WARMS_LEVEL:
-			if absf(angle_difference(to.yaw, atan2(fire.x - to.x, fire.z - to.z))) < WARMS_TURNED:
+			# In a gale there's nothing cozy about it
+			if (has_roof or weather not in Animal.ROUGH) and absf(angle_difference(to.yaw, atan2(fire.x - to.x, fire.z - to.z))) < WARMS_TURNED:
 				if not is_cold: return &"hot"
 				return &"warmLate" if is_late else &"warm"
 	if not has_roof and weather in OUTSIDE: return OUTSIDE[weather]
