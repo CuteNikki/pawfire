@@ -285,6 +285,14 @@ const LOOKS := 6.0
 const RING_FOLLOWS := 16.0
 ## Whoever stops keeps so much of their usual steps until they stand.
 const KEEPS_STEPS := 0.6
+## On a slope, feet are where the ground is: how quickly they get used to another one, as a share of the rest per second, how steep it is to
+## matter and at most, as height for each metre, and how much its soles go along with that.
+const CLIMBS := 12.0
+const CLIMBS_FROM := 0.03
+const CLIMBS_MOST := 0.8
+const SOLES_CLIMB := 0.8
+## How far the hips come down on one, in metres for each metre it climbs in one, or the foot further down would hang in the air.
+const CLIMBS_LOW := 0.08
 ## How long after a walk legs lie on the ground as well, in seconds.
 const LEGS_REST_AFTER := 0.35
 ## Of what it is in, the bits that are about water, see `_is_in`.
@@ -540,6 +548,8 @@ var _legs_speed := Joints.new()
 var _stepped := 0.0
 ## In what it is and what it has with it, as bits: if that changes, so does its pose.
 var _is_in := 0
+## How much the ground climbs to its left and ahead of it, as height for each metre.
+var _climb := Vector2.ZERO
 ## How much its legs count for how it lies on the ground, from 0 to 1.
 var _legs_rest := 1.0
 ## Whether it was told to do something since the last frame, which may be the same again.
@@ -1341,6 +1351,9 @@ func update(state: State, seconds: float) -> void:
 	else: _stepped = 0.0
 	_steps_anew = not steps
 	_ring_goes = 1.0 - exp(-RING_FOLLOWS * seconds) if _has_moved else 1.0
+	var climb := Vector2.ZERO
+	if state.is_on_ground and state.grounded and not state.floating: climb = (Vector2(-state.ground.x, -state.ground.z) / state.ground.y).limit_length(CLIMBS_MOST)
+	if climb != _climb: _climb = climb if climb.is_equal_approx(_climb) or not _has_moved else _climb.lerp(climb, 1.0 - exp(-CLIMBS * seconds))
 	_apply()
 	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
 	if pose.rest >= 0.01: _settle(state.ground if state.is_on_ground else Vector3.UP)
@@ -1728,7 +1741,9 @@ func _apply() -> void:
 	var squash := _given(pose.squash - push * 0.05 + sin(_bounce * 22.0) * 0.05 * exp(-_bounce * 7.0))
 	_hips_size = Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0)
 	# Squashed from its soles up, which stay where they are
-	_hips.origin = Vector3(pose.shift, GAP + pose.hop - behind + (pose.rise - push * DUCKS) * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
+	var climbs := not is_far and _climb.length_squared() > CLIMBS_FROM * CLIMBS_FROM
+	var rise := pose.rise - push * DUCKS - (_climb.length() * CLIMBS_LOW if climbs else 0.0)
+	_hips.origin = Vector3(pose.shift, GAP + pose.hop - behind + rise * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
 	_chest_turn = _turned(pose.chest_lean, pose.chest_twist, pose.chest_sway)
 	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
 	_head_turn = _turned(pose.nod + pose.look_nod, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
@@ -1748,14 +1763,41 @@ func _apply() -> void:
 	_hang(false, _right_hangs, pose.right_elbow, pose.right_elbow_way)
 	var stands := _planting()
 	var up := Vector3.UP.lerp(_hips_turn.inverse() * Vector3.UP, stands)
-	var rise := pose.rise - push * DUCKS
 	var left_lift := pose.left_lift - rise * stands
 	var right_lift := pose.right_lift - rise * stands
 	_left_leg = _leg(1.0, pose.left_leg, pose.left_leg_out, pose.left_leg_turn, left_lift)
 	_right_leg = _leg(-1.0, pose.right_leg, pose.right_leg_out, pose.right_leg_turn, right_lift)
 	_left_foot = LegJoints.foot(1.0, up * _left_leg.basis * left_lift, pose.left_toes, pose.left_knee, pose.left_leg_out, stands)
 	_right_foot = LegJoints.foot(-1.0, up * _right_leg.basis * right_lift, pose.right_toes, pose.right_knee, pose.right_leg_out, stands)
+	if climbs and stands > 0.01:
+		_climb_with(true, up, left_lift, stands)
+		_climb_with(false, up, right_lift, stands)
 	if _floatie and _floatie.visible: _ring_up += (RING_RISES * smoothstep(LEGS_PUSH.x, LEGS_PUSH.y, -minf(pose.left_leg, pose.right_leg)) - _ring_up) * _ring_goes
+
+
+## Puts a foot on a slope as it is on level ground: as far above it, and as flat on it.
+func _climb_with(is_left: bool, up: Vector3, lift: float, stands: float) -> void:
+	var side := 1.0 if is_left else -1.0
+	var toes := pose.left_toes if is_left else pose.right_toes
+	var knee := pose.left_knee if is_left else pose.right_knee
+	var out := pose.left_leg_out if is_left else pose.right_leg_out
+	var hips := Transform3D(Basis(_hips_turn) * Basis.from_scale(_hips_size), _hips.origin)
+	var leg := hips * (_left_leg if is_left else _right_leg)
+	var foot := _left_foot if is_left else _right_foot
+	var above := minf((leg * (foot * LegJoints.TOES)).y, (leg * (foot * LegJoints.HEEL)).y)
+	toes += atan(_climb.y) * SOLES_CLIMB * stands
+	foot = LegJoints.foot(side, up * _left_leg.basis * lift if is_left else up * _right_leg.basis * lift, toes, knee, out, stands)
+	var on_toes := leg * (foot * LegJoints.TOES)
+	var on_heel := leg * (foot * LegJoints.HEEL)
+	lift += (above - minf(on_toes.y - _climb.dot(Vector2(on_toes.x, on_toes.z)), on_heel.y - _climb.dot(Vector2(on_heel.x, on_heel.z)))) * stands
+	leg = _leg(side, pose.left_leg if is_left else pose.right_leg, out, pose.left_leg_turn if is_left else pose.right_leg_turn, lift)
+	foot = LegJoints.foot(side, up * leg.basis * lift, toes, knee, out, stands)
+	if is_left:
+		_left_leg = leg
+		_left_foot = foot
+	else:
+		_right_leg = leg
+		_right_foot = foot
 
 
 ## Folds an arm at its elbow or lets it hang straight, beside the body. What that takes stays the same while hardly anything about it

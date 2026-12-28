@@ -27,6 +27,9 @@ const FOOT_JUMP := 0.05
 const SWEEPS := 1.2
 const HEAD_JUMP := 0.042
 const SETTLED := 90
+# How steep a slope can be, as height for each metre, and how far a sole may be in it or off it, in metres
+const STEEP := 0.5
+const OFF_SLOPE := 0.025
 # How high above the ground someone falls, in metres, how quickly someone jumps, in m/s, and for how many frames
 const HIGH := 20.0
 const RISES := 4.5
@@ -40,6 +43,7 @@ func run() -> void:
 			_feet(named, style)
 			_arms(named, style)
 			_goes_on(named, style)
+	for way: Vector2 in [Vector2(0, STEEP), Vector2(0, -STEEP), Vector2(STEEP, 0)]: for named: StringName in [&"walk", &"run"]: _on_a_slope(named, way)
 	for named: StringName in [&"jump", &"hover", &"fly", &"soar", &"fall"]: for style in Poses.ways_of(named).size(): _arms(named, style)
 
 static func _someone(named: StringName, style: int) -> EveryWay:
@@ -91,6 +95,28 @@ func _feet(named: StringName, style: int) -> void:
 	is_true(downs > 4, "%s: a foot is hardly ever down: %d" % [one.title, downs])
 	is_true(slides < SLIDES, "%s: a foot slides at %.2f m/s" % [one.title, slides])
 	is_true(sinks < SINKS, "%s: a foot is %.1f cm in the ground" % [one.title, sinks * 100.0])
+	animal.free()
+
+# Feet go along with the ground, which climbs by so much to the left and ahead
+func _on_a_slope(named: StringName, climb: Vector2) -> void:
+	var one := _someone(named, 0)
+	var animal := one.animal
+	one.state.ground = Vector3(-climb.x, 1.0, -climb.y).normalized()
+	var level := Animal.GAP + Animal.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+	var deepest := INF
+	var closest := INF
+	for i in SETTLED * 2:
+		_step(one, i)
+		if i < SETTLED: continue
+		for is_left: bool in [true, false]:
+			var foot := animal._hips * _foot(animal, is_left)
+			for spot: Vector3 in [LegJoints.TOES, LegJoints.HEEL]:
+				var at := foot * spot
+				var above := at.y - climb.dot(Vector2(at.x, at.z)) - level
+				deepest = minf(deepest, above)
+				if animal.pose.hop < DOWN: closest = minf(closest, absf(above))
+	is_true(deepest > -OFF_SLOPE, "%s on a slope of %s: a foot is %.1f cm in the ground" % [named, climb, -deepest * 100.0])
+	is_true(closest < OFF_SLOPE, "%s on a slope of %s: feet are %.1f cm off the ground" % [named, climb, closest * 100.0])
 	animal.free()
 
 func _arms(named: StringName, style: int) -> void:
