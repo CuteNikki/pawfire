@@ -916,7 +916,7 @@ func _go_to_seat(goes: Vector2, seconds: float) -> Vector2:
 	return goes
 
 func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant) -> void:
-	if is_moving: yaw += angle_difference(yaw, way) * (1 - exp(-14 * seconds))
+	if is_moving: yaw += angle_difference(yaw, way) * (1 - exp(-14 * me.animal.turns_at() * seconds))
 	if is_moving or is_touching() or me.angler.is_fishing: heading = null
 	# Whoever turns away while they hold their arms open means it
 	if heading != null and emote_now() == &"openArms": me.animal.other = ""
@@ -940,7 +940,7 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 		yaw += _spin * seconds
 	else:
 		_spin = 0.0
-		if facing != null: yaw += angle_difference(yaw, facing) * (1 - exp(-10 * seconds))
+		if facing != null: yaw += angle_difference(yaw, facing) * (1 - exp(-10 * me.animal.turns_at() * seconds))
 	if not is_down: _scoots.stop()
 	if heading != null and absf(angle_difference(yaw, heading)) < 0.01: heading = null
 

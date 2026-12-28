@@ -24,6 +24,10 @@ const BUBBLES_END := 26.0
 const PALER := 12.0
 # Whoever has their feet this high isn't going under anymore, in metres
 const OUT_OF_WATER := 0.15
+# How far ahead of their feet to look for something that heads could get into, how wide those are, and how much lower they get, in metres
+const HEADS_AHEAD: Array[float] = [0.05, 0.12, 0.2, 0.3, 0.42]
+const HEAD_WIDE := 0.4
+const HEADS_LOWER := 0.1
 # Someone in a floatie ducks for planks this close, in metres, for their ears and hat to fit too, but only so deep that they still
 # see where they're going
 const DUCK_MARGIN := 0.5
@@ -322,6 +326,17 @@ func _look_around(to: Pose) -> void:
 	_state.rain = &"none" if rain < POURS else (&"roof" if _state.sheltered else &"falls")
 	_state.place = &"" if depth > 0.0 or is_floating or not to.grounded else _what_place(to, _state.sheltered)
 	_state.floating = is_floating
+	_state.ahead = _room_ahead(to) if animal.is_jumping() else INF
+
+# How far ahead of their feet their head can get before it's in something
+func _room_ahead(to: Pose) -> float:
+	var ahead := Vector2(sin(to.yaw), cos(to.yaw))
+	for far in HEADS_AHEAD:
+		var x := to.x + ahead.x * far
+		var z := to.z + ahead.y * far
+		for prop in Here.land.near(x, z):
+			if Surfaces.push_out(prop, x, z, to.y - HEADS_LOWER, HEAD_WIDE, Movement.PROP_STEP): return far - HEADS_AHEAD[0]
+	return INF
 
 func is_afloat() -> bool: return _state.floating
 

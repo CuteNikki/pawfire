@@ -1,14 +1,14 @@
 class_name Landing
 extends RefCounted
-## How someone catches a fall: feet first, then hips drop between the knees, the back folds over them, the head goes on down after it, and
-## arms swing down past the body and out again. It stays down there for a moment and then comes up, with a step or two until its feet are home.
+## How someone catches a fall: feet first, then knees give, the body goes down with its back upright, and comes up again a little too far, with a
+## step or two until its feet are home. Only now and then the back folds over the knees as well and all of it stays down there for a moment.
 ## All of it goes by how fast it came down, from hardly anything for a step off a log to paws on the ground after a fall from a roof.
 
 ## How fast someone comes down who hardly notices it, and who can't go down any further, in m/s, and from where on it takes paws, too.
 ## A jump on level ground ends at 6.8.
 const SOFT := 1.5
 const DEEPEST := 7.8
-const HARD := Vector2(7.6, 11.0)
+const HARD := Vector2(8.8, 10.8)
 const NEEDS_PAWS := 0.12
 ## How far the hips, the back and the head lean then, and an arm that holds some of it, in radians.
 const ON_PAWS := Vector3(0.83, 0.2, -0.74)
@@ -25,6 +25,13 @@ const DOWN := 0.07
 const TOUCHES := 0.025
 const STAYS := Vector3(0.02, 0.11, 0.18)
 const RISES := Vector3(0.22, 0.2, 0.14)
+## The same for knees that only give, which nobody stays down for: in one go down and up again.
+const GIVES_DOWN := 0.11
+const GIVES_STAYS := Vector3(0.0, 0.03, 0.18)
+const GIVES_RISES := Vector3(0.2, 0.12, 0.14)
+## How much of the fold is left for those, and of how far out feet are.
+const UPRIGHT := 0.2
+const FEET_CLOSER := 0.6
 ## The same for someone who goes on walking, who is up again after two steps.
 const WALKS_STAYS := 0.08
 const WALKS_RISES := 0.4
@@ -52,8 +59,11 @@ const SQUEEZES := 0.24
 ## When it shakes its head after a hard one, in seconds after it's on its way up.
 const SHAKES := 0.55
 
-## Those for landings that legs can take, and those that need paws. The first few of each do without: for someone who has something in them.
-static var WAYS: Array[Callable] = [_on_both, _one_by_one, _paws_out, _stumbles, _proud]
+## Those for landings that knees take, which are most of them, those with a back that folds, which are one of so many, and those that need paws.
+## The first few of each do without: for someone who has something in them.
+static var KNEES: Array[Callable] = [_on_both, _one_by_one, _arms_out, _bounces]
+static var BENT: Array[Callable] = [_on_both, _one_by_one, _paws_out, _stumbles, _proud]
+const RARELY := 8
 static var HARD_WAYS: Array[Callable] = [_on_all_fours, _like_a_hero, _leg_out]
 const WITHOUT_PAWS := 2
 
@@ -64,6 +74,9 @@ var deep := 0.0
 var hard := 0.0
 
 var _way: Callable
+# How much of the fold there is, and how long it goes down
+var _folds := 1.0
+var _down := DOWN
 var _is_other_side := false
 var _walks := 0.0
 # How much higher the ground gets with each metre ahead
@@ -84,12 +97,21 @@ func begin(speed: float, seed_: int, walks: bool, has_paws: bool) -> void:
 	deep = smoothstep(SOFT, DEEPEST, speed)
 	ago = 0.0 if deep > UNNOTICED else INF
 	hard = smoothstep(HARD.x, HARD.y, speed) if has_paws else 0.0
-	var ways := HARD_WAYS if hard > NEEDS_PAWS else WAYS
-	_way = ways[seed_ % (ways.size() if has_paws or hard else WITHOUT_PAWS)]
+	var ways := HARD_WAYS if hard > NEEDS_PAWS else (BENT if (seed_ >> 16) % RARELY == 0 else KNEES)
+	take(ways[seed_ % (ways.size() if has_paws or hard else WITHOUT_PAWS)], ways != KNEES)
 	_is_other_side = (seed_ >> 8) % 2 == 1
 	_walks = float(walks)
-	_stays = DOWN + STAYS.x + STAYS.y * deep + STAYS.z * hard
-	_rises = RISES.x + RISES.y * deep + RISES.z * hard
+
+
+## Does it in one of the ways, with a back that folds over the knees or one that stays up.
+func take(way: Callable, folds: bool) -> void:
+	_way = way
+	_folds = 1.0 if folds else UPRIGHT
+	_down = DOWN if folds else GIVES_DOWN
+	var stays := STAYS if folds else GIVES_STAYS
+	var rises := RISES if folds else GIVES_RISES
+	_stays = _down + stays.x + stays.y * deep + stays.z * hard
+	_rises = rises.x + rises.y * deep + rises.z * hard
 
 
 func stop() -> void: ago = INF
@@ -100,11 +122,12 @@ func is_on() -> bool: return ago < INF
 
 # How far down something is that goes down so much later, and comes up so much later
 func _share(late: float, last: float) -> float:
-	var down := clampf((ago - late) / DOWN, 0.0, 1.0)
+	var down := clampf((ago - late) / _down, 0.0, 1.0)
 	down = 1.0 - (1.0 - down) * (1.0 - down)
 	var stands := 1.0 - Poses.smooth(_stays, _stays + _rises, ago - last)
 	# Two heavy steps: up a little after the first one, and down into the second
-	var walks := (1.0 - Poses.smooth(DOWN + WALKS_STAYS, DOWN + WALKS_STAYS + WALKS_RISES, ago - last)) * WALKS_DEEP
+	var stays := _down + WALKS_STAYS * _folds
+	var walks := (1.0 - Poses.smooth(stays, stays + WALKS_RISES, ago - last)) * WALKS_DEEP
 	return down * lerpf(stands, walks, _walks) * minf(1.0, deep / COUNTS_FROM)
 
 
@@ -119,19 +142,20 @@ func play(pose: Joints, seconds: float, walks: bool, much: float, ground: Vector
 	_hips = _share(0.0, 0.0) * much
 	_back = _share(BACK_LATE, 0.0) * much
 	_head = _share(HEAD_LATE, HEAD_LAST) * much
-	_arms = smoothstep(0.0, DOWN, ago) * (1.0 - Poses.smooth(_stays + _rises * 0.35, _stays + _rises * 1.1, ago)) * minf(1.0, deep * 1.6) * much
+	_arms = smoothstep(0.0, _down, ago) * (1.0 - Poses.smooth(_stays + _rises * 0.35, _stays + _rises * 1.1, ago)) * minf(1.0, deep * 1.6) * much
 	if _is_other_side: pose.mirror()
 	_legs.copy_legs(pose)
-	Low.body(pose, deep, _hips, _back, _head)
+	Low.body(pose, deep, _hips, _back, _head, _folds)
 	# Up a little too far, and its head last
 	var over := Poses.during(_stays + _rises * 0.6, _stays + _rises * 1.25, ago) * deep * much * (1.0 - _walks)
 	pose.rise += over * 0.012
-	pose.chest_lean -= over * 0.12
+	pose.chest_lean -= over * lerpf(0.04, 0.12, _folds)
 	pose.nod -= over * 0.05
 	_swing_arms(pose)
-	_stand(pose, Low.foot(deep), Low.foot(deep))
+	var foot := Low.foot(deep) * (1.0 if _folds == 1.0 else FEET_CLOSER)
+	_stand(pose, foot, foot)
 	if _walks < 1.0 or hard: _way.call(self, pose)
-	pose.tail_lift += _hips * 0.5 * deep - _head * 0.35 * deep
+	pose.tail_lift += (_hips * 0.5 - _head * 0.35) * deep * lerpf(0.6, 1.0, _folds)
 	if _is_other_side: pose.mirror()
 
 
@@ -149,7 +173,12 @@ func _swing_arms(pose: Joints) -> void:
 	var arm := 0.55 + out * 0.55
 	var swing := back * 0.95 - out * 0.3
 	var elbow := 0.25 + back * 0.25 + out * 0.35
-	arms(pose, _arms, arm, swing, elbow, out * 0.9)
+	# With an upright back they only swing back a little, and then ahead for balance
+	if _folds < 1.0:
+		arm = 0.42 + out * 0.2
+		swing = back * 0.5 - out * 0.4
+		elbow = 0.35 + out * 0.45
+	arms(pose, _arms, arm, swing, elbow, out * 0.9 * _folds)
 
 
 static func arms(pose: Joints, share: float, arm: float, swing: float, elbow: float, way: float) -> void:
@@ -195,6 +224,20 @@ func _stand(pose: Joints, left: Vector4, right: Vector4, late := 0.0) -> void:
 # --- What legs can take. The left one is the one that does more
 
 static func _on_both(_of: Landing, _pose: Joints) -> void: pass
+
+
+# Arms out to both sides, which come down last
+static func _arms_out(of: Landing, pose: Joints) -> void:
+	var up := of._arms * smoothstep(0.0, ARMS_OUT * 0.6, of.ago)
+	arms(pose, up, 1.15, 0.05, 0.35, Poses.ELBOW_UP)
+
+
+# Knees give once more on the way up, only a little
+static func _bounces(of: Landing, pose: Joints) -> void:
+	var again := Poses.during(of._stays + of._rises * 0.55, of._stays + of._rises * 1.2 + HEAD_LAST, of.ago) * of.deep * (1.0 - of._walks)
+	pose.rise -= again * 0.032
+	pose.nod += again * 0.05
+	arms(pose, of._arms * 0.7, 0.5, -0.35, 0.95, 0.1)
 
 
 # Onto one foot ahead, and then the other one behind it

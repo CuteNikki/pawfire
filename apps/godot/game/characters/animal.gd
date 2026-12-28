@@ -330,6 +330,10 @@ const HANGS_UNTIL := 0.3
 ## In thick clothes elbows stay bent this far, in radians, if that's how far they are folded.
 const KEEPS_BENT := 0.9
 ## How fast a paw gets from one place to another at most, in m/s, and how far it's behind when its elbow only follows it, in metres.
+## How high its chest is above its hips, and its head above that, in metres, and how far ahead a head gets that bends for a jump.
+const CHEST_HIGH := 0.2
+const HEAD_HIGHER := 0.42
+const BENDS_NEED := 0.28
 const ARM_SPEED := 4.2
 const ELBOW_FOLLOWS := 0.1
 ## From when on somebody rests with all of their weight on the ground, with `rest` from 0 to 1.
@@ -405,6 +409,8 @@ class State:
 	var ducked := 0.0
 	## What it's like where it is, as far as that matters to those who only stand or sit there, or walk: one of `Fidgets.PLACES`.
 	var place := &""
+	## How far ahead its head can get before it's in something, in metres. Only known in the air and for a moment after it.
+	var ahead := INF
 	## Whether they write something in the chat.
 	var is_typing := false
 	## The server's clock in ms, which dances go by, or below 0 for none.
@@ -678,6 +684,12 @@ var _jumped := 0
 var _jumps := &"jump"
 var _pushes := 0.0
 var _leads := 1
+var _plunge := Plunge.new()
+## How much of what it does the water holds back, from 0 to 1, and whether it was in there and how high up a frame ago.
+var in_water := 0.0
+var _was_in := false
+var _was_high := 0.0
+var _head_room := INF
 ## Its speed of a moment ago, in m/s.
 var _usual_speed := 0.0
 ## Seconds since the look last changed, for a little bounce.
@@ -1344,6 +1356,7 @@ func update(state: State, seconds: float) -> void:
 		_drops = 0.0
 	else:
 		# One jump looks the same until the landing
+	_get_wet(state, lands, seconds)
 		if not _airborne: _take_off(state, seconds)
 		_airborne += seconds
 		_drops += (maxf(0.0, -_rising) - _drops) * (1.0 - exp(-DROPS_FOLLOWS * seconds))
@@ -1362,10 +1375,12 @@ func update(state: State, seconds: float) -> void:
 	var target := _pose(state, seconds)
 	var steps := _gait.is_valid() and not state.floating
 	# Whole turns are over at once, and not turned back
+	_head_room = state.ahead
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
 	var look_share := share if _change else 1.0 - exp(-LOOKS * seconds)
 	if steps: _legs_before.copy_legs(pose)
+	if pace < SHAKES: pace *= lerpf(1.0, Wading.FOLLOWS, in_water)
 	var was := pose.squash
 	var asks := Springy.of_pose(target.squash) if state.grounded else target.squash
 	# Nobody is squished by those who are nice to them
@@ -1558,7 +1573,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
 		var began := _time - _takes.since
 		var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
-		if notice or (busy and not waits) or state.is_typing or (state.floating and not does) or has_paw_out:
+		if notice or in_water > 0.5 or (busy and not waits) or state.is_typing or (state.floating and not does) or has_paw_out:
 			style = 0
 			_missed = began
 		elif absf(began - _missed) < SAME_TAKE: style = 0
@@ -1583,7 +1598,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_burning(): to.tail_shake = 0.26
 	elif _hurt < HURT_SECONDS: to.tail_shake = 0.08
 	if walking:
-		_stride += seconds * Stride.pace(speed)
+		_stride += seconds * Stride.pace(speed) * lerpf(1.0, Wading.STEPS, in_water)
 		# Steps don't get tiny in the few frames until it stands
 		var effort := minf(1.0, maxf(speed, _usual_speed * KEEPS_STEPS) / RUN_SPEED)
 		_takes.wag(gait, to, _seed, _time, _stride, effort)
@@ -1645,6 +1660,9 @@ func _pose(state: State, seconds: float) -> Joints:
 	if snow.is_there: snow.flinch(to, still and not is_lying(does))
 	if side < 0 and not walking: to.mirror()
 	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
+	if in_water and not does and state.grounded and not state.floating and not is_burning():
+		if walking: Wading.walk(to, in_water, _time, _stride, minf(1.0, speed / RUN_SPEED), _has_free_paws())
+		else: Wading.stand(to, in_water, _time, _has_free_paws() and not _thinking.is_on())
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
 	if _thinking.whole: _thinking.play(to)
@@ -1703,12 +1721,14 @@ func _pose(state: State, seconds: float) -> Joints:
 
 
 # Whatever it gets into meanwhile, landing comes first
+		if _head_room < INF and not does: _keep_head_back(to, _head_room)
 func _catch_itself(to: Joints, does: StringName, walking: bool, dry: float, ground: Vector3, seconds: float) -> void:
 	if not _landing.is_on(): return
 	if does or dry <= 0.0: _landing.stop()
 	else: _landing.play(to, seconds, walking, dry, ground)
 
 
+	if _head_room < INF and not does: _keep_head_back(next, _head_room)
 func _has_free_paws() -> bool: return not (has_lamp or snacking or fishing or snowing or _wears_ring())
 
 
@@ -1718,6 +1738,37 @@ func _speed() -> Joints:
 	var speed := Joints.new().speed_of(pose, _aimed, _aimed_by, _looked_by)
 	if _stepped: speed.copy_legs(_legs_speed.legs_going(_legs_before, pose, _stepped))
 	return speed
+
+# Falls into the water, or is only in there
+func _get_wet(state: State, lands: bool, seconds: float) -> void:
+	in_water += (Wading.how_much(state.depth) - in_water) * (1.0 - exp(-Wading.COMES * seconds))
+	if in_water < 0.001: in_water = 0.0
+	var is_in := state.depth > ANKLE_DEEP
+	if is_in and not _was_in and (lands or not state.grounded) and not state.flies:
+		_plunge.begin(minf(state.depth, maxf(0.0, _was_high - position.y)), _drops, _wears_ring())
+	elif state.sinking or not is_in or is_lying(emote): _plunge.stop()
+	else: _plunge.update(maxf(0.0, _was_high - position.y) if lands or not state.grounded else 0.0, seconds)
+	_was_in = is_in
+	_was_high = position.y
+
+
+## Whether it's in the air or only just landed, as bending over can put its head into something then.
+func is_jumping() -> bool: return _airborne > 0.0 or _landing.is_on()
+
+
+## How fast it turns around, against how fast it does that out of the water.
+func turns_at() -> float: return lerpf(1.0, Wading.TURNS, in_water)
+
+
+# Whoever jumps right in front of something doesn't put their head into it
+func _keep_head_back(to: Joints, room: float) -> void:
+	var gets := sin(to.lean) * CHEST_HIGH + sin(to.lean + to.chest_lean) * HEAD_HIGHER
+	if gets <= room: return
+	var share := maxf(0.0, room) / gets
+	to.lean *= share
+	to.chest_lean *= share
+	to.nod *= share
+
 
 
 ## A moment of a walk or run. When someone changes how they do that, it's both ways for a while, more and more the new one: all of them
@@ -1789,8 +1840,9 @@ static func _turned(x: float, y: float, z: float) -> Quaternion:
 
 ## How much its own weight squashes it right now, whatever it does. Water has nothing hard about it.
 func _weight(state: State) -> float:
-	if pose.rest >= 1.0 or state.floating or state.sinking or is_lying(emote): return 0.0
-	var much := Springy.push(_airborne) if _pushes else 0.0
+	if pose.rest >= 1.0 or state.sinking or is_lying(emote): return 0.0
+	if state.floating: return _plunge.squash()
+	var much := (Springy.push(_airborne) if _pushes else 0.0) + _plunge.squash()
 	if state.grounded:
 		much += Springy.landing(_landed, _fell) * (1.0 - smoothstep(ANKLE_DEEP, KNEE_DEEP, state.depth))
 		much += Springy.effort(state.speed - _usual_speed, _turning)
@@ -1804,18 +1856,19 @@ func grows() -> float: return maxf(0.0, _hips_size.y - 1.0 - GROWS_UNSEEN) * HEA
 func _apply() -> void:
 	# While it pushes off, all of it is still down there, and ducked
 	var push := Poses.push(_airborne, DUCKS_FOR) * (1.0 - pose.rest) if _pushes else 0.0
-	_hips_turn = _turned(pose.lean + push * DUCKS_BENT.x, pose.twist + pose.roll, pose.sway)
+	var bends := push * minf(1.0, _head_room / BENDS_NEED)
+	_hips_turn = _turned(pose.lean + bends * DUCKS_BENT.x, pose.twist + pose.roll, pose.sway)
 	var behind := _pushes * _airborne * exp(-_airborne / PUSHES_FOR) if _pushes else 0.0
 	var squash := Springy.gives(pose.squash + sin(_bounce * 22.0) * 0.05 * exp(-_bounce * 7.0))
 	_hips_size = Springy.size_of(squash)
 	_head_size = Springy.size_of(squash * Springy.HEAD)
 	# Squashed from its soles up, which stay where they are
 	var climbs := not is_far and _climb.length_squared() > CLIMBS_FROM * CLIMBS_FROM
-	var ducks := push * DUCKS + (_climb.length() * CLIMBS_LOW if climbs else 0.0)
-	_hips.origin = Vector3(pose.shift, GAP + pose.hop - behind + (pose.rise - ducks) * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
-	_chest_turn = _turned(pose.chest_lean + push * DUCKS_BENT.y, pose.chest_twist, pose.chest_sway)
+	var ducks := push * DUCKS + _plunge.low() + (_climb.length() * CLIMBS_LOW if climbs else 0.0)
+	_hips.origin = Vector3(pose.shift, GAP + pose.hop + _plunge.above() - behind + (pose.rise - ducks) * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
+	_chest_turn = _turned(pose.chest_lean + bends * DUCKS_BENT.y, pose.chest_twist, pose.chest_sway)
 	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
-	_head_turn = _turned(pose.nod + pose.look_nod + push * DUCKS_BENT.z, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
+	_head_turn = _turned(pose.nod + pose.look_nod + bends * DUCKS_BENT.z, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
 	if maxf(pose.left_head, pose.right_head) >= 0.01: _lean_into_paw()
 	_left_turn = _turned(pose.left_arm_swing, 0.0, pose.left_arm)
 	_right_turn = _turned(pose.right_arm_swing, 0.0, -pose.right_arm)
@@ -2558,6 +2611,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_ears.rising = _rising
 	_ears.turning = turning
 	_ears.tilting = (tilt - _tilt_before) / seconds if seconds else 0.0
+	_tail.held_back = in_water
 	_ears.nodding = (nod - _nod_before) / seconds if seconds else 0.0
 	_ears.soaked = float(state.sinking or (not wet.is_dry and wet.is_dripping() and wet.soaked != &"feet" and not shakes))
 	_ears.ducked = state.ducked
@@ -2570,7 +2624,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_nod_before = nod
 
 
-## The bell trails behind the body like a little pendulum.
+## The bell trails behind the body like a little pendulum. What's heard of it goes by how fast it really swings.
 func _swing_bell(state: State, seconds: float) -> void:
 	var to_z := (pose.sway + pose.chest_sway) * -2.5 + (pose.twist + pose.chest_twist) * -0.8 + sin(_stride) * minf(1.0, state.speed) * 0.25
 	var to_x := pose.hop * -4.0 + (pose.lean + pose.chest_lean) * -0.5 * (1.0 - pose.bell_tuck)
