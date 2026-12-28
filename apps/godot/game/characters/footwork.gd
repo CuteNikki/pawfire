@@ -15,11 +15,15 @@ const FURTHEST := 0.56
 const WITH_HIPS := 0.9
 const SOLE_LONG := LegJoints.TOES.z - LegJoints.HEEL.z
 
+## On while only what follows the rest is asked for, which no leg does: it would be worked out for nothing.
+static var is_off := false
+
 
 ## Puts a foot somewhere, `up` metres above the ground. Of `spot`, x is how far out to its own side it is and y how far ahead, both in
 ## metres from where it always stands, z how far its toes are turned out, and w how far it's tipped, in radians: up on its heel, or below 0
 ## on its toes. The body has to be where it goes before that, as the foot stays where it is.
 static func put(pose: Joints, is_left: bool, spot: Vector4, up := 0.0) -> void:
+	if is_off: return
 	var out := asin(clampf(spot.x / LegJoints.LENGTH, -FURTHEST, FURTHEST))
 	var back := (pose.surge - spot.y) / LegJoints.LENGTH
 	var swing := asin(clampf(back, -FURTHEST, FURTHEST))
@@ -47,6 +51,7 @@ static func put(pose: Joints, is_left: bool, spot: Vector4, up := 0.0) -> void:
 
 ## Steps from one spot to the next, one for each count: it leaves when the count begins and is there in the middle of it.
 static func walk(pose: Joints, is_left: bool, count: float, spots: Array[Vector4], height := STEP_UP) -> void:
+	if is_off: return
 	var now := int(count)
 	var to := spots[now % spots.size()]
 	var from := spots[(now + spots.size() - 1) % spots.size()]
@@ -60,7 +65,7 @@ static func walk(pose: Joints, is_left: bool, count: float, spots: Array[Vector4
 ## Takes a leg off the ground, as far as `share` says from 0 to 1: how far back it swings, how far out, how far its knee and its toes are
 ## folded, and how high its foot is drawn up. The body has to be where it goes before that.
 static func raise(pose: Joints, is_left: bool, share: float, swing: float, knee: float, lift := 0.03, out := 0.0, toes := 0.0) -> void:
-	if share <= 0.0: return
+	if share <= 0.0 or is_off: return
 	out += pose.shift / (LegJoints.LENGTH * cos(swing)) * (WITH_HIPS if is_left else -WITH_HIPS)
 	if is_left:
 		pose.left_leg = lerpf(pose.left_leg, swing, share)

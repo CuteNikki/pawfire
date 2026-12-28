@@ -1267,6 +1267,7 @@ static func _falling_2(pose: Joints, time: float, _effort: float) -> void:
 static func perform(take: Callable, pose: Joints, time: float) -> void:
 	_before.copy(pose)
 	take.call(pose, time, 0.0)
+	Footwork.is_off = true
 	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.045), 0.0)
 	pose.chest_lean = _late.chest_lean
 	pose.chest_sway = _late.chest_sway
@@ -1278,6 +1279,7 @@ static func perform(take: Callable, pose: Joints, time: float) -> void:
 	pose.tilt = _late.tilt
 	pose.head_turn = _late.head_turn
 	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.12), 0.0)
+	Footwork.is_off = false
 	pose.left_arm_swing = _late.left_arm_swing
 	pose.right_arm_swing = _late.right_arm_swing
 	# The lower part of an arm follows the upper one
