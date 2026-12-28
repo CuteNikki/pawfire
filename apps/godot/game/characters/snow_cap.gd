@@ -14,6 +14,8 @@ const LAYERS := 3
 static var _mesh: ArrayMesh
 
 var root: MeshInstance3D
+## Whether there's anything to do about it at all, for whoever asks that of everyone in every frame.
+var is_there := false
 var _time := INF
 var _layers := 0
 ## Where the last one came from, in radians to their left.
@@ -27,6 +29,7 @@ func hit(from: float, chance: float) -> void:
 	_from = from
 	_chance = chance
 	_time = 0.0
+	is_there = true
 
 
 func is_on() -> bool: return _time < OVER
@@ -37,6 +40,7 @@ func shaking() -> float: return smoothstep(SHAKE, SHAKE + 0.15, _time) * (1.0 - 
 func update(seconds: float) -> bool:
 	var before := _time
 	_time += seconds
+	if not is_on(): is_there = false
 	return before < FLIES and _time >= FLIES
 
 

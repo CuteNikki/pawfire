@@ -380,6 +380,9 @@ var emote := &""
 ## For how long, in seconds.
 var emote_seconds := 0.0
 var look: Dictionary = {}
+## Whether a bell hangs at its neck, and whether there's anything on its back, as both are asked for in every frame.
+var _has_bell := false
+var _has_back := false
 var pose := Joints.new()
 var wings := Wings.new()
 var wet: Wet
@@ -606,6 +609,9 @@ func set_look(to: Dictionary) -> void:
 	_mask = CharacterShapes.out_of_face(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
 	_room = CharacterShapes.info.besideArm[look.clothes].body
+	_has_bell = look.neck == "collar"
+	_has_back = look.back != "none"
+	if not _has_bell: bell_speed = 0.0
 	_left_hangs.far = INF
 	_right_hangs.far = INF
 	_sleeve = CharacterShapes.info.besideArm[look.clothes].sleeve
@@ -1082,10 +1088,10 @@ func surface_of_head(way: Vector3) -> Vector3: return head_place() * CharacterSh
 func update(state: State, seconds: float) -> void:
 	_time = _time + seconds if state.moment < 0.0 else state.moment / 1000.0 + (_seed % AHEAD)
 	emote_seconds += seconds
-	var together := _together()
-	if together and state.time >= 0.0: emote_seconds = maxf(0.0, (state.time - together.since) / 1000.0)
+	var together := _together() if state.time >= 0.0 else null
+	if together: emote_seconds = maxf(0.0, (state.time - together.since) / 1000.0)
 	_bounce += seconds
-	if snow.update(seconds): snow_off.emit()
+	if snow.is_there and snow.update(seconds): snow_off.emit()
 	_hurt += seconds
 	_patted += seconds
 	_offered += seconds
@@ -1093,16 +1099,14 @@ func update(state: State, seconds: float) -> void:
 	_landed += seconds
 	# It starts over on the ground, not in the air
 	_under = _under + seconds if state.sinking else 0.0
-	wet.update(state.depth, state.grounded, not state.grounded or state.speed > 0.1, seconds)
 	var lands := state.grounded and _airborne > SHORT_FALL
-	wet.puddle(state.splashes, lands, seconds)
-	wet.weather(state.rain, state.grounded and (emote == &"" or emote == &"sit"), seconds)
+	wet.go_on(state.depth, state.grounded, not state.grounded or state.speed > 0.1, state.splashes, lands, state.rain, state.grounded and (emote == &"" or emote == &"sit"), seconds)
 	_usual_speed += (state.speed - _usual_speed) * (1.0 - exp(-6.0 * seconds))
 	if lands:
 		_landed = 0.0
 		_fell = smoothstep(SHORT_FALL, LONG_FALL, _falling)
 	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
-	else: wings.rest()
+	elif wings.flew: wings.rest()
 	_falling = 0.0 if state.grounded or state.flies else _falling + seconds
 	# Whoever stops flying hasn't jumped, but falls from there
 	if state.grounded: _airborne = 0.0
@@ -1111,23 +1115,23 @@ func update(state: State, seconds: float) -> void:
 		# One jump looks the same until the landing
 		if not _airborne: _jumped = _now()
 		_airborne += seconds
-	if emote in EMOTE_SECONDS and emote_seconds - _pats_longer > EMOTE_SECONDS[emote]: emote = &""
-	if _offered > PAT_SECONDS and not is_touch(emote): _pats_each_other = false
+	if emote and emote in EMOTE_SECONDS and emote_seconds - _pats_longer > EMOTE_SECONDS[emote]: emote = &""
+	if _pats_each_other and _offered > PAT_SECONDS and not is_touch(emote): _pats_each_other = false
 	is_typing = state.is_typing
-	_think(state, seconds)
+	if state.is_typing or _thinking.is_on(): _thinking.update(seconds, _thinks(state), _seed, _time)
 
 	_feel_about(state, seconds)
 	_glance = 0.0
 	var target := _pose(state, seconds)
 	# Changes are smooth by themselves
-	var pace := -90.0 if shaking() > 0.0 or snow.shaking() > 0.0 else (-30.0 if _change else -14.0)
+	var pace := -90.0 if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (-30.0 if _change else -14.0)
 	var share := 1.0 - exp(pace * seconds)
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
 	pose.blend(target, share, share if _change else 1.0 - exp(-6.0 * seconds))
 	_apply()
-	_settle(state.ground if state.is_on_ground else Vector3.UP)
+	if pose.rest >= 0.01: _settle(state.ground if state.is_on_ground else Vector3.UP)
 	_find_places()
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
@@ -1136,25 +1140,26 @@ func update(state: State, seconds: float) -> void:
 	_keep_pace(false, _right_hangs, seconds)
 	_pass_head(true)
 	_pass_head(false)
-	_reach(seconds)
-	_hold(seconds)
+	if maxf(pose.left_reach, pose.right_reach) >= 0.01: _reach(seconds)
+	else: _reached_for = reach_for
+	if has_lamp or snowing or snacking or fishing or _left_holds or _right_holds: _hold(seconds)
 	if _floatie and _floatie.visible:
 		_lift_over_ring(true)
 		_lift_over_ring(false)
 	_keep_length(true)
 	_keep_length(false)
-	_shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
+	if pose.rest > 0.01 or ContactShadow.under_everyone or _shadow.visible: _shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
 	# Of those far away, tails and ears don't move with every single frame
 	_swings += seconds
 	if not is_far or _swings >= FAR_SWINGS:
 		_swing_tail(state, _swings)
 		_swings = 0.0
-	_swing_bell(state, seconds)
+	if _has_bell: _swing_bell(state, seconds)
 	if _cloth: _swing_cloth(state, seconds)
-	if look.back != "none": _turn_back()
+	if _has_back: _turn_back()
 	_update_face(state, seconds)
 	_show_bones()
-	_float_up(state, seconds)
+	if emote or snacking or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
 
 
 ## The dance or the hug, while it's at it.
@@ -1193,13 +1198,7 @@ func _feel(mood: StringName, seed_: int) -> void:
 	_mood_seed = seed_
 
 
-## Whoever types thinks about what to say, unless there's something else to do.
-func _think(state: State, seconds: float) -> void:
-	if not state.is_typing and not _thinking.is_on(): return
-	_thinking.update(seconds, _thinks(state), _seed, _time)
-
-
-# How whoever types can think: with both paws, with the one that's free, or with none
+# How whoever types can think about what to say, unless there's something else to do: with both paws, with the one that's free, or with none
 func _thinks(state: State) -> StringName:
 	var is_calm := state.is_typing and state.grounded and state.speed <= 0.1 and not state.sinking and not is_burning() and not is_patted()
 	if not is_calm or shaking() > 0.0 or snow.shaking() > 0.0: return &""
@@ -1237,7 +1236,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	var to := _target.copy(_rest)
 	to.squash = sin(_time * 2.2) * 0.012
 
-	Arms.is_back_free = look.back == "none"
+	Arms.is_back_free = not _has_back
 	var walking := state.grounded and speed > 0.1
 	var gait := &"run" if speed > RUNNING else &"walk"
 	# Dancing and waving wait for a pat, and go on after it
@@ -1329,12 +1328,12 @@ func _pose(state: State, seconds: float) -> Joints:
 	if _floatie and _floatie.visible: Poses.arms_over_ring(to, state.floating and not does, _time, speed)
 	if state.floating and does != &"sit": Poses.swim(to, _time, speed)
 	if state.sinking: Poses.struggle(to, _under)
-	if wet.is_dripping() and _shakes(): wet.shake_off(to, not still or does == &"sit")
+	if not wet.is_dry and wet.is_dripping() and _shakes(): wet.shake_off(to, not still or does == &"sit")
 	var free := still and not does and not state.floating
 	if fishing: fishing.play(to, free)
 	if snacking: snacking.play(to, free)
 	if snowing: snowing.play(to, free)
-	snow.flinch(to, still and not is_lying(does))
+	if snow.is_there: snow.flinch(to, still and not is_lying(does))
 	if side < 0 and not walking: to.mirror()
 	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
@@ -1641,7 +1640,6 @@ func _leg(side: float, swing: float) -> Transform3D:
 ## Lays the cat down on whatever part of it is lowest, so nothing hangs in the air. Breathing and looking around don't count,
 ## or the whole cat would rock along: only the head makes up for where it looks.
 func _settle(ground: Vector3) -> void:
-	if pose.rest < 0.01: return
 	var body := Transform3D(Basis(_hips_turn), _hips.origin)
 	var trunk := body * Transform3D(Basis(_chest_turn), CHEST_AT - HIPS_AT)
 	var calm := Transform3D(Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ), _head.origin)
@@ -1703,9 +1701,6 @@ var _head_at := NECK
 var _lets_go_at := Vector3.ZERO
 
 func _reach(seconds: float) -> void:
-	if maxf(pose.left_reach, pose.right_reach) < 0.01:
-		_reached_for = reach_for
-		return
 	if emote == &"pat":
 		_reached_for = _reached_for.move_toward(reach_for, Pats.PAW_SPEED * seconds)
 		_lets_go_at = global_transform.affine_inverse() * _reached_for
@@ -2104,8 +2099,8 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_height_before = height
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
 	# As it feels it: from ahead, behind or a side
-	_feel_shelter(state, seconds)
-	var breeze := Wind.at(position).rotated(rotation.y) * in_wind
+	if in_wind != 1.0 or state.sheltered or state.sinking: _feel_shelter(state, seconds)
+	var breeze := Wind.at(position).rotated(rotation.y) * in_wind if Wind.strength and in_wind else Vector2.ZERO
 	_tail.breeze = breeze
 	_tail.clock = _time
 	_tail.has_ring = _floatie and _floatie.visible
@@ -2114,14 +2109,14 @@ func _swing_tail(state: State, seconds: float) -> void:
 
 	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
 	var nod := pose.nod + pose.look_nod + pose.lean + pose.chest_lean
-	var shakes := shaking()
+	var shakes := 0.0 if wet.is_dry else shaking()
 	_ears.rising = _rising
 	_ears.turning = turning
 	_ears.tilting = (tilt - _tilt_before) / seconds if seconds else 0.0
 	_ears.nodding = (nod - _nod_before) / seconds if seconds else 0.0
-	_ears.soaked = float(state.sinking or (wet.is_dripping() and wet.soaked != &"feet" and not shakes))
+	_ears.soaked = float(state.sinking or (not wet.is_dry and wet.is_dripping() and wet.soaked != &"feet" and not shakes))
 	_ears.ducked = state.ducked
-	_ears.wind = minf(1.0, state.speed / RUN_SPEED) ** 2
+	_ears.wind = minf(1.0, state.speed / RUN_SPEED) ** 2 if state.speed else 0.0
 	_ears.breeze = breeze
 	_ears.shaking = 0.0 if wet.soaked == &"feet" else shakes
 	_ears.tickled = has_guest
@@ -2132,9 +2127,6 @@ func _swing_tail(state: State, seconds: float) -> void:
 
 ## The bell trails behind the body like a little pendulum.
 func _swing_bell(state: State, seconds: float) -> void:
-	if look.neck != "collar":
-		bell_speed = 0.0
-		return
 	var to_z := (pose.sway + pose.chest_sway) * -2.5 + (pose.twist + pose.chest_twist) * -0.8 + sin(_stride) * minf(1.0, state.speed) * 0.25
 	var to_x := pose.hop * -4.0 + (pose.lean + pose.chest_lean) * -0.5 * (1.0 - pose.bell_tuck)
 	# Those who can't be seen move seldom, and with steps that long it would swing more and more, and ring, all by itself
@@ -2180,7 +2172,7 @@ func _show_bones() -> void:
 	_show_arm(false, _right_longer, _right_bend)
 	for i in Tail.PARTS: bones.set_bone_pose_rotation(TAIL + i, _tail.turns[i])
 	bones.set_bone_pose_scale(TAIL, _tail.size)
-	if look.neck == "collar":
+	if _has_bell:
 		bones.set_bone_pose_rotation(BELL, _turned(_bell_x, 0.0, _bell_z))
 		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
@@ -2307,15 +2299,16 @@ func _update_face(state: State, seconds: float) -> void:
 		eyes = &"scared" if is_up else &"squeezed"
 		mouth = &"wail" if is_up else &"ouch"
 	# What it does with its paws says more than the water in its fur
-	var other_face: Array[StringName] = []
-	if snacking: other_face = snacking.face()
-	if not other_face and fishing: other_face = fishing.face()
-	if not other_face: other_face = snow.face()
-	if not other_face and snowing: other_face = snowing.face()
-	if not other_face and _shakes(): other_face = wet.face()
-	if other_face:
-		eyes = other_face[0]
-		mouth = other_face[1]
+	if snacking or fishing or snowing or snow.is_there or not wet.is_dry:
+		var other_face: Array[StringName] = []
+		if snacking: other_face = snacking.face()
+		if not other_face and fishing: other_face = fishing.face()
+		if not other_face: other_face = snow.face()
+		if not other_face and snowing: other_face = snowing.face()
+		if not other_face and _shakes(): other_face = wet.face()
+		if other_face:
+			eyes = other_face[0]
+			mouth = other_face[1]
 	# It takes some effort, and then it's fun
 	if _change and _change.onto:
 		eyes = &"squeezed" if _change.progress < 0.6 else &"happy"
@@ -2342,7 +2335,7 @@ func _float_up(state: State, seconds: float) -> void:
 		add_child(_snores)
 	if _hearts: _hearts.update(loved, self, state.view, seconds)
 	if _snores: _snores.update(asleep, self, state.view, seconds)
-	if not snow.is_on() and not snow.root: return
+	if not snow.is_there and not (snow.root and snow.root.visible): return
 	if not snow.root: add_child(snow.make())
 	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat))
 

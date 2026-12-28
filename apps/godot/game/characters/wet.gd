@@ -33,6 +33,8 @@ const TWIRLS := 2.0
 
 ## The most that got wet since it was dry: feet, belly or all.
 var soaked := &"feet"
+## Whether nothing about it is wet and no rain or puddle is about to change that, so that nobody has to go through all of this for it.
+var is_dry := true
 ## Gives a number between 0 and 1, the same one on every screen.
 var _chance: Callable
 ## Seconds since it got out of the water, without the ones its feet had no time to be shaken.
@@ -66,6 +68,15 @@ func update(depth: float, grounded: bool, walking: bool, seconds: float) -> void
 		# Whoever walks off in the middle of shaking them has had enough of it
 		_time = INF if _busy > DRY_FEET or _time > SHAKE[&"feet"] else 0.001
 	elif grounded or _time > 0.0: _time += seconds
+
+
+## All of that at once, once a frame: the water it's in, puddles and rain.
+func go_on(depth: float, grounded: bool, walking: bool, in_puddle: bool, lands: bool, rain: StringName, free: bool, seconds: float) -> void:
+	if is_dry and depth <= OUT and not in_puddle and rain != &"falls": return
+	update(depth, grounded, walking, seconds)
+	puddle(in_puddle, lands, seconds)
+	weather(rain, free, seconds)
+	is_dry = not (_is_wet() or _rained or _stepped)
 
 
 ## Its feet get wet in puddles if it keeps walking in them, or `lands` in one from a jump.
