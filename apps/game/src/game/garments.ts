@@ -54,6 +54,8 @@ export interface Garment {
   /** What there's no fur to see of, on the body and on an arm, as solid shapes. */
   covers: { body: Field; arm?: Field };
   body: () => THREE.BufferGeometry[];
+  /** The same without a thick collar, for below a scarf or a bandana. */
+  tied?: () => THREE.BufferGeometry[];
   /** Whether each leg has its own part of it. */
   hasLegs?: true;
   /** On an arm that hangs down from its shoulder. */
@@ -891,75 +893,83 @@ export function laterGarments(tools: Tools) {
     const sleeve = between(grow(ARM, 0.024), -0.165, 0.1);
     const cuff = between((x, y, z) => (ARM(x, y, z) - 0.034 - tufts(x, y, z)) * 0.85, -0.185, -0.14, 0.02);
     const pocket = sewnOn(0.12, 0.23, 0.032, 0.03, 0.012);
+    const woolCollar = () => [
+      // Not on its inside, where a chin is
+      piece(
+        noLineAt(sculptBig(collar, 0.0125), (x, y, z) => max(hypot(x, z * 1.03) - 0.185, 0.47 - y)),
+        'mark',
+      ),
+      inkOn(
+        collar,
+        // Not where its neck goes up into the head
+        keep(
+          coat,
+          (_, y) => 0.38 - y,
+          (_, y) => y - 0.485,
+        ),
+        0.003,
+      ),
+    ];
+    const cloth = (hasCollar: boolean) => {
+      const [below, neck] = cutAt(sculptBig(coat), 0.47);
+      // Not what's in the wool, which would come through that where a leg is lifted
+      const outside = cutAt(below, 0.14)[1];
+      return [
+        piece(outside, 'printed'),
+        piece(neck, hasCollar ? 'mark' : 'printed'),
+        piece(sculptBig(wool, 0.0125), 'mark'),
+        inkOn(
+          wool,
+          keep(BODY, (_, y) => y - 0.2),
+          0.022,
+          0.012,
+        ),
+        ...(hasCollar ? woolCollar() : []),
+        piece(
+          thinLine(
+            band(
+              coat,
+              [0.45, 0.39, 0.33, 0.27, 0.21, 0.14].map((y) => spotOn(coat, 0, y, 0.3).at),
+              { half: 0.024, thick: byLevel(hasCollar ? [0.0055, 0.014, 0.024] : [0.0055, 0.01, 0.014]) },
+            ),
+            0.6,
+          ),
+          'dark',
+        ),
+        ...[-1, 1].map((side) =>
+          piece(
+            sewn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.12, 0.23], 0.0095, 0.008),
+            'dark',
+          ),
+        ),
+        // Wooden toggles in loops. Under the end of a scarf there's only room for a flat one,
+        // and at the roughest level a single one would be left as a splinter.
+        ...(hasCollar ? [0.395, 0.32, 0.245] : byLevel([[0.32, 0.245], [0.32, 0.245], []])).flatMap((y) => {
+          const flat = !hasCollar && y > 0.3 ? byLevel([0.009, 0.013, 0]) : 0;
+          const spots = [-0.052, -0.026, 0, 0.026, 0.052].map((x) => spotOn(coat, x, y, 0.3, 0.009 - flat * 0.6).at);
+          const { at } = spotOn(coat, 0, y, 0.3, byLevel([0.017, 0.022, 0.03]) - flat);
+          return [
+            ...(level() < 2 ? [piece(thinLine(wire(spots, 0.0055), 1), 'mark')] : []),
+            piece(
+              thinLine(
+                new THREE.CapsuleGeometry(0.0105, 0.032, byLevel([4, 3, 1]), byLevel([10, 7, 5]))
+                  .rotateZ(PI / 2)
+                  .translate(at.x, at.y, at.z),
+                0.6,
+              ),
+              'own',
+              '#a9713f',
+            ),
+          ];
+        }),
+      ];
+    };
     made.coat = {
       covers: { body: coat, arm: sleeve },
       bends: hangs(0.25, 0.3),
-      body: () => {
-        const [below, neck] = cutAt(sculptBig(coat), 0.47);
-        // Not what's in the wool, which would come through that where a leg is lifted
-        const cloth = cutAt(below, 0.14)[1];
-        return [
-          piece(cloth, 'printed'),
-          piece(neck, 'mark'),
-          piece(sculptBig(wool, 0.0125), 'mark'),
-          inkOn(
-            wool,
-            keep(BODY, (_, y) => y - 0.2),
-            0.022,
-            0.012,
-          ),
-          // Not on its inside, where a chin is
-          piece(
-            noLineAt(sculptBig(collar, 0.0125), (x, y, z) => max(hypot(x, z * 1.03) - 0.185, 0.47 - y)),
-            'mark',
-          ),
-          inkOn(
-            collar,
-            // Not where its neck goes up into the head
-            keep(
-              coat,
-              (_, y) => 0.38 - y,
-              (_, y) => y - 0.485,
-            ),
-            0.003,
-          ),
-          piece(
-            thinLine(
-              band(
-                coat,
-                [0.45, 0.39, 0.33, 0.27, 0.21, 0.14].map((y) => spotOn(coat, 0, y, 0.3).at),
-                { half: 0.024, thick: byLevel([0.0055, 0.014, 0.024]) },
-              ),
-              0.6,
-            ),
-            'dark',
-          ),
-          ...[-1, 1].map((side) =>
-            piece(
-              sewn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.12, 0.23], 0.0095, 0.008),
-              'dark',
-            ),
-          ),
-          // Wooden toggles in loops
-          ...[0.395, 0.32, 0.245].flatMap((y) => {
-            const spots = [-0.052, -0.026, 0, 0.026, 0.052].map((x) => spotOn(coat, x, y, 0.3, 0.009).at);
-            const { at } = spotOn(coat, 0, y, 0.3, byLevel([0.017, 0.022, 0.03]));
-            return [
-              ...(level() < 2 ? [piece(thinLine(wire(spots, 0.0055), 1), 'mark')] : []),
-              piece(
-                thinLine(
-                  new THREE.CapsuleGeometry(0.0105, 0.032, byLevel([4, 3, 1]), byLevel([10, 7, 5]))
-                    .rotateZ(PI / 2)
-                    .translate(at.x, at.y, at.z),
-                  0.6,
-                ),
-                'own',
-                '#a9713f',
-              ),
-            ];
-          }),
-        ];
-      },
+      body: () => cloth(true),
+      // The wool would come through what's tied around it: only its neck is there, which goes up into the head
+      tied: () => cloth(false),
       sleeve: () => [
         piece(sculptArm(sleeve), 'printed'),
         piece(sculptArm(cuff), 'mark'),

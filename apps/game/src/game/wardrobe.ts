@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { Clothes, Hat, Species } from '@campfire/shared';
+import type { Clothes, Hat, Neckwear, Species } from '@campfire/shared';
 
 import { backsOf, type BackKind } from './backs';
 import { inkBelow } from './bands';
@@ -743,11 +743,15 @@ export const simplerHat = (hat: Exclude<Hat, 'none'>, species: Species) => {
   const { simpler } = hatOf(hat, species);
   return simpler ? mergeGeometries(simpler()) : null;
 };
-export const garmentShape = (kind: Exclude<Clothes, 'none'>) =>
-  once(`${kind} ${level()}`, () => {
-    const { body, bends = bendWithBody, hasLegs } = GARMENTS[kind];
-    return bends(mergeGeometries(body()), hasLegs);
+export const garmentShape = (kind: Exclude<Clothes, 'none'>, isTied = false) =>
+  once(`${kind} ${level()} ${isTied}`, () => {
+    const { body, tied = body, bends = bendWithBody, hasLegs } = GARMENTS[kind];
+    return bends(mergeGeometries((isTied ? tied : body)()), hasLegs);
   });
+/** Which clothes have another shape below some neckwear, and what that's called, for the converter. */
+export const BELOW_NECKWEAR: Partial<Record<Clothes, Partial<Record<Neckwear, string>>>> = {
+  coat: { bandana: 'coatTied', scarf: 'coatTied' },
+};
 const BACKS = backsOf(SHOULDERS);
 /** What's worn on the back, for the converter. */
 export const backShape = (kind: BackKind) => BACKS[kind].bends(mergeGeometries(BACKS[kind].pieces()));
