@@ -2,10 +2,15 @@ shader_type spatial;
 render_mode skip_vertex_transform, unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
 // Steam above a hot spring: puffs that rise, drift away and get bigger until they are gone. INSTANCE_CUSTOM is when each one rises.
 #include "res://game/island/glowing.gdshaderinc"
+#include "res://game/sky/wind.gdshaderinc"
 global uniform vec3 daylight;
 
-const float LASTS = 6.5;
+// This many times until the clock starts over
+const float LASTS = 7200.0 / 1108.0;
 const float HIGH = 2.4;
+// How far it drifts until it's gone, even without any wind, and how much further for how hard that blows, in metres
+const float CALM_DRIFT = 0.5;
+const float DRIFTS = 1.9;
 
 varying vec2 spot;
 varying flat float shows;
@@ -15,8 +20,9 @@ void vertex() {
 	float age = fract(air_time / LASTS + beat);
 	vec3 at = MODEL_MATRIX[3].xyz;
 	at.y += 0.1 + age * HIGH;
-	at.x += sin(air_time * 0.5 + beat * 40.0) * 0.25 * age + age * age * 0.7;
-	at.z += cos(air_time * 0.4 + beat * 30.0) * 0.25 * age + age * age * 0.4;
+	at.x += sin(air_time * fits(0.5) + beat * 40.0) * 0.25 * age;
+	at.z += cos(air_time * fits(0.4) + beat * 30.0) * 0.25 * age;
+	at.xz += WIND_WAY * age * age * (CALM_DRIFT + DRIFTS * blows_at(at.xz, air_time));
 	vec3 middle = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	// Not right in front of someone's eyes
 	shows = smoothstep(0.0, 0.18, age) * pow(1.0 - age, 1.4) * smoothstep(0.8, 2.4, -middle.z) * left_in_haze(-middle.z);

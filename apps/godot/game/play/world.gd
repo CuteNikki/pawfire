@@ -125,6 +125,7 @@ func _init(its_session: Session) -> void:
 	snowballs.landed.connect(_land_snowball)
 	causes = Causes.new(awareness.happenings, camp_now, everyone)
 	causes.surroundings.drop = _drop_leaf
+	causes.surroundings.gust_at = Wind.gust_at
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
@@ -216,6 +217,7 @@ func _follow_setting(name: StringName) -> void:
 		&"less_motion":
 			orbit.is_steady = value
 			Reactions.is_calm = value
+			WeatherNow.less_motion = value
 		&"sensitivity": orbit.sensitivity = value / 100.0
 		&"zoom_speed": orbit.zoom_speed = value / 100.0
 		&"reverse_look": orbit.is_reversed = value
@@ -723,8 +725,10 @@ func _place_labels() -> void:
 	above.update(orbit.camera)
 
 # Not where the player sees bare trees
-func _drop_leaf(tree: Prop, at: Vector3, nature: StringName) -> void:
-	if Season.nature_of(heaven.season) != "winter": heaven.flying.let_go(tree, at, nature, true)
+func _drop_leaf(tree: Prop, at: Vector3, nature: StringName, moment: float) -> void:
+	if Season.nature_of(heaven.season) == "winter": return
+	var random := Rounds.Chance.new(Rounds.seed_of(["looked at", roundi(at.x * 10), roundi(at.z * 10), floori(moment)]))
+	heaven.flying.let_go(tree, at, nature, random, moment - SharedTime.exact, true)
 
 func _show_world(seconds: float, eyes: Vector3) -> void:
 	_follow_sky()
@@ -739,6 +743,8 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var nature := StringName(Season.nature_of(heaven.season))
 	if scene.nature.season != nature: scene.nature.season = nature
 	if scene.things.season != StringName(heaven.season): scene.things.season = StringName(heaven.season)
+	scene.things.rain = heaven.weather_now.rain
+	scene.things.snow = heaven.weather_now.snow
 	scene.things.update(seconds, camera, eyes, heaven.dark)
 	FrameReport.mark(&"things")
 	scene.boards.update(seconds, camera, heaven.dark)

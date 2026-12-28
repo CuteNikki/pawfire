@@ -26,6 +26,10 @@ const BELL := 11
 const STRETCH := 12
 const LOWER_ARM := 16
 const EARS := 18
+## How much of the wind is left under a roof, how quickly it gets there, as a share of the rest per second, and what's close enough.
+const LEFT_UNDER_ROOF := 0.1
+const FEELS_SHELTER := 4.0
+const ALMOST := 0.005
 
 const HIPS_AT := Vector3(0, 0.2, 0)
 const CHEST_AT := Vector3(0, 0.33, 0)
@@ -191,6 +195,8 @@ class State:
 	## Whether it sits on an edge, with its legs over it.
 	var dangling := false
 	var sinking := false
+	## Whether it's in a tent or has another roof above it.
+	var sheltered := false
 	## How deep it stands or swims in the water, in metres.
 	var depth := 0.0
 	## Whether it stands in a puddle.
@@ -363,6 +369,8 @@ var _bell_speed_x := 0.0
 var _bell_speed_z := 0.0
 var _floatie: MeshInstance3D
 var _tries_floatie := false
+## How much of the wind gets to it, from 0 to 1.
+var in_wind := 1.0
 var _shadow := ContactShadow.new()
 var _hearts: Floating
 var _snores: Floating
@@ -1245,6 +1253,15 @@ func within_reach(is_left: bool, spot: Vector3) -> Vector3:
 	return (spot - at).limit_length(ARM_LENGTH * (1.0 + LONGEST_REACH) + PAW + SHRUG) + at
 
 
+## There's no wind under water, and hardly any under a roof.
+func _feel_shelter(state: State, seconds: float) -> void:
+	var now := 0.0 if state.sinking else (LEFT_UNDER_ROOF if state.sheltered else 1.0)
+	if now == in_wind: return
+	in_wind += (now - in_wind) * (1.0 - exp(-FEELS_SHELTER * seconds))
+	if absf(now - in_wind) < ALMOST: in_wind = now
+	_mesh.set_instance_shader_parameter(&"in_wind", in_wind)
+
+
 ## The tail and the ears trail behind when the cat turns, jumps or falls.
 func _swing_tail(state: State, seconds: float) -> void:
 	var yaw := rotation.y + pose.twist
@@ -1254,6 +1271,11 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_yaw_before = yaw
 	_height_before = height
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
+	# As it feels it: from ahead, behind or a side
+	_feel_shelter(state, seconds)
+	var breeze := Wind.at(global_position).rotated(rotation.y) * in_wind
+	_tail.breeze = breeze
+	_tail.clock = _time
 	_tail.update(pose, turning, _rising, seconds)
 
 	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
@@ -1266,6 +1288,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_ears.soaked = float(state.sinking or (wet.is_dripping() and wet.soaked != &"feet" and not shakes))
 	_ears.ducked = state.ducked
 	_ears.wind = minf(1.0, state.speed / RUN_SPEED) ** 2
+	_ears.breeze = breeze
 	_ears.shaking = 0.0 if wet.soaked == &"feet" else shakes
 	_ears.tickled = has_guest
 	_ears.update(_face_eyes, _face_mouth, pose.rest, _seed, _time, seconds)

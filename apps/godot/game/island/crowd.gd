@@ -6,8 +6,8 @@ extends Node3D
 # What only the sun has shadows of is in this layer: a fire would have to draw all of it six more times. Lights with shadows of
 # their own leave it out by their `shadow_caster_mask`.
 const SUN_ONLY := 1 << 1
-# The wind may move it out of its box so far, in metres
-const SWAYS := 0.5
+# The wind may move it out of its box so far, as a share of how long it is
+const SWAYS := 0.25
 # Each copy has twelve numbers for its place and four for its color
 const EACH := 16
 
@@ -64,7 +64,9 @@ func finish(giving_way: GivingWay = null) -> void:
 		var reach := maxf(bounds.position.length(), bounds.end.length()) * square.largest
 		square.box = square.box.grow(reach)
 		var middle := square.box.get_center()
+		# What's drawn up to where goes by the plants as they stand
 		var around := square.box.size.length() / 2
+		square.box = square.box.grow(reach * SWAYS)
 		var until := 0.0 if look.far == INF else look.far + around
 		var from := look.simple_from + around if look.simple else 0.0
 		_draw(square, look.mesh, 0, from if from else until)
@@ -78,7 +80,7 @@ func finish(giving_way: GivingWay = null) -> void:
 			square.drawn.append(shadow)
 		if look.clear and giving_way:
 			for one in square.drawn:
-				if one.material_override == look.whole and not one.has_meta("shadow"): giving_way.add(one, middle, around + SWAYS, look.whole, look.clear)
+				if one.material_override == look.whole and not one.has_meta("shadow"): giving_way.add(one, middle, around + reach * SWAYS, look.whole, look.clear)
 		square.buffer = PackedFloat32Array()
 
 func _draw(square: Square, mesh: Mesh, from: float, until: float) -> MultiMeshInstance3D:

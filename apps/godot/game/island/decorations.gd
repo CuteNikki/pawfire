@@ -37,6 +37,14 @@ const FESTIVITIES := {
 # Drawn along with the strings between them, as nobody can hide behind them
 const POLES: Array[StringName] = [&"cane", &"heartPole", &"ribbonPole", &"flagPole", &"lanternPole"]
 const FLAG_KINDS := 4
+# What hangs on something there, by where that is, and how wide and how long it is at most, in metres
+const HANGS := {
+	lanternPole = [Vector3(0.03, 3.58, 0.62)],
+	grinningTree = [Vector3(1.08, 2.6, 0.24), Vector3(-1.02, 2.38, 0.27), Vector3(-0.48, 3.72, 0.03)],
+}
+const HANGS_WIDE := 0.26
+const HANGS_LONG := 0.95
+const TREES: Array[StringName] = [&"christmasTree", &"eggTree"]
 const WORKS := 4.0
 
 # Something that moves by itself in a season
@@ -51,6 +59,8 @@ class Moving:
 class Party:
 	extends Node3D
 	var paints: ThingPaints.Pair
+	# For trees that bend in the wind
+	var bending: ThingPaints.Pair
 	var giving_way := GivingWay.new()
 	var moving: Array[Moving] = []
 
@@ -61,7 +71,8 @@ var shows_animals := true
 var fineness := 1.0:
 	set(value):
 		fineness = value
-		if party: party.paints.give(&"fineness", value)
+		if party:
+			for pair in [party.paints, party.bending]: pair.give(&"fineness", value)
 var party: Party
 var shown := &""
 var season := &"summer":
@@ -111,42 +122,54 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	var shelf := ThingShelf.open(about.shelf)
 	var props := extras.in_season(name)
 	made.paints = ThingPaints.festive(shelf)
-	made.paints.give(&"fineness", fineness)
+	made.bending = ThingPaints.festive(shelf)
+	made.bending.give(&"is_tree", true)
+	for pair in [made.paints, made.bending]: pair.give(&"fineness", fineness)
 	var together := ThingJoiner.new()
 	var lights := FairyLights.new()
 	var tied: Array[Vector3] = []
 	var poles := 0
 	var casts := ThingJoiner.new()
+	# Shadows of what the wind moves
+	var waving := ThingJoiner.new()
 	for prop in props:
 		var at := Things.place_of(prop)
 		# The other foot of an arch is there already
 		if prop.shape > 0: continue
 		var is_pole := POLES.has(prop.kind)
 		var joiner := together if is_pole else ThingJoiner.new()
-		for shape: String in about.looks.get(prop.kind, []): joiner.add(shelf.shape(shape), at)
+		var is_tree := TREES.has(prop.kind)
+		if prop.kind != &"balloons":
+			for shape: String in about.looks.get(prop.kind, []): _put(joiner, casts, waving, _loosened(shelf.shape(shape), prop.kind), Transform3D.IDENTITY if is_tree else at, not is_tree)
 		if prop.kind == &"flagPole":
-			# They all blow the same way
-			joiner.add(shelf.shape("flags %d" % (poles % FLAG_KINDS)), Transform3D(Basis(Vector3.UP, 0.5 + poles * 0.06), at.origin))
+			# They all fly the way the wind blows
+			_put(joiner, casts, waving, shelf.shape("flags %d" % (poles % FLAG_KINDS)), Transform3D(Basis(Vector3.UP, -Wind.WAY.angle() + poles * 0.06), at.origin))
 		if is_pole: poles += 1
 		elif prop.kind == &"balloons":
 			# They sway around what they're tied to, seen from where they are
 			var shape := shelf.shape("balloons")
 			_stand(made, shape.mesh(), at)
-			casts.add_shadow(shape, at)
-		else:
-			_stand(made, joiner.shape().mesh(), Transform3D.IDENTITY)
-			for shape: String in about.looks[prop.kind]: casts.add_shadow(shelf.shape(shape), at)
+			_cast(made, shape.caster().mesh(), made.paints.whole).transform = at
+		elif is_tree:
+			# Bends from its foot
+			_stand(made, joiner.shape().mesh(), at, made.bending)
+			var cast := ThingJoiner.new()
+			for shape: String in about.looks[prop.kind]: cast.add_shadow(shelf.shape(shape), Transform3D.IDENTITY)
+			_cast(made, cast.shape().shadow(), made.bending.whole).transform = at
+		else: _stand(made, joiner.shape().mesh(), Transform3D.IDENTITY)
 		if about.get("from", {}).has(prop.kind): tied.append(at * (about.from[prop.kind] as Vector3))
 		for light: Dictionary in shelf.about.get("lights", {}).get(prop.kind, []):
 			var faces := prop.rotation if light.faces else FairyLights.ALL_WAYS
-			lights.add(at * Vector3(light.at[0], light.at[1], light.at[2]), Color(light.color as String).srgb_to_linear(), light.size, light.glow, faces)
+			var spot := Vector3(light.at[0], light.at[1], light.at[2])
+			var held := _held(prop.kind, spot)
+			lights.add(at * spot, Color(light.color as String).srgb_to_linear(), light.size, light.glow, faces, true, 0.0, at.basis * Vector3(held.x, held.y, held.z), held.w)
 		if pause.is_due(): await pause.over()
 	if tied: FestiveWires.hang(land, tied, about.colors, lights, together)
 	if together.places:
 		var shape := together.shape()
 		_stand(made, shape.mesh(), Transform3D.IDENTITY)
-		_cast(made, shape.shadow())
 	_cast(made, casts.shape().shadow())
+	if waving.places: _cast(made, waving.shape().mesh(), made.paints.whole)
 	lights.finish()
 	made.add_child(lights)
 	if pause.is_due(): await pause.over()
@@ -168,6 +191,29 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	shelf.forget()
 
 
+# Tells it what the wind does to it
+static func _loosened(shape: ThingShape, kind: StringName) -> ThingShape:
+	if HANGS.has(kind) and not shape.more: shape.hang(HANGS[kind], HANGS_WIDE, HANGS_LONG)
+	return shape
+
+
+# Where a light is, seen from what it moves with, and how that moves, or 0 for not at all
+static func _held(kind: StringName, spot: Vector3) -> Vector4:
+	if TREES.has(kind): return Vector4(spot.x, spot.y, spot.z, FairyLights.BENDS)
+	for top: Vector3 in HANGS.get(kind, []):
+		var from := spot - top
+		if from.y < 0.0 and from.y > -HANGS_LONG and Vector2(from.x, from.z).length() < HANGS_WIDE: return Vector4(from.x, from.y, from.z, ThingShape.HANGS)
+	return Vector4.ZERO
+
+
+# Its shadow goes to the others, or to those that move along with what they are of
+static func _put(joiner: ThingJoiner, casts: ThingJoiner, waving: ThingJoiner, shape: ThingShape, at: Transform3D, has_shadow := true) -> void:
+	joiner.add(shape, at, -1, false)
+	if not has_shadow: return
+	if shape.more: waving.add(shape.caster(), at)
+	else: casts.add_shadow(shape, at)
+
+
 static func _draw(made: Party, mesh: Mesh, paint: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
@@ -177,16 +223,17 @@ static func _draw(made: Party, mesh: Mesh, paint: Material) -> MeshInstance3D:
 	return node
 
 
-static func _stand(made: Party, mesh: Mesh, at: Transform3D) -> void:
-	var node := _draw(made, mesh, made.paints.whole)
+static func _stand(made: Party, mesh: Mesh, at: Transform3D, paints := made.paints) -> void:
+	var node := _draw(made, mesh, paints.whole)
 	node.transform = at
 	var box := at * mesh.get_aabb()
-	made.giving_way.add(node, box.get_center(), box.size.length() / 2 + Things.SWAYS, made.paints.whole, made.paints.clear)
+	made.giving_way.add(node, box.get_center(), box.size.length() / 2 + Things.SWAYS, paints.whole, paints.clear)
 
 
-# Only the sun has shadows of it
-static func _cast(made: Party, mesh: Mesh) -> void:
-	if not mesh: return
-	var node := _draw(made, mesh, null)
+# Only the sun has shadows of it. What moves needs its own `paint` for that, as its shader moves it.
+static func _cast(made: Party, mesh: Mesh, paint: Material = null) -> MeshInstance3D:
+	if not mesh: return null
+	var node := _draw(made, mesh, paint)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	node.layers = Crowd.SUN_ONLY
+	return node

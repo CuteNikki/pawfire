@@ -21,8 +21,12 @@ const SHRINKS := 0.6
 const LYING := 0.02
 # Nothing falls for longer than this, in seconds
 const LONGEST := 20.0
-# What takes leaves and petals along, in m/s
-const WIND := Vector3(0.34, 0, 0.2)
+# How fast the wind takes leaves and petals along, in m/s: on a calm day, and more for how hard it blows once it's more than that
+const DRIFTS := 0.39
+const BLOWN := 2.6
+const CALM := 0.2
+# How many more of them it tears off
+const TEARS := 2.0
 # How long puffs last, in seconds
 const PUFF_LASTS := Vector2(0.4, 0.65)
 
@@ -40,7 +44,8 @@ const SPREAD := 0.16
 const BLADE := "#d3e693"
 const DRY := "#e3c368"
 
-# Leaves come off trees that aren't further away than this in metres, and so many a second
+# Leaves come off trees that aren't further away than this in metres, and so many a second from all of them together. Which one goes
+# when and from where is up to the server's clock and to the tree, for everyone to see the same ones. The settings can leave some out.
 const FALLING := 20.0
 const OFTEN := { &"spring": 7.0, &"summer": 3.0, &"fall": 10.0, &"winter": 0.0 }
 const LEAVES := {
@@ -55,11 +60,36 @@ const CROWNS := {
 # Most of them come off trees that aren't pines
 const LEAFY := 0.9
 const LEAFY_IN_SUMMER := 0.6
+# Each tree decides once in so many seconds what falls next, and how many times ago for one that just came into sight, as those are
+# still in the air or on the ground. A frame asks a few trees whether it's their turn, and only lets so many of them decide.
+const TURN := 1.0
+const TURNS_AGO := 12
+const ASKED := 16
+const DECIDE := 2
 # How far someone's feet reach for leaves on the ground, in metres
 const TOUCH := 0.3
 const SAME_HEIGHT := 0.3
 
 const PRIORITY := 10
+
+# A tree that loses leaves
+class Shedding:
+	extends RefCounted
+	var tree: Prop
+	# When its turns begin, as a share of one, and up to which one it has decided
+	var phase: float
+	var decided := -1
+	# How many trees with leaves and how many pines share what falls around here, counting itself
+	var leafy := -1
+	var pines := 0
+
+	func _init(its_tree: Prop) -> void:
+		tree = its_tree
+		phase = chances("turn").next()
+
+	func is_pine() -> bool: return tree.kind == &"pine"
+	func chances(what: Variant) -> Rounds.Chance: return Rounds.Chance.new(Rounds.seed_of(["leaf", roundi(tree.x * 10), roundi(tree.z * 10), what]))
+
 const EVERYWHERE := AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 
 # The island, or null for none
@@ -68,7 +98,7 @@ var land: Land:
 		land = value
 		trees.clear()
 		looked_at = Vector3.INF
-		if land: for prop in land.props: if CROWNS.has(prop.kind): trees.append(prop)
+		if land: for prop in land.props: if CROWNS.has(prop.kind): trees.append(Shedding.new(prop))
 # The share of all that there are, from the settings
 var share := 1.0
 # How much of fall it is, from 0 to 1
@@ -85,11 +115,10 @@ var flakes_end := 0.0
 var lying: Dictionary[int, Vector3] = {}
 var lies_from := PackedFloat64Array()
 var lies_until := PackedFloat64Array()
-var trees: Array[Prop] = []
-var close: Array[Prop] = []
-var close_leafy: Array[Prop] = []
+var trees: Array[Shedding] = []
+var close: Array[Shedding] = []
 var looked_at := Vector3.INF
-var to_fall := 0.0
+var next_asked := 0
 
 func _init() -> void:
 	puffs.multimesh.mesh = QuadMesh.new()
@@ -130,8 +159,10 @@ static func make_flake() -> ArrayMesh:
 
 # How many there are if it's `amount` on average
 static func roughly(amount: float) -> int: return floori(amount + randf())
-static func shaded(color: Color, least: float, most: float) -> Color:
-	var by := randf_range(least, most)
+# Without `random` it's another number on every screen
+static func between(random: Rounds.Chance, least: float, most: float) -> float: return lerpf(least, most, random.next()) if random else randf_range(least, most)
+static func shaded(color: Color, least: float, most: float, random: Rounds.Chance = null) -> Color:
+	var by := between(random, least, most)
 	return Color(color.r * by, color.g * by, color.b * by)
 
 # Colors are linear in here
@@ -144,34 +175,43 @@ func puff(at: Vector3, color: Color, size: float, speed: Vector3) -> void:
 	next_puff = (next_puff + 1) % PUFFS
 	puffs_end = maxf(puffs_end, time + lasts)
 
-func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, always := false) -> void:
-	if share < 1.0 and not always and randf() > share: return
+# How fast the wind takes something along that comes off somewhere at a moment
+static func drift_at(at: Vector3, moment: float) -> float: return DRIFTS + maxf(0.0, Wind.blew_at(at, moment) - CALM) * BLOWN
+
+# With `random`, it's the same one for everyone. It may begin so many seconds later, or have begun that long ago below 0.
+# Someone who picked fewer of them only gets some, but for those that `always` have to be there.
+func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, random: Rounds.Chance = null, later := 0.0, always := false) -> void:
+	if between(random, 0, 1) > share and not always: return
 	var is_like: Dictionary = KINDS[kind]
-	var lands := lands_after(is_like, at, speed)
-	var gone: float = time + lands + is_like.rests + SHRINKS
+	var drift := drift_at(at, SharedTime.exact + later) if is_like.floats else 0.0
+	var begins := time + later
+	var lands := lands_after(is_like, at, speed, drift)
+	var gone: float = begins + lands + is_like.rests + SHRINKS
+	if gone < time: return
 	var i := next_flake
-	var spin := randf_range(2, 6) * (1 if randf() < 0.5 else -1)
-	var says := Basis(speed, Vector3(time, lands, randf() * TAU), Vector3(randf() * TAU, spin, is_like.id + randf_range(0.75, 1.25) / 2))
+	var spin := between(random, 2, 6) * (1 if between(random, 0, 1) < 0.5 else -1)
+	var says := Basis(speed, Vector3(begins, lands, between(random, 0, TAU)), Vector3(between(random, 0, TAU), spin, is_like.id + between(random, 0.75, 1.25) / 2))
 	flakes.multimesh.set_instance_transform(i, Transform3D(says, at))
-	flakes.multimesh.set_instance_color(i, shaded(color, 0.92, 1.08))
+	# How fast the wind takes it along is where it would be seen through
+	flakes.multimesh.set_instance_color(i, Color(shaded(color, 0.92, 1.08, random), drift))
 	flakes.multimesh.visible_instance_count = maxi(flakes.multimesh.visible_instance_count, i + 1)
 	next_flake = (i + 1) % FLAKES
 	flakes_end = maxf(flakes_end, gone)
 	if kind == &"leaf":
-		lying[i] = place_after(is_like, at, speed, lands)
-		lies_from[i] = time + lands
+		lying[i] = place_after(is_like, at, speed, lands, drift)
+		lies_from[i] = begins + lands
 		lies_until[i] = gone - SHRINKS
 	else: lying.erase(i)
 
 # Where something is so many seconds after it started, as in the shader but for its swinging
-static func place_after(is_like: Dictionary, at: Vector3, speed: Vector3, seconds: float) -> Vector3:
-	var goes: Vector3 = (WIND if is_like.floats else Vector3.ZERO) + Vector3.DOWN * is_like.falls
+static func place_after(is_like: Dictionary, at: Vector3, speed: Vector3, seconds: float, drift: float) -> Vector3:
+	var goes := Vector3(Wind.WAY.x * drift, -is_like.falls, Wind.WAY.y * drift)
 	return at + goes * seconds + (speed - goes) * (1 - exp(-is_like.drag * seconds)) / is_like.drag
 
 func height_at(x: float, z: float, y: float) -> float: return maxf(0, land.floor_height(x, z, y) if land else 0.0) + LYING
 
 # When it reaches the ground, in seconds. The ground is different where it lands, so that takes a second look.
-func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3) -> float:
+func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3, drift: float) -> float:
 	var seconds := 0.0
 	var ground := height_at(at.x, at.z, at.y)
 	for look in 3:
@@ -184,7 +224,7 @@ func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3) -> float:
 			var falling: float = falls - (speed.y + falls) * left
 			if falling < 0.01: break
 			seconds = maxf(0, seconds + height / falling)
-		var there := place_after(is_like, at, speed, seconds)
+		var there := place_after(is_like, at, speed, seconds, drift)
 		var other := height_at(there.x, there.z, at.y)
 		if absf(other - ground) < LYING: break
 		ground = other
@@ -251,48 +291,85 @@ func kick(at: Vector3, yaw: float, speed: float) -> bool:
 		# This one goes, and one just like it starts
 		flakes.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3(-LONGEST * 2, 0, 0), Vector3.ZERO), there))
 		lying.erase(i)
-		flake(&"leaf", there, color, along(yaw, speed) * (0.5 + minf(1, speed / RUN) * 0.5))
+		# Everyone sees it fly up the same way
+		var random := Rounds.Chance.new(Rounds.seed_of(["kick", roundi(there.x * 10), roundi(there.z * 10)]))
+		random.next()
+		flake(&"leaf", there, color, along(yaw, speed, random) * (0.5 + minf(1, speed / RUN) * 0.5), random)
 		kicked = true
 	return kicked
 
 # How fast something flies that someone brushes against
-static func along(yaw: float, speed: float) -> Vector3:
-	return Vector3(sin(yaw) * speed * 0.35 + randf_range(-0.5, 0.5), randf_range(1, 2.2), cos(yaw) * speed * 0.35 + randf_range(-0.5, 0.5))
+static func along(yaw: float, speed: float, random: Rounds.Chance = null) -> Vector3:
+	return Vector3(sin(yaw) * speed * 0.35 + between(random, -0.5, 0.5), between(random, 1, 2.2), cos(yaw) * speed * 0.35 + between(random, -0.5, 0.5))
 
-# Lets one go from a spot in a tree, as it is in a season, and always if someone looks at it. It's the same one on every screen.
-func let_go(tree: Prop, at: Vector3, nature: StringName, always := false) -> void:
+func find_trees(eyes: Vector3) -> void:
+	if looked_at.distance_to(eyes) <= FALLING / 10: return
+	looked_at = eyes
+	close.clear()
+	for one in trees:
+		if is_near(one.tree, eyes.x, eyes.z): close.append(one)
+
+static func is_near(tree: Prop, x: float, z: float) -> bool: return (tree.x - x) ** 2 + (tree.z - z) ** 2 < FALLING * FALLING
+
+# Not those around the player, as everyone is somewhere else
+func _count_around(one: Shedding) -> void:
+	one.leafy = 0
+	for other in trees:
+		if not is_near(other.tree, one.tree.x, one.tree.z): continue
+		if other.is_pine(): one.pines += 1
+		else: one.leafy += 1
+
+# Lets leaves go now and then
+func shed(eyes: Vector3, nature: StringName) -> void:
+	if trees.is_empty(): return
+	var often: float = OFTEN[nature] * (1.0 + maxf(0.0, Wind.whole - CALM) * TEARS)
+	if often == 0.0: return
+	find_trees(eyes)
+	var leafy := LEAFY_IN_SUMMER if nature == &"summer" else LEAFY
+	var left := DECIDE
+	for i in mini(ASKED, close.size()):
+		var one := close[next_asked % close.size()]
+		next_asked = (next_asked + 1) % close.size()
+		# A turn ahead, for nothing to begin too late
+		var now := floori(SharedTime.exact / TURN + one.phase) + 1
+		if now == one.decided: continue
+		if one.leafy < 0: _count_around(one)
+		var much: float = often * TURN
+		if one.is_pine(): much *= (1.0 - leafy if one.leafy else 1.0) / one.pines
+		else: much *= (leafy if one.pines else 1.0) / one.leafy
+		for turn in range(maxi(one.decided, now - TURNS_AGO) + 1, now + 1):
+			var random := one.chances(turn)
+			for k in floori(much + random.next()): _drop(one.tree, nature, random, (turn - one.phase + random.next()) * TURN - SharedTime.exact)
+		# One that just came into sight is enough work for a frame
+		left -= 1 if now - one.decided == 1 else DECIDE
+		one.decided = now
+		if left <= 0: break
+
+# One from somewhere in its crown
+func _drop(tree: Prop, nature: StringName, random: Rounds.Chance, later: float) -> void:
+	var reach: Vector2 = CROWNS[tree.kind][0]
+	var height: Vector2 = CROWNS[tree.kind][1]
+	var out := Vector3(between(random, reach.x, reach.y) * tree.scale, 0, 0).rotated(Vector3.UP, random.next() * TAU)
+	let_go(tree, Vector3(tree.x, tree.y + between(random, height.x, height.y) * tree.scale, tree.z) + out, nature, random, later)
+
+# Lets one go from a spot in a tree, as it is in a season, and always if someone looks at it
+func let_go(tree: Prop, at: Vector3, nature: StringName, random: Rounds.Chance, later := 0.0, always := false) -> void:
 	# The same half of them as in their shader
 	var blossoms := nature == &"spring" and (tree.kind == &"oldTree" or tree.kind == &"oak" and SeasonLook.lot_of(tree.x, tree.z) < 0.5)
-	var color: String = SeasonLook.drawn(LEAVES[tree.kind], at.x, at.z)
+	var colors: Array = LEAVES[tree.kind]
+	var color: String = colors[int(random.next() * colors.size())]
 	if blossoms: color = SeasonLook.BLOSSOM
 	elif nature == &"fall" and tree.kind != &"pine": color = SeasonLook.drawn(SeasonLook.GOLDEN if tree.kind == &"birch" else SeasonLook.FALL_LEAVES, tree.x, tree.z)
-	flake(&"petal" if blossoms else &"leaf", at, SeasonLook.linear(color), Vector3.ZERO, always)
+	# Each has chances of its own, or leaving one out would change the next
+	flake(&"petal" if blossoms else &"leaf", at, SeasonLook.linear(color), Vector3.ZERO, Rounds.Chance.new(int(random.next() * Rounds.MASK)), later, always)
 
-# Where one is so many seconds later
-static func leaf_at(from: Vector3, seconds: float) -> Vector3: return place_after(KINDS[&"leaf"], from, Vector3.ZERO, maxf(0.0, seconds))
-
-# Lets a leaf go now and then
-func shed(eyes: Vector3, nature: StringName, seconds: float) -> void:
-	if trees.is_empty(): return
-	to_fall = minf(to_fall + seconds * OFTEN[nature], OFTEN[nature])
-	if to_fall < 1: return
-	if looked_at.distance_to(eyes) > FALLING / 10:
-		looked_at = eyes
-		close.assign(trees.filter(func(tree: Prop) -> bool: return Vector2(tree.x - eyes.x, tree.z - eyes.z).length() < FALLING))
-		close_leafy.assign(close.filter(func(tree: Prop) -> bool: return tree.kind != &"pine"))
-	while to_fall >= 1:
-		to_fall -= 1
-		var from := close_leafy if close_leafy and randf() < (LEAFY_IN_SUMMER if nature == &"summer" else LEAFY) else close
-		if from.is_empty(): continue
-		var tree: Prop = from.pick_random()
-		var reach: Vector2 = CROWNS[tree.kind][0]
-		var height: Vector2 = CROWNS[tree.kind][1]
-		var at := Vector3(tree.x, tree.y + randf_range(height.x, height.y) * tree.scale, tree.z) + Vector3(randf_range(reach.x, reach.y) * tree.scale, 0, 0).rotated(Vector3.UP, randf() * TAU)
-		let_go(tree, at, nature)
+# Where one is so many seconds after it came off at a moment
+static func leaf_at(from: Vector3, moment: float, seconds: float) -> Vector3:
+	return place_after(KINDS[&"leaf"], from, Vector3.ZERO, maxf(0.0, seconds), drift_at(from, moment))
 
 func update(seconds: float, eyes: Vector3, nature: StringName) -> void:
 	time += seconds
-	shed(eyes, nature, seconds)
+	shed(eyes, nature)
 	puffs.visible = time < puffs_end
 	flakes.visible = time < flakes_end
 	if puffs.visible: (puffs.material_override as ShaderMaterial).set_shader_parameter("time", time)

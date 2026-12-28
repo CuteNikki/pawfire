@@ -18,11 +18,74 @@ extends Resource
 @export var cast_places: PackedVector3Array
 @export var cast_index: PackedInt32Array
 
+# The same as `more` for its shadow, if that moves along
+var cast_more := PackedFloat32Array()
+
 var _mesh: ArrayMesh
 var _shadow: ArrayMesh
 
+# What the last number of `more` says, after where a corner is, seen from what it hangs on
+const HANGS := 3.0
+# How far away a simpler shape for the shadow may be from the real one, in metres
+const ROUGHLY := 0.015
+const FIRST_LINE := 6
+const LAST_LINE := 9
+
 const PAINT_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 const MORE_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+
+
+# Lets the wind swing whatever is below one of these spots, up to `wide` around and `long` down from it, in metres. Only before
+# anything else is made of it.
+func hang(spots: Array, wide: float, long: float) -> void:
+	more = _seen_from(places, spots, wide, long)
+	cast_more = _seen_from(cast_places, spots, wide, long)
+
+
+static func _seen_from(corners: PackedVector3Array, spots: Array, wide: float, long: float) -> PackedFloat32Array:
+	var numbers := PackedFloat32Array()
+	numbers.resize(corners.size() * 4)
+	var lowest := INF
+	for spot: Vector3 in spots: lowest = minf(lowest, spot.y - long)
+	for i in corners.size():
+		var corner := corners[i]
+		if corner.y < lowest: continue
+		for spot: Vector3 in spots:
+			var from := corner - spot
+			if from.y > 0.0 or from.y < -long or absf(from.x) > wide or absf(from.z) > wide: continue
+			for k in 3: numbers[i * 4 + k] = from[k]
+			numbers[i * 4 + 3] = HANGS
+			break
+	return numbers
+
+
+# What casts the shadow of something that moves in its shader, to be drawn with that one: a shape of its own, without any lines
+func caster() -> ThingShape:
+	var made := ThingShape.new()
+	if cast_more:
+		made.places = cast_places
+		made.normals.resize(cast_places.size())
+		made.normals.fill(Vector3.UP)
+		made.paints.resize(cast_places.size() * 8)
+		made.more = cast_more
+		made.index = cast_index
+		return made
+	made.places = places
+	made.normals = normals
+	made.paints = paints
+	made.more = more
+	var simple: PackedInt32Array = lods.get(_error(), index)
+	for i in range(0, simple.size(), 3):
+		var kind := roundi(paints.decode_half(simple[i] * 8 + 6))
+		if kind < FIRST_LINE or kind > LAST_LINE: made.index.append_array(simple.slice(i, i + 3))
+	return made
+
+
+# The coarsest that's still close enough
+func _error() -> float:
+	var best := 0.0
+	for error: float in lods: if error <= ROUGHLY + 0.001: best = maxf(best, error)
+	return best
 
 
 func mesh() -> ArrayMesh:

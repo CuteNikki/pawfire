@@ -49,6 +49,8 @@ const LATE_MORE := 1.5
 const SUNNY := Vector2(9.5, 17)
 # Slower than this is standing, or staying where one is in the air, in m/s
 const STILL := 0.1
+# Whoever moved this far may be under another roof or none, in metres
+const ASKS_AGAIN := 0.05
 
 # What it's like at the camp, see `CampNow`. The main scene sets these.
 static var rain := 0.0
@@ -77,6 +79,10 @@ var audible := Audible.new()
 var _state := Animal.State.new()
 # From 0 to 1, how much of a night owl they are
 var _owl := -1.0
+# Whether there's a roof above it, and where that was asked last
+var _has_roof := false
+var _asked_at := Vector3.INF
+var _asked_on: Land
 var _tail_fire: TailFire
 var _lift := 0.0
 # How far they're still below where their feet are, after a step up, in metres, and above it after one down
@@ -255,10 +261,9 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_state.sinking = is_sinking
 	_state.depth = depth
 	_state.splashes = to.grounded and puddles != null and puddles.is_in(to.x, to.z, puddles_full)
-	var is_wet := rain >= POURS
-	var has_roof := (is_wet or weather in OUTSIDE) and Surfaces.has_roof_above(land, spot)
-	_state.rain = &"none" if not is_wet else (&"roof" if has_roof else &"falls")
-	_state.place = &"" if depth > 0.0 or is_floating or not to.grounded else _what_place(to, has_roof)
+	_state.sheltered = _is_sheltered(spot)
+	_state.rain = &"none" if rain < POURS else (&"roof" if _state.sheltered else &"falls")
+	_state.place = &"" if depth > 0.0 or is_floating or not to.grounded else _what_place(to, _state.sheltered)
 	_state.floating = is_floating
 	_state.ducked = _ducked
 	_state.time = time
@@ -268,6 +273,14 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_burn()
 
 func is_afloat() -> bool: return _state.floating
+
+# Everyone stands around for most of the time, so it's only asked again once they are somewhere else
+func _is_sheltered(spot: Vector3) -> bool:
+	if spot.distance_squared_to(_asked_at) > ASKS_AGAIN * ASKS_AGAIN or _asked_on != Here.land:
+		_asked_at = spot
+		_asked_on = Here.land
+		_has_roof = Surfaces.has_roof_above(Here.land, spot)
+	return _has_roof
 
 # Whether they have no paw left to hold something
 func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0

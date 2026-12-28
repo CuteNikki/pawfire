@@ -5,7 +5,7 @@ extends RefCounted
 # what's ahead of them, as nobody turns around for these. See `Causes` for all the rest.
 #
 #   surroundings.follow(happenings)        # which of these there are right now
-#   surroundings.drop = particles.let_go   # lets a leaf go that someone looks at, so everyone sees that one
+#   surroundings.drop = _drop_leaf         # lets a leaf go that someone looks at, so everyone sees that one
 
 # How far away these may be, in metres, and how far from straight ahead, in radians
 const LEAVES := 5.0
@@ -116,9 +116,9 @@ func _find_leaf(one: Avatar, at: float) -> Happenings.Sight:
 		if not _is_ahead(one, from): continue
 		var fell := [false]
 		var falls := func(_one: Avatar) -> Variant:
-			if not fell[0] and drop: drop.call(tree, from, StringName(_camp.nature))
+			if not fell[0] and drop: drop.call(tree, from, StringName(_camp.nature), at)
 			fell[0] = true
-			return Particles.leaf_at(from, SharedTime.exact - at)
+			return Particles.leaf_at(from, at, SharedTime.exact - at)
 		return Happenings.Sight.new(from, falls)
 	return null
 

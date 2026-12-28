@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
 // The drawn line around a character: the same shape a little bigger and inside out. In folds it gets thinner.
 #include "res://game/light.gdshaderinc"
+#include "res://game/characters/loose_ends.gdshaderinc"
 // Whether there are any lines: 1 or 0, as in the settings
 global uniform float lines;
 const float WIDTH = 0.011;
@@ -17,8 +18,9 @@ const float HEAD_BEHIND = 0.045;
 const float HAT_BEHIND = 0.045;
 
 void vertex() {
-	VERTEX += NORMAL * WIDTH * (1.0 - fract(CUSTOM0.w + 0.01) / 0.9);
 	int piece = int(CUSTOM0.w + 0.01) / 8;
+	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
+	VERTEX += NORMAL * WIDTH * (1.0 - fract(CUSTOM0.w + 0.01) / 0.9);
 	float behind = piece == NECKWEAR ? 0.0 : (piece == HAT ? HAT_BEHIND : (piece == HEAD ? HEAD_BEHIND : BEHIND));
 	// Not below it, where that would be in the ground it stands or lies on
 	behind *= smoothstep(-0.8, -0.3, normalize(mat3(MODEL_MATRIX) * NORMAL).y);
