@@ -4,7 +4,7 @@ import { Glob } from 'bun';
 const GAME = `${import.meta.dir}/../../../pawfire/apps/game`;
 const kebab = (name: string) => name.replace(/([a-z])([A-Z0-9])/g, '$1-$2').replace(/([0-9])([A-Z])/g, '$1-$2').toLowerCase();
 // And those that only this one needs, for what a page can't do
-const names = new Set<string>(['Power', 'ChevronsDown', 'Coins']);
+const names = new Set<string>(['Power', 'ChevronsDown', 'Coins', 'Pointer']);
 for (const file of new Glob('src/**/*.{ts,tsx}').scanSync(GAME)) {
   const text = await Bun.file(`${GAME}/${file}`).text();
   for (const [, list = ''] of text.matchAll(/import \{([^}]*)\} from 'lucide-react'/g))
