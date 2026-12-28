@@ -16,7 +16,8 @@ const SPARE_AIR := 0.04
 const LOOKS_AROUND := 0.08
 const CLOSEST := 0.38
 const FURTHEST := 1.25
-const TRIES := 7
+const TRIES := 6
+const CLOSE_ENOUGH := 0.004
 ## How long whoever gets it takes to bow and to come up again, in seconds.
 const BOWS_FOR := 0.4
 ## How fast the spot that a paw reaches for can move at most, in m/s, as brims end suddenly.
@@ -137,17 +138,17 @@ static func _is_out_of_reach(angle: float, other: float, sits: bool, hat: String
 
 
 ## How far it is from the arm's joint to the closest spot on that head or hat while it pats, in metres, with the two so far `apart_`.
-static func _reaches(angle: float, sits: bool, hat: String, own_hat: String, apart_ := apart(angle, sits, hat, own_hat, 0.0)) -> float:
-	var both := _while_patting(angle, sits)
+static func _reaches(angle: float, sits: bool, hat: String, own_hat: String, higher := 0.0, apart_ := apart(angle, sits, hat, own_hat, higher)) -> float:
+	var both := _while_patting(angle, sits, higher)
 	var is_left := angle >= 0.0
 	var way := Vector3(sin(angle), 0.0, cos(angle))
 	var head := Animal.head_of(both[0])
-	if sits: head.origin.y -= SITS_LOWER
+	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
 	var chest := Transform3D(Basis(Vector3.UP, angle + PI), way * apart_) * Animal.chest_of(both[1])
 	var shoulder := head.affine_inverse() * chest * ((Animal.LEFT_SHOULDER if is_left else Animal.RIGHT_SHOULDER) + Vector3.UP * SHRUGS)
 	var least := INF
-	for spot in _outline(hat, head.basis.inverse() * way): least = minf(least, spot.distance_to(shoulder))
-	return least
+	for spot in _outline(hat, head.basis.inverse() * way): least = minf(least, spot.distance_squared_to(shoulder))
+	return sqrt(least)
 
 
 ## The poses of whoever gets it and whoever gives it.
@@ -163,13 +164,21 @@ static func _while_patting(angle: float, sits: bool, higher := 0.0) -> Array[Joi
 ## How far apart they are while it pats, in metres, so that there's air between their heads and hats, but less of it if the paw wouldn't
 ## get there. `higher` is by how much the other one is further up.
 static func apart(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
+	return _remember(&"apart", _find_apart, angle, sits, hat, own_hat, higher)
+
+
+static func _find_apart(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
 	var both := _while_patting(angle, sits, higher)
 	var far := _between(both[0], both[1], angle, sits, hat, own_hat, higher)
-	return far - clampf(_reaches(angle, sits, hat, own_hat, far) - TOO_FAR, 0.0, SPARE_AIR)
+	return far - clampf(_reaches(angle, sits, hat, own_hat, higher, far) - TOO_FAR, 0.0, SPARE_AIR)
 
 
 ## The same for where they stand before and after it, when both have their heads up. From there it takes a step closer.
 static func stands(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
+	return _remember(&"stands", _find_stands, angle, sits, hat, own_hat, higher)
+
+
+static func _find_stands(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
 	var got := Joints.new()
 	bow(got, angle, 0.0, sits, 1.0, higher)
 	# The bow begins first and ends last
@@ -182,23 +191,52 @@ static func _between(got: Joints, given: Joints, angle: float, sits: bool, hat: 
 	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
 	var own := Transform3D(Basis(Vector3.UP, angle + PI), Vector3.ZERO) * Animal.head_of(given)
 	var way := Vector3(sin(angle), 0.0, cos(angle))
-	var near := CLOSEST
-	var far := FURTHEST
 	# Only the half of it that's towards the other one
 	var outline := _outline(hat, head.basis.inverse() * way)
+	# Closer by the air there is, until that's right. Nothing can get into the way sooner than that.
+	var far := FURTHEST
 	for time in TRIES:
-		var middle := (near + far) / 2.0
-		if _air(head, outline, own.translated(way * middle), own_hat) < AIR: near = middle
-		else: far = middle
+		var over := _air(head, outline, own.translated(way * far), own_hat) - AIR
+		far = maxf(CLOSEST, far - over)
+		if absf(over) < CLOSE_ENOUGH: break
 	return far
 
 
+## Finds something out about two of them only once. A few centimetres of height or a few degrees make no difference to where they stand.
+static func _remember(what: StringName, find: Callable, angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
+	var turn := roundi(absf(angle) / SAME_ANGLE)
+	var up := roundi(higher / SAME_HEIGHT)
+	var key := "%s %s %s %d %d %s" % [what, hat, own_hat, turn, up, sits]
+	if key not in _known:
+		if _known.size() >= MOST_KNOWN: _known.clear()
+		_known[key] = find.call(turn * SAME_ANGLE, sits, hat, own_hat, up * SAME_HEIGHT)
+	return _known[key]
+
+static var _known: Dictionary[String, float] = {}
+const MOST_KNOWN := 2000
+const SAME_ANGLE := 0.05
+const SAME_HEIGHT := 0.03
+
+
+## Where a head with a hat ends, seen from its middle, on the half of it that's `towards` something.
 static func _outline(hat: String, towards := Vector3.ZERO) -> PackedVector3Array:
+	if hat not in _outlines: _outlines[hat] = _find_outline(hat)
+	if not towards: return _outlines[hat]
+	var half := PackedVector3Array()
+	for spot in _outlines[hat]: if spot.dot(towards) >= 0.0: half.append(spot)
+	return half
+
+static var _outlines: Dictionary[String, PackedVector3Array] = {}
+
+
+## Of every four spots next to each other the one that's furthest out, as that's the one that gets into something.
+static func _find_outline(hat: String) -> PackedVector3Array:
 	var outline := PackedVector3Array()
 	var crown: PackedFloat32Array = CharacterShapes.info.crowns[hat]
-	for i in Ways.CELLS * Ways.CELLS:
-		var way := Ways.way_of(i)
-		if way.dot(towards) >= 0.0: outline.append(way * crown[i])
+	for z in range(0, Ways.CELLS, 2): for x in range(0, Ways.CELLS, 2):
+		var best := z * Ways.CELLS + x
+		for other: int in [best + 1, best + Ways.CELLS, best + Ways.CELLS + 1]: if crown[other] > crown[best]: best = other
+		outline.append(Ways.way_of(best) * crown[best])
 	return outline
 
 
