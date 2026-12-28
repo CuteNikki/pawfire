@@ -20,10 +20,10 @@ const TURNS: Array[int] = [12, 24]
 const INSTEAD := 0
 
 ## How far the hips go over the foot that carries it, in metres.
-const OVER := 0.045
+const OVER := 0.056
 ## Feet beside each other again, and out to the side, as far as they get.
 const HOME := Vector4.ZERO
-const WIDE := 0.06
+const WIDE := 0.078
 
 
 # --- What all of them need
@@ -77,8 +77,8 @@ static func _arm(pose: Joints, is_left: bool, out: float, swing: float, elbow: f
 # --- The moves
 
 # Two steps to one side and two to the other, arms opening and closing with them
-static var SIDESTEP_LEFT: Array[Vector4] = [Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(-0.045, 0.01, -0.2, -0.45), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), HOME]
-static var SIDESTEP_RIGHT: Array[Vector4] = [HOME, Vector4(-0.045, 0.01, -0.2, -0.45), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(-0.045, 0.01, -0.2, -0.45), HOME, HOME]
+static var SIDESTEP_LEFT: Array[Vector4] = [Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(-0.05, 0.015, -0.2, -0.45), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), HOME]
+static var SIDESTEP_RIGHT: Array[Vector4] = [HOME, Vector4(-0.05, 0.015, -0.2, -0.45), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(WIDE, 0, 0.15, 0), Vector4(-0.05, 0.015, -0.2, -0.45), HOME, HOME]
 static var SIDESTEP: PackedFloat32Array = [0.8, 1.2, -0.6, -1.2, 0.6, 1.2, -0.5, 0.0]
 
 static func _sidestep(pose: Joints, time: float, _effort: float) -> void:
@@ -96,20 +96,20 @@ static func _sidestep(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_wag = side * 0.45
 
 
-# In its knees, one heel up after the other, and paws in front that roll along
+# In its knees, touching the ground beside it with one foot after the other, and paws in front that roll along
 static func _groove(pose: Joints, time: float, _effort: float) -> void:
 	var count := _count(time)
 	var side := _side(count)
 	_weight(pose, side * 0.8, 0.05)
 	# Down on every count, and a little further on every fourth
-	pose.rise = -0.012 - 0.018 * _hit(count) + 0.012 * sin(count * PI / 2.0)
+	pose.rise = -0.014 - 0.024 * _hit(count) + 0.012 * sin(count * PI / 2.0)
 	pose.twist = side * -0.22
 	pose.chest_twist = side * 0.34
 	pose.nod = 0.03 + 0.07 * _hit(count)
 	_arm(pose, true, 0.55, -0.2 - side * 0.35, 1.2 + side * 0.3, 0.1)
 	_arm(pose, false, 0.55, -0.2 + side * 0.35, 1.2 - side * 0.3, 0.1)
-	Footwork.rest_on_toes(pose, true, maxf(0.0, -side), -0.35)
-	Footwork.rest_on_toes(pose, false, maxf(0.0, side), -0.35)
+	Footwork.tap(pose, true, maxf(0.0, -side), 0.075, 0.25)
+	Footwork.tap(pose, false, maxf(0.0, side), 0.075, 0.25)
 	pose.tail_wag = side * -0.5
 
 
@@ -121,14 +121,14 @@ static func _kicks(pose: Joints, time: float, _effort: float) -> void:
 	var half := fmod(count, 4.0)
 	var is_left := half < 2.0
 	var into := fmod(half, 2.0)
-	var out := 0.12 if fmod(count, COUNTS) < 4.0 else 0.28
+	var out := 0.12 if fmod(count, COUNTS) < 4.0 else 0.4
 	_weight(pose, _of(count, KICKS), 0.04)
 	Footwork.put(pose, true, HOME)
 	Footwork.put(pose, false, HOME)
 	# Folded first, and then out with it
 	var up := Poses.held(0.0, 1.75, into, 0.45)
 	var kicks := Poses.held(0.45, 1.5, into, 0.4)
-	Footwork.raise(pose, is_left, up, lerpf(-0.45, -0.88, kicks), lerpf(0.8, 0.0, kicks), lerpf(0.045, 0.02, kicks), out * kicks, -0.3 * kicks)
+	Footwork.raise(pose, is_left, up, lerpf(-0.75, -1.2, kicks), lerpf(0.9, 0.0, kicks), lerpf(0.055, 0.02, kicks), out * kicks, -0.4 * kicks)
 	pose.rise = -0.022 * (1.0 - kicks) * _hit(count) + kicks * 0.012
 	Footwork.put(pose, not is_left, Vector4(0, 0, 0.1, -0.25 * kicks))
 	var side := 1.0 if is_left else -1.0
@@ -144,7 +144,7 @@ static func _kicks(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_wag = side * 0.4 * kicks
 
 
-# Paws in the air, from one side to the other, and up on the foot that carries it
+# Paws in the air, from one side to the other, and the leg that's free swings out
 static func _arms_up(pose: Joints, time: float, _effort: float) -> void:
 	var count := _count(time)
 	var side := _side(count)
@@ -157,8 +157,10 @@ static func _arms_up(pose: Joints, time: float, _effort: float) -> void:
 	_arm(pose, true, 1.5 + side * 0.22, 0.05, 0.85 - after * 0.42, Poses.ELBOW_UP * 0.9)
 	_arm(pose, false, 1.5 - side * 0.22, 0.05, 0.85 + after * 0.42, Poses.ELBOW_UP * 0.9)
 	pose.nod = -0.06
-	Footwork.put(pose, true, Vector4(0.02 * _between(count, 0.0, 8.0), 0, 0.1, -0.2 * maxf(0.0, side) - 0.5 * maxf(0.0, -side)))
-	Footwork.put(pose, false, Vector4(0.02 * _between(count, 0.0, 8.0), 0, 0.1, -0.2 * maxf(0.0, -side) - 0.5 * maxf(0.0, side)))
+	Footwork.put(pose, true, Vector4(0, 0, 0.1, -0.2 * maxf(0.0, side)))
+	Footwork.put(pose, false, Vector4(0, 0, 0.1, -0.2 * maxf(0.0, -side)))
+	Footwork.raise(pose, true, maxf(0.0, -side), -0.1, 0.15, 0.03, 0.75)
+	Footwork.raise(pose, false, maxf(0.0, side), -0.1, 0.15, 0.03, 0.75)
 	pose.tail_wag = side * 0.5
 
 
@@ -193,8 +195,8 @@ static func _disco(pose: Joints, time: float, _effort: float) -> void:
 	var steps := _between(count, 0.0, 8.0)
 	var left := maxf(0.0, side) * steps
 	var right := maxf(0.0, -side) * steps
-	Footwork.put(pose, true, Vector4(left * WIDE, 0, left * 0.35, left * -0.4), 0.02 * sin(left * PI))
-	Footwork.put(pose, false, Vector4(right * WIDE, 0, right * 0.35, right * -0.4), 0.02 * sin(right * PI))
+	Footwork.tap(pose, true, left, WIDE, 0.35)
+	Footwork.tap(pose, false, right, WIDE, 0.35)
 	pose.tail_wag = side * 0.4
 
 
@@ -203,7 +205,7 @@ static func _hips(pose: Joints, time: float, _effort: float) -> void:
 	var count := _count(time)
 	var side := _side(count)
 	var after := _side(count - 0.25)
-	pose.shift = side * 0.055
+	pose.shift = side * 0.062
 	pose.sway = side * 0.15
 	pose.twist = sin(count * TAU) * 0.2
 	pose.chest_sway = side * -0.04
@@ -212,8 +214,8 @@ static func _hips(pose: Joints, time: float, _effort: float) -> void:
 	pose.rise = -0.015 - 0.01 * _hit(count)
 	_arm(pose, true, 1.0 + side * 0.4, after * -0.3, 0.95 - after * 0.35, 0.9)
 	_arm(pose, false, 1.0 - side * 0.4, after * 0.3, 0.95 + after * 0.35, 0.9)
-	Footwork.rest_on_toes(pose, true, maxf(0.0, -side), -0.5)
-	Footwork.rest_on_toes(pose, false, maxf(0.0, side), -0.5)
+	Footwork.tap(pose, true, maxf(0.0, -side), 0.06, 0.2)
+	Footwork.tap(pose, false, maxf(0.0, side), 0.06, 0.2)
 	pose.tail_wag = side * 0.5
 
 
@@ -226,7 +228,7 @@ static func _twist(pose: Joints, time: float, _effort: float) -> void:
 	var down := _between(count, 0.0, 6.5, 2.5)
 	pose.twist = side * 0.42
 	pose.chest_twist = side * -0.75
-	pose.shift = side * 0.02
+	pose.shift = side * 0.02 + (_between(count, 5.7, 7.7, 0.45) - _between(count, 2.0, 4.0, 0.45)) * 0.045
 	pose.rise = 0.008 - down * 0.045
 	pose.squash = down * -0.03
 	pose.chest_lean = 0.03 + down * 0.16
@@ -234,15 +236,18 @@ static func _twist(pose: Joints, time: float, _effort: float) -> void:
 	pose.tilt = side * 0.06
 	_arm(pose, true, 0.6, -0.35 - side * 0.35, 1.35 + side * 0.2, 0.15)
 	_arm(pose, false, 0.6, -0.35 + side * 0.35, 1.35 - side * 0.2, 0.15)
-	var wide := down * 0.03
+	var wide := down * 0.045
 	Footwork.put(pose, true, Vector4(wide, 0, side * 0.5, -0.32))
 	Footwork.put(pose, false, Vector4(wide, 0, side * -0.5, -0.32))
+	# One leg up for the quick ones, first this and then that
+	Footwork.raise(pose, true, _between(count, 2.0, 4.0, 0.45), -0.6, 0.5, 0.035, 0.15)
+	Footwork.raise(pose, false, _between(count, 5.7, 7.7, 0.45), -0.6, 0.5, 0.035, 0.15)
 	pose.tail_wag = side * -0.5
 
 
 # A step to the side, and a clap with the other foot beside it
-static var CLAPS_LEFT: Array[Vector4] = [Vector4(0.05, 0, 0.2, 0), Vector4(0.05, 0, 0.2, 0), Vector4(0.02, 0, 0.1, 0), Vector4(-0.03, 0.02, -0.3, -0.5), Vector4(0.05, 0, 0.2, 0), Vector4(0.05, 0, 0.2, 0), Vector4(0.02, 0, 0.1, 0), HOME]
-static var CLAPS_RIGHT: Array[Vector4] = [Vector4(0.02, 0, 0.1, 0), Vector4(-0.03, 0.02, -0.3, -0.5), Vector4(0.05, 0, 0.2, 0), Vector4(0.05, 0, 0.2, 0), Vector4(0.02, 0, 0.1, 0), Vector4(-0.03, 0.02, -0.3, -0.5), Vector4(0.05, 0, 0.2, 0), HOME]
+static var CLAPS_LEFT: Array[Vector4] = [Vector4(WIDE, 0, 0.2, 0), Vector4(WIDE, 0, 0.2, 0), Vector4(0.025, 0, 0.1, 0), Vector4(-0.045, 0.02, -0.3, -0.5), Vector4(WIDE, 0, 0.2, 0), Vector4(WIDE, 0, 0.2, 0), Vector4(0.025, 0, 0.1, 0), HOME]
+static var CLAPS_RIGHT: Array[Vector4] = [Vector4(0.025, 0, 0.1, 0), Vector4(-0.045, 0.02, -0.3, -0.5), Vector4(WIDE, 0, 0.2, 0), Vector4(WIDE, 0, 0.2, 0), Vector4(0.025, 0, 0.1, 0), Vector4(-0.045, 0.02, -0.3, -0.5), Vector4(WIDE, 0, 0.2, 0), HOME]
 static var CLAPS: PackedFloat32Array = [0.6, 1, -0.6, -1, 0.6, 1, -0.6, -0.2]
 
 static func _claps(pose: Joints, time: float, _effort: float) -> void:
@@ -291,13 +296,13 @@ static func _ripple(pose: Joints, time: float, _effort: float) -> void:
 	# Its knees let the wave through as it passes the middle
 	pose.rise = 0.008 - 0.034 * (shoulder + other_shoulder) / 2.0
 	var steps := _between(count, 0.0, 8.0)
-	Footwork.rest_on_toes(pose, true, maxf(0.0, -side) * steps, 0.3)
-	Footwork.rest_on_toes(pose, false, maxf(0.0, side) * steps, 0.3)
+	Footwork.tap(pose, true, maxf(0.0, -side) * steps, WIDE, 0.3)
+	Footwork.tap(pose, false, maxf(0.0, side) * steps, WIDE, 0.3)
 	pose.tail_wag = side * -0.45
 
 
 # One heel ahead after the other, and quickly in the end, with elbows at its sides and paws that go out
-static var HEEL := Vector4(0.03, 0.085, 0.3, 0.5)
+static var HEEL := Vector4(0.055, 0.1, 0.35, 0.75)
 static var HEELS_LEFT: Array[Vector4] = [HEEL, HOME, HOME, HOME, HEEL, HOME, HEEL, HOME]
 static var HEELS_RIGHT: Array[Vector4] = [HOME, HOME, HEEL, HOME, HOME, HEEL, HOME, HOME]
 static var HEELS: PackedFloat32Array = [-1, 0, 1, 0, -1, 1, -1, 0]
@@ -315,8 +320,8 @@ static func _heels(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = out * 0.08
 	_arm(pose, true, 0.45 + out * 0.25, -0.15, 1.5 - out * 0.15, -0.15 + out * 1.1)
 	_arm(pose, false, 0.45 + out * 0.25, -0.15, 1.5 - out * 0.15, -0.15 + out * 1.1)
-	Footwork.walk(pose, true, count, HEELS_LEFT)
-	Footwork.walk(pose, false, count, HEELS_RIGHT)
+	Footwork.walk(pose, true, count, HEELS_LEFT, 0.07)
+	Footwork.walk(pose, false, count, HEELS_RIGHT, 0.07)
 	pose.tail_wag = side * 0.4
 
 
@@ -336,16 +341,16 @@ static func _jog(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = 0.02
 	Footwork.put(pose, true, Vector4(0, 0, 0, -0.3 * right))
 	Footwork.put(pose, false, Vector4(0, 0, 0, -0.3 * left))
-	Footwork.raise(pose, true, left, -0.75, 0.75, 0.05)
-	Footwork.raise(pose, false, right, -0.75, 0.75, 0.05)
+	Footwork.raise(pose, true, left, -1.05, 0.9, 0.065)
+	Footwork.raise(pose, false, right, -1.05, 0.9, 0.065)
 	_arm(pose, true, 0.5, -0.1 + side * 0.65, 1.4 - side * 0.25, 0.1)
 	_arm(pose, false, 0.5, -0.1 - side * 0.65, 1.4 + side * 0.25, 0.1)
 	pose.tail_wag = side * 0.3
 
 
 # To the side with one foot behind the other, then with it in front on the way back, and a clap on both ends
-static var VINE_LEFT: Array[Vector4] = [Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0.02, 0.2, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(0.02, 0, 0, 0), Vector4(-WIDE, 0.095, 0, 0), Vector4(-WIDE, 0.095, 0, 0), HOME]
-static var VINE_RIGHT: Array[Vector4] = [HOME, Vector4(-WIDE, -0.075, 0, -0.35), Vector4(-WIDE, -0.075, 0, -0.35), Vector4(-0.03, 0, 0, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0, 0.1, 0), HOME, HOME]
+static var VINE_LEFT: Array[Vector4] = [Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0.02, 0.2, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(0.02, 0, 0, 0), Vector4(-0.07, 0.095, 0, 0), Vector4(-0.07, 0.095, 0, 0), HOME]
+static var VINE_RIGHT: Array[Vector4] = [HOME, Vector4(-0.07, -0.085, 0, -0.35), Vector4(-0.07, -0.085, 0, -0.35), Vector4(-0.03, 0, 0, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0, 0.1, 0), HOME, HOME]
 static var VINE: PackedFloat32Array = [0.7, 1.1, 1.2, 0.9, -0.7, -1.1, -0.6, 0]
 static var VINE_TURNS: PackedFloat32Array = [0.05, -0.25, 0.0, 0.1, -0.05, -0.28, -0.1, 0]
 
@@ -363,8 +368,8 @@ static func _vine(pose: Joints, time: float, _effort: float) -> void:
 	_arm(pose, true, 0.95, swings, 0.75, 0.6)
 	_arm(pose, false, 0.95, -swings, 0.75, 0.6)
 	Arms.clap(pose, 1.0 - _hit(count), claps)
-	Footwork.walk(pose, true, count, VINE_LEFT, 0.036)
-	Footwork.walk(pose, false, count, VINE_RIGHT, 0.036)
+	Footwork.walk(pose, true, count, VINE_LEFT, 0.05)
+	Footwork.walk(pose, false, count, VINE_RIGHT, 0.05)
 	pose.tail_wag = side * 0.4
 
 
@@ -401,7 +406,7 @@ static func _spin(pose: Joints, time: float, _effort: float) -> void:
 	Footwork.put(pose, true, Vector4(wide, 0, 0, spins * -0.5), spins * -0.02)
 	Footwork.put(pose, false, Vector4(wide, 0, 0, spins * -0.5), spins * -0.02)
 	# One heel ahead for the end of it
-	Footwork.raise(pose, side > 0.0, there, -0.5, 0.0, 0.0, 0.15, 0.45)
+	Footwork.raise(pose, side > 0.0, there, -0.8, 0.0, 0.025, 0.12, -0.1)
 	pose.shift = side * there * -0.035
 	pose.tail_wag = side * (winds * 0.5 - there * 0.4)
 
@@ -423,9 +428,9 @@ static func _charleston(pose: Joints, time: float, _effort: float) -> void:
 	# Toes in and out as it goes
 	var turned := cos(count * PI) * -0.3
 	Footwork.put(pose, is_left, Vector4(0, 0, turned, 0))
-	Footwork.raise(pose, is_left, kicks, -0.75, lerpf(0.7, 0.0, kicks), 0.02, 0.08, -0.3)
+	Footwork.raise(pose, is_left, kicks, -1.15, lerpf(0.7, 0.0, kicks), 0.02, 0.08, -0.3)
 	# On its toes back there
-	Footwork.put(pose, not is_left, Vector4(0, behind * -0.075, turned * (1.0 - behind), behind * -0.55), sin(behind * PI) * 0.02)
+	Footwork.put(pose, not is_left, Vector4(0, behind * -0.1, turned * (1.0 - behind), behind * -0.6), sin(behind * PI) * 0.035)
 	var swings := side * (kicks - behind)
 	pose.chest_twist = swings * 0.3
 	pose.twist = swings * -0.12
@@ -453,15 +458,18 @@ static func _swim(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.0, under)
 	pose.left_elbow = lerpf(pose.left_elbow, 0.85 + side * 0.35, under)
 	pose.left_elbow_way = lerpf(pose.left_elbow_way, Poses.ELBOW_UP * 0.9, under)
-	pose.shift = side * lerpf(0.02, 0.04, under)
+	pose.shift = side * lerpf(0.035, 0.045, under)
 	pose.sway = side * lerpf(0.03, 0.08, under)
 	pose.chest_sway = side * under * -0.12
 	pose.twist = side * under * 0.2
 	pose.rise = lerpf(-0.022 * _hit(count / 2.0), -0.015 - 0.03 * Poses.smooth(4.3, 7.2, fmod(count, COUNTS)), under)
 	pose.nod = 0.08 * under - 0.04
-	var wide := under * 0.04
-	Footwork.put(pose, true, Vector4(wide, 0, lerpf(0.1, side * 0.4, under), lerpf(-0.45 * maxf(0.0, -side), -0.25, under)))
-	Footwork.put(pose, false, Vector4(wide, 0, lerpf(0.1, side * -0.4, under), lerpf(-0.45 * maxf(0.0, side), -0.25, under)))
+	var wide := under * 0.035
+	Footwork.put(pose, true, Vector4(wide, 0, lerpf(0.1, side * 0.4, under), lerpf(0.0, -0.25, under)))
+	Footwork.put(pose, false, Vector4(wide, 0, lerpf(0.1, side * -0.4, under), lerpf(0.0, -0.25, under)))
+	# Paddling with its feet behind it
+	Footwork.raise(pose, true, maxf(0.0, -side) * strokes, 0.0, 0.8, 0.055, 0.1, 0.2)
+	Footwork.raise(pose, false, maxf(0.0, side) * strokes, 0.0, 0.8, 0.055, 0.1, 0.2)
 	pose.tail_wag = side * 0.4
 
 
@@ -489,6 +497,11 @@ static func _bird(pose: Joints, time: float, _effort: float) -> void:
 	var tips := calm * -0.25 - shakes * 0.3
 	Footwork.put(pose, true, Vector4(0.025 * (calm + shakes), 0, turned + quick * shakes * 0.24, tips * _between(count, 0.0, 6.4, 0.4)))
 	Footwork.put(pose, false, Vector4(0.025 * (calm + shakes), 0, turned - quick * shakes * 0.24, tips * _between(count, 0.0, 6.4, 0.4)))
+	# Waddling from one foot to the other
+	var waddles := _side(count) * calm
+	pose.shift += waddles * 0.04
+	Footwork.raise(pose, true, maxf(0.0, -waddles), -0.55, 0.5, 0.05, 0.3)
+	Footwork.raise(pose, false, maxf(0.0, waddles), -0.55, 0.5, 0.05, 0.3)
 	# Ducks shake it best
 	pose.tail_lift = 0.1 + shakes * 0.2
 	pose.tail_wag = quick * (0.15 + shakes * 0.6)
@@ -515,8 +528,12 @@ static func _rolls(pose: Joints, time: float, _effort: float) -> void:
 	var right := maxf(0.0, -out)
 	_open(pose, true, left, right)
 	_open(pose, false, right, left)
-	Footwork.put(pose, true, Vector4(left * WIDE, 0, 0.2 * left, -0.5 * maxf(0.0, -side) * (1.0 - right)), 0.02 * sin(left * PI))
-	Footwork.put(pose, false, Vector4(right * WIDE, 0, 0.2 * right, -0.5 * maxf(0.0, side) * (1.0 - left)), 0.02 * sin(right * PI))
+	Footwork.tap(pose, true, left, WIDE, 0.2)
+	Footwork.tap(pose, false, right, WIDE, 0.2)
+	# A knee up on the other side with every turn
+	var steps := 0.5 - 0.5 * cos(count * TAU)
+	Footwork.raise(pose, true, maxf(0.0, -side) * (1.0 - right) * steps, -0.7, 0.7, 0.05, 0.1)
+	Footwork.raise(pose, false, maxf(0.0, side) * (1.0 - left) * steps, -0.7, 0.7, 0.05, 0.1)
 	pose.tail_wag = side * 0.45
 
 
@@ -597,8 +614,8 @@ static func _cancan(pose: Joints, time: float, _effort: float) -> void:
 	_arm(pose, false, 0.95 + up * 0.12, -0.15 - swishes, 0.85 + up * 0.2, 0.7)
 	Footwork.put(pose, true, HOME)
 	Footwork.put(pose, false, HOME)
-	Footwork.raise(pose, is_left, knee, -0.8, 0.8, 0.055, 0.0)
-	Footwork.raise(pose, is_left, kick, -0.85, 0.0, 0.01, 0.0, -0.3)
+	Footwork.raise(pose, is_left, knee, -1.1, 0.95, 0.065, 0.0)
+	Footwork.raise(pose, is_left, kick, -1.4, 0.0, 0.01, 0.1, -0.3)
 	Footwork.put(pose, not is_left, Vector4(0, 0, 0, up * -0.25))
 	pose.tail_wag = side * 0.35 * up
 
@@ -662,7 +679,7 @@ static func _glides(pose: Joints, is_left: bool, count: float, share: float) -> 
 	var part := fmod(count, 2.0)
 	var is_flat := part < 1.0
 	var gone := Poses.smooth(0.05, 0.95, part if is_flat else part - 1.0)
-	var ahead := lerpf(0.045, -0.055, gone if is_flat else 1.0 - gone)
+	var ahead := lerpf(0.07, -0.082, gone if is_flat else 1.0 - gone)
 	var tips := 0.0 if is_flat else sin((part - 1.0) * PI) * -0.5
 	Footwork.put(pose, is_left, Vector4(0, ahead * share, 0, tips * share), 0.0 if is_flat else 0.006 * share)
 
@@ -693,8 +710,8 @@ static func _squats(pose: Joints, time: float, _effort: float) -> void:
 	pose.right_arm += gives * 0.08
 	Footwork.put(pose, true, Vector4(0.02 * on, 0, 0.4 * on, 0))
 	Footwork.put(pose, false, Vector4(0.02 * on, 0, 0.4 * on, 0))
-	Footwork.raise(pose, true, left, -0.35, 0.0, 0.015, 0.42, 0.35)
-	Footwork.raise(pose, false, right, -0.35, 0.0, 0.015, 0.42, 0.35)
+	Footwork.raise(pose, true, left, -0.6, 0.0, 0.015, 0.42, 0.0)
+	Footwork.raise(pose, false, right, -0.6, 0.0, 0.015, 0.42, 0.0)
 	pose.tail_wag = side * 0.4
 
 
@@ -718,16 +735,16 @@ static func _roof(pose: Joints, time: float, _effort: float) -> void:
 	var right := maxf(0.0, side) * up
 	Footwork.put(pose, true, Vector4(0, 0, 0.1, up * -0.25))
 	Footwork.put(pose, false, Vector4(0, 0, 0.1, up * -0.25))
-	Footwork.raise(pose, true, left, -0.6, 0.7, 0.05, 0.1)
-	Footwork.raise(pose, false, right, -0.6, 0.7, 0.05, 0.1)
+	Footwork.raise(pose, true, left, -1.05, 0.9, 0.065, 0.15)
+	Footwork.raise(pose, false, right, -1.05, 0.9, 0.065, 0.15)
 	pose.tail_lift = 0.05 + up * 0.15
 	pose.tail_wag = side * 0.3
 
 
 # As if it held somebody: ahead, aside and together, and back, on its toes in between
-static var WALTZ_LEFT: Array[Vector4] = [Vector4(0, 0.06, 0, 0), Vector4(0, 0.06, 0, 0), Vector4(-0.03, 0.06, 0, -0.3), Vector4(-0.03, 0.06, 0, 0), Vector4(0, 0, 0, 0), Vector4(0.0, 0, 0, 0), HOME, HOME]
-static var WALTZ_RIGHT: Array[Vector4] = [HOME, Vector4(0.05, 0.06, 0, 0), Vector4(0.05, 0.06, 0, -0.3), Vector4(0.05, 0.06, 0, 0), Vector4(0.05, 0.06, 0, -0.4), Vector4(0.0, 0, 0, 0), HOME, HOME]
-static var WALTZ_AHEAD: PackedFloat32Array = [0.035, 0.055, 0.06, 0.055, 0.02, 0, 0, 0]
+static var WALTZ_LEFT: Array[Vector4] = [Vector4(0, 0.068, 0, 0), Vector4(0, 0.068, 0, 0), Vector4(-0.03, 0.068, 0, -0.3), Vector4(-0.03, 0.068, 0, 0), Vector4(0, 0, 0, 0), Vector4(0.0, 0, 0, 0), HOME, HOME]
+static var WALTZ_RIGHT: Array[Vector4] = [HOME, Vector4(0.075, 0.068, 0, 0), Vector4(0.075, 0.068, 0, -0.3), Vector4(0.075, 0.068, 0, 0), Vector4(0.075, 0.068, 0, -0.2), Vector4(0.0, 0, 0, 0), HOME, HOME]
+static var WALTZ_AHEAD: PackedFloat32Array = [0.045, 0.06, 0.065, 0.06, 0.03, 0, 0, 0]
 static var WALTZ: PackedFloat32Array = [0.7, -0.7, -0.9, -0.5, 0.7, -0.6, 0.6, 0]
 static var WALTZ_UP: PackedFloat32Array = [-0.02, 0.0, 0.014, 0.0, -0.02, 0.0, 0.012, 0.0]
 
@@ -746,12 +763,12 @@ static func _waltz(pose: Joints, time: float, _effort: float) -> void:
 	# One paw holds a paw, and the other one a back
 	_arm(pose, true, 1.15 + side * 0.22, -0.35, 0.8 - side * 0.28, 1.1)
 	_arm(pose, false, 0.8 - side * 0.15, -0.6 - slow * 0.2, 1.15 + side * 0.25, -0.7)
-	Footwork.walk(pose, true, count, WALTZ_LEFT, 0.036)
-	Footwork.walk(pose, false, count, WALTZ_RIGHT, 0.036)
+	Footwork.walk(pose, true, count, WALTZ_LEFT, 0.045)
+	Footwork.walk(pose, false, count, WALTZ_RIGHT, 0.045)
 	var sways := _between(count, 5.5, 8.0, 0.5)
 	if sways > 0.0:
-		Footwork.rest_on_toes(pose, true, sways * maxf(0.0, -side), 0.0)
-		Footwork.rest_on_toes(pose, false, sways * maxf(0.0, side), 0.0)
+		Footwork.tap(pose, true, sways * maxf(0.0, -side), 0.06)
+		Footwork.tap(pose, false, sways * maxf(0.0, side), 0.06)
 	pose.tail_wag = side * 0.3
 	pose.tail_tip = slow * 0.4
 
@@ -806,6 +823,9 @@ static func _sprinkler(pose: Joints, time: float, _effort: float) -> void:
 	Fidgets.touch_head(pose, 0.0, on * (1.0 - 0.14 * _hit(count * 2.0)), Fidgets.EAR)
 	_arm(pose, true, 1.1, -0.75, 0.55 + 0.25 * absf(sin(ticks * PI)), 0.6)
 	pose.right_elbow = 1.0
-	Footwork.put(pose, true, Vector4(0.03 * on, 0, side * 0.35 * on, -0.3 * on * maxf(0.0, -side)))
-	Footwork.put(pose, false, Vector4(0.03 * on, 0, side * -0.35 * on, -0.45 * on * maxf(0.0, side)))
+	# A foot that stamps with every jerk
+	var stamps := on * _hit(count * 2.0 + 0.5)
+	Footwork.put(pose, true, Vector4(0.02 * on, 0, side * 0.35 * on, 0))
+	Footwork.put(pose, false, Vector4(0.02 * on, 0, side * -0.35 * on, 0))
+	Footwork.raise(pose, false, stamps, -0.75, 0.65, 0.05, 0.12)
 	pose.tail_wag = side * 0.4
