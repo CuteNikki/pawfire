@@ -209,7 +209,7 @@ const BODY_NARROWS := 0.24
 ## the paw if it's folded, which it is from so many radians on.
 const PAW_HANGS := 0.014
 const PAW_BESIDE := 0.066
-const HANG_TRIES := 2
+const HANG_TRIES := 4
 ## How thick a paw, an arm and its shoulder are without cloth, from their middle to their fur, in metres, and how far they sink into a swim ring. Where on
 ## an arm that counts, from its shoulder at 0 to its wrist at 1, and how often it's lifted out again.
 const PAW_THICK := 0.08
@@ -240,6 +240,8 @@ const LEGS_PUSH := Vector2(0.5, 1.4)
 ## What began this close to each other is the same, in seconds.
 const SAME_TAKE := 0.05
 const FOLDED := 0.5
+## And an arm that's folded less than this still hangs like a straight one, the more so the less it is.
+const HANGS_UNTIL := 0.3
 ## In thick clothes elbows stay bent this far, in radians, if that's how far they are folded.
 const KEEPS_BENT := 0.9
 ## From when on somebody rests with all of their weight on the ground, with `rest` from 0 to 1.
@@ -1358,9 +1360,12 @@ func _hang(is_left: bool, was: Hanging, far: float, way: float) -> void:
 			_right_longer = was.gets
 			_right_bend = was.bend
 		return
+	# An arm that only begins to fold still hangs beside the body as a straight one does
+	if absf(far) < HANGS_UNTIL:
+		var hung := turn.slerp(_hung(turn, _left_at if is_left else _right_at, longer), 1.0 - absf(far) / HANGS_UNTIL)
+		if is_left: _left_turn = hung
+		else: _right_turn = hung
 	if far: _fold(is_left, far, way)
-	elif is_left: _left_turn = _hung(turn, _left_at, longer)
-	else: _right_turn = _hung(turn, _right_at, longer)
 	was.turn = turn
 	was.chest = _chest_turn
 	was.far = far
