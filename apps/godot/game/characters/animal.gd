@@ -1955,8 +1955,9 @@ func _hold(seconds: float) -> void:
 	var follow := 1.0 - exp(-24.0 * seconds)
 	# An empty paw has time to come back, which may be all the way from behind its back
 	var back := 1.0 - exp(-LETS_GO * seconds)
-	_left_holds += (float(has_left) - _left_holds) * (share if has_left else back)
-	_right_holds += (float(has_right) - _right_holds) * (share if has_right else back)
+	var most := REACHES * seconds
+	_left_holds += minf((float(has_left) - _left_holds) * (share if has_left else back), most)
+	_right_holds += minf((float(has_right) - _right_holds) * (share if has_right else back), most)
 	if has_left: _left_spot = _left_spot.lerp(left, 1.0 if _left_holds < 0.05 else follow)
 	if has_right: _right_spot = _right_spot.lerp(right, 1.0 if _right_holds < 0.05 else follow)
 	if _left_holds > 0.01: _put_paw(true, _left_holds, _left_spot)
@@ -1964,6 +1965,8 @@ func _hold(seconds: float) -> void:
 
 
 const LETS_GO := 7.0
+## A paw gets to what it holds by no more than this much of the way a second. One that was up or behind its back jumped there otherwise.
+const REACHES := 6.0
 
 
 ## Brings a paw to a spot, seen from the chest, or as close as it gets.
