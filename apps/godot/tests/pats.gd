@@ -26,11 +26,11 @@ const RUSHES := 0.1
 # How far apart their heads stay while it pats, in metres
 const AIR := 0.01
 # How far they can be in each other for a moment while one of them only begins to pat back
-const GRAZES := 0.02
+const GRAZES := 0.04
 # How many pairs of hats may be so wide that only another angle works
 const FEW := 4
 # How far off a head a paw can get while that one turns around, in metres
-const STRAYS := 0.2
+const STRAYS := 0.09
 # How far up on the head the paw is at least, in radians from its middle: at its side, and not under its chin
 const UP := -0.1
 # How far anybody's shape may change, as nobody is pressed flat for a pat, and how high up feet may be, in metres

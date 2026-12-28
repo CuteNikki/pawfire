@@ -1347,7 +1347,9 @@ func _pose(state: State, seconds: float) -> Joints:
 		to.chest_lean = before.w + _turned_to.w
 	if attends: _react(to, still)
 	var enjoys := _bows() and still
-	_bowed = move_toward(_bowed, float(enjoys), seconds / Pats.BOWS_FOR)
+	# Whoever pats them back keeps its head at that paw until its own one comes up
+	var bows := minf(_bowed, Pats.BOWS_BACK * (1.0 - maxf(to.left_reach, to.right_reach))) if _pats_each_other and still and _offered < PAT_SECONDS else float(enjoys)
+	_bowed = move_toward(_bowed, bows, seconds / Pats.BOWS_FOR)
 	_bows_far = move_toward(_bows_far, float(not is_between_two()), seconds / Pats.BOWS_FOR)
 	if _bowed and can_bow():
 		Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), smoothstep(0.0, 1.0, _bows_far))

@@ -19,6 +19,8 @@ const TRIES := 6
 const CLOSE_ENOUGH := 0.004
 ## How long whoever gets it takes to bow and to come up again, in seconds.
 const BOWS_FOR := 0.4
+## How far it still bows while it turns around to give one back, as their heads would touch otherwise.
+const BOWS_BACK := 0.85
 ## How fast the spot that a paw reaches for can move at most, in m/s, as brims end suddenly.
 const PAW_SPEED := 1.1
 ## How far a paw gets from the joint of its arm, in metres, with the elbow still bent.
