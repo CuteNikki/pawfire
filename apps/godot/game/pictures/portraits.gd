@@ -50,7 +50,7 @@ func _process(_seconds: float) -> void:
 		_animal = Animal.new(look)
 		_animal.rotation.y = TURN
 		_animal.blinks = false
-		add_child(_animal)
+		stage.add_child(_animal)
 	if _shown != name:
 		_shown = name
 		_animal.set_look(look)

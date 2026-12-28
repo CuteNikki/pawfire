@@ -34,7 +34,7 @@ func _process(_seconds: float) -> void:
 	_shown.rotation = TURN
 	_shown.scale = Vector3.ONE * _shown.length
 	_shown.paint.set_shader_parameter(&"studio", IN_STUDIO if wanted[1] else AS_SHAPE)
-	add_child(_shown)
+	stage.add_child(_shown)
 	var box := _shown.transform * _shown.mesh.get_aabb()
 	high = maxf(box.size.y, box.size.x * cell.y / cell.x) * MARGIN
 	var center := box.get_center()
