@@ -7,13 +7,16 @@ extends RefCounted
 const CROUCHES := 1
 const CRAWLS := 2
 
+## Someone who only wants to be low folds less than one who has to catch a fall, and sees where they are: how much less the hips and the chest
+## lean, and how far the head is up, in radians.
+const STRAIGHTER := Vector3(0.14, 0.3, 0.16)
 ## How far down someone sneaks, against how far down they crouch.
 const SNEAKS_DOWN := 0.68
 ## All fours: how far down the hips are, in metres, and how far they, the chest and the head lean, in radians.
 const FOURS_DOWN := 0.05
 const FOURS_LEAN := 0.8
 const FOURS_FOLD := 0.12
-const FOURS_NOD := -0.62
+const FOURS_NOD := -0.76
 ## Where paws stand then, out to their own side and ahead of the hips, in metres, and how far feet are behind and out.
 const PAW_AT := Vector2(0.115, 0.255)
 const FOOT_AT := Vector4(0.02, -0.055, 0.2, 0.0)
@@ -43,9 +46,16 @@ static func action_of(low: int, walks: bool) -> StringName:
 
 # --- Crouched
 
+static func _get_down(pose: Joints, deep: float) -> void:
+	Low.body(pose, deep, 1.0, 1.0, 1.0)
+	pose.lean -= STRAIGHTER.x * deep
+	pose.chest_lean -= STRAIGHTER.y * deep
+	pose.nod += (STRAIGHTER.x + STRAIGHTER.y - STRAIGHTER.z) * deep
+
+
 static func _crouch(pose: Joints, time: float) -> void:
+	_get_down(pose, 1.0)
 	# It breathes, all the way down there
-	Low.body(pose, 1.0, 1.0, 1.0, 1.0)
 	pose.rise += sin(time * 2.2) * 0.003
 	pose.chest_lean += sin(time * 2.2 - 0.5) * 0.02
 	Footwork.put(pose, true, Low.foot(1.0))
@@ -78,8 +88,8 @@ static func _peeks(pose: Joints, time: float, _effort: float) -> void:
 	var side := 1.0 if part < 2.2 else -1.0
 	Landing.arms(pose, 1.0, 0.4, -1.0, 0.9, -0.2)
 	pose.rise += up * 0.03
-	pose.chest_lean -= up * 0.2
-	pose.nod += up * 0.1
+	pose.chest_lean -= up * 0.12
+	pose.nod += up * 0.06
 	pose.chest_twist += up * side * 0.2
 	pose.look_turn += up * side * 0.4
 	Footwork.put(pose, true, Low.foot(1.0))
@@ -103,7 +113,7 @@ static func _one_paw_down(pose: Joints, time: float, _effort: float) -> void:
 
 # How a body goes that's down there while its feet do these steps
 static func _sneak(pose: Joints, steps: Stride, stride: float, effort: float, deep := SNEAKS_DOWN) -> float:
-	Low.body(pose, deep, 1.0, 1.0, 1.0)
+	_get_down(pose, deep)
 	steps.go(pose, stride, effort * Gaits.FAST)
 	var quick := stride * steps.rate
 	pose.twist = sin(quick) * 0.1
