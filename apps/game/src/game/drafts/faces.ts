@@ -59,6 +59,9 @@ export const straps: {
   species: Species;
   shape: THREE.BufferGeometry;
   thick: number;
+  /** What it's laid on if that isn't the plain head, and how far it goes into it. */
+  ground?: Field;
+  sink?: number;
   /** Where it has to be held. */
   ends: THREE.Vector3[];
 }[] = [];

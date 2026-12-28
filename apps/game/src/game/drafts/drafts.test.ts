@@ -12,10 +12,10 @@ import { FACES, straps } from './faces';
 import { PIECES } from './hats';
 import { groundOf } from './kit';
 
-/** How far into the fur a strap may go with its edges, and how far off it its top may be more than it's thick, in metres. */
-const [SUNK, OFF] = [0.0065, 0.002];
-/** Rough shapes have straps that are thicker by this much. */
-const THICKER = [1, 1.1, 1.5];
+/** How far into the fur a strap goes with its edges, and how much further it may, or its top may be off it than it's thick, in metres. */
+const [SUNK, DEEPER, OFF] = [0.005, 0.0015, 0.002];
+/** Rough shapes have straps that are thicker by this much, and the roughest a ridge. */
+const THICKER = [1, 1.1, 1.65];
 /** How far above the end of a strap what holds it may be, in metres. */
 const HELD = 0.12;
 const BOTH_SIDES = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -35,12 +35,12 @@ describe('straps of drafts', () => {
         for (const make of Object.values({ ...FACES, ...PIECES })) {
           straps.length = 0;
           const pieces = make(species);
-          for (const { shape, thick, ends, kind: name } of straps) {
-            const [ground, whole] = [groundOf(species), headField(species, true)];
+          for (const { shape, thick, ends, kind: name, ground = groundOf(species), sink = SUNK } of straps) {
+            const whole = headField(species, true);
             const spots = spotsOf(shape);
             const far = spots.map(({ x, y, z }) => ground(x, y, z));
             const [low, high] = [Math.min(...far), Math.max(...far)];
-            if (low < -SUNK || high > thick * THICKER[level]! + OFF)
+            if (low < -sink - DEEPER || high > thick * THICKER[level]! + OFF)
               wrong.push(`${name} ${species}: ${low} to ${high}`);
             // No ear that grows out of the top of a head is in its way
             const top = spots.filter((_, i) => far[i]! > thick * 0.6);

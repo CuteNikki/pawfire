@@ -97,6 +97,8 @@ const strapOver = (kind: string, species: Species, spots: THREE.Vector3[], half:
     species,
     shape: shape.clone(),
     thick,
+    ground: strapGround(species),
+    sink: sinks(species),
     ends: kind.includes('cushion') ? [] : [spots[0]!, spots.at(-1)!],
   });
   return shape;
