@@ -20,6 +20,10 @@ const seat = (head: Field) => {
   return new Seat(at, 0.06);
 };
 
+/** The line around the foot of what's on top of a head. */
+const onTop = (around: Field, head: Field) =>
+  rim(around, head, 0.006, [-0.18, 0.12, -0.2], [0.18, 0.42, 0.18], 0.0085, 0.0075);
+
 /** Where a bow is on a head, in degrees around and up, and how much it's tilted. */
 const BOW_AT: Record<Fit, readonly [around: number, up: number, tilt: number]> = {
   usual: [44, 48, -0.25],
@@ -121,6 +125,7 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       pieces: () => [
         piece(place.sculpt(cone, [-0.13, -0.05, -0.13], [0.13, 0.27, 0.13], 0.011), 'plain'),
         piece(thinLine(place.sculpt(ruffle, [-0.14, -0.05, -0.14], [0.14, 0.05, 0.14], 0.0095), 0.35), 'mark'),
+        onTop(place.placed(ruffle), head),
         piece(place.sculpt(pompom, [-0.08, 0.17, -0.08], [0.08, 0.33, 0.08], 0.0095), 'mark'),
         ...rows.flatMap(([y, by, size]) =>
           [0, 1, 2, 3].map((i) => {
@@ -151,6 +156,7 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       field: place.placed((x, y, z) => max(hypot(x, z) - 0.12, y - 0.1, -y - 0.04)),
       pieces: () => [
         piece(thinLine(place.sculpt(gold, [-0.16, -0.09, -0.16], [0.16, 0.13, 0.16], 0.0085), 0.6), 'plain'),
+        onTop(place.placed(gold), head),
         patch(
           place.sculpt(
             keep(grow(gold, 0.006), (_, y) => abs(y + 0.004) - 0.011),

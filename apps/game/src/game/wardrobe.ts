@@ -90,6 +90,17 @@ const straightBelow =
   (x, y, z) =>
     field(x, max(y, height(x, z)), z);
 
+/** The line on the fur below the edge of a hat, which is so high up in the middle and so much higher further ahead. */
+const under = (around: Field, height: number, slope: number) =>
+  rim(
+    around,
+    keep(SKULL, (_, y, z) => y - height - z * slope),
+    0.006,
+    [-0.38, -0.08, -0.36],
+    [0.38, 0.32, 0.32],
+    0.0085,
+  );
+
 const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
   beanie: (() => {
     const wool = cap(0.022, 0.13, 0.34);
@@ -107,6 +118,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       pieces: () => [
         piece(sculptOnHead(wool), 'printed'),
         piece(sculptOnHead(cuff, 0.0105), 'dark'),
+        under(cuff, edge, 0.34),
         piece(sculptOnHead(pompom, 0.0115), 'mark'),
       ],
     };
@@ -134,6 +146,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       pieces: () => [
         piece(sculptOnHead(felt), 'plain'),
         piece(sculptOnHead(brim, 0.0115), 'mark'),
+        under(brim, edge, 0.34),
         piece(sculptOnHead(pompom, 0.0115), 'mark'),
       ],
     };
@@ -230,7 +243,11 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       edge: [0.112, 0.36],
       ears: UNDER_THE_EDGE,
       pieces: () => {
-        const pieces = [piece(sculptOnHead(skin), 'printed'), piece(sculptOnHead(edge, 0.0105), 'dark')];
+        const pieces = [
+          piece(sculptOnHead(skin), 'printed'),
+          piece(sculptOnHead(edge, 0.0105), 'dark'),
+          under(edge, 0.128, 0.36),
+        ];
         for (const side of [-1, 1]) {
           const out = new THREE.Vector3(side * 0.22, 0.12, 1).normalize();
           const eye = new THREE.Vector3(side * 0.11, 0.315, 0.09);
