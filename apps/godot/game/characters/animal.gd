@@ -141,6 +141,8 @@ const SNORES_AFTER := 2.0
 const LIES_THERE := &"lies there"
 const WAKING: Array[StringName] = [&"wake", &"wake sit"]
 const LONG_ASLEEP := 60.0
+## How much shorter an arm gets at most before its elbow folds instead, in metres.
+const SLEEVE_GIVES := 0.011
 ## How far a shoulder goes along.
 const SHRUG := 0.05
 ## A head this high is easy to reach. Lower ones need some bending down.
@@ -2581,6 +2583,8 @@ func _put_paw(is_left: bool, amount: float, to: Vector3, elbow_to := ELBOW_HANGS
 	var goes := (from.lerp(spot.normalized(), amount) + over * amount * (1.0 - amount) * WAY_OUT).normalized()
 	var turned := Quaternion(over, goes) * Quaternion(from, over) * before
 	var own := before * (_left_bend if is_left else _right_bend)
+	# A straight one still folds rather than get much shorter, or a sleeve would as well
+	if folds < 1.0 and longer < 0.0: folds = maxf(folds, sqrt(maxf(0.0, 1.0 + SLEEVE_GIVES / (ARM_LENGTH * longer))))
 	var bend := turned.inverse() * own.lerp(_hanging(is_left, spot.normalized() * ARM_LENGTH * (1.0 + longer), elbow_to) * folds, amount)
 	if is_left:
 		_left_at += shrug
