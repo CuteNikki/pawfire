@@ -286,7 +286,7 @@ func touch(what: StringName) -> void:
 	me.thrower.stop()
 	_errand = { touch = what, to = neighbor.id, left = ERRAND_SECONDS }
 	var whom: RemoteAvatar = _others.get(neighbor.id)
-	if what == &"pat" and whom and _ducks_for_me(whom): _errand.spot = _spot_to_pat(whom)
+	if what == &"pat" and whom and _bows_for_me(whom): _errand.spot = _spot_to_pat(whom)
 
 # What to go back to, which may be from before it all started
 func _remember() -> Dictionary:
@@ -343,8 +343,8 @@ func _finish_errand() -> void:
 	if errand.touch == &"pat": me.animal.play(&"pat", null, errand.to, times)
 	session.touch(String(errand.touch), errand.to, times)
 
-# Whether someone ducks for a pat. Those who lie or swim don't.
-func _ducks_for_me(other: Avatar) -> bool: return other.animal.can_duck() and not me.animal.has_floatie
+# Whether someone bows for a pat. Those who lie or swim don't.
+func _bows_for_me(other: Avatar) -> bool: return other.animal.can_bow() and not me.animal.has_floatie
 
 # The best place to pat someone from that has room for the player, seen from them
 func _spot_to_pat(other: RemoteAvatar) -> Vector2:
@@ -470,14 +470,14 @@ func _facing() -> Variant:
 		# A catch is for everyone to see, which is where the camera is
 		if shows: return orbit.yaw
 		return atan2(me.angler.spot.x - body.x, me.angler.spot.z - body.z)
-	# Whoever ducks for a paw stays the way they are
-	if _patting and (not emote or emote == &"dance") and not _errand and not me.animal.can_duck():
+	# Whoever bows for a paw stays the way they are
+	if _patting and (not emote or emote == &"dance") and not _errand and not me.animal.can_bow():
 		return atan2(_patting.at().x - body.x, _patting.at().z - body.z)
 	var id: String = _errand.get("to", _hands.get("other", me.animal.other if Animal.is_touch(emote) or emote == &"openArms" else ""))
 	var other: RemoteAvatar = _others.get(id)
 	if not other: return null
 	var pats: bool = _errand.get("touch", emote) == &"pat"
-	if pats and _ducks_for_me(other): pats = false
+	if pats and _bows_for_me(other): pats = false
 	var at := other.animal.head_top() if pats else other.at()
 	var way := atan2(at.x - body.x, at.z - body.z)
 	if not pats: return way

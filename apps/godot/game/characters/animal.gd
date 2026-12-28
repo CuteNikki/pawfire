@@ -468,9 +468,11 @@ var _hurt := INF
 var _patted := INF
 var _offered := INF
 var _patted_from := 0.0
-## How far it bows or ducks for that, from 0 to 1.
-var _ducks := 0.0
-## Which paw it pats with, once that's known, whether the other one ducks for it, where it is around them, and the way to them.
+## How much further up than whoever pats it, in metres.
+var _patted_higher := 0.0
+## How far it bows for that, from 0 to 1.
+var _bowed := 0.0
+## Which paw it pats with, once that's known, whether the other one bows for it, where it is around them, and the way to them.
 var _pat_side := 0
 var _pats_well := false
 var _pats_seated := false
@@ -836,7 +838,7 @@ func pelt(from: Vector3) -> void: snow.hit(way_to(from), Rounds.chance_of([_seed
 func reach_for_head(whom: Animal) -> void:
 	var angle := whom.way_to(position)
 	if not _pat_side:
-		_pats_well = whom.can_duck() and not has_floatie
+		_pats_well = whom.can_bow() and not has_floatie
 		_pat_side = Pats.side_of(angle, has_lamp) if _pats_well else (-1 if way_to(whom.head_top()) > 0.0 and not has_lamp else 1)
 		_pats_seated = whom.emote == &"sit"
 		var apart := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
@@ -848,7 +850,7 @@ func reach_for_head(whom: Animal) -> void:
 
 
 ## Whether it gets out of the way of someone's head for a pat, on its feet or its seat.
-func can_duck() -> bool: return not has_floatie and not is_lying(emote)
+func can_bow() -> bool: return not has_floatie and not is_lying(emote)
 
 
 ## Someone at `from` reaches for its head, and `touches` it.
@@ -856,6 +858,7 @@ func pat(from: Vector3, touches: bool) -> void:
 	_offered = 0.0
 	if touches: _patted = 0.0
 	_patted_from = way_to(from)
+	_patted_higher = position.y - from.y
 
 
 ## Moves the mouth, for as long as it takes to say something.
@@ -973,7 +976,7 @@ func pat_spot(from: Vector3) -> Vector3:
 	return place * CharacterShapes.on_head(_on_head_in_reach(Transform3D.IDENTITY, shoulder, top.normalized(), PATS_REACH).normalized(), _hat)
 
 
-## The same for someone who comes with a paw while it ducks: on top of its head, towards that paw, or as far up as that gets.
+## The same for someone who comes with a paw while it bows: on top of its head, towards that paw, or as far up as that gets.
 func pat_spot_for(one: Animal, side: int) -> Vector3:
 	var place := head_place().orthonormalized()
 	var back := place.affine_inverse()
@@ -1218,7 +1221,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if does: Poses.perform(take, to, _takes.since if does == &"sit" else emote_seconds)
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	if does == &"pat":
-		if _pats_well: Pats.give(to, _pat_angle, _pat_way * side, to.right_reach, _pats_seated, _pat_steps)
+		if _pats_well: Pats.give(to, _pat_angle, _pat_way * side, to.right_reach, _pat_steps)
 		# Down to those who sit or lie
 		var down := clampf(EASY_REACH - (reach_for.y - position.y), 0.0, 0.5) if not _pats_well else 0.0
 		to.sway += down * 0.9 * to.right_reach
@@ -1257,9 +1260,9 @@ func _pose(state: State, seconds: float) -> Joints:
 		to.chest_lean = before.w + _turned_to.w
 	if attends: _react(to, still)
 	var enjoys := _bows() and still
-	_ducks = move_toward(_ducks, float(enjoys), seconds / Pats.DUCKS_FOR)
-	if _ducks and can_duck(): Pats.duck(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _ducks))
-	elif _ducks: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _ducks))
+	_bowed = move_toward(_bowed, float(enjoys), seconds / Pats.BOWS_FOR)
+	if _bowed and can_bow(): Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), _patted_higher)
+	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
 	if state.flies and not does: wings.steer(to)
 	if set_name != _way_name or style != _way_style or side != _way_side:
 		_change = Change.new(pose, _action, action)
@@ -1572,14 +1575,18 @@ func _find_places() -> void:
 	_head_at = _head.origin
 	_head = _chest * Transform3D(Basis(_head_turn), _head_at)
 
-## Where the middle of a head is in a pose, seen from where someone stands on their feet.
-static func head_of(joints: Joints) -> Transform3D:
+## Where a chest is in a pose, seen from where someone stands on their feet.
+static func chest_of(joints: Joints) -> Transform3D:
 	var body := Basis(_turned(joints.lean, joints.twist + joints.roll, joints.sway))
 	var size := Basis.from_scale(Vector3(1.0 - joints.squash / 2.0, 1.0 + joints.squash, 1.0 - joints.squash / 2.0))
 	var at := Vector3(joints.shift, GAP + joints.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + joints.squash), joints.surge)
-	var chest := Transform3D(body * size, at) * Transform3D(Basis(_turned(joints.chest_lean, joints.chest_twist, joints.chest_sway)), CHEST_AT - HIPS_AT)
+	return Transform3D(body * size, at) * Transform3D(Basis(_turned(joints.chest_lean, joints.chest_twist, joints.chest_sway)), CHEST_AT - HIPS_AT)
+
+
+## The same for the middle of a head.
+static func head_of(joints: Joints) -> Transform3D:
 	var neck := NECK + Vector3(joints.head_shift, 0.0, joints.head_ahead)
-	return (chest * Transform3D(Basis(_turned(joints.nod, joints.head_turn, joints.tilt)), neck)).orthonormalized()
+	return (chest_of(joints) * Transform3D(Basis(_turned(joints.nod, joints.head_turn, joints.tilt)), neck)).orthonormalized()
 
 
 ## The same for its head, but seen from its chest.

@@ -23,6 +23,9 @@ const HEAD_JUMP := 0.037
 const AIR := 0.01
 # How far up on the head the paw is at least, in radians from its middle
 const UP := 0.35
+# How far anybody's shape may change, as nobody is pressed flat for a pat, and how high up feet may be, in metres
+const KEEPS_SHAPE := 0.03
+const ON_TOES := 0.03
 # The same from further down a slope, or from where someone in the browser game stands
 const UP_ELSEWHERE := 0.2
 
@@ -70,6 +73,9 @@ func _pat(how: Dictionary) -> void:
 	var one := _make(how.get("own_species", "bear"), how.get("own_hat", "none"), "someone")
 	var angle: float = how.get("angle", Pats.AHEAD)
 	var sits := pose == &"sit"
+	# Not from where the game never would, as an arm is too short for that hat
+	var others: Array[float] = Pats.ways_around(angle, sits, other._hat, one._hat, false)
+	if ducks and absf(angle) == Pats.ASIDE and absf(others[0]) != Pats.ASIDE: angle = others[0]
 	var up: float = how.get("up", 0.0)
 	var way := Vector3.BACK.rotated(Vector3.UP, other.rotation.y + angle)
 	if ducks: one.position = way * float(how.get("apart", Pats.stands(angle, sits, other._hat, one._hat, -up))) + Vector3.UP * up
@@ -91,6 +97,8 @@ func _pat(how: Dictionary) -> void:
 	var least_up := INF
 	var paw_jump := 0.0
 	var head_jump := 0.0
+	var scaled := 0.0
+	var feet := 0.0
 	var sides := {}
 	var before: Array[Vector3] = []
 	for i in ceili(OVER / frame):
@@ -112,6 +120,13 @@ func _pat(how: Dictionary) -> void:
 		before = now
 		for left: bool in [true, false]: long = maxf(long, ArmSpots.length(one, left))
 		if one.emote == &"pat": sides[one._way_side] = true
+		# Not what they do of their own accord before and after it
+		if one.pose.right_reach > 0.9 or one.pose.left_reach > 0.9:
+			scaled = maxf(scaled, absf(one._hips_size.y - 1.0))
+			if ducks: feet = maxf(feet, one.pose.hop)
+		if other._bowed >= 1.0 and other.can_bow():
+			scaled = maxf(scaled, absf(other._hips_size.y - 1.0))
+			if not sits: feet = maxf(feet, absf(other.pose.hop))
 		if time < THERE or time > GOES: continue
 		var off := one.paw_spot(is_left).distance_to(one.reach_for)
 		miss = maxf(miss, off)
@@ -126,6 +141,9 @@ func _pat(how: Dictionary) -> void:
 	var named := str(how)
 	is_equal(sides.size(), 1, "%s: with how many paws" % named)
 	if how.has("lamp"): is_equal(one._pat_side, 1, "%s: with the free paw" % named)
+	if not how.has("leaves") and not Animal.is_lying(pose) and pose != &"cheer" and pose != &"dance":
+		is_true(scaled <= KEEPS_SHAPE, "%s: somebody is pressed or stretched by %.0f percent" % [named, scaled * 100.0])
+		is_true(feet <= ON_TOES, "%s: feet are %.1f cm off the ground" % [named, feet * 100.0])
 	is_true(long <= LONGEST, "%s: an arm is %.1f cm long" % [named, long * 100.0])
 	# Those who walk away or dance keep moving by themselves
 	var slower := 2.0 if how.has("slow") else 1.0

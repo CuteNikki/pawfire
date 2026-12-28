@@ -1,30 +1,33 @@
 class_name Pats
 extends RefCounted
-## How someone pats somebody who stands or sits: heads are far bigger than arms are long, so whoever gets the pat ducks and leans into the
-## paw, and whoever gives it stands on its toes at the other's side or a little beside its face, with its own head out of the way. Everything
+## How someone pats somebody who stands or sits: heads are far bigger than arms are long, so whoever gets the pat bows to the paw, and
+## whoever gives it stands on its toes at the other's side or a little beside its face, with its own head out of the way. Everything
 ## follows from where the two are, which is the same for everyone who sees them.
 
 ## Around whoever gets it, in radians to its left from straight ahead: beside its face, and at its side.
-const AHEAD := 0.5
+const AHEAD := 0.85
 const ASIDE := 1.42
 ## Coming from within this, it's ahead of them.
 const FROM_AHEAD := 0.9
-## The air between two heads, and between which distances to look for it, in metres.
+## The air between two heads, how much of it can go if a paw wouldn't get there, and between which distances to look for it, in metres.
 const AIR := 0.07
+const SPARE_AIR := 0.04
 ## How much more of it there has to be while they only stand there, as nobody stands entirely still.
 const LOOKS_AROUND := 0.08
 const CLOSEST := 0.38
 const FURTHEST := 1.25
 const TRIES := 7
-const MUCH_FURTHER := 0.18
-## How long whoever gets it takes to duck and to come up again, in seconds.
-const DUCKS_FOR := 0.4
+## How long whoever gets it takes to bow and to come up again, in seconds.
+const BOWS_FOR := 0.4
 ## How fast the spot that a paw reaches for can move at most, in m/s, as brims end suddenly.
 const PAW_SPEED := 1.1
 ## How far a paw gets from the joint of its arm, in metres, with the elbow still bent.
-const REACH := 0.31
+const REACH := 0.3
+## From how far away on it's better done from somewhere else, if that's so much closer.
+const TOO_FAR := 0.3
+const MUCH_CLOSER := 0.03
 ## How much further ahead than its middle the spot on top of the head is, towards the paw's own side.
-const TOWARDS_PAW := 0.35
+const TOWARDS_PAW := 0.6
 ## How far up the joint of an arm goes when it reaches for something.
 const SHRUGS := 0.03
 ## Whoever sits is this much lower than whoever stands, in metres.
@@ -34,43 +37,59 @@ const SITS_LOWER := 0.115
 static func _aside(angle: float) -> float: return smoothstep(AHEAD, ASIDE, absf(angle))
 
 
-## Whoever gets it, `share` of the way down. Changes the pose. `angle` is where the other one is, to its left.
-static func duck(pose: Joints, angle: float, time: float, sits: bool, share: float) -> void:
+## Whoever gets it, `share` of the way there: bowed to the other one at the hips, the chest and the neck, so that the top of its head is
+## where a paw gets. Nothing of it changes its shape. Changes the pose. `angle` is where the other one is, to its left,
+## and `higher` by how much that one is further down, in metres.
+static func bow(pose: Joints, angle: float, time: float, sits: bool, share: float, higher := 0.0) -> void:
 	for key: StringName in STRAIGHT: pose.set(key, lerpf(pose.get(key), 0.0, share))
-	pose.squash = lerpf(pose.squash, -0.22 if sits else -0.24, share)
-	pose.nod = lerpf(pose.nod, cos(angle) * 0.1, share)
-	pose.tilt = lerpf(pose.tilt, sin(angle) * -0.24, share)
+	var bows := (SITTING if sits else STANDING) * (1.0 + clampf(higher, 0.0, HIGHEST) * DEEPER)
+	var ahead := cos(angle)
+	var aside := -sin(angle)
+	pose.lean += bows.x * ahead * share
+	pose.sway += bows.x * aside * share
+	pose.chest_lean += bows.y * ahead * share
+	pose.chest_sway += bows.y * aside * share
+	pose.nod = lerpf(pose.nod, bows.z * ahead, share)
+	pose.tilt = lerpf(pose.tilt, TILTS * aside, share)
 	# Rubbing it against that paw
 	pose.look_tilt = lerpf(pose.look_tilt, sin(time * 8.0) * 0.05, share)
 	if sits: return
 	pose.tail_lift = lerpf(pose.tail_lift, 0.34, share)
 	pose.tail_curl = lerpf(pose.tail_curl, -0.5, share)
 	pose.tail_shake = maxf(pose.tail_shake, 0.03 * share)
-	pose.hop = lerpf(pose.hop, -0.09, share)
-	pose.leg_spread = lerpf(pose.leg_spread, 0.25, share)
+	pose.hop = lerpf(pose.hop, 0.0, share)
+	pose.leg_spread = lerpf(pose.leg_spread, 0.12, share)
 	for key: StringName in HANGING: pose.set(key, lerpf(pose.get(key), 0.0, share))
 	pose.left_arm = lerpf(pose.left_arm, 0.55, share)
 	pose.right_arm = lerpf(pose.right_arm, 0.55, share)
 	pose.left_elbow = lerpf(pose.left_elbow, 0.7, share)
 	pose.right_elbow = lerpf(pose.right_elbow, 0.7, share)
 
-const STRAIGHT: Array[StringName] = [&"lean", &"sway", &"twist", &"chest_lean", &"chest_sway", &"chest_twist", &"shift", &"look_nod", &"look_turn", &"head_turn", &"head_shift",
-	&"head_ahead", &"surge", &"left_head", &"right_head", &"stretch", &"raised_stretch"]
+## How far it bows at the hips, the chest and the neck, on its feet and on its seat, and how far it tilts its head to the side, in radians.
+const STANDING := Vector3(0.26, 0.42, 0.05)
+const SITTING := Vector3(0.06, 0.45, 0.08)
+const TILTS := 0.24
+## How much deeper it bows for each metre the other one is further down a slope, and up to how many of them.
+const DEEPER := 1.2
+const HIGHEST := 0.25
+const STRAIGHT: Array[StringName] = [&"lean", &"sway", &"twist", &"chest_lean", &"chest_sway", &"chest_twist", &"shift", &"squash", &"look_nod", &"look_turn",
+	&"head_turn", &"head_shift", &"head_ahead", &"surge", &"left_head", &"right_head", &"stretch", &"raised_stretch"]
 ## Those of a pose on its feet, whatever its arms did before.
 const HANGING: Array[StringName] = [&"left_leg", &"right_leg", &"left_arm_swing", &"right_arm_swing", &"left_elbow_way", &"right_elbow_way"]
 
 
 ## Whoever gives it with its right paw, `share` of the way there. Changes the pose. `turned` is how far the other one is to its left.
 ## `closer` is how far it steps towards them for it, in metres.
-static func give(pose: Joints, angle: float, turned: float, share: float, sits := false, closer := 0.0) -> void:
+static func give(pose: Joints, angle: float, turned: float, share: float, closer := 0.0) -> void:
 	var aside := _aside(angle)
 	# Only once the other one is out of the way
 	var steps := closer * smoothstep(0.35, 1.0, share)
 	pose.surge += steps * cos(turned)
 	pose.shift += steps * sin(turned)
-	pose.loose = maxf(pose.loose, share)
-	pose.hop += (0.13 if sits else 0.09) * share
-	pose.squash += 0.1 * share
+	# Sideways its feet go along
+	pose.loose = maxf(pose.loose, share * absf(sin(turned)))
+	pose.squash = lerpf(pose.squash, 0.0, share)
+	pose.hop = lerpf(pose.hop, TIPTOES, share)
 	pose.twist = lerpf(pose.twist, turned + lerpf(0.35, 0.15, aside), share)
 	pose.chest_twist = lerpf(pose.chest_twist, lerpf(0.5, 0.4, aside), share)
 	# That shoulder up
@@ -87,6 +106,8 @@ static func give(pose: Joints, angle: float, turned: float, share: float, sits :
 	for key: StringName in LOOKS: pose.set(key, lerpf(pose.get(key), 0.0, share))
 
 const LOOKS: Array[StringName] = [&"look_turn", &"look_nod", &"look_tilt"]
+## How far it's up on its toes, in metres.
+const TIPTOES := 0.025
 
 
 ## The most it steps ahead or back for it, in metres.
@@ -99,32 +120,61 @@ static func side_of(angle: float, has_lamp: bool) -> int: return -1 if angle >= 
 
 ## Where to stand for it, the best one first, as directions around whoever gets it. `from` is where the one who gives it comes from, and
 ## the last one is right there. Heads of those who sit are further up than of those who duck, so that's best done from the side.
-## Neither is it done from where a hat keeps them much further apart. With a lamp it's better on the side of the free paw.
+## Neither is it done from where a hat keeps them so far apart that no paw gets there. With a lamp it's better on the side of the free paw.
 static func ways_around(from: float, sits: bool, hat: String, own_hat: String, has_lamp: bool) -> Array[float]:
 	var near := 1.0 if from >= 0.0 and not has_lamp else -1.0
 	var ahead: Array[float] = [AHEAD * near, AHEAD * -near]
 	var aside: Array[float] = [ASIDE * near, ASIDE * -near]
-	var further := apart(aside[0], sits, hat, own_hat, 0.0) - apart(ahead[0], sits, hat, own_hat, 0.0)
-	var is_ahead := further > MUCH_FURTHER or (not sits and absf(from) < FROM_AHEAD)
+	var is_ahead := (not sits and absf(from) < FROM_AHEAD) or _is_out_of_reach(aside[0], ahead[0], sits, hat, own_hat)
 	var all: Array[float] = ahead + aside if is_ahead else aside + ahead
 	all.append(from)
 	return all
 
 
-## How far apart they are while it pats, in metres, so that there's air between their heads and hats. `higher` is by how much the other one is
-## further up.
-static func apart(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
+static func _is_out_of_reach(angle: float, other: float, sits: bool, hat: String, own_hat: String) -> bool:
+	var far := _reaches(angle, sits, hat, own_hat)
+	return far > TOO_FAR + MUCH_CLOSER and _reaches(other, sits, hat, own_hat) < far - MUCH_CLOSER
+
+
+## How far it is from the arm's joint to the closest spot on that head or hat while it pats, in metres, with the two so far `apart_`.
+static func _reaches(angle: float, sits: bool, hat: String, own_hat: String, apart_ := apart(angle, sits, hat, own_hat, 0.0)) -> float:
+	var both := _while_patting(angle, sits)
+	var is_left := angle >= 0.0
+	var way := Vector3(sin(angle), 0.0, cos(angle))
+	var head := Animal.head_of(both[0])
+	if sits: head.origin.y -= SITS_LOWER
+	var chest := Transform3D(Basis(Vector3.UP, angle + PI), way * apart_) * Animal.chest_of(both[1])
+	var shoulder := head.affine_inverse() * chest * ((Animal.LEFT_SHOULDER if is_left else Animal.RIGHT_SHOULDER) + Vector3.UP * SHRUGS)
+	var least := INF
+	for spot in _outline(hat, head.basis.inverse() * way): least = minf(least, spot.distance_to(shoulder))
+	return least
+
+
+## The poses of whoever gets it and whoever gives it.
+static func _while_patting(angle: float, sits: bool, higher := 0.0) -> Array[Joints]:
 	var got := Joints.new()
-	duck(got, angle, 0.0, sits, 1.0)
+	bow(got, angle, 0.0, sits, 1.0, higher)
 	var given := Joints.new()
-	give(given, angle, 0.0, 1.0, sits)
+	give(given, angle, 0.0, 1.0)
 	if angle >= 0.0: given.mirror()
-	return _between(got, given, angle, sits, hat, own_hat, higher)
+	return [got, given]
+
+
+## How far apart they are while it pats, in metres, so that there's air between their heads and hats, but less of it if the paw wouldn't
+## get there. `higher` is by how much the other one is further up.
+static func apart(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
+	var both := _while_patting(angle, sits, higher)
+	var far := _between(both[0], both[1], angle, sits, hat, own_hat, higher)
+	return far - clampf(_reaches(angle, sits, hat, own_hat, far) - TOO_FAR, 0.0, SPARE_AIR)
 
 
 ## The same for where they stand before and after it, when both have their heads up. From there it takes a step closer.
 static func stands(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
-	return maxf(_between(Joints.new(), Joints.new(), angle, sits, hat, own_hat, higher) + LOOKS_AROUND, apart(angle, sits, hat, own_hat, higher))
+	var got := Joints.new()
+	bow(got, angle, 0.0, sits, 1.0, higher)
+	# The bow begins first and ends last
+	var around := maxf(_between(Joints.new(), Joints.new(), angle, sits, hat, own_hat, higher) + LOOKS_AROUND, _between(got, Joints.new(), angle, sits, hat, own_hat, higher))
+	return maxf(around, apart(angle, sits, hat, own_hat, higher))
 
 
 static func _between(got: Joints, given: Joints, angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
