@@ -94,6 +94,9 @@ static func key_of(look: Dictionary, level: int) -> String:
 	if look.clothes != "none": body += "/" + look.clothes
 	var parts := PackedStringArray([body, "%s-covered-%d/%s" % [look.species, level, look.hat] if covers(look.hat) else "%s-bare-%d" % [look.species, level]])
 	if look.clothes != "none": parts.append("clothes-%s-%d" % [look.clothes, level])
+	# The line on the cloth around where its tail comes out
+	var tail := "%s-%s" % [look.clothes, look.species]
+	if tail in info.rims: parts.append("tail-%s-%d" % [tail, level])
 	if look.hat != "none": parts.append("hat-%s-%d" % [hat_on(look), level])
 	if look.glasses != "none": parts.append("glasses-%s-%d" % [look.glasses, level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])

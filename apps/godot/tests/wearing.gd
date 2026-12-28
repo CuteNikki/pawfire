@@ -35,6 +35,8 @@ const ALONG_ARM := [-0.18, -0.06]
 const AROUND := 0.02
 # How well it's known how far something stands off
 const RIGHT := 0.003
+# The largest step between two corners of the line around a tail, in radians
+const RIM_GAP := 0.45
 const LEFT_LEG := 4
 const RIGHT_LEG := 5
 const WAIST := 6
@@ -75,6 +77,7 @@ func run() -> void:
 	feet()
 	soles_free()
 	closes()
+	tail_rims()
 
 # Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
 func mouths() -> void:
@@ -407,6 +410,25 @@ func closes() -> void:
 				var chin := shape.intersect_ray(from, Vector3.UP)
 				if chin: most = maxf(most, chin.position.y)
 			is_true(top - most > LOOKS_UP, "a raincoat ends %.3f above the chin of a %s at level %d" % [top - most, species, level])
+
+# Wherever a tail comes out of clothes there's a line around it. The raincoat and the overalls go on below it, so it's all around there.
+func tail_rims() -> void:
+	for clothes: String in Looks.CLOTHES:
+		if clothes == "none": continue
+		for species: String in Looks.SPECIES:
+			var what := "%s-%s" % [clothes, species]
+			is_true(what in CharacterShapes.info.rims, "%s has no line around its tail" % what)
+			if clothes not in ["raincoat", "overalls"] or not CharacterShapes.species(species).tail.short: continue
+			for level in LEVELS:
+				var rim: CharacterPart = known["tail-%s-%d" % [what, level]]
+				var middle := Vector3.ZERO
+				for at in rim.positions: middle += at / rim.positions.size()
+				var ways: Array[float] = []
+				for at in rim.positions: ways.append(atan2(at.x - middle.x, at.y - middle.y))
+				ways.sort()
+				var most := ways[0] + TAU - ways[-1]
+				for i in ways.size() - 1: most = maxf(most, ways[i + 1] - ways[i])
+				is_true(most < RIM_GAP, "the line around the tail of %s-%d has a gap of %.2f" % [what, level, most])
 
 # How far clothes stand off beside an arm is what's known about them, for arms to hang down next to them and not in them
 func beside() -> void:
