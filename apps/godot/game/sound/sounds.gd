@@ -33,8 +33,18 @@ const VOLUMES: Dictionary[StringName, StringName] = {
 # What isn't heard while the player is somewhere else, unless they want all of it
 const IN_SIGHT: Array[StringName] = [SoundRecipes.NATURE, SoundRecipes.WORLD, SoundRecipes.MUSIC]
 
-# How loud all of it is next to voices, with everything at its loudest: Pawfire's 0.28, and the 4 decibels that its limit adds
-const LOUDNESS := 0.45
+# How loud all of it is together. Files are all equally loud, see `tools/bakery/mastering.ts`: the levels in `SoundRecipes` are right
+# as they are, and this is the one number to change if all of it should be louder or quieter next to voices.
+const LOUDNESS := 1.0
+# How much of the rest is left while someone talks, for every word to be heard, and how quickly it gets there and back, in seconds.
+# `Music` does that itself.
+const BEHIND_VOICES: Dictionary[StringName, float] = { SoundRecipes.NATURE: 0.55, SoundRecipes.WORLD: 0.7 }
+const BACKS_OFF := 0.25
+const COMES_BACK := 1.6
+# What's heard again and again gets quieter, such as the steps of a whole crowd: a sound may be there so many times at full volume
+# within about `FORGETS` seconds before it does. The player's own steps don't count.
+const ENOUGH := 1.5
+const FORGETS := 1.0
 # The bus all groups go to. Each of those has its own, called as the group.
 const BUS := &"sounds"
 # How quickly volumes change, in seconds
@@ -70,6 +80,11 @@ var _waiting: Array[StringName] = []
 var _unpacking: Array[AudioStream] = []
 var _soon: Array[Dictionary] = []
 var _loops: Array[SoundLoop] = []
+# How much there has been of each a moment ago, and when, in ms
+var _often: Dictionary[StringName, Vector2] = {}
+# Whether someone else talks, and how far the rest has got out of their way by now, from 0 to 1
+var _is_talking := false
+var _behind := 0.0
 # How loud each bus is, and should be
 var _now: Dictionary[StringName, float] = {}
 var _wanted: Dictionary[StringName, float] = {}
@@ -129,6 +144,9 @@ static func set_away(is_away: bool) -> void:
 	if is_away: the()._ease_volumes(INF)
 
 static func is_away() -> bool: return the()._is_away
+
+# Someone talks who can be heard, or nobody does anymore
+static func make_room(is_talking: bool) -> void: the()._is_talking = is_talking
 
 # Whether anything can be heard yet
 func is_awake() -> bool: return _is_awake
@@ -212,10 +230,19 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.stream = one.variants[variant]
 	player.bus = recipe.group
 	player.pitch_scale = pitch * 2.0 ** (randf_range(-varies, varies) if take < 0 else higher * varies)
-	player.volume_linear = recipe.level * volume * (MIDDLE if place == null else 1.0)
+	# Whatever is in the middle of the world is the player's own
+	var left := _again(name, volume, now) if place != null or not recipe.group in IN_SIGHT else 1.0
+	player.volume_linear = recipe.level * volume * left * (MIDDLE if place == null else 1.0)
 	_playing += 1
 	player.play(skip)
 	played.emit(name, volume, pitch, place)
+
+# How much of a sound is left after all of its kind that were heard a moment ago
+func _again(name: StringName, volume: float, now: int) -> float:
+	var often: Vector2 = _often.get(name, Vector2.ZERO)
+	var before := often.x * exp((often.y - now) / (FORGETS * 1000.0))
+	_often[name] = Vector2(before + volume * volume, now)
+	return 1.0 / sqrt(1.0 + before / ENOUGH)
 
 # One that's free. Those that come from a place have it.
 func _player(place: Variant) -> Node:
@@ -255,6 +282,7 @@ func make_placed() -> AudioStreamPlayer3D:
 	return player
 
 func _process(seconds: float) -> void:
+	_behind = move_toward(_behind, float(_is_talking), seconds / (BACKS_OFF if _is_talking else COMES_BACK))
 	_ease_volumes(seconds)
 	var now := Time.get_ticks_msec()
 	for one: Dictionary in _soon.duplicate():
@@ -285,9 +313,10 @@ func _set_volumes() -> void:
 func _ease_volumes(seconds: float) -> void:
 	for bus in _wanted:
 		var volume: float = _now.get(bus, -1.0)
-		if volume == _wanted[bus]: continue
-		volume = lerpf(maxf(0.0, volume), _wanted[bus], 1.0 - exp(-seconds / EASE))
-		if absf(volume - _wanted[bus]) < SMALL: volume = _wanted[bus]
+		var wanted := _wanted[bus] * lerpf(1.0, BEHIND_VOICES.get(bus, 1.0), _behind)
+		if volume == wanted: continue
+		volume = lerpf(maxf(0.0, volume), wanted, 1.0 - exp(-seconds / EASE))
+		if absf(volume - wanted) < SMALL: volume = wanted
 		_now[bus] = volume
 		# The browser can't do nothing at all
 		AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(bus), maxf(volume, 0.00001))
