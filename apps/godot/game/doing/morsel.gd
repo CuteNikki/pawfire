@@ -15,13 +15,16 @@ static var BROWNED: Array = [
 	[Cooking.STAGE_STARTS.dark, "#96623f"], [Cooking.STAGE_STARTS.burning, "#4a322b"], [Cooking.STAGE_STARTS.burning + 0.4, "#2c2526"],
 ].map(func(one: Array) -> Array: return [one[0], Paints.linear(Color(one[1]))])
 
-var length: float
+# As long as some of them are, until the browser has its shape
+var length := 0.2
+var _food: Variant
+# Not there yet while this is null
 var _shapes: HeldShapes
 var _name: String
 var _is_fish: bool
 var _paint: ShaderMaterial
-var _bites := -1
-var _done := -1.0
+var _bites := 0
+var _done := 0.0
 # How its shape lies on the stick
 var _own := Transform3D.IDENTITY
 
@@ -30,24 +33,33 @@ static func left_after(bites: int) -> float: return LEFT[mini(bites, LEFT.size()
 
 
 func _init(food: Variant) -> void:
+	_food = food
 	_is_fish = food is Dictionary
 	_name = food.kind if _is_fish else food
+	if _is_fish: length = minf(Prize.length_of(food), LONGEST)
+	Later.when_there(Later.THINGS, _take_shape)
+
+
+func _take_shape() -> void:
 	_shapes = HeldShapes.open("fish" if _is_fish else "foods")
-	if _is_fish:
-		length = minf(Prize.length_of(food), LONGEST)
-		_paint = Prize.paint_for(food, _shapes, _name)
+	if _is_fish: _paint = Prize.paint_for(_food, _shapes, _name)
 	else:
 		length = _shapes.lengths[_name]
 		_paint = HeldShapes.paint(_shapes.colors_of(_name), HeldShapes.USUAL_LINE * HeldShapes.SMALL)
 	material_override = _paint
-	bitten(0)
-	brown(0.0)
+	_show_bites()
+	_show_brown()
 
 
 # Has been bitten into so many `times`
 func bitten(times: int) -> void:
 	if times == _bites: return
 	_bites = times
+	if _shapes: _show_bites()
+
+
+func _show_bites() -> void:
+	var times := _bites
 	visible = left_after(times) > 0.0
 	if not visible: return
 	mesh = _shapes.meshes[_name if times == 0 else "%s-%d" % [_name, times]]
@@ -61,6 +73,11 @@ func bitten(times: int) -> void:
 func brown(done: float) -> void:
 	if done == _done: return
 	_done = done
+	if _shapes: _show_brown()
+
+
+func _show_brown() -> void:
+	var done := _done
 	var color: Vector3 = BROWNED[-1][1]
 	for i in range(1, BROWNED.size()):
 		if done >= BROWNED[i][0]: continue

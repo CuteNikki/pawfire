@@ -12,6 +12,8 @@ const QUITE_OFTEN := 1.0 / 125
 const LONGEST_FRAME := 0.05
 # How many ms of a frame there are for making the characters of those who are here already
 const ARRIVALS := 4.0
+# How long someone who joins waits for what only camps need, in seconds
+const WAITS := 6.0
 # How big a ball around someone is, for them and their shadow to be in the picture, in metres
 const AROUND := 3.0
 # How big a snowball is for the water, where 1 is a character, how much snow falls out of a tree that one hits, and how far below
@@ -142,9 +144,9 @@ func _ready() -> void:
 
 func is_ready() -> bool: return scene != null
 
-# What only camps need, which the menu doesn't wait for
+# What only camps need, which the menu doesn't wait for. If it still isn't there after a while, it appears once it is.
 func get_ready() -> void:
-	await Later.arrives(Later.THINGS)
+	await Later.arrives(Later.THINGS, WAITS)
 	await BrowserPage.prepare_shaders(season_seen(), true)
 
 # Goes to an island, with everything on it. What was there before stays until the new one is there.
