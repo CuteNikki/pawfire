@@ -24,6 +24,11 @@ const BUBBLES_END := 26.0
 const PALER := 12.0
 # Whoever has their feet this high isn't going under anymore, in metres
 const OUT_OF_WATER := 0.15
+# What someone does in words, as that's easier to tell than to see. Whoever dances, sits or hugs needs none.
+const ACTS: Dictionary[StringName, String] = {
+	&"wave": "waves", &"yes": "agrees", &"no": "disagrees", &"shrug": "shrugs", &"bow": "bows", &"kiss": "blows a kiss",
+	&"cheer": "cheers", &"laugh": "laughs", &"love": "loves it", &"shy": "feels shy", &"gasp": "gasps", &"cry": "cries", &"grumpy": "is grumpy",
+}
 # How far ahead of their feet to look for something that heads could get into, how wide those are, and how much lower they get, in metres
 const HEADS_AHEAD: Array[float] = [0.05, 0.12, 0.2, 0.3, 0.42]
 const HEAD_WIDE := 0.4
@@ -101,6 +106,8 @@ var _looked_ago := INF
 var _looked_doing := &""
 var _had_floatie := false
 var _is_in_fire := false
+# What they were last seen to do that has a word above their head
+var _acts := &""
 
 func _init(look: Dictionary, its_name := "", level := 0) -> void:
 	called = its_name
@@ -121,6 +128,12 @@ func set_look(look: Dictionary) -> void:
 	lamp.set_look(look)
 
 func at() -> Vector3: return animal.position
+
+# Does something that has an end or not, with a word for it above their head where it isn't plain to see
+func act_out(what: StringName, dance: Choreography = null, whom := "", times := -1) -> void:
+	animal.play(what, dance, whom, times)
+	tag.act(ACTS.get(what, ""), Animal.EMOTE_SECONDS.get(what, 0.0))
+	_acts = what
 
 # Who sat down in a campfire takes some of it along
 func _burn() -> void:
@@ -292,6 +305,9 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 	_state.outing = outing
 	_state.is_typing = is_typing
 	animal.update(_state, seconds)
+	if _acts and animal.emote != _acts:
+		_acts = &""
+		tag.act("")
 	_burn()
 
 # Whether they stand on the very same spot as before

@@ -386,7 +386,7 @@ func act(what: StringName, dance: Choreography = null, other := "") -> void:
 		if me.angler.is_fishing: me.angler.stop()
 		me.thrower.stop()
 	var times := dance.seed_ if dance else _count_of(what)
-	me.animal.play(what, dance, other, times)
+	me.act_out(what, dance, other, times)
 	session.emote(String(what), times, other)
 
 # --- Others
