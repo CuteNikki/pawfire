@@ -10,6 +10,8 @@ const FADES := [[1.0, 13.0, 1.0], [2.0, 13.0, 1.0], [5.0, 13.0, 0.5289256], [7.5
 const SHIFT := 12
 
 var heard := AudioEffectCapture.new()
+# All there was of what `peaks` heard, as power
+var _strength := 0.0
 
 func run() -> void:
 	for one: Array in FADES: is_near(Sounds.fading(one[0], one[1]), one[2], "fading at %s of %s" % [one[0], one[1]], 1e-6)
@@ -56,6 +58,32 @@ func run() -> void:
 	is_true(tenth < 0.45, "the tenth in a moment is a lot quieter: %.2f" % tenth)
 	is_near(sounds._again(&"dirt", 1.0, 110000), 1.0, "and later they're as loud as ever", 0.01)
 
+	# One that ends early, and leaves alone whatever is played there by now
+	var bite := Sounds.play_at(&"bite", Vector3(3, 0, 0), REACH)
+	var loud: float = bite.volume_linear
+	Sounds.fade_out(&"reel", bite, 0.1)
+	await wait(0.05)
+	is_equal(bite.volume_linear, loud, "another sound goes on")
+	Sounds.fade_out(&"bite", bite, 0.1)
+	await wait(0.2)
+	is_equal(bite.volume_linear, 0.0, "a bite is over right away")
+	is_true(sounds._fades.is_empty(), "and done with")
+	await wait(2.0)
+	is_true(bite in sounds._free_around, "and there for the next one")
+
+	# Someone else's step a moment ago doesn't take the player's own away, not even of someone who stands right in them
+	var here := Sounds.the().ears.position
+	for place: Vector3 in [here + Vector3(3, 0, 0), here + Vector3(0.3, 0, 0), here]:
+		var steps := [0]
+		var count := func(_name: StringName, _volume: float, _pitch: float, _place: Variant) -> void: steps[0] += 1
+		for i in 3:
+			Sounds.play_at(&"dirt", place, REACH)
+			sounds.played.connect(count)
+			Sounds.play_at(&"dirt", here, REACH, 1.0, 1.0, 0.0, true)
+			sounds.played.disconnect(count)
+			await wait(0.1)
+		is_equal(steps[0], 3, "every step of the player's own is heard with someone %.1f m away" % place.distance_to(here))
+
 	# From places: the camera looks along -z, so +x is on the right
 	Sounds.listen(Vector3(10, 1, 10), 0.0)
 	var right := await loudest(Vector3(15, 1, 10))
@@ -64,6 +92,16 @@ func run() -> void:
 	is_true(right.y > right.x * 3.0, "from the right: %s" % right)
 	is_true(left.x > left.y * 3.0, "from the left: %s" % left)
 	is_near(ahead.x / ahead.y, 1.0, "from ahead", 0.02)
+	# Someone else's step is as loud as the player's own, right from its beginning
+	for name: StringName in [&"stone", &"lantern"]:
+		var strength := func(place: Variant) -> float:
+			await peaks(func() -> void:
+				sounds._often.clear()
+				sounds._play(name, 1.0, 1.0, 0.0, place, place == null, 0.0, 0))
+			return _strength
+		var own: float = await strength.call(null)
+		var beside: float = await strength.call(Vector3(10, 1, 9))
+		is_near(linear_to_db(sqrt(beside / own)), 0.0, "%s is as loud a metre away as it is at the player" % name, 1.6)
 	Sounds.listen(Vector3(10, 1, 10), -PI / 2)
 	var turned := await loudest(Vector3(15, 1, 10))
 	is_near(turned.x / turned.y, 1.0, "what the player turns to is ahead", 0.02)
@@ -109,7 +147,10 @@ func peaks(run_it: Callable) -> Vector2:
 	run_it.call()
 	await wait(0.4)
 	var most := Vector2.ZERO
-	for frame in heard.get_buffer(heard.get_frames_available()): most = most.max(frame.abs())
+	_strength = 0.0
+	for frame in heard.get_buffer(heard.get_frames_available()):
+		most = most.max(frame.abs())
+		_strength += frame.length_squared()
 	return most
 
 func loudest(place: Vector3) -> Vector2: return await peaks(func() -> void: Sounds.play_at(&"landing", place, REACH))

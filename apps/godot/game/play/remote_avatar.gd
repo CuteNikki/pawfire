@@ -39,6 +39,11 @@ const ARRIVES_LATE := 0.3
 const BARE := &"without shadow"
 const LOOKS_EVERY := 1000.0
 
+# How long someone takes to grow when they come, and to shrink again when they leave, in seconds, and how small that is as a share
+const COMES := 0.4
+const LEAVES := 0.3
+const SMALLEST := 0.01
+
 var id := ""
 var motion: RemoteMotion
 # Whether they're far away behind the camera, where not even their shadow matters
@@ -53,6 +58,8 @@ var _patience := randf_range(1.0 - APART, 1.0 + APART)
 # Whether what they hold has no shadow, as they are too far away for that, and when to look for something new among it
 var _is_bare := false
 var _looks_at := 0.0
+# While they come or leave
+var _grows: Tween
 # What they do next: { emote, dance, to, seed, at }
 var _pending := {}
 
@@ -70,6 +77,25 @@ func _init(player: Dictionary, its_motion: RemoteMotion) -> void:
 	if player.snack: skewer.take(player.snack, true)
 	if player.snowball: thrower.have()
 	if player.emote: act_out(StringName(player.emote), dance_of(player.dance))
+
+# Gets there out of nothing, instead of from one frame to the next
+func come() -> void:
+	_be_as_big_as(SMALLEST)
+	_grows = create_tween()
+	_grows.tween_method(_be_as_big_as, SMALLEST, 1.0, COMES).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+# Goes the same way, and is gone after that. Nobody moves them anymore.
+func leave() -> void:
+	if _grows: _grows.kill()
+	_grows = create_tween()
+	_grows.tween_method(_be_as_big_as, scale.x, SMALLEST, LEAVES).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_grows.tween_callback(queue_free)
+
+# Around where they stand, with all that they hold
+func _be_as_big_as(share: float) -> void: transform = Transform3D(Basis.from_scale(Vector3.ONE * share), at() * (1.0 - share))
+
+# Their name is above them, as high as they are by now
+func label_spot() -> Vector3: return transform * super()
 
 static func dance_of(dance: Variant) -> Choreography: return Choreography.new(int(dance.seed), dance.since) if dance else null
 
@@ -112,7 +138,7 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	var has_moved := to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw
 	var every := BESIDE if is_beside else UNSEEN
 	if is_seen: every = SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0)
-	if not has_moved: every = maxf(every, _patience * _calm_for(distance, is_seen, CALM_FAR if seems > FAR[room] else (CALM_NEAR if seems > NEAR[room] else CALM)))
+	if not has_moved and not (_grows and _grows.is_running()): every = maxf(every, _patience * _calm_for(distance, is_seen, CALM_FAR if seems > FAR[room] else (CALM_NEAR if seems > NEAR[room] else CALM)))
 	# Those far away leave out at least every second frame, also where frames take longer than that
 	var is_too_soon: bool = _owed < every or (seems > FAR[room] and _owed == seconds and seconds < SLOWEST)
 	rests = is_too_soon and not _pending

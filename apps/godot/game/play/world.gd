@@ -153,7 +153,7 @@ func _init(its_session: Session) -> void:
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
-	heaven.feet.brushed.connect(func(_id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount))
+	heaven.feet.brushed.connect(func(id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount, id == session.you))
 	heaven.feet.ground_at = ground_below
 
 func _ready() -> void:
@@ -330,14 +330,16 @@ func _wet_rod(angler: Angler) -> void:
 	angler.rippled.connect(func(at: Vector3, wide: float) -> void: scene.nature.splashes.ring(at.x, at.z, wide))
 	angler.sprayed.connect(func(at: Vector3, count: int, speed: float) -> void: scene.nature.splashes.spray(at, count, speed))
 
-func _remove_other(id: String) -> void:
+# `at_once` is for when all of them are gone, as the player is somewhere else
+func _remove_other(id: String, at_once := false) -> void:
 	_waiting = _waiting.filter(func(one: Dictionary) -> bool: return one.id != id)
 	var other: RemoteAvatar = others.get(id)
 	if not other: return
 	if other.tag.slot: above.hide_label(AboveWorld.neighbor_slot)
 	above.take_out(other.tag)
 	lamps.remove(other.lamp.light)
-	other.queue_free()
+	if at_once: other.queue_free()
+	else: other.leave()
 	others.erase(id)
 	everyone.erase(id)
 	_animals = []
@@ -353,7 +355,7 @@ func _forget(id: String) -> void:
 func _clear_others() -> void:
 	_waiting.clear()
 	_soon.clear()
-	for id: String in others.keys(): _remove_other(id)
+	for id: String in others.keys(): _remove_other(id, true)
 
 # Adds those who were here before the player, as many as there's time for, and at least one
 func _add_waiting() -> void:
@@ -378,6 +380,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"welcome": _be_welcomed(event)
 		"joined":
 			_add_other(event.player)
+			if others.has(event.player.id): others[event.player.id].come()
 			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
@@ -585,8 +588,7 @@ func ground_below(at: Vector3) -> StringName:
 
 static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
-	const IN_WATER := 0.05
-	return (at.y < -IN_WATER and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
+	return (at.y < -Footing.AWASH and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
@@ -594,8 +596,8 @@ func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
-func _jump(id: Variant, pose: Pose) -> void:
-	noises.jump(pose.place(), id == session.you)
+func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
+	noises.jump(from, _is_in_water(from), id == session.you)
 	if scene.nature.puddles.is_in(pose.x, pose.z): scene.nature.splashes.puddle(pose.place(), PUDDLE_JUMP)
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
@@ -1001,6 +1003,7 @@ func _listen(seconds: float) -> void:
 	ambience.lightning = heaven.lightning if weather.is_stormy() else {}
 	ambience.fireworks = heaven.fireworks
 	ambience.is_home = not player.is_playing
+	ambience.flames = scene.things.flames_near(me.at())
 	ambience.roof = Surfaces.roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()
