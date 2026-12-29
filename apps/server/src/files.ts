@@ -18,7 +18,8 @@ export async function openFiles(folder: string) {
   // Only what's there when it starts, so nobody gets to anything else
   const names = (await readdir(folder, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(join(folder, '/').length));
+    .map((entry) => join(entry.parentPath, entry.name).slice(join(folder, '/').length))
+    .filter((name) => !name.startsWith('.'));
   const all = new Set(names);
 
   return (request: Request) => {
@@ -29,8 +30,9 @@ export async function openFiles(folder: string) {
     const headers = new Headers({
       ...HEADERS,
       'Content-Type': file.type,
-      // The names of those change whenever they do
-      'Cache-Control': name.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      // The names of those change whenever they do. Browsers that open their last tabs again show what they kept without asking,
+      // even with "no-cache", which would be an old game.
+      'Cache-Control': name.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
       Vary: 'Accept-Encoding',
     });
     const accepted = request.headers.get('Accept-Encoding') ?? '';

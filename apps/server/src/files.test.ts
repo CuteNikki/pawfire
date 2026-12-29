@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import { openFiles } from './files';
 
@@ -12,6 +12,7 @@ beforeAll(async () => {
   const folder = join(above, 'dist');
   await Bun.write(join(above, 'secret.txt'), 'secret');
   await Bun.write(join(folder, 'index.html'), '<p>game</p>');
+  await Bun.write(join(folder, '.builds.json'), '[]');
   await Bun.write(join(folder, 'assets/index-abc.js'), 'plain');
   await Bun.write(join(folder, 'assets/index-abc.js.gz'), Bun.gzipSync('squeezed'));
   const files = await openFiles(folder);
@@ -26,7 +27,7 @@ const get = (path: string, encoding = 'identity', method = 'GET') =>
 
 test('hands out the page and what belongs to it', async () => {
   const page = await get('/?camp=abc');
-  expect([page.status, await page.text(), page.headers.get('Cache-Control')]).toEqual([200, '<p>game</p>', 'no-cache']);
+  expect([page.status, await page.text(), page.headers.get('Cache-Control')]).toEqual([200, '<p>game</p>', 'no-store']);
   expect(page.headers.get('Content-Type')).toStartWith('text/html');
   const script = await get('/assets/index-abc.js');
   expect([await script.text(), script.headers.get('Cache-Control')]).toEqual([
@@ -43,7 +44,15 @@ test('takes the compressed copy for browsers that can read it', async () => {
 });
 
 test('has nothing else', async () => {
-  for (const path of ['/nothing.js', '/assets', '/assets/', '/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt'])
+  for (const path of [
+    '/nothing.js',
+    '/.builds.json',
+    '/assets',
+    '/assets/',
+    '/../secret.txt',
+    '/%2e%2e/secret.txt',
+    '/..%2fsecret.txt',
+  ])
     expect((await get(path)).status).toBe(404);
   expect((await get('/', 'identity', 'POST')).status).toBe(404);
 });
