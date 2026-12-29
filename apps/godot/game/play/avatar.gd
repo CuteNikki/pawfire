@@ -450,6 +450,11 @@ func _is_sheltered(spot: Vector3) -> bool:
 # Whether they have no paw left to hold something
 func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
 
+# Whether there's nothing to hear of them, and nothing that begins or ends either
+func _is_quiet(before: Audible) -> bool:
+	if angler.phase or skewer.phase or thrower.phase or _state.floating or not animal.is_quiet(): return false
+	return animal.emote == before.emote and animal.has_floatie == before.floatie and skewer.sticks == before.sticks and (lamp.kind if lamp.on else &"") == before.light
+
 # What they do with them after they moved. `time` is the server's clock, and `people` everyone whose food they could look at.
 func use_paws(seconds: float, time: float, people: Array[Animal]) -> void:
 	var has_none := has_no_paws()
@@ -468,6 +473,10 @@ func hear_all(ears: Vector3) -> void:
 	if now.at.distance_squared_to(ears) > Noises.SPLASH * Noises.SPLASH: return
 	_heard = changes
 	now.speed = pose.speed
+	if lamp.on: now.light_at = lamp.at
+	var was_quiet := now.is_quiet
+	now.is_quiet = _is_quiet(now)
+	if was_quiet and now.is_quiet: return
 	now.emote = animal.emote
 	now.shaking = animal.shaking()
 	var soaked := animal.soaked()
@@ -476,7 +485,6 @@ func hear_all(ears: Vector3) -> void:
 	now.floatie = animal.has_floatie
 	now.afloat = _state.floating
 	now.light = lamp.kind if lamp.on else &""
-	now.light_at = lamp.at
 	now.bell = animal.bell_speed
 	now.pats = animal.pats() if animal.is_patting() else 0
 	if now.pats: now.head = animal.head_top()

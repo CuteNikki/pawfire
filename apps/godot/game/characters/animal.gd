@@ -1366,6 +1366,8 @@ func pats() -> int: return Poses.pats_until(_takes.style, emote_seconds)
 func _shakes() -> bool: return emote == &"" or (emote == &"sit" and wet.soaked != &"feet")
 ## How hard it shakes the water out of its fur, up to 1.
 func shaking() -> float: return wet.shaking() if _shakes() else 0.0
+## Whether there's nothing to hear of it but its feet.
+func is_quiet() -> bool: return not (bell_speed or _under or _swims or is_burning() or emote == &"pat" or (_shakes() and wet.is_dripping()))
 ## What's still dripping of it: feet, belly, all or an empty name.
 func soaked() -> StringName: return wet.soaked if wet.is_dripping() else &""
 ## Whether it bows down for a pat, which every other emote waits for.
