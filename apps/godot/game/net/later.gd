@@ -25,9 +25,10 @@ const FRAME_MOST := 0.25
 # How much is taken over in one frame, in bytes: with Godot's usual 64 KB, that would take seconds
 const PIECE := 1 << 22
 
-# Whether the game has a pack already, and where it is otherwise. Tests change both.
+# Whether the game has a pack already, where it is otherwise, and where it goes. Tests change them.
 static var has: Callable = _has_first if OS.has_feature("web") else func(_pack: String) -> bool: return true
 static var address_of: Callable = BrowserPage.address_of
+static var folder := OS.get_temp_dir()
 static var _coming: Dictionary[String, bool] = {}
 static var _there: Dictionary[String, bool] = {}
 # Those that someone has waited for in vain already
@@ -85,7 +86,7 @@ static func _fetch(pack: String, tree: SceneTree) -> bool:
 	request.accept_gzip = false
 	request.download_chunk_size = PIECE
 	tree.root.add_child(request)
-	request.download_file = OS.get_temp_dir().path_join(pack)
+	request.download_file = folder.path_join(pack)
 	var ending: Array[int] = []
 	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void: ending.assign([result, code]))
 	if request.request(address_of.call(pack)) != OK: ending.assign([HTTPRequest.RESULT_CANT_CONNECT, 0])
