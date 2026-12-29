@@ -42,6 +42,7 @@ func run() -> void:
 	down_and_up_again()
 	smoothly_up_and_down()
 	onto_a_fire()
+	far_out()
 	world.free()
 	session.free()
 
@@ -138,6 +139,22 @@ func onto_a_fire() -> void:
 	is_equal([player.flight, line.said], ["", [{ type = "ghost", flying = false }]], "down on a fire is down")
 	is_true(highest - lowest > 0.4 and lowest < Surfaces.FIRE_HEIGHT + 0.1, "the fire sends them up from %.2f to %.2f m" % [lowest, highest])
 	answer(false, false)
+
+# Landing where there's only the sea ends on the shore, seen from the water
+func far_out() -> void:
+	var player := world.player
+	answer(false, true)
+	for angle in 8:
+		var out := Vector2.from_angle(angle * TAU / 8) * Here.land.half * 1.5
+		player.move_to(Pose.at(Vector3(out.x, 5.0, out.y), 0.0))
+		press()
+		var body := player.body
+		is_true(not Here.land.is_too_far(body.x, body.z), "on the shore")
+		var eyes := player.eyes()
+		var camera := eyes + Vector3(sin(world.orbit.yaw), 0.0, cos(world.orbit.yaw)) * world.orbit.distance
+		var higher := Here.land.terrain_height(camera.x, camera.z) - Here.land.terrain_height(body.x, body.z)
+		is_true(higher < 0.0, "the ground at the camera is %.1f m higher than where they land" % higher)
+		press()
 
 func is_smooth(what: String, does: Callable) -> void:
 	var body := world.player.body

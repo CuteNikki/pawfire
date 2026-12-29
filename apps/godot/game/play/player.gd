@@ -885,6 +885,9 @@ func fly(on: bool) -> void:
 		if not Here.land.is_too_far(body.x, body.z): return
 		# There's nothing out there to land on
 		var shore := Here.land.shore_near(body.x, body.z)
+		# Looking inland, with the camera out over the water: behind them there may be nothing but the bank
+		orbit.yaw = atan2(body.x - shore.x, body.z - shore.z)
+		yaw = orbit.yaw + PI
 		body.x = shore.x
 		body.z = shore.z
 		orbit.snap(eyes())
