@@ -6,6 +6,8 @@ extends MarginContainer
 
 # How long making a page may take in one frame, in microseconds: while the player waits for it, and ahead of time
 const WAITED_FOR := 6000
+# Where frames take long anyway, it's as much of one, or it would take too many of them
+const PART_OF_LONG := 0.3
 const AHEAD := 2000
 # How long it takes until it begins with those, in seconds, for what was just opened to be there first
 const RESTS := 0.4
@@ -41,7 +43,7 @@ func _turn() -> void:
 	if shown == null: _see(null)
 	elif not shown in _held:
 		_begin(shown, pages.page)
-		if H.later == null: _go_on(shown, WAITED_FOR)
+		if H.later == null: _go_on(shown, _time_for_it())
 		else:
 			# A part of a page that is made that way itself, and isn't seen before all of it is there
 			H.later.append(_see.bind(shown))
@@ -65,6 +67,8 @@ func _begin(key: Variant, page: Variant) -> void:
 	_held[key] = holder
 	_unmade[key] = { left = [H.fill_later.bind(holder, page)], page = page }
 	add_child(holder)
+
+func _time_for_it() -> int: return maxi(WAITED_FOR, int(get_process_delta_time() * PART_OF_LONG * 1_000_000))
 
 func _go_on(key: Variant, most: int) -> void:
 	_made_in = Engine.get_process_frames()
@@ -93,7 +97,7 @@ func _finish(key: Variant, page: Variant) -> void:
 
 func _process(seconds: float) -> void:
 	if pages.shown in _unmade:
-		if _made_in != Engine.get_process_frames(): _go_on(pages.shown, WAITED_FOR)
+		if _made_in != Engine.get_process_frames(): _go_on(pages.shown, _time_for_it())
 		return
 	_rest -= seconds
 	if _rest > 0 or not is_visible_in_tree(): return
