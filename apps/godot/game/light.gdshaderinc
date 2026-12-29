@@ -85,6 +85,11 @@ vec3 screen(vec3 color) {
 #define AS_ON_SCREEN(color) (color)
 // What Godot shows as that color: it takes a shorter way to the screen, which makes dark colors darker than they are
 vec3 shown(vec3 on_screen) { return pow((max(on_screen, 0.0) + 0.055) / 1.055, vec3(2.4)); }
+// What `shown(screen(color))` comes to, which is almost nothing: only what's very dark isn't the same after that
+vec3 there_and_back(vec3 color) {
+	vec3 all = max(color, 0.0);
+	return mix((all * 84.0 + 0.47) * all + 0.000834, all, step(0.0031308, all));
+}
 // The same for the `ALBEDO` of what's `unshaded`, which Godot takes there and back, as an `on_screen` color it should be
 vec3 unlit(vec3 on_screen) {
 	vec3 wanted = shown(on_screen);
@@ -95,6 +100,7 @@ vec3 unlit(vec3 on_screen) {
 #else
 // With Vulkan, `ScreenColors` has colors of the screen all the way
 vec3 shown(vec3 on_screen) { return on_screen; }
+vec3 there_and_back(vec3 color) { return screen(color); }
 vec3 unlit(vec3 on_screen) { return on_screen; }
 #define AS_ON_SCREEN(color) (color)
 #endif
@@ -151,10 +157,10 @@ float of_shadow(vec4 at, float attenuation, vec3 back) {
 // Fires and lamps glow softly instead of in steps
 vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	vec3 way = at.xyz - stands_at;
+	float of_reach = dot(way, way) / (at.w * at.w);
+	if (of_reach >= 1.0) return vec3(0.0);
 	float gone = length(way);
-	float of_reach = gone / at.w;
-	of_reach *= of_reach;
-	float window = clamp(1.0 - of_reach * of_reach, 0.0, 1.0);
+	float window = 1.0 - of_reach * of_reach;
 	float towards = dot(normal, way / max(gone, 0.0001));
 #ifdef LAMBERT
 	towards = max(towards, 0.0);
@@ -203,8 +209,8 @@ float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
 // Haze comes over everything last, in the colors of the screen, as in three.js. Up close there's none to work out.
 vec3 in_haze(vec3 color) {
 	float haze = haze_at(is_away);
-	vec3 on_screen = screen(color);
-	return shown(haze > 0.0 ? mix(on_screen, screen(haze_color), haze) : on_screen);
+	if (haze <= 0.0) return there_and_back(color);
+	return shown(mix(screen(color), screen(haze_color), haze));
 }
 
 // What another light makes of it, as what gets the right step on the screen when it's added there
@@ -216,28 +222,30 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	vec3 normal = normalize((inverse_view * vec4(view_normal, 0.0)).xyz);
 	if (studio == 1) return shown(screen(seen(mix(STUDIO_BELOW, STUDIO_ABOVE, normal.y * 0.5 + 0.5) + STUDIO_SUN * sun_tone(dot(normal, STUDIO_WAY), 1.0))));
 	if (studio == 2) return shown(screen(STUDIO_SHAPE));
+#ifndef ONE_ROUND
+	bool is_past_fire = is_past(fire_at);
+	bool is_past_lamp = is_past(lamp_at);
+	if (!is_sun && (color.r > color.g ? is_past_fire : is_past_lamp)) return vec3(0.0);
+#endif
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
 	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
 	for (int i = 0; i < lamp_count; i++) {
 		vec4 at = texelFetch(lamps, ivec2(i * 3, 0), 0);
-		light += of_lamp(at, texelFetch(lamps, ivec2(i * 3 + 1, 0), 0), normal) * past_table(at, texelFetch(lamps, ivec2(i * 3 + 2, 0), 0).xy);
+		vec3 way = at.xyz - stands_at;
+		if (dot(way, way) < at.w * at.w) light += of_lamp(at, texelFetch(lamps, ivec2(i * 3 + 1, 0), 0), normal) * past_table(at, texelFetch(lamps, ivec2(i * 3 + 2, 0), 0).xy);
 	}
 #ifdef ONE_ROUND
 	// The two with shadows as well, but without those
 	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
 	return in_haze(seen(light));
 #else
-	bool is_past_fire = is_past(fire_at);
-	bool is_past_lamp = is_past(lamp_at);
 	if (is_past_fire && fire_light.r > 0.0) light += of_lamp(fire_at, fire_light, normal);
 	if (is_past_lamp && lamp_light.r > 0.0) light += of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
 	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
-		if (is_past_fire) return vec3(0.0);
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
 		return added(light, light + fire * of_shadow(fire_at, attenuation, inverse_view[2].xyz));
 	}
-	if (is_past_lamp) return vec3(0.0);
 	if (!is_past_fire) light += of_lamp(fire_at, fire_light, normal);
 	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
 #endif

@@ -95,6 +95,10 @@ lamps={
 "type": "sampler2D",
 "value": ""
 }
+noise_corners={
+"type": "sampler2D",
+"value": "res://made/noise.res"
+}
 lamp_count={
 "type": "int",
 "value": 0

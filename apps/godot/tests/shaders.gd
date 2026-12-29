@@ -90,7 +90,7 @@ func names() -> void:
 		for name: String in outside: if name in inside: clashes.append("%s: %s" % [path.get_file(), name])
 	is_equal(clashes, PackedStringArray(), "nothing inside a function is called like a uniform")
 
-# Any numbers for the corners of a grid come from whole numbers, as Vulkan rounds fractions differently from each of the cells around them
+# Any numbers for the corners of a grid come from a picture, as Vulkan rounds fractions differently from each of the cells around them
 func noise() -> void:
 	var next_corner := RegEx.create_from_string("\\w+\\(\\w+ \\+ vec[23]\\((?:1\\.0, [01]\\.0|0\\.0, 1\\.0)")
 	var torn := PackedStringArray()

@@ -21,6 +21,9 @@ const float SKIRT = 0.7;
 const float TRODDEN = 0.8;
 // The same once a blizzard has blown over it for a while: just enough to still see where they are
 const float BLOWN_OVER = 0.22;
+// Up to how far onto the grass that goes, in metres, and how far around the edges of dirt, grass and sand those can be uneven
+const float TRODDEN_UNTIL = 1.1;
+const float NEAR_AN_EDGE = 0.7;
 
 varying float sandy;
 varying vec3 green;
@@ -59,7 +62,9 @@ void fragment() {
 	BEGIN;
 	float edge = about_at(spot.xz).a;
 	vec2 p = spot.xz;
-	float ragged = sin(p.x * 2.3 + p.y * 1.1) * 0.1 + sin(p.y * 3.1 - p.x * 1.7) * 0.1
+	// Only seen where one kind of ground ends
+	float ragged = 0.0;
+	if (abs(edge) < NEAR_AN_EDGE || spot.y - sandy < NEAR_AN_EDGE) ragged = sin(p.x * 2.3 + p.y * 1.1) * 0.1 + sin(p.y * 3.1 - p.x * 1.7) * 0.1
 		+ sin(p.x * 9.0 + sin(p.y * 7.0) * 1.5) * 0.035 + sin(p.y * 11.0 + sin(p.x * 8.0) * 1.5) * 0.035;
 	vec3 ground = mix(DIRT, green, above(0.0, edge + ragged * 1.6));
 	ground = mix(SAND, ground, above(0.0, spot.y - sandy + ragged * 0.6));
@@ -69,15 +74,22 @@ void fragment() {
 	ground *= 1.0 - wetness * 0.24;
 	if (snow_cover > 0.0) {
 		float drift = noise_at(p * 0.45) * 0.6 + noise_at(p * 1.7) * 0.28 + noise_at(p * 7.0) * 0.12;
-		// Turned, for its squares not to show
-		vec2 turned = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
-		float bits = noise_at(turned * 0.7) * 0.5 + noise_at(turned.yx * 1.9) * 0.35 + noise_at(turned * 5.0) * 0.15;
-		float trodden = 1.0 - smoothstep(-0.55, 0.45, edge + (bits - 0.5) * 1.3);
-		float lies = settled_above(snow_cover * 1.12 - 0.06 - mix(drift, bits, trodden) - trodden * mix(TRODDEN, BLOWN_OVER, snow_blown));
-		for (int i = 0; i < WARM; i++) {
-			float fire = length(p - fires[i].xy) + (drift - 0.5) * 1.6;
-			if (fires[i].z > 0.0) lies *= settled_above(fire - fires[i].z);
+		float bits = drift;
+		float trodden = 0.0;
+		if (edge < TRODDEN_UNTIL) {
+			// Turned, for its squares not to show
+			vec2 turned = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
+			bits = noise_at(turned * 0.7) * 0.5 + noise_at(turned.yx * 1.9) * 0.35 + noise_at(turned * 5.0) * 0.15;
+			trodden = 1.0 - smoothstep(-0.55, 0.45, edge + (bits - 0.5) * 1.3);
 		}
+		float lies = settled_above(snow_cover * 1.12 - 0.06 - mix(drift, bits, trodden) - trodden * mix(TRODDEN, BLOWN_OVER, snow_blown));
+		// How far it is to the closest place without any, which only has to be right around its edge
+		float warm = 1000.0;
+		for (int i = 0; i < WARM; i++) {
+			vec2 way = p - fires[i].xy;
+			if (fires[i].z > 0.0) warm = min(warm, (dot(way, way) / fires[i].z - fires[i].z) * 0.5);
+		}
+		lies *= settled_above(warm + (drift - 0.5) * 1.6);
 		lies *= settled_above(spot.y + (drift - 0.5) * 0.3 - 0.23);
 		ground = mix(ground, SNOW * (0.93 + drift * 0.1), lies);
 	}
