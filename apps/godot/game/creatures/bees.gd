@@ -5,6 +5,7 @@ extends Flock
 const TINTS: Array[String] = ["#ffffff"]
 const SEEN := 16.0
 const ROOM := 0.12
+const SMOOTH_TO := 9.0
 const FLIES := Vector3(0.35, 0.6, 70)
 const PACE := 2.2
 const AGILITY := 5.0
@@ -29,7 +30,9 @@ const CLEAR := 0.22
 const CLEAR_AT_ENDS := 0.16
 const CLOSEST := 0.08
 
-func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("bees", its_creatures, SEEN, ROOM, material)
+func _init(its_creatures: Creatures, material: ShaderMaterial) -> void:
+	super("bees", its_creatures, SEEN, ROOM, material)
+	smooth_to = SMOOTH_TO
 
 # From one flower to the next
 func plan(number: int, pause: Pause) -> Trip:

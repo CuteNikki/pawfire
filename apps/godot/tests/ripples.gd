@@ -63,7 +63,8 @@ func _along_the_edge(at: Vector3) -> void:
 	# How far the sides may be from straight lines, in metres
 	const STRAIGHT := 0.03
 	for i in 80: _be(at + Vector3(i * FORWARD, 0, i / EVERY * STEP), 2.0, i / 10)
-	var corners: PackedVector3Array = (_splashes.wakes.me as Wake).shape.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var corners := PackedVector3Array()
+	(_splashes.wakes.me as Wake).draw(corners, PackedFloat32Array(), PackedVector2Array(), 0.0)
 	var way := Vector2(FORWARD * EVERY, STEP).normalized()
 	# How far out the left side is all along the trail, but for its ends. It gets wider evenly, so the middle one of three is in between.
 	var out := PackedFloat32Array()

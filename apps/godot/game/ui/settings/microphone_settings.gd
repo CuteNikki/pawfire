@@ -15,10 +15,11 @@ var _found: Array = []
 var _bar: ProgressBar
 var _level := 0.0
 
-func mounted() -> void:
+func seen() -> void:
 	_found = Ui.game.microphones()
 	rerender()
 
+func put_away() -> void: _test(false)
 func _exit_tree() -> void: _test(false)
 
 func _test(on: bool) -> void:

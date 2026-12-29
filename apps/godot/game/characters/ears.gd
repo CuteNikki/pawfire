@@ -191,6 +191,10 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 		turns[length + i] = right * Quaternion(joint.hinge_right, -bent.w)
 
 
+## How fast their tips turn, in radians a second.
+func swings() -> float: return _speeds[-1].length() if _speeds else 0.0
+
+
 ## How far one of them twitches, from 0 to 1, and which one, and how each flops over. Remembers from when to when nothing changes about that.
 func _twitch(seed_: int, time: float) -> float:
 	var twitch := (_tickles if tickled else _twitches).at(seed_, time)
