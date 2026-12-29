@@ -36,8 +36,11 @@ func _hear(name: StringName) -> void:
 	if _held and not is_held: Learned.master(&"throw")
 	_held = is_held
 
+# Nor does the benchmark need any, where nobody plays, and which counts what's drawn
+func _is_quiet() -> bool: return props.get("is_quiet", false) or HudButton.are_covered
+
 func step(seconds: float) -> void:
-	if props.get("is_quiet", false): return
+	if _is_quiet(): return
 	_time += seconds
 	var before := _shown()
 	if Learned.is_new(): _follow_first(seconds)
@@ -68,7 +71,7 @@ func _is_busy_with_first() -> bool: return Learned.is_new() and not FIRST.all(Le
 
 # Which one there is right now, or none
 func _shown() -> StringName:
-	if props.get("is_quiet", false): return &""
+	if _is_quiet(): return &""
 	if _now: return _now
 	if Ui.device == &"touch" or Learned.knows(&"throw"): return &""
 	if UiState.the.snowball == &"held": return &"throw"

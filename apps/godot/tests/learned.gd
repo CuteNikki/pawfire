@@ -45,6 +45,14 @@ func _first_minutes() -> void:
 	is_equal(_pass(0.5), &"", "nothing at once")
 	is_equal(_pass(1.5), &"walk", "how to walk, first")
 	await _settle()
+	HudButton.are_covered = true
+	_row().rerender()
+	await _settle()
+	is_true(_pass(30) == &"" and _row().find_children("*", "Label", true, false).is_empty(), "not in the benchmark, where they would be drawn for nobody")
+	HudButton.are_covered = false
+	_row().rerender()
+	await _settle()
+	is_equal(_row()._shown(), &"walk", "it's still to come after that")
 	var words := _row().find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text)
 	is_equal(words, ["W", "A", "S", "D", "Walk"], "with the player's keys")
 	ui.set_device(&"touch")
