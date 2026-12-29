@@ -416,6 +416,7 @@ func hear_all() -> void:
 	now.shaking = animal.shaking()
 	var soaked := animal.soaked()
 	if soaked: now.soaked = soaked
+	now.flies = pose.flies
 	now.burning = animal.is_burning()
 	now.floatie = animal.has_floatie
 	now.afloat = _state.floating

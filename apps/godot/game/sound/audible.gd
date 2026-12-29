@@ -14,6 +14,8 @@ var emote := &""
 # How hard they shake themselves, up to 1, and how much of them got wet: 'feet', 'belly' or 'all'
 var shaking := 0.0
 var soaked := &"all"
+# Whether they fly
+var flies := false
 # Whether they, or their tail, are on fire
 var burning := false
 var floatie := false
@@ -71,6 +73,7 @@ var _emotes_for := INF
 func copy(from: Audible) -> void:
 	emote = from.emote
 	shaking = from.shaking
+	flies = from.flies
 	burning = from.burning
 	floatie = from.floatie
 	light = from.light

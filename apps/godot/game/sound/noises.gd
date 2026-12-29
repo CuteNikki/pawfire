@@ -77,6 +77,9 @@ const BELL_SHAKEN := 0.13
 # Whoever hops up and down in a campfire makes it puff each time: how loud, how high, and how much of its beginning is left out, for it to
 # be there with the paws, in seconds
 const HOT := [0.3, 1.5, 0.05]
+# A soft gust goes along with whoever takes off to fly: how loud and how high next to that of a stick, and how much of
+# its beginning is left out, in seconds
+const TAKES_OFF := [0.9, 0.5, 0.08]
 # What there is to hear of a snowball
 const SNOW_SOUNDS := {
 	&"scoop": &"snow_scoop", &"press": &"snow_press", &"throw": &"snow_throw", &"breaks": &"snow_breaks", &"hits": &"snow_hits",
@@ -239,6 +242,9 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	elif now.burning and last._goes_down and now.at.y > last._was_at: Sounds.play_at(&"flare", now.at, USUAL, HOT[0], HOT[1], 0.0, HOT[2])
 	last._goes_down = now.at.y < last._was_at
 	last._was_at = now.at.y
+	if now.flies and not last.flies:
+		Sounds.play_at(&"whip", now.at, USUAL, TAKES_OFF[0], TAKES_OFF[1], 0.0, TAKES_OFF[2])
+		Sounds.play_at(&"clothes", now.at, STEPS)
 	if now.floatie != last.floatie: Sounds.play_at(&"floatie" if now.floatie else &"floatie_off", now.at, USUAL)
 	if now.light != last.light: Sounds.play_at(now.light if now.light else &"out", now.at, USUAL)
 	if now.emote and now.emote != last.emote and now.emote != &"pat":

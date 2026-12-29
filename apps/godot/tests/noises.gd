@@ -105,6 +105,8 @@ func doing() -> void:
 	is_equal(await tell.call({ emote = &"", light = &"torch", light_at = cat.at }), ["torch 1.00"], "a torch")
 	is_near(noises._torch._wanted, 0.4, "it crackles", 0.001)
 	is_equal(await tell.call({ light = &"" }), ["out 1.00"], "it goes out")
+	is_equal(await tell.call({ flies = true }), ["whip 0.90", "clothes 1.00"], "takes off")
+	is_equal(await tell.call({ flies = false }), [], "comes down again")
 	is_equal(await tell.call({ fishing = &"cast", fishing_time = 0.1 }), [], "a cast begins")
 	is_equal(await tell.call({ fishing_time = 0.4 }), ["whip 1.00"], "the rod swings")
 	is_equal(await tell.call({ fishing_time = 1.0 }), ["bobber 1.00"], "the bobber lands")
