@@ -76,6 +76,27 @@ const SAME_HEIGHT := 0.3
 const OFF_LEAVES := 2.6
 const OFF_SNOW := 14.0
 const SNOWED_IN := 0.35
+# How much snow comes off a tree that a snowball hits: grains, one puff for so many of them and how big those are, in metres
+const OFF_TREE := 56
+const PUFF_EVERY := 4
+const PUFF_SIZE := 0.09
+# Those are lumps, so much bigger than what a foot throws up. More than that has no room next to its kind.
+const LUMPS := 1.55
+# How long that goes on, in seconds
+const SLIDES := 0.45
+# The edge of the branches of those whose snow slides off right there, for one that isn't scaled: how far out at the bottom and at the top,
+# and how high up those are, in metres. Whatever is further in can't be seen. Those with bare branches lose it from all of their crown.
+const SKIRTS := {
+	&"pine": [Vector2(1.95, 0.45), Vector2(1.0, 5.4)], &"christmasTree": [Vector2(1.55, 0.3), Vector2(0.5, 3.6)],
+}
+const SHAKY: Array[StringName] = [&"oak", &"birch"]
+# There, only puffs can be seen from further away: one for so many grains, and how big those are, in metres
+const CROWN_PUFF_EVERY := 3
+const CROWN_PUFF_SIZE := 0.13
+# How far to both sides of where it was hit, in radians, and how far up and down, in metres
+const SLIDES_ASIDE := 0.75
+const SLIDES_UP := 0.35
+const SLIDES_DOWN := 0.8
 
 const PRIORITY := 10
 
@@ -186,8 +207,8 @@ func puff(at: Vector3, color: Color, size: float, speed: Vector3) -> void:
 static func drift_at(at: Vector3, moment: float) -> float: return DRIFTS + maxf(0.0, Wind.blew_at(at, moment) - CALM) * BLOWN
 
 # With `random`, it's the same one for everyone. It may begin so many seconds later, or have begun that long ago below 0.
-# Someone who picked fewer of them only gets some, but for those that `always` have to be there.
-func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, random: Rounds.Chance = null, later := 0.0, always := false) -> void:
+# Someone who picked fewer of them only gets some, but for those that `always` have to be there. `size` is up to 1.55.
+func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, random: Rounds.Chance = null, later := 0.0, always := false, size := 1.0) -> void:
 	if between(random, 0, 1) > share and not always: return
 	var is_like: Dictionary = KINDS[kind]
 	var drift := drift_at(at, SharedTime.exact + later) if is_like.floats else 0.0
@@ -197,7 +218,7 @@ func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, random: 
 	if gone < time: return
 	var i := next_flake
 	var spin := between(random, 2, 6) * (1 if between(random, 0, 1) < 0.5 else -1)
-	var says := Basis(speed, Vector3(begins, lands, between(random, 0, TAU)), Vector3(between(random, 0, TAU), spin, is_like.id + between(random, 0.75, 1.25) / 2))
+	var says := Basis(speed, Vector3(begins, lands, between(random, 0, TAU)), Vector3(between(random, 0, TAU), spin, is_like.id + between(random, 0.75, 1.25) * size / 2))
 	flakes.multimesh.set_instance_transform(i, Transform3D(says, at))
 	# How fast the wind takes it along is where it would be seen through
 	flakes.multimesh.set_instance_color(i, Color(shaded(color, 0.92, 1.08, random), drift))
@@ -285,6 +306,34 @@ func burst(at: Vector3, much: float, way := Vector3.ZERO, wide := 1.0) -> void:
 	var spread := func() -> Vector3: return at + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.08 * wide
 	for i in roughly(7 * much): puff(spread.call(), SeasonLook.linear(DUST[&"snow"]), 0.12 * wide, out.call(1.3, 0.7))
 	for i in roughly(18 * much): flake(&"grain", spread.call(), SeasonLook.linear(GRAINS[&"snow"]), out.call(1.7, 1.5))
+
+# A snowball hit a tree somewhere: the snow that lies on it slides off, the same for everyone
+func shake_tree(tree: Prop, at: Vector3, snow_cover: float) -> void:
+	if snow_cover < SNOWED_IN: return
+	var random := Rounds.Chance.new(Rounds.seed_of(["snow", roundi(at.x * 10), roundi(at.y * 10), roundi(at.z * 10)]))
+	var snow := SeasonLook.linear(GRAINS[&"snow"])
+	var skirt: Array = SKIRTS.get(tree.kind, [])
+	var side := atan2(at.x - tree.x, at.z - tree.z)
+	var high := (at.y - tree.y) / tree.scale
+	for i in OFF_TREE:
+		var turn := side + between(random, -SLIDES_ASIDE, SLIDES_ASIDE)
+		var up := high + between(random, -SLIDES_DOWN, SLIDES_UP)
+		var out := 0.0
+		if skirt:
+			up = clampf(up, skirt[1].x, skirt[1].y)
+			out = remap(up, skirt[1].x, skirt[1].y, skirt[0].x, skirt[0].y)
+		else:
+			turn = random.next() * TAU
+			up = between(random, CROWNS[tree.kind][1].x, CROWNS[tree.kind][1].y)
+			out = between(random, CROWNS[tree.kind][0].x, CROWNS[tree.kind][0].y)
+		var way := Vector3(sin(turn), 0, cos(turn))
+		var from := Vector3(tree.x, tree.y, tree.z) + (way * out + Vector3.UP * up) * tree.scale
+		var later := random.next() * SLIDES
+		flake(&"grain", from, snow, way * between(random, 0.1, 0.8) + Vector3.UP * between(random, -0.4, 0.4), Rounds.Chance.new(int(random.next() * Rounds.MASK)), later, false, LUMPS)
+		if i % (PUFF_EVERY if skirt else CROWN_PUFF_EVERY) == 0: puff(from, SeasonLook.linear(DUST[&"snow"]), PUFF_SIZE if skirt else CROWN_PUFF_SIZE, way * 0.4 + Vector3.DOWN * 1.2)
+
+# Whether any comes off it. The old tree is too thick to shake.
+static func is_shaky(kind: StringName) -> bool: return SKIRTS.has(kind) or kind in SHAKY
 
 # Leaves on the ground fly up again around someone's feet. Whether there were any.
 func kick(at: Vector3, yaw: float, speed: float) -> bool:

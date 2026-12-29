@@ -30,13 +30,13 @@ const PLANE_BOTTOM := 5
 const SNOW_PLOP := 0.25
 # How close to the ground of a puddle one has to end to fall into it, in metres
 const SNOW_ON_GROUND := 0.2
-const OFF_BRANCHES := 2.2
-const BELOW_BRANCHES := 0.5
-# The same for snow that slides off a tree by itself, how wide next to a snowball, and how loud it lands, up to how many metres away
+# Snow that slides off a tree by itself, next to a snowball: how much, how wide, and how loud it lands, up to how many metres away
 const SLIDES := 1.4
 const SLIDES_WIDE := 2.5
 const SLIDES_LOUD := 0.5
 const SLIDES_HEARD := 24.0
+# How far from its trunk, next to what's in the way there, a snowball still hit a tree, in metres
+const BY_TRUNK := 0.3
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
 const PAD_TURNS := 2.9
 const PAD_TILTS := 1.9
@@ -569,7 +569,21 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 	if scene.things.douse(at) >= 0: noises.hiss(at)
 	noises.snow(at, &"breaks")
 	heaven.flying.burst(at, 1.0, way)
-	if on == &"branches": heaven.flying.burst(at - Vector3(0, BELOW_BRANCHES, 0), OFF_BRANCHES)
+	var tree := _tree_at(at, on)
+	if tree: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+
+# The one whose branches or trunk a snowball hit there, or null
+func _tree_at(at: Vector3, on: StringName) -> Prop:
+	var closest: Prop = null
+	var least := INF
+	for props: Array[Prop] in [Here.land.near(at.x, at.z), _things()]:
+		for prop in props:
+			if not Particles.is_shaky(prop.kind): continue
+			var away := Vector2(at.x - prop.x, at.z - prop.z).length()
+			if away >= least or on == &"solid" and away > prop.radius + BY_TRUNK: continue
+			least = away
+			closest = prop
+	return closest
 
 # --- Feet
 
