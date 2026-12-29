@@ -13,9 +13,38 @@ const RATES: Array[float] = [30, 60, 144, 360]
 func run() -> void:
 	_stays_up()
 	_gets_ashore()
+	_goes_along_the_buoys()
 	_looks()
 	_jumps()
 	_soaks()
+
+# Whoever swims against the end of the sea at an angle goes along it like on rails: they neither stop every other frame nor zigzag
+func _goes_along_the_buoys() -> void:
+	for island in ISLANDS:
+		var land := Land.new(island[0], island[1])
+		var widest := 0.0
+		var furthest := 0.0
+		var stops := 0
+		for i in 24:
+			var out := Vector2.from_angle(i * TAU / 24 + 0.05)
+			var at := out * land.half * 0.5
+			while not land.is_too_far(at.x + out.x, at.y + out.y): at += out * 0.5
+			var body := Body.new(at.x, -Movement.SWIM_DEPTH, at.y)
+			var way := out.rotated(0.9 if i % 2 else -0.9)
+			var intent := Intent.new()
+			intent.swims = true
+			intent.x = way.x
+			intent.z = way.y
+			for k in 300:
+				var last := Vector2(body.x, body.z)
+				Movement.step(land, body, intent, FRAME)
+				furthest = maxf(furthest, land.out_at_sea(body.x, body.z))
+				if k < 120 or not land.is_too_far(last.x + way.x * 0.1, last.y + way.y * 0.1): continue
+				widest = maxf(widest, absf(land.out_at_sea(body.x, body.z) - land.out_at_sea(last.x, last.y)))
+				if last.distance_to(Vector2(body.x, body.z)) < 0.005: stops += 1
+		is_true(widest < 0.01, "%s: along the buoys they're moved in or out by up to %.1f cm a frame" % [island, widest * 100.0])
+		is_true(not stops, "%s: along the buoys they stop in %d frames" % [island, stops])
+		is_true(furthest <= Land.SEA_REACH, "%s: they get %.3f m out" % [island, furthest])
 
 func _stays_up() -> void:
 	var land := Land.new(Land.HUB_SIZE, Land.HUB_SEED)

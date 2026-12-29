@@ -79,6 +79,12 @@ static func step(land: Land, body: Body, intent: Intent, seconds: float, things:
 		x = body.x
 		z = body.z
 
+	# At the end of the sea they go along its edge, evenly
+	if land.is_too_far(x, z) and not land.is_too_far(body.x, body.z):
+		var on := land.within_reach(x, z)
+		x = on.x
+		z = on.z
+
 	# Blocked ahead, a player slides along whichever axis is still free
 	if _can_enter(land, body, x, z, intent.floats):
 		body.x = x
