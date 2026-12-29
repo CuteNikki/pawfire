@@ -2437,9 +2437,11 @@ func _put_paws_down(state: State) -> void:
 	var elbow := back.basis * Sneaks.ELBOW_TO
 	for is_left: bool in [true, false]:
 		var spot := Vector3(Sneaks.PAW_AT.x, 0.0, Sneaks.PAW_AT.y).lerp(Sneaks.paw(is_left, _paws_stride, _paws_speed), walks)
+		# On the ground it's almost straight, and it folds as the paw is lifted to get ahead
+		var folds := lerpf(Sneaks.ELBOW_FOLDS, 1.0, minf(1.0, spot.y / Sneaks.PAW_LIFTS))
 		spot.y += steps + PAW_ON_GROUND
 		if not is_left: spot.x = -spot.x
-		_put_paw(is_left, share, back * (slope * spot + Vector3.UP * (_paws_up.x if is_left else _paws_up.y)), elbow, Sneaks.ELBOW_FOLDS)
+		_put_paw(is_left, share, back * (slope * spot + Vector3.UP * (_paws_up.x if is_left else _paws_up.y)), elbow, folds)
 
 
 ## How much lower its head is than that of someone who stands, in metres, because it wants to be.

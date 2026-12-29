@@ -19,6 +19,9 @@ const FOURS_FOLD := 0.16
 const FOURS_NOD := -1.14
 ## And how far the head is up above the back then, in metres.
 const FOURS_HEAD := 0.13
+## How much higher the chest is while it crawls, by how much less the hips lean, in radians, and how much further up they are, in metres: the
+## body goes over a paw on a straight arm, which only folds to get ahead again.
+const CRAWLS_UP := Vector2(0.09, 0.006)
 ## Where paws stand then, out to their own side and ahead of the hips, in metres, straight below the shoulders, where elbows go, and how far
 ## feet are behind and out.
 const PAW_AT := Vector2(0.15, 0.205)
@@ -241,6 +244,9 @@ static func _stretches(pose: Joints, time: float, _effort: float) -> void:
 # How a body goes on all fours, whose hips turn against its shoulders
 static func _crawl(pose: Joints, steps: Stride, stride: float, effort: float, sways := 1.0) -> float:
 	_get_on_paws(pose)
+	pose.lean -= CRAWLS_UP.x
+	pose.nod += CRAWLS_UP.x
+	pose.rise += CRAWLS_UP.y
 	steps.go(pose, stride, effort * Gaits.FAST)
 	var quick := stride * steps.rate
 	pose.sway = cos(quick) * -0.07 * sways
