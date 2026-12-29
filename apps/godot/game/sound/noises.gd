@@ -159,7 +159,7 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 		var last: Audible = _before.get(id)
 		if last:
 			last._owed += seconds
-			if now.is_same: continue
+			if now.is_same or (now.is_quiet and last.is_quiet): continue
 			_hear(now, last, last._owed, id == me)
 			last._owed = 0.0
 		else:
@@ -171,7 +171,8 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	last._gurgles -= seconds
 	last._silent -= seconds
-	var pulls := now.strokes != last.strokes
+	# Nobody counts them for those who are quiet
+	var pulls := not last.is_quiet and now.strokes != last.strokes
 	if pulls and now.afloat and not now.emote and now.speed > DRIFTING: _play(is_me, &"swim", now.at, USUAL, effort(now.speed))
 	var shakes := now.shaking > SHAKING
 	_ring(now, last, shakes, is_me)

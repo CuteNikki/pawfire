@@ -66,7 +66,7 @@ func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) 
 	dry = 1.0 - heaven.weather_now.wetness
 	time += seconds
 	if footprints: footprints.tell(time)
-	for id: Variant in seen.keys(): if not walkers.has(id): seen.erase(id)
+	if not walkers.has_all(seen.keys()): for id: Variant in seen.keys(): if not walkers.has(id): seen.erase(id)
 	if seconds <= 0: return
 	for id: Variant in walkers:
 		var walker: Dictionary = walkers[id]

@@ -48,7 +48,7 @@ var id := ""
 var motion: RemoteMotion
 # Whether they're far away behind the camera, where not even their shadow matters
 var is_away := false
-# Whether they only stand around in this frame, with every limb where it was, and seconds since what they hold last moved
+# Whether they only stand around in this frame, with every limb where it was, and seconds since `use_paws`
 var rests := false
 var holding_owed := 0.0
 # Seconds that passed since they last moved a limb. They begin anywhere, for not all of them to do so in the same frame.
@@ -123,28 +123,31 @@ func _cast_held(now: float) -> void:
 				one.remove_from_group(BARE)
 
 # `distance` is how far away the camera is, `away` the player, and `is_seen` whether they're in the picture, and `is_beside` whether
-# at least their shadow may be. `now` is this device's clock. Returns whether what's above them can be seen.
-func show_at(clock: ServerClock, now: float, seconds: float, view: float, distance: float, away: float, is_seen: bool, is_beside: bool, is_crowded: bool) -> bool:
-	var to := motion.at(clock.playback_time(now))
+# at least their shadow may be. `now` is this device's clock, and `time` the server's. Returns whether what's above them can be seen.
+func show_at(time: float, now: float, seconds: float, view: float, distance: float, away: float, is_seen: bool, is_beside: bool, is_crowded: bool) -> bool:
+	var to := motion.at(time - ServerClock.PLAYBACK_DELAY)
 	animal.set_distance(distance, is_crowded)
 	if animal.is_far != _is_bare or (_is_bare and now >= _looks_at): _cast_held(now)
 	is_away = not is_beside and distance > AWAY
-	var has_label := fade_label(away, is_crowded)
+	var has_bubbles := tag.has_bubbles()
+	var has_label := fade_label(away, is_crowded, has_bubbles)
 	_owed += seconds
+	holding_owed += seconds
 	# From further away nobody sees every little move, but where they are matters
-	var room := &"crowded" if is_crowded else &"usual"
 	var seems := distance * Animal.smaller()
-	looks_less = seems > NEAR[room]
-	var has_moved := to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw
+	var is_near: bool = seems <= (NEAR.crowded if is_crowded else NEAR.usual)
+	var is_distant: bool = seems > (FAR.crowded if is_crowded else FAR.usual)
+	looks_less = not is_near
+	var has_moved := not motion.stays and (to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw)
 	var every := BESIDE if is_beside else UNSEEN
-	if is_seen: every = SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0)
-	if not has_moved and not (_grows and _grows.is_running()): every = maxf(every, _patience * _calm_for(distance, is_seen, CALM_FAR if seems > FAR[room] else (CALM_NEAR if seems > NEAR[room] else CALM)))
+	if is_seen: every = SLOW if is_distant else (0.0 if is_near else QUICK)
 	# Those far away leave out at least every second frame, also where frames take longer than that
-	var is_too_soon: bool = _owed < every or (seems > FAR[room] and _owed == seconds and seconds < SLOWEST)
+	var is_too_soon: bool = _owed < every or (is_distant and _owed == seconds and seconds < SLOWEST)
+	if not is_too_soon and not has_moved and not (_grows and _grows.is_running()): is_too_soon = _owed < _patience * _calm_for(distance, is_seen, CALM_FAR if is_distant else (CALM if is_near else CALM_NEAR))
 	rests = is_too_soon and not _pending
 	# The dots of whoever writes jump up and down, however calm they are
-	_tag_owed = _tag_owed + seconds if tag.has_bubbles() else 0.0
-	if _tag_owed > 0.0 and _tag_owed >= (SLOW if seems > NEAR[room] else 0.0):
+	_tag_owed = _tag_owed + seconds if has_bubbles else 0.0
+	if _tag_owed > 0.0 and _tag_owed >= (0.0 if is_near else SLOW):
 		tag.update(_tag_owed)
 		_tag_owed = 0.0
 	if rests:
@@ -160,8 +163,13 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 		if _pending.emote: act_out(_pending.emote, _pending.dance, _pending.to, _pending.times)
 		else: animal.stop_looping()
 		_pending = {}
-	update(to, passed, clock.time(now), view, motion.moment, motion.outing)
+	update(to, passed, time, view, motion.moment, motion.outing)
 	return has_label
+
+# What they hold only moves along with them, so this is only for those who don't rest
+func use_paws(_seconds: float, time: float, people: Array[Animal], _reaches := true) -> void:
+	super(holding_owed, time, people, true)
+	holding_owed = 0.0
 
 # Only `show_at` does, see there
 func _update_tag(_seconds: float) -> void: pass

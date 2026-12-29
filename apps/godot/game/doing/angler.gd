@@ -110,6 +110,9 @@ var spot := Vector3.ZERO
 var caught := {}
 # How many times something nibbled
 var nibbles := 0
+# Whether there's nothing of it left to see
+var is_idle: bool:
+	get: return not phase and _drawn == 0.0 and _returning < 0.0 and not _thrown
 # Whether there's a line in the water, or on its way there
 var is_fishing: bool:
 	get: return phase == &"cast" or phase == &"wait" or phase == &"bite"

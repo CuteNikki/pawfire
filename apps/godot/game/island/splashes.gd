@@ -268,12 +268,15 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 		if visitors.has(id): continue
 		seen.erase(id)
 		_leave_wake(id)
+	var has_puddles := puddles and puddles.level > 0
 	for id: Variant in visitors:
 		var who: Dictionary = visitors[id]
+		var last: Seen = seen.get(id)
+		# Whoever just stands there on dry ground gets no wetter
+		if last and last.is_dry and not has_puddles and who.get(&"rests", false): continue
 		var at: Vector3 = who.at
 		var speed: float = who.speed
 		var steps: int = who.get("steps", 0)
-		var last: Seen = seen.get(id)
 		if not last:
 			last = Seen.new()
 			last.at = at
@@ -282,8 +285,7 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 		elif last.at.distance_squared_to(at) > APART * APART:
 			last.at = at
 			_leave_wake(id)
-		# Whoever just stands there on dry ground gets no wetter
-		elif last.is_dry and last.at == at and last.steps == steps and (not puddles or puddles.level <= 0): continue
+		elif last.is_dry and last.at == at and last.steps == steps and not has_puddles: continue
 		# Most of them are nowhere near any
 		var ground := land.terrain_height(at.x, at.z)
 		var warm := land.in_spring(at.x, at.y, at.z)
@@ -318,7 +320,7 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 			else: _leave_wake(id)
 		else:
 			_leave_wake(id)
-			last.is_dry = not puddles or puddles.level <= 0
+			last.is_dry = not has_puddles
 			if not last.is_dry: _stir_puddle(last, at, speed, who.foot if steps != last.steps else Vector3.INF, seconds)
 		last.at = at
 		last.steps = steps
