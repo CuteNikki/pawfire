@@ -255,6 +255,7 @@ class Compiler {
       all[name] = (program, ...others) => before(program?.ready ?? program, ...others);
     }
     const [locate, put, number] = [gl.getUniformLocation.bind(gl), gl.uniformBlockBinding.bind(gl), gl.uniform1i.bind(gl)];
+    const numbers = gl.uniform1iv.bind(gl) as (...args: unknown[]) => void;
     gl.getUniformLocation = (program, name) => {
       const place = locate(program, name);
       if (place && program.ready) (program.ready.pictures ??= new Map()).set(name, place);
@@ -263,6 +264,11 @@ class Compiler {
     gl.uniform1i = (place, unit) => {
       if (place) place.unit = unit;
       number(place, unit);
+    };
+    // Godot says it this way for the pictures of materials, one at a time
+    gl.uniform1iv = (place: WebGLUniformLocation | null, units: Iterable<number> | ArrayLike<number>, from = 0, count = 0) => {
+      if (place) place.unit = (units as ArrayLike<number>)[from];
+      numbers(place, units, from, count);
     };
     gl.uniformBlockBinding = (program, block, at) => {
       if (program.ready) (program.ready.blocks ??= new Map()).set(block, at);
