@@ -2,6 +2,9 @@ class_name UiSheet
 extends Container
 # Where a menu goes: as high as what's in it needs, up to all the room there is. What scrolls in it gets smaller then.
 
+# All that are there, for the world to know what nobody sees of it
+const ALL := &"sheets"
+
 # How much of the screen it leaves free at the left, top, right and bottom
 var edges := Vector4(16, 16, 16, 16):
 	set(next):
@@ -32,6 +35,7 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 func _enter_tree() -> void:
+	add_to_group(ALL)
 	if Ui.is_calm: return
 	const APPEARS := 0.12
 	modulate.a = 0

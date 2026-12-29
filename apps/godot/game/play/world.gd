@@ -8,6 +8,10 @@ const CROWD := 16
 const OFTEN := 1.0 / 75
 # The same for small animals, which are quick
 const QUITE_OFTEN := 1.0 / 125
+# And whether there's anything or anyone to do something with, while there isn't yet
+const FINDS := 1.0 / 15
+# And what everyone does that can be heard: a sound that comes a frame later doesn't seem late
+const HEARS := 1.0 / 32
 # A frame never counts for more than this, so a pause doesn't end in a leap
 const LONGEST_FRAME := 0.05
 # How many ms of a frame there are for making the characters of those who are here already
@@ -99,9 +103,11 @@ var _others_in_view: Array[Plane] = []
 # Whether it's only made to look like night for a picture that nobody sees
 var _tries_night := false
 var _points_at_board := false
+var shield: Shield
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
-var _hearing_owed := OFTEN
+var _finding_owed := FINDS
+var _hearing_owed := HEARS
 # Seconds since small animals last moved
 var _creatures_owed := 0.0
 
@@ -113,6 +119,8 @@ func _init(its_session: Session) -> void:
 	table = AtTable.new(session)
 	everyone[""] = me
 	for part: Node in [heaven, lamps, me, far_shadows, snowballs, orbit, portraits, finds, maps]: add_child(part)
+	shield = Shield.new(orbit.camera)
+	orbit.camera.add_child(shield)
 	lamps.add(me.lamp.light)
 	above.add(me.tag)
 	above.own = me.tag
@@ -664,8 +672,12 @@ func _process(delta: float) -> void:
 	_use_paws(seconds)
 	far_shadows.update(everyone.values(), me.at())
 	FrameReport.mark(&"paws")
-	player.find_neighbor()
-	player.find_offer()
+	# What's there is shown where it is in every picture
+	_finding_owed += seconds
+	if player.neighbor or player.offer or _finding_owed >= FINDS:
+		_finding_owed = 0.0
+		player.find_neighbor()
+		player.find_offer()
 	player.find_snow(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
@@ -674,6 +686,7 @@ func _process(delta: float) -> void:
 	var eyes := view.eyes()
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
+	shield.update(seconds)
 	FrameReport.mark(&"camera")
 	_place_labels()
 	FrameReport.mark(&"labels")
@@ -841,6 +854,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	FrameReport.mark(&"creatures")
 	var splashes := scene.nature.splashes
 	for one: Avatar in everyone.values():
+		if one is RemoteAvatar and one.is_away: continue
 		one.skewer.stir(splashes)
 		var animal := one.animal
 		if animal.sinking() > 0: splashes.struggle(one.at(), animal.sinking(), seconds)
@@ -905,6 +919,11 @@ func _follow_sky() -> void:
 func _find_walkers(seconds: float) -> void:
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
+		# Whoever didn't move at all is as they were
+		if one is RemoteAvatar and one.rests and _visitor_of.has(id):
+			_visitor_of[id].still += seconds
+			_visitor_of[id].is_shown = one.visible
+			continue
 		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO })
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
@@ -931,12 +950,14 @@ func _find_walkers(seconds: float) -> void:
 func _listen(seconds: float) -> void:
 	Sounds.listen(me.at(), orbit.yaw)
 	_hearing_owed += seconds
-	if _hearing_owed < OFTEN: return
+	if _hearing_owed < HEARS: return
 	seconds = _hearing_owed
 	_hearing_owed = 0.0
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		one.hear_all()
+		# Nobody hears anything of those who are further away
+		if one.pose.place().distance_squared_to(me.at()) > Noises.SPLASH * Noises.SPLASH: one.audible.at = one.pose.place()
+		else: one.hear_all()
 		if voice:
 			var heard: Hearing.Heard = voice.heard.get(id)
 			one.show_voice(heard.level if heard else -1.0, heard != null and heard.talks, heard != null and heard.is_silenced)

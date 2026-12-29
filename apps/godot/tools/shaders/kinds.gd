@@ -42,7 +42,7 @@ func _rare() -> Node3D:
 	var all := Node3D.new()
 	all.add_child(Prize.new({ kind = "perch", size = 30.0, style = 0 }))
 	all.add_child(DroppedStick.new(BoxMesh.new(), PackedVector3Array(), Transform3D.IDENTITY, 0, 1, 0.01))
-	all.add_child(Wake.new(world.scene.nature.splashes.wake_material, 0))
+	all.add_child(Wakes.new(world.scene.nature.splashes.wake_material))
 	return all
 
 func _look() -> void:

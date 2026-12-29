@@ -70,7 +70,7 @@ var flames: MultiMesh
 # How much of each there is, from 0 to 1 (`WeatherNow`)
 var rain := 0.0
 var snow := 0.0
-var logs: Dictionary[Prop, int] = {}
+var logs: Dictionary[Prop, ThingTop] = {}
 var table_lights: Array[Lamps.Glow] = []
 var is_made := false
 var _flames_paint: ShaderMaterial
@@ -113,7 +113,7 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		else:
 			if not groups.has(key): groups[key] = ThingJoiner.new()
 			groups[key].add(shape, at, number if prop.kind == &"campfire" else -1)
-			if prop.kind == &"log": logs[prop] = number
+			if prop.kind == &"log": logs[prop] = ThingTop.new(shape)
 			if prop.kind == &"campfire": _add_fire(prop, number)
 		if pause.is_due(): await pause.over()
 	for i in land.decks.size():
@@ -128,13 +128,15 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		decks.append(deck)
 		deck_ways.append(way)
 		if pause.is_due(): await pause.over()
-	for key in groups: _draw(groups[key].shape().mesh(), paints.things.whole)
-	if pause.is_due(): await pause.over()
+	for key in groups:
+		_draw(groups[key].shape().mesh(), paints.things.whole)
+		if pause.is_due(): await pause.over()
 	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
 	var table_casts: Array[MeshInstance3D] = []
 	for key in casts:
 		var cast := _cast(casts[key])
 		if key.begins_with("table "): table_casts.append(cast)
+		if pause.is_due(): await pause.over()
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)
@@ -180,14 +182,8 @@ func shape(name: String) -> ThingShape: return shelf.shape(name)
 
 func log_top(prop: Prop, x: float, z: float) -> float:
 	if not logs.has(prop): return NAN
-	var found := shelf.shape("log %d" % (logs[prop] % 36))
-	var at := place_of(prop)
-	var from := at.affine_inverse() * Vector3(x, prop.y + 2, z)
-	var best := NAN
-	for i in range(0, found.cast_index.size(), 3):
-		var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, found.cast_places[found.cast_index[i]], found.cast_places[found.cast_index[i + 1]], found.cast_places[found.cast_index[i + 2]])
-		if hit != null and (is_nan(best) or hit.y > best): best = hit.y
-	return best if is_nan(best) else prop.y + best * prop.scale
+	var from := place_of(prop).affine_inverse() * Vector3(x, prop.y + 2, z)
+	return prop.y + logs[prop].at(from.x, from.y, from.z) * prop.scale
 
 
 static func place_of(prop: Prop) -> Transform3D:

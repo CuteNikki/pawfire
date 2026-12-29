@@ -120,8 +120,9 @@ class Mind:
 	var stuck_at := -1
 	# The ways out of all spots where it was, or will be
 	var ways: Dictionary[Vector3, Known] = {}
-	# Whether that's enough of them from each of its stops
+	# Whether that's enough of them from each of its stops, and which goal it is for sure
 	var knows_stops := false
+	var knows := Vector3.INF
 	# Which of its stops it tries next while someone is where it was going to land
 	var tries := 0
 
@@ -221,8 +222,11 @@ func _hops_around(critter: Critter, spot: Vector3) -> Trip:
 	return trip.finish(INF, random.next())
 
 func _mind_of(critter: Critter) -> Mind:
-	if not _minds.has(critter): _minds[critter] = Mind.new()
-	return _minds[critter]
+	var mind: Mind = _minds.get(critter)
+	if mind: return mind
+	mind = Mind.new()
+	_minds[critter] = mind
+	return mind
 
 # Where one should be by now: at its stop, or where it went when someone scared it, until it's time for the next one
 static func _wants(critter: Critter, mind: Mind) -> Vector3: return mind.sent_to if mind.sent_for == critter.trip.count else critter.trip.stop
@@ -432,7 +436,9 @@ func _look_ahead() -> void:
 	for critter in near:
 		if critter.awake == 0: continue
 		var mind := _mind_of(critter)
+		if mind.knows_stops and mind.knows == mind.goal: continue
 		if not _knows(critter, mind, mind.goal): return _look_from(critter, mind.goal)
+		mind.knows = mind.goal
 		if mind.knows_stops: continue
 		for place in critter.trip.places:
 			var is_new := not mind.ways.has(place)

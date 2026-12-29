@@ -5,6 +5,7 @@ extends Flock
 const TINTS: Array[String] = ["#e5453c", "#ef8a30", "#d63a52"]
 const SEEN := 14.0
 const ROOM := 0.03
+const SMOOTH_TO := 2.5
 # In m/s, and in radians per second
 const PACE := 0.07
 const TURNS_BY := 4.0
@@ -21,7 +22,9 @@ const AHEAD := 0.03
 # How much room it needs on what it lives on, below what else is there, in metres
 const UNDER := 0.05
 
-func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("ladybugs", its_creatures, SEEN, ROOM, material)
+func _init(its_creatures: Creatures, material: ShaderMaterial) -> void:
+	super("ladybugs", its_creatures, SEEN, ROOM, material)
+	smooth_to = SMOOTH_TO
 
 func plan(prop: Prop, random: PawRandom) -> Trip:
 	var trip := Trip.new()

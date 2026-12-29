@@ -35,6 +35,9 @@ const PLANS := 1.0
 const STARTS_OVER := TAU * 5
 # How often it looks which birds are awake, in seconds
 const LISTENS := 0.5
+# How much wider than the picture it's looked for animals, and how wide that is without a window
+const MARGIN := 1.15
+const WIDE := Vector2(2, 1)
 # A shore is this high, in metres, and it looks for one so many times
 const SHORE := Vector2(-0.8, 0.3)
 const TRIES := 400
@@ -65,6 +68,9 @@ var flowers: PackedVector3Array:
 		# Also while they're being made, or those who are done already would keep the old ones
 		if butterflies.critters: _plan_again()
 var log_top := Callable()
+# Which way the camera looks, and how much of what's around is in the picture: the square of the cosine to its corners
+var eye_way := Vector3.FORWARD
+var eye_sees := 0.0
 var bushes: Array[Prop] = []
 # What they get around
 var obstacles: Obstacles
@@ -216,6 +222,7 @@ func update(seconds: float, visitors: Array[Visitor], dark: float, shelters: flo
 	while is_made and _unplanned and Time.get_ticks_usec() < until: _plan_one()
 	if season == "winter": shelters = 1.0
 	var eye := camera.global_position
+	_look_along(camera)
 	people.clear()
 	for visitor in visitors:
 		if visitor.at.distance_squared_to(eye) > MEETS * MEETS: continue
@@ -236,7 +243,17 @@ func update(seconds: float, visitors: Array[Visitor], dark: float, shelters: flo
 	if _listens_in > 0: return
 	_listens_in = LISTENS
 	_awake_birds.clear()
-	for critter in all_birds.critters: if dark < critter.bedtime: _awake_birds.append(critter.at)
+	for critter in all_birds.critters:
+		if dark >= critter.bedtime: continue
+		if critter.slot < 0: critter.trip.follow(time)
+		_awake_birds.append(critter.at if critter.slot >= 0 else critter.trip.from.lerp(critter.trip.stop, critter.trip.done()))
+
+# What's in the picture is all within a cone, and a bit more is
+func _look_along(camera: Camera3D) -> void:
+	eye_way = -camera.global_basis.z
+	var shape := camera.get_viewport().get_visible_rect().size if camera.is_inside_tree() else WIDE
+	var most := tan(deg_to_rad(camera.fov / 2)) * MARGIN
+	eye_sees = 1 / (1 + most * most * (1 + (shape.x / shape.y) ** 2))
 
 # A bird flies out of a bush that rustles, at a moment on the clock of `SharedTime.exact`. Returns it, or null if there is none.
 func flush(stir: Stirs.Stir, since: float) -> Flushed.Flight:

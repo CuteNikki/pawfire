@@ -44,15 +44,16 @@ func _work_out(column: int, row: int) -> float:
 	return own if open[((row + 1) >> 1) * metres + ((column + 1) >> 1)] else -FILLED
 
 
-## The same as for any field, but most of the sea is nothing but its bed, whose height is known.
-func finish_row(row: int) -> void:
+## The same as for any field, but most of the sea is nothing but its bed, whose height is known. Only from one square up to
+## another one, if those are there.
+func finish_row(row: int, begins := 0, ends := -1) -> void:
 	var cells := LandCoast.BLOCK_CELLS
 	var blocks := beach.coast._blocks
 	var is_last := row == blocks - 1
 	if _seabed.is_empty():
 		_seabed.resize(cells + 1)
 		_seabed.fill(shallows(Land.SEABED))
-	for block_column in blocks:
+	for block_column in range(begins, ends if ends >= 0 else blocks):
 		var wide := cells + 1 if block_column == blocks - 1 else cells
 		var first_row := row * cells
 		var first := block_column * cells

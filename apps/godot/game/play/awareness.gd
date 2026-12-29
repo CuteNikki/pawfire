@@ -64,12 +64,16 @@ const STILL := 0.1
 const NOTHING := 16.0
 # How often they look around, in seconds, not all of them in the same frame. What they look at already is followed all the time.
 const LOOKS := 0.2
+# How often it's looked up what there is to see about everyone, in seconds
+const SEES := 1.0 / 16
 
 # What one of them has on their mind
 class Mind:
 	# How far ahead of the clock it is with looking around, as a share of `LOOKS`, and how often it did by now
 	var ahead := 0.0
 	var looked := -1
+	# Seconds that passed since they last thought of anything
+	var owed := 0.0
 	# What they look at, and for how much longer. It only starts once they noticed.
 	var key := ""
 	var sight := &""
@@ -98,6 +102,7 @@ var _time := 0.0
 # The server's clock, in seconds: what goes on for long is looked at now and then by that, at the same times on every screen
 var _now := 0.0
 var _looked := 0.0
+var _saw := SEES
 var _minds: Dictionary[String, Mind] = {}
 # What there is to see about everyone, and how many things that were by now
 var _sights: Dictionary[String, StringName] = {}
@@ -157,13 +162,32 @@ static func _long(id: String, who: String, sight: StringName) -> float:
 func update(seconds: float, now: float, people: Dictionary, boards: Callable) -> void:
 	_time += seconds
 	_now = now / 1000.0
-	for id: String in _minds.keys():
+	for id: String in _sights.keys():
 		if people.has(id): continue
+		# Nobody can look at them anymore
+		_saw = SEES
 		_minds.erase(id)
 		_sights.erase(id)
 		_counts.erase(id)
 		happenings.forget(id)
 	if _offers: _offers = _offers.filter(func(one: Dictionary) -> bool: return _time < one.until and people.has(one.from) and people[one.from].skewer.phase == &"hold")
+	_saw += seconds
+	if _saw >= SEES or people.size() != _sights.size(): _see(people)
+	_looked += seconds
+	if _looked >= LOOKS:
+		_looked = 0.0
+		happenings.update(_now, people)
+	for id: String in people:
+		var one: Avatar = people[id]
+		var remote := one as RemoteAvatar
+		# Whoever doesn't move a limb in this frame can still think about it in the next one
+		if remote and remote.rests and not remote.is_away and _minds.has(id):
+			_minds[id].owed += seconds
+			continue
+		one.animal.notice = null if (remote and remote.is_away) or one.pose.dozes else _think(id, one, people, seconds, boards)
+
+func _see(people: Dictionary) -> void:
+	_saw = 0.0
 	_ids.clear()
 	_places.clear()
 	_seen.clear()
@@ -175,13 +199,6 @@ func update(seconds: float, now: float, people: Dictionary, boards: Callable) ->
 		_ids.append(id)
 		_places.append(people[id].at())
 		_seen.append(sight)
-	_looked += seconds
-	if _looked >= LOOKS:
-		_looked = 0.0
-		happenings.update(_now, people)
-	for id: String in people:
-		var one: Avatar = people[id]
-		one.animal.notice = null if (one is RemoteAvatar and one.is_away) or one.pose.dozes else _think(id, one, people, seconds, boards)
 
 func _think(id: String, one: Avatar, people: Dictionary, seconds: float, boards: Callable) -> Notice:
 	var mind: Mind = _minds.get(id)
@@ -189,6 +206,8 @@ func _think(id: String, one: Avatar, people: Dictionary, seconds: float, boards:
 		mind = Mind.new()
 		mind.ahead = Rounds.chance_of([id, "looks"])
 		_minds[id] = mind
+	seconds += mind.owed
+	mind.owed = 0.0
 	if _find_between(id, one, people, mind.notice):
 		if mind.between != mind.notice.feeling:
 			mind.between = mind.notice.feeling
