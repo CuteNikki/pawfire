@@ -29,6 +29,8 @@ static var offer_slot := _slot()
 static var prompts := _prompts()
 # The first hints, which what there is to press here isn't behind, or nothing while there are none
 static var hint: Control
+# Where a wheel is right now, which is in front of all of this
+static var wheel := Rect2()
 
 # What the player says, and the tag of whoever is close enough to do something with, or null
 var own: NameTag
@@ -115,15 +117,17 @@ func update(camera: Camera3D) -> void:
 	_arrange_slots(camera)
 
 # The player mostly looks at whoever they talk to, whose name would be in front of what they say. So that goes up, above the name
-# and all the other one says.
+# and all the other one says, and above a wheel as well, or nobody would read there that they are about to go under.
 func _make_room(seconds: float) -> void:
 	const RISES := 12.0
 	var up := 0.0
 	if neighbor: neighbor.follow_slot()
-	if own and own.visible and neighbor and neighbor.visible and own.has_bubbles():
+	if own and own.visible and own.has_bubbles():
 		var mine := Rect2(own.position + own.box.position, own.box.size)
-		var theirs := Rect2(neighbor.position + neighbor.box.position, neighbor.box.size)
-		if mine.grow(GAP).intersects(theirs): up = clampf(mine.end.y - theirs.position.y + GAP, 0.0, maxf(0.0, mine.position.y - EDGE))
+		var theirs: Array[Rect2] = []
+		if wheel: theirs.append(wheel)
+		if neighbor and neighbor.visible: theirs.append(Rect2(neighbor.position + neighbor.box.position, neighbor.box.size))
+		for one in theirs: if mine.grow(GAP).intersects(one): up = maxf(up, clampf(mine.end.y - one.position.y + GAP, 0.0, maxf(0.0, mine.position.y - EDGE)))
 	_up = lerpf(_up, up, 1.0 - exp(-RISES * seconds))
 	if own: own.position.y -= roundf(_up)
 
