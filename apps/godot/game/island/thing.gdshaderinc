@@ -381,14 +381,15 @@ void fragment() {
 		}
 		if (kind == GLEAMS) glow = vec3(GLEAM);
 #endif
-		vec3 faced = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		float faces = faced.y;
-#ifdef CLOTH
-		if (kind == CLOTHS && hung.z > 0.0) NORMAL = mat3(VIEW_MATRIX) * bulged(faced);
-#endif
-		if (does.x >= 0.0) paint = snowy(paint, faces, stands_at, does.x);
+		if (snow_cover > 0.0) {
+			float faces = dot(normalize(NORMAL), VIEW_MATRIX[1].xyz);
+			if (does.x >= 0.0) paint = snowy(paint, faces, stands_at, does.x);
 #ifdef FESTIVE
-		if (kind == CAPPED) paint = snow_capped(paint, faces, stands_at, spot.x);
+			if (kind == CAPPED) paint = snow_capped(paint, faces, stands_at, spot.x);
+#endif
+		}
+#ifdef CLOTH
+		if (kind == CLOTHS && hung.z > 0.0) NORMAL = mat3(VIEW_MATRIX) * bulged(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 #endif
 	}
 }

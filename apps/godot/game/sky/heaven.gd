@@ -296,7 +296,9 @@ func set_light() -> void:
 	var burst := vector(fireworks.light) if fireworks else Vector3.ZERO
 	tell("air_above", vector(above, air / PI) + burst)
 	tell("air_below", vector(light.colors[Daylight.BELOW], air / PI))
-	tell("haze_color", vector(light.colors[Daylight.HORIZON].lerp(Daylight.flash_color, flash * LIT_HAZE)))
+	var hazy: Color = light.colors[Daylight.HORIZON].lerp(Daylight.flash_color, flash * LIT_HAZE)
+	tell("haze_color", vector(hazy))
+	tell("haze_shown", vector(hazy.linear_to_srgb()))
 	tell("dark", dark)
 	tell("daylight", vector(daylight.tint))
 	tell("mirror", vector(daylight.mirror) + burst)

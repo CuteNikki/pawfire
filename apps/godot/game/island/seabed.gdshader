@@ -9,7 +9,7 @@ global uniform vec3 sun_light;
 global uniform vec3 sun_way;
 global uniform vec3 air_above;
 global uniform float wetness;
-global uniform vec3 haze_color;
+global uniform vec3 haze_shown;
 global uniform float haze_near;
 global uniform float haze_far;
 
@@ -17,4 +17,4 @@ varying flat vec3 color;
 
 void vertex() { color = screen(WET_SAND * (1.0 - wetness * 0.24) * (air_above + sun_light * max(sun_way.y, 0.0))); }
 
-void fragment() { ALBEDO = unlit(mix(color, screen(haze_color), smoothstep(haze_near, haze_far, -VERTEX.z))); }
+void fragment() { ALBEDO = unlit(mix(color, haze_shown, smoothstep(haze_near, haze_far, -VERTEX.z))); }

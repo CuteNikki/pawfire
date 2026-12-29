@@ -47,7 +47,7 @@ void vertex() {
 	cap = 0.0;
 	if (!grows) VERTEX = vec3(0.0);
 	else {
-		own = in_season(grass_color(at, about_here.b) * INSTANCE_CUSTOM.z, vec3(at.x, high, at.y));
+		own = in_season(grass_color(at, about_here.b) * INSTANCE_CUSTOM.z, vec3(at.x, high, at.y)) * linear(color);
 		float tall = INSTANCE_CUSTOM.y + lush * 0.75;
 		matrix[0] *= tall;
 		matrix[1] *= tall;

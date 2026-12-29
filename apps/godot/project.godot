@@ -63,6 +63,10 @@ haze_color={
 "type": "vec3",
 "value": Vector3(0.9823, 0.7682, 0.521)
 }
+haze_shown={
+"type": "vec3",
+"value": Vector3(0.9921, 0.8901, 0.7499)
+}
 haze_near={
 "type": "float",
 "value": 45.0

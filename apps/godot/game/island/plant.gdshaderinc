@@ -158,6 +158,7 @@ void vertex() {
 #ifdef SEASONAL
 	own = in_season(own, MODEL_MATRIX[3].xyz);
 #endif
+	own *= linear(color);
 #ifdef SHED
 	VERTEX = moved(VERTEX, CUSTOM1.xyz, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 #else
@@ -186,9 +187,9 @@ void fragment() {
 #if defined(SAME_BEHIND) || defined(FROM_ABOVE)
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 #endif
-	paint = linear(color) * own;
+	paint = own;
 	if (snow_cover > 0.0) {
-		float faces = dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		float faces = dot(NORMAL, VIEW_MATRIX[1].xyz);
 #ifdef SNOWY
 		paint = snowy(paint, faces, stands_at, steep);
 #endif

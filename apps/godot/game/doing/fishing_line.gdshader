@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, f
 // screen, for it to never get thinner than a pixel and to flicker.
 #include "res://game/sky/colors.gdshaderinc"
 global uniform vec3 daylight;
-global uniform vec3 haze_color;
+global uniform vec3 haze_shown;
 global uniform float haze_near;
 global uniform float haze_far;
 const vec3 STRING = vec3(0.90466, 0.86316, 0.77582);
@@ -31,4 +31,4 @@ void vertex() {
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 
-void fragment() { ALBEDO = unlit(mix(screen(STRING * daylight), screen(haze_color), smoothstep(haze_near, haze_far, -VERTEX.z))); }
+void fragment() { ALBEDO = unlit(mix(screen(STRING * daylight), haze_shown, smoothstep(haze_near, haze_far, -VERTEX.z))); }

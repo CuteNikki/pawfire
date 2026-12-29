@@ -53,5 +53,5 @@ void fragment() {
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5) + sun_light * sun_tone(dot(normal, sun_way), 1.0);
 	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 3, 0), 0), texelFetch(lamps, ivec2(i * 3 + 1, 0), 0), normal);
 	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal);
-	ALBEDO = unlit(mix(screen(seen(light)), screen(haze_color), haze_at(is_away)));
+	ALBEDO = unlit(mix(screen(seen(light)), haze_shown, haze_at(is_away)));
 }

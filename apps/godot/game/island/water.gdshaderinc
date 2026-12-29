@@ -7,7 +7,7 @@ global uniform vec3 mirror;
 // How much of the sky is covered, from 0 to 1
 global uniform float overcast;
 global uniform float air_time;
-global uniform vec3 haze_color;
+global uniform vec3 haze_shown;
 global uniform float haze_near;
 global uniform float haze_far;
 
@@ -20,7 +20,7 @@ const vec3 FOAM = vec3(0.93011, 1.0, 0.96469);
 #include "res://game/noise.gdshaderinc"
 float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
 // The `ALBEDO` of something this far ahead
-vec3 over_all(vec3 color, float away) { return unlit(mix(screen(color), screen(haze_color), haze_at(away))); }
+vec3 over_all(vec3 color, float away) { return unlit(mix(screen(color), haze_shown, haze_at(away))); }
 
 
 // It's only as blue as the sky

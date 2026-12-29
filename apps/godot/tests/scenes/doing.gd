@@ -8,7 +8,7 @@ const STEP := 1.0 / 60.0
 # Only noon and night, which is all there is to see here
 const NIGHT := {
 	sun_light = Vector3(0.0783, 0.1089, 0.1974), sun_way = Vector3(-0.52, 0.72, 0.46), air_above = Vector3(0.0314, 0.051, 0.1471),
-	air_below = Vector3(0.0068, 0.0084, 0.0241), haze_color = Vector3(0.0212, 0.0409, 0.1301), daylight = Vector3(0.0343, 0.0561, 0.159),
+	air_below = Vector3(0.0068, 0.0084, 0.0241), haze_color = Vector3(0.0212, 0.0409, 0.1301), haze_shown = Vector3(0.1564, 0.2234, 0.3968), daylight = Vector3(0.0343, 0.0561, 0.159),
 }
 
 class Someone:

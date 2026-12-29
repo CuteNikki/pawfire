@@ -24,6 +24,8 @@ global uniform vec3 sun_way;
 global uniform vec3 air_above;
 global uniform vec3 air_below;
 global uniform vec3 haze_color;
+// The same as on the screen, which is slow to work out for each pixel
+global uniform vec3 haze_shown;
 global uniform float haze_near;
 global uniform float haze_far;
 // The two that have shadows: where they are and how far they reach, and their light with how it fades
@@ -210,7 +212,7 @@ float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
 vec3 in_haze(vec3 color) {
 	float haze = haze_at(is_away);
 	if (haze <= 0.0) return there_and_back(color);
-	return shown(mix(screen(color), screen(haze_color), haze));
+	return shown(mix(screen(color), haze_shown, haze));
 }
 
 // What another light makes of it, as what gets the right step on the screen when it's added there
