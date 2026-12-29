@@ -42,6 +42,12 @@ func _process(seconds: float) -> void:
 	scroll_vertical = ceili(next) if _goal > scroll_vertical else floori(next)
 	if absf(_goal - scroll_vertical) < 1: set_process(false)
 
+# Without gliding there
+func go_to_top() -> void:
+	if is_at_end: return
+	set_process(false)
+	scroll_vertical = 0
+
 # Whether it's always at the last line, until someone scrolls up
 var is_at_end := false:
 	set(next):

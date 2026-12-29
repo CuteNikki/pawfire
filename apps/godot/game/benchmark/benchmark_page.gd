@@ -76,12 +76,12 @@ func _before() -> Array:
 
 # Nothing moves while it finds out what costs how much, as only one thing may change at a time
 static func _how_far(run: BenchmarkRun) -> String:
-	return ("%d of %d, frozen on purpose" if run.name == BenchmarkScenes.for_costs().name else "%d of %d") % [run.step, run.steps]
+	return ("%d of %d, frozen on purpose" if run.told_name == BenchmarkScenes.for_costs().name else "%d of %d") % [run.told_step, run.steps]
 
 func _running() -> Array:
 	var run := benchmark.run
 	var is_ending := benchmark.state == &"ending"
-	var name := "Putting everything back" if is_ending else run.name
+	var name := "Putting everything back" if is_ending else run.told_name
 	return [
 		H.keyed(&"shield", H.of(ColorRect, { &"mouse_filter": MOUSE_FILTER_STOP, &"color": Ui.color(&"background") if is_ending or run.is_covered else Color.TRANSPARENT })),
 		H.keyed(&"next", H.of(CenterContainer, { &"visible": is_ending or run.is_covered, &"mouse_filter": MOUSE_FILTER_IGNORE }, H.label(name, &"Title"))),
@@ -94,7 +94,7 @@ func _running() -> Array:
 				H.button("Stop", &"Outline", _stop, { &"least": Vector2(72, 32), &"is_off": is_ending or run.why != "", &"size_flags_vertical": H.MIDDLE }),
 			], 12),
 			H.of(LiveResults, { &"trace": run.probe.trace if run and run.probe else null }),
-			H.of(ProgressBar, { &"max_value": run.steps if run else 1, &"value": run.step if run else 1, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 6), &"accessibility_name": "Benchmark" }),
+			H.of(ProgressBar, { &"max_value": run.steps if run else 1, &"value": run.told_step if run else 1, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 6), &"accessibility_name": "Benchmark" }),
 		])), { &"mouse_filter": MOUSE_FILTER_STOP }))),
 	]
 

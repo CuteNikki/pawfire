@@ -3,6 +3,8 @@ extends RefCounted
 # What someone does right now, as far as it can be heard. Whoever moves a character keeps one and changes what it knows about, and
 # `Noises.update` hears the difference. Names of phases are those of Pawfire (angler.ts, skewer.ts, thrower.ts).
 
+# Whether nothing about it is different from the last time
+var is_same := false
 # Their feet, how fast they are over the ground in m/s, and the top of their head
 var at := Vector3.ZERO
 var speed := 0.0
@@ -50,7 +52,9 @@ var stick_is_wet := false
 var snow := &""
 var snow_time := 0.0
 
-# Only for `Noises`: whether the bell's swing gets faster, and how long until it rings again and until the next bubbles come up
+# Only for `Noises`: how many seconds nothing changed, whether the bell's swing gets faster, and how long until it rings again and until the
+# next bubbles come up
+var _owed := 0.0
 var _rises := false
 var _silent := 0.0
 var _gurgles := 0.0

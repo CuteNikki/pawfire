@@ -33,11 +33,12 @@ func add(one: Bed) -> void:
 		bed_of.append(one)
 		widest = maxf(widest, one.heaps[i + 2])
 
-# Picks places for beds that fit, apart from each other and from the `taken` ones, to which it adds them
-static func made(random: Lots, land: Land, count: int, least: float, most: float, fits: Callable, taken: Array[Bed] = []) -> Beds:
-	var beds := Beds.new(random)
+# Picks places for beds that fit, apart from each other and from the `taken` ones, to which it adds them. Not
+# static, as it would go on by itself then after an island is gone, with `fits` asking plants that are gone too.
+func fill(pause: Pause, land: Land, count: int, least: float, most: float, fits: Callable, taken: Array[Bed] = []) -> void:
 	for attempt in count * 200:
-		if beds.all.size() >= count: break
+		if all.size() >= count: break
+		if attempt % 16 == 0 and pause.is_due(): await pause.over()
 		var spot := land.anywhere(random.next)
 		var radius := random.between(least, most)
 		if not fits.call(spot.x, land.terrain_height(spot.x, spot.z), spot.z): continue
@@ -49,9 +50,8 @@ static func made(random: Lots, land: Land, count: int, least: float, most: float
 		if is_taken: continue
 		var one := Bed.new(spot.x, spot.z, radius)
 		one.heaps = heaps_of(random, spot.x, spot.z, radius)
-		beds.add(one)
+		add(one)
 		taken.append(one)
-	return beds
 
 # Wanders off from a spot, leaving heaps of any size behind
 static func heaps_of(random: Lots, x: float, z: float, radius: float) -> PackedFloat64Array:

@@ -19,6 +19,9 @@ export function takes(accepted: string | null, encoding: string) {
   });
 }
 
+// Browsers that open their last tabs again show what they kept without asking, even with "no-cache": an old game, in this case
+const KEEPS_NOTHING = 'no-store';
+
 export function openGame(folder: string) {
   const small = new Map<string, Uint8Array<ArrayBuffer>>();
   return async (name: string, request: Request) => {
@@ -26,7 +29,7 @@ export function openGame(folder: string) {
     const file = Bun.file(join(folder, path));
     if (HIDDEN.test(path) || !(await file.exists())) return new Response(null, { status: 404 });
     const isNamed = path.startsWith(ASSETS);
-    const headers = { 'Content-Type': file.type, 'Cache-Control': isNamed ? 'public, max-age=31536000, immutable' : 'no-cache', Vary: 'Accept-Encoding' };
+    const headers = { 'Content-Type': file.type, 'Cache-Control': isNamed ? 'public, max-age=31536000, immutable' : KEEPS_NOTHING, Vary: 'Accept-Encoding' };
     const accepted = request.headers.get('Accept-Encoding');
     if (isNamed)
       for (const { ending, encoding } of COPIES) {

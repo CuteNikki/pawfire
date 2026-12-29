@@ -3,8 +3,9 @@
 // Godot's renderer for browsers and phones draws everything once for each light with shadows, and adds that to the picture in the
 // colors of the screen. three.js adds up all light first and turns only the sum into those. That makes everything look different,
 // so all light is worked out in here, in `lit()`, and Godot only says where there are shadows:
-// - The round of the sun has all of the light but that of the two others with shadows.
-// - Those of the fire and of the lamp have what they add to it.
+// - The round of the sun has all of the light but that of the two others where they have shadows.
+// - Those of the fire and of the lamp have what they add to it, which is only close to them. `Lamps` sees to it that nothing else is drawn
+//   again for them.
 //
 // A shader sets `paint`, and `glow`, `shade` and so on if it needs them, after `BEGIN`, and
 // has `LIGHT_UP` in `light()`. All colors in here are linear, but those of
@@ -120,6 +121,8 @@ float sun_tone(float towards, float shadow) {
 
 // Flames are wide, so what they cast gets weaker on its way: from here to there, as a share of how far their light reaches
 const vec2 CAST_FADES = vec2(0.17, 0.55);
+// Past that share of its reach, none of its shadows are left. That light is in the round of the sun.
+bool is_past(vec4 at) { return distance(at.xyz, stands_at) >= at.w * CAST_FADES.y; }
 // How much further Godot takes their light to reach (`MARGIN` of lamps.gd)
 const float REACH_MARGIN = 1.05;
 // `back` is the way to the camera's back. Godot's light gets weaker with how far away it takes something to be, which isn't where it is.
@@ -208,12 +211,20 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 #ifdef ONE_ROUND
 	// The two with shadows as well, but without those
 	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
-#endif
+	return in_haze(seen(light));
+#else
+	bool is_past_fire = is_past(fire_at);
+	bool is_past_lamp = is_past(lamp_at);
+	if (is_past_fire && fire_light.r > 0.0) light += of_lamp(fire_at, fire_light, normal);
+	if (is_past_lamp && lamp_light.r > 0.0) light += of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
 	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
+		if (is_past_fire) return vec3(0.0);
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
 		return added(light, light + fire * of_shadow(fire_at, attenuation, inverse_view[2].xyz));
 	}
-	light += of_lamp(fire_at, fire_light, normal);
+	if (is_past_lamp) return vec3(0.0);
+	if (!is_past_fire) light += of_lamp(fire_at, fire_light, normal);
 	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
+#endif
 }

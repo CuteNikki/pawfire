@@ -26,6 +26,7 @@ func _ready() -> void:
 		add_child(part)
 		part.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(PhoneFields.new())
+	add_child(UiLetters.new())
 	changed.connect(place_chat)
 	UiState.the.changed.connect(_follow_state)
 

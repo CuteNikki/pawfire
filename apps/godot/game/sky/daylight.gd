@@ -73,6 +73,8 @@ var source := Vector3.UP
 var tint := Color.WHITE
 var mirror := Color.WHITE
 var started := false
+# How far the light still is from what it should be, for all colors and amounts together
+var behind := 0.0
 
 static func after(hour: float, start: float) -> float: return fposmod(hour - start, HOURS)
 
@@ -135,8 +137,15 @@ func update(hour: float, seconds: float, overcast := 0.0, gloom := 0.0, flash :=
 	started = true
 	var now := light_at(hour)
 	cover(now, overcast, gloom)
-	for i in COLORS: light.colors[i] = light.colors[i].lerp(now.colors[i], ease_by)
-	for i in AMOUNTS: light.amounts[i] = lerpf(light.amounts[i], now.amounts[i], ease_by)
+	behind = 0.0
+	for i in COLORS:
+		var goal := now.colors[i]
+		var color := light.colors[i].lerp(goal, ease_by)
+		behind += absf(goal.r - color.r) + absf(goal.g - color.g) + absf(goal.b - color.b)
+		light.colors[i] = color
+	for i in AMOUNTS:
+		light.amounts[i] = lerpf(light.amounts[i], now.amounts[i], ease_by)
+		behind += absf(now.amounts[i] - light.amounts[i])
 	sun = turned(sun, way_to(true, hour), ease_by)
 	moon = turned(moon, way_to(false, hour), ease_by)
 	var is_day := after(hour, SUN_RISES) < after(SUN_SETS, SUN_RISES)
