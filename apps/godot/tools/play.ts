@@ -32,7 +32,8 @@ const server = Bun.spawn(['bun', `${PAWFIRE}/apps/server/src/index.ts`], {
 });
 const address = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100 && !(await fetch(address).catch(() => null))?.ok; i++) await Bun.sleep(50);
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=LocalNetworkAccessChecks'] });
+// With its sandbox, as players have it: without, NVIDIA's driver keeps finished shaders on the disk, and nobody sees how long they take
+const browser = await chromium.launch({ channel: 'chrome', headless: true, chromiumSandbox: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=LocalNetworkAccessChecks'] });
 
 async function open(name = '', { width = 1280, height = 720, args: more = [] as string[], init = '', waits = false, ...others } = {}) {
   const args = waits ? more : ['--begins', ...more];
