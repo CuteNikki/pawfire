@@ -94,7 +94,10 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	shelf = ThingShelf.open("island")
 	var pause := Pause.new(milliseconds)
 	var groups: Dictionary[String, ThingJoiner] = {}
+	# Shadows of all of them together are for the sun. Fires and lamps only get to some, and look six ways for that, so they have the tall things
+	# one by one.
 	var casts: Dictionary[String, ThingJoiner] = {}
+	var by_fires: Dictionary[String, ThingJoiner] = {}
 	var stones := ThingJoiner.new()
 	var counts := {}
 	for prop in land.props:
@@ -108,6 +111,10 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		var cast_key := "table %d" % number if prop.kind == &"table" else key
 		if not casts.has(cast_key): casts[cast_key] = ThingJoiner.new()
 		casts[cast_key].add_shadow(shape, at)
+		if prop.kind != &"table":
+			var fire_key := "%s %d" % [prop.kind, number] if SINGLE.has(prop.kind) else key
+			if not by_fires.has(fire_key): by_fires[fire_key] = ThingJoiner.new()
+			by_fires[fire_key].add_shadow(shape, at)
 		if SINGLE.has(prop.kind): _stand(shape, at, paints.tents if prop.kind == &"tent" else paints.signs if prop.kind == &"sign" else paints.things)
 		elif prop.kind == &"stone": stones.add(shape, at)
 		else:
@@ -135,6 +142,8 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	for key in casts:
 		var cast := _cast(casts[key])
 		if key.begins_with("table "): table_casts.append(cast)
+		elif not key.begins_with("deck "): cast.layers = Crowd.SUN_ONLY
+	for key in by_fires: _cast(by_fires[key]).layers = Lamps.CASTS
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)
