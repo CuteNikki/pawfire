@@ -53,6 +53,8 @@ func _hear(name: StringName) -> void:
 	elif _wheel and _wheel_name == &"interact" and name in [&"neighbor", &"friends", &"party", &"muted", &"players", &"channels"]: _wheel.change(_entries())
 	if name == &"phase" and not is_playing(): close_all()
 	if name == &"camp": _follow_camp()
+	if name == &"offer": KeyTurns.offer.follow(OfferButton.asks())
+	if name in [&"neighbor", &"friends", &"party", &"party_invites"]: _follow_accept()
 
 # Another camp starts with nothing open, but for the chat, where they may be writing
 func _follow_camp() -> void:
@@ -62,6 +64,11 @@ func _follow_camp() -> void:
 	if not is_playing(): return
 	close_all()
 	props.ui.menu.close()
+
+# Whose the key is that takes food, hugs and joins parties
+func _follow_accept() -> void:
+	var asks := NeighborButton.asks()
+	KeyTurns.accept.follow(asks if asks or not is_instance_valid(_party_offer) else _party_offer.asks())
 
 static func is_playing() -> bool: return not UiState.the.is_in_menu()
 func has_wheel() -> bool: return _wheel != null
@@ -323,7 +330,7 @@ func render() -> Variant:
 		_free(below, [
 			_ghost() if not is_touch else null,
 			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
-			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet }), func(offer: PartyOffer) -> void: _party_offer = offer),
+			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
 		_free(_edges(0, TouchStick.room() if is_touch else 80.0), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END),

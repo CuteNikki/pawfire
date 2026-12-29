@@ -12,6 +12,8 @@ const LABELS := {
 # times only see it for a moment, in seconds: the key still does it. Fingers have nothing but this to tap.
 const EVERYWHERE: Array[StringName] = [&"cast", &"letGo", &"throwBack"]
 const MOMENT := 4.0
+# What does the same thing as another one: nobody has to wait for these after it, see `KeyTurns`
+const SAME := { &"hooked": &"reel", &"takeOffDone": &"takeOff", &"takeOffBurning": &"takeOff" }
 
 var _seen := &""
 var _is_over := false
@@ -28,8 +30,14 @@ func mounted() -> void:
 		rerender())
 	add_child(_moment, false, INTERNAL_MODE_BACK)
 
+# What the key does right now, or ""
+static func asks() -> String:
+	var kind: StringName = UiState.the.offer.get("kind", &"")
+	return SAME.get(kind, kind)
+
 # Does it, or opens the wheel for it with `open`
 static func take(open: Callable) -> void:
+	if not KeyTurns.offer.counts(): return
 	if wheel():
 		open.call()
 		return
