@@ -85,6 +85,8 @@ var _playing := 0
 var _waiting: Array[StringName] = []
 var _unpacking: Array[AudioStream] = []
 var _soon: Array[Dictionary] = []
+# What's on its way out: its player, what that plays, and how much quieter it gets in a second
+var _fades: Array[Dictionary] = []
 var _loops: Array[SoundLoop] = []
 # How much there has been of each a moment ago, and when, in ms
 var _often: Dictionary[StringName, Vector2] = {}
@@ -112,10 +114,10 @@ static func the() -> Sounds:
 # octave higher, and `after` in how many seconds. Without it being there yet, it's just not heard.
 static func play(name: StringName, volume := 1.0, pitch := 1.0, after := 0.0) -> void: the()._play(name, volume, pitch, after, null)
 
-# The same from a place that can be heard from `reach` metres away
-static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.0, pitch := 1.0, after := 0.0) -> void:
+# The same from a place that can be heard from `reach` metres away. Returns what plays it, or null, for `fade_out`.
+static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.0, pitch := 1.0, after := 0.0) -> Node:
 	var away := the().ears.position.distance_to(place)
-	the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null)
+	return the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null)
 
 # The same for what everyone around hears at once: always that `take` of it, counted on and on, and exactly that pitch, where
 # `higher` goes from -1 to 1 for as much as the recipe says it varies
@@ -125,6 +127,10 @@ static func play_take(name: StringName, take: int, higher: float, place: Vector3
 
 # The same from a direction, wherever that is, without the first `skip` seconds of it
 static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0, skip := 0.0) -> void: the()._play(name, volume, pitch, 0.0, place, skip)
+
+# Ends a sound before it's over, in so many seconds. `player` is what `play_at` gave back for it, which may play others by now.
+static func fade_out(name: StringName, player: Node, seconds: float) -> void:
+	if player and player.playing and player.stream in the().cooked(name).variants: the()._fades.append({ player = player, stream = player.stream, by = player.volume_linear / seconds })
 
 # A sound that goes on, silent until it gets a volume. One that comes from somewhere is `placed`.
 static func loop(name: StringName, placed := false) -> SoundLoop: return SoundLoop.new(the(), name, placed)
@@ -216,16 +222,16 @@ func is_silenced(name: StringName) -> bool:
 	var silenced: Array = settings.silenced
 	return not silenced.is_empty() and SoundRecipes.kinds_of(name).any(func(kind: StringName) -> bool: return kind in silenced)
 
-func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant, skip := 0.0, take := -1, higher := 0.0) -> void:
-	if volume <= SMALL or not _is_awake or not is_inside_tree() or is_silenced(name): return
+func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant, skip := 0.0, take := -1, higher := 0.0) -> Node:
+	if volume <= SMALL or not _is_awake or not is_inside_tree() or is_silenced(name): return null
 	var now := Time.get_ticks_msec()
 	if after > 0.0:
 		_soon.append({ at = now + after * 1000.0, name = name, volume = volume, pitch = pitch, place = place })
-		return
+		return null
 	var one := cooked(name)
 	var is_own := place == null
 	var before := _own_at if is_own else _others_at
-	if one == null or (_playing >= MOST and not is_own) or now - before.get(name, -APART) < APART: return
+	if one == null or (_playing >= MOST and not is_own) or now - before.get(name, -APART) < APART: return null
 	var count := one.variants.size()
 	var variant: int = (_last.get(name, -1) + 1 + randi() % maxi(1, count - 1)) % count if take < 0 else take % count
 	_last[name] = variant
@@ -243,6 +249,7 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	_playing += 1
 	player.play(skip)
 	played.emit(name, volume, pitch, place)
+	return player
 
 # How much of a sound is left after all of its kind that were heard a moment ago
 func _again(name: StringName, volume: float, now: int) -> float:
@@ -297,10 +304,17 @@ func _process(seconds: float) -> void:
 		_soon.erase(one)
 		_play(one.name, one.volume, one.pitch, 0.0, one.place)
 	for one in _loops.duplicate(): one.step(seconds)
+	for fade: Dictionary in _fades.duplicate(): _fade(fade, seconds)
 	if _waiting: _prepare(_waiting.pop_front())
 	elif _unpacking and _is_sampled:
 		var stream: AudioStream = _unpacking.pop_front()
 		if not AudioServer.is_stream_registered_as_sample(stream): AudioServer.register_stream_as_sample(stream)
+
+# It's silent until it's over, and then there for the next one
+func _fade(one: Dictionary, seconds: float) -> void:
+	var is_same: bool = one.player.playing and one.player.stream == one.stream
+	if is_same: one.player.volume_linear = maxf(0.0, one.player.volume_linear - one.by * seconds)
+	if not is_same or one.player.volume_linear <= 0.0: _fades.erase(one)
 
 func _prepare(name: StringName) -> void:
 	var one := cooked(name)

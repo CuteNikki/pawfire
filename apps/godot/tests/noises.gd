@@ -93,6 +93,7 @@ func doing() -> void:
 	is_equal(await tell.call({ fishing = &"wait", nibbles = 1 }), ["nibble 1.00"], "something nibbles")
 	is_equal(await tell.call({ fishing = &"bite" }), ["bite 1.00"], "it bites")
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "it's reeled in")
+	is_equal(Sounds.the()._fades.size(), 1, "and the water of the bite is quiet")
 	is_equal(await tell.call({ fishing = &"pull" }), [], "it's out")
 	is_equal(await tell.call({ fishing = &"carry", is_new = true }), ["special 1.00"], "a new one")
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "again")

@@ -39,6 +39,8 @@ const CRUMBS: Array[float] = [0.55, 0.38, 0.26]
 # When the rod swings forwards and when the bobber hits the water, in seconds after the cast began
 const WHIPS := 0.3
 const LANDS := 0.95
+# How quickly the water is quiet again after a bite, in seconds
+const CALMS := 0.1
 # Things smaller than this sound like the bobber, where 1 is a cat
 const SMALL := 0.4
 # Someone only dives in where it's this deep, in metres
@@ -217,8 +219,9 @@ func _fish(now: Audible, last: Audible, is_me: bool) -> void:
 		if last.fishing_time < LANDS and now.fishing_time >= LANDS: Sounds.play_at(&"bobber", now.bobber, USUAL)
 	if now.nibbles > last.nibbles: Sounds.play_at(&"nibble", now.bobber, USUAL)
 	if now.fishing == last.fishing: return
+	if last.fishing == &"bite": Sounds.fade_out(&"bite", last._bite, CALMS)
 	match now.fishing:
-		&"bite": Sounds.play_at(&"bite", now.at, USUAL)
+		&"bite": last._bite = Sounds.play_at(&"bite", now.at, USUAL)
 		&"reel": Sounds.play_at(&"reel", now.at, USUAL)
 		&"toss": Sounds.play_at(&"whip", now.at, USUAL, 0.6)
 		# Whoever has it for longer already carries it from the start

@@ -58,6 +58,19 @@ func run() -> void:
 	is_true(tenth < 0.45, "the tenth in a moment is a lot quieter: %.2f" % tenth)
 	is_near(sounds._again(&"dirt", 1.0, 110000), 1.0, "and later they're as loud as ever", 0.01)
 
+	# One that ends early, and leaves alone whatever is played there by now
+	var bite := Sounds.play_at(&"bite", Vector3(3, 0, 0), REACH)
+	var loud: float = bite.volume_linear
+	Sounds.fade_out(&"reel", bite, 0.1)
+	await wait(0.05)
+	is_equal(bite.volume_linear, loud, "another sound goes on")
+	Sounds.fade_out(&"bite", bite, 0.1)
+	await wait(0.2)
+	is_equal(bite.volume_linear, 0.0, "a bite is over right away")
+	is_true(sounds._fades.is_empty(), "and done with")
+	await wait(2.0)
+	is_true(bite in sounds._free_around, "and there for the next one")
+
 	# In a crowd, someone else's step a moment ago doesn't take the player's own away
 	var steps := [0]
 	var count := func(_name: StringName, _volume: float, _pitch: float, place: Variant) -> void: if place == null: steps[0] += 1
