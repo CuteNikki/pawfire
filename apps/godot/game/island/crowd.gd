@@ -6,6 +6,8 @@ extends Node3D
 # What only the sun has shadows of is in this layer: a fire would have to draw all of it six more times. Lights with shadows of
 # their own leave it out by their `shadow_caster_mask`.
 const SUN_ONLY := 1 << 1
+# The same for plants, which may also be in no shadows of fires and lamps: see `Lamps.set_shadows`
+const PLANTS := 1 << 11
 # The wind may move it out of its box so far, as a share of how long it is
 const SWAYS := 0.25
 # Each copy has twelve numbers for its place and four for its color
@@ -109,7 +111,7 @@ func _draw(square: Square, mesh: Mesh, from: float, until: float) -> MultiMeshIn
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = copies
 	node.material_override = look.whole
-	node.layers = SUN_ONLY
+	node.layers = PLANTS
 	node.visibility_range_begin = from
 	node.visibility_range_end = until
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if look.has_shadow and not look.caster else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

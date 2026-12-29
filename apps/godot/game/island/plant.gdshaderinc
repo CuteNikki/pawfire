@@ -6,6 +6,7 @@
 // - SNOWY, SNOW_ROUNDED, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - POINTED: up to its tip. - SAME_BEHIND: lit the same from
 // behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned. - BOTH_SIDES_CAST: also the
 // sides in the light cast shadows, which would be stripes on those themselves, if they weren't moved away from the sun for it.
+#define PLANTS
 #include "res://game/light.gdshaderinc"
 #include "res://game/island/settled.gdshaderinc"
 #ifdef CLEAR

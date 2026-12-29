@@ -171,8 +171,8 @@ var has_shadows := true
 var dark := 1.0
 var fire_light := make_light(true)
 var lamp_light := make_light(false)
-var _by_fire := Near.new(BY_FIRE, FIRE_CASTS, LIGHTS, ~Crowd.SUN_ONLY)
-var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT | OWN_TABLE))
+var _by_fire := Near.new(BY_FIRE, FIRE_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS))
+var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS | Animal.HAS_LIGHT | OWN_TABLE))
 var picture: ImageTexture
 var numbers := PackedFloat32Array()
 var fire_color := Color(FIRE_COLOR).srgb_to_linear()
@@ -232,6 +232,11 @@ func set_shadows(kind: String) -> void:
 	has_shadows = PIXELS.has(StringName(kind))
 	# At once, or the next picture would have shadows of lamps but none of the sun, which takes shaders of its own
 	if has_shadows != had_shadows: update(0, _eyes)
+	# Everything that's in their shadows is drawn once more for each of them, on phones far too much: plants take a third of that, and hardly show any
+	var plants_once := kind != "fine"
+	RenderingServer.global_shader_parameter_set("plants_once", plants_once)
+	for one: Near in [_by_fire, _by_lamp]: one.lights = LIGHTS & ~Crowd.PLANTS if plants_once else LIGHTS
+	Near.is_due = true
 	if has_shadows and is_inside_tree(): make_room(get_viewport(), PIXELS[StringName(kind)])
 
 

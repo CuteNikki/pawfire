@@ -14,6 +14,7 @@
 // sun on them, but none of their own.
 // With `#define ONE_ROUND`, it's drawn only once, with all light on it, but no shadows from the fire and the lamp. Characters are, and
 // everything on the layer `Lamps.ONE_ROUND`.
+// With `#define PLANTS`, it's the same as with ONE_ROUND while `plants_once` is true, see `Lamps.set_shadows`.
 // With `#define LAMBERT`, light gets weaker evenly the more something turns away from it, instead of in steps: the ground,
 // grass, and what lies on the ground.
 
@@ -35,6 +36,8 @@ global uniform vec4 lamp_at;
 global uniform vec4 lamp_light;
 // Which way the table is turned that this lamp stands on, as its cosine and sine, or 0 for one that stands on none
 global uniform vec2 lamp_table;
+// Whether plants are in no shadows of these two, and so aren't drawn again for them
+global uniform bool plants_once;
 // All others, three pixels for each: the same as above
 global uniform sampler2D lamps : filter_nearest, repeat_disable;
 global uniform int lamp_count;
@@ -230,8 +233,13 @@ vec3 lit(vec3 painted, vec3 view_normal, bool is_sun, vec3 color, float attenuat
 	if (studio == 1) return shown(screen(seen_as(painted, mix(STUDIO_BELOW, STUDIO_ABOVE, normal.y * 0.5 + 0.5) + STUDIO_SUN * sun_tone(dot(normal, STUDIO_WAY), 1.0))));
 	if (studio == 2) return shown(screen(STUDIO_SHAPE));
 #ifndef ONE_ROUND
+#ifdef PLANTS
+	bool is_past_fire = plants_once || is_past(fire_at);
+	bool is_past_lamp = plants_once || is_past(lamp_at);
+#else
 	bool is_past_fire = is_past(fire_at);
 	bool is_past_lamp = is_past(lamp_at);
+#endif
 	if (!is_sun && (color.r > color.g ? is_past_fire : is_past_lamp)) return vec3(0.0);
 #endif
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);

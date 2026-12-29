@@ -136,6 +136,7 @@ func _lay(maps: GroundMaps, pause: Pause) -> void:
 				node.transform = at
 				node.custom_aabb = _box(pattern, low, high)
 				node.material_override = material
+				node.layers = Crowd.PLANTS
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.visible = false
 				add_child(node)
