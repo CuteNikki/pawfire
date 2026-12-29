@@ -21,7 +21,7 @@ const CALM_NEAR := 1.0 / 18
 const CALM_FAR := 1.0 / 12
 # Out of the picture it's only about their shadow, which is softer than they are, and from AWAY on there's not even that
 const CALM_UNSEEN := 1.0 / 3
-const CALM_AWAY := 1.0 / 2
+const CALM_AWAY := 1.0
 const SOFTER := 3.0
 # How fast a lantern or a fish on a hook seems to swing, in m/s
 const SWINGS := 0.15
@@ -102,9 +102,10 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	is_away = not is_beside and distance > AWAY
 	var has_label := fade_label(away, is_crowded)
 	_owed += seconds
-	# From far away nobody sees every little move, but where they are matters
+	# From further away nobody sees every little move, but where they are matters
 	var room := &"crowded" if is_crowded else &"usual"
 	var seems := distance * Animal.smaller()
+	looks_less = seems > NEAR[room]
 	var has_moved := to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw
 	var every := BESIDE if is_beside else UNSEEN
 	if is_seen: every = SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0)

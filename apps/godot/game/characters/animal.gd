@@ -1567,6 +1567,10 @@ func update(state: State, seconds: float) -> void:
 
 ## Finds out how fast it moves, from where its paws, its feet and its head were the last time, and how fast what hangs from it swings.
 func _feel_moves(state: State, seconds: float) -> void:
+	# Whoever walks is never calm
+	if state.speed > 0.1:
+		moves = INF
+		return
 	var face := _head * FACE_AT
 	var left_paw := _chest * _left_hangs.paw
 	var right_paw := _chest * _right_hangs.paw

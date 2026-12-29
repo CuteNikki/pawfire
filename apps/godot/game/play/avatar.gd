@@ -66,6 +66,8 @@ const STILL := 0.1
 const ASKS_AGAIN := 0.05
 # Whoever stays right where they are only finds out every so often again what's below, around and above them, in seconds
 const LOOKS_AGAIN := 0.2
+# And whoever walks further away does after so many metres
+const LOOKS_AFTER := 0.2
 
 # What it's like at the camp, see `CampNow`. The main scene sets these.
 static var rain := 0.0
@@ -110,6 +112,9 @@ var _ducked := 0.0
 # When they last found out what's around them, and what they did then
 var _looked_ago := INF
 var _looked_doing := &""
+var _looked_like := Pose.new()
+# Whether that can wait a little while they walk, for those further away
+var looks_less := false
 var _had_floatie := false
 var _is_in_fire := false
 # How many times they moved, or what they do went on, by now: whoever looks at everyone in each frame can leave out those who didn't
@@ -308,8 +313,13 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 	tag.update(seconds)
 	if talks: animal.talk(MOUTH_SECONDS)
 	_looked_ago += seconds
-	if _looked_ago >= LOOKS_AGAIN or not _is_still(to) or animal.emote != _looked_doing: _look_around(to)
-	elif _is_in_fire: animal.burn()
+	var is_still := _is_still(to)
+	if _looked_ago >= LOOKS_AGAIN or animal.emote != _looked_doing or not (is_still or _knows(to)): _look_around(to)
+	else:
+		if _is_in_fire: animal.burn()
+		if not is_still:
+			_find_slope(to)
+			if to.low == Sneaks.CRAWLS: _feel_ground(to)
 	# Sitting in it, it's the seat that floats
 	var seated := SEAT_LIFT if _state.floating and animal.emote == &"sit" else 0.0
 	var deep := _duck(to) if _state.floating else 0.0
@@ -348,8 +358,14 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 func _is_still(to: Pose) -> bool:
 	return to.grounded and pose.grounded and to.x == pose.x and to.z == pose.z and to.y == pose.y and to.yaw == pose.yaw and animal.has_floatie == _had_floatie
 
+# Whether what they found on their way is still close enough for someone further away. Only the ground they stand on is another one.
+func _knows(to: Pose) -> bool:
+	return looks_less and to.grounded and _looked_like.grounded and to.low == _looked_like.low and (to.speed > STILL) == (_looked_like.speed > STILL) \
+		and animal.has_floatie == _had_floatie and to.place().distance_squared_to(_looked_like.place()) < LOOKS_AFTER * LOOKS_AFTER
+
 # Finds out what they stand on, or are in, and what's above them
 func _look_around(to: Pose) -> void:
+	_looked_like.copy(to)
 	_looked_ago = 0.0
 	_looked_doing = animal.emote
 	_had_floatie = animal.has_floatie
