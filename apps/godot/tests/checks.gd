@@ -1,0 +1,51 @@
+@abstract
+extends SceneTree
+# What the tests of the rules and the connection are built on. Each has `run`, and ends with exit code 0, or 1 if a check failed.
+# Those with values from Pawfire read them from build/compare, which `bun tools/compare/all.ts` writes.
+
+# No more than this many of the same kind are printed
+const SHOWN := 12
+
+var passed := 0
+var failed := 0
+var errors := Errors.new()
+
+# A mistake in a script ends whatever it's in without another word, so all after it would look right
+class Errors extends Logger:
+	var count := 0
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT: count += 1
+
+func _initialize() -> void:
+	OS.add_logger(errors)
+	await process_frame
+	@warning_ignore("redundant_await")
+	await run()
+	OS.remove_logger(errors)
+	if errors.count > 0 or passed + failed == 0: is_true(false, "%d mistakes in scripts, see above" % errors.count)
+	print("%s: %d right, %d wrong" % [get_script().resource_path.get_file(), passed, failed])
+	quit(1 if failed else 0)
+
+@abstract func run() -> void
+
+func is_true(value: bool, what: String) -> void:
+	if value:
+		passed += 1
+		return
+	failed += 1
+	if failed <= SHOWN: printerr("  wrong: ", what)
+
+# Also the same if one has whole numbers and the other floats
+func is_equal(got: Variant, wanted: Variant, what: String) -> void:
+	is_true(Checked.is_same_all(got, wanted), "%s: got %s, wanted %s" % [what, str(got).left(400), str(wanted).left(400)])
+
+func is_near(got: float, wanted: float, what: String, off := 1e-12) -> void:
+	is_true(absf(got - wanted) <= off, "%s: got %s, wanted %s" % [what, got, wanted])
+
+# What Pawfire says, written by the script with the same name in tools/compare
+func expected(name: String) -> Variant:
+	var path := "res://build/compare/%s.json" % name
+	if not FileAccess.file_exists(path):
+		printerr("Run `bun tools/compare/all.ts` first, %s is missing" % path)
+		quit(1)
+	return JSON.parse_string(FileAccess.get_file_as_string(path))

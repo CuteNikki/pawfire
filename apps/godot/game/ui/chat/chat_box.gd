@@ -1,0 +1,205 @@
+class_name ChatBox
+extends UiView
+# The chat: bubbles in a corner on top of the world, and a panel with a field to type into once it's opened. Props: `edges`, how
+# much of the screen it leaves free, and `place`, which corner it's in, see UiSheet.
+
+# How many lines show while it isn't open. On phones there's less room.
+const RECENT := 5
+const RECENT_TOUCH := 3
+# Each of them goes this long after it was said, however often the chat is opened and closed meanwhile, in ms. What's older only
+# shows in the open chat.
+const STAYS := 12_000
+const WIDTH := 384.0
+const HIGHEST := 448.0
+# For the bar of what scrolls, at the right
+const BAR := 12
+# How much of a phone its keyboard leaves free
+const ABOVE_KEYBOARD := 0.48
+
+signal opened(on: bool)
+
+var is_open := false
+var _text := ""
+var _picked := 0
+# The text for which the suggestions were closed
+var _closed_for: Variant = null
+var _field: UiField
+var _panel: Control
+var _wait := Timer.new()
+# What others last knew about the player writing, see _tell_writing
+var _told := []
+
+func mounted() -> void:
+	watch(&"chat", &"players", &"friends", &"party", &"party_invites", &"whisper_to", &"to_party", &"phase", &"bars")
+	watch_screen()
+	_follow(UiState.the.changed, _hear)
+	_wait.one_shot = true
+	_wait.timeout.connect(rerender)
+	add_child(_wait)
+
+func _hear(name: StringName) -> void: if name == &"chat_opened": open()
+
+# The last lines that are still to be seen while it's closed. Looks again once the first of them has to go.
+func _recent() -> Array:
+	var now := Time.get_ticks_msec()
+	var recent := UiState.the.chat.slice(-(RECENT_TOUCH if Ui.device == &"touch" else RECENT)).filter(func(line: Dictionary) -> bool: return now < line.at + STAYS)
+	if recent: _wait.start((recent[0].at + STAYS - now) / 1000.0 + 0.01)
+	return recent
+
+# --- Open and closed
+
+func open(text := "") -> void:
+	if text: _text = text
+	if not is_open:
+		is_open = true
+		Ui.lend_cursor(self)
+		ChatTalk.pick_reader()
+		opened.emit(true)
+		Ui.sound(&"open")
+	H.fill(self, render())
+	_field.grab_focus()
+	_field.caret_column = _text.length()
+
+# What someone sends has a sound of its own
+func close(is_sent := false) -> void:
+	if not is_open: return
+	is_open = false
+	# It's gone with the next frame, unless someone opens the chat again before that
+	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
+	Ui.give_back_cursor(self)
+	opened.emit(false)
+	if not is_sent: Ui.sound(&"close")
+	rerender()
+
+func _exit_tree() -> void:
+	Ui.give_back_cursor(self)
+	Ui.game.write(false, "")
+
+# Back to the game, which has the same keys. The menu doesn't need them, but phones do need the room.
+func _done(is_sent: bool) -> void: if not UiState.the.is_in_menu() or Ui.device == &"touch": close(is_sent)
+
+func _input(event: InputEvent) -> void:
+	if is_open and event is InputEventMouseButton and event.pressed and is_instance_valid(_panel) and not _panel.get_global_rect().has_point(event.position): close()
+
+# --- Typing
+
+# Only what the player changes counts as writing, not that something else is drawn anew
+func _tell_writing() -> void:
+	var seen := ChatTalk.who_sees(_text if is_open else "")
+	var news := [seen.on, seen.to, _text]
+	if news == _told: return
+	_told = news
+	Ui.game.write(seen.on, seen.to)
+
+func _type(text: String) -> void:
+	_text = text
+	_picked = 0
+	_closed_for = null
+	rerender()
+
+func _write(next: Dictionary) -> void:
+	var is_sent := _text.strip_edges() != ""
+	_type(next.text)
+	if is_open and is_instance_valid(_field):
+		_field.shown = next.text
+		_field.caret_column = next.get("at", next.text.length())
+	if next.closes: _done(is_sent)
+
+func _typed() -> String: return _text.left(_field.caret_column) if is_instance_valid(_field) else _text
+
+func _suggested() -> Array[Dictionary]:
+	if not is_open or _closed_for == _text: return []
+	return ChatTalk.suggest(_typed()).slice(0, Suggestions.MOST)
+
+# The keyboard of a phone sends no keys, so the suggestions haven't had a say in it there
+func _on_sent() -> void:
+	var found := _suggested()
+	if not found or not _enter(found[mini(_picked, found.size() - 1)]): _submit()
+
+func _submit() -> void: _write(ChatTalk.send(_text))
+func _complete(picked: Dictionary) -> void: _write(ChatTalk.complete(picked, _typed(), _text.substr(_typed().length())))
+func _to_everyone() -> void: UiState.the.change({ &"whisper_to": {}, &"to_party": false })
+
+func _on_key(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed: return
+	var key: Key = event.keycode
+	if key == KEY_BACKSPACE and not _text: _to_everyone()
+	var found := _suggested()
+	var takes := true
+	if key == KEY_ESCAPE:
+		if found: _closed_for = _text
+		else: close()
+	elif key == KEY_TAB:
+		if found: _complete(found[mini(_picked, found.size() - 1)])
+	elif found and key == KEY_DOWN: _picked = (_picked + 1) % found.size()
+	elif found and key == KEY_UP: _picked = (_picked - 1 + found.size()) % found.size()
+	elif found and key in [KEY_ENTER, KEY_KP_ENTER] and not event.shift_pressed: takes = _enter(found[mini(_picked, found.size() - 1)])
+	else: takes = false
+	if not takes: return
+	get_viewport().set_input_as_handled()
+	rerender()
+
+# Whether it finishes the text with the suggestion, instead of sending it
+func _enter(one: Dictionary) -> bool:
+	# A name that's already there is ready to be sent
+	if one.get("whole", false): return false
+	# Nothing was picked yet, so it only asks
+	if _picked == 0 and Commands.is_question(_text): return false
+	# Nor is there more to say
+	if one.kind == "command" and Commands.is_whole(one.command, _text): return false
+	_complete(one)
+	return true
+
+# --- What it looks like
+
+func _reader() -> Dictionary:
+	var state := UiState.the
+	var kind := &"ReaderWhisper" if state.whisper_to else &"ReaderParty" if state.to_party else &"Reader"
+	var ink := &"whisper-foreground" if state.whisper_to else &"party-foreground" if state.to_party else &"foreground"
+	var words: String = state.whisper_to.name if state.whisper_to else "Party" if state.to_party else "Everyone"
+	const LONGEST := 130.0
+	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, LONGEST)
+	return H.panel(kind, H.row([
+		H.icon(&"lock" if state.whisper_to else &"headset" if state.to_party else &"users-round", 14, ink),
+		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS }),
+		H.button("", &"IconButton", _to_everyone, {
+			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
+			&"theme_override_constants/icon_max_width": 14,
+		}) if state.whisper_to or state.to_party else null,
+	], 5), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
+
+func _form(is_alone: bool) -> Dictionary:
+	var state := UiState.the
+	var needs := ChatTalk.needs_reader()
+	# There's no room for more words on phones
+	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
+		_reader() if not needs else null,
+		H.keyed(&"field", H.made(H.of(UiField, {
+			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
+			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",
+		}, null, { &"typed": _type, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
+		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
+	], 6)))
+
+func render() -> Variant:
+	_tell_writing()
+	var edges: Vector4 = props.edges
+	var is_touch := Ui.device == &"touch"
+	var width := minf(WIDTH, Ui.size.x - edges.x - edges.z)
+	var lines := UiState.the.chat
+	if not is_open:
+		var recent := _recent()
+		if not recent: return null
+		return H.room(edges, H.column(ChatGroups.group(recent).map(ChatLinesView.in_world.bind(width)), 8, {
+			&"alignment": BoxContainer.ALIGNMENT_BEGIN if props.place.y == 0 else BoxContainer.ALIGNMENT_END, &"custom_minimum_size": Vector2(width, 0),
+			&"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN if props.place.x == 0 else Control.SIZE_SHRINK_END, &"mouse_filter": MOUSE_FILTER_IGNORE,
+		}), { &"mouse_filter": MOUSE_FILTER_IGNORE })
+	var found := _suggested()
+	var inner: Variant = null
+	if found: inner = H.keyed(&"found", Suggestions.list(found, _picked, _complete))
+	elif lines: inner = H.keyed(&"lines", UiScroll.at_end(ChatGroups.group(lines).map(ChatLinesView.in_panel.bind(width - 43)), 12))
+	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, BAR if found.size() == Suggestions.MOST else 6, 6) if found else Vector4(7, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
+	# On phones it's at the top of what the keyboard leaves free while someone types
+	var most := Vector2(width, Ui.room().y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))
+	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },
+		H.made(H.panel(&"ChatPanel", H.column([_form(not body), body] if is_touch else [body, _form(not body)], 0)), func(panel: Control) -> void: _panel = panel)))

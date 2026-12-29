@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.scn binary
+*.bytes binary
+*.woff2 binary

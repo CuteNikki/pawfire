@@ -1,0 +1,122 @@
+class_name UiRoot
+extends Control
+# What all of the interface is in. It has the theme, and knows the screen and what the player plays with.
+
+# The screen, the theme or what the player uses has changed
+signal changed
+
+# How far a stick has to be pushed to count as what the player uses now
+const PUSHED := 0.5
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _enter_tree() -> void:
+	Ui.root = self
+	Ui.is_coarse = _is_for_fingers()
+	if Ui.is_coarse: Ui.device = &"touch"
+	_measure()
+	Settings.the.changed.connect(_follow_setting)
+	get_window().size_changed.connect(_measure)
+
+func _exit_tree() -> void:
+	Settings.the.changed.disconnect(_follow_setting)
+	get_window().size_changed.disconnect(_measure)
+	if Ui.root == self: Ui.root = null
+
+func _follow_setting(name: StringName) -> void: if name in [&"theme", &"text_size", &"interface_size", &"less_motion"]: _measure()
+
+# Whether the screen is mostly touched, as those of phones and tablets are, and not as those of some laptops
+static func _is_for_fingers() -> bool:
+	if Settings.is_phone(): return true
+	# Some browsers can be touched with a mouse only
+	if OS.has_feature("web"): return true if JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches") else false
+	const LARGEST_TABLET := 1100.0
+	var screen := Vector2(DisplayServer.screen_get_size()) / DisplayServer.screen_get_scale()
+	return DisplayServer.is_touchscreen_available() and minf(screen.x, screen.y) < LARGEST_TABLET
+
+# Finds out what the screen is like, and has everything go by it
+func _measure() -> void:
+	var window := get_window()
+	var density := DisplayServer.screen_get_scale() if OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("macos") else 1.0
+	if WindowMode.can_change(): density *= String(Settings.of(&"interface_size")).to_float() / 100
+	if window.content_scale_factor != density: window.content_scale_factor = density
+	var before := [Ui.size, Ui.density, Ui.is_dark, Ui.text_scale, Ui.is_calm, Ui.safe]
+	var wanted: StringName = Settings.of(&"theme")
+	Ui.size = Vector2(window.size) / density
+	Ui.density = density
+	Ui.is_dark = _prefers_dark() if wanted == &"system" else wanted == &"dark"
+	if _shown_theme != [wanted, Ui.is_dark]:
+		_shown_theme = [wanted, Ui.is_dark]
+		BrowserPage.show_theme(wanted, Ui.is_dark)
+		LoadingScreen.keep_look(Ui.is_dark)
+	Ui.text_scale = Settings.TEXT_SIZES[Settings.of(&"text_size")]
+	Ui.is_calm = Settings.of(&"less_motion")
+	Ui.safe = _safe_edges(window, density)
+	if theme and before == [Ui.size, Ui.density, Ui.is_dark, Ui.text_scale, Ui.is_calm, Ui.safe]: return
+	var is_same_look := theme != null and before.slice(1, 4) == [Ui.density, Ui.is_dark, Ui.text_scale] and _small_before == Ui.is_small()
+	_small_before = Ui.is_small()
+	if not is_same_look: theme = UiTheme.make()
+	changed.emit()
+
+# Godot doesn't know it in browsers
+func _prefers_dark() -> bool:
+	if not OS.has_feature("web"): return DisplayServer.is_dark_mode()
+	if not _dark_query:
+		_dark_query = JavaScriptBridge.get_interface("window").matchMedia("(prefers-color-scheme: dark)")
+		_on_dark = JavaScriptBridge.create_callback(func(_event: Array) -> void: _measure())
+		_dark_query.addEventListener("change", _on_dark)
+	return _dark_query.matches
+
+var _dark_query: JavaScriptObject
+var _on_dark: JavaScriptObject
+var _small_before := false
+var _shown_theme := []
+
+# Around the notch and the bar at the bottom of phones, and what the page has behind the bars of the browser (`pawfireOver` of shell.html)
+const SAFE_EDGES := """(() => {
+	const probe = document.body.appendChild(document.createElement('div'));
+	const sides = ['left', 'top', 'right', 'bottom'];
+	probe.style.cssText = 'position:fixed;visibility:hidden;' + sides.map((side) => `padding-${side}:env(safe-area-inset-${side},0px)`).join(';');
+	const style = getComputedStyle(probe);
+	const over = window.pawfireOver ?? {};
+	const found = sides.map((side) => Math.max(parseFloat(style.getPropertyValue(`padding-${side}`)) || 0, over[side] || 0)).join(' ');
+	probe.remove();
+	return found;
+})()"""
+
+static func _safe_edges(window: Window, density: float) -> Vector4:
+	if OS.has_feature("web"):
+		var sides := str(JavaScriptBridge.eval(SAFE_EDGES)).split_floats(" ")
+		return Vector4(sides[0], sides[1], sides[2], sides[3]) if sides.size() == 4 else Vector4.ZERO
+	if not OS.has_feature("mobile"): return Vector4.ZERO
+	var area := DisplayServer.get_display_safe_area()
+	return Vector4(area.position.x, area.position.y, window.size.x - area.end.x, window.size.y - area.end.y) / density
+
+# Whether what's open wants all keys for itself, those for walking as well
+func has_keys() -> bool: return false
+
+func set_device(device: StringName) -> void:
+	if Ui.device == device: return
+	Ui.device = device
+	if device == &"pad": UiState.the.change({ &"has_pad": true })
+	# The chat is at the other end of the screen for fingers
+	theme = UiTheme.make()
+	changed.emit()
+
+func _input(event: InputEvent) -> void:
+	var is_real := event.device != InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventScreenTouch and is_real: set_device(&"touch")
+	elif event is InputEventMouseButton and event.pressed and is_real: set_device(&"keys")
+	elif event is InputEventKey and event.pressed and not event.echo:
+		Keys.learn(event)
+		# Phones type with keys too
+		if not get_viewport().gui_get_focus_owner() is LineEdit: set_device(&"keys")
+	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > PUSHED:
+		use_pad(event.device)
+
+func use_pad(which: int) -> void:
+	Pad.family = Pad.family_of(Input.get_joy_name(which))
+	set_device(&"pad")

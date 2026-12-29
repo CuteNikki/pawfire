@@ -1,0 +1,106 @@
+extends "res://tests/checks.gd"
+# The chat is in front of nothing that there is to press or to read, on small screens as well
+
+const HAZEL := "Hazel the Great"
+
+var ui: GameUi
+var game := UiExample.new()
+
+func run() -> void:
+	Ui.game = game
+	game.fill("signed-in", "playing")
+	DirAccess.remove_absolute(Learned.FILE)
+	Learned.forget_all()
+	Learned.begin(true)
+	UiState.the.change({ &"party": {}, &"party_invites": [], &"neighbor": {}, &"offer": {}, &"snowball": &"" })
+	for wide: Vector2i in [Vector2i(320, 568), Vector2i(390, 844)]:
+		await _start(wide, &"touch")
+		await _invitation(wide)
+		await _layers(wide)
+		ui.queue_free()
+		await process_frame
+	await _turned()
+	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
+		await _start(wide, &"keys")
+		await _hint(wide)
+		ui.queue_free()
+		await process_frame
+
+# The wheel stays on the screen as a whole when a phone is turned while it's open
+func _turned() -> void:
+	await _start(Vector2i(390, 844), &"touch")
+	ui.hud.open_wheel(&"emotes")
+	root.size = Vector2i(844, 390)
+	await _settle()
+	var wheel := ui.hud.wheel()
+	is_true(Rect2(0, 0, 844, 390).encloses(Rect2(wheel._center, Vector2.ZERO).grow(Wheel.RIM)), "the wheel on a phone that is turned: %s" % wheel._center)
+	wheel.close()
+	await _settle()
+	is_true(not AboveWorld.wheel, "nothing is in the way of words anymore")
+	ui.queue_free()
+	await process_frame
+
+func _start(wide: Vector2i, device: StringName) -> void:
+	root.min_size = Vector2i(200, 200)
+	root.size = wide
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	ui = GameUi.new()
+	root.add_child(ui)
+	ui.set_device(device)
+	await _settle()
+	is_equal(Vector2i(Ui.size), wide, "that small")
+
+func _invitation(wide: Vector2i) -> void:
+	UiState.the.change({
+		&"party_invites": [{ id = "a", name = HAZEL, look = UiExample.fox }],
+		&"chat": [game.say_line(1, HAZEL, "", "invites you to their party")],
+	})
+	await _settle()
+	var pill := _rect(ui.hud._party_offer.find_children("*", "UiButton", true, false)[0])
+	is_true(Rect2(Vector2.ZERO, wide).encloses(pill), "%d: the invitation is on the screen" % wide.x)
+	_is_free(pill, "%d: the invitation" % wide.x)
+	# Up again once it's gone
+	var before: float = _lines()[0].position.y
+	UiState.the.change({ &"party_invites": [] })
+	await _settle()
+	is_true(_lines()[0].position.y < before, "%d: the chat takes its place again" % wide.x)
+
+# A friend's name and hug can be anywhere. What's said is behind them, but for the chat that's open.
+func _layers(wide: Vector2i) -> void:
+	is_true(_is_behind(ui.chat, AboveWorld.prompts) and _is_behind(ui.top_left, ui.chat), "%d: the closed chat is behind what there is to press in the world" % wide.x)
+	ui.chat.open()
+	await _settle()
+	is_true(_is_behind(ui.hud, ui.chat) and _is_behind(ui.chat, ui.menu), "%d: the open one is in front of it, and behind the menu" % wide.x)
+	ui.chat.close()
+	await _settle()
+	is_true(_is_behind(ui.chat, AboveWorld.prompts), "%d: and goes back" % wide.x)
+	UiState.the.change({ &"phase": &"menu" })
+	await _settle()
+	is_true(_is_behind(ui.menu, ui.chat) and _is_behind(ui.chat, ui._chat_button), "%d: in front of the menu that the game opens with" % wide.x)
+	UiState.the.change({ &"phase": &"playing" })
+	await _settle()
+	is_true(_is_behind(ui.chat, AboveWorld.prompts), "%d: and behind again in the camp" % wide.x)
+
+static func _is_behind(one: Control, other: Control) -> bool: return one.get_index() < other.get_index()
+
+func _hint(wide: Vector2i) -> void:
+	UiState.the.change({ &"chat": [game.say_line(1, HAZEL, "", "one two"), game.say_line(2, HAZEL, "", "three four five six"), game.say_line(3, HAZEL, "", "seven, and so much more that it takes all the room that there is for it")] })
+	DirAccess.remove_absolute(Learned.FILE)
+	Learned.forget_all()
+	Learned.begin(true)
+	var row: HintRow = ui.hud.find_children("*", "HintRow", true, false)[0]
+	for i in 12: row.step(HintRow.TICK)
+	await _settle()
+	var hints := row.find_children("*", "PanelContainer", true, false)
+	is_true(not hints.is_empty(), "%d: a hint" % wide.x)
+	if hints: _is_free(_rect(hints[0]), "%d: the hint" % wide.x)
+
+func _lines() -> Array: return ui.chat.find_children("*", "RichTextLabel", true, false).map(_rect)
+static func _rect(one: Control) -> Rect2: return one.get_global_rect()
+
+func _is_free(rect: Rect2, what: String) -> void:
+	var lines := _lines()
+	is_true(not lines.is_empty(), "%s: there's something in the chat" % what)
+	for line: Rect2 in lines: is_true(not line.intersects(rect), "%s isn't covered: %s, %s" % [what, line, rect])
+
+func _settle() -> void: for i in 8: await process_frame

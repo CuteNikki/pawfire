@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- What Godot puts the game into: export_presets.cfg names it, and Godot fills in what begins with a $ -->
+    <title>$GODOT_PROJECT_NAME</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <!-- From an iPhone's Home Screen, it's an app of its own, with nothing of Safari around it. The clock is on top of the game then. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pawfire" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fbe3c4" />
+    <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
+    <script>
+      // Phones draw the game with two pixels for each one of the page at most, as the first Pawfire does. Three would be more than twice as many to
+      // fill in every frame, for text that hardly looks any sharper.
+      window.pawfirePixels = devicePixelRatio;
+      if (matchMedia('(pointer: coarse)').matches && devicePixelRatio > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 });
+      // Right away, so nobody gets blinded at night. The game says it again once it knows: BrowserPage.show_theme
+      const DEVICE = matchMedia('(prefers-color-scheme: dark)');
+      const CHOSEN = 'campfire:theme';
+      function dress(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        document.querySelector('meta[name="theme-color"]').content = isDark ? '#2b2030' : '#fbe3c4';
+      }
+      // What was chosen here, or else in the first Pawfire
+      function chosen() {
+        try {
+          return localStorage.getItem(CHOSEN) ?? JSON.parse(localStorage.getItem('campfire:settings'))?.theme;
+        } catch {
+          // Then it's as the device is
+        }
+      }
+      const theme = chosen();
+      dress(theme === 'dark' || (theme !== 'light' && DEVICE.matches));
+      window.pawfireTheme = (theme, isDark) => {
+        dress(isDark);
+        try {
+          localStorage.setItem(CHOSEN, theme);
+        } catch {
+          // It's only for this visit
+        }
+      };
+    </script>
+    <style>
+      html,
+      body,
+      #canvas {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      body {
+        overflow: hidden;
+        touch-action: none;
+        background: oklch(0.98 0.016 82);
+      }
+      .dark body {
+        background: #2b2030;
+      }
+      /* That of the game's titles: tools/shaders/build.ts */
+      @font-face {
+        font-family: Fredoka;
+        src: url('fredoka-latin.woff2') format('woff2');
+        font-weight: 300 700;
+      }
+      #canvas {
+        display: block;
+      }
+      /* An iPhone shows what's further up and down on a page behind its clock and its browser's bar. So the picture goes on there, and
+         the page is moved down to where it's all in sight. What's `fixed` would only have those two take on its color. */
+      .over body {
+        position: relative;
+        height: calc(var(--above) + var(--seen) + var(--below));
+      }
+      .over .cover {
+        position: absolute;
+      }
+      #canvas:focus {
+        outline: none;
+      }
+      /* On top of what the game draws itself: see pawfireFields */
+      .cover {
+        position: fixed;
+        z-index: 1;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        opacity: 0;
+        /* Anything smaller has iPhones zoom in on it */
+        font-size: 16px;
+        touch-action: none;
+      }
+      #problem {
+        position: fixed;
+        inset: auto 0 15%;
+        z-index: 101;
+        margin: auto;
+        max-width: 24rem;
+        padding: 0 1rem;
+        text-align: center;
+        font: 1rem / 1.5 system-ui, sans-serif;
+        color: #4a3527;
+      }
+      .dark #problem {
+        color: #f6e9dc;
+      }
+      /* There before anything else has loaded, so its colors are written out: the backgrounds are those in index.css */
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        --paw: url('paw.svg');
+        --lit: url('paw-lit.svg');
+        color: #4a3527;
+        display: grid;
+        place-items: center;
+        background: oklch(0.98 0.016 82);
+        transition: opacity 0.4s ease-out;
+      }
+      .dark {
+        color-scheme: dark;
+      }
+      .dark #loading {
+        --paw: url('paw-dark.svg');
+        --lit: url('paw-lit-dark.svg');
+        color: #f6e9dc;
+        background: #2b2030;
+      }
+      .over #loading {
+        position: absolute;
+        box-sizing: border-box;
+        padding: var(--above) 0 var(--below);
+      }
+      .over #start,
+      .over #doing {
+        bottom: calc(var(--below) + var(--seen) * 0.14);
+      }
+      .over #build {
+        bottom: calc(var(--below) + 1rem);
+      }
+      #loading[hidden] {
+        display: none;
+      }
+      #loading.done {
+        opacity: 0;
+      }
+      /* All that's pressed is for the game, which begins with it: first_press.gd. The fields for phones are for later. */
+      #loading.waits,
+      #loading.done,
+      #loading.waits:not(.done) ~ .cover {
+        pointer-events: none;
+      }
+      /* There from the beginning, unseen, for its font to be loaded in time */
+      #start {
+        position: absolute;
+        inset: auto 0 14%;
+        margin: 0;
+        padding: 0 1rem;
+        text-align: center;
+        font: 500 1.25rem / 1.5 Fredoka, system-ui, sans-serif;
+        opacity: 0;
+        transition: opacity 0.6s ease-out;
+      }
+      .waits #start {
+        opacity: 1;
+      }
+      /* What it's doing, in the same place until that's there */
+      #doing {
+        position: absolute;
+        inset: auto 0 14%;
+        margin: 0;
+        padding: 0 1rem;
+        text-align: center;
+        font: 1rem / 1.875 system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        transition: opacity 0.3s ease-out;
+      }
+      .waits #doing {
+        opacity: 0;
+      }
+      /* Which build it is: tools/publish.ts */
+      #build {
+        position: absolute;
+        inset: auto 0 max(1rem, env(safe-area-inset-bottom));
+        margin: 0;
+        text-align: center;
+        font: 0.75rem / 1.5 system-ui, sans-serif;
+        opacity: 0.7;
+      }
+      #loading > div {
+        position: relative;
+        width: 8rem;
+        height: 8rem;
+      }
+      #loading .paw,
+      #loading .lit {
+        width: 100%;
+        height: 100%;
+        background: var(--paw) center / contain no-repeat;
+      }
+      #loading .lit {
+        background-image: var(--lit);
+      }
+      #loading .light {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+      /* The light rises by moving two boxes against each other, which goes on smoothly while the browser is busy */
+      #loading .light,
+      #loading .lit {
+        transition: transform 0.6s ease-out;
+      }
+      #loading .light {
+        transform: translateY(calc(100% - var(--part, 0) * 100%));
+      }
+      #loading .lit {
+        transform: translateY(calc(var(--part, 0) * 100% - 100%));
+      }
+    </style>
+    <script src="shaders.js" async></script>
+    $GODOT_HEAD_INCLUDE
+    <script>
+      // How much of the picture is behind an iPhone's clock and behind its browser's bar, for the interface to keep away from there:
+      // UiRoot. Godot's own way to fill the page only fills what's in sight, so this does it there.
+      window.pawfireOver = null;
+      // Those bars are 160 high together with all iPhones, but nothing says how much of it is which: the clock takes 44 to 62
+      const CLOCK = { least: 44, most: 62 };
+      const isOver = /iPhone/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+      const settle = () => scrollTo(0, window.pawfireOver?.top ?? 0);
+      function fill() {
+        // The keyboard has its own idea of how high the page is
+        if (document.activeElement?.matches('input')) return;
+        const bars = innerWidth < innerHeight ? screen.height - innerHeight : 0;
+        const [above, below] = bars > CLOCK.most ? [CLOCK.most, bars - CLOCK.least] : [0, 0];
+        window.pawfireOver = { top: above, bottom: below };
+        const root = document.documentElement;
+        root.classList.toggle('over', above > 0);
+        for (const [name, high] of Object.entries({ above, below, seen: innerHeight })) root.style.setProperty(`--${name}`, `${high}px`);
+        const canvas = document.getElementById('canvas');
+        const [wide, high] = [innerWidth, above + innerHeight + below];
+        [canvas.width, canvas.height] = [Math.floor(wide * devicePixelRatio), Math.floor(high * devicePixelRatio)];
+        Object.assign(canvas.style, { width: `${wide}px`, height: `${high}px` });
+        settle();
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="canvas" tabindex="0"></canvas>
+    <script>
+      if (isOver) {
+        fill();
+        addEventListener('resize', fill);
+        // A tap on the clock takes every page to its top
+        addEventListener('scroll', () => document.activeElement?.matches('input') || settle());
+      }
+    </script>
+    <div id="loading" role="status" aria-label="Loading Pawfire">
+      <div>
+        <div class="paw"></div>
+        <div class="light"><div class="lit"></div></div>
+      </div>
+      <p id="doing" aria-hidden="true">Loading the game</p>
+      <p id="start" aria-hidden="true"></p>
+      <p id="build" aria-hidden="true"></p>
+    </div>
+    <p id="problem" role="alert" hidden></p>
+    <noscript><p>Pawfire needs JavaScript.</p></noscript>
+    <script>
+      // The game counts fingers from 0 on, as Chrome does, but Safari has a new number for every touch. So each of them gets the lowest
+      // one that's free, for as long as it's there, and that's what anyone sees who asks for it.
+      const theirs = Object.getOwnPropertyDescriptor(window.Touch?.prototype ?? {}, 'identifier')?.get;
+      if (theirs) {
+        const fingers = new Map();
+        const count = ({ touches, changedTouches }) => {
+          const there = new Set([...touches].map((touch) => theirs.call(touch)));
+          for (const id of fingers.keys()) if (!there.has(id)) fingers.delete(id);
+          for (const touch of changedTouches) {
+            const id = theirs.call(touch);
+            const taken = new Set(fingers.values());
+            let next = 0;
+            while (taken.has(next)) next++;
+            if (!fingers.has(id)) fingers.set(id, next);
+          }
+        };
+        addEventListener('touchstart', count, { capture: true, passive: true });
+        Object.defineProperty(Touch.prototype, 'identifier', {
+          configurable: true,
+          enumerable: true,
+          get() {
+            const id = theirs.call(this);
+            return fingers.get(id) ?? id;
+          },
+        });
+      }
+    </script>
+    <script>
+      // Godot keeps every key from the browser, so nobody could reload the page. What the game has no use for goes to the browser alone: all
+      // that's pressed together with Ctrl or Cmd, but for what changes a text, and F1 to F12. F11 is only the game's own in its programs.
+      const FOR_TEXT = new Set([...'acvxyz', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end', 'backspace', 'delete', 'insert', 'enter']);
+      const isForBrowser = ({ key, ctrlKey, metaKey, altKey }) => {
+        if (/^F\d+$/.test(key)) return true;
+        // Ctrl and Alt together are AltGr on Windows, which writes letters such as @
+        return (ctrlKey || metaKey) && !altKey && !['Control', 'Meta', 'Shift'].includes(key) && !FOR_TEXT.has(key.toLowerCase());
+      };
+      // Only when it goes down: the game has to hear of every key that's let go of, or it would still be held for it
+      addEventListener('keydown', (event) => event.target.id === 'canvas' && isForBrowser(event) && event.stopImmediatePropagation(), true);
+    </script>
+    <script src="$GODOT_URL"></script>
+    <script>
+      const GODOT_CONFIG = $GODOT_CONFIG;
+      if (isOver) GODOT_CONFIG.canvasResizePolicy = 0;
+      const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+      const loading = document.getElementById('loading');
+      const start = document.getElementById('start');
+      start.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to start' : 'Click or press any key to start';
+      // How much bigger the paw gets, how long that takes there and back, and when it begins, as the light has to be up first. In ms.
+      const GROWS = 0.1;
+      const BEAT = 2000;
+      const LIGHT_RISES = 600;
+      // How often to look whether shaders are still being made, in ms
+      const SHADERS_LOOK = 100;
+      // By the browser itself, as the game would hold it up
+      async function pulse() {
+        // Only once nothing holds it up anymore
+        while (window.pawfireShaders?.stops && window.pawfireShaders.areComing) await new Promise((resolve) => setTimeout(resolve, SHADERS_LOOK));
+        if (!loading.classList.contains('waits')) return;
+        const paw = loading.querySelector('div');
+        paw.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + GROWS})` }], { delay: LIGHT_RISES, duration: BEAT / 2, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+      }
+      // The game says when its first picture is there, and waits for the player: BrowserPage.show_wait
+      window.pawfireWaits = (isStill) => {
+        rise(1);
+        loading.classList.add('waits');
+        if (!isStill) pulse();
+        loading.ariaLabel = start.textContent;
+      };
+      // Whether a controller's button lets the page make sounds, as in Chrome. Godot turns them on with any key, also one that's none.
+      window.pawfireWakes = () => {
+        if (!navigator.userActivation?.hasBeenActive) return false;
+        canvas.dispatchEvent(new KeyboardEvent('keyup'));
+        return true;
+      };
+      // Here it goes on: BrowserPage.show_game
+      window.pawfireArrived = () => {
+        loading.addEventListener('transitionend', ({ target }) => target === loading && loading.remove());
+        loading.classList.add('done');
+      };
+      // How much of the light is for what's loaded, and the rest for the island and the shaders
+      const LOADED = 0.5;
+      let part = 0;
+      function rise(to) {
+        part = Math.max(part, to);
+        loading.style.setProperty('--part', part);
+      }
+      const doing = document.getElementById('doing');
+      const tell = (words) => (doing.textContent = words);
+      // The game says what it's doing and how far that is, from 0 to 1: BrowserPage.show_progress
+      window.pawfireProgress = (its, words) => {
+        rise(LOADED + its * (1 - LOADED));
+        tell(words);
+      };
+      function loads(loaded, total) {
+        if (!total) return;
+        rise((loaded / total) * LOADED);
+        // Once all of it is there, the browser still has to make a program of it
+        tell(loaded < total ? `Loading the game, ${Math.floor((loaded / total) * 100)}%` : 'Starting the game');
+      }
+      // The real text fields and buttons on top of those of the game, for phones: see phone_fields.gd. Each is `{ id, x, y, wide,
+      // high, name }`, and those to type into also have `{ text, at, most, has, stays, numbers }`.
+      const canvas = document.getElementById('canvas');
+      const covers = new Map();
+      const report = (id, what, text = '', at = 0) => window.pawfireHeard(id, what, text, at);
+      const active = () => [...covers.values()].find((one) => one.element === document.activeElement);
+      // How far a finger moves until it's no tap, in pixels
+      const DRAGS = 10;
+      const GAME_KEYS = new Set(['Escape', 'Tab', 'ArrowUp', 'ArrowDown']);
+      function cover(about) {
+        const isField = 'text' in about;
+        const element = document.createElement(isField ? 'input' : 'button');
+        element.className = 'cover';
+        element.ariaLabel = about.name;
+        const one = { element, about };
+        const { id } = about;
+        if (isField) {
+          Object.assign(element, { type: 'text', autocomplete: 'off', enterKeyHint: 'done', inputMode: about.numbers ? 'numeric' : 'text' });
+          element.addEventListener('focus', () => report(id, 'focus'));
+          element.addEventListener('blur', () => {
+            // Safari doesn't always move the page back
+            settle();
+            if (covers.has(id)) report(id, 'blur');
+          });
+          element.addEventListener('input', () => report(id, 'text', element.value, element.selectionEnd));
+          // Those that aren't for the text, from a keyboard that's plugged in, are for the game
+          for (const type of ['keydown', 'keyup'])
+            element.addEventListener(type, (event) => {
+              if (!GAME_KEYS.has(event.key)) return;
+              event.preventDefault();
+              canvas.dispatchEvent(new KeyboardEvent(type, event));
+            });
+          element.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            report(id, 'sent', element.value);
+            if (!one.about.stays) element.blur();
+          });
+        } else element.addEventListener('click', () => report(id, 'press'));
+        // A finger that starts here and moves on is for what's below, such as a page that scrolls
+        let from = null;
+        let isPassed = false;
+        const pass = (type, { changedTouches, touches, targetTouches }, given = changedTouches) =>
+          canvas.dispatchEvent(new TouchEvent(type, { changedTouches: [...given], touches: [...touches], targetTouches: [...targetTouches], bubbles: true }));
+        element.addEventListener('touchstart', (event) => {
+          from ??= event.changedTouches[0];
+          isPassed = false;
+        }, { passive: true });
+        element.addEventListener('touchmove', (event) => {
+          const now = event.changedTouches[0];
+          if (!isPassed && from && Math.hypot(now.clientX - from.clientX, now.clientY - from.clientY) > DRAGS) {
+            isPassed = true;
+            pass('touchstart', event, [from]);
+          }
+          if (isPassed) pass('touchmove', event);
+        }, { passive: true });
+        for (const type of ['touchend', 'touchcancel'])
+          element.addEventListener(type, (event) => {
+            if (isPassed) pass(type, event);
+            from = null;
+          }, { passive: true });
+        document.body.append(element);
+        return one;
+      }
+      window.pawfireFields = (json) => {
+        const all = JSON.parse(json);
+        const ids = new Set(all.map(({ id }) => id));
+        for (const [id, { element }] of covers)
+          if (!ids.has(id)) {
+            covers.delete(id);
+            element.remove();
+          }
+        for (const about of all) {
+          if (!covers.has(about.id)) covers.set(about.id, cover(about));
+          const one = covers.get(about.id);
+          const { element } = one;
+          const before = one.about;
+          one.about = about;
+          Object.assign(element.style, { left: `${about.x}px`, top: `${about.y}px`, width: `${about.wide}px`, height: `${about.high}px` });
+          if (!('text' in about)) continue;
+          if (about.most) element.maxLength = about.most;
+          if (element.value !== about.text) {
+            element.value = about.text;
+            if (element === document.activeElement) element.setSelectionRange(about.at, about.at);
+          }
+          if (about.has && element !== document.activeElement) element.focus({ preventScroll: true });
+          else if (!about.has && before.has && element === document.activeElement) element.blur();
+        }
+      };
+      // Godot gives the focus to its picture with every touch, which would close the keyboard
+      canvas.focus = (options) => active()?.about.stays || HTMLElement.prototype.focus.call(canvas, options);
+      function fail(text, error) {
+        console.error(error);
+        const problem = document.getElementById('problem');
+        problem.textContent = text;
+        problem.hidden = false;
+        doing.hidden = true;
+      }
+      if (Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED }).length)
+        fail("Pawfire doesn't run in this browser. An up to date one with WebGL 2 turned on can do it.");
+      else
+        new Engine(GODOT_CONFIG)
+          .startGame({ onProgress: loads })
+          .catch((error) => fail("Pawfire couldn't start. Reloading the page may help.", error));
+    </script>
+  </body>
+</html>

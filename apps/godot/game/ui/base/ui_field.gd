@@ -1,0 +1,40 @@
+class_name UiField
+extends LineEdit
+# Something to type into. `shown` is what's in it, which `typed` tells about.
+
+signal typed(text: String)
+# Enter, or whatever a phone has for it
+signal sent
+
+# Whether a phone's keyboard stays open while something else is tapped
+var keeps_keyboard := false
+
+var shown := "":
+	set(next):
+		# Drawn again before the field has told about the newest letters, which would take them out
+		if next == shown: return
+		shown = next
+		# Whatever the player is typing comes back from the state the same
+		if text != next: text = next
+
+func _init() -> void:
+	custom_minimum_size = Vector2(0, 36)
+	size_flags_horizontal = SIZE_EXPAND_FILL
+	mouse_filter = MOUSE_FILTER_PASS
+	context_menu_enabled = false
+	# See PhoneFields. Godot's own keyboard for pages doesn't open on iPhones.
+	add_to_group(&"fields")
+	if OS.has_feature("web"): virtual_keyboard_enabled = false
+	select_all_on_focus = false
+	text_changed.connect(_tell)
+	# Letters are only told about with the next frame. When that takes a moment, Enter would be about what was there before them, so
+	# keys tell about those first. Nobody else has heard of the key by then, as this is the first to listen.
+	gui_input.connect(func(event: InputEvent) -> void: if event is InputEventKey: _tell(text))
+	text_submitted.connect(func(last: String) -> void:
+		_tell(last)
+		sent.emit())
+
+func _tell(newest: String) -> void:
+	if newest == shown: return
+	shown = newest
+	typed.emit(newest)
