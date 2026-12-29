@@ -88,6 +88,7 @@ func make(maps: GroundMaps, shapes: NatureShapes, pause: Pause) -> void:
 		if i % 128 == 0 and pause.is_due(): await pause.over()
 	if pause.is_due(): await pause.over()
 	for pattern in patterns:
+		if pause.is_due(): await pause.over()
 		for level in LEVELS:
 			var copies := MultiMesh.new()
 			copies.transform_format = MultiMesh.TRANSFORM_3D
@@ -98,7 +99,7 @@ func make(maps: GroundMaps, shapes: NatureShapes, pause: Pause) -> void:
 			copies.custom_aabb = _box(pattern, -100, 100)
 			pattern.levels.append(copies)
 	_share_out()
-	_lay(maps)
+	await _lay(maps, pause)
 	# Even if the camera stays where it is
 	looked_from = Vector3.INF
 	if pause.is_due(): await pause.over()
@@ -110,13 +111,14 @@ func _grows(land: Land, x: float, z: float) -> float:
 	if y < 0.39 or (y < 1.05 and y < Footing.sand_line(land, x, z) + 0.13): return 0.0
 	return 0.25 + 0.75 * smoothstep(0.35, 0.8, Beds.patches(x * 2.3 + 9, z * 2.3))
 
-func _lay(maps: GroundMaps) -> void:
+func _lay(maps: GroundMaps, pause: Pause) -> void:
 	var half := maps.land.half
 	var steps := roundi(SQUARE / Land.CELL)
 	var around := roundi(PART / 2 / Land.CELL)
 	var turn := 0
 	for first_row in range(0, maps.side - 1, steps):
 		for first in range(0, maps.side - 1, steps):
+			if pause.is_due(): await pause.over()
 			if _heights(maps, first, first_row, steps).y < 0.35: continue
 			# Turned another way in each, for nobody to see that it's the same everywhere
 			turn += 1
@@ -161,7 +163,8 @@ func set_amount(share: float) -> void:
 # The shader leaves out all past `amount`, so the last level ends there
 func _share_out() -> void:
 	for pattern in patterns:
-		for level in LEVELS: pattern.levels[level].visible_instance_count = pattern.needs.bsearch(amount * (level + 1) / LEVELS)
+		# There are none yet while it's still made
+		for level in pattern.levels.size(): pattern.levels[level].visible_instance_count = pattern.needs.bsearch(amount * (level + 1) / LEVELS)
 
 func look(camera: Vector3) -> void:
 	if looked_from.distance_to(camera) < MOVES: return

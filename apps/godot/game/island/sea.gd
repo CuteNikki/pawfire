@@ -35,14 +35,14 @@ func make(maps: GroundMaps, pause: Pause) -> void:
 	var values := {
 		ground = maps.smooth_heights, beaches = maps.beaches, about = maps.about, half_wide = land.half, ends = ENDS,
 		river = land.river.length / 2 if land.river else 0.0, parts = 0.0 if land.river and land.river.pond else 1.0,
-		flowing = _river(land),
+		flowing = await _river(land, pause),
 	}
 	for name: String in values: material.set_shader_parameter(name, values[name])
 	await _lies(maps, pause)
 
 # How far along and beside the middle of the river a spot is, with a pixel for every metre, and how far beside it on either side: that's a
 # picture of its own, as between two spots on different sides far away from it would be its middle. Only what's in it and next to it matters.
-func _river(land: Land) -> ImageTexture:
+func _river(land: Land, pause: Pause) -> ImageTexture:
 	var wide := roundi(land.half * 2 / Land.CELL / EVERY) + 1
 	var cell := Land.CELL * EVERY
 	var half := land.river.length / 2 if land.river else 0.0
@@ -57,6 +57,7 @@ func _river(land: Land) -> ImageTexture:
 		values[i * 4 + 2] = AWAY
 	var bends: Array = land.river.bends if land.river else []
 	for i in range(1, bends.size()):
+		if pause.is_due(): await pause.over()
 		var a: River.Bend = bends[i - 1]
 		var b: River.Bend = bends[i]
 		var dx := b.x - a.x
