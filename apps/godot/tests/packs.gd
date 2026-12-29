@@ -59,6 +59,9 @@ class Server:
 		line.sent += part.size()
 		line.next = _time + EVERY
 
+# What tools/shaders/baked.gd makes for exporting programs
+const FOR_PROGRAMS := "made/baked/*"
+
 func run() -> void:
 	_look_at_presets()
 	Engine.time_scale = HURRIES
@@ -79,7 +82,8 @@ func _look_at_presets() -> void:
 		for path in Later.files(pack):
 			is_true(ResourceLoader.exists(path), "%s is there" % path)
 			is_true(left_out.has(_filter_of(path)) or left_out.has(_filter_of(path.get_base_dir()) + "/*"), "%s isn't in the first pack too" % path)
-	for filter in left_out: if filter.begins_with("made/"): is_true(_is_later(filter), "%s comes later" % filter)
+	is_true(FOR_PROGRAMS in left_out, "browsers have no use for what Vulkan's shaders are baked from")
+	for filter in left_out: if filter.begins_with("made/") and filter != FOR_PROGRAMS: is_true(_is_later(filter), "%s comes later" % filter)
 
 # As in a browser that has nothing yet
 static func _forget() -> void:
