@@ -19,20 +19,25 @@ float hidden_at(vec3 seen_at, float closest, float wider) {
 	hidden = max(hidden, 1.0 - smoothstep(1.0 + wider * 5.0, 1.2 + wider * 5.0, length(seen_at) - behind));
 	return wider > 0.0 ? min(hidden * 2.0, 1.0) : hidden;
 }
-// What's above this, seen from the eyes, in metres, is nothing that players stand on, so it clears as close to them as anything else:
-// upright sides from the first one on, and all of it from the second. The eyes of those who lie down are 0.42 above the floor, and
-// bridges go up from there.
+// What's right in front of a face goes as well, however close, such as a post, but only there: what's beside someone stays, up to so
+// many metres from the middle of their face. Lines need to go first.
+const vec2 FACE = vec2(0.42, 0.58);
+const vec2 IN_FRONT = vec2(0.12, 0.05);
+// Only what's above this, seen from the eyes, in metres, is nothing that players stand on: upright sides from the first one on, and
+// all of it from the second. The eyes of those who lie down are 0.42 above the floor, and bridges go up from there.
 const vec2 STANDS_ON = vec2(-0.32, -0.22);
 const float UPRIGHT = 0.6;
-// That's a post right in front of a face, for one. Again less for lines, which need to go first.
-const vec2 RISES = vec2(0.12, 0.05);
 // `high` is where it is, seen from the eyes, and `faces` how far up it faces
-float closest_at(float closest, float wider, float high, float faces) {
+float in_face(vec3 seen_at, float wider, float high, float faces) {
+	float ahead = seen_at.z;
+	float aside = (length(seen_at.xy / max(ahead, 0.01) - sight.xy / max(sight.z, 0.01)) - wider) * sight.z;
+	float closest = wider > 0.0 ? IN_FRONT.y : IN_FRONT.x;
 	float from = abs(faces) < UPRIGHT ? STANDS_ON.x : STANDS_ON.y;
-	return mix(closest, min(closest, wider > 0.0 ? RISES.y : RISES.x), smoothstep(from, from + 0.1, high));
+	return (1.0 - smoothstep(FACE.x, FACE.y, aside)) * smoothstep(closest, closest * 2.2, sight.z - ahead) * smoothstep(from, from + 0.1, high);
 }
-#define CLOSEST_AT(closest, wider, at) closest_at(closest, wider, at.y - (INV_VIEW_MATRIX * vec4(-sight, 1.0)).y, dot(NORMAL, VIEW_MATRIX[1].xyz))
 
 // With a soft edge of ever fewer dots
 float dots_at(vec2 at) { return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))); }
 #define SEE_THROUGH(closest, wider) if (!IN_SHADOW_PASS && hidden_at(-VERTEX, closest, wider) > dots_at(FRAGCOORD.xy)) discard
+// The same for what may be right in front of a face. `at` is where it is in the world.
+#define SEE_THROUGH_AT(closest, wider, at) if (!IN_SHADOW_PASS && max(hidden_at(-VERTEX, closest, wider), in_face(-VERTEX, wider, (at).y - (INV_VIEW_MATRIX * vec4(-sight, 1.0)).y, dot(NORMAL, VIEW_MATRIX[1].xyz))) > dots_at(FRAGCOORD.xy)) discard
