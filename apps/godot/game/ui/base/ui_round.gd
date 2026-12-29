@@ -78,13 +78,16 @@ static func draw_within(on: CanvasItem, picture: Texture2D, room: Rect2, radius:
 	const STEPS := 12
 	const SMOOTH := 0.75
 	# Before it has its place
-	if minf(room.size.x, room.size.y) <= SMOOTH * 2: return
+	var least := minf(room.size.x, room.size.y)
+	if least <= SMOOTH * 2: return
+	# Rounder corners than that would cross each other
+	radius = minf(radius, least / 2)
 	if not on.material:
 		if not _paint:
 			_paint = ShaderMaterial.new()
 			_paint.shader = preload("res://game/ui/base/picture.gdshader")
 		on.material = _paint
-	if radius * 2 >= room.size.x: on.draw_circle(room.get_center(), radius, edge, true, -1, true)
+	if radius * 2 >= maxf(room.size.x, room.size.y): on.draw_circle(room.get_center(), radius, edge, true, -1, true)
 	else: on.draw_style_box(UiTheme.box(edge, roundi(radius)), room)
 	# Those of a sheet are only a part of it
 	var part := Rect2(0, 0, 1, 1)

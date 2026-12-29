@@ -26,6 +26,8 @@ func _draw_track() -> void:
 	var reach := HIGH / 2
 	var from := UiTheme.THUMB_GLOW + reach
 	var to := size.x - from
+	# Before it has its place
+	if to <= from: return
 	var middle := size.y / 2
 	_track.draw_circle(Vector2(from, middle), reach, stops[0], true, -1, true)
 	_track.draw_circle(Vector2(to, middle), reach, stops[-1], true, -1, true)
