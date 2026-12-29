@@ -639,6 +639,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and HeldMouse.is_held() and me.thrower.is_ready:
 		player.snowball()
 		return
+	# While the menu is open, its keys aren't for playing as well. That they are let go of is always heard.
+	if event is InputEventKey and event.pressed and Ui.root.has_keys(): return
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if event is InputEventKey and event.pressed and not event.echo and Keys.code_of(event) == Keys.of(&"snowball") and player.is_playing: player.snowball()
 		elif controls.input(event): get_viewport().set_input_as_handled()
@@ -668,6 +670,8 @@ func _process(delta: float) -> void:
 	var now := ServerClock.here()
 	SharedTime.follow(session.now(), seconds)
 	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.type()
+	# Nor does anyone run on who had a key held when they opened it
+	elif Ui.root and Ui.root.has_keys(): controls.let_go()
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")
 	_look(seconds)
@@ -694,9 +698,9 @@ func _process(delta: float) -> void:
 	# What's there is shown where it is in every picture
 	_finding_owed += seconds
 	if player.neighbor or player.offer or _finding_owed >= FINDS:
-		_finding_owed = 0.0
 		player.find_neighbor()
-		player.find_offer()
+		player.find_offer(_finding_owed)
+		_finding_owed = 0.0
 	player.find_snow(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())

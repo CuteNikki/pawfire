@@ -5,7 +5,7 @@ extends Above
 const LABELS := {
 	&"takeFloatie": "Take a floatie", &"returnFloatie": "Hang it back up", &"cast": "Fish here", &"reel": "Reel in", &"hooked": "Reel in!", &"letGo": "Let it go",
 	&"throwBack": "Throw it back", &"kindle": "Light the fire", &"cook": "Cook something", &"cookCatch": "Cook it", &"takeOff": "Take it off", &"takeOffDone": "Just right!",
-	&"takeOffBurning": "It burns!", &"eat": "Eat it",
+	&"takeOffBurning": "It burns!", &"eat": "Eat it", &"sit": "Sit",
 }
 
 func mounted() -> void:
