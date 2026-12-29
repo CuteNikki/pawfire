@@ -102,6 +102,9 @@ var _waiting: Array[Dictionary] = []
 var _soon: Array[Array] = []
 # What everyone's feet do, for all that hears or sees it: { at, speed, pose, steps, feet_together } by id
 var _walkers := {}
+# Those of them who moved in the last frame, and by which id the player is among them
+var _walked: Array[Dictionary] = []
+var _own_id := ""
 var _audible := {}
 # Those of everyone, made anew when someone comes or leaves
 var _animals: Array[Animal] = []
@@ -447,6 +450,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone.erase("")
 	_forget(session.was_you)
 	everyone[session.you] = me
+	_own_id = session.you
 	me.animal.set_who(session.you)
 	me.called = session.my_name
 	me.tag.is_afk = session.myself().get("afk", false)
@@ -783,7 +787,9 @@ func _show_others(now: float, seconds: float) -> void:
 		if not other.rests: _moved.append(other)
 		# While the player's character poses, nobody stands in front of the camera
 		var is_shown := not other.is_away and (not is_dressing or not _is_in_the_way(at, from))
-		if other.visible != is_shown: other.visible = is_shown
+		if other.visible != is_shown:
+			other.visible = is_shown
+			if _visitor_of.has(id): _visitor_of[id].is_shown = is_shown
 
 func _is_in_the_way(at: Vector3, from: Vector3) -> bool:
 	var eyes := player.eyes()
@@ -923,14 +929,17 @@ func _follow_sky() -> void:
 	heaven.aurora = "always" if own.get("aurora") == "on" else "none"
 
 func _find_walkers(seconds: float) -> void:
-	for id: String in everyone:
-		var one: Avatar = everyone[id]
+	for walker in _walked: walker.rests = true
+	_walked.clear()
+	for visitor in _visitors: visitor.still += seconds
+	# Someone new counts as well, even if they don't move yet
+	var moved: Array = _moved if _walkers.size() == everyone.size() else everyone.values()
+	for one: Avatar in moved:
+		var id: String = one.id if one is RemoteAvatar else _own_id
 		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, changes = -1, rests = false })
-		walker.rests = walker.changes == one.changes
-		if walker.rests:
-			_visitor_of[id].still += seconds
-			_visitor_of[id].is_shown = one.visible
-			continue
+		if walker.changes == one.changes: continue
+		walker.rests = false
+		_walked.append(walker)
 		walker.changes = one.changes
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
@@ -948,7 +957,7 @@ func _find_walkers(seconds: float) -> void:
 		var at := one.at()
 		# A head with a paw on it is no place to land either
 		var has_moved := visitor.at.distance_squared_to(at) > 0.005 * 0.005 or one.animal.is_patted() or Animal.is_touch(one.animal.emote)
-		visitor.still = 0.0 if has_moved else visitor.still + seconds
+		if has_moved: visitor.still = 0.0
 		visitor.at = at
 		visitor.head = one.animal.head_top()
 		visitor.is_shown = one.visible
