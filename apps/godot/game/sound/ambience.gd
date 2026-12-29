@@ -18,6 +18,8 @@ var lightning := {}
 var fireworks: Fireworks
 # What the player has above them: 'tent', 'shelter' for one of boards, straw or a mushroom, or nothing
 var roof := &""
+# Whether the player flies, or falls from up there
+var flies := false
 # Whether it's the home screen, where the fire is only there behind the music
 var is_home := false
 # Whether there are animals at all, where the birds and gulls are that are awake, and the closest bee, or null
@@ -33,6 +35,15 @@ const REACH := {
 }
 # Up to how far above the ground there are leaves, and owls in them, in metres
 const TREETOPS := 6.0
+# Whoever flies has air around their ears, which is the wind of a calm day, but louder: how loud it is at the usual and at the highest speed
+# up there, in metres per second. It's gone for whoever hovers, and down between the trees there's a little less of it.
+const AIR := Vector2(9.0, 40.0)
+const AIR_LOUD := Vector2(0.257, 0.4)
+const AIR_FROM := 1.0
+const AIR_LOW := 0.8
+const AIR_HIGH := 25.0
+# How quickly it follows, as a share of the rest of the way per second
+const AIR_EASE := 5.0
 # How far inland, in metres, trees begin, and there are as many as anywhere
 const NO_TREES := -5.0
 const ALL_TREES := 5.0
@@ -133,6 +144,7 @@ const EASE := 2.5
 const SOMEWHERE := 20.0
 
 var _wind := Sounds.loop(&"wind")
+var _air := Sounds.loop(&"wind")
 var _gale := Sounds.loop(&"gale")
 var _blizzard := Sounds.loop(&"blizzard")
 var _leaves := Sounds.loop(&"leaves")
@@ -170,6 +182,10 @@ var _bubbling := 0.0
 var _spring_at := Vector3.ZERO
 var _flames := Vector3.ZERO
 var _fire_share := 1.0
+# Where the player was, how fast they are, in metres per second, and how much of the island is below them
+var _was_at := Vector3.INF
+var _speed := 0.0
+var _height := 0.0
 # Whether any fire burns at all. Without one, `_flames` is where the last one went out.
 var _burns := false
 # How much the player is in a tent, and below another roof
@@ -192,6 +208,7 @@ func update(seconds: float) -> void:
 		_next_look = LOOKS
 		_look(ears)
 	_blow(seconds, ears)
+	_rush(seconds, ears)
 	_flow(seconds)
 	_fire_share = move_toward(_fire_share, HOME_FIRE if is_home else 1.0, seconds * (1.0 - HOME_FIRE) / FIRE_COMES)
 	_burn(ears)
@@ -202,6 +219,7 @@ func update(seconds: float) -> void:
 func _look(ears: Vector3) -> void:
 	var land := Here.land
 	var ground := maxf(0.0, land.terrain_height(ears.x, ears.z))
+	_height = ears.y - ground
 	# In a bay as well as further out
 	var coast := land.coast_distance(ears.x, ears.z)
 	var out := maxf(0.0, maxf(coast, land.out_at_sea(ears.x, ears.z)))
@@ -267,6 +285,15 @@ func _blow(seconds: float, ears: Vector3) -> void:
 	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust * _outside(&"leaves"))
 	_rain.set_volume(rain * _outside(&"rain") * lerpf(1.0, IN_SHELTER, _sheltered))
 	_rain_on_tent.set_volume(rain * _tented * ON_CLOTH)
+
+# The air around whoever flies, up and down as well
+func _rush(seconds: float, ears: Vector3) -> void:
+	# Whoever is suddenly somewhere else didn't fly there
+	var went := ears.distance_to(_was_at) / seconds if flies and _was_at.is_finite() else 0.0
+	_was_at = ears
+	_speed = lerpf(_speed, minf(went, AIR.y), 1.0 - exp(-AIR_EASE * seconds))
+	var loud := AIR_LOUD.x * (maxf(_speed, AIR.x) / AIR.x) ** (log(AIR_LOUD.y / AIR_LOUD.x) / log(AIR.y / AIR.x))
+	_air.set_volume(loud * smoothstep(AIR_FROM, AIR.x, _speed) * lerpf(AIR_LOW, 1.0, clampf(_height / AIR_HIGH, 0.0, 1.0)))
 
 func _flow(seconds: float) -> void:
 	var ease_by := 1.0 - exp(-EASE * seconds)
@@ -447,4 +474,4 @@ func _calls(kind: StringName, many: float) -> PawRandom:
 	return random if random.next() < many else null
 
 func stop() -> void:
-	for one: SoundLoop in [_wind, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _lapping, _surf, _river, _bubbles, _crickets, _bee, _fire]: one.stop()
+	for one: SoundLoop in [_wind, _air, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _lapping, _surf, _river, _bubbles, _crickets, _bee, _fire]: one.stop()

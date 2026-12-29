@@ -21,6 +21,7 @@ func run() -> void:
 	hot_spring()
 	loops()
 	gusts()
+	air()
 	thunder()
 	roofs()
 
@@ -165,6 +166,23 @@ func gusts() -> void:
 		for i in range(1, all.size()): if all[i].y < all[i - 1].y - 0.01: return is_true(false, "a stronger gust is louder")
 		var by := all[all.size() * 9 / 10].y - all[all.size() / 10].y
 		is_true(by > weather[1] and by < weather[2], "gusts are %.1f dB louder than lulls with a wind of %.2f" % [by, weather[0]])
+
+# --- In the air
+
+func air() -> void:
+	var loud := func(speed: float, high: float, flies := true) -> float:
+		var from := above(-40, 0, high)
+		var ambience := listen(from, 1.0, { flies = flies })
+		for i in 80:
+			Sounds.listen(from + Vector3(speed * FRAME * i, 0, 0), 0.0)
+			ambience.update(FRAME)
+		return -21.2 + linear_to_db(ambience._air._wanted * SoundRecipes.ALL[&"wind"].level) if ambience._air._wanted > Sounds.SMALL else -INF
+	is_equal(loud.call(0.0, 30.0), -INF, "nothing while hovering")
+	is_equal(loud.call(9.0, 30.0, false), -INF, "nor for someone who's carried")
+	is_near(loud.call(9.0, 30.0), -36.0, "flying", 0.7)
+	is_true(loud.call(9.0, 1.0) < loud.call(9.0, 30.0), "less of it close to the ground")
+	is_near(loud.call(40.0, 30.0), -32.0, "as fast as it gets", 0.7)
+	is_true(loud.call(400.0, 30.0) < -31.5, "and never more, wherever someone suddenly is")
 
 # --- Lightning
 
