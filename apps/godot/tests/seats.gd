@@ -45,6 +45,10 @@ func run() -> void:
 	world.me.animal.set_look(Looks.random_look(PawRandom.new(4).next).merged({ hat = "none" }, true))
 	for island in ISLANDS: await _on(island)
 	await _at_the_same_moment()
+	# Hugs end by themselves only there
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(world)
+	await _after_touching()
 	world.free()
 	session.free()
 
@@ -181,3 +185,64 @@ func _beside(land: Land, prop: Prop, seat: Dictionary) -> Dictionary:
 	var found := Seats.new().find(land, [], Body.new(seat.x, seat.y, seat.z), world.me.animal, [one.animal]).duplicate()
 	_leaves("d")
 	return found
+
+# Whoever pats or hugs a friend beside them, or takes their food, gets up for it, and sits down again where they sat. Whoever walks off
+# instead stays up.
+func _after_touching() -> void:
+	var land := await Land.found(&"huge", 153)
+	Here.settle(land)
+	session.you = "z"
+	for prop in land.props.filter(func(one: Prop) -> bool: return one.kind == &"log").slice(0, LOGS):
+		for what: StringName in [&"pat", &"hug", &"hug back", &"food"]: for walks_off: bool in [false, true]: _touches(prop, what, walks_off)
+	for id: String in world.others.keys(): _leaves(id)
+
+func _touches(prop: Prop, what: StringName, walks_off: bool) -> void:
+	for id: String in world.others.keys(): _leaves(id)
+	var player := world.player
+	var from := Vector2(-prop.x, -prop.z).normalized()
+	player.leave_plans()
+	world.me.animal.stop_looping()
+	player.move_to(Pose.at(Vector3(prop.x - from.x, prop.y, prop.z - from.y), 0.0))
+	world.me.place(player.pose())
+	player._seats = Seats.new()
+	for i in FRAMES: player.find_offer()
+	player.take_offer()
+	_goes_on(TAKES, func() -> bool: return player.emote_now() == &"sit")
+	_goes_on(1.0, func() -> bool: return false)
+	var sat := player.body.place()
+	var faced := player.yaw
+	var second := _beside(Here.land, prop, { x = sat.x, y = sat.y, z = sat.z, yaw = faced })
+	if what == &"food":
+		# Too far away to reach
+		second.x += (second.x - sat.x)
+		second.z += (second.z - sat.z)
+	var friend := _joins("b", second)
+	if what != &"food": friend.animal.play(&"sit", null, "", 0)
+	if what == &"hug back": friend.animal.play(&"openArms", null, "z")
+	player.neighbor = { id = "b", treat = "corn" }
+	if what == &"food": player.accept_food()
+	else: player.touch(StringName(what.get_slice(" ", 0)))
+	var is_up := func() -> bool: return player.emote_now() != &"sit"
+	_goes_on(TAKES, is_up)
+	is_true(is_up.call(), "gets up to %s" % what)
+	_goes_on(1.0, func() -> bool: return false)
+	if what.begins_with("hug"):
+		world.me.animal.play(&"hug", null, "b")
+		friend.animal.play(&"hug", null, "z")
+	if walks_off:
+		world.controls._held[Keys.of(&"forward")] = true
+		_goes_on(0.3, func() -> bool: return false)
+		world.controls._held.clear()
+	_goes_on(8.0, func() -> bool: return player.emote_now() == &"sit")
+	_goes_on(1.0, func() -> bool: return false)
+	var far := Vector2(player.body.x - sat.x, player.body.z - sat.z).length()
+	if walks_off: is_true(player.emote_now() != &"sit", "whoever walks off after a %s stays up" % what)
+	else: is_true(player.emote_now() == &"sit" and far < 0.05 and absf(player.body.y - sat.y) < 0.05 and absf(angle_difference(player.yaw, faced)) < 0.3, "sits again after a %s: '%s' at %s instead of %s" % [what, player.emote_now(), player.body.place(), sat])
+	player.neighbor = {}
+	player._hands = {}
+
+func _goes_on(most: float, until: Callable) -> void:
+	for i in int(most / FRAME):
+		if until.call(): return
+		world.player.walk(FRAME)
+		world.me.update(world.player.pose(), FRAME, i * FRAME, 0.0)

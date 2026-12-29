@@ -196,7 +196,8 @@ var _errand := {}
 var _hops := 0.0
 # The place they're about to sit down at, or to cook: { x, z, yaw, left, arrive }
 var _seat := {}
-# What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
+# What they did before someone patted or hugged them, or before they got up for that: { x, y, z, yaw, emote, seed, left, on_seat }, the last
+# one for a log or a bench
 var _before := {}
 var _looked_beside := 0.0
 # For how long they have been standing where they are, in seconds, up to where they step aside
@@ -468,6 +469,8 @@ func _is_on_seat() -> bool:
 	Surfaces.ground_at(Here.land, body.x, body.z, body.y, Movement.PROP_STEP)
 	return Surfaces.under != null and Surfaces.under.kind in Seats.KINDS
 
+func _sits_on_seat() -> bool: return emote_now() == &"sit" and body.grounded and _is_on_seat()
+
 func _all_others() -> Array[Animal]:
 	var others: Array[Animal] = []
 	for other: RemoteAvatar in _others.values(): others.append(other.animal)
@@ -617,7 +620,7 @@ func _touch(what: StringName, id: String) -> void:
 		act(&"openArms", null, id)
 		session.say(OFFERS.pick_random(), id)
 		return
-	var before := _remember() if what == &"hug" else {}
+	var before := _remember() if what == &"hug" or _sits_on_seat() else {}
 	if Animal.is_lasting(emote_now()): stop_emote()
 	_before = before
 	leave_plans(false, true, true, true)
@@ -636,7 +639,7 @@ func _remember() -> Dictionary:
 	return {
 		x = body.x, y = body.y, z = body.z, yaw = heading if heading != null else yaw,
 		emote = &"" if Animal.is_touch(now) or now == &"openArms" or not Animal.is_lasting(now) else now,
-		seed = dance.seed_ if dance else -1, left = AFTERGLOW,
+		seed = dance.seed_ if dance else -1, left = AFTERGLOW, on_seat = _sits_on_seat(),
 	}
 
 # Back to how it was before a pat or a hug, once that's over. Returns the spot to walk to, if that's elsewhere.
@@ -646,12 +649,15 @@ func _go_back(seconds: float) -> Dictionary:
 	if Animal.is_lying(emote_now()):
 		_before = {}
 		return {}
-	if _patting or is_touching() or emote_now() == &"openArms":
+	if _patting or is_touching() or _hands or emote_now() == &"openArms":
 		_before.left = AFTERGLOW
 		if is_calm: heading = null
 		return {}
 	_before.left -= seconds
 	if _before.left > 0: return {}
+	if _before.on_seat and not emote_now():
+		_sit_on(_before)
+		return {}
 	var is_far := Exact.hypot(_before.x - body.x, _before.z - body.z) > ARRIVED
 	# There's no walking up onto a log
 	var can_reach: bool = Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
@@ -829,7 +835,10 @@ func accept_food() -> void:
 	_stop_walking()
 	_errand = { touch = &"food", to = neighbor.id, left = ERRAND_SECONDS }
 	if Exact.hypot(other.pose.x - body.x, other.pose.z - body.z) < ARMS_LENGTH: _finish_errand()
-	elif Animal.is_lasting(emote_now()): stop_emote()
+	elif Animal.is_lasting(emote_now()):
+		var before := _remember() if _sits_on_seat() else {}
+		stop_emote()
+		_before = before
 
 func hand_over(other: String) -> void: _hands = { other = other, left = HANDING }
 
@@ -1476,8 +1485,7 @@ func _find_meal() -> Dictionary:
 # Whether they sit on a log or a bench that faces that fire, which can be further away than it's offered otherwise
 func _sits_at(fire: Point) -> bool:
 	var there := Vector2(fire.x - body.x, fire.z - body.z)
-	if emote_now() != &"sit" or there.dot(Vector2(sin(yaw), cos(yaw))) <= 0.0: return false
-	return _is_on_seat()
+	return there.dot(Vector2(sin(yaw), cos(yaw))) > 0.0 and _sits_on_seat()
 
 # Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. One of `Cooking.FOODS`, or "catch".
 func cook(food: String) -> void:
