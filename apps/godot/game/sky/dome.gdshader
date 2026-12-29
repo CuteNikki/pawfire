@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled, fog_di
 // clouds that light up in a storm. One triangle over the whole picture, once everything solid is drawn (sky.ts). It writes how
 // far away it is, as nothing solid would do without that.
 #include "res://game/sky/colors.gdshaderinc"
+#include "res://game/noise.gdshaderinc"
 
 uniform vec3 top;
 uniform vec3 middle;
@@ -49,33 +50,20 @@ float stars(vec3 look) {
 	float near = 1.0 - smoothstep(size * 0.4, size, length(at - cell - center));
 	return near * (0.75 + 0.25 * sin(time * (1.0 + any.z * 2.0) + any.y * 40.0));
 }
-float hash(vec2 p) {
-	vec3 any = fract(p.xyx * 0.1031);
-	any += dot(any, any.yzx + 33.33);
-	return fract((any.x + any.y) * any.z);
-}
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(
-		mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x),
-		mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
-}
 // Thin veils of ice high above the clouds, drawn out by the wind
 float wisps(vec3 look) {
 	// There are none this low
 	if (look.y < 0.06) return 0.0;
 	vec2 at = look.xz / (look.y + 0.12) + time * 0.0016;
-	at += (noise(at * 1.1) - 0.5) * vec2(0.3, 0.22);
-	float strands = noise(at * vec2(1.1, 5.0)) * 0.5 + noise(at * vec2(2.6, 13.0) + 7.0) * 0.3 + noise(at * vec2(6.0, 31.0)) * 0.2;
-	return smoothstep(0.4, 0.95, strands) * smoothstep(0.42, 0.75, noise(at * 0.8 + 3.0)) * smoothstep(0.06, 0.3, look.y);
+	at += (noise_at(at * 1.1) - 0.5) * vec2(0.3, 0.22);
+	float strands = noise_at(at * vec2(1.1, 5.0)) * 0.5 + noise_at(at * vec2(2.6, 13.0) + 7.0) * 0.3 + noise_at(at * vec2(6.0, 31.0)) * 0.2;
+	return smoothstep(0.4, 0.95, strands) * smoothstep(0.42, 0.75, noise_at(at * 0.8 + 3.0)) * smoothstep(0.06, 0.3, look.y);
 }
 // A cover of clouds from one side to the other: how thick it is, and how bright
 vec2 cover(vec3 look) {
 	vec2 at = look.xz / (max(look.y, 0.0) + 0.2) * 1.3 + time * 0.012;
-	at += (noise(at * 0.9) - 0.5) * 0.5;
-	float heaps = noise(at) * 0.5 + noise(at * 2.3 + 5.0) * 0.28 + noise(at * 5.1 - time * 0.02) * 0.15 + noise(at * 11.0) * 0.07;
+	at += (noise_at(at * 0.9) - 0.5) * 0.5;
+	float heaps = noise_at(at) * 0.5 + noise_at(at * 2.3 + 5.0) * 0.28 + noise_at(at * 5.1 - time * 0.02) * 0.15 + noise_at(at * 11.0) * 0.07;
 	return vec2(smoothstep(0.98 - overcast * 1.05, 1.22 - overcast * 1.05, heaps), heaps);
 }
 // The color of the rainbow from the outside, at 0, to the inside, at 1

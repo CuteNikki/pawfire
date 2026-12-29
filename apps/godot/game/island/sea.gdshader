@@ -43,7 +43,7 @@ float streaks(float way) {
 	float turn = way * PI / WAYS;
 	vec2 ahead = vec2(cos(turn), sin(turn));
 	vec2 at = vec2(dot(spot, ahead), dot(spot, vec2(-ahead.y, ahead.x))) + way * 31.0;
-	return water_noise(vec2(at.x * 0.5 + air_time * 0.3, at.y * 2.2 - air_time * 0.12));
+	return noise_at(vec2(at.x * 0.5 + air_time * 0.3, at.y * 2.2 - air_time * 0.12));
 }
 
 void fragment() {
@@ -63,7 +63,7 @@ void fragment() {
 		* max(1.0 - parts, smoothstep(PARTS.x, PARTS.y, abs(along)));
 	// Either way it's towards the sea, and not the same on both sides
 	float down = mix(along, abs(along) + step(0.0, along) * 57.0, parts);
-	float ripple = water_noise(spot * 0.55 + time * 0.25) + water_noise(spot * 0.9 - time * 0.2);
+	float ripple = noise_at(spot * 0.55 + time * 0.25) + noise_at(spot * 0.9 - time * 0.2);
 
 	vec3 color = mix(SHALLOW, DEEP, smoothstep(0.1, 3.4, depth + (ripple - 1.0) * 0.25));
 	// Those of the two closest ways, one of which ends where the other begins
@@ -72,7 +72,7 @@ void fragment() {
 	float other = smoothstep(0.4, 0.6, fract(way)) * 0.4;
 	float glint = max(streaks(floor(way)) - other, streaks(floor(way) + 1.0) - 0.4 + other) * (1.0 - flows);
 	// Down the river they go along with it, and are pulled long
-	float drift = water_noise(vec2(down * 0.8 - time * 1.15, aside * 5.5 + water_noise(vec2(down * 0.5 - time * 0.7, 7.0)) * 2.0));
+	float drift = noise_at(vec2(down * 0.8 - time * 1.15, aside * 5.5 + noise_at(vec2(down * 0.5 - time * 0.7, 7.0)) * 2.0));
 	float glints = max(smoothstep(0.83 - rough * 0.1, 0.87 - rough * 0.08, glint), smoothstep(0.78, 0.82, drift) * step(0.5, flows));
 	// Too fine to draw far away and too big from up close
 	color = mix(color, FOAM, glints * (0.35 + rough * 0.3) * smoothstep(2.0, 9.0, away) * (1.0 - smoothstep(25.0, 110.0, away)));

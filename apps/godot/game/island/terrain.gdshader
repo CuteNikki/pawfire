@@ -68,10 +68,10 @@ void fragment() {
 	// White in patches that grow together, away from fires and the waves, and darker when it's wet
 	ground *= 1.0 - wetness * 0.24;
 	if (snow_cover > 0.0) {
-		float drift = settled_noise(p * 0.45) * 0.6 + settled_noise(p * 1.7) * 0.28 + settled_noise(p * 7.0) * 0.12;
+		float drift = noise_at(p * 0.45) * 0.6 + noise_at(p * 1.7) * 0.28 + noise_at(p * 7.0) * 0.12;
 		// Turned, for its squares not to show
 		vec2 turned = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
-		float bits = settled_noise(turned * 0.7) * 0.5 + settled_noise(turned.yx * 1.9) * 0.35 + settled_noise(turned * 5.0) * 0.15;
+		float bits = noise_at(turned * 0.7) * 0.5 + noise_at(turned.yx * 1.9) * 0.35 + noise_at(turned * 5.0) * 0.15;
 		float trodden = 1.0 - smoothstep(-0.55, 0.45, edge + (bits - 0.5) * 1.3);
 		float lies = settled_above(snow_cover * 1.12 - 0.06 - mix(drift, bits, trodden) - trodden * mix(TRODDEN, BLOWN_OVER, snow_blown));
 		for (int i = 0; i < WARM; i++) {

@@ -6,6 +6,7 @@ render_mode skip_vertex_transform, unshaded, blend_mix, cull_disabled, depth_dra
 // `COUNT` that is. Blue is 1 for those of the smoke that always goes up from a campfire.
 #include "res://game/island/glowing.gdshaderinc"
 #include "res://game/sky/wind.gdshaderinc"
+#include "res://game/noise.gdshaderinc"
 
 // How far in front of their middle they are drawn, for them to lick at the wood on this side too
 const float AHEAD = 0.24;
@@ -141,31 +142,20 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float hash(vec2 p) {
-	vec3 at = fract(p.xyx * 0.1031);
-	at += dot(at, at.yzx + 33.33);
-	return fract((at.x + at.y) * at.z);
-}
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
-}
 // How far inside a flame of some size this is, below 0 outside of it
 float flame(float size, float speed) {
 	float time = air_time * haste + beat;
 	vec2 at = vec2(spot.x, spot.y / size);
 	float up = clamp(at.y, 0.0, 1.0);
-	float rising = noise(vec2(at.x * 2.4 + 7.0, at.y * 2.6 - time * speed)) - 0.5;
-	float fine = noise(vec2(at.x * 5.5, at.y * 5.0 - time * speed * 1.7)) - 0.5;
+	float rising = noise_at(vec2(at.x * 2.4 + 7.0, at.y * 2.6 - time * speed)) - 0.5;
+	float fine = noise_at(vec2(at.x * 5.5, at.y * 5.0 - time * speed * 1.7)) - 0.5;
 	// It sways more the higher up it is
 	float x = at.x / size + (rising * 0.75 + fine * 0.45) * up + sin(time * 1.9 + at.y * 3.0) * 0.07 * up;
 	// The wind tears at it
 	x += (sin(time * 9.1 - at.y * 7.0) * 0.1 + (fine + rising) * 0.35) * blow * up;
 	// Round at the bottom, widest low down, and pointed at the top, with tongues of different heights next to each other
 	float wide = 0.58 * sqrt(smoothstep(0.01, 0.2, at.y)) * pow(max(0.0, 1.0 - up), 0.85);
-	wide += (noise(vec2(at.x * 4.0 + 3.0, at.y * 1.6 - time * speed * 0.9)) - 0.5) * 0.42 * smoothstep(0.1, 0.55, up) * (1.0 - up * 0.6);
+	wide += (noise_at(vec2(at.x * 4.0 + 3.0, at.y * 1.6 - time * speed * 0.9)) - 0.5) * 0.42 * smoothstep(0.1, 0.55, up) * (1.0 - up * 0.6);
 	// Nothing at all past its ends, and less and less towards its top, for a tongue there to have a tip instead of being cut off
 	float past = max(0.0, at.y - 0.55) / 0.45;
 	return wide - abs(x) - past * past * 0.5 - (1.0 - smoothstep(0.0, 0.03, at.y)) * 0.3;
@@ -178,7 +168,7 @@ float inside(float value) {
 void fragment() {
 	if (kind > STEAM - 0.5) {
 		// Curls that come apart, instead of a ball
-		float curls = noise(spot * 2.2 + vec2(beat, -blow * 3.0)) * 0.6 + noise(spot * 5.0 + vec2(beat, -blow * 5.0)) * 0.4;
+		float curls = noise_at(spot * 2.2 + vec2(beat, -blow * 3.0)) * 0.6 + noise_at(spot * 5.0 + vec2(beat, -blow * 5.0)) * 0.4;
 		float soft = 1.0 - min(1.0, dot(spot, spot));
 		bool wafts = kind > WAFTS - 0.5;
 		// The fire shines on what's right above it
