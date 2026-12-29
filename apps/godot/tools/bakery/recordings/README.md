@@ -20,3 +20,11 @@ The fireworks in there are cut by tools/bakery/fireworks.py, out of recordings t
 | firework_big          | [Fireworks from a distance](https://archive.org/details/aporee_47469_53941) in the woods of Colmeosa, public domain |
 | firework_crackle      | [Fireworks on the beach](https://archive.org/details/aporee_22604_26239) of Cabourg, public domain            |
 | firework_rises        | [Rockets that whiz by](https://archive.org/details/SSE_Library_FIREWORKS), USC and Sunset Editorial, CC0       |
+
+## Chosen on the listening page
+
+In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the ones that Pawfire has by the same name.
+
+| Sound | From | License |
+| --- | --- | --- |
+| snow | [Snow crackles](https://archive.org/details/aporee_62996_72463) by margareta | public domain |

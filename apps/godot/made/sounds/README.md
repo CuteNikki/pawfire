@@ -66,6 +66,14 @@ The fireworks in there are cut by tools/bakery/fireworks.py, out of recordings t
 | firework_crackle      | [Fireworks on the beach](https://archive.org/details/aporee_22604_26239) of Cabourg, public domain            |
 | firework_rises        | [Rockets that whiz by](https://archive.org/details/SSE_Library_FIREWORKS), USC and Sunset Editorial, CC0       |
 
+## Chosen on the listening page
+
+In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the ones that Pawfire has by the same name.
+
+| Sound | From | License |
+| --- | --- | --- |
+| snow | [Snow crackles](https://archive.org/details/aporee_62996_72463) by margareta | public domain |
+
 # Steps in puddles and shallow water
 
 The steps of a dog in puddles, and of someone who wades through a lake, finished as `mastering.ts` does it, one folder for each

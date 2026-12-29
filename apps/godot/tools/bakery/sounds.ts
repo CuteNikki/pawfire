@@ -3,7 +3,7 @@
 // All of them go through mastering.ts, so that they sound as if they were in the same place.
 // They end up in build/sounds, one folder for each sound, and tools/bakery/sounds.gd makes made/sounds out of them. Run it again
 // after Pawfire's recipes or recordings changed: the same sounds come out as long as they didn't.
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { createRandom } from '../../../pawfire/packages/shared/src';
 import { goAround, RATE, type Samples } from '../../../pawfire/apps/game/src/sound/dsp';
@@ -134,6 +134,7 @@ if (import.meta.main) {
     }
   }
   // Those that only this version has
+  for (const name of await readdir(MORE)) await rm(`${OUT}/${name}`, { recursive: true, force: true });
   await cp(MORE, OUT, { recursive: true });
   for (const [name, set] of Object.entries(STEPS_IN_WATER)) {
     await rm(`${OUT}/${name}`, { recursive: true, force: true });
