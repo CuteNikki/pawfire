@@ -20,9 +20,12 @@ func picture_of(size: String, seed_number: int, then: Callable) -> Texture2D:
 	if not _is_busy: _work()
 	return null
 
-# All of them once more as soon as it's another season, but not all the time while one turns into the next
+# While a season turns into the next, the one that somebody looks at turns along. All others are drawn again once it's there.
 func _process(_seconds: float) -> void:
-	if SeasonLook.now == _drawn or SeasonLook.now[SeasonLook.now.max_axis_index()] < 1.0: return
+	if SeasonLook.now == _drawn: return
+	if SeasonLook.now[SeasonLook.now.max_axis_index()] < 1.0:
+		for name in _kept: _kept[name].turn_along()
+		return
 	_drawn = SeasonLook.now
 	for name in _kept: _kept[name].draw_again()
 
