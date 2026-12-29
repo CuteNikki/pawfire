@@ -63,8 +63,9 @@ func run() -> void:
 func _someone(clothes: String) -> EveryWay:
 	var one := EveryWay.new({ species = "cat", clothes = clothes, neck = "none" })
 	one.animal.has_floatie = true
-	# It's blown up already
+	# It's blown up already, and the tail is out of its way
 	one.animal._ring = 1.0
+	one.animal._tail.under = 1.0
 	return one
 
 func _look_at(one: EveryWay, clothes: String, place: String) -> void:
