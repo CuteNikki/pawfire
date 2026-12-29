@@ -35,8 +35,11 @@ func _leaves_it_to_the_player(orbit: OrbitCamera) -> void:
 	orbit.forget_turns()
 	orbit.glide_to(1.8)
 	_stay(orbit, 0.3)
-	orbit.turn(0.002)
-	_stay(orbit, 0.1)
+	# A pixel or two back and forth, in every frame of a second
+	for i in 60:
+		orbit.turn(0.006 if i % 2 else -0.0055)
+		orbit.tilt(0.004 if i % 3 else -0.008)
+		orbit.follow(EYES, STEP)
 	is_true(orbit._goes != 0.0 and not orbit.was_turned, "a hand that rests on the mouse doesn't stop it")
 	orbit.turn(-0.2)
 	var there := orbit.yaw

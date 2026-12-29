@@ -29,9 +29,11 @@ const GLIDES := 12.0
 const ZOOMS := 6.0
 const FOLLOWS := 18.0
 # How long it takes to go around to where something else than the player wants it, in seconds, and how far they turn it for that to be
-# over, in radians: a hand that rests on the mouse isn't one that turns it
+# over, in radians. A hand that rests on the mouse moves it a bit here and there, which isn't turning it: what counts is how far it
+# gets from where it was, and all of that is forgotten in about so many seconds.
 const GOES_AROUND := 1.6
 const TURNS_AT_LEAST := 0.03
+const TURNS_FADE := 1.0
 # How high it stays above whatever is below it, in metres, and above the sea
 const ABOVE_FLOOR := 0.45
 const ABOVE_SEA := 0.1
@@ -87,7 +89,7 @@ var _shifted := Vector2.ZERO
 # How far `glide_to` still turns it in all, in radians, and how much of that is done, from 0 to 1
 var _goes := 0.0
 var _gone := 0.0
-var _turned := 0.0
+var _turned := Vector2.ZERO
 
 func _init() -> void:
 	camera.near = NEAR
@@ -149,10 +151,10 @@ func turn(angle: float) -> void:
 		spun.emit(angle)
 		return
 	yaw -= angle
-	_take_over(angle)
+	_take_over(Vector2(angle, 0))
 
 func tilt(angle: float) -> void:
-	_take_over(angle)
+	_take_over(Vector2(0, angle))
 	# Not next to a menu, where it's the character that is dragged around
 	var way := -1.0 if is_reversed and not spins else 1.0
 	pitch = clampf(pitch + angle * way, PITCH_MIN if looks_up else PITCH_LOW, PITCH_MAX)
@@ -166,11 +168,11 @@ func stop_gliding() -> void: _goes = 0.0
 
 func forget_turns() -> void:
 	was_turned = false
-	_turned = 0.0
+	_turned = Vector2.ZERO
 
-func _take_over(angle: float) -> void:
-	_turned += absf(angle)
-	if _turned < TURNS_AT_LEAST: return
+func _take_over(by: Vector2) -> void:
+	_turned += by
+	if _turned.length() < TURNS_AT_LEAST: return
 	was_turned = true
 	stop_gliding()
 
@@ -210,6 +212,7 @@ func follow(target: Vector3, seconds: float, in_air := false) -> void:
 		camera.look_at_from_position(held[0], held[1])
 		return
 	_go_around(seconds)
+	_turned *= exp(-seconds / TURNS_FADE)
 	var glide := 1.0 if is_steady else 1.0 - exp(-GLIDES * seconds)
 	var height := _focus.y
 	# Over to wherever someone washes ashore at an even pace, rather than in a flash
