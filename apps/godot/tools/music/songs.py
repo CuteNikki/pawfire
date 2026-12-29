@@ -95,7 +95,7 @@ def write(name,a,loops,lufs=-20.):
     print(name,round(len(a)/RATE,2),'s',os.path.getsize(f'out/{name}.ogg')//1000,'kB')
 def trim(a):
     e=np.abs(a).max(1); last=np.where(e>e.max()*.002)[0][-1]; a=a[:last]; n=int(1.5*RATE); a[-n:]*=np.linspace(1,0,n)[:,None]; return a
-# Who plays what: Nikki's picks out of all twelve
+# Who plays what: picked by ear out of all twelve
 PICKS=dict(home=(theme,'harp'),sunrise=(sunrise,'harp'),nightfall=(nightfall,'guitar'),snow=(snow,'piano'))
 def make(name):
     f,kit=PICKS[name]; p,loop=f(kit); a=p.song.mix()

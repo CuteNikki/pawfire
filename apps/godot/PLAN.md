@@ -4,16 +4,16 @@ Goal: everything Pawfire can do today, in Godot, for the browser, phones and Ste
 
 ## How it's made
 
-- **A complete rewrite in Godot** (Nikki, 2026-12-27). None of Pawfire's JavaScript runs in it, not even hidden next to it.
+- **A complete rewrite in Godot.** None of Pawfire's JavaScript runs in it, not even hidden next to it.
 - **Shapes are converted once** into Godot's own model files, as a model from Blender would be. `tools/bakery` does that. From then on they belong to this project, and the finished game knows nothing about where they came from.
 - **Written in Godot:** everything else: poses, faces, movement, islands from a seed, shaders, sky, weather, water, menus, controls, sounds playing, and everything the player does.
-- **The server stays as it is**, so both versions can play together while this one grows.
+- **The server stays as it is**, in TypeScript.
 
 ## How it's put together
 
 - `game/main.gd` is the whole game: `Session` (who plays, what the server says), `World` (`game/play`: what there is to see and do), `Soundscape` (sounds, voices) and `GameUi` (`game/ui`). `PawfireGame` does what the interface asks for, `SessionBridge` shows it what the session knows.
 - `bun tools/play.ts steps.ts` plays it in a hidden browser on a server of its own; `tools/bots.ts` fills the camp. `--frames` as an argument of the game says what each frame is spent on.
-- `bun tools/serve.ts` lets others try it: http://localhost:5175/godot/, phones over https on port 5174. `export.sh` builds what it shows, next to it in `build/next`, and `tools/publish.ts` then puts that in place while others play: everything but the page goes to `assets/`, named after its content, so browsers keep it, and the files of the two builds before stay for tabs that are open. The presets "Web with tests" are for tools only.
+- `bun tools/serve.ts` lets others try it: http://localhost:5175/godot/, phones over https on port 5174. `export.sh` builds what it shows (`tools/web.sh`, as the server's image does), next to it in `build/next`, and `tools/publish.ts` then puts that in place while others play: everything but the page goes to `assets/`, named after its content, so browsers keep it, and the files of the two builds before stay for tabs that are open. The presets "Web with tests" are for tools only.
 - After changes to shaders or Godot's version, `bun tools/play.ts tools/shaders/record.ts --release --cold` records again what browsers compile beforehand (7 minutes). `export.sh` says at its end when that's due (`tools/shaders/check.ts`).
 - Programs draw with Vulkan, or OpenGL where there is none; browsers only have OpenGL. After something new is drawn, `tools/shaders/kinds.gd` writes down what it's made of (`tests/shaders.gd` says when), for `Pipelines` to have it ready at the start. `export.sh` translates the shaders beforehand, on a desktop that nobody sees (`tools/hidden.sh`), as that takes a graphics card.
 - `tools/check.py game tests` says what doesn't parse. `tools/compare` compares rules and numbers with Pawfire's own, `tools/shot` compares pictures.
@@ -36,13 +36,6 @@ Each one ends with something to play and compare next to Pawfire.
 ## Open
 
 - The browser version loads 17.7 MB before the menu (11.0 of the game, 6.7 of the engine) and 10.9 MB more meanwhile, where Pawfire has 10 MB. An engine without what the game doesn't use would save the most now.
-- Updates for the program, once people can download it without Steam (Nikki's idea, 2026-12-29): each build has a number (`Build`, `build.txt`), so on its loading screen the program asks the server for the newest one, loads that build's pack to `user://` with "Downloading the update, 40%", checks its signature, and starts anew with it. Without a network, or if anything goes wrong, it starts with what it has. A new engine or plugin needs a whole new program, which it says with a link. Steam and consoles update by themselves, so it's off there.
+- Updates for the program, once people can download it without Steam each build has a number (`Build`, `build.txt`), so on its loading screen the program asks the server for the newest one, loads that build's pack to `user://` with "Downloading the update, 40%", checks its signature, and starts anew with it. Without a network, or if anything goes wrong, it starts with what it has. A new engine or plugin needs a whole new program, which it says with a link. Steam and consoles update by themselves, so it's off there.
 - Voice: only those close by may get it. Done for Linux, on Windows with our own build of the plugin until its next release after v0.4.0 has NodotProject/godot-livekit#34 (merged 2026-12-27). No way for consoles yet.
-- Signing in with the program (`game/net/program_sign_in.gd`) needs the routes on Pawfire's branch `program-sign-in` on the live server.
-- This one takes over on the web as well, without a beta before (decided 2026-12-28). New things only come here, the first Pawfire only gets fixes and what both need to play together. Before that:
-  1. A real iPhone runs all of it well: a full camp, the keyboard, voice, half an hour.
-  2. The first start is short enough, with an empty cache, and as little as possible has to be loaded before one can play.
-  3. A crowd is as smooth as in the first Pawfire on the same computer.
-  4. Friends, parties, reports and what moderators do were tried by people.
-  5. What players have in their browser comes along: characters, catches, accounts, camp and volumes by themselves, settings and keys through `OldSettings`. Done.
-  6. The first Pawfire stays ready to go back to for a while.
+- The first Pawfire goes once this one runs online: before that, `tools/bakery`, `tools/compare` and `tools/shot` have to do without it.

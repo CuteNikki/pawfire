@@ -8,8 +8,7 @@ that parts made at the same time fit together. **The original is only read, neve
 - **A complete rewrite.** No JavaScript runs in the game. GDScript everywhere, typed. Shapes that Pawfire makes with code may
   be converted once into Godot files by a tool in `tools/bakery` (Bun may import Pawfire's code there); what depends on an
   island's seed has to be worked out in GDScript.
-- **It feels like Pawfire, but it's no exact copy** (Nikki, 2026-12-27: "if there is a better or more performant way to do any of
-  this, we should try, even if the end result may not look the exact same"). Read the original for what there is and how it
+- **It feels like Pawfire, but it's no exact copy.** Read the original for what there is and how it
   behaves, then do it the way that's best in Godot: its particles, shaders, shared pictures and shapes made beforehand come
   before copying what Pawfire does in code. Where the faster way looks a little different, take the faster way.
 - **Exact is only what the server or other players have to agree on**: the land and its heights, movement, what comes out of a

@@ -1,6 +1,6 @@
 # Music
 
-One tune, written for Pawfire in `songs.py`: all of it for the home screen, and three short pieces made of it. `band.py` plays it with recorded notes of real instruments. Nikki picked who plays what on 2026-12-28.
+One tune, written for Pawfire in `songs.py`: all of it for the home screen, and three short pieces made of it. `band.py` plays it with recorded notes of real instruments. Who plays what was picked by ear.
 
 All recordings are CC0, so nobody has to be named, and the music may be sold with the game and streamed.
 
