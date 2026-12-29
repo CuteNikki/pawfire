@@ -163,6 +163,8 @@ func relation_to(_id: String) -> String: return ""
 func emote(_name: String, _move := "") -> void: pass
 func stop_emote() -> void: pass
 func current_emote() -> String: return ""
+# &"walk" or &"run" while they are on their way, or nothing
+func pace() -> StringName: return &""
 func jump() -> void: pass
 func sink(_is_down: bool) -> void: pass
 func snowball() -> void: pass

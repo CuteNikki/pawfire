@@ -5,7 +5,6 @@ extends UiView
 
 # What the number keys do without the wheel, from 1 on
 const QUICK := ["wave", "cheer", "laugh", "dance", "sit", "lie"]
-const LEARNED := "user://threw-snowball"
 const TALKS := {
 	&"near": { label = "Talk", action = &"talk", on = &"mic", off = &"mic-off" }, &"party": { label = "Talk to your party", action = &"party", on = &"headset", off = &"headset" },
 }
@@ -24,13 +23,13 @@ var _players: UiPopover
 var _is_players_held := false
 # Which camp they are at, which is null for everyone's camp and in the menu
 var _camp_code: Variant = null
-var _has_learned := FileAccess.file_exists(LEARNED) or OldSettings.has_thrown()
-var _held_snow := false
 var _offer := OfferButton.new()
 var _neighbor := NeighborButton.new()
 var _page := BrowserPage.new()
 
 func mounted() -> void:
+	# Nobody has a name before they have played
+	Learned.begin(UiState.the.called() == "")
 	watch(&"phase", &"players", &"camp", &"friends", &"party", &"party_invites", &"channels", &"light", &"board", &"snowball", &"ghost", &"is_photo")
 	watch_screen()
 	watch_settings(&"keys", &"show_keys", &"performance", &"voice", &"walk_side", &"touch_size", &"touch_visibility")
@@ -48,13 +47,6 @@ func _exit_tree() -> void:
 func _process(_seconds: float) -> void: Frames.note()
 
 func _hear(name: StringName) -> void:
-	if name == &"snowball":
-		var is_held := UiState.the.snowball == &"held"
-		if _held_snow and not is_held and not _has_learned:
-			_has_learned = true
-			var file := FileAccess.open(LEARNED, FileAccess.WRITE)
-			if file: file.close()
-		_held_snow = is_held
 	# Whoever it was about walked off, or the game has begun
 	if _wheel and not _is_available(_wheel_name): _wheel.close()
 	elif _wheel and _wheel_name == &"interact" and name in [&"neighbor", &"friends", &"party", &"muted", &"players", &"channels"]: _wheel.change(_entries())
@@ -100,6 +92,7 @@ func _entries() -> Array:
 func open_wheel(name: StringName, action := &"") -> void:
 	if _wheel: _wheel.close()
 	if not _is_available(name): return
+	if name == &"emotes": Learned.master(&"emotes")
 	var neighbor := UiState.the.neighbor
 	_wheel_name = name
 	_wheel_about = { id = neighbor.id, name = neighbor.name, gives = neighbor.get("hungry", false), dances = neighbor.get("dances", false) } if name == &"interact" else {}
@@ -302,13 +295,6 @@ func _thumbs() -> Array:
 		down,
 	], Control.SIZE_SHRINK_END if is_right else Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_END)]
 
-func _snow_hint(is_quiet: bool) -> Variant:
-	# Phones have a button for it
-	if _has_learned or Ui.device == &"touch" or not UiState.the.snowball or is_quiet: return null
-	return H.panel(&"Hint", H.row([
-		KeyCap.key("Right" if Ui.device == &"pad" else Keys.name_for(&"snowball"), &"KeyCapRound"), H.label("Throw it" if UiState.the.snowball == &"held" else "Make a snowball", &"Bold"),
-	]), { &"size_flags_horizontal": H.MIDDLE })
-
 func render() -> Variant:
 	if not is_playing(): return null
 	var state := UiState.the
@@ -339,7 +325,7 @@ func render() -> Variant:
 			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
-		_free(_edges(0, 80), [_snow_hint(is_quiet)], H.MIDDLE, Control.SIZE_SHRINK_END),
+		_free(_edges(0, TouchStick.room() if is_touch else 80.0), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END),
 		_free(_edges(0, 16), [H.made(H.view(TablePanel, { &"open": open_wheel }, { &"visible": not is_quiet }), func(table: TablePanel) -> void: _table = table)], H.MIDDLE, Control.SIZE_SHRINK_END) if state.board else null,
 	]
 
