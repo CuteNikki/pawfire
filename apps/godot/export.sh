@@ -20,8 +20,16 @@ rm -rf "$next"
 # A program reads from its own file for as long as it runs, so whoever plays with it needs theirs to stay: each one has its own
 version=$(date +%m%d-%H%M%S)
 mkdir -p "build/programs/linux-$version" "build/programs/windows-$version"
-"$GODOT" --headless --path . --export-release Linux "build/programs/linux-$version/pawfire-test.x86_64" 2>&1 | grep -iE "error|fail"
-"$GODOT" --headless --path . --export-release Windows "build/programs/windows-$version/pawfire-test.exe" 2>&1 | grep -iE "error|fail"
+# Vulkan's shaders are only translated beforehand if there's a graphics card, so without a desktop that nobody sees the first start takes
+# much longer. They come out of materials, which are only made for that.
+"$GODOT" --headless --path . --script tools/shaders/baked.gd 2>&1 | grep -iE "error|fail"
+program() {
+  if command -v kwin_wayland > /dev/null; then tools/hidden.sh "$GODOT" --display-driver wayland --audio-driver Dummy --path . --export-release "$1" "$2"
+  else "$GODOT" --headless --path . --export-release "$1" "$2"; fi 2>&1 | grep -iE "error|fail"
+  grep -qaF SceneForwardMobileShaderRD/ "$2" || echo "$2 has no shaders for Vulkan"
+}
+program Linux "build/programs/linux-$version/pawfire-test.x86_64"
+program Windows "build/programs/windows-$version/pawfire-test.exe"
 runs() { ls -l /proc/[0-9]*/exe 2>/dev/null | grep -q "/build/$1/"; }
 # Where to start the newest one: build/linux and build/windows
 for system in linux windows; do
