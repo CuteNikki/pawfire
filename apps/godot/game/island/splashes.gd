@@ -94,12 +94,16 @@ var wakes: Dictionary[Variant, Wake] = {}
 # Trails that nobody makes any longer
 var old_wakes: Array[Wake] = []
 var wake_material := ShaderMaterial.new()
+var trails := Wakes.new(wake_material)
+# Where the picture is taken from
+var view := Transform3D.IDENTITY
 
 func make(its_land: Land) -> void:
 	land = its_land
 	wake_material.shader = preload("res://game/island/wake.gdshader")
 	# After the sea, which it lies on
 	wake_material.render_priority = -5
+	add_child(trails)
 	for i in DROPS: flying.append(Drop.new())
 	_start(rings, _ring_shape(), RINGS, preload("res://game/island/ring.gdshader"))
 	_forget_rings()
@@ -297,12 +301,13 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 					last.next = CALM.every
 			if at.y > -1:
 				if wakes.has(id) and absf(wakes[id].height - top - SURFACE) > 0.01: _leave_wake(id)
-				if not wakes.has(id):
-					wakes[id] = Wake.new(wake_material, top + SURFACE)
-					add_child(wakes[id])
-				wakes[id].width = maxf(wide, Wake.WIDTH)
-				wakes[id].follow(Vector2(at.x, at.z), moving, seconds)
-				wakes[id].update(seconds, Vector2(at.x, at.z))
+				var wake: Wake = wakes.get(id)
+				if not wake:
+					wake = Wake.new(top + SURFACE)
+					wakes[id] = wake
+				wake.width = maxf(wide, Wake.WIDTH)
+				wake.follow(Vector2(at.x, at.z), moving, seconds)
+				wake.update(seconds)
 			else: _leave_wake(id)
 		else:
 			_leave_wake(id)
@@ -353,15 +358,15 @@ func _wade(at: Vector3, top: float, speed: float, wide: float) -> void:
 # What's left of a trail fades on its own
 func _leave_wake(id: Variant) -> void:
 	if not wakes.has(id): return
+	wakes[id].head = Vector2.INF
 	old_wakes.append(wakes[id])
 	wakes.erase(id)
 
 func update(seconds: float) -> void:
 	for i in range(old_wakes.size() - 1, -1, -1):
 		old_wakes[i].update(seconds)
-		if not old_wakes[i].is_gone(): continue
-		old_wakes[i].queue_free()
-		old_wakes.remove_at(i)
+		if old_wakes[i].is_gone(): old_wakes.remove_at(i)
+	if wakes or old_wakes or trails.visible: trails.draw(wakes.values() + old_wakes, view)
 	time += seconds
 	rings.visible = time < ends
 	if rings.visible: (rings.material_override as ShaderMaterial).set_shader_parameter("time", time)
