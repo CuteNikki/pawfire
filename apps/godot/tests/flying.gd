@@ -41,6 +41,7 @@ func run() -> void:
 	unseen_in_the_fall()
 	down_and_up_again()
 	smoothly_up_and_down()
+	onto_a_fire()
 	world.free()
 	session.free()
 
@@ -116,6 +117,27 @@ func smoothly_up_and_down() -> void:
 			press())
 		is_smooth("%s, caught" % what, press)
 	hold(&"run", false)
+
+# It sends them up again, as it does with everyone, and they don't hang in the flames
+func onto_a_fire() -> void:
+	var fire := Here.land.fires[0]
+	var player := world.player
+	answer(false, true)
+	player.move_to(Pose.at(Vector3(fire.x, Here.land.terrain_height(fire.x, fire.z) + 6.0, fire.z), 0.0))
+	Here.set_lit(0, true)
+	walk(0.5)
+	line.said.clear()
+	press()
+	var lowest := INF
+	var highest := -INF
+	for i in roundi(3.0 / FRAME):
+		player.walk(FRAME)
+		if player.flight: continue
+		lowest = minf(lowest, player.body.y - Here.land.terrain_height(fire.x, fire.z))
+		highest = maxf(highest, player.body.y - Here.land.terrain_height(fire.x, fire.z))
+	is_equal([player.flight, line.said], ["", [{ type = "ghost", flying = false }]], "down on a fire is down")
+	is_true(highest - lowest > 0.4 and lowest < Surfaces.FIRE_HEIGHT + 0.1, "the fire sends them up from %.2f to %.2f m" % [lowest, highest])
+	answer(false, false)
 
 func is_smooth(what: String, does: Callable) -> void:
 	var body := world.player.body

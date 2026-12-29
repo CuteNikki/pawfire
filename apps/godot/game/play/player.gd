@@ -1033,12 +1033,14 @@ func walk(seconds: float) -> void:
 		if table.sits: table.forget()
 		_soar(seconds)
 		return
-	# Whoever was on their way up when they stopped flying doesn't stop dead
-	if flight == &"landing" and body.rise > 0: body.rise *= exp(-LIFT_EASE * seconds)
-	if flight == &"landing" and body.grounded:
+	# Down on a fire is down as well, though nobody gets to stand there: it sends them up again like everyone else
+	var is_down := body.grounded or (body.rise <= Movement.HOT_SPEED and Movement.is_in_fire(Here.land, body.place()))
+	if flight == &"landing" and is_down:
 		flight = &""
 		tell()
 		session.set_flying(false)
+	# Whoever was on their way up when they stopped flying doesn't stop dead
+	if flight == &"landing" and body.rise > 0: body.rise *= exp(-LIFT_EASE * seconds)
 	if sinking >= 0:
 		_sink(seconds)
 		return
