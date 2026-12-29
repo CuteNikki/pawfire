@@ -10,6 +10,10 @@ const MENU_LAYER := 1
 const CURTAIN_LAYER := 2
 # How much of the loading screen's light is that of the shaders, the first time
 const SHADERS_PART := 0.9
+# What the loading screen says that it's doing
+const SHADERS := "Preparing shaders"
+const ISLAND := "Making the island"
+const CAMP := "Putting up the camp"
 
 var session := Session.new()
 var world: World
@@ -41,6 +45,7 @@ func _ready() -> void:
 	Ui.game = PawfireGame.new(session, world)
 	ui = GameUi.new()
 	_add_layer(LABELS_LAYER, [world.above, world.stick])
+	Photo.labels = world.above.get_parent()
 	_add_layer(MENU_LAYER, [ui])
 	_add_layer(CURTAIN_LAYER, [_curtain])
 	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -59,19 +64,20 @@ func _ready() -> void:
 	# That takes much longer than the island
 	var shaders := SHADERS_PART if ShaderTour.is_due() else 0.0
 	if shaders:
-		_curtain.has_words = true
+		_curtain.is_first = true
 		var tour := ShaderTour.new()
-		tour.progressed.connect(func(progress: float) -> void: _curtain.part = progress * shaders)
+		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(progress * shaders, LoadingScreen.with_share(SHADERS, progress)))
 		await tour.run(self)
 	var tell := func(progress: float) -> void:
-		_curtain.part = lerpf(shaders, 1.0, progress)
-		BrowserPage.show_progress(progress)
+		var doing := LoadingScreen.with_share(ISLAND if progress < IslandScene.SCENERY else CAMP, progress)
+		_curtain.tell(lerpf(shaders, 1.0, progress), doing)
+		BrowserPage.show_progress(progress, doing)
 	world.traveled.connect(tell)
 	session.start()
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
 	world.traveled.disconnect(tell)
-	await BrowserPage.prepare_shaders(world.season_seen(), false, world.heaven.dark > Lamps.DUSK.x)
+	await BrowserPage.prepare_shaders(world.season_seen(), false, world.heaven.dark > Lamps.DUSK.x, func(progress: float) -> void: BrowserPage.show_progress(1.0, LoadingScreen.with_share(SHADERS, progress)))
 	get_viewport().disable_3d = false
 	# The first pictures take the longest
 	for i in 2: await RenderingServer.frame_post_draw

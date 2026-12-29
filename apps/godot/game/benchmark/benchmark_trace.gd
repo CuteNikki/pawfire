@@ -10,7 +10,7 @@ const BARS := 120
 const SOON := 250.0
 
 # One for every second, and one for what's left of a scene: { at: when it ended, in seconds, not counting what nothing is told about, scene, fps, worst: how long the
-# slowest frame took, in ms, memory: what Godot has put on the graphics card, in MB, computer: see Computer.now }
+# slowest frame took, in ms, memory: what Godot has put on the graphics card, in MB, computer: see Computer.now, pulse: see Pulse.latest }
 var points: Array[Dictionary] = []
 # How long the slowest frame of each of the last moments took, in ms
 var bars := PackedFloat32Array()
@@ -29,6 +29,8 @@ var is_aside := false
 # What it does then: which part it leaves out, and how long a frame took with that, in ms
 var tries := ""
 var tried := 0.0
+# How fast the device is, which goes on by itself
+var pulse: Pulse
 
 var _skips := true
 var _fps := 0.0
@@ -67,10 +69,13 @@ func _keep() -> void:
 		if _sum < SOON and points and points[-1].scene == scene:
 			points[-1].at = _all / EVERY
 			points[-1].worst = maxf(points[-1].worst, _worst)
-		else: points.append({ at = _all / EVERY, scene = scene, fps = _fps, worst = _worst, memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / FrameSums.MEGABYTE, computer = Computer.now })
+		else: points.append({ at = _all / EVERY, scene = scene, fps = _fps, worst = _worst, memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / FrameSums.MEGABYTE, computer = Computer.now, pulse = pulse.latest.duplicate() if pulse else {} })
 	_sum = 0.0
 	_count = 0
 	_worst = 0.0
+
+# How long all of it went on so far, in seconds, as in `points`
+func time() -> float: return (_all + (_sum if is_told else 0.0)) / EVERY
 
 # How many frames there are in a second, or 0 if it's too soon to say
 func fps() -> float: return _count * EVERY / _sum if _sum >= SOON else _fps

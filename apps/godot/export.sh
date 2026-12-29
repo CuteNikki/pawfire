@@ -1,6 +1,8 @@
 #!/bin/sh
 # Exports the game for the browser and as a program for Linux and Windows
 cd "$(dirname "$0")" || exit 1
+# Which build it is, for the page and the game: how many changes there were, and the last one, with a + if there's more than that
+export PAWFIRE_BUILD="$(git rev-list --count HEAD) $(git describe --always --dirty=+ --exclude='*')"
 GODOT="$HOME/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64"
 # Made next to the one that others may be playing, which only changes once everything is there
 next=build/next

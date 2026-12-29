@@ -78,6 +78,8 @@ declare global {
      */
     pawfireShaders: {
       areComing: boolean;
+      /** How far those that are coming are, from 0 to 1, for the loading screen. */
+      part: number;
       prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How, samples: number): void;
       made(): number;
       about(): { count: number; took: number; longest: number };
@@ -654,6 +656,7 @@ let recorded: Promise<{ compiler: Compiler; programs: Program[] } | null> = Prom
 let round = 0;
 window.pawfireShaders = {
   areComing: false,
+  part: 0,
   prepare: (season, shadows, scaled, phone, dark, how, samples) => void prepare({ season, shadows, scaled, phone, dark, samples }, how),
   made: () => 0,
   about: () => ({ count: 0, took: 0, longest: 0 }),
@@ -725,7 +728,11 @@ async function prepare(look: Look, how: How) {
     const mostNeeded = all.programs.filter(({ first }) => first === 'always');
     const next = look.dark ? all.programs.filter(({ first }) => first === 'dark') : [];
     const taken = (how === 'first' ? [...mostNeeded, ...next] : all.programs).filter((program) => isFor(look, program));
+    // Each has two turns
+    let done = 0;
+    const count = () => (window.pawfireShaders.part = done++ / (taken.length * 2));
     for (const program of taken) {
+      count();
       if (!all.compiler.begin(program)) continue;
       await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : AT_ONCE);
       // Whatever was asked for since then takes these too
@@ -743,7 +750,10 @@ async function prepare(look: Look, how: How) {
       }
       return mine === round;
     };
-    for (const program of taken) if (!(await all.compiler.warm(program, look, isWanted))) return;
+    for (const program of taken) {
+      count();
+      if (!(await all.compiler.warm(program, look, isWanted))) return;
+    }
     all.compiler.about.took += performance.now() - from;
     performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}: ${how}`);
   } catch {

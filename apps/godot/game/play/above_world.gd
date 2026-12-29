@@ -25,6 +25,8 @@ const TRIES := 4
 # something with, and above what there is to do right here.
 static var neighbor_slot := _slot()
 static var offer_slot := _slot()
+# Both of them, as big as the screen. The interface has it where nothing that's only there to be read covers what there is to press.
+static var prompts := _prompts()
 
 # What the player says, and the tag of whoever is close enough to do something with, or null
 var own: NameTag
@@ -52,19 +54,20 @@ static func _slot() -> Control:
 	slot.visible = false
 	return slot
 
+static func _prompts() -> Control:
+	var all := Control.new()
+	all.mouse_filter = MOUSE_FILTER_IGNORE
+	all.set_anchors_preset(PRESET_FULL_RECT)
+	for slot in [neighbor_slot, offer_slot]: all.add_child(slot)
+	return all
+
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
 	clip_contents = true
-	add_child(neighbor_slot)
-	add_child(offer_slot)
-
-func _exit_tree() -> void:
-	# They are there for as long as the program, and the next one may take them
-	for slot in [neighbor_slot, offer_slot]: if slot.get_parent() == self: remove_child(slot)
 
 # With the program, as nobody takes them anymore
-static func free_slots() -> void: for slot in [neighbor_slot, offer_slot]: slot.free()
+static func free_slots() -> void: prompts.free()
 
 func add(label: Control) -> void:
 	label.visible = false
@@ -102,7 +105,7 @@ func update(camera: Camera3D) -> void:
 		if not is_in_picture: continue
 		label.position = on_screen
 		if _reaches.has(label): _wide[label] = _across(camera, at, _reaches[label])
-		_shown.append(label)
+		if label.get_parent() == self: _shown.append(label)
 	# Whoever is closer is in front
 	_shown.sort_custom(func(a: Control, b: Control) -> bool: return from.distance_squared_to(_spots[a]) > from.distance_squared_to(_spots[b]))
 	for i in _shown.size(): if _shown[i].z_index != i: _shown[i].z_index = i
@@ -135,7 +138,6 @@ func _arrange_slots(camera: Camera3D) -> void:
 	for slot in [neighbor_slot, offer_slot]:
 		var inner: Control = slot.get_child(0) if slot.get_child_count() > 0 else null
 		if not slot.visible or not inner or not inner.visible or inner.size.x == 0: continue
-		slot.z_index = _shown.size() + 1
 		if _reaches.has(slot): slot.position = _beside(slot, inner.size, taken, camera.get_process_delta_time())
 		# It has it in its middle, at the bottom
 		var rect := _inside(Rect2(slot.position - Vector2(inner.size.x / 2, inner.size.y), inner.size))

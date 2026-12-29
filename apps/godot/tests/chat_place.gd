@@ -16,10 +16,12 @@ func run() -> void:
 		await _start(wide, &"touch")
 		await _invitation(wide)
 		ui.queue_free()
+		await process_frame
 	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
 		await _start(wide, &"keys")
 		await _hint(wide)
 		ui.queue_free()
+		await process_frame
 
 func _start(wide: Vector2i, device: StringName) -> void:
 	root.min_size = Vector2i(200, 200)

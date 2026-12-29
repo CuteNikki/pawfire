@@ -2,8 +2,6 @@ class_name Machine
 # What the game runs on, as far as anyone tells (benchmark/device.ts)
 
 const MEGABYTE := 1048576.0
-# Written by addons/build-time
-const BUILD := "res://build.txt"
 # How much is worked out at once, and for how long at least, in microseconds
 const STEPS := 10000
 const LONG_ENOUGH := 30000
@@ -30,7 +28,6 @@ const MAY_SLEEP := "window.pawfireAwake?.release(); delete window.pawfireAwake;"
 # { program, is_page, card, api, threads, memory in GB or 0, screen, hertz or 0, ratio, touch, isSecure, build, loading }. `loading` has
 # when there was an island, in ms since it was started, and in browsers when the engine began and how many files and MB came for that.
 static func read() -> Dictionary:
-	var made := FileAccess.get_file_as_string(BUILD) if FileAccess.file_exists(BUILD) else "not exported"
 	var about := {
 		program = "%s %s, Godot %s" % [OS.get_distribution_name(), OS.get_version(), Engine.get_version_info().string],
 		is_page = OS.has_feature("web"), card = card_name(RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name()),
@@ -46,7 +43,7 @@ static func read() -> Dictionary:
 		about.merge(page, true)
 		about.program += ", Godot %s" % Engine.get_version_info().string
 		about.processor = ""
-	about.build = made
+	about.build = Build.text()
 	return about
 
 # { count, took, longest, made }: see tools/shaders/page.ts

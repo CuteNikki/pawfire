@@ -35,6 +35,7 @@ Each one ends with something to play and compare next to Pawfire.
 ## Open
 
 - The browser version loads 17.7 MB before the menu (11.0 of the game, 6.7 of the engine) and 10.9 MB more meanwhile, where Pawfire has 10 MB. An engine without what the game doesn't use would save the most now.
+- Updates for the program, once people can download it without Steam (Nikki's idea, 2026-12-29): each build has a number (`Build`, `build.txt`), so on its loading screen the program asks the server for the newest one, loads that build's pack to `user://` with "Downloading the update, 40%", checks its signature, and starts anew with it. Without a network, or if anything goes wrong, it starts with what it has. A new engine or plugin needs a whole new program, which it says with a link. Steam and consoles update by themselves, so it's off there.
 - Voice: only those close by may get it. Done for Linux, on Windows with our own build of the plugin until its next release after v0.4.0 has NodotProject/godot-livekit#34 (merged 2026-12-27). No way for consoles yet.
 - Signing in with the program (`game/net/program_sign_in.gd`) needs the routes on Pawfire's branch `program-sign-in` on the live server.
 - This one takes over on the web as well, without a beta before (decided 2026-12-28). New things only come here, the first Pawfire only gets fixes and what both need to play together. Before that:
