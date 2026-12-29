@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "unicorn", "oxc", "jsx-a11y"],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["dist", ".next", "next-env.d.ts"],
+  "ignorePatterns": ["dist", ".next", "next-env.d.ts", "apps/godot"],
   "overrides": [
     { "files": ["apps/web/**"], "plugins": ["typescript", "react", "unicorn", "oxc", "jsx-a11y", "nextjs"] }
   ]

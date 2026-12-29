@@ -3,3 +3,4 @@ node_modules
 bun.lock
 .next
 next-env.d.ts
+apps/godot
