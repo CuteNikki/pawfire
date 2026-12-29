@@ -11,7 +11,7 @@ var heard: Array[Array] = []
 
 func run() -> void:
 	root.add_child(Camera3D.new())
-	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact, Sounds.the()._last[name].x]))
+	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact, Sounds.the()._last[name]]))
 	Here.move_to(&"huge", 153)
 	await process_frame
 	birds()
