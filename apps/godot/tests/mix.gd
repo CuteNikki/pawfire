@@ -7,6 +7,7 @@ extends "res://tests/checks.gd"
 const PLACES := {
 	"what the player has to notice": [-24.5, -22.0, [&"message", &"party_message", &"asked", &"friendly", &"special", &"splash", &"gurgle"]],
 	"messages that matter less": [-32.0, -25.5, [&"whisper", &"joined", &"left", &"sent"]],
+	"a quiet warning": [-27.5, -25.5, [&"tired"]],
 	"menus": [-32.0, -27.0, [&"click", &"switch_on", &"switch_off", &"open", &"close", &"wrong", &"talk_on", &"talk_off"]],
 	"every button the mouse passes": [-40.0, -38.0, [&"tick"]],
 	"steps": [-34.5, -33.0, [&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone"]],

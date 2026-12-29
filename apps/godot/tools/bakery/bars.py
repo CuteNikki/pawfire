@@ -10,7 +10,7 @@ from scipy.signal import butter, sosfilt
 
 from fireworks import RATE, finish
 
-C, G = 261.6, 392.0
+C, G, LOW_A = 261.6, 392.0, 220.0
 # What rings in a bar that's thinner in the middle, next to its note: how high, how loud and for how many seconds. The highest is only the knock.
 RINGS = [(1, 1, .24), (3.93, .11, .06), (9.2, .025, .015)]
 # How long the soft end of a mallet stays on the bar, in seconds, and how much is heard of the bar being pushed
@@ -20,6 +20,8 @@ PUSH = .1
 MELODIES = {
     # Food is golden, and comes off the fire as it should be
     'just_right': [(G, 1, 0)],
+    # Someone who swims has to turn back
+    'tired': [(LOW_A, .9, 0), (LOW_A, 1, .28)],
 }
 # How long the last one rings, in seconds
 LASTS = 1.1

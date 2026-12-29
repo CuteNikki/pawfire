@@ -37,6 +37,8 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	left = { group = MESSAGES, level = 0.47 },
 	asked = { group = MESSAGES, level = 1.19 },
 	friendly = { group = MESSAGES, level = 1.12 },
+	# The player can't swim for much longer
+	tired = { group = MESSAGES, level = 0.8 },
 	# Feet and paws
 	grass = { group = WORLD, level = 0.34, varies = 0.14 },
 	dirt = { group = WORLD, level = 0.34, varies = 0.12 },
