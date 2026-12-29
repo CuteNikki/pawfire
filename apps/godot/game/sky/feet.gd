@@ -33,6 +33,11 @@ const TRAIL := 0.15
 # How loud plants are when someone gets through them, and leaves on the ground
 const RUSTLES := { &"leaf": 0.6, &"fern": 0.4, &"petal": 0.3, &"reed": 0.3 }
 const LITTER := 0.45
+# The same for the top of a tree, for those who fly through it, how high up the middle of someone is, in metres, and where on a tree with a
+# trunk its leaves begin, from 0 to 1
+const TREETOP := 0.9
+const MIDDLE := 0.45
+const LEAVES_FROM := 0.5
 # A plant rustles once, and again after someone got this far through the same one or through leaves on the ground, in metres. The next one
 # waits until this many seconds are over, unless it's louder: in a field of ferns there's one with almost every step.
 const RUSTLES_AGAIN := 1.5
@@ -132,6 +137,12 @@ func brush(id: Variant, pose: Pose, at: Vector3, last: Seen) -> void:
 			var color: Variant = Plants.leaf_color(plant.colors, randf(), plant.at.x, plant.at.z) if plant.kind == &"leaf" else plant.colors.pick_random()
 			if color is String: color = SeasonLook.linear(color)
 			particles.flake(plant.kind, from, color, Particles.along(pose.yaw, pose.speed))
+	if not pose.grounded:
+		var tree := _treetop_at(at + Vector3.UP * MIDDLE)
+		if tree:
+			var trunk := Vector3(tree.x, tree.y, tree.z)
+			touched.append(trunk)
+			if not goes_on or not trunk in last.touched: amount = TREETOP
 	last.touched = touched
 	if particles.kick(at, pose.yaw, pose.speed) and not goes_on: amount = maxf(amount, LITTER)
 	if not amount or (time - last.rustled < RUSTLES_APART and amount <= last.amount): return
@@ -139,3 +150,15 @@ func brush(id: Variant, pose: Pose, at: Vector3, last: Seen) -> void:
 	last.rustled_at = at
 	last.amount = amount
 	brushed.emit(id, pose, amount)
+
+# The tree whose leaves are all around there, or null
+static func _treetop_at(at: Vector3) -> Prop:
+	for prop in Here.land.near(at.x, at.z):
+		var kind: Dictionary = PropKinds.KINDS[prop.kind]
+		var tree: Dictionary = kind.flying
+		if tree.get("as_a") != &"tree": continue
+		var high: float = tree.high * prop.scale
+		var from: float = kind.branches.from * prop.scale if kind.branches else high * LEAVES_FROM
+		var up := (at.y - prop.y - (high + from) / 2) / ((high - from) / 2)
+		if Vector2(at.x - prop.x, at.z - prop.z).length_squared() / (tree.reach * prop.scale) ** 2 + up * up < 1: return prop
+	return null
