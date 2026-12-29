@@ -26,8 +26,10 @@ const LOGS := 3
 const TAKES := 2.5
 # From how much of the places around them it has to work: between two posts, or beside a tent, there isn't always room
 const SHARE := 0.8
-# How far off the fire someone may look, in radians
+# How far off the fire someone may look, in radians, and from how far away they look at it, in metres: camps are smaller than that, and the
+# next log is further away
 const FACES := 1.0
+const AT_A_FIRE := 15.0
 
 var session: Session
 var world: World
@@ -96,7 +98,7 @@ func _on(island: String) -> void:
 			if player.emote_now() != &"sit": problems.append("%s: they don't sit, but are at %s from %s, to %s" % [what, player.body.place(), body.place(), seat])
 			elif absf(player.body.y - seat.y) > 0.05 or player.body.y < land.floor_height(player.body.x, player.body.z, prop.y) + HIGH: problems.append("%s: they sit at %.2f instead of %.2f" % [what, player.body.y, seat.y])
 			elif not Edges.dangles(player.body.place(), player.yaw): problems.append("%s: their legs aren't over the edge, at %s for %s, turned %.2f" % [what, player.body.place(), seat, player.yaw])
-			elif Vector2(seat.x - prop.x, seat.z - prop.z).length() < 1.2 and prop.kind == &"log" and Vector2(fire.x - prop.x, fire.z - prop.z).length() < Seats.FIRE and absf(angle_difference(player.yaw, atan2(fire.x - player.body.x, fire.z - player.body.z))) > FACES: problems.append("%s: they don't face the fire, from %s to %s" % [what, body.place(), seat])
+			elif Vector2(seat.x - prop.x, seat.z - prop.z).length() < 1.2 and prop.kind == &"log" and Vector2(fire.x - prop.x, fire.z - prop.z).length() < AT_A_FIRE and absf(angle_difference(player.yaw, atan2(fire.x - player.body.x, fire.z - player.body.z))) > FACES: problems.append("%s: they don't face the fire, from %s to %s" % [what, body.place(), seat])
 			else: sat[called] = sat.get(called, 0) + 1
 	print("  %s: beside %s, offered %s, sat %s, %.1f ms each" % [island, tried, offered, sat, took / 1000.0 / looks])
 	for problem in problems: is_true(false, problem)

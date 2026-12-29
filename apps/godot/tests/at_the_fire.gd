@@ -78,7 +78,7 @@ func _beside_a_log() -> void:
 		is_equal(world.player.offer.get("kind"), &"sit", "beside a log they're offered to sit")
 		is_true(_cooks(func() -> void: world.player.cook("marshmallow")) < Cooking.COOK_REACH, "someone can cook while they're offered to sit")
 
-# F sits down, and F again cooks, from every log that faces a fire
+# F sits down, and F again cooks, from every log around a fire but the outer ring
 func _from_every_seat(size: StringName, land_seed: int) -> void:
 	var land := await _settle(size, land_seed)
 	var seats := 0
@@ -86,7 +86,7 @@ func _from_every_seat(size: StringName, land_seed: int) -> void:
 	for prop in land.props:
 		var fire := land.fire_near(prop.x, prop.z)
 		var from := Vector2(prop.x - fire.x, prop.z - fire.z)
-		if prop.kind not in Seats.KINDS or from.length() > Seats.FIRE: continue
+		if prop.kind not in Seats.KINDS or from.length() > Player.COOK_SEATED: continue
 		for side: float in [-0.6, 0.6]:
 			var middle := Vector2(prop.x, prop.z) + from.orthogonal().normalized() * side
 			_stand(middle + from.normalized(), Vector2(fire.x, fire.z))

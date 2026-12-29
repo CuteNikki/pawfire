@@ -110,8 +110,9 @@ const LEAPS_IN_WATER := 0.72
 const COOK_OFFERED := 3.0
 const COOK_AT := 1.5
 const ELBOW_ROOM := 0.6
-# The same for those who sit on a log or a bench that faces it, and to light it, which the camp only lets them do close by, in metres
-const COOK_SEATED := Seats.FIRE + 0.5
+# The same for those who sit on a log or a bench that faces it, except for the outer ring of logs, as the inner one is in the way there, and
+# to light it, which the camp only lets them do close by, in metres
+const COOK_SEATED := 5.5
 const KINDLES_SEATED := Cooking.KINDLE_REACH - 0.1
 # How many spots around the fire there are from the closest one on, and how far apart they are, in radians
 const BESIDE_FIRE := 13
