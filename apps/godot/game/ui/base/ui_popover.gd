@@ -29,8 +29,8 @@ static func open(by: Control, shows: Callable, its_width := 0.0, its_kind := &"P
 	return popover
 
 # How much room there is for one below something, or above it: that has the most of both
-static func room_below(by: Control) -> float: return Ui.size.y - by.get_global_rect().end.y - GAP - EDGE
-static func room_above(by: Control) -> float: return by.get_global_rect().position.y - GAP - EDGE
+static func room_below(by: Control) -> float: return Ui.size.y - Ui.safe.w - by.get_global_rect().end.y - GAP - EDGE
+static func room_above(by: Control) -> float: return by.get_global_rect().position.y - Ui.safe.y - GAP - EDGE
 static func most_room(by: Control) -> float: return minf(maxf(room_below(by), room_above(by)), MOST_TALL)
 
 # For a picture, which is only as large as there's room for: no bar next to it, nor any room for one

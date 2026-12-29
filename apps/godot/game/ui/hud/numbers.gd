@@ -14,6 +14,8 @@ const DRAWN := 35.0
 const GIGABYTE := 1024.0
 # Next to each other, or below where there's no room for that
 const BESIDE := 700.0
+# From this width on, what's too high for one column goes on in a second one. Phones that are held on their side have room for that.
+const IN_TWO := 640.0
 
 var _asks: Computer
 # Whether the driver tells how much memory the game has on the graphics card
@@ -112,14 +114,32 @@ static func _wide(text: String, size: int) -> float: return UiFonts.of(&"sans", 
 
 # As many of these lines as there's room for. Graphs of what the lines tell already are the first to go.
 func _fitting(rows: Array) -> Array:
-	const AROUND := 20.0
-	var room: float = Ui.size.y - props.edges.y - props.edges.w - AROUND
 	var there := rows.filter(func(row: Variant) -> bool: return row != null)
-	var is_graph := func(row: Dictionary) -> bool: return row.type is Script and row.type == RunGraph
-	while there and _high(there) > room:
-		var last := there.rfind_custom(is_graph)
-		there.remove_at(last)
+	while there and _high(there) > _room(): there.remove_at(there.rfind_custom(_is_graph))
 	return there
+
+func _room() -> float:
+	const AROUND := 20.0
+	return Ui.size.y - props.edges.y - props.edges.w - AROUND
+
+# In two columns, if one isn't enough and there's room for that. A graph stays below the line that it belongs to.
+func _in_columns(rows: Array) -> Array:
+	if _fitting(rows).size() == rows.size() - rows.count(null) or Ui.size.x < IN_TWO: return [_fitting(rows)]
+	var there := rows.filter(func(row: Variant) -> bool: return row != null)
+	while there.size() > 1:
+		var best := 1
+		var least := INF
+		for i in range(1, there.size()):
+			if _is_graph(there[i]): continue
+			var higher := maxf(_high(there.slice(0, i)), _high(there.slice(i)))
+			if higher < least:
+				best = i
+				least = higher
+		if least <= _room(): return [there.slice(0, best), there.slice(best)]
+		there.remove_at(there.rfind_custom(_is_graph))
+	return [there]
+
+static func _is_graph(row: Dictionary) -> bool: return row.type is Script and row.type == RunGraph
 
 static func _high(rows: Array) -> float:
 	return rows.reduce(func(sum: float, row: Dictionary) -> float: return sum + (DRAWN if row.type is Script and row.type in [RunGraph, Frames] else LINE), 0.0)
@@ -184,7 +204,8 @@ func _details(fps: String, now: Dictionary) -> Dictionary:
 		rows.append_array(_parts_of_a_frame())
 		rows.append(_name(RenderingServer.get_video_adapter_name()))
 	var set_on := { &"custom_minimum_size": Vector2(WIDTH, 0) }
-	return H.panel(&"Numbers", H.row([H.column(_fitting(rows), GAP, set_on), H.column(_fitting(_computer()), GAP, set_on) if is_wide else null], 16))
+	var columns := [_fitting(rows), _fitting(_computer())] if is_wide else _in_columns(rows)
+	return H.panel(&"Numbers", H.row(columns.map(func(some: Array) -> Dictionary: return H.column(some, GAP, set_on)), 16))
 
 # What only a program knows
 static func _computer() -> Array:

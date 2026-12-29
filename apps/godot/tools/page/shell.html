@@ -7,6 +7,11 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <!-- From an iPhone's Home Screen, it's an app of its own, with nothing of Safari around it. The clock is on top of the game then. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pawfire" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fbe3c4" />
     <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
@@ -62,6 +67,15 @@
       #canvas {
         display: block;
       }
+      /* An iPhone shows what's further up and down on a page behind its clock and its browser's bar. So the picture goes on there, and
+         the page is moved down to where it's all in sight. What's `fixed` would only have those two take on its color. */
+      .over body {
+        position: relative;
+        height: calc(var(--above) + var(--seen) + var(--below));
+      }
+      .over .cover {
+        position: absolute;
+      }
       #canvas:focus {
         outline: none;
       }
@@ -112,6 +126,18 @@
         --lit: url('paw-lit-dark.svg');
         color: #f6e9dc;
         background: #2b2030;
+      }
+      .over #loading {
+        position: absolute;
+        box-sizing: border-box;
+        padding: var(--above) 0 var(--below);
+      }
+      .over #start,
+      .over #doing {
+        bottom: calc(var(--below) + var(--seen) * 0.14);
+      }
+      .over #build {
+        bottom: calc(var(--below) + 1rem);
       }
       #loading[hidden] {
         display: none;
@@ -195,9 +221,41 @@
     </style>
     <script src="shaders.js" async></script>
     $GODOT_HEAD_INCLUDE
+    <script>
+      // How much of the picture is behind an iPhone's clock and behind its browser's bar, for the interface to keep away from there:
+      // UiRoot. Godot's own way to fill the page only fills what's in sight, so this does it there.
+      window.pawfireOver = null;
+      // Those bars are 160 high together with all iPhones, but nothing says how much of it is which: the clock takes 44 to 62
+      const CLOCK = { least: 44, most: 62 };
+      const isOver = /iPhone/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+      const settle = () => scrollTo(0, window.pawfireOver?.top ?? 0);
+      function fill() {
+        // The keyboard has its own idea of how high the page is
+        if (document.activeElement?.matches('input')) return;
+        const bars = innerWidth < innerHeight ? screen.height - innerHeight : 0;
+        const [above, below] = bars > CLOCK.most ? [CLOCK.most, bars - CLOCK.least] : [0, 0];
+        window.pawfireOver = { top: above, bottom: below };
+        const root = document.documentElement;
+        root.classList.toggle('over', above > 0);
+        for (const [name, high] of Object.entries({ above, below, seen: innerHeight })) root.style.setProperty(`--${name}`, `${high}px`);
+        const canvas = document.getElementById('canvas');
+        const [wide, high] = [innerWidth, above + innerHeight + below];
+        [canvas.width, canvas.height] = [Math.floor(wide * devicePixelRatio), Math.floor(high * devicePixelRatio)];
+        Object.assign(canvas.style, { width: `${wide}px`, height: `${high}px` });
+        settle();
+      }
+    </script>
   </head>
   <body>
     <canvas id="canvas" tabindex="0"></canvas>
+    <script>
+      if (isOver) {
+        fill();
+        addEventListener('resize', fill);
+        // A tap on the clock takes every page to its top
+        addEventListener('scroll', () => document.activeElement?.matches('input') || settle());
+      }
+    </script>
     <div id="loading" role="status" aria-label="Loading Pawfire">
       <div>
         <div class="paw"></div>
@@ -212,6 +270,7 @@
     <script src="$GODOT_URL"></script>
     <script>
       const GODOT_CONFIG = $GODOT_CONFIG;
+      if (isOver) GODOT_CONFIG.canvasResizePolicy = 0;
       const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
       const loading = document.getElementById('loading');
       const start = document.getElementById('start');
@@ -284,7 +343,7 @@
           element.addEventListener('focus', () => report(id, 'focus'));
           element.addEventListener('blur', () => {
             // Safari doesn't always move the page back
-            scrollTo(0, 0);
+            settle();
             if (covers.has(id)) report(id, 'blur');
           });
           element.addEventListener('input', () => report(id, 'text', element.value, element.selectionEnd));
