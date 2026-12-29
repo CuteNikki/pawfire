@@ -31,6 +31,8 @@ var trace := BenchmarkTrace.new()
 
 var _frames: Array[Dictionary] = []
 var _is_on := false
+# Whether something else than the game goes on in this frame
+var _is_left_out := false
 var _start := 0
 var _began := 0
 var _drawing_from := 0
@@ -75,11 +77,16 @@ func read() -> Array[Dictionary]:
 	_is_on = false
 	return _frames
 
+# This frame doesn't count
+func leave_out() -> void: _is_left_out = true
+
 func _begin() -> void:
 	var now := Time.get_ticks_usec()
 	last_at = ServerClock.here()
-	if _began: trace.add((now - _began) / MILLISECOND)
-	if _is_on and _done > _began: _finish(now)
+	if not _is_left_out:
+		if _began: trace.add((now - _began) / MILLISECOND)
+		if _is_on and _done > _began: _finish(now)
+	_is_left_out = false
 	_start_frame(now)
 
 func _start_frame(now: int) -> void:

@@ -217,7 +217,8 @@ func _bushes(name: StringName, taken: Array[Beds.Bed]) -> void:
 	var is_edge := func(x: float, y: float, z: float) -> bool:
 		var depth := land.woods(x, z)
 		return y > 1.1 and depth > 0.1 and depth < 0.75 and is_free(x, z, 0.8, 4.4)
-	var beds := await Beds.made(pause, random, land, many(7 if name == &"berries" else 17), 1.1, 2.2, is_edge, taken)
+	var beds := Beds.new(random)
+	await beds.fill(pause, land, many(7 if name == &"berries" else 17), 1.1, 2.2, is_edge, taken)
 	await scatter(kind, many(30 if name == &"berries" else 90), func() -> void:
 		if not beds.find(): return
 		var x := beds.x
@@ -305,7 +306,8 @@ func _daisies(taken: Array[Beds.Bed]) -> void:
 	var random := Lots.new(31)
 	var kind := _flowers(&"daisy", 0.3, 0.25, 0.35)
 	kind.colors = DAISIES.map(func(one: String) -> Array: return [one])
-	var beds := await Beds.made(pause, random, land, many(22), 1, 3.6, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 1), taken)
+	var beds := Beds.new(random)
+	await beds.fill(pause, land, many(22), 1, 3.6, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 1), taken)
 	var rows := FieldRows.new(random, land, 0)
 	var count := many(900) + rows.count
 	var tints: Array = DAISIES.map(SeasonLook.linear)
@@ -345,7 +347,8 @@ func _lavender(taken: Array[Beds.Bed]) -> void:
 	var random := Lots.new(58)
 	var kind := _flowers(&"lavender", 0.25, 0.3, 0.45)
 	kind.colors = [LAVENDER]
-	var beds := await Beds.made(pause, random, land, many(8), 1.2, 2.4, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 1.2), taken)
+	var beds := Beds.new(random)
+	await beds.fill(pause, land, many(8), 1.2, 2.4, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 1.2), taken)
 	var rows := FieldRows.new(random, land, 1)
 	var count := many(520) + rows.count
 	var tints: Array = LAVENDER_TINTS.map(SeasonLook.linear)
@@ -367,7 +370,8 @@ func _tulips(taken: Array[Beds.Bed]) -> void:
 	var random := Lots.new(73)
 	var kind := _flowers(&"tulip", 0.2, 0.25, 0.4)
 	kind.colors = TULIPS.map(func(one: String) -> Array: return [one])
-	var beds := await Beds.made(pause, random, land, many(14), 0.7, 1.9, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 0.8), taken)
+	var beds := Beds.new(random)
+	await beds.fill(pause, land, many(14), 0.7, 1.9, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 0.8), taken)
 	var rows := FieldRows.new(random, land, 1)
 	var count := many(460) + rows.count
 	var tints: Array = TULIPS.map(SeasonLook.linear)
@@ -417,7 +421,8 @@ func _ferns() -> void:
 	kind.loose = &"fern"
 	kind.colors = [[]]
 	# In the shade of the trees
-	var beds := await Beds.made(pause, random, land, many(26), 0.9, 2, func(x: float, y: float, z: float) -> bool: return y > 1.1 and land.woods(x, z) > 0.6 and is_free(x, z, 0.3))
+	var beds := Beds.new(random)
+	await beds.fill(pause, land, many(26), 0.9, 2, func(x: float, y: float, z: float) -> bool: return y > 1.1 and land.woods(x, z) > 0.6 and is_free(x, z, 0.3))
 	var dark := SeasonLook.linear("#5d9f58")
 	var light := SeasonLook.linear("#86b957")
 	await scatter(kind, many(280), func() -> void:
@@ -455,7 +460,8 @@ func _reeds() -> void:
 	var fits := func(x: float, y: float, z: float, least: float, most: float) -> bool:
 		return (y < most and y > (-0.35 if is_at_river(x, z) else least) and not is_at_deck(x, z, 2) and not land.is_on_path(x, z, 0.5)
 			and land.on_strand(x, z) <= 0 and land.camp_distance(x, z) >= REEDS_FROM)
-	var beds := await Beds.made(pause, random, land, many(13), 1, 2.2, func(x: float, y: float, z: float) -> bool: return fits.call(x, y, z, 0.1, 0.4))
+	var beds := Beds.new(random)
+	await beds.fill(pause, land, many(13), 1, 2.2, func(x: float, y: float, z: float) -> bool: return fits.call(x, y, z, 0.1, 0.4))
 	await scatter(kind, many(180), func() -> void:
 		if not beds.find(): return
 		var x := beds.x
@@ -507,7 +513,8 @@ func _pebbles() -> void:
 	var is_unused := _is_left_free()
 	var random := Lots.new(23)
 	var kind := start(&"pebble", material("lying", &"pebble"))
-	var beds := await Beds.made(pause, random, land, many(34), 0.4, 1.3, func(_x: float, y: float, _z: float) -> bool: return y > 0.05 and y < 0.95)
+	var beds := Beds.new(random)
+	await beds.fill(pause, land, many(34), 0.4, 1.3, func(_x: float, y: float, _z: float) -> bool: return y > 0.05 and y < 0.95)
 	var along := _along_ways()
 	var bends: Array = land.river.bends if land.river else []
 	# All along the ways, more of them at their sides, where nobody walks. A few in the camp, towards its edge. On the beach. And the
