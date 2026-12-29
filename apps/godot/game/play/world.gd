@@ -8,6 +8,8 @@ const CROWD := 16
 const OFTEN := 1.0 / 75
 # The same for small animals, which are quick
 const QUITE_OFTEN := 1.0 / 125
+# And whether there's anything or anyone to do something with, while there isn't yet
+const FINDS := 1.0 / 15
 # A frame never counts for more than this, so a pause doesn't end in a leap
 const LONGEST_FRAME := 0.05
 # How many ms of a frame there are for making the characters of those who are here already
@@ -102,6 +104,7 @@ var _points_at_board := false
 var shield: Shield
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
+var _finding_owed := FINDS
 var _hearing_owed := OFTEN
 # Seconds since small animals last moved
 var _creatures_owed := 0.0
@@ -667,8 +670,12 @@ func _process(delta: float) -> void:
 	_use_paws(seconds)
 	far_shadows.update(everyone.values(), me.at())
 	FrameReport.mark(&"paws")
-	player.find_neighbor()
-	player.find_offer()
+	# What's there is shown where it is in every picture
+	_finding_owed += seconds
+	if player.neighbor or player.offer or _finding_owed >= FINDS:
+		_finding_owed = 0.0
+		player.find_neighbor()
+		player.find_offer()
 	player.find_snow(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
