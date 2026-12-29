@@ -85,7 +85,7 @@ func _running() -> Array:
 	var name := "Putting everything back" if is_ending else run.told_name
 	return [
 		H.keyed(&"shield", H.of(ColorRect, { &"mouse_filter": MOUSE_FILTER_STOP, &"color": Ui.color(&"background") if is_ending or run.is_covered else Color.TRANSPARENT })),
-		H.keyed(&"next", H.of(CenterContainer, { &"visible": is_ending or run.is_covered, &"mouse_filter": MOUSE_FILTER_IGNORE }, H.label(name, &"Title"))),
+		H.keyed(&"next", H.room(Ui.safe + Vector4(EDGE, EDGE, EDGE, EDGE), H.text(name, &"Title", { &"horizontal_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"size_flags_vertical": H.MIDDLE }), { &"visible": is_ending or run.is_covered, &"mouse_filter": MOUSE_FILTER_IGNORE })),
 		H.keyed(&"running", H.of(UiSheet, { &"edges": Ui.safe + Vector4(EDGE, EDGE, EDGE, EDGE), &"most": Vector2(WIDTH, 4096), &"place": Vector2(0.5, 1) }, H.panel(&"Popover", H.room(Vector4(8, 8, 8, 8), H.column([
 			H.row([
 				H.column([

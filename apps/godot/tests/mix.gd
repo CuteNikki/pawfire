@@ -14,7 +14,7 @@ const PLACES := {
 	"fallen leaves beneath a step": [-37.0, -34.5, [&"litter"]],
 	"steps in water": [-30.5, -28.0, [&"wade", &"swim"]],
 	"steps in puddles, through the rain": [-26.0, -24.0, [&"splat", &"splat_hard"]],
-	"jumps": [-37.5, -31.0, [&"jump", &"landing"]],
+	"jumps": [-37.5, -31.0, [&"jump", &"landing", &"landing_snow", &"landing_tent_floor"]],
 	"jumps into water": [-30.0, -25.5, [&"splash_shallow", &"puddle", &"plop", &"struggle", &"shake"]],
 	"what paws do": [-37.0, -30.5, [
 		&"rustle", &"bell", &"munch", &"crunch", &"chew", &"clothes", &"pat", &"stroke", &"wings", &"floatie", &"floatie_off", &"lantern", &"out",

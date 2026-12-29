@@ -157,12 +157,17 @@ func jump(at: Vector3, in_water: bool, is_me: bool) -> void:
 	if in_water: _play(is_me, &"wade", at, USUAL, LEAVES_WATER)
 	else: _play(is_me, &"jump", at, STEPS, OWN if is_me else 1.0)
 
+# Some grounds have one of their own, and below a puddle it's soft
+static func _landing_on(ground: StringName) -> StringName:
+	var own := StringName("landing_%s" % (&"wet_sand" if ground == &"puddle" else _of(ground, 0.0)))
+	return own if own in SoundRecipes.ALL else &"landing"
+
 # Back on the ground, up to 1 for the hardest landing after a jump, and up to 2 for one from high up. Water has a splash of its own.
 func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool, beneath := &"") -> void:
 	if in_water: return
 	var falls := maxf(0.0, strength - 1.0)
 	strength -= falls
-	_play(is_me, &"landing", at, USUAL, 0.25 + 0.75 * strength + FALL_LOUDER * falls, 1.15 - 0.3 * strength - FALL_LOWER * falls)
+	_play(is_me, _landing_on(ground), at, USUAL, 0.25 + 0.75 * strength + FALL_LOUDER * falls, 1.15 - 0.3 * strength - FALL_LOWER * falls)
 	# The splash of both feet has all there is to hear of a step
 	if ground == &"puddle": _play(is_me, &"puddle", at, USUAL, 0.6 + 0.4 * strength)
 	else: step(at, speed, ground, false, is_me, false, 1.2, beneath)
