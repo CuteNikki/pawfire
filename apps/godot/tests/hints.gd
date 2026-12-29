@@ -50,6 +50,20 @@ func _at(size: Vector2) -> void:
 	is_true(not _pill().intersects(_around(above.friend_head, AboveWorld.HEAD).grow(-1)), "%s: not in front of a friend's face" % called)
 	is_true(not _pill().intersects(_around(above.head, AboveWorld.HEAD).grow(-1)), "%s: nor the own one with a friend there" % called)
 	above.friend_head = Vector3.INF
+	# Where a hint is already
+	above.head = Vector3.INF
+	above.hide_label(AboveWorld.offer_slot)
+	_show(thing, 0.15)
+	var hint := Control.new()
+	root.add_child(hint)
+	hint.size = PILL
+	hint.position = _pill().position - Vector2(PILL.x / 2, 0)
+	AboveWorld.hint = hint
+	above.hide_label(AboveWorld.offer_slot)
+	_show(thing, 0.15)
+	is_true(not _pill().intersects(hint.get_global_rect()) and Rect2(Vector2.ZERO, size).encloses(_pill()), "%s: not behind a hint" % called)
+	above.head = Vector3(0, 0, -AWAY)
+	hint.free()
 	# Said above the head, which goes over whatever is above it
 	var tag := NameTag.new("")
 	above.add(tag)

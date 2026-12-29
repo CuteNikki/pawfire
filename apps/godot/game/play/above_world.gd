@@ -27,6 +27,8 @@ static var neighbor_slot := _slot()
 static var offer_slot := _slot()
 # Both of them, as big as the screen. The interface has it where nothing that's only there to be read covers what there is to press.
 static var prompts := _prompts()
+# The first hints, which what there is to press here isn't behind, or nothing while there are none
+static var hint: Control
 
 # What the player says, and the tag of whoever is close enough to do something with, or null
 var own: NameTag
@@ -130,12 +132,13 @@ static func _across(camera: Camera3D, at: Vector3, metres: float) -> float:
 	return camera.unproject_position(at).distance_to(camera.unproject_position(at + camera.global_basis.y * metres))
 
 # What's to press is never cut off by the edge of the screen, and never in front of what it's about, the head of the player or of whoever
-# is close by, that one's name, or what the player says
+# is close by, that one's name, or what the player says, nor behind a hint
 func _arrange_slots(camera: Camera3D) -> void:
 	if not neighbor_slot.visible and not offer_slot.visible: return
 	var taken: Array[Rect2] = []
 	for one: Vector3 in [head, friend_head]: if one != Vector3.INF and not camera.is_position_behind(one): taken.append(_around(camera.unproject_position(one), _across(camera, one, HEAD)))
 	if own and own.visible and own.has_bubbles(): taken.append(Rect2(own.position + own.box.position, own.box.size))
+	if is_instance_valid(hint) and hint.is_visible_in_tree(): taken.append(hint.get_global_rect())
 	for slot in [neighbor_slot, offer_slot]:
 		var inner: Control = slot.get_child(0) if slot.get_child_count() > 0 else null
 		if not slot.visible or not inner or not inner.visible or inner.size.x == 0: continue
