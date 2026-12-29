@@ -1,6 +1,6 @@
 // Light, shade and haze as Pawfire has them, for every shader in the world. See `game/toon.gdshader` for how to use it.
 //
-// Godot's renderer for browsers and phones draws everything once for each light with shadows, and adds that to the picture in the
+// Godot's renderer for browsers (OpenGL) draws everything once for each light with shadows, and adds that to the picture in the
 // colors of the screen. three.js adds up all light first and turns only the sum into those. That makes everything look different,
 // so all light is worked out in here, in `lit()`, and Godot only says where there are shadows:
 // - The round of the sun has all of the light but that of the two others where they have shadows.
@@ -93,10 +93,10 @@ vec3 unlit(vec3 on_screen) {
 	return guess - (((guess * 0.305306011 + 0.682171111) * guess + 0.012522878) * guess - wanted) / ((guess * 0.915918033 + 1.364342222) * guess + 0.012522878);
 }
 #else
-// Vulkan shows every color as it is
-vec3 shown(vec3 on_screen) { return linear(on_screen); }
-vec3 unlit(vec3 on_screen) { return linear(on_screen); }
-#define AS_ON_SCREEN(color) linear(color)
+// With Vulkan, `ScreenColors` has colors of the screen all the way
+vec3 shown(vec3 on_screen) { return on_screen; }
+vec3 unlit(vec3 on_screen) { return on_screen; }
+#define AS_ON_SCREEN(color) (color)
 #endif
 
 // Godot has the fine shadows of the sun go over into the coarse ones all the way from the camera on, which makes even those right
@@ -208,12 +208,7 @@ vec3 in_haze(vec3 color) {
 }
 
 // What another light makes of it, as what gets the right step on the screen when it's added there
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 vec3 added(vec3 before, vec3 after) { return shown((screen(seen(after)) - screen(seen(before))) * (1.0 - haze_at(is_away))); }
-#else
-// Vulkan adds up light itself, and only then makes a color of the screen of it
-vec3 added(vec3 before, vec3 after) { return in_haze(seen(after)) - in_haze(seen(before)); }
-#endif
 
 // What `LIGHT_UP` adds. The fire's light is red for Godot, and that of the lamp green, to tell them apart. Neither gets
 // weaker with distance there but at the very end of its reach.

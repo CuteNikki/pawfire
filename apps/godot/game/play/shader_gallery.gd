@@ -48,6 +48,7 @@ func _init() -> void:
 	_square.size = Vector2.ONE * SQUARE
 	var camera := Camera3D.new()
 	camera.position = CAMERA
+	camera.environment = ScreenColors.environment()
 	add_child(camera)
 	_sun.directional_shadow_mode = SunShadows.MODE
 	_sun.directional_shadow_blend_splits = true

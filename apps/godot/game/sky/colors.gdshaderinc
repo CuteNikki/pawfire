@@ -14,6 +14,6 @@ vec3 unlit(vec3 on_screen) {
 	return guess - (((guess * 0.305306011 + 0.682171111) * guess + 0.012522878) * guess - wanted) / ((guess * 0.915918033 + 1.364342222) * guess + 0.012522878);
 }
 #else
-// Vulkan shows every color as it is
-vec3 unlit(vec3 on_screen) { return mix(on_screen / 12.92, pow((max(on_screen, 0.0) + 0.055) / 1.055, vec3(2.4)), step(0.04045, on_screen)); }
+// With Vulkan, `ScreenColors` has colors of the screen all the way
+vec3 unlit(vec3 on_screen) { return on_screen; }
 #endif
