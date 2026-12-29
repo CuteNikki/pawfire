@@ -115,7 +115,8 @@ static func _find_slow_card(report: Dictionary, found: Array[String]) -> void:
 	var line := Array(BenchmarkTrace.line(points, ["pulse", "card"])).filter(func(speed: float) -> bool: return not is_nan(speed))
 	var half: float = line.max() * (1.0 - CARD_SLOWER)
 	var slow := line.filter(func(speed: float) -> bool: return speed < half).size()
-	found.append("Your graphics card ran up to %d%% slower for %d%% of the time, whatever the game drew. Phones turn it down to save power or to stay cool." % [roundi(less * 100), roundi(100.0 * slow / line.size())])
+	found.append("Your graphics card ran up to %d%% slower for %d%% of the time, whatever the game drew. %s" % [roundi(less * 100), roundi(100.0 * slow / line.size()),
+		"Phones turn it down to save power or to stay cool." if report.machine.touch else "Something else used it too, or it was saving power."])
 
 # Which programs besides the game used the graphics card, and how much of it on average
 static func others_of(report: Dictionary) -> Dictionary:
