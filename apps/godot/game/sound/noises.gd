@@ -46,6 +46,9 @@ const CRUMBS: Array[float] = [0.55, 0.38, 0.26]
 # From how far away food can be heard that fries, in metres, and how loud it is until it's golden
 const FRYING := 7.0
 const FRIES := { &"raw": 0.5, &"warm": 0.7 }
+# How much higher the note of golden food is as it comes off the fire, and how loud for whoever only sees it
+const OFF_THE_FIRE := 1.12
+const NEXT_TO_IT := 0.5
 # When the rod swings forwards and when the bobber hits the water, in seconds after the cast began
 const WHIPS := 0.3
 const LANDS := 0.95
@@ -311,11 +314,13 @@ func _cook(now: Audible, last: Audible, is_me: bool) -> void:
 	if now.charred and not last.charred: Sounds.play_at(&"flare", now.at, USUAL, 0.45, 1.3)
 	if now.meal == &"roast" and last.meal == &"roast":
 		if now.fried > last.fried: Sounds.play_at(&"sear", now.food_at, FRYING, FRIES.get(now.stage, 1.0))
+		# Only for who has to take it off
+		if is_me and now.stage == &"golden" and last.stage != &"golden": Sounds.play_at(&"just_right", now.at, STEPS)
 	if now.meal == last.meal: return
 	if now.meal == &"roast" or last.meal == &"get": Sounds.play_at(&"clothes", now.at, STEPS, 0.7)
 	if last.meal != &"roast" or now.meal != &"hold": return
 	if now.stage == &"burning": Sounds.play_at(&"out", now.at, USUAL)
 	else: Sounds.play_at(&"whip", now.at, USUAL, 0.4)
-	if now.stage == &"golden": Sounds.play_at(&"caught", now.at, STEPS, 0.8 if is_me else 0.4)
+	if now.stage == &"golden": Sounds.play_at(&"just_right", now.at, STEPS, 1.0 if is_me else NEXT_TO_IT, OFF_THE_FIRE)
 
 func stop() -> void: _torch.stop()
