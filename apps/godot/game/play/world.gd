@@ -579,8 +579,8 @@ func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
-func _jump(id: Variant, pose: Pose) -> void:
-	noises.jump(pose.place(), id == session.you)
+func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
+	noises.jump(from, _is_in_water(from), id == session.you)
 	if scene.nature.puddles.is_in(pose.x, pose.z): scene.nature.splashes.puddle(pose.place(), PUDDLE_JUMP)
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
