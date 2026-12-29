@@ -76,6 +76,7 @@ In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the
 | tent_floor | [R26-10-Shaking Heavy Cloth](https://archive.org/details/Red_Library_Foley_Props_3) by USC and Sunset Editorial sound effects | CC0 |
 | landing | [Snow crackles](https://archive.org/details/aporee_62996_72463) by margareta | public domain |
 | landing | [R26-10-Shaking Heavy Cloth](https://archive.org/details/Red_Library_Foley_Props_3) by USC and Sunset Editorial sound effects | CC0 |
+| swim | [G54-26-Person Swimming](https://archive.org/details/GOLD_TAPE_53_54_Water) by USC and Sunset Editorial sound effects | CC0 |
 
 # Steps in puddles and shallow water
 
