@@ -40,7 +40,7 @@ func turn(yaw: float, to: float, seconds: float, lies: bool) -> float:
 		if absf(left) < WORTH: return to
 		var most := LIES if lies else SITS
 		# In as many pushes as it takes, all of them just as far
-		_by = left / ceilf(absf(left) / most.x - WORTH)
+		_by = left / maxf(1.0, ceilf(absf(left) / most.x - WORTH))
 		_from = yaw
 		_lasts = most.y * lerpf(SHORTEST, 1.0, minf(1.0, absf(_by) / most.x))
 		_time = 0.0
