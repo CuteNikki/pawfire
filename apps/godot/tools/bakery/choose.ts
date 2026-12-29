@@ -1,10 +1,11 @@
 // bun tools/bakery/choose.ts "grass 2, wood 1 without take 4, birds now+1, landing 2" [FOLDER]
 // Puts the sets that were chosen on the listening page into the game. The text is what the page copies: a kind, its set, or some of
 // them with a + between, where `now` is what the game has, and the takes that are left out. With more than one set those are called
-// `1.4`, the fourth one of set 1. FOLDER has the sets, as <kind>/<set>/<n>.ogg, and `sources.json` that says where they are from.
+// `1.4`, the fourth one of set 1. A landing can be for some grounds only, `landing 1 on snow and tent cloth`, and the others keep
+// theirs. FOLDER has the sets, as <kind>/<set>/<n>.ogg, and `sources.json` that says where they are from.
 //
 // They end up in own-sounds, where they take the place of the sound with the same name, and in made/sounds. Nothing else is made
-// again. Every ground gets a landing of its own, which needs a few lines in the game as well: they are added if they aren't there.
+// again. Landings of single grounds need a few lines in the game as well: they are added if they aren't there.
 // Afterwards: tests/mix.gd, tests/noises.gd, tests/sounds.gd and `python3 tools/check.py game tests`.
 import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { SOUND_NAMES } from '../../../pawfire/apps/game/src/sound/recipes';
@@ -29,7 +30,12 @@ const KINDS: Record<string, string> = {
 const GROUNDS = ['grass', 'dirt', 'sand', 'wet_sand', 'snow', 'wood', 'stone', 'tent_floor'];
 const TAKES = 4;
 
-interface Choice { kind: string; sets: string[]; without: Set<string> }
+/** Birds of so many kinds of songs are next to each other in what the game has, and in every set that's new it's one bird after the other.
+ *  `KINDS` in ambience.gd is how many there are of all of them together, and the files are in turns for it. */
+const SONGS_NOW = 3;
+const SONGS_IN_SET = 2;
+
+interface Choice { kind: string; sets: string[]; without: Set<string>; grounds: string[] }
 
 function fail(why: string): never {
   console.error(why);
@@ -38,12 +44,14 @@ function fail(why: string): never {
 
 function read(text: string): Choice[] {
   return text.split(/[,;\n]+/).map((one) => one.trim()).filter(Boolean).map((one) => {
-    const [, name = '', sets = '', without = ''] = /^(.+?)\s+((?:now|\d+)(?:\s*\+\s*(?:now|\d+))*)(?:\s+without\s+takes?\s+(.+))?$/i.exec(one) ?? [];
+    const [, name = '', sets = '', on = '', without = ''] = /^(.+?)\s+((?:now|\d+)(?:\s*\+\s*(?:now|\d+))*)(?:\s+on\s+(.+?))?(?:\s+without\s+takes?\s+(.+))?$/i.exec(one) ?? [];
     const kind = KINDS[name.toLowerCase()];
     if (!kind) fail(`"${one}" isn't understood. The kinds are: ${Object.keys(KINDS).join(', ')}`);
     const all = sets.toLowerCase().split(/\s*\+\s*/);
     const out = without.split(/\s*(?:and|&|\s)\s*/).filter(Boolean).map((take) => (take.includes('.') ? take : `${all[0]}.${take}`));
-    return { kind, sets: all, without: new Set(out) };
+    const some = on.toLowerCase().split(/\s+and\s+/).filter(Boolean).map((ground) => KINDS[ground] ?? ground);
+    if (some.length && (kind !== 'landing' || !some.every((ground) => GROUNDS.includes(ground)))) fail(`"${one}" isn't understood: only a landing is on some grounds, and those are ${GROUNDS.join(', ')}`);
+    return { kind, sets: all, without: new Set(out), grounds: some.length ? some : GROUNDS };
   });
 }
 
@@ -81,19 +89,40 @@ async function change(file: string, done: string, from: RegExp, to: string) {
   console.log(`${file} changed`);
 }
 
-async function addLandings() {
-  const names = GROUNDS.map((ground) => `landing_${ground}`);
+async function addLandings(grounds: string[]) {
+  const names = grounds.map((ground) => `landing_${ground}`);
   const list = names.map((name) => `&"${name}"`).join(', ');
-  await change('game/sound/sound_recipes.gd', 'landing_grass =', /(\n\tlanding = (\{[^\n]*\}),\n)/, `$1${names.map((name) => `\t${name} = $2,\n`).join('')}`);
-  await change('game/sound/sound_recipes.gd', '&"landing_grass"', /(\n\t&"steps": \[\n)/, `$1\t\t${list.replace('&"landing_snow"', '\n\t\t&"landing_snow"').replace(', \n', ',\n')},\n`);
-  await change('tests/mix.gd', '&"landing_grass"', /&"jump", &"landing"\]/, `&"jump", &"landing"] + LANDINGS`);
-  await change('tests/mix.gd', 'const LANDINGS', /\n# Variants of one sound are/, `\n# Every ground has one of its own\nconst LANDINGS: Array[StringName] = [\n\t${list.replace(', &"landing_snow"', ',\n\t&"landing_snow"')},\n]\n# Variants of one sound are`);
-  await change('tests/noises.gd', '"landing_wet_sand 1.00", "puddle 1.00"', /"landing 1\.00", "puddle 1\.00"/, '"landing_wet_sand 1.00", "puddle 1.00"');
-  await change('game/sound/noises.gd', '_landing_on(ground)', /Sounds\.play_at\(&"landing", at/, 'Sounds.play_at(_landing_on(ground), at');
+  const first = names[0]!;
+  await change('game/sound/sound_recipes.gd', `${first} =`, /(\n\tlanding = (\{[^\n]*\}),\n)/, `$1${names.map((name) => `\t${name} = $2,\n`).join('')}`);
+  await change('game/sound/sound_recipes.gd', `&"${first}"`, /(\n\t&"steps": \[\n)/, `$1\t\t${list},\n`);
+  await change('tests/mix.gd', `&"${first}"`, /&"jump", &"landing"/, `&"jump", &"landing", ${list}`);
+  if (grounds.includes('wet_sand')) await change('tests/noises.gd', '"landing_wet_sand 1.00", "puddle 1.00"', /"landing 1\.00", "puddle 1\.00"/, '"landing_wet_sand 1.00", "puddle 1.00"');
+  await change('game/sound/noises.gd', '_landing_on(ground)', /_play\(is_me, &"landing", at/, '_play(is_me, _landing_on(ground), at');
   await change(
-    'game/sound/noises.gd', 'func _landing_on', /\nfunc jump\(/,
-    `\n# Every ground has one of its own, and below a puddle it's soft\nstatic func _landing_on(ground: StringName) -> StringName:\n\treturn StringName("landing_%s" % (&"wet_sand" if ground == &"puddle" else _of(ground, 0.0)))\n\nfunc jump(`,
+    'game/sound/noises.gd', 'func _landing_on', /\n(# Back on the ground)/,
+    `
+# Some grounds have one of their own, and below a puddle it's soft
+static func _landing_on(ground: StringName) -> StringName:
+\tvar own := StringName("landing_%s" % (&"wet_sand" if ground == &"puddle" else _of(ground, 0.0)))
+\treturn own if own in SoundRecipes.ALL else &"landing"
+
+$1`,
   );
+}
+
+/** Birds of all kinds of songs in turns: the first one of each, then the second one of each. */
+function inTurns(sets: { set: string; files: string[] }[]) {
+  const kinds = sets.flatMap(({ set, files }) => {
+    if (set === NOW) return Array.from({ length: SONGS_NOW }, (_, kind) => files.filter((_, i) => i % SONGS_NOW === kind));
+    const many = Math.ceil(files.length / SONGS_IN_SET);
+    return Array.from({ length: SONGS_IN_SET }, (_, kind) => files.slice(kind * many, (kind + 1) * many));
+  });
+  const least = Math.min(...kinds.map((files) => files.length));
+  if (kinds.some((files) => files.length !== least)) console.warn('Not as many birds of every kind: KINDS in ambience.gd can\'t tell them apart');
+  // Two kinds out of the same new set aren't next to each other, as they are the same sort of bird
+  const mixed = [...kinds.keys()].sort((a, b) => a % 2 - b % 2 || a - b).map((i) => kinds[i]!);
+  console.log(`bird: KINDS in game/sound/ambience.gd is ${mixed.length}`);
+  return Array.from({ length: Math.max(...mixed.map((files) => files.length)) }, (_, i) => mixed.flatMap((files) => files.slice(i, i + 1))).flat();
 }
 
 async function tell(choices: Choice[], folder: string) {
@@ -103,8 +132,10 @@ async function tell(choices: Choice[], folder: string) {
   const [before = '', after = ''] = text.split(title);
   // Those of the same kind that were chosen before are gone, unless they are still a part of it
   const rows = after.split('\n').filter((row) => /^\| \w+ \|/.test(row) && !row.startsWith('| Sound ') && !choices.some(({ kind, sets }) => row.startsWith(`| ${kind} |`) && !sets.includes(NOW)));
-  for (const { kind, sets } of choices)
-    for (const set of sets) for (const { link, by, license } of known[`${kind}/${set}`] ?? []) rows.push(`| ${kind} | ${link}${by && ` by ${by}`} | ${license} |`);
+  // The first landings are made of the steps of that ground
+  const isOf = ({ kind, grounds }: Choice, set: string) => (kind === 'landing' && set === '1' ? grounds.map((ground) => `${ground}/${set}`) : [`${kind}/${set}`]);
+  for (const choice of choices)
+    for (const set of choice.sets) for (const { link, by, license } of isOf(choice, set).flatMap((one) => known[one] ?? [])) rows.push(`| ${choice.kind} | ${link}${by && ` by ${by}`} | ${license} |`);
   const table = ['| Sound | From | License |', '| --- | --- | --- |', ...new Set(rows)].join('\n');
   const now = `${before.trimEnd()}\n${title}\nIn tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the ones that Pawfire has by the same name.\n\n${table}\n`;
   await Bun.write(README, now);
@@ -122,20 +153,24 @@ if (!choices.length) fail('Nothing to change. What to put in: bun tools/bakery/c
 const temporary = `${ROOT}/build/chosen`;
 await rm(temporary, { recursive: true, force: true });
 const ready = new Map<string, string[]>();
-for (const { kind, sets, without } of choices) {
+for (const { kind, sets, without, grounds } of choices) {
   const files: string[] = [];
+  const parts: { set: string; files: string[] }[] = [];
   if (kind === 'landing' && (sets.length > 1 || sets[0] === NOW)) fail('A landing is one set');
   for (const set of sets) {
     const all = set === NOW ? await now(kind, `${temporary}/${kind}`) : await inOrder(`${folder}/${kind}/${set}`).catch(() => fail(`There is no set ${set} of ${kind} in ${folder}`));
-    files.push(...all.filter((_, i) => !without.has(`${set}.${i + 1}`)));
+    const kept = all.filter((_, i) => !without.has(`${set}.${i + 1}`));
+    files.push(...kept);
+    parts.push({ set, files: kept });
     if (kind !== 'landing') continue;
-    GROUNDS.forEach((ground, i) => ready.set(`landing_${ground}`, all.filter((_, n) => Math.floor(n / TAKES) === i && !without.has(`${set}.${n + 1}`))));
+    for (const ground of grounds) ready.set(`landing_${ground}`, all.filter((_, n) => GROUNDS[Math.floor(n / TAKES)] === ground && !without.has(`${set}.${n + 1}`)));
   }
-  if (kind !== 'landing') ready.set(kind, files);
+  if (kind !== 'landing') ready.set(kind, kind === 'bird' ? inTurns(parts) : files);
 }
 for (const [name, files] of ready) if (!files.length) fail(`Nothing is left of ${name}`);
 
-if (ready.has('landing_grass')) await addLandings();
+const landings = choices.find(({ kind }) => kind === 'landing');
+if (landings) await addLandings(landings.grounds);
 await rm(OUT, { recursive: true, force: true });
 for (const [name, files] of ready) {
   const fresh = `${OUT}/${name}`;
