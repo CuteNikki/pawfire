@@ -37,7 +37,7 @@ void vertex() {
 	towards = at;
 	POSITION = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * vec3(at.x, height, at.y), 1.0);
 	// Behind everything, however far away that is
-	POSITION.z = -POSITION.w * 0.99999;
+	POSITION.z = POSITION.w * mix(CLIP_SPACE_FAR, 1.0, 0.000005);
 }
 
 void fragment() {

@@ -30,7 +30,7 @@ void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Over the ground, however far away
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	POSITION.z += 0.00004 * POSITION.w;
+	POSITION.z += 0.00004 * 0.5 * (1.0 - CLIP_SPACE_FAR) * POSITION.w;
 }
 
 float rim(float angle, vec3 kind) {

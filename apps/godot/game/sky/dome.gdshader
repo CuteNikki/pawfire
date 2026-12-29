@@ -33,8 +33,8 @@ varying highp vec3 direction;
 
 void vertex() {
 	// As far away as anything can be
-	POSITION = vec4(VERTEX.xy, -1.0, 1.0);
-	vec4 seen = INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 0.0, 1.0);
+	POSITION = vec4(VERTEX.xy, CLIP_SPACE_FAR, 1.0);
+	vec4 seen = INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 0.5, 1.0);
 	direction = mat3(INV_VIEW_MATRIX) * (seen.xyz / -seen.z);
 }
 
