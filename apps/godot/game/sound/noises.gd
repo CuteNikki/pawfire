@@ -55,7 +55,7 @@ const SNOW_SOUNDS := {
 	&"scoop": &"snow_scoop", &"press": &"snow_press", &"throw": &"snow_throw", &"breaks": &"snow_breaks", &"hits": &"snow_hits",
 }
 # A piece is put down on a board, on another one, or falls into its place
-const PIECES := { &"put": [0.4, 2.1], &"takes": [0.6, 1.7], &"falls": [0.45, 2.6] }
+const PIECES := { &"put": [1.0, 2.1], &"takes": [1.4, 1.7], &"falls": [1.1, 2.6] }
 
 # What everyone close by was doing a moment ago, by their ids
 var _before: Dictionary[String, Audible] = {}
