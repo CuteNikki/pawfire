@@ -4,6 +4,8 @@ extends RefCounted
 
 # How often to look at the connection while nobody looks at the game, in ms
 const BACKGROUND := 1000
+# How many colors each pixel has with every smoothing
+const SAMPLES := { &"off": 0, &"2": 2, &"4": 4, &"8": 8 }
 # How long to wait for shaders at most, in ms
 const SHADERS := 15_000
 
@@ -43,7 +45,7 @@ static func prepare_shaders(season: String, is_waiting := false, is_dark := true
 	if not shaders: return
 	var how := "first" if not FrameReport.arrived_after else "all" if is_waiting else "gently"
 	var until := Time.get_ticks_msec() + SHADERS
-	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, how)
+	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, how, SAMPLES[Settings.of(&"smoothing")])
 	preparing += 1
 	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
 	preparing -= 1

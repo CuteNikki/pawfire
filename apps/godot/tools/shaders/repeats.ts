@@ -57,6 +57,8 @@ interface Place {
 }
 /** Something that's said before something is drawn, if it's different by then. */
 interface Setting {
+  /** What it is until someone says something else, or nothing where only the engine ever does. */
+  before: readonly unknown[];
   wanted: readonly unknown[];
   said: readonly unknown[] | null;
   isChanged: boolean;
@@ -119,6 +121,12 @@ const WAYS: number[] = [
   WebGL2RenderingContext.TEXTURE_MIN_FILTER,
   WebGL2RenderingContext.TEXTURE_MAG_FILTER,
 ];
+/** What some settings are before anyone says anything. */
+const BEFORE: Record<string, readonly unknown[]> = {
+  blendFuncSeparate: [WebGL2RenderingContext.ONE, WebGL2RenderingContext.ZERO, WebGL2RenderingContext.ONE, WebGL2RenderingContext.ZERO],
+  blendEquation: [WebGL2RenderingContext.FUNC_ADD],
+  colorMask: [true, true, true, true],
+};
 /** The most vertex arrays for a single shape. Past that, the one that wasn't drawn with for the longest time is changed. */
 const MOST_MADE = 1024;
 /** Blocks of numbers up to this size are looked through for changes, in bytes. */
@@ -136,12 +144,23 @@ const mix = (one: number, other: number) => {
   const mixed = Math.imul(one ^ other, 0x9e3779b1);
   return mixed ^ (mixed >>> 15);
 };
-const newSource = (): Source => ({ isOn: false, divisor: 0, buffer: null, size: 0, kind: 0, isShare: false, isWhole: false, stride: 0, from: 0, one: 0, two: 0 });
+const newSource = (): Source => ({
+  isOn: false,
+  divisor: 0,
+  buffer: null,
+  size: 0,
+  kind: 0,
+  isShare: false,
+  isWhole: false,
+  stride: 0,
+  from: 0,
+  one: 0,
+  two: 0,
+});
 
 export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   const all = gl as unknown as Record<string, Call>;
-  const own = <Name extends keyof WebGL2RenderingContext>(name: Name) =>
-    (gl[name] as Call).bind(gl) as unknown as WebGL2RenderingContext[Name];
+  const own = <Name extends keyof WebGL2RenderingContext>(name: Name) => (gl[name] as Call).bind(gl) as unknown as WebGL2RenderingContext[Name];
   /** How many frames were shown, and how much was drawn. */
   let frame = 0;
   let draws = 0;
@@ -164,12 +183,31 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     setting.isChanged = true;
     changed.push(setting);
   };
-  const newSetting = (say: AnyCall): Setting => ({ wanted: [], said: null, isChanged: false, say });
+  const settings: Setting[] = [];
+  /** What all corners of a shape have where it has none of some numbers. */
+  const same: ({ says: string; again: () => void } | undefined)[] = [];
+  const newSetting = (say: AnyCall, before: readonly unknown[] = []): Setting => {
+    const setting = { before, wanted: before, said: before.length ? before : null, isChanged: false, say };
+    settings.push(setting);
+    return setting;
+  };
+  /** For whatever else is drawn in between: returns what puts all of these back to where they were. */
+  const setAside = () => {
+    const held = settings.map(({ wanted }) => wanted);
+    const numbersHeld = [...same];
+    return () => {
+      for (const at of same.keys()) (numbersHeld[at]?.again ?? (() => gl.vertexAttrib4f(at, 0, 0, 0, 1)))();
+      for (const [i, setting] of settings.entries()) {
+        const wanted = held[i] ?? setting.before;
+        if (wanted.length && !isSame(setting.wanted, wanted)) want(setting, wanted);
+      }
+    };
+  };
   const switches = new Map<number, Setting>();
   const [enable, disable] = [own('enable'), own('disable')];
   const turn = (what: number, isOn: boolean) => {
     let setting = switches.get(what);
-    if (!setting) switches.set(what, (setting = newSetting((on) => (on ? enable(what) : disable(what)))));
+    if (!setting) switches.set(what, (setting = newSetting((on) => (on ? enable(what) : disable(what)), [what === gl.DITHER])));
     if (setting.wanted[0] !== isOn) want(setting, [isOn]);
   };
   gl.enable = (what) => turn(what, true);
@@ -193,7 +231,7 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     'stencilOp',
     'polygonOffset',
   ] as const) {
-    const setting = newSetting(all[name]!.bind(gl) as AnyCall);
+    const setting = newSetting(all[name]!.bind(gl) as AnyCall, BEFORE[name]);
     all[name] = ((...args: unknown[]) => {
       if (!isSame(setting.wanted, args)) want(setting, args);
     }) as Call;
@@ -693,14 +731,15 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     deleteBuffer(which);
   };
   // Where a shape has none of some numbers, all of its corners have these
-  const same: string[] = [];
   for (const name in gl) {
     if (!/^vertexAttribI?\d/.test(name)) continue;
     const before = all[name]!.bind(gl) as AnyCall;
     all[name] = ((at: number, ...others: unknown[]) => {
       const says = [name, ...others.map((one) => (typeof one === 'object' ? [...(one as Iterable<number>)].join() : one))].join();
-      if (same[at] === says) return;
-      same[at] = says;
+      if (same[at]?.says === says) return;
+      // What it's said with may be in the memory of the game, which has something else there later
+      const kept = others.map((one) => (typeof one === 'object' ? [...(one as Iterable<number>)] : one));
+      same[at] = { says, again: () => all[name]!(...([at, ...kept] as never[])) };
       before(at, ...others);
     }) as Call;
   }
@@ -881,4 +920,5 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     const its = known.get(what);
     return its ? its() : ask(what);
   };
+  return setAside;
 }
