@@ -164,6 +164,8 @@ func follow(sky: Dictionary, at: float, own := {}) -> void:
 	season = own.get("season", sky.season.season)
 	# In a season of their own, the weather goes along with it, unless the camp's is fixed
 	weather = own.get("weather", Weather.weather_at(sky.weather, season, now))
+	# There's no season before the first one, which has to be known for its snow to lie there
+	if not season_now.started: season_now.update(Season.nature_of(season), 0.0)
 	# Whoever comes to a camp finds the puddles that the last rain left
 	if not weather_now.started:
 		for ago in range(WeatherNow.SETTLED_AFTER, 0, -1):

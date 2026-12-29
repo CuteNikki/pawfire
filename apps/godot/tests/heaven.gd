@@ -41,6 +41,7 @@ func look(where: String, heaven: Heaven, eye: Vector3, wanted: Dictionary) -> vo
 
 func _initialize() -> void:
 	await process_frame
+	_begins_in_winter()
 	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(EXPECTED))
 	for moment: Dictionary in expected.moments:
 		var heaven := Heaven.new()
@@ -113,3 +114,12 @@ func expect(is_right: bool, what: String) -> void:
 	if is_right: return
 	wrong += 1
 	if wrong < 20: print("Wrong: ", what)
+
+# Whoever starts the game in winter finds the snow that's always there then, rather than seeing it come
+func _begins_in_winter() -> void:
+	var heaven := Heaven.new()
+	var sky := CampSky.open_sky(0.0, 0.0, func() -> float: return 0.5)
+	heaven.follow(sky, 0.0, { season = "winter", weather = "clear" })
+	heaven.change_weather(1.0 / 60)
+	check("the first moment of winter", "snow", heaven.weather_now.snow_cover, Heaven.WINTER_SNOW)
+	heaven.free()
