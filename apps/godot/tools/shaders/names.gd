@@ -1,7 +1,7 @@
 extends SceneTree
 # Writes down what Godot calls the files that it keeps the game's compiled shaders in, which only it knows once they are drawn, for the
 # first start to be shorter (game/play/shader_tour.gd). It takes a window, and an empty folder for `XDG_DATA_HOME`:
-# XDG_DATA_HOME=$(mktemp -d) godot --path . --script tools/shaders/names.gd
+# XDG_DATA_HOME=$(mktemp -d) godot --rendering-method gl_compatibility --path . --script tools/shaders/names.gd
 # Best once before every release, as names change with every change of a shader. Those that aren't right do no harm.
 
 # At most so many are there for what Godot draws by itself
