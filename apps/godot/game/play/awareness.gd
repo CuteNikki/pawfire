@@ -162,8 +162,10 @@ static func _long(id: String, who: String, sight: StringName) -> float:
 func update(seconds: float, now: float, people: Dictionary, boards: Callable) -> void:
 	_time += seconds
 	_now = now / 1000.0
-	for id: String in _minds.keys():
+	for id: String in _sights.keys():
 		if people.has(id): continue
+		# Nobody can look at them anymore
+		_saw = SEES
 		_minds.erase(id)
 		_sights.erase(id)
 		_counts.erase(id)
