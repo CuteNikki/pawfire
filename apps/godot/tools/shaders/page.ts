@@ -1,4 +1,5 @@
 import { kindOf } from './kind';
+import { nameOf } from './name';
 import { isNeverDrawn } from './never';
 import { finishedPicture, leaveOutRepeats } from './repeats';
 
@@ -73,8 +74,9 @@ declare global {
     pawfireFiles?: Record<string, string>;
     /**
      * `prepare` begins with what an island takes that looks like that, and `made` is how many the game had to make by itself, for tests
-     * and the benchmark. `about` has how many were compiled earlier, how long that took in all, and the longest that anything waited for one,
-     * in ms.
+     * and the benchmark. `about` has how many were compiled earlier, how long that took in all, the longest that anything waited for one, in ms,
+     * and how many of those that the game had to make were never recorded, so they can't be there earlier. `late` has their names, those since
+     * it was asked the last time.
      */
     pawfireShaders: {
       areComing: boolean;
@@ -84,7 +86,8 @@ declare global {
       made(): number;
       /** Whether the game does nothing with its finished picture but show it. */
       onlyShows(isTrue: boolean): void;
-      about(): { count: number; took: number; longest: number };
+      about(): { count: number; took: number; longest: number; unknown: number };
+      late(): string[];
     };
   }
   interface WebGLProgram {
@@ -195,6 +198,7 @@ class Compiler {
   private readonly ready = new Map<string, WebGLProgram>();
   /** What the game had to make by itself, as it came before they were begun. */
   readonly made = new Set<string>();
+  readonly late: string[] = [];
   /** Those that were begun, whether the game has them by now or not. */
   private readonly begun = new Set<string>();
   /** The recorded ones that are among either of these: to put their texts together again only to find that out takes long for all of them. */
@@ -306,6 +310,7 @@ class Compiler {
       return;
     }
     this.made.add(key);
+    this.late.push(nameOf(`${vertex}\n${fragment}`));
     for (const shader of shaders) {
       own.shaderSource(shader, shader.text ?? '');
       own.compileShader(shader);
@@ -414,6 +419,12 @@ class Compiler {
   /** Until the driver works on fewer than that. */
   async wait(most = 1) {
     while (this.count() >= most) await pause(LOOKS);
+  }
+
+  /** How many of those that the game had to make aren't among these. Takes a moment. */
+  unknown(programs: readonly Program[]) {
+    const known = new Set(programs.map(({ vertex, fragment, places, hands }) => keyOf(this.textOf(vertex), this.textOf(fragment), places, hands)));
+    return [...this.made].filter((key) => !known.has(key)).length;
   }
 
   private textOf(parts: number[]) {
@@ -684,7 +695,8 @@ window.pawfireShaders = {
   prepare: (season, shadows, scaled, phone, dark, how, samples) => void prepare({ season, shadows, scaled, phone, dark, samples }, how),
   made: () => 0,
   onlyShows: (isTrue) => void (finishedPicture.isOnlyShown = isTrue),
-  about: () => ({ count: 0, took: 0, longest: 0 }),
+  about: () => ({ count: 0, took: 0, longest: 0, unknown: 0 }),
+  late: () => [],
 };
 
 /** What someone holds in their hands, before the game says it. */
@@ -730,7 +742,8 @@ async function load() {
   compiler.lines = lines;
   compiler.ways = ways ?? [];
   window.pawfireShaders.made = () => compiler.made.size;
-  window.pawfireShaders.about = () => compiler.about;
+  window.pawfireShaders.about = () => ({ ...compiler.about, unknown: compiler.unknown(programs) });
+  window.pawfireShaders.late = () => compiler.late.splice(0);
   return { compiler, programs };
 }
 

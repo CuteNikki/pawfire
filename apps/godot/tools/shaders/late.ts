@@ -3,6 +3,8 @@
 // long the longest frames took. Everything it names is missing in made/shaders.bin or came too late (tools/shaders/record.ts).
 // With --phone as a phone, with --low without shadows and with a smaller picture.
 
+import { nameOf } from './name';
+
 const [WIDTH, HEIGHT] = [2560, 1353];
 /** Frames that take longer than that can be seen, in ms. */
 const LONG = 40;
@@ -48,16 +50,6 @@ const LISTEN = `(() => {
   next(tick);
 })()`;
 
-/** The numbers a shader takes that no other has say best which one it is. */
-const nameOf = (text: string) =>
-  text
-    .match(/uniform MaterialUniforms[^{]*\{([\s\S]*?)\}/)?.[1]
-    ?.match(/m_\w+/g)
-    ?.slice(-7)
-    .join(' ')
-    .replaceAll('m_', '') ?? 'one of Godot itself';
-const LIGHT = /^#define (DISABLE_LIGHT_(?:DIRECTIONAL|OMNI)|SHADOW_MODE\w+|USE_ADDITIVE_LIGHTING|ADDITIVE_\w+|BASE_PASS|MODE_RENDER_DEPTH|APPLY_TONEMAPPING|USE_INSTANCING)\s*$/gm;
-
 export default async ({ open, sleep }: any) => {
   const isPhone = process.argv.includes('--phone');
   const settings = { auto_quality: false, season: 'camp', ...(process.argv.includes('--low') && LOW) };
@@ -80,7 +72,7 @@ export default async ({ open, sleep }: any) => {
     console.log(`${called}: ${late.length} late, frames over ${LONG} ms: ${long.map(([at, took, busy]) => `${Math.round(took)} (${((at - from.at) / 1000).toFixed(1)} s, ${Math.round(busy)} of it the game)`).join(', ') || 'none'}`);
     if (prepared.length) console.log(`  shaders were prepared: ${prepared.map(([at, is]) => `${is ? 'from' : 'until'} ${((at - from.at) / 1000).toFixed(1)} s`).join(' ')}`);
     for (const [at, took, name, linked] of waits) console.log(`  ${((at - from.at) / 1000).toFixed(1)} s waited ${Math.round(took)} for ${name}${linked ? ` of one that was begun ${Math.round(at - linked)} ms before` : ''}`);
-    for (const { at, says } of late) console.log(`  ${((at - from.at) / 1000).toFixed(1)} s ${nameOf(says)} | ${[...new Set([...says.matchAll(LIGHT)].map(([, name]) => name))].join(' ')}`);
+    for (const { at, says } of late) console.log(`  ${((at - from.at) / 1000).toFixed(1)} s ${nameOf(says)}`);
     count += late.length;
   }
   await page.shot('late');

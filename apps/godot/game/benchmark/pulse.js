@@ -90,6 +90,9 @@
   }
   asked = requestAnimationFrame(frame);
 
+  // Those from before are nothing that happened meanwhile
+  window.pawfireShaders?.late();
+
   // What else happens to the page
   const stops = [];
   const listen = (on, type, words) => {
@@ -237,6 +240,7 @@
     // What came since the last time
     news() {
       lookAwake();
+      for (const name of window.pawfireShaders?.late() ?? []) say(`a shader was only made now: ${name}`);
       const found = { ...latest, waits: frames ? waited / frames : 0, frames, events: events.splice(0), pressure, battery: battery?.level ?? -1 };
       frames = waited = 0;
       return JSON.stringify(found);
