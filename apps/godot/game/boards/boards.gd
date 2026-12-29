@@ -100,6 +100,6 @@ func _show_marks() -> void:
 func _show_ghost(view: BoardView) -> void:
 	var letter := BoardRules.lettered("o", view.play.position.turn)
 	ghost.mesh = pieces.shapes.shape(view.game, BoardSizes.shape_of(view.game, letter), true)
-	ghost.material_override.set_shader_parameter("own", BoardSizes.color_of(view.game, letter))
+	ghost.material_override.set_shader_parameter("own", Paints.plain(BoardSizes.color_of(view.game, letter)))
 	ghost.transform = view.board.translated_local(BoardSizes.spot_of(view.game, view.cursor))
 	ghost.visible = true
