@@ -4,15 +4,23 @@
 // can stand on only does it further away, or they'd lose the floor around them: 1 and 0, and 1 and 0.02 for lines.
 // Branches that the camera is in would still be all over the picture around that hole: all of such a plant goes, see
 // game/island/out_of_branches.gd.
+// What's `POINTED`, as pines are, has a hole that goes on up to its tip. Round treetops would be torn apart by that.
 // It costs a lot on phones, so only what may be in the way gets a material with it: see game/island/giving_way.gd.
 
 // Where the player's eyes are, seen from the camera, in metres: to the left, down and ahead
 global uniform vec3 sight;
+// How much less what's above them counts there, for the hole to be as much higher
+const float UP_TO_TIP = 0.3;
 
 float hidden_at(vec3 seen_at, float closest, float wider) {
 	float ahead = seen_at.z;
 	// Wide enough for the player and what's around them
-	float aside = length(seen_at.xy / max(ahead, 0.01) - sight.xy / max(sight.z, 0.01));
+	vec2 off = seen_at.xy / max(ahead, 0.01) - sight.xy / max(sight.z, 0.01);
+#ifdef POINTED
+	// Its tip would be left in the sky above the hole
+	if (off.y < 0.0) off.y *= UP_TO_TIP;
+#endif
+	float aside = length(off);
 	// Holes in a surface show the line around its other side, in metres, which has to be gone by then
 	float behind = wider > 0.0 ? 0.6 : 0.0;
 	float hidden = (1.0 - smoothstep(0.2 + wider, 0.26 + wider, aside)) * smoothstep(closest, closest * 2.2, sight.z - ahead + behind);

@@ -3,7 +3,7 @@ extends RefCounted
 # Straight from behind, the player's own head hides what they roast and the bobber of what they fish with. When either begins, the
 # camera glides over to the side, once, where nothing is in its way. Whoever turns it themselves has it from then on.
 #
-#   aside.update(player, things)      # every frame, before `OrbitCamera.follow`
+#   aside.update(player, things, heads)      # every frame, before `OrbitCamera.follow`
 #   ViewAside.found(orbit, eyes, spot, most, others)     # where `spot` is next to a head from, or null
 
 # How far off to the side it goes, in radians: as far as there's room for and leaves the spot in the picture, and not at all if not
@@ -35,6 +35,11 @@ const ABOVE_GROUND := 0.2
 # What has a roof, and how high up all of it ends, in metres
 const ROOFED: Array[StringName] = [&"tent", &"shelter"]
 const ROOFS := 3.4
+# How far from the middle of someone's head it looks past it, and from that of a dock's post, which ends this high above the planks, in
+# metres. As things, posts begin at the bottom of the sea and end below the water.
+const PAST_OTHERS := 0.45
+const PAST_POSTS := 0.28
+const POSTS_ABOVE := 0.4
 # Parts of the way there at which the camera has to have room as well
 const ON_THE_WAY: Array[float] = [1.0, 0.7, 0.35]
 
@@ -46,8 +51,8 @@ var _kept_at := Vector3.INF
 var _before: Variant = null
 var _search: Search
 
-# `things` says what else stands around, see World._things
-func update(player: Player, things: Callable) -> void:
+# `things` says what else stands around, see World._things, and `heads` where those of all others are
+func update(player: Player, things: Callable, heads: Callable) -> void:
 	var orbit := player.orbit
 	if not player.is_playing:
 		if _doing: orbit.stop_gliding()
@@ -56,14 +61,14 @@ func update(player: Player, things: Callable) -> void:
 		_search = null
 		return
 	var now := _doing_now(player)
-	if now or _doing: follow(orbit, now, player.eyes(), _spot.bind(player, now), things)
+	if now or _doing: follow(orbit, now, player.eyes(), _spot.bind(player, now), things, heads)
 
-func follow(orbit: OrbitCamera, now: StringName, eyes: Vector3, spot_of: Callable, things: Callable) -> void:
+func follow(orbit: OrbitCamera, now: StringName, eyes: Vector3, spot_of: Callable, things: Callable, heads: Callable) -> void:
 	if now != _doing:
 		_go_back(orbit)
 		if now and not orbit.is_steady and eyes.distance_to(_kept_at) > KEEPS:
 			var spot: Variant = spot_of.call()
-			if spot != null: _search = Search.new(orbit, eyes, spot, MOST, things.call(), true)
+			if spot != null: _search = Search.new(orbit, eyes, spot, MOST, things.call(), true, heads.call())
 		_doing = now
 		orbit.forget_turns()
 	elif orbit.was_turned:
@@ -105,10 +110,23 @@ static func _spot(player: Player, doing: StringName) -> Variant:
 static func over_fire(fire: Point, floor_height: float) -> Vector3: return Vector3(fire.x, floor_height + OVER_FIRE, fire.z)
 
 # Where to look from, as its yaw, how high up and how far away, or null. Only its yaw changes if it's not `free`.
-static func found(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float, others: Array[Prop], free := true) -> Variant:
-	var search := Search.new(orbit, eyes, spot, most, others, free)
+static func found(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float, others: Array[Prop], free := true, heads := PackedVector3Array()) -> Variant:
+	var search := Search.new(orbit, eyes, spot, most, others, free, heads)
 	search.go_on(INF)
 	return search.best
+
+# How far to one side at most, and in which steps, in radians, for whoever has just come
+const COMES_FROM := 0.9
+const COMES_IN := 0.1
+
+# From which side to see someone who has just come somewhere, as straight from behind as there's nothing in the way: the first picture was
+# the back of a tent for some
+static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others: Array[Prop]) -> float:
+	for i in roundi(COMES_FROM / COMES_IN) + 1:
+		for side: float in [1.0, -1.0]:
+			var way := behind + side * i * COMES_IN
+			if _has_room(orbit.place_at(eyes, way), eyes, others, Land.NOTHING): return way
+	return behind
 
 # Tries one place after the other, the best ones first. That takes a few frames in the middle of trees and tents.
 class Search:
@@ -119,6 +137,8 @@ class Search:
 	var _eyes: Vector3
 	var _spot: Vector3
 	var _others: Array[Prop]
+	var _heads: PackedVector3Array
+	var _posts: PackedVector3Array
 	var _from: Vector3
 	# Whether something is between it and the player right now: then any way out of there is fine
 	var _is_shut_in: bool
@@ -126,11 +146,13 @@ class Search:
 	var _ways: Array[Vector4] = []
 	var _next := 0
 
-	func _init(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float, others: Array[Prop], free: bool) -> void:
+	func _init(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float, others: Array[Prop], free: bool, heads: PackedVector3Array) -> void:
 		_orbit = orbit
 		_eyes = eyes
 		_spot = spot
 		_others = others
+		_heads = heads
+		_posts = ViewAside._posts_around(eyes)
 		_from = Vector3(orbit.yaw, orbit.pitch, orbit.distance)
 		var to := Vector2(spot.x - eyes.x, spot.z - eyes.z)
 		var behind := atan2(to.x, to.y) + PI
@@ -176,8 +198,31 @@ class Search:
 			var at := _orbit.place_at(_eyes, way.x, way.y, way.z)
 			var gone := ViewAside._gone_at(at, _eyes) if through_trees else Land.NOTHING
 			if not ViewAside._has_room(at, _eyes, _others, gone): return false
-			if part == 1.0 and not ViewAside._sees(at, _spot, _others, gone): return false
+			if part < 1.0: continue
+			for head in _heads: if ViewAside._passes(head, at, _spot) or ViewAside._passes(head, at, _eyes): return false
+			if ViewAside._is_behind_post(_posts, at, _spot) or not ViewAside._sees(at, _spot, _others, gone): return false
 		return true
+
+static func _passes(head: Vector3, from: Vector3, to: Vector3) -> bool: return Geometry3D.get_closest_point_to_segment(head, from, to).distance_to(head) < PAST_OTHERS
+
+# The upper ends of those of docks that may be in the picture
+static func _posts_around(eyes: Vector3) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for deck in Here.land.decks:
+		if deck.kind != &"dock" or Vector2(deck.x - eyes.x, deck.z - eyes.z).length() > deck.length + OrbitCamera.FURTHEST: continue
+		for along in deck.posts():
+			for side: float in [-1.0, 1.0]:
+				var at := deck.beside(deck.rotation, along, side * (deck.half + Deck.POSTS.aside))
+				found.append(Vector3(at.x, deck.top + POSTS_ABOVE, at.z))
+	return found
+
+static func _is_behind_post(posts: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	var way := Vector2(to.x - from.x, to.z - from.z)
+	for post in posts:
+		var by := Vector2(post.x - from.x, post.z - from.z)
+		var part := clampf(by.dot(way) / maxf(way.length_squared(), 0.01), 0.0, 1.0)
+		if (way * part).distance_to(by) < PAST_POSTS and lerpf(from.y, to.y, part) < post.y: return true
+	return false
 
 # The trees that go while the camera is there
 static func _gone_at(at: Vector3, eyes: Vector3) -> Array[Prop]:
