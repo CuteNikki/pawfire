@@ -56,6 +56,8 @@ const BUSHES := { &"bush": ["#3c8752", "#86c96c"], &"berries": ["#2f7350", "#6bb
 const OUTSIDE := 0.5
 # How far a bush reaches, and how high up the middle of its leaves is, in metres
 const BUSH := Vector2(0.5, 0.4)
+# Where they are, see `OutOfBranches.Plant`
+const BUSH_CROWN := Vector4(0.75, 0, 0.78, 0)
 const PEBBLE_COLORS: Array[String] = ["#a9adb2", "#c5b8a4", "#8e9299", "#d8cbb4"]
 const SHELLS: Array[String] = ["#ffe3d3", "#fbc9c4", "#fff6ea", "#e8d3ec"]
 const STARS: Array[String] = ["#f28a5c", "#ec6f73", "#f2b45c"]
@@ -207,6 +209,7 @@ func _bushes(name: StringName, taken: Array[Beds.Bed]) -> void:
 	var kind := start(name, material("bush", name, values))
 	var look := kind.crowd.look
 	look.clear = material("bush_clear", name, values)
+	look.crown = BUSH_CROWN
 	for one in [look.whole, look.clear]: SeasonLook.tint(one, SeasonLook.BUSH)
 	# Nobody can count the leaves in a shadow
 	look.has_shadow = true

@@ -88,7 +88,7 @@ static func part_of(x: float, z: float) -> Vector2:
 func _fit() -> void:
 	# All of it is in sight
 	const AROUND := 144.0
-	var side := minf(size.x, maxf(Ui.size.y - AROUND, 160))
+	var side := minf(size.x, maxf(Ui.room().y - AROUND, 160))
 	custom_minimum_size.y = side
 	_frame.size = Vector2(side, side)
 	_frame.position = Vector2(roundf((size.x - side) / 2), 0)

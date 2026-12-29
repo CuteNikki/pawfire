@@ -75,13 +75,14 @@ var _on_dark: JavaScriptObject
 var _small_before := false
 var _shown_theme := []
 
-# Around the notch and the bar at the bottom of phones
+# Around the notch and the bar at the bottom of phones, and what the page has behind the bars of the browser (`pawfireOver` of shell.html)
 const SAFE_EDGES := """(() => {
 	const probe = document.body.appendChild(document.createElement('div'));
 	const sides = ['left', 'top', 'right', 'bottom'];
 	probe.style.cssText = 'position:fixed;visibility:hidden;' + sides.map((side) => `padding-${side}:env(safe-area-inset-${side},0px)`).join(';');
 	const style = getComputedStyle(probe);
-	const found = sides.map((side) => parseFloat(style.getPropertyValue(`padding-${side}`)) || 0).join(' ');
+	const over = window.pawfireOver ?? {};
+	const found = sides.map((side) => Math.max(parseFloat(style.getPropertyValue(`padding-${side}`)) || 0, over[side] || 0)).join(' ');
 	probe.remove();
 	return found;
 })()"""

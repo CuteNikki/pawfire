@@ -23,6 +23,14 @@ var speeds := PackedVector2Array()
 var eggs := MultiMesh.new()
 var strings := MultiMesh.new()
 var is_calm := false
+# Whether only their shadows are left, as the tree they're on has made way for the camera
+var is_gone := false:
+	set(value):
+		if is_gone == value: return
+		is_gone = value
+		var nodes := get_children()
+		nodes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if value else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		nodes[1].visible = not value
 
 
 func _init(tree: Prop, shelf: ThingShelf, paint: Material) -> void:

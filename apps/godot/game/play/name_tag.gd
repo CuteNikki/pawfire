@@ -106,6 +106,8 @@ var _typed_for := 0.0
 var _name_line := TextLine.new()
 var _away_line := TextLine.new()
 var _name_size := Vector2.ZERO
+# How large what's in the slot was when all of this was drawn
+var _slot_size := Vector2.ZERO
 
 func _init(its_name := "") -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -229,8 +231,9 @@ func _draw() -> void:
 	var bottom := 0.0
 	box = Rect2()
 	if slot:
-		bottom -= slot.get_combined_minimum_size().y if slot.get_child_count() == 0 else (slot.get_child(0) as Control).size.y
-		_takes(-2.0 * bottom if slot.get_child_count() == 0 else (slot.get_child(0) as Control).size.x, bottom)
+		_slot_size = _size_of_slot()
+		bottom -= _slot_size.y
+		_takes(_slot_size.x, bottom)
 		if level >= 0: _draw_meter(Vector2((slot.get_child(0) as Control).size.x / 2.0 + GAP + METER / 2.0 if slot.get_child_count() else 0.0, bottom / 2.0), METER)
 	elif called and not is_nameless:
 		if not _name_size: _shape_name()
@@ -250,6 +253,11 @@ func _draw() -> void:
 	if _remark != null: bottom = _draw_bubble(_remark, bottom)
 	if is_typing: bottom = _draw_dots(bottom)
 	for i in range(_said.size() - 1, -1, -1): bottom = _draw_bubble(_said[i], bottom)
+
+func _size_of_slot() -> Vector2: return (slot.get_child(0) as Control).size if slot.get_child_count() > 0 else Vector2.ZERO
+
+# What they say goes above all there is to press, which can become more or less while they say it, like once they want a hug
+func follow_slot() -> void: if slot and _slot_size != _size_of_slot(): queue_redraw()
 
 func _takes(wide: float, top: float) -> void: box = box.merge(Rect2(-wide / 2.0, top, wide, -top))
 

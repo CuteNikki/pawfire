@@ -225,8 +225,8 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	flying.fall = season_now.share_of("fall")
 	flying.update(seconds, player, Season.nature_of(season))
 	precipitation.update(seconds, weather_now, player, particles)
-	# They stay in while it rains
-	fireflies.update(dark * (1.0 - maxf(weather_now.rain, weather_now.snow)), particles)
+	# They stay in while it rains, and all winter
+	fireflies.update(dark * (1.0 - maxf(weather_now.rain, weather_now.snow)) * (1.0 - season_now.share_of("winter")), seconds, particles)
 	celebrate()
 
 func celebrate() -> void:

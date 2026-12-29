@@ -62,6 +62,7 @@ var session: Session
 var above := AboveWorld.new()
 var stick := TouchStick.new()
 var orbit := OrbitCamera.new()
+var aside := ViewAside.new()
 var controls: Controls
 var me: Avatar
 var table: AtTable
@@ -148,6 +149,7 @@ func _init(its_session: Session) -> void:
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
+	table.lifted.connect(func(friend: Vector3) -> void: aside.see_across(player, friend, _things()))
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)
@@ -744,6 +746,7 @@ func _process(delta: float) -> void:
 	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
 	view.update(seconds)
 	var eyes := view.eyes()
+	if not view.is_posing() or not player.is_playing: aside.update(player, _things)
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
 	FrameReport.mark(&"camera")
@@ -880,7 +883,14 @@ func _place_labels() -> void:
 	me.tag.strength = swimming.left() if player.is_playing and player.sinking < 0 and (me.animal.swims() or swimming.time > 0.0) else -1.0
 	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0 or me.tag.strength >= 0: above.place(me.tag, me.label_spot())
 	else: above.hide_label(me.tag)
+	# Only what there is to press has to stay off it
+	var is_seen: bool = me.animal.visible and player.is_playing and (player.offer or player.neighbor)
+	above.head = _head_of(me) if is_seen else Vector3.INF
+	var friend: RemoteAvatar = others.get(player.neighbor.get("id", "")) if is_seen else null
+	above.friend_head = _head_of(friend) if friend and friend.visible else Vector3.INF
 	above.update(orbit.camera)
+
+static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE
 
 # Not where the player sees bare trees
 func _drop_leaf(tree: Prop, at: Vector3, nature: StringName, moment: float) -> void:

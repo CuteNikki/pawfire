@@ -20,6 +20,8 @@ class Thing:
 	var is_clear := false
 
 var things: Array[Thing] = []
+# What goes as a whole where the camera is in it
+var branches := OutOfBranches.new()
 var close: Array[Thing] = []
 var looked_from := Vector3.INF
 var looked_far := 0.0

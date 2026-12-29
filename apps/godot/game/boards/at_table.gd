@@ -11,6 +11,8 @@ extends RefCounted
 #   looks: "board" or "around"
 # Empty if they don't sit at one.
 signal changed(board: Dictionary)
+# The camera leaves the board after a game, for a look at whoever they played with, who sits there
+signal lifted(friend: Vector3)
 
 # From how far away someone can go to a table, from its middle, and how far above or below it, in metres
 const NEAR := { away = 2.1, high = 0.6 }
@@ -23,6 +25,9 @@ const TURNS := 14.0
 # How long the camera takes to lean over the board, in seconds, from where on the player's own body is in its way, and from where
 # on the board has the mouse and the fingers for itself
 const LEAN := { seconds = 0.9, inside = 0.55, points = 0.5 }
+# How long it stays on the board once a game is over, in seconds: long enough to see how, and short enough for whoever won to
+# still be cheering
+const SEES_END := 0.6
 # The room at the bottom of the screen for what's going on, in pixels of the interface. The picture moves up by half of that while
 # `wants_panel`.
 const PANEL := 100.0
@@ -42,7 +47,7 @@ var is_settled: bool:
 	get: return not _seated.is_empty() and _hop.is_empty()
 # Whether the camera looks at the board, or is on its way there: the picture makes room for the panel
 var wants_panel: bool:
-	get: return is_settled and not _looks_around and boards.views[_seated.table].play != null
+	get: return is_settled and not _looks_around and not _is_lifted and boards.views[_seated.table].play != null
 # Whether the camera is anywhere else than where the player has it
 var has_camera: bool:
 	get: return wants_panel or _leaning > 0
@@ -59,6 +64,10 @@ var needs_cursor := false
 var _seated := {}
 var _hop := {}
 var _looks_around := false
+# Whether they saw this game going on, how long it has been over, in seconds, and whether the camera has left the board for that
+var _was_on := false
+var _over_for := 0.0
+var _is_lifted := false
 # How much the camera leans over the board, from 0 to 1, and to where
 var _leaning := 0.0
 var _view := Transform3D.IDENTITY
@@ -235,17 +244,34 @@ func next() -> void:
 # Leans over the board, or back to where the camera is otherwise. After that has been put where it goes for this frame.
 func look(seconds: float, is_posing: bool, camera: Camera3D) -> void:
 	_camera = camera
+	_see_end(seconds)
 	var is_on := wants_panel and not is_posing
-	needs_cursor = is_on
+	# What to do next is still there to be clicked
+	needs_cursor = is_on or (_is_lifted and is_settled and not is_posing)
 	if is_on or _leaning > 0:
 		_leaning = clampf(_leaning + (1 if is_on else -1) * seconds / LEAN.seconds, 0, 1)
 		if _seated and boards.views[_seated.table].play:
-			_view = boards.views[_seated.table].view_from(_seated.seat, camera, 1 - PANEL / camera.get_viewport().get_visible_rect().size.y)
+			_view = boards.views[_seated.table].view_from(_seated.seat, camera, 1 - (PANEL + Ui.safe.y + Ui.safe.w) / camera.get_viewport().get_visible_rect().size.y)
 		var part := BoardView.smoother(_leaning)
 		var before := camera.global_transform
 		var turned := before.basis.get_rotation_quaternion().slerp(_view.basis.get_rotation_quaternion(), part)
 		camera.global_transform = Transform3D(Basis(turned), before.origin.lerp(_view.origin, part))
 	_tell()
+
+# Lets the camera go once a game is over, unless the other one has left, and has it back for the next one
+func _see_end(seconds: float) -> void:
+	var is_on: bool = is_settled and _shown.get("turn", "") != ""
+	if is_on or not sits:
+		_was_on = is_on
+		_over_for = 0.0
+		_is_lifted = false
+		return
+	if not _was_on or _is_lifted or not wants_panel or _shown.get("other") == null: return
+	_over_for += seconds
+	if _over_for < SEES_END: return
+	_is_lifted = true
+	var view := boards.views[_seated.table]
+	lifted.emit(TableRules.seat_at(view.root.origin, view.table.rotation, TableRules.other_seat(_seated.seat)).place)
 
 # Says what there is to show, whenever that's something else
 func _tell() -> void:

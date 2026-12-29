@@ -57,14 +57,15 @@ func _ready() -> void:
 	# Around the cursor, for each slice to be the same small move away, but only for whoever moves one
 	_center = _middle_of_screen() if not is_held or HeldMouse.is_held() or Ui.device == &"pad" else get_viewport().get_mouse_position()
 	var room := Vector2(OUTER, OUTER) + Vector2(8, 8)
-	_center = _center.clamp(room, (Ui.size - room).max(room))
+	var first := Vector2(Ui.safe.x, Ui.safe.y) + room
+	_center = _center.clamp(first, (Ui.size - Vector2(Ui.safe.z, Ui.safe.w) - room).max(first))
 	_pop()
 	Ui.sound(&"open")
 
 func _exit_tree() -> void:
 	HeldMouse.points = false
 
-func _middle_of_screen() -> Vector2: return Ui.size / 2
+func _middle_of_screen() -> Vector2: return Vector2(Ui.safe.x, Ui.safe.y) + Ui.room() / 2
 
 func _pop() -> void:
 	if Ui.is_calm: return
