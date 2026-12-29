@@ -1795,7 +1795,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		if set_name == sleeps: take.call(to, _time, minf(_dozing.dozed, LONG_ASLEEP) if _dozing.is_dozing() else _dozing.awake)
 		elif action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
 		elif not does: take.call(to, _takes.since if is_calm else _time, 0.0)
-	if does and set_name != sleeps: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds))
+	if does and set_name != sleeps: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds), is_far)
 	if sleeps == LIES_THERE: Dozing.breathe(to, _time, Dozing.lies(_dozing.dozed))
 	if sleeps: _dozing.dream(to, sleeps == LIES_THERE, _seed, _time)
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
