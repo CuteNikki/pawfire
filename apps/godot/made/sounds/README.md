@@ -73,6 +73,7 @@ In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the
 | Sound | From | License |
 | --- | --- | --- |
 | snow | [Snow crackles](https://archive.org/details/aporee_62996_72463) by margareta | public domain |
+| tent_floor | [R26-10-Shaking Heavy Cloth](https://archive.org/details/Red_Library_Foley_Props_3) by USC and Sunset Editorial sound effects | CC0 |
 
 # Steps in puddles and shallow water
 
