@@ -192,11 +192,18 @@ func _init(its_size: StringName, its_seed: int, now := true) -> void:
 	if now: LandMaker.new(self).make()
 
 
-## The same as `Land.new`, but takes a break whenever a frame has worked on it for `most` milliseconds. `progress` gets
-## numbers from 0 to 1.
+## The same as `Land.new`, but in another thread, or, where there are none, with a break whenever a frame has worked on it for
+## `most` milliseconds. `progress` gets numbers from 0 to 1.
 static func grown(its_size: StringName, its_seed: int, progress := Callable(), most := WORKS) -> Land:
 	var land := Land.new(its_size, its_seed, false)
 	var maker := LandMaker.new(land)
+	if OS.has_feature("threads"):
+		var task := WorkerThreadPool.add_task(maker.make)
+		while not WorkerThreadPool.is_task_completed(task):
+			if progress.is_valid(): progress.call(maker.there)
+			await (Engine.get_main_loop() as SceneTree).process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		return land
 	maker.progress = progress
 	maker.most = int(most * 1000)
 	await maker.make()
