@@ -3,17 +3,26 @@ extends "res://tests/checks.gd"
 
 const BEGINS := 1790000000.0
 const FRAME := 0.05
+# What's quieter than this next to how loud it gets isn't heard over the wind
+const HEARD := 0.1
 
-# What was played, as [name, volume, pitch, place, when]
+# What was played, as [name, volume, pitch, place, when, which one of its kind]
 var heard: Array[Array] = []
 
 func run() -> void:
 	root.add_child(Camera3D.new())
-	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact]))
+	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact, Sounds.the()._last[name].x]))
 	Here.move_to(&"huge", 153)
 	await process_frame
+	birds()
 	grasshoppers()
 	over_water()
+	fire()
+	hot_spring()
+	winter()
+	slides()
+	gusts()
+	air()
 	thunder()
 	roofs()
 
@@ -39,6 +48,55 @@ func above(x: float, z: float, up := 1.0) -> Vector3: return Vector3(x, maxf(0.0
 func calls_of(kind: StringName, least := 0.0) -> Array: return heard.filter(func(one: Array) -> bool: return one[0] == kind and one[1] >= least)
 
 # --- Animals
+
+func birds() -> void:
+	var here := above(30, -40)
+	# A few in each part of the island
+	var all := PackedVector3Array()
+	for x in range(-99, 100, 18): for z in range(-99, 100, 18): all.append(Vector3(x + fposmod(z * 7.0, 11.0), 6.0, z + fposmod(x * 5.0, 13.0)))
+	var often := func(changes: Dictionary, at := here) -> float:
+		listen(at, 600.0, { birds = all }.merged(changes))
+		return calls_of(&"bird", HEARD).size() / 10.0
+	var day: float = often.call({ nature = "summer" })
+	is_true(day > 2.5 and day < 6.0, "%.1f birds are heard in a minute in summer" % day)
+	for spot: Vector2 in [Vector2(-30, 40), Vector2(0, 5), Vector2(64, -6)]:
+		var there: float = often.call({ nature = "summer" }, above(spot.x, spot.y))
+		is_true(there > 2.0 and there < 6.0, "and %.1f at %s" % [there, spot])
+	var spring: float = often.call({ nature = "spring", hour = 11.0 })
+	var dawn: float = often.call({ nature = "spring", hour = 5.5 })
+	is_true(dawn > 6.0 and dawn < 10.0 and dawn > spring * 1.5 and dawn < spring * 2.2, "%.1f at dawn, and %.1f later" % [dawn, spring])
+	var fall: float = often.call({ nature = "fall" })
+	is_true(fall > day * 0.4 and fall < day * 0.8, "%.1f in fall" % fall)
+	is_equal(often.call({ animals = false }), 0.0, "none for those who want no animals")
+
+	# There are only three kinds of songs: never the same twice in a row from one part of the island, and hardly ever from two of them. None is loud.
+	const KINDS := 3
+	var few := PackedVector3Array([here, here + Vector3(-6, 5, -8), here + Vector3(-9, 5, -4)])
+	for one: Array in [[few, 0.0], [all, 0.08]]:
+		for hour: float in [5.5, 11.0]:
+			listen(here + Vector3(1, 0, 0), 1800.0, { nature = "spring", hour = hour, birds = one[0] })
+			var sung := calls_of(&"bird", HEARD)
+			var again := 0
+			for i in range(1, sung.size()): again += int(sung[i][5] % KINDS == sung[i - 1][5] % KINDS)
+			is_true(sung.size() > 40 and again <= sung.size() * one[1], "%d of %d songs from %d birds are like the one before" % [again, sung.size(), one[0].size()])
+			is_true(sung.all(func(call: Array) -> bool: return call[1] <= Ambience.LOUDEST_BIRD + 0.001), "none is loud, however close")
+
+	# Two friends some steps apart hear the same ones, with the same song, at the same moment
+	var told: Array[Array] = []
+	for at: Vector3 in [here, here + Vector3(5, 0, 3)]:
+		listen(at, 300.0, { birds = all })
+		told.append(calls_of(&"bird", 0.2 if told else 0.3).map(func(one: Array) -> Array: return [snappedf(one[4], 0.01), one[3], snappedf(one[2], 0.001)]))
+	var same := told[0].filter(func(one: Array) -> bool: return one in told[1])
+	is_true(told[0].size() > 5 and same.size() >= told[0].size() * 0.8, "%d of %d are heard by both" % [same.size(), told[0].size()])
+
+	# Gulls all circle at one end of the island, and nobody at the other end waits for their turn in vain
+	var gulls := PackedVector3Array()
+	for i in 9: gulls.append(Vector3(80 + i, 14, 30 - i * 2))
+	listen(above(78, 30), 600.0, { gulls = gulls })
+	var close := calls_of(&"gull", HEARD).size() / 10.0
+	is_true(close > 0.6 and close < 3.0, "%.1f gulls in a minute" % close)
+	listen(above(-60, -40), 600.0, { gulls = gulls })
+	is_equal(calls_of(&"gull").size(), 0, "and none where there are none")
 
 func grasshoppers() -> void:
 	# The middle of the camp with its tents, the edge of the woods and the beach
@@ -86,6 +144,125 @@ func over_water() -> void:
 	is_true(there._leaves._wanted < beach._leaves._wanted and beach._leaves._wanted < woods._leaves._wanted * 0.6, "leaves over the water %.2f, at the beach %.2f, in the woods %.2f" % [there._leaves._wanted, beach._leaves._wanted, woods._leaves._wanted])
 	is_true(there._crickets._wanted < beach._crickets._wanted * 0.6, "crickets over the water %.2f, at the beach %.2f" % [there._crickets._wanted, beach._crickets._wanted])
 
+	# Water around the swimmer, however far the beach is, but not on land, by the river or high up in the air
+	var far := listen(above(57, 106), 5.0)
+	is_true(far._lapping._wanted > 0.4 and far._lapping._wanted > far._waves._wanted, "water around someone far out: %.2f, and %.2f of the beach" % [far._lapping._wanted, far._waves._wanted])
+	for spot: Vector3 in [above(18, 63), above(30, -40), above(-31, -14), above(57, 106, 30.0)]:
+		is_true(listen(spot, 5.0)._lapping._wanted < 0.02, "but not at %s: %.2f" % [spot, listen(spot, 5.0)._lapping._wanted])
+
+# A camp is heard before anyone gets to it, and from its tents. Close to the fire it's as loud as it was, and the home screen has as much.
+func fire() -> void:
+	var at := func(away: float, changes := {}) -> float:
+		var ears := above(0, away, 0.0)
+		ears.y = Here.land.terrain_height(0, 0)
+		return listen(ears, 3.0, changes)._fire._wanted
+	is_near(at.call(2.0), 1.0, "all of the fire next to it", 0.001)
+	var tent := Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"tent")[0] as Prop
+	is_true(listen(above(tent.x, tent.z), 3.0, { roof = &"tent" })._fire._wanted > 0.1, "it's heard in a tent")
+	is_true(at.call(16.0) > 0.12 and at.call(27.0) == 0.0, "and on the way to the camp")
+	for away: float in [3.0, 8.0, 12.0]: is_near(at.call(away, { is_home = true }), Sounds.fading(away, 17.0) * 0.5, "on the home screen, %.0f m away" % away, 0.002)
+
+func hot_spring() -> void:
+	var spring := Here.land.springs[0]
+	var loud: Array[float] = []
+	for away: float in [0.0, 2.5, 6.0, 10.0, 14.0]: loud.append(listen(above(spring.x + away, spring.z, 0.3), 5.0)._bubbles._wanted)
+	is_true(loud[0] > 0.99 and loud[1] > 0.8 and loud[2] > 0.3 and loud[3] > 0.05 and loud[4] < 0.004, "a hot spring gets quieter over some steps: %s" % [loud])
+
+# Away from the water and the fires, snow is quiet, but it doesn't seem as if the sound was off
+func winter() -> void:
+	for spot: Vector2 in [Vector2(30, -40), Vector2(78, 30)]:
+		for weather: Dictionary in [{ snow = 1.0, wind = 0.2 }, { wind = 0.15, dark = 1.0 }]:
+			var ears := above(spot.x, spot.y)
+			var ambience := listen(ears, 3.0, weather.merged({ nature = "winter" }))
+			# All files that go on are at -21
+			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears) - Ambience.USUAL_GUST))
+			var loud := -21.2 + linear_to_db(ambience._wind._wanted / gust * SoundRecipes.ALL[&"wind"].level)
+			is_true(loud > -45.0 and loud < -41.5, "the wind at %s in winter is at %.1f" % [spot, loud])
+
+func slides() -> void:
+	# How long grains really take from there, on their way through the air
+	var particles := Particles.new()
+	root.add_child(particles)
+	particles.land = Here.land
+	var told: Array[Array] = [[], []]
+	for screen in 2:
+		var slides := Slides.new()
+		slides.settle(Here.land.props)
+		var from := []
+		slides.slid.connect(func(tree: Prop, at: Vector3) -> void: from.assign([tree, at, SharedTime.exact]))
+		slides.landed.connect(func(at: Vector3, take: int, higher: float) -> void: told[screen].append([from[0], from[1], at, take, higher, SharedTime.exact - from[2]]))
+		for snow_cover: float in [0.0, 1.0]:
+			SharedTime.exact = BEGINS
+			while SharedTime.exact < BEGINS + 600.0:
+				SharedTime.exact += FRAME
+				slides.update(above(30 + screen, -40), snow_cover)
+			if snow_cover == 0.0: is_equal(told[screen].size(), 0, "no snow falls where none is")
+	is_equal(told[0], told[1], "both see the same snow fall")
+	is_true(told[0].size() > 10 and told[0].size() < 40, "%d times in 10 minutes" % told[0].size())
+	for one: Array in told[0]:
+		is_true(one[0].kind == &"pine" and Vector2(one[1].x - one[0].x, one[1].z - one[0].z).length() < 2.0 * one[0].scale, "off a pine: %s" % one[1])
+		var lasts := particles.lands_after(Particles.KINDS[&"grain"], one[1], Vector3.ZERO, 0.0) + Particles.SLIDES / 2.0
+		is_true(absf(one[5] - lasts) < 0.1, "heard after %.2f s, and most of it lands after %.2f s" % [one[5], lasts])
+	particles.free()
+
+# --- Wind
+
+# The wind gets loud when a gust gets to the player, as far as it's seen in the trees there, but not each time and not equally: it isn't
+# something that comes and goes by itself every few seconds.
+func gusts() -> void:
+	const EVERY := 0.1
+	const LEAST := 2.0
+	const MOST := 12.0
+	for weather: Array in [[0.15, 0.5, 3.0], [1.0, 1.5, 5.0]]:
+		var at := above(30, -40)
+		var ambience := listen(at, 1.0, { wind = weather[0] })
+		var loud := PackedFloat32Array()
+		var seen := PackedFloat32Array()
+		for i in 6000:
+			SharedTime.exact += EVERY
+			ambience.update(EVERY)
+			loud.append(linear_to_db(ambience._leaves._wanted + ambience._wind._wanted))
+			seen.append(Wind.gust_at(at))
+		is_true(_alike(loud, seen, 0) > 0.5, "with a wind of %.2f, it goes with the trees by %.2f" % [weather[0], _alike(loud, seen, 0)])
+		var most := 0.0
+		for later in range(LEAST / EVERY, MOST / EVERY): most = maxf(most, _alike(loud, loud, later))
+		is_true(most < 0.4, "and is like itself some seconds later by %.2f" % most)
+		var steps := 0.0
+		for i in range(1, loud.size()): steps = maxf(steps, absf(loud[i] - loud[i - 1]))
+		is_true(steps < 1.0, "it never jumps by more than %.2f dB" % steps)
+		loud.sort()
+		var by := loud[loud.size() * 9 / 10] - loud[loud.size() / 10]
+		is_true(by > weather[1] and by < weather[2], "gusts are %.1f dB louder than lulls" % by)
+
+# How much one goes with another so many steps later, up to 1 for all of it
+func _alike(one: PackedFloat32Array, other: PackedFloat32Array, later: int) -> float:
+	var middle := Vector2.ZERO
+	for i in one.size(): middle += Vector2(one[i], other[i]) / one.size()
+	var both := 0.0
+	var each := Vector2.ZERO
+	for i in one.size() - later:
+		var off := Vector2(one[i], other[i + later]) - middle
+		both += off.x * off.y
+		each += off * off
+	return both / sqrt(each.x * each.y)
+
+# --- In the air
+
+func air() -> void:
+	var loud := func(speed: float, high: float, flies := true) -> float:
+		var from := above(-40, 0, high)
+		var ambience := listen(from, 1.0, { flies = flies })
+		for i in 80:
+			Sounds.listen(from + Vector3(speed * FRAME * i, 0, 0), 0.0)
+			ambience.update(FRAME)
+		return -21.2 + linear_to_db(ambience._air._wanted * SoundRecipes.ALL[&"wind"].level) if ambience._air._wanted > Sounds.SMALL else -INF
+	is_equal(loud.call(0.0, 30.0), -INF, "nothing while hovering")
+	is_equal(loud.call(9.0, 30.0, false), -INF, "nor for someone who's carried")
+	is_near(loud.call(9.0, 30.0), -36.0, "flying", 0.7)
+	is_true(loud.call(9.0, 1.0) < loud.call(9.0, 30.0), "less of it close to the ground")
+	is_near(loud.call(40.0, 30.0), -32.0, "as fast as it gets", 0.7)
+	is_true(loud.call(400.0, 30.0) < -31.5, "and never more, wherever someone suddenly is")
+
 # --- Lightning
 
 func thunder() -> void:
@@ -118,7 +295,7 @@ func roofs() -> void:
 	is_equal(kinds.size(), 2, "both are on the island")
 	var at := above(11.4, 10)
 	for weather: Dictionary in [{ rain = 0.6, wind = 0.4 }, { rain = 1.0, wind = 1.0 }, { snow = 1.0, wind = 1.0 }]:
-		var all: Array[StringName] = [&"wind", &"gale", &"blizzard", &"leaves", &"rain", &"rain_on_tent", &"waves", &"surf", &"river", &"crickets"]
+		var all: Array[StringName] = [&"wind", &"gale", &"blizzard", &"leaves", &"rain", &"rain_in_tent", &"rain_on_tent", &"waves", &"surf", &"river", &"crickets"]
 		var outside := power(listen(at, 3.0, weather), all)
 		var tent := listen(at, 3.0, weather.merged({ roof = &"tent" }))
 		var quieter := 10.0 * log(power(tent, all) / outside) / log(10.0)

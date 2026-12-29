@@ -193,12 +193,12 @@ static func shaded(color: Color, least: float, most: float, random: Rounds.Chanc
 	var by := between(random, least, most)
 	return Color(color.r * by, color.g * by, color.b * by)
 
-# Colors are linear in here
-func puff(at: Vector3, color: Color, size: float, speed: Vector3) -> void:
-	if share < 1.0 and randf() > share: return
-	var lasts := randf_range(PUFF_LASTS.x, PUFF_LASTS.y)
-	puffs.multimesh.set_instance_transform(next_puff, Transform3D(Basis(speed, Vector3(time, lasts, size * randf_range(0.7, 1.2)), Vector3.ZERO), at + Vector3.UP * size * 0.4))
-	puffs.multimesh.set_instance_color(next_puff, shaded(color, 0.94, 1.05))
+# Colors are linear in here. With `random`, it's the same one for everyone.
+func puff(at: Vector3, color: Color, size: float, speed: Vector3, random: Rounds.Chance = null) -> void:
+	if share < 1.0 and between(random, 0, 1) > share: return
+	var lasts := between(random, PUFF_LASTS.x, PUFF_LASTS.y)
+	puffs.multimesh.set_instance_transform(next_puff, Transform3D(Basis(speed, Vector3(time, lasts, size * between(random, 0.7, 1.2)), Vector3.ZERO), at + Vector3.UP * size * 0.4))
+	puffs.multimesh.set_instance_color(next_puff, shaded(color, 0.94, 1.05, random))
 	puffs.multimesh.visible_instance_count = maxi(puffs.multimesh.visible_instance_count, next_puff + 1)
 	next_puff = (next_puff + 1) % PUFFS
 	puffs_end = maxf(puffs_end, time + lasts)
@@ -307,7 +307,7 @@ func burst(at: Vector3, much: float, way := Vector3.ZERO) -> void:
 	for i in roughly(7 * much): puff(spread.call(), SeasonLook.linear(DUST[&"snow"]), 0.12, out.call(1.3, 0.7))
 	for i in roughly(18 * much): flake(&"grain", spread.call(), SeasonLook.linear(GRAINS[&"snow"]), out.call(1.7, 1.5))
 
-# A snowball hit a tree somewhere: the snow that lies on it slides off, the same for everyone
+# A snowball hit a tree somewhere, or it was too much for the branches there: the snow that lies on it slides off, the same for everyone
 func shake_tree(tree: Prop, at: Vector3, snow_cover: float) -> void:
 	if snow_cover < SNOWED_IN: return
 	var random := Rounds.Chance.new(Rounds.seed_of(["snow", roundi(at.x * 10), roundi(at.y * 10), roundi(at.z * 10)]))
@@ -330,7 +330,7 @@ func shake_tree(tree: Prop, at: Vector3, snow_cover: float) -> void:
 		var from := Vector3(tree.x, tree.y, tree.z) + (way * out + Vector3.UP * up) * tree.scale
 		var later := random.next() * SLIDES
 		flake(&"grain", from, snow, way * between(random, 0.1, 0.8) + Vector3.UP * between(random, -0.4, 0.4), Rounds.Chance.new(int(random.next() * Rounds.MASK)), later, false, LUMPS)
-		if i % (PUFF_EVERY if skirt else CROWN_PUFF_EVERY) == 0: puff(from, SeasonLook.linear(DUST[&"snow"]), PUFF_SIZE if skirt else CROWN_PUFF_SIZE, way * 0.4 + Vector3.DOWN * 1.2)
+		if i % (PUFF_EVERY if skirt else CROWN_PUFF_EVERY) == 0: puff(from, SeasonLook.linear(DUST[&"snow"]), PUFF_SIZE if skirt else CROWN_PUFF_SIZE, way * 0.4 + Vector3.DOWN * 1.2, Rounds.Chance.new(int(random.next() * Rounds.MASK)))
 
 # Whether any comes off it. The old tree is too thick to shake.
 static func is_shaky(kind: StringName) -> bool: return SKIRTS.has(kind) or kind in SHAKY

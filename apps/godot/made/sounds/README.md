@@ -72,6 +72,13 @@ The fireworks in there are cut by tools/bakery/fireworks.py, out of recordings t
 | firework_crackle      | [Fireworks on the beach](https://archive.org/details/aporee_22604_26239) of Cabourg, public domain            |
 | firework_rises        | [Rockets that whiz by](https://archive.org/details/SSE_Library_FIREWORKS), USC and Sunset Editorial, CC0       |
 
+Places that go on are made by tools/bakery/places.py, out of recordings that are free for any use without naming anyone:
+
+| Sound      | From |
+| ---------- | ---- |
+| hot_spring | The bubbles of [Ear Spring](https://archive.org/details/nps-yell-sounds-earspring) in Yellowstone, National Park Service, public domain, with the trickling of a [spring in the woods](https://archive.org/details/aporee_59512_68326) of Wildwood, public domain |
+| rain_in_tent | `rain.ogg`, see above, without most of what's high |
+
 # Steps in puddles and shallow water
 
 The steps of a dog in puddles, and of someone who wades through a lake, finished as `mastering.ts` does it, one folder for each

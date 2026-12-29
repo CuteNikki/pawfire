@@ -30,6 +30,9 @@ const PLANE_BOTTOM := 5
 const SNOW_PLOP := 0.25
 # How close to the ground of a puddle one has to end to fall into it, in metres
 const SNOW_ON_GROUND := 0.2
+# How loud snow lands that slides off a tree by itself, next to a snowball, and from how far away it's heard, in metres
+const SLIDES_LOUD := 0.5
+const SLIDES_HEARD := 17.0
 # How far from its trunk, next to what's in the way there, a snowball still hit a tree, in metres
 const BY_TRUNK := 0.3
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
@@ -201,6 +204,8 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
 	next.nature.stirs.shook.connect(_stir)
+	next.nature.slides.slid.connect(_let_snow_go)
+	next.nature.slides.landed.connect(_land_snow)
 	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
@@ -264,6 +269,7 @@ func _show_animals() -> void:
 	scene.things.shows_animals = are_shown
 	# Nor does anything move in the bushes
 	scene.nature.stirs.are_out = player.is_playing
+	scene.nature.slides.are_out = player.is_playing
 
 func _follow_session(what: StringName) -> void:
 	match what:
@@ -636,6 +642,14 @@ func _stir(stir: Stirs.Stir, shake: Stirs.Shake) -> void:
 	if shake != stir.shakes[-1] or not stir.has_bird or camp_now.dark > Flock.BEDTIME.x: return
 	var bird := scene.creatures.flush(stir, shake.from)
 	if bird: causes.stir(stir, shake.from, bird)
+
+# --- Snow in the trees
+
+# Some of it slides off a pine, and falls into the snow below
+func _let_snow_go(tree: Prop, at: Vector3) -> void:
+	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+
+func _land_snow(at: Vector3, take: int, higher: float) -> void: Sounds.play_take(&"snow_hits", take, higher, at, SLIDES_HEARD, SLIDES_LOUD)
 
 # --- Every frame
 
@@ -1020,6 +1034,7 @@ func _listen(seconds: float) -> void:
 	noises.update(seconds, _audible, session.you)
 	var weather := heaven.weather_now
 	ambience.dark = heaven.dark
+	ambience.hour = heaven.hour
 	ambience.rain = weather.rain
 	ambience.snow = weather.snow
 	ambience.wind = weather.wind
@@ -1028,6 +1043,7 @@ func _listen(seconds: float) -> void:
 	ambience.fireworks = heaven.fireworks
 	ambience.is_home = not player.is_playing
 	ambience.flames = scene.things.flames_near(me.at())
+	ambience.flies = player.flight != &""
 	ambience.roof = Surfaces.roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()

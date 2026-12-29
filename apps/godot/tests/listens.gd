@@ -56,3 +56,9 @@ func each() -> void:
 	var ground := Vector3(TENT.x, Here.land.terrain_height(TENT.x, TENT.y), TENT.y)
 	is_equal(listens.call(ground).roof, &"tent", "in a tent")
 	is_equal(listens.call(ground + Vector3(0, 9, 0)).roof, &"", "above it")
+	for hour: float in [5.5, 17.0]:
+		world.heaven.hour = hour
+		is_equal(listens.call(ground).hour, hour, "the time of day")
+	is_equal(world.ambience.flies, false, "on the ground")
+	world.player.flight = &"up"
+	is_equal(listens.call(ground).flies, true, "in the air")
