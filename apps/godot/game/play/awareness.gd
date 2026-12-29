@@ -62,8 +62,7 @@ const CARES_FOR := 12.0
 const BOBS := 0.35
 # Whoever goes faster than this, in m/s, has no time for what happens around them
 const STILL := 0.1
-# From this many metres on there's nothing to notice about anyone
-const NOTHING := 16.0
+
 # How often they look around, in seconds, not all of them in the same frame. What they look at already is followed all the time.
 const LOOKS := 0.2
 
@@ -114,6 +113,8 @@ var _ids: Array[String] = []
 var _changes := PackedInt64Array()
 var _places := PackedVector2Array()
 var _heights := PackedFloat32Array()
+# From how far away there's something to notice about them, in metres, squared
+var _reaches := PackedFloat32Array()
 var _seen: Array[StringName] = []
 var _offers: Array[Dictionary] = []
 var happenings := Happenings.new()
@@ -189,6 +190,8 @@ func update(seconds: float, now: float, people: Dictionary, boards: Callable) ->
 		_places[i] = Vector2(at.x, at.z)
 		_heights[i] = at.y
 		_seen[i] = sight
+		var far: float = maxf(CLOSE, SIGHTS[sight][FAR]) if sight else CLOSE
+		_reaches[i] = far * far
 	_looked += seconds
 	if _looked >= LOOKS:
 		_looked = 0.0
@@ -210,6 +213,7 @@ func _get_to_know(people: Dictionary, avatars: Array, seconds: float) -> void:
 	_changes.fill(-1)
 	_places.resize(_ids.size())
 	_heights.resize(_ids.size())
+	_reaches.resize(_ids.size())
 	_seen.resize(_ids.size())
 	for id in _ids:
 		if id in _minds: continue
@@ -328,10 +332,10 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 	for i in _places.size():
 		var squared := _places[i].distance_squared_to(from)
 		# That's most of them
-		if squared > NOTHING * NOTHING: continue
+		if squared > _reaches[i]: continue
 		var sight := _seen[i]
 		var is_close := squared < CLOSE * CLOSE
-		if not (sight or is_close) or absf(_heights[i] - here.y) > LEVEL: continue
+		if absf(_heights[i] - here.y) > LEVEL: continue
 		var who := _ids[i]
 		if who == id: continue
 		# Whoever sits there already doesn't have to be greeted
