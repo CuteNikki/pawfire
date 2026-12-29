@@ -804,6 +804,7 @@ func _place_labels() -> void:
 	me.tag.strength = swimming.left() if player.is_playing and player.sinking < 0 and (me.animal.swims() or swimming.time > 0.0) else -1.0
 	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0 or me.tag.strength >= 0: above.place(me.tag, me.label_spot())
 	else: above.hide_label(me.tag)
+	above.head = me.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE if me.animal.visible and player.is_playing else Vector3.INF
 	above.update(orbit.camera)
 
 # Not where the player sees bare trees

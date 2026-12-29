@@ -110,7 +110,7 @@ const BESIDE_FIRE := 13
 const BESIDE_TURN := 0.45
 # How high above the ground at the fire that's offered, above the food what there is to do with it, and above a table, in metres
 const ABOVE_FIRE := 1.15
-const ABOVE_FOOD := 0.3
+const ABOVE_FOOD := 0.15
 const ABOVE_TABLE := 0.95
 const ABOVE_TABLE_STANDS := 1.45
 # How far ahead there may be fish, in metres, the best distance first
@@ -120,6 +120,11 @@ const AROUND: Array[float] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, P
 # The highest above the sea that someone can throw something back from, and how high above the water that's offered, in metres
 const THROWS_FROM := 4.0
 const ABOVE_WATER := 0.3
+# How far around its middle something can still be seen next to what there is to do with it, in metres, whose upper end is where
+# that is offered: usually, and for something larger
+const SEEN := 0.3
+const MEALS: Array[StringName] = [&"eat", &"takeOff", &"takeOffDone", &"takeOffBurning"]
+const SEEN_LARGE := { &"takeFloatie": 0.55, &"returnFloatie": 0.55, &"kindle": 0.5, &"cook": 0.5, &"cookCatch": 0.5, &"play": 0.4 }
 # How long it says why something doesn't work, in seconds
 const WARNS := 2.0
 const NO_SEAT := 2.5
@@ -1232,7 +1237,7 @@ func find_offer() -> void:
 		spot = Vector3(angler.spot.x, ABOVE_WATER, angler.spot.z)
 	elif angler.carried and _find_water() != null:
 		kind = &"throwBack" if angler.caught.get("kind") == "boot" else &"letGo"
-		spot = angler.carried.global_position
+		spot = angler.carried.global_position + Vector3(0, Prize.length_of(angler.caught) / 2, 0)
 	elif not kind:
 		var fish: Variant = _find_fish()
 		if fish != null:
@@ -1251,7 +1256,9 @@ func find_offer() -> void:
 			var board: Prop = seat.table
 			spot = Vector3(board.x, board.y + (ABOVE_TABLE_STANDS if seat.game == "connectFour" else ABOVE_TABLE), board.z)
 	if table.sits: kind = &""
-	if kind: world.above.place(AboveWorld.offer_slot, spot)
+	if kind:
+		var reach: float = Prize.length_of(angler.caught) / 2 if kind == &"letGo" or kind == &"throwBack" else (ABOVE_FOOD if kind in MEALS else SEEN_LARGE.get(kind, SEEN))
+		world.above.place_beside(AboveWorld.offer_slot, spot - Vector3(0, reach, 0), reach)
 	var next := {}
 	if kind: next = { kind = kind, seat = seat } if seat else { kind = kind }
 	if next == offer: return
