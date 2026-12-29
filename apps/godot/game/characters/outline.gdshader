@@ -96,14 +96,15 @@ void vertex() {
 	}
 	float is_there = smoothstep(HAIR.x, HAIR.y, 1.0 - fold);
 	float thick = (1.0 - fold) * is_there;
-	seen.xyz += (out_of_it - to_eye * faces) * (piece == BELL ? BELL_WIDTH : WIDTH) * thick;
+	vec3 outwards = (out_of_it - to_eye * faces) * (piece == BELL ? BELL_WIDTH : WIDTH) * thick;
 	float forward = nearer - faces * round_there - max(faces, 0.0) * NEAR_SIDE_BEHIND;
 	forward = mix(-FOLDS_BEHIND - LAP_BEHIND * lap, forward, is_there);
 	forward -= LAP_LOWER * lap;
 	if (piece == SLEEVES) forward = -SLEEVES_BEHIND;
 	else forward = mix(forward, piece == HEAD ? -WOOL_BEHIND : -RIBS_BEHIND, CUSTOM2.y);
 	if (fold > STRIP_FROM) forward = piece == HAT ? HAT_STRIP_NEARER : CUSTOM2.z * ROUGH_STRIPS_NEARER - STRIP_BEHIND;
-	seen.xyz += to_eye * forward;
+	// All of that is for someone in full size. Those who only just come or are about to leave are smaller, and so is their line.
+	seen.xyz += (outwards + to_eye * forward) * length(MODEL_MATRIX[0].xyz);
 	POSITION = PROJECTION_MATRIX * seen;
 	if (lines == 0.0) POSITION = vec4(0.0);
 }
