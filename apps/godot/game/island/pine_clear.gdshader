@@ -5,5 +5,6 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabl
 #define TREE
 #define SNOW_CAPPED
 #define CLEAR
+#define POINTED
 #define BOTH_SIDES_CAST
 #include "res://game/island/plant.gdshaderinc"

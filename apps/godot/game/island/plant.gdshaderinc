@@ -3,7 +3,7 @@
 // - SWAY: moves in the wind, more the higher up. - TREE: bends further in it than what is small, and its leaves flutter. - GIVE_WAY: leans aside for whoever walks through. - GROWING: how big it gets in
 // each season. - SHED: loses its leaves in winter. - SEASONAL: its greens change. - FADING: gets smaller far away.
 // - BURIED: gone once a blizzard has covered everything.
-// - SNOWY, SNOW_ROUNDED, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - SAME_BEHIND: lit the same from
+// - SNOWY, SNOW_ROUNDED, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - POINTED: up to its tip. - SAME_BEHIND: lit the same from
 // behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned. - BOTH_SIDES_CAST: also the
 // sides in the light cast shadows, which would be stripes on those themselves, if they weren't moved away from the sun for it.
 #include "res://game/light.gdshaderinc"
