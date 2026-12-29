@@ -691,7 +691,7 @@ func _process(delta: float) -> void:
 	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
 	view.update(seconds)
 	var eyes := view.eyes()
-	aside.update(player, _things)
+	if not view.is_posing() or not player.is_playing: aside.update(player, _things)
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
 	FrameReport.mark(&"camera")

@@ -77,6 +77,8 @@ var held: Array[Vector3] = []
 var spins := false
 # Whether the player turned it themselves since `forget_turns`
 var was_turned := false
+# And came closer or went further away
+var was_zoomed := false
 
 var _fingers: Dictionary[int, Vector2] = {}
 var _is_dragging := false
@@ -86,8 +88,9 @@ var _pitch := 0.3
 var _distance := 5.2
 var _near := NEAR
 var _shifted := Vector2.ZERO
-# How far `glide_to` still turns it in all, in radians, and how much of that is done, from 0 to 1
-var _goes := 0.0
+# How far `glide_to` turns it in all, aside and up, in radians, and how much further away it goes, in metres. And how much of that is
+# done, from 0 to 1.
+var _goes := Vector3.ZERO
 var _gone := 0.0
 var _turned := Vector2.ZERO
 
@@ -159,32 +162,40 @@ func tilt(angle: float) -> void:
 	var way := -1.0 if is_reversed and not spins else 1.0
 	pitch = clampf(pitch + angle * way, PITCH_MIN if looks_up else PITCH_LOW, PITCH_MAX)
 
-# Goes around the player to there, slowly, unless they turn it themselves
-func glide_to(way: float) -> void:
-	_goes = angle_difference(yaw, way)
+# Goes around the player to there, slowly, unless they turn it themselves. How far away it is goes on in that case, but not once they
+# zoom.
+func glide_to(way: float, up := pitch, away := distance) -> void:
+	_goes = Vector3(angle_difference(yaw, way), up - pitch, away - distance)
 	_gone = 0.0
 
-func stop_gliding() -> void: _goes = 0.0
+func stop_gliding() -> void: _goes = Vector3.ZERO
+
+# At once to where it glides to
+func finish_gliding() -> void: _go_around(GOES_AROUND)
 
 func forget_turns() -> void:
 	was_turned = false
+	was_zoomed = false
 	_turned = Vector2.ZERO
 
 func _take_over(by: Vector2) -> void:
 	_turned += by
 	if _turned.length() < TURNS_AT_LEAST: return
 	was_turned = true
-	stop_gliding()
+	_goes = Vector3(0, 0, _goes.z)
 
 func _go_around(seconds: float) -> void:
 	if not _goes: return
 	var next := minf(1.0, _gone + seconds / GOES_AROUND)
-	yaw += _goes * (smoothstep(0.0, 1.0, next) - smoothstep(0.0, 1.0, _gone))
+	var part := _goes * (smoothstep(0.0, 1.0, next) - smoothstep(0.0, 1.0, _gone))
+	yaw += part.x
+	pitch += part.y
+	distance += part.z
 	_gone = next
 	if next == 1.0: stop_gliding()
 
 # Where it is once it looks at `target` from that side, if nothing is below it
-func place_at(target: Vector3, way: float) -> Vector3: return _around(target, way, pitch, distance)
+func place_at(target: Vector3, way: float, up := pitch, away := distance) -> Vector3: return _around(target, way, up, away)
 
 static func _around(target: Vector3, way: float, up: float, away: float) -> Vector3:
 	var tilted := maxf(up, PITCH_LOW)
@@ -192,6 +203,8 @@ static func _around(target: Vector3, way: float, up: float, away: float) -> Vect
 
 # Closer below 1, further away above it
 func zoom(factor: float) -> void:
+	was_zoomed = true
+	_goes.z = 0.0
 	distance = clampf(distance * pow(factor, 1.0 if spins else zoom_speed), closest, furthest)
 
 # Goes straight to where it is headed, without the glide

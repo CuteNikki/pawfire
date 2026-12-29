@@ -71,6 +71,15 @@ var squares: Dictionary[Vector2i, Array] = {}
 # Those that go, or aren't all there again yet
 var going: Array[Plant] = []
 
+# One of the trees, to ask whether it would go
+static func of_tree(prop: Prop) -> Plant:
+	var plant := Plant.new()
+	plant.at = Vector3(prop.x, prop.y, prop.z)
+	plant.size = prop.scale
+	plant.crown = Nature.TREES[prop.kind].crown
+	plant.trunk = Nature.TREES[prop.kind].trunk
+	return plant
+
 func add(at: Vector3, size: float, crown: Vector4, trunk := 0.0, tell := Callable()) -> Plant:
 	var plant := Plant.new()
 	plant.at = at

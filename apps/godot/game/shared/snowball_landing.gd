@@ -56,12 +56,12 @@ static func of(land: Land, from: Vector3, velocity: Vector3, others: Array[Prop]
 	return SnowballLanding.new(SnowballRules.LONGEST_THROW, before_x, before_y, before_z, &'solid')
 
 
-## Whether anything hard, planks from above or the branches of a tree are at `at`, on the way there from `before`.
-static func is_in_the_way(land: Land, before: Vector3, at: Vector3, others: Array[Prop] = []) -> bool:
+## Whether anything hard, planks from above or the branches of a tree are at `at`, on the way there from `before`, but for some of them.
+static func is_in_the_way(land: Land, before: Vector3, at: Vector3, others: Array[Prop] = [], but: Array[Prop] = []) -> bool:
 	if _lands_on_planks(land, at.x, at.z, before.y, at.y): return true
 	for props: Array[Prop] in [land.near(at.x, at.z), others]:
 		for prop in props:
-			if _hits(prop, before.x, before.y, before.z, at.x, at.y, at.z): return true
+			if _hits(prop, before.x, before.y, before.z, at.x, at.y, at.z) and prop not in but: return true
 	return false
 
 

@@ -69,6 +69,7 @@ func set_posing(on: bool) -> void:
 	var orbit := world.orbit
 	world.stick.is_on = not on
 	if on:
+		orbit.finish_gliding()
 		_posing = { yaw = orbit.yaw, pitch = orbit.pitch, distance = orbit.distance }
 		# The short way around
 		orbit.yaw += angle_difference(orbit.yaw, world.player.yaw + YAW)
