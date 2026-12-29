@@ -8,20 +8,30 @@ const CROWD := 16
 const OFTEN := 1.0 / 75
 # The same for small animals, which are quick
 const QUITE_OFTEN := 1.0 / 125
+# And whether there's anything or anyone to do something with, while there isn't yet
+const FINDS := 1.0 / 15
 # A frame never counts for more than this, so a pause doesn't end in a leap
 const LONGEST_FRAME := 0.05
 # How many ms of a frame there are for making the characters of those who are here already
 const ARRIVALS := 4.0
 # How long someone who joins waits for what only camps need, in seconds
 const WAITS := 6.0
-# How big a ball around someone is, for them and their shadow to be in the picture, in metres
+# How big a ball around the middle of someone is, for them and their shadow to be in the picture, and for them alone with whatever they hold,
+# in metres, and how high up that middle is
 const AROUND := 3.0
+const BODY := 1.5
+const MIDDLE := Vector3(0.0, 0.5, 0.0)
+# Where `Camera3D.get_frustum` has those of its sides
+const PLANE_LEFT := 2
+const PLANE_TOP := 3
+const PLANE_RIGHT := 4
+const PLANE_BOTTOM := 5
 # How big a snowball is for the water, where 1 is a character, how much snow falls out of a tree that one hits, and how far below
 const SNOW_PLOP := 0.25
 # How close to the ground of a puddle one has to end to fall into it, in metres
 const SNOW_ON_GROUND := 0.2
-const OFF_BRANCHES := 2.2
-const BELOW_BRANCHES := 0.5
+# How far from its trunk, next to what's in the way there, a snowball still hit a tree, in metres
+const BY_TRUNK := 0.3
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
 const PAD_TURNS := 2.9
 const PAD_TILTS := 1.9
@@ -47,6 +57,7 @@ var session: Session
 var above := AboveWorld.new()
 var stick := TouchStick.new()
 var orbit := OrbitCamera.new()
+var aside := ViewAside.new()
 var controls: Controls
 var me: Avatar
 var table: AtTable
@@ -92,15 +103,22 @@ var _waiting: Array[Dictionary] = []
 var _soon: Array[Array] = []
 # What everyone's feet do, for all that hears or sees it: { at, speed, pose, steps, feet_together } by id
 var _walkers := {}
+# Those of them who moved in the last frame, and by which id the player is among them
+var _walked: Array[Dictionary] = []
+var _own_id := ""
 var _audible := {}
+# Those of everyone, made anew when someone comes or leaves
+var _animals: Array[Animal] = []
+# The player, and those others who don't only stand around in this frame
+var _moved: Array[Avatar] = []
 var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
-var _others_in_view: Array[Plane] = []
-# Whether it's only made to look like night for a picture that nobody sees
-var _tries_night := false
+# Who has a butterfly on their head, or null
+var _host: Visitor
 var _points_at_board := false
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
+var _finding_owed := FINDS
 var _hearing_owed := OFTEN
 # Seconds since small animals last moved
 var _creatures_owed := 0.0
@@ -131,6 +149,9 @@ func _init(its_session: Session) -> void:
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
+	table.lifted.connect(func(friend: Vector3) -> void:
+		aside.see_across(player, friend, _things())
+		_cheer())
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)
@@ -141,7 +162,7 @@ func _init(its_session: Session) -> void:
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
-	heaven.feet.brushed.connect(func(_id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount))
+	heaven.feet.brushed.connect(func(id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount, id == session.you))
 	heaven.feet.ground_at = ground_below
 
 func _ready() -> void:
@@ -318,16 +339,20 @@ func _wet_rod(angler: Angler) -> void:
 	angler.rippled.connect(func(at: Vector3, wide: float) -> void: scene.nature.splashes.ring(at.x, at.z, wide))
 	angler.sprayed.connect(func(at: Vector3, count: int, speed: float) -> void: scene.nature.splashes.spray(at, count, speed))
 
-func _remove_other(id: String) -> void:
+# `at_once` is for when all of them are gone, as the player is somewhere else
+func _remove_other(id: String, at_once := false) -> void:
 	_waiting = _waiting.filter(func(one: Dictionary) -> bool: return one.id != id)
 	var other: RemoteAvatar = others.get(id)
 	if not other: return
 	if other.tag.slot: above.hide_label(AboveWorld.neighbor_slot)
 	above.take_out(other.tag)
 	lamps.remove(other.lamp.light)
-	other.queue_free()
+	if at_once: other.queue_free()
+	else: other.leave()
 	others.erase(id)
 	everyone.erase(id)
+	_animals = []
+	_moved.erase(other)
 	_forget(id)
 
 func _forget(id: String) -> void:
@@ -340,7 +365,7 @@ func _forget(id: String) -> void:
 func _clear_others() -> void:
 	_waiting.clear()
 	_soon.clear()
-	for id: String in others.keys(): _remove_other(id)
+	for id: String in others.keys(): _remove_other(id, true)
 
 # Adds those who were here before the player, as many as there's time for, and at least one
 func _add_waiting() -> void:
@@ -365,6 +390,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"welcome": _be_welcomed(event)
 		"joined":
 			_add_other(event.player)
+			if others.has(event.player.id): others[event.player.id].come()
 			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
@@ -431,6 +457,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone.erase("")
 	_forget(session.was_you)
 	everyone[session.you] = me
+	_own_id = session.you
 	me.animal.set_who(session.you)
 	me.called = session.my_name
 	me.tag.is_afk = session.myself().get("afk", false)
@@ -452,10 +479,10 @@ func _be_welcomed(event: Dictionary) -> void:
 	if not was_playing:
 		orbit.pitch = MenuView.PLAY_PITCH
 		orbit.distance = MenuView.PLAY_DISTANCE
-		orbit.yaw = player.yaw + PI
+		orbit.yaw = ViewAside.on_arrival(orbit, player.eyes(), player.yaw + PI, _things())
 		orbit.carry(here - before, player.yaw - before_yaw)
 	elif here.distance_to(before) > Player.LEAP:
-		orbit.yaw = player.yaw + PI
+		orbit.yaw = ViewAside.on_arrival(orbit, player.eyes(), player.yaw + PI, _things())
 		orbit.snap(player.eyes())
 	HeldMouse.start()
 	# A press from before joining doesn't count
@@ -485,12 +512,20 @@ func _correct(event: Dictionary) -> void:
 	# Nobody wants to watch the whole way there
 	if is_far: orbit.snap(player.eyes())
 
-# Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next.
+# Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next. That's when both have
+# seen how it ended and look at each other, or right away for those who look around.
 func _celebrate(event: Dictionary) -> void:
 	var ended: Variant = event.state.ended
+	if not ended: _is_winner = false
 	if not ended or ended.how != "played" or ended.winner == null or event.state.seats[int(ended.winner)] != session.you: return
 	if scene.boards.has_ended(int(event.table)): return
-	if player.emote_now() == &"sit": player.act(&"cheer")
+	_is_winner = true
+	if not table.wants_panel: _cheer()
+var _is_winner := false
+
+func _cheer() -> void:
+	if _is_winner and player.emote_now() == &"sit": player.act(&"cheer")
+	_is_winner = false
 
 # Back to the menu, or on the way to another camp
 func stop() -> void:
@@ -548,7 +583,21 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 	if scene.things.douse(at) >= 0: noises.hiss(at)
 	noises.snow(at, &"breaks")
 	heaven.flying.burst(at, 1.0, way)
-	if on == &"branches": heaven.flying.burst(at - Vector3(0, BELOW_BRANCHES, 0), OFF_BRANCHES)
+	var tree := _tree_at(at, on)
+	if tree: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+
+# The one whose branches or trunk a snowball hit there, or null
+func _tree_at(at: Vector3, on: StringName) -> Prop:
+	var closest: Prop = null
+	var least := INF
+	for props: Array[Prop] in [Here.land.near(at.x, at.z), _things()]:
+		for prop in props:
+			if not Particles.is_shaky(prop.kind): continue
+			var away := Vector2(at.x - prop.x, at.z - prop.z).length()
+			if away >= least or on == &"solid" and away > prop.radius + BY_TRUNK: continue
+			least = away
+			closest = prop
+	return closest
 
 # --- Feet
 
@@ -558,8 +607,7 @@ func ground_below(at: Vector3) -> StringName:
 
 static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
-	const IN_WATER := 0.05
-	return (at.y < -IN_WATER and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
+	return (at.y < -Footing.AWASH and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
@@ -567,8 +615,8 @@ func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
-func _jump(id: Variant, pose: Pose) -> void:
-	noises.jump(pose.place(), id == session.you)
+func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
+	noises.jump(from, _is_in_water(from), id == session.you)
 	if scene.nature.puddles.is_in(pose.x, pose.z): scene.nature.splashes.puddle(pose.place(), PUDDLE_JUMP)
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
@@ -612,6 +660,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and HeldMouse.is_held() and me.thrower.is_ready:
 		player.snowball()
 		return
+	# While the menu is open, its keys aren't for playing as well. That they are let go of is always heard.
+	if event is InputEventKey and event.pressed and Ui.root.has_keys(): return
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if event is InputEventKey and event.pressed and not event.echo and Keys.code_of(event) == Keys.of(&"snowball") and player.is_playing: player.snowball()
 		elif controls.input(event): get_viewport().set_input_as_handled()
@@ -641,6 +691,8 @@ func _process(delta: float) -> void:
 	var now := ServerClock.here()
 	SharedTime.follow(session.now(), seconds)
 	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.type()
+	# Nor does anyone run on who had a key held when they opened it
+	elif Ui.root and Ui.root.has_keys(): controls.let_go()
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")
 	_look(seconds)
@@ -664,14 +716,19 @@ func _process(delta: float) -> void:
 	_use_paws(seconds)
 	far_shadows.update(everyone.values(), me.at())
 	FrameReport.mark(&"paws")
-	player.find_neighbor()
-	player.find_offer()
+	# What's there is shown where it is in every picture
+	_finding_owed += seconds
+	if player.neighbor or player.offer or _finding_owed >= FINDS:
+		player.find_neighbor()
+		player.find_offer(_finding_owed)
+		_finding_owed = 0.0
 	player.find_snow(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
 	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
 	view.update(seconds)
 	var eyes := view.eyes()
+	if not view.is_posing() or not player.is_playing: aside.update(player, _things, _heads)
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
 	FrameReport.mark(&"camera")
@@ -736,22 +793,36 @@ func _show_others(now: float, seconds: float) -> void:
 	Animal.pixel = Animal.usual_pixel * 1080.0 / maxf(1.0, above.size.y) * tan(deg_to_rad(camera.fov / 2)) / tan(deg_to_rad(25.0))
 	# However many there are, the player's own is always one of the first to look at
 	me.animal.set_distance(player.eyes().distance_to(from), false)
-	_others_in_view = camera.get_frustum()
+	# Whoever is behind the camera is outside of one of its sides as well
+	var sides := camera.get_frustum()
+	var left := sides[PLANE_LEFT]
+	var right := sides[PLANE_RIGHT]
+	var top := sides[PLANE_TOP]
+	var bottom := sides[PLANE_BOTTOM]
+	var here := me.at()
 	var names: StringName = Settings.of(&"names")
+	var hides_all := names == &"nobody"
+	var hides_most := names == &"friends"
+	var time := session.clock.time(now)
+	var is_dressing := view.is_dressing()
+	_moved = [me]
 	for id in others:
 		var other := others[id]
 		var at := other.at()
-		var is_seen := true
-		for plane in _others_in_view:
-			if plane.distance_to(at) <= AROUND: continue
-			is_seen = false
-			break
-		other.tag.is_nameless = names == &"nobody" or (names == &"friends" and not session.friend_calls.is_close(id))
-		var has_label := other.show_at(session.clock, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(me.at()), is_seen, crowded)
-		if has_label or other.tag.slot: above.place(other.tag, other.label_spot())
-		else: above.hide_label(other.tag)
+		var middle := at + MIDDLE
+		var outside := maxf(maxf(left.distance_to(middle), right.distance_to(middle)), maxf(top.distance_to(middle), bottom.distance_to(middle)))
+		var is_nameless: bool = hides_all or (hides_most and not session.friend_calls.is_close(id))
+		var tag := other.tag
+		if tag.is_nameless != is_nameless: tag.is_nameless = is_nameless
+		var has_label := other.show_at(time, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
+		if has_label or tag.slot: above.place(tag, other.label_spot())
+		else: above.hide_label(tag)
+		if not other.rests: _moved.append(other)
 		# While the player's character poses, nobody stands in front of the camera
-		other.visible = not other.is_away and (not view.is_dressing() or not _is_in_the_way(at, from))
+		var is_shown := not other.is_away and (not is_dressing or not _is_in_the_way(at, from))
+		if other.visible != is_shown:
+			other.visible = is_shown
+			if _visitor_of.has(id): _visitor_of[id].is_shown = is_shown
 
 func _is_in_the_way(at: Vector3, from: Vector3) -> bool:
 	var eyes := player.eyes()
@@ -762,23 +833,10 @@ func _is_in_the_way(at: Vector3, from: Vector3) -> bool:
 
 func _use_paws(seconds: float) -> void:
 	var time := session.now()
-	var animals: Array[Animal] = []
-	for one: Avatar in everyone.values(): animals.append(one.animal)
-	for one: Avatar in everyone.values():
-		var passed := seconds
-		if one is RemoteAvatar:
-			# What they hold only moves along with them
-			one.holding_owed += seconds
-			if one.rests: continue
-			passed = one.holding_owed
-			one.holding_owed = 0.0
-			one.lamp.reach(passed, one.has_no_paws())
-		var has_no_paws := one.has_no_paws()
-		one.thrower.update(passed, has_no_paws)
-		if one.angler.is_fishing and (one.pose.speed > 0.1 or not one.pose.grounded): one.angler.stop()
-		one.angler.update(passed, has_no_paws)
-		one.skewer.update(passed, time, has_no_paws or one.angler.phase != &"", animals)
-		one.lamp.update(passed)
+	if _animals.size() != everyone.size():
+		_animals = []
+		for one: Avatar in everyone.values(): _animals.append(one.animal)
+	for one in _moved: one.use_paws(seconds, time, _animals)
 	snowballs.update(seconds, session.you, everyone)
 	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.aimed(), _things())
 	else: snowballs.preview({})
@@ -801,7 +859,17 @@ func _place_labels() -> void:
 	me.tag.strength = swimming.left() if player.is_playing and player.sinking < 0 and (me.animal.swims() or swimming.time > 0.0) else -1.0
 	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0 or me.tag.strength >= 0: above.place(me.tag, me.label_spot())
 	else: above.hide_label(me.tag)
+	# Only what there is to press has to stay off it
+	var is_seen: bool = me.animal.visible and player.is_playing and (player.offer or player.neighbor)
+	above.head = _head_of(me) if is_seen else Vector3.INF
+	var friend: RemoteAvatar = others.get(player.neighbor.get("id", "")) if is_seen else null
+	above.friend_head = _head_of(friend) if friend and friend.visible else Vector3.INF
 	above.update(orbit.camera)
+
+# Those of all others who are there
+func _heads() -> PackedVector3Array: return PackedVector3Array(others.values().filter(func(one: RemoteAvatar) -> bool: return one.visible).map(_head_of))
+
+static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE
 
 # Not where the player sees bare trees
 func _drop_leaf(tree: Prop, at: Vector3, nature: StringName, moment: float) -> void:
@@ -834,13 +902,14 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	scene.creatures.season = String(nature)
 	scene.creatures.flowers = scene.nature.growing.shared_flowers
 	_creatures_owed += seconds
-	if _creatures_owed >= QUITE_OFTEN and not _tries_night:
+	if _creatures_owed >= QUITE_OFTEN:
 		scene.creatures.update(_creatures_owed, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
 		_creatures_owed = 0.0
-		for id in _visitor_of: if everyone.has(id): everyone[id].animal.has_guest = scene.creatures.sits_on(_visitor_of[id])
+		_seat_guest(scene.creatures.guest_on())
 	FrameReport.mark(&"creatures")
 	var splashes := scene.nature.splashes
 	for one: Avatar in everyone.values():
+		if one is RemoteAvatar and one.is_away: continue
 		one.skewer.stir(splashes)
 		var animal := one.animal
 		if animal.sinking() > 0: splashes.struggle(one.at(), animal.sinking(), seconds)
@@ -849,6 +918,13 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	lamps.dark = heaven.dark
 	lamps.update(seconds, eyes)
 	FrameReport.mark(&"lamps")
+
+# Whoever has a butterfly on their head holds it still
+func _seat_guest(host: Visitor) -> void:
+	if host == _host: return
+	if _host and everyone.has(_host.id): everyone[_host.id].animal.has_guest = false
+	if host and everyone.has(host.id): everyone[host.id].animal.has_guest = true
+	_host = host
 
 # What it's like at the camp, whatever the player picked for their own eyes, for characters to do the same on every screen
 func _follow_camp(seconds: float) -> void:
@@ -860,33 +936,9 @@ func _follow_camp(seconds: float) -> void:
 	Avatar.hour = camp_now.hour
 	Avatar.nature = StringName(camp_now.nature)
 
-# Draws the island as it is at night, once in every direction, which nobody gets to see: the real picture comes right after each. Graphics
-# drivers only finish what's drawn in the light of fires and lamps when that's there for the first time, and the game would stop for all of
-# it at nightfall.
-func try_night() -> void:
-	const WAYS := 4
-	const WIDE := 100.0
-	for i in WAYS:
-		# Before anything else is done in a frame, as all of that puts everything back where it belongs
-		await get_tree().process_frame
-		if not scene or not orbit.camera.is_inside_tree(): return
-		var camera := orbit.camera
-		var before := [camera.global_transform, camera.fov]
-		# The light goes to where it should be at once, there and back
-		heaven.daylight.started = false
-		_tries_night = true
-		camera.rotate(Vector3.UP, TAU * i / WAYS)
-		camera.fov = WIDE
-		_show_world(0.0, view.eyes())
-		RenderingServer.force_draw(false)
-		_tries_night = false
-		heaven.daylight.started = false
-		camera.global_transform = before[0]
-		camera.fov = before[1]
-
 func _follow_sky() -> void:
 	var own := {}
-	var hour: float = Settings.HOURS[&"night" if _tries_night else Settings.of(&"time")]
+	var hour: float = Settings.HOURS[Settings.of(&"time")]
 	if hour >= 0: own.hour = hour
 	elif view.is_posing(): own.hour = MenuView.HOUR
 	for part: String in ["weather", "season", "aurora"]:
@@ -903,9 +955,18 @@ func _follow_sky() -> void:
 	heaven.aurora = "always" if own.get("aurora") == "on" else "none"
 
 func _find_walkers(seconds: float) -> void:
-	for id: String in everyone:
-		var one: Avatar = everyone[id]
-		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO })
+	for walker in _walked: walker.rests = true
+	_walked.clear()
+	for visitor in _visitors: visitor.still += seconds
+	# Someone new counts as well, even if they don't move yet
+	var moved: Array = _moved if _walkers.size() == everyone.size() else everyone.values()
+	for one: Avatar in moved:
+		var id: String = one.id if one is RemoteAvatar else _own_id
+		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, changes = -1, rests = false })
+		if walker.changes == one.changes: continue
+		walker.rests = false
+		_walked.append(walker)
+		walker.changes = one.changes
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
 		var steps := one.animal.steps()
@@ -922,7 +983,7 @@ func _find_walkers(seconds: float) -> void:
 		var at := one.at()
 		# A head with a paw on it is no place to land either
 		var has_moved := visitor.at.distance_squared_to(at) > 0.005 * 0.005 or one.animal.is_patted() or Animal.is_touch(one.animal.emote)
-		visitor.still = 0.0 if has_moved else visitor.still + seconds
+		if has_moved: visitor.still = 0.0
 		visitor.at = at
 		visitor.head = one.animal.head_top()
 		visitor.is_shown = one.visible
@@ -934,9 +995,10 @@ func _listen(seconds: float) -> void:
 	if _hearing_owed < OFTEN: return
 	seconds = _hearing_owed
 	_hearing_owed = 0.0
+	var ears := me.at()
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		one.hear_all()
+		one.hear_all(ears)
 		if voice:
 			var heard: Hearing.Heard = voice.heard.get(id)
 			one.show_voice(heard.level if heard else -1.0, heard != null and heard.talks, heard != null and heard.is_silenced)
@@ -951,7 +1013,8 @@ func _listen(seconds: float) -> void:
 	ambience.lightning = heaven.lightning if weather.is_stormy() else {}
 	ambience.fireworks = heaven.fireworks
 	ambience.is_home = not player.is_playing
-	ambience.has_roof = Surfaces.has_roof_above(Here.land, me.at())
+	ambience.flames = scene.things.flames_near(me.at())
+	ambience.roof = Surfaces.roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()
 	ambience.gulls = scene.creatures.gulls()

@@ -4,6 +4,9 @@ extends RefCounted
 
 const NAMES: Array[StringName] = [&'hut', &'long', &'round', &'mushroom', &'boat']
 
+## What's underfoot on top of those with a roof that isn't made of planks.
+const ROOF_FLOORS: Dictionary[StringName, StringName] = { &'mushroom': &'mushroom' }
+
 ## How high the planks are, and the step before them. Heights are counted from the highest ground below.
 const PLANKS_FLOOR := 0.13
 const PLANKS_STEP := -0.02
@@ -315,6 +318,16 @@ static func solid_at(shape: int, x: float, z: float, wider: float) -> float:
 	if _reaches(planks, is_round, x, maxf(0.0, absf(z) - wider)): return PLANKS_FLOOR
 	var step: Dictionary = KINDS[shape].step
 	return PLANKS_STEP if (z > 0 or step.get('around', false)) and _reaches(step, is_round, x, maxf(0.0, absf(z) - wider)) else -INF
+
+
+## All of its benches: the `middle` of each, which `way` its line goes and how far to both sides, and how high it is.
+static func benches(shape: int) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var blocks := _blocks[shape]
+	for k in range(0, blocks.size(), 7):
+		if blocks[k + 4] > HUT.bench.height: continue
+		found.append({ middle = Vector2(blocks[k], blocks[k + 1]), way = Vector2(blocks[k + 6], -blocks[k + 5]), half = blocks[k + 2], height = blocks[k + 4] })
+	return found
 
 
 ## The bench at a spot: the closest `spot` on its middle line, and which `way` that goes. Tables are no benches.

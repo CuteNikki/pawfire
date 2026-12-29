@@ -335,11 +335,22 @@ func sits_down() -> void:
 	is_equal(at_table.choice.cursor, 36, "one cell at a time")
 	at_table.keep(body, yaw, STEP, false)
 	# Keys that are still held when it ends don't mean to get up
-	session.set_table(2, session.tables[2].state.merged({ ended = { winner = 0, how = "gaveUp" } }, true))
+	session.set_table(2, session.tables[2].state.merged({ ended = { winner = 0, how = "played" } }, true))
 	boards.set_table(2, session.tables[2])
 	at_table.check(2, Vector3.ZERO)
 	at_table.keep(body, yaw, STEP, false, Vector2(1, 0))
 	is_equal(session.sent, [], "stays while a key is held")
+	# The camera lets go of the board to see who they played with, and what to do next can still be clicked
+	var friends: Array[Vector3] = []
+	at_table.lifted.connect(func(friend: Vector3) -> void: friends.append(friend))
+	at_table.next()
+	session.sent.clear()
+	is_true(at_table.wants_panel, "still sees how it ended")
+	for i in 120: at_table.look(STEP, false, camera)
+	is_true(at_table.leans and not friends, "for as long as it takes to understand a checkmate")
+	for i in 90: at_table.look(STEP, false, camera)
+	is_equal(friends, [TableRules.seat_at(view.root.origin, view.table.rotation, 1).place] as Array[Vector3], "lets go once, for the other one")
+	is_true(not at_table.leans and not at_table.has_camera and at_table.needs_cursor, "no longer over the board")
 	at_table.next()
 	at_table.keep(body, yaw, STEP, false)
 	at_table.keep(body, yaw, STEP, false, Vector2(1, 0))

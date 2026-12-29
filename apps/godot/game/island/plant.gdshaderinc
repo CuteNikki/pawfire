@@ -3,7 +3,7 @@
 // - SWAY: moves in the wind, more the higher up. - TREE: bends further in it than what is small, and its leaves flutter. - GIVE_WAY: leans aside for whoever walks through. - GROWING: how big it gets in
 // each season. - SHED: loses its leaves in winter. - SEASONAL: its greens change. - FADING: gets smaller far away.
 // - BURIED: gone once a blizzard has covered everything.
-// - SNOWY, SNOW_ROUNDED, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - SAME_BEHIND: lit the same from
+// - SNOWY, SNOW_ROUNDED, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - POINTED: up to its tip. - SAME_BEHIND: lit the same from
 // behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned. - BOTH_SIDES_CAST: also the
 // sides in the light cast shadows, which would be stripes on those themselves, if they weren't moved away from the sun for it.
 #include "res://game/light.gdshaderinc"
@@ -36,7 +36,7 @@ const vec2 RANK = vec2(1.618, 7.236);
 const float OFF_ITSELF = 0.2;
 const vec3 BRIGHTNESS = vec3(0.2126, 0.7152, 0.0722);
 
-uniform vec3 color : source_color = vec3(1.0);
+uniform vec3 color = vec3(1.0);
 uniform float sways = 0.0;
 #ifdef SWAY
 // It rocks by itself, leans the way the wind blows, and rocks harder in it: each times `sways`
@@ -61,6 +61,10 @@ uniform float thins = 1.0;
 uniform float steep = 0.5;
 uniform float frost = 0.0;
 uniform float closest = 0.5;
+#ifdef CLEAR
+// How much of all of it is gone as the camera is in it, from 0 to 1: see game/island/out_of_branches.gd
+varying flat float gone;
+#endif
 #ifdef SEASONAL
 // What greens become: up to four colors for each season, times how bright they get, and with how much of it there is. Each plant
 // gets one of the first so many.
@@ -165,12 +169,18 @@ void vertex() {
 #ifdef BOTH_SIDES_CAST
 	if (IN_SHADOW_PASS) VERTEX -= transpose(mat3(MODEL_MATRIX)) * sun_way * OFF_ITSELF / dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz);
 #endif
+#ifdef CLEAR
+	// Its shadow stays
+	gone = IN_SHADOW_PASS ? 0.0 : 1.0 - COLOR.a;
+	if (gone >= 1.0) VERTEX = vec3(0.0);
+#endif
 }
 #endif
 
 void fragment() {
 #ifdef CLEAR
-	SEE_THROUGH(closest, 0.0);
+	SEE_THROUGH_AT(closest, 0.0, INV_VIEW_MATRIX * vec4(VERTEX, 1.0));
+	if (gone > dots_at(FRAGCOORD.xy)) discard;
 #endif
 	BEGIN;
 #if defined(SAME_BEHIND) || defined(FROM_ABOVE)

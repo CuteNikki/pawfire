@@ -10,7 +10,7 @@ extends Node3D
 #   heaven.weather = "storm"                    # one of `WeatherNow.CONDITIONS`
 #   heaven.lightning = { ago = 120.0, turn = 1.0, far = 0.2, shape = 7 }   # the last one, or empty: `Weather.lightning_at`
 #   heaven.season = "winter"                    # or a holiday, such as "pride", which has a rainbow
-#   heaven.aurora = "clear"                     # "none", only where the sky is "clear", or "always"
+#   heaven.aurora = "clear"                     # "none", in "clear" nights, or "always": see `Aurora.seen_in`
 #   heaven.now = clock.now()                    # the server's clock in ms, for what everyone sees at the same time
 #   SharedTime.follow(clock.now(), seconds)     # and for everything that moves by itself
 #   heaven.update(seconds, eyes, camera)        # where the player looks at, whom the shadows are around, and the Camera3D
@@ -66,6 +66,12 @@ const ISLANDS_PRIORITY := -127
 const LAST := 127
 # How much snow there always is in winter, from 0 to 1
 const WINTER_SNOW := 0.92
+# How often the colors of the light and the sky are worked out while they only go along with the time of day, in seconds. Nobody sees
+# such small steps. While they are further behind than this, as after the weather has changed, it's for every picture.
+const COLORS_EVERY := 1.0 / 20.0
+const BEHIND := 0.05
+# How much more haze there has to be for that
+const HAZIER := 0.002
 const EVERYWHERE := AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 
 var hour := 12.0
@@ -111,6 +117,11 @@ var values := {}
 var aurora_color := Color(AURORA_COLOR).srgb_to_linear()
 var haze_paint := Color(HAZE_PAINT).srgb_to_linear()
 
+# How long the colors haven't been worked out, and what the haze and the flash were then
+var _owed := 0.0
+var _haze := -1.0
+var _flash := 0.0
+
 # How dark it is, from 0 by day to 1 at night
 var dark: float:
 	get: return daylight.light.amounts[Daylight.DARK]
@@ -140,7 +151,10 @@ static func make_triangle() -> ArrayMesh:
 
 func has_shadows() -> bool: return sun.shadow_enabled
 
-func set_shadows(shadows: String, distance := "usual") -> void: sun.set_kind(shadows, distance)
+func set_shadows(shadows: String, distance := "usual") -> void:
+	sun.set_kind(shadows, distance)
+	# Whoever moves has none of their own then
+	ContactShadow.under_everyone = shadows == "off" or shadows == "static"
 
 # What a camp's sky is like at a moment on the server's clock, the same for everyone. `own` has what the player picked for
 # themselves in the settings, if anything: an hour, a weather, a season, and "on" or "off" for the aurora.
@@ -184,27 +198,35 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	change_weather(seconds)
 	var eye := camera.global_position
 	var weathers := weather_now
-	daylight.update(hour, seconds, weathers.overcast, weathers.gloom, weathers.flash)
+	_owed += seconds
+	var has_colors := _owed >= COLORS_EVERY or daylight.behind > BEHIND or weathers.flash != _flash or absf(weathers.haze - _haze) > HAZIER
+	if has_colors: daylight.update(hour, _owed, weathers.overcast, weathers.gloom, weathers.flash)
 	sun.follow(daylight.source, player, camera)
+	sun.fade(weathers.overcast)
 	# Not before the last of the sunset is gone
-	var shown := 0.0
-	if aurora == "always": shown = 1.0
-	elif aurora == "clear": shown = 1.0 - weathers.overcast
+	var shown := Aurora.seen_in(aurora, weathers.overcast, weathers.haze)
+	var strength := curtains.strength
 	curtains.update(smoothstep(0.7, 1.0, dark) * shown, seconds)
-	set_light()
+	if has_colors or curtains.strength != strength: set_light()
+	tell("aurora_time", SharedTime.slow())
 	set_haze(eye.y)
 	place_islands(eye)
 	# Nobody sees them behind a sky full of clouds
 	clouds.haze = maxf(weathers.haze, smoothstep(0.6, 0.9, weathers.overcast))
 	clouds.update()
-	set_sky(seconds)
+	dome.set_shader_parameter("time", SharedTime.short())
+	if has_colors:
+		set_sky(_owed)
+		_owed = 0.0
+		_haze = weathers.haze
+		_flash = weathers.flash
 	strike(eye)
 	flying.share = particles
 	flying.fall = season_now.share_of("fall")
 	flying.update(seconds, player, Season.nature_of(season))
 	precipitation.update(seconds, weather_now, player, particles)
-	# They stay in while it rains
-	fireflies.update(dark * (1.0 - maxf(weather_now.rain, weather_now.snow)), particles)
+	# They stay in while it rains, and all winter
+	fireflies.update(dark * (1.0 - maxf(weather_now.rain, weather_now.snow)) * (1.0 - season_now.share_of("winter")), seconds, particles)
 	celebrate()
 
 func celebrate() -> void:
@@ -279,8 +301,10 @@ func set_light() -> void:
 	tell("daylight", vector(daylight.tint))
 	tell("mirror", vector(daylight.mirror) + burst)
 	tell("overcast", weather_now.overcast)
-	tell("aurora_time", SharedTime.slow())
 	tell("aurora_strength", strength)
+	# The other islands: whatever turns their haze into that of now
+	islands_material.set_shader_parameter("color", vector(daylight.light.colors[Daylight.HORIZON]) / vector(haze_paint))
+	islands_material.set_shader_parameter("opacity", 1.0 - weather_now.haze)
 
 func set_haze(height: float) -> void:
 	# Each step of the way halves it again, as a few metres more hardly matter far away
@@ -295,9 +319,6 @@ func place_islands(eye: Vector3) -> void:
 	islands.visible = weather_now.haze < ISLANDS_GONE
 	islands.position = eye * (1.0 - ISLANDS_AWAY / ISLANDS_SEEM)
 	islands.position.y = eye.y * (1.0 - ISLANDS_AWAY / (sight * ISLANDS_STAND))
-	# Whatever turns the haze into that of now
-	islands_material.set_shader_parameter("color", vector(daylight.light.colors[Daylight.HORIZON]) / vector(haze_paint))
-	islands_material.set_shader_parameter("opacity", 1.0 - weather_now.haze)
 
 func set_sky(seconds: float) -> void:
 	var light := daylight.light
@@ -311,7 +332,7 @@ func set_sky(seconds: float) -> void:
 		if clouds.visible: clouds.material.set_shader_parameter(name, tone)
 	clouds.material.set_shader_parameter("source", daylight.source)
 	var looks := {
-		sun = daylight.sun, moon = daylight.moon, darkness = dark, time = SharedTime.short(), rainbow = rainbow, overcast = weathers.overcast, haze = weathers.haze,
+		sun = daylight.sun, moon = daylight.moon, darkness = dark, rainbow = rainbow, overcast = weathers.overcast, haze = weathers.haze,
 		bolt = weathers.bolt, flash = weathers.flash, bow = Vector3(rainbow_at.x, -rainbow_at.length() * tan(RAINBOW_BELOW), rainbow_at.y).normalized(),
 	}
 	for name: String in looks: dome.set_shader_parameter(name, looks[name])

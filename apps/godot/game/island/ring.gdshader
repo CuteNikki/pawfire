@@ -31,7 +31,7 @@ void fragment() {
 	float away = length(corner);
 	float soft = max(fwidth(away), 0.004);
 	// No ring on moving water is even, and it breaks up as it fades
-	float uneven = water_noise(corner * 3.2 / max(around, 0.2) + place * 7.0) - 0.5;
+	float uneven = noise_at(corner * 3.2 / max(around, 0.2) + place * 7.0) - 0.5;
 	float off = away - around - uneven * 0.09 * around * smoothstep(0.0, 0.4, part);
 	float wide = mix(LINE.x, LINE.y, part) * (1.0 + uneven * 1.2) * min(1.0, around * 3.0);
 	float broken = 1.0 - smoothstep(0.1, 0.55, part * 1.15 - uneven - 0.55);

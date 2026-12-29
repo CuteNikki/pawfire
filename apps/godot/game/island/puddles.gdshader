@@ -30,7 +30,7 @@ void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Over the ground, however far away
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	POSITION.z += 0.00004 * POSITION.w;
+	POSITION.z += 0.00004 * 0.5 * (1.0 - CLIP_SPACE_FAR) * POSITION.w;
 }
 
 float rim(float angle, vec3 kind) {
@@ -78,10 +78,10 @@ void fragment() {
 
 	vec3 view = normalize(CAMERA_POSITION_WORLD - place);
 	float away = -VERTEX.z;
-	float ripple = water_noise(place.xz * 1.6 + air_time * 0.25) + water_noise(place.xz * 2.6 - air_time * 0.2);
+	float ripple = noise_at(place.xz * 1.6 + air_time * 0.25) + noise_at(place.xz * 2.6 - air_time * 0.2);
 	float under = max(0.0, inside) * SLOPE;
 	vec3 color = mix(SHALLOW, DEEP, smoothstep(0.02, 0.62, under + (ripple - 1.0) * 0.06) * 0.8);
-	float glint = water_noise(vec2(place.x * 1.7 + air_time * 0.16, place.z * 6.5 - air_time * 0.2));
+	float glint = noise_at(vec2(place.x * 1.7 + air_time * 0.16, place.z * 6.5 - air_time * 0.2));
 	color = mix(color, FOAM, smoothstep(0.78, 0.83, glint) * 0.4 * smoothstep(0.06, 0.12, inside) * (1.0 - smoothstep(20.0, 45.0, away)));
 	float ends = inside + (ripple - 1.0) * 0.022;
 	float edge = 1.0 - smoothstep(0.04 - soft, 0.04 + soft, ends);

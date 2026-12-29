@@ -9,6 +9,9 @@ const int CURTAINS = 4;
 // how bright it is
 const vec4 CURTAIN[4] = { vec4(-640.0, 112.0, 210.0, 0.0), vec4(-270.0, 104.0, 165.0, 4.7), vec4(-60.0, 118.0, 150.0, 9.1), vec4(190.0, 122.0, 170.0, 14.3) };
 const float CURTAIN_LIGHT[4] = { 0.8, 0.85, 0.6, 0.5 };
+// A mirror shows nothing of them this close to the way they run, and all of it from there on, as a share of the way ahead: their folds are
+// too narrow from there, and would be single lines
+const vec2 ALONG = vec2(0.11, 0.28);
 
 // Whole numbers, as fractions get rounded differently on both sides of a cell, which shows as a hard line
 float aurora_hash(int n) {
@@ -35,7 +38,7 @@ vec3 aurora_curtain(float x, float up, float seed, float blur) {
 	float fine = blur >= 4.0 ? 0.5 : mix(aurora_noise((x + shift) * 0.24 + t * 0.35), 0.5, smoothstep(1.0, 4.0, blur));
 	float rays = mix(aurora_noise((x + shift) * 0.075 - t * 0.12), 0.5, smoothstep(4.0, 14.0, blur));
 	// Parts of it light up while others fade, and now and then a wave of light runs along
-	float parts = smoothstep(0.22, 0.75, aurora_noise((x + shift) * 0.0042 - t * 0.035));
+	float patches = smoothstep(0.22, 0.75, aurora_noise((x + shift) * 0.0042 - t * 0.035));
 	float wave = pow(aurora_noise((x + shift) * 0.011 + t * 0.3), 3.0);
 	// Each ray ends at its own height
 	float height = up / (0.45 + rays * 0.55);
@@ -51,11 +54,13 @@ vec3 aurora_curtain(float x, float up, float seed, float blur) {
 	vec3 light = color * body * (0.35 + rays * 0.45 + fine * 0.4);
 	light += mix(vec3(0.38, 1.0, 0.36), vec3(1.0, 0.42, 0.62), min(1.0, wave * 2.0) * rose) * edge * (0.25 + fine * 0.35);
 	light += vec3(0.05, 0.75, 0.25) * halo;
-	return light * (0.12 + parts * 0.88) * (0.8 + wave * 1.3) * (1.0 - smoothstep(AURORA_REACH * 0.55, AURORA_REACH, abs(x)));
+	return light * (0.12 + patches * 0.88) * (0.8 + wave * 1.3) * (1.0 - smoothstep(AURORA_REACH * 0.55, AURORA_REACH, abs(x)));
 }
 // For what has the aurora in a mirror: its light from the way that looks, by where it meets each curtain
 vec3 aurora_from(vec3 look) {
+	float faces = smoothstep(ALONG.x, ALONG.y, abs(look.z) / length(look.xz));
 	vec3 light = vec3(0.0);
+	if (faces <= 0.0) return light;
 	for (int i = 0; i < CURTAINS; i++) {
 		vec4 curtain = CURTAIN[i];
 		if (look.z * curtain.x <= 0.0) continue;
@@ -63,5 +68,5 @@ vec3 aurora_from(vec3 look) {
 		away = max(0.0, (curtain.x + aurora_fold(away * look.x, curtain.w)) / look.z);
 		light += aurora_curtain(away * look.x, (away * look.y - curtain.y) / curtain.z, curtain.w, 8.0) * CURTAIN_LIGHT[i];
 	}
-	return light * aurora_strength;
+	return light * faces * aurora_strength;
 }

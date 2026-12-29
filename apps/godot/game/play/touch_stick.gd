@@ -53,12 +53,15 @@ func look_again() -> void:
 	visible = not visible
 	_let_go()
 
-func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size")]
+# How much room it takes at the bottom of the screen while it waits, in pixels
+static func room() -> float: return ABOVE + WIDTH * _size_now() + LINE * 4.0
+
+static func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size")]
 
 func _corner() -> Vector2:
 	var half := WIDTH * _size_now() / 2.0
 	var x := Ui.safe.x + ASIDE + half if Settings.of(&"walk_side") == &"left" else size.x - Ui.safe.z - ASIDE - half
-	return Vector2(x, size.y - ABOVE - half)
+	return Vector2(x, size.y - Ui.safe.w - ABOVE - half)
 
 # Has to hear of fingers before the camera, which gets those this one leaves. Returns whether it was for this.
 func input(event: InputEvent) -> bool:
@@ -94,6 +97,9 @@ func _push(by: Vector2) -> void:
 	_knob = by.limit_length(reach)
 	pushed = _knob / reach if _knob.length() / reach >= STILL else Vector2.ZERO
 	queue_redraw()
+
+# Until a finger takes hold of it anew
+func let_go() -> void: if _finger >= 0: _let_go()
 
 func _let_go() -> void:
 	_finger = -1

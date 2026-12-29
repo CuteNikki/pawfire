@@ -75,13 +75,14 @@ var _on_dark: JavaScriptObject
 var _small_before := false
 var _shown_theme := []
 
-# Around the notch and the bar at the bottom of phones
+# Around the notch and the bar at the bottom of phones, and what the page has behind the bars of the browser (`pawfireOver` of shell.html)
 const SAFE_EDGES := """(() => {
 	const probe = document.body.appendChild(document.createElement('div'));
 	const sides = ['left', 'top', 'right', 'bottom'];
 	probe.style.cssText = 'position:fixed;visibility:hidden;' + sides.map((side) => `padding-${side}:env(safe-area-inset-${side},0px)`).join(';');
 	const style = getComputedStyle(probe);
-	const found = sides.map((side) => parseFloat(style.getPropertyValue(`padding-${side}`)) || 0).join(' ');
+	const over = window.pawfireOver ?? {};
+	const found = sides.map((side) => Math.max(parseFloat(style.getPropertyValue(`padding-${side}`)) || 0, over[side] || 0)).join(' ');
 	probe.remove();
 	return found;
 })()"""
@@ -93,6 +94,9 @@ static func _safe_edges(window: Window, density: float) -> Vector4:
 	if not OS.has_feature("mobile"): return Vector4.ZERO
 	var area := DisplayServer.get_display_safe_area()
 	return Vector4(area.position.x, area.position.y, window.size.x - area.end.x, window.size.y - area.end.y) / density
+
+# Whether what's open wants all keys for itself, those for walking as well
+func has_keys() -> bool: return false
 
 func set_device(device: StringName) -> void:
 	if Ui.device == device: return

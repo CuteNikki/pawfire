@@ -16,10 +16,11 @@ func run() -> void:
 	_faces_up()
 	var sea := _sea()
 	_look_at(Vector3(sea.x, DEEP, sea.y), 0.0, "in the sea")
+	_along_the_edge(Vector3(sea.x, DEEP, sea.y))
 	is_true(not _land.springs.is_empty(), "there's a hot spring")
 	for spring in _land.springs: _look_at(Vector3(spring.x, spring.water + DEEP, spring.z), spring.water, "in a hot spring")
 	_in_a_puddle()
-	_no_river_in_the_sea()
+	await _no_river_in_the_sea()
 	# Nothing on land
 	_count()
 	_stay(Vector3(_land.spawn.x, _land.terrain_height(_land.spawn.x, _land.spawn.z), _land.spawn.z), 3)
@@ -53,6 +54,26 @@ func _look_at(at: Vector3, top: float, where: String) -> void:
 	# Put somewhere else at once: no trail from there to here
 	_be(at + Vector3(0, 0, 3), 0.0, 3)
 	is_true(not _splashes.wakes.has(&"me") or _splashes.wakes.me.places.size() <= 1, "nothing is dragged along %s" % where)
+
+# At the edge of the sea, one goes to the side in small steps every few frames. That may not be seen in the trail.
+func _along_the_edge(at: Vector3) -> void:
+	const FORWARD := 0.035
+	const STEP := 0.08
+	const EVERY := 4
+	# How far the sides may be from straight lines, in metres
+	const STRAIGHT := 0.03
+	for i in 80: _be(at + Vector3(i * FORWARD, 0, i / EVERY * STEP), 2.0, i / 10)
+	var corners := PackedVector3Array()
+	(_splashes.wakes.me as Wake).draw(corners, PackedFloat32Array(), PackedVector2Array(), 0.0)
+	var way := Vector2(FORWARD * EVERY, STEP).normalized()
+	# How far out the left side is all along the trail, but for its ends. It gets wider evenly, so the middle one of three is in between.
+	var out := PackedFloat32Array()
+	for i in range(0, corners.size(), 2): out.append(Vector2(corners[i].x, corners[i].z).cross(way))
+	is_true(out.size() > 30, "there's a trail along the edge")
+	var most := 0.0
+	for i in range(6, out.size() - 14): most = maxf(most, absf(out[i + 1] - (out[i] + out[i + 2]) / 2))
+	is_true(most < STRAIGHT, "the trail along the edge is even: %s" % most)
+	for i in 300: _splashes.update(FRAME)
 
 # Its rings stay in it, and there are none while it's dry
 func _in_a_puddle() -> void:
@@ -111,7 +132,7 @@ func _faces_up() -> void:
 func _no_river_in_the_sea() -> void:
 	const FLOWS := 4.0
 	var sea := Sea.new()
-	var image := sea._river(_land).get_image()
+	var image := (await sea._river(_land, Pause.new(INF))).get_image()
 	var wrong := 0
 	for y in image.get_height(): for x in image.get_width() - 1:
 		var far := image.get_pixel(x, y).b

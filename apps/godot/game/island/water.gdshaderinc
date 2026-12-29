@@ -17,24 +17,11 @@ const vec3 FOAM = vec3(0.93011, 1.0, 0.96469);
 
 #include "res://game/sky/colors.gdshaderinc"
 #include "res://game/sky/aurora.gdshaderinc"
+#include "res://game/noise.gdshaderinc"
 float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
 // The `ALBEDO` of something this far ahead
 vec3 over_all(vec3 color, float away) { return unlit(mix(screen(color), screen(haze_color), haze_at(away))); }
 
-// Made of nothing but fractions, as a sine isn't the same on both sides of a cell
-float water_hash(vec2 p) {
-	vec3 any = fract(p.xyx * 0.1031);
-	any += dot(any, any.yzx + 33.33);
-	return fract((any.x + any.y) * any.z);
-}
-float water_noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(
-		mix(water_hash(cell), water_hash(cell + vec2(1.0, 0.0)), f.x),
-		mix(water_hash(cell + vec2(0.0, 1.0)), water_hash(cell + vec2(1.0, 1.0)), f.x), f.y);
-}
 
 // It's only as blue as the sky
 vec3 under_clouds(vec3 color) { return mix(color, dot(color, vec3(0.25, 0.55, 0.2)) * vec3(0.8, 1.0, 1.12), overcast * 0.6); }
@@ -43,7 +30,7 @@ vec3 under_clouds(vec3 color) { return mix(color, dot(color, vec3(0.25, 0.55, 0.
 vec3 aurora_in(vec3 spot, vec3 eye) {
 	if (aurora_strength <= 0.0) return vec3(0.0);
 	vec3 look = normalize(spot - eye);
-	vec2 tilt = vec2(water_noise(spot.xz * vec2(0.6, 1.9) + air_time * 0.5), water_noise(spot.xz * vec2(0.5, 2.6) - air_time * 0.4)) - 0.5;
+	vec2 tilt = vec2(noise_at(spot.xz * vec2(0.6, 1.9) + air_time * 0.5), noise_at(spot.xz * vec2(0.5, 2.6) - air_time * 0.4)) - 0.5;
 	vec3 mirrored = vec3(look.x + tilt.x * 0.12, abs(look.y) + 0.12 + tilt.y * 0.34, look.z);
 	return aurora_from(mirrored) * 0.5 * (1.0 - smoothstep(0.1, 0.9, abs(look.y)) * 0.7);
 }

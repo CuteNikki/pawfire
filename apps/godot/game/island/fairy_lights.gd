@@ -40,6 +40,14 @@ func add(at: Vector3, color: Color, size := 0.05, glow := GLOW, faces := ALL_WAY
 	numbers.append_array([from.x, loose, 0.0, at.x, from.y, how, 0.0, at.y, from.z, 0.0, 1.0, at.z, color.r, color.g, color.b, 1.0, size, glow if makes_way else -glow, randf() * 100, faces])
 
 
+func count() -> int: return numbers.size() / EACH
+
+
+# Leaves so much of some of them, from 0 to 1: so many from the first one on
+func fade(first: int, count: int, left: float) -> void:
+	for i in range(first, first + count): multimesh.set_instance_color(i, Color(multimesh.get_instance_color(i), left))
+
+
 func finish() -> void:
 	var copies := MultiMesh.new()
 	copies.transform_format = MultiMesh.TRANSFORM_3D
@@ -47,6 +55,8 @@ func finish() -> void:
 	copies.use_custom_data = true
 	copies.mesh = _quad
 	copies.instance_count = numbers.size() / EACH
+	# As in `Crowd`, for `fade`
+	if copies.instance_count: copies.set_instance_color(0, Color.WHITE)
 	if numbers: copies.buffer = numbers
 	multimesh = copies
 	visible = not numbers.is_empty()

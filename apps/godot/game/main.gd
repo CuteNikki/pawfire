@@ -10,6 +10,10 @@ const MENU_LAYER := 1
 const CURTAIN_LAYER := 2
 # How much of the loading screen's light is that of the shaders, the first time
 const SHADERS_PART := 0.9
+# What the loading screen says that it's doing
+const SHADERS := "Preparing shaders"
+const ISLAND := "Making the island"
+const CAMP := "Putting up the camp"
 
 var session := Session.new()
 var world: World
@@ -19,7 +23,6 @@ var bridge: SessionBridge
 var ui: GameUi
 var grading := Grading.new()
 var _curtain := LoadingScreen.new()
-var _shader_rounds := 0
 
 # When the program ends, after everything in it
 func _exit_tree() -> void: AboveWorld.free_slots()
@@ -27,6 +30,7 @@ func _exit_tree() -> void: AboveWorld.free_slots()
 func _ready() -> void:
 	name = "Main"
 	RenderingServer.set_default_clear_color(LoadingScreen.SKY)
+	get_window().window_input.connect(Fingers.count)
 	add_child(session)
 	Later.arrives(Later.THINGS)
 	world = World.new(session)
@@ -41,6 +45,7 @@ func _ready() -> void:
 	Ui.game = PawfireGame.new(session, world)
 	ui = GameUi.new()
 	_add_layer(LABELS_LAYER, [world.above, world.stick])
+	Photo.labels = world.above.get_parent()
 	_add_layer(MENU_LAYER, [ui])
 	_add_layer(CURTAIN_LAYER, [_curtain])
 	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -55,23 +60,25 @@ func _ready() -> void:
 	for setting: StringName in [&"display", &"frames", &"resolution", &"smoothing", &"speakers_id"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
 	# The island is made while the browser still compiles what it takes to draw it, so nothing of it may be drawn that early
-	get_viewport().disable_3d = OS.has_feature("web")
+	get_viewport().disable_3d = OS.has_feature("web") or ShaderTour.is_due()
+	Pipelines.prepare(self)
 	# That takes much longer than the island
 	var shaders := SHADERS_PART if ShaderTour.is_due() else 0.0
 	if shaders:
-		_curtain.has_words = true
+		_curtain.is_first = true
 		var tour := ShaderTour.new()
-		tour.progressed.connect(func(progress: float) -> void: _curtain.part = progress * shaders)
+		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(lerpf(LoadingScreen.LOADED, shaders, progress), LoadingScreen.with_share(SHADERS, progress)))
 		await tour.run(self)
 	var tell := func(progress: float) -> void:
-		_curtain.part = lerpf(shaders, 1.0, progress)
-		BrowserPage.show_progress(progress)
+		var doing := LoadingScreen.with_share(ISLAND if progress < IslandScene.SCENERY else CAMP, progress)
+		_curtain.tell(lerpf(maxf(LoadingScreen.LOADED, shaders), 1.0, progress), doing)
+		BrowserPage.show_progress(progress, doing)
 	world.traveled.connect(tell)
 	session.start()
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
 	world.traveled.disconnect(tell)
-	await BrowserPage.prepare_shaders(world.season_seen(), false, world.heaven.dark > Lamps.DUSK.x)
+	await BrowserPage.prepare_shaders(world.season_seen(), false, world.heaven.dark > Lamps.DUSK.x, func(progress: float) -> void: BrowserPage.show_progress(1.0, LoadingScreen.with_share(SHADERS, progress)))
 	get_viewport().disable_3d = false
 	# The first pictures take the longest
 	for i in 2: await RenderingServer.frame_post_draw
@@ -88,10 +95,7 @@ func _ready() -> void:
 # while someone looks at the menu. Whoever asks last takes over what's left.
 func _finish_shaders(is_waiting: bool) -> void:
 	if not OS.has_feature("web"): return
-	_shader_rounds += 1
-	var mine := _shader_rounds
 	await BrowserPage.prepare_shaders(world.season_seen(), is_waiting)
-	if mine == _shader_rounds: await world.try_night()
 
 func _add_layer(at: int, parts: Array) -> void:
 	var layer := CanvasLayer.new()
@@ -105,8 +109,12 @@ func _add_layer(at: int, parts: Array) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_WINDOW_FOCUS_IN: FrameLimit.follow(false)
-		NOTIFICATION_WM_WINDOW_FOCUS_OUT: FrameLimit.follow(true)
-		NOTIFICATION_EXIT_TREE: WindowMode.keep()
+		NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			FrameLimit.follow(true)
+			Settings.keep_now()
+		NOTIFICATION_EXIT_TREE:
+			WindowMode.keep()
+			Settings.keep_now()
 
 # Wherever the player is, even while they type
 func _input(event: InputEvent) -> void: if WindowMode.input(event): get_viewport().set_input_as_handled()
@@ -116,7 +124,10 @@ func _follow_setting(setting: StringName) -> void:
 		&"brightness", &"colors": grading.follow()
 		&"display", &"monitor": WindowMode.follow(get_window())
 		&"frames", &"frames_away", &"vsync": FrameLimit.follow(not get_window().has_focus())
-		&"smoothing": get_viewport().msaa_3d = Settings.SMOOTHINGS[Settings.of(&"smoothing")]
+		&"smoothing":
+			# Some graphics cards finish every shader anew for that
+			if world.scene and get_viewport().msaa_3d != Settings.SMOOTHINGS[Settings.of(&"smoothing")]: await BrowserPage.prepare_shaders(world.season_seen())
+			get_viewport().msaa_3d = Settings.SMOOTHINGS[Settings.of(&"smoothing")]
 		&"speakers_id":
 			var speakers: String = Settings.of(&"speakers_id")
 			# While they are unplugged, it's whatever the device uses

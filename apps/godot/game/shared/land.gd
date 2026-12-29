@@ -28,6 +28,8 @@ const SNOW := { from = 0.23, reach = 0.12 }
 const SEABED := -4.0
 ## Nobody gets further out from the island than this, in metres, whose bays all count as a part of it.
 const SEA_REACH := 40.0
+## Whoever goes along the edge of that stays so far within it, in metres: where they are is sent with less precision.
+const JUST_WITHIN := 0.01
 ## How wide the squares are that an island is made of, in metres. The ground is drawn in the same ones.
 const CELL := 0.5
 ## How wide the squares are that ways are looked for in, and land is counted in, in metres.
@@ -192,11 +194,14 @@ func _init(its_size: StringName, its_seed: int, now := true) -> void:
 	if now: LandMaker.new(self).make()
 
 
-## The same as `Land.new`, but takes a break whenever a frame has worked on it for `most` milliseconds. `progress` gets
-## numbers from 0 to 1.
+## The same as `Land.new`, but in another thread, or, where there are none, with a break whenever a frame has worked on it for
+## `most` milliseconds. `progress` gets numbers from 0 to 1.
 static func grown(its_size: StringName, its_seed: int, progress := Callable(), most := WORKS) -> Land:
 	var land := Land.new(its_size, its_seed, false)
 	var maker := LandMaker.new(land)
+	if Aside.is_there():
+		await Aside.run(maker.make, func() -> void: if progress.is_valid(): progress.call(maker.there))
+		return land
 	maker.progress = progress
 	maker.most = int(most * 1000)
 	await maker.make()
@@ -306,6 +311,11 @@ func out_at_sea(x: float, z: float) -> float:
 ## Whether a spot is further out than anyone gets.
 func is_too_far(x: float, z: float) -> bool:
 	return _outline.is_beyond(x, z, SEA_REACH)
+
+
+## Where someone goes on who would get right to that edge or beyond it: the closest spot just within it. Everyone else goes where they want.
+func within_reach(x: float, z: float) -> Point:
+	return _outline.brought_in(x, z, SEA_REACH - JUST_WITHIN) if _outline.is_beyond(x, z, SEA_REACH - JUST_WITHIN) else null
 
 
 ## Metres to the edge of the closest way, below 0 on it.

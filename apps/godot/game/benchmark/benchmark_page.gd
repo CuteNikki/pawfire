@@ -4,7 +4,7 @@ extends UiView
 # Props: benchmark: Benchmark
 
 const ABOUT: Array[String] = [
-	"This plays the game by itself for about four minutes: by day and at night, in all kinds of weather, and with up to 99 other players who write, dance and swim. Then you see how well it ran, and what slowed it down.",
+	"This plays the game by itself for about five minutes: by day and at night, in all kinds of weather, and with up to 99 other players who write, dance and swim. Then you see how well it ran, and what slowed it down.",
 	"There will be lightning, and the picture changes a lot.",
 ]
 const IN_BROWSER := "Keep this tab open meanwhile, and close whatever else is busy. Plug in a laptop or a phone."
@@ -66,6 +66,7 @@ func _before() -> Array:
 	return [
 		H.label("Benchmark", &"Title"),
 		UiScroll.around([
+			H.text(Build.title(), &"Muted"),
 			H.text(ABOUT[0]), H.text(IN_BROWSER if OS.has_feature("web") else IN_PROGRAM), H.text(ABOUT[1]),
 			H.text("The result stays on your device, unless you share it.", &"Muted"),
 		], 12),
@@ -76,15 +77,15 @@ func _before() -> Array:
 
 # Nothing moves while it finds out what costs how much, as only one thing may change at a time
 static func _how_far(run: BenchmarkRun) -> String:
-	return ("%d of %d, frozen on purpose" if run.name == BenchmarkScenes.for_costs().name else "%d of %d") % [run.step, run.steps]
+	return ("%d of %d, frozen on purpose" if run.told_name == BenchmarkScenes.for_costs().name else "%d of %d") % [run.told_step, run.steps]
 
 func _running() -> Array:
 	var run := benchmark.run
 	var is_ending := benchmark.state == &"ending"
-	var name := "Putting everything back" if is_ending else run.name
+	var name := "Putting everything back" if is_ending else run.told_name
 	return [
 		H.keyed(&"shield", H.of(ColorRect, { &"mouse_filter": MOUSE_FILTER_STOP, &"color": Ui.color(&"background") if is_ending or run.is_covered else Color.TRANSPARENT })),
-		H.keyed(&"next", H.of(CenterContainer, { &"visible": is_ending or run.is_covered, &"mouse_filter": MOUSE_FILTER_IGNORE }, H.label(name, &"Title"))),
+		H.keyed(&"next", H.room(Ui.safe + Vector4(EDGE, EDGE, EDGE, EDGE), H.text(name, &"Title", { &"horizontal_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"size_flags_vertical": H.MIDDLE }), { &"visible": is_ending or run.is_covered, &"mouse_filter": MOUSE_FILTER_IGNORE })),
 		H.keyed(&"running", H.of(UiSheet, { &"edges": Ui.safe + Vector4(EDGE, EDGE, EDGE, EDGE), &"most": Vector2(WIDTH, 4096), &"place": Vector2(0.5, 1) }, H.panel(&"Popover", H.room(Vector4(8, 8, 8, 8), H.column([
 			H.row([
 				H.column([
@@ -94,7 +95,7 @@ func _running() -> Array:
 				H.button("Stop", &"Outline", _stop, { &"least": Vector2(72, 32), &"is_off": is_ending or run.why != "", &"size_flags_vertical": H.MIDDLE }),
 			], 12),
 			H.of(LiveResults, { &"trace": run.probe.trace if run and run.probe else null }),
-			H.of(ProgressBar, { &"max_value": run.steps if run else 1, &"value": run.step if run else 1, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 6), &"accessibility_name": "Benchmark" }),
+			H.of(ProgressBar, { &"max_value": run.steps if run else 1, &"value": run.told_step if run else 1, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 6), &"accessibility_name": "Benchmark" }),
 		])), { &"mouse_filter": MOUSE_FILTER_STOP }))),
 	]
 
@@ -122,6 +123,7 @@ func _result() -> Array:
 			_worst(report),
 			Rows.group("Scenes", rows.call(report.scenes), { &"about": H.text("With how long the slowest frames took over time. Those that stand out are cut off if they are too long.", &"Muted") }) if report.scenes else null,
 			Rows.group("Each quality, at Christmas", rows.call(report.qualities, BenchmarkRun.QUALITY_STEP, BenchmarkReport.TITLES)) if report.qualities else null,
+			H.text(report.machine.build, &"Muted"),
 			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings%s." % (", and how much of your graphics card other programs used, without their names" if BenchmarkReport.others_of(report) else ""), &"Muted"),
 		], 16),
 		H.text(_done, &"Muted") if _done and _done != "copied" else null,

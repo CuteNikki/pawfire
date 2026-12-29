@@ -6,12 +6,13 @@ extends RefCounted
 #   feet.follow(walkers, eyes, seconds, heaven)
 #
 # `walkers` has everyone: any id > { pose: Pose, steps: how many they made so far, side: which foot that was, 1 for the left one, -1 for the
-# right one and 0 for both, foot: where it came down }.
+# right one and 0 for both, foot: where it came down }. Nothing is looked for with those who have `rests` in there, and it's true.
 # `ground_at.call(at)` says what is below someone's feet, such as `Footing.felt_at`.
 
 # A foot, or both, came down there
 signal stepped(id: Variant, pose: Pose, at: Vector3)
-signal jumped(id: Variant, pose: Pose)
+# From where they stood, or swam
+signal jumped(id: Variant, pose: Pose, from: Vector3)
 # Up to 1 for the hardest landing
 signal landed(id: Variant, pose: Pose, strength: float)
 # Someone gets through plants or leaves, which are up to 1 loud
@@ -30,6 +31,10 @@ const TRAIL := 0.15
 # How loud plants are when someone gets through them, and leaves on the ground
 const RUSTLES := { &"leaf": 0.6, &"fern": 0.4, &"petal": 0.3, &"reed": 0.3 }
 const LITTER := 0.45
+# A plant rustles once, and again after someone got this far through the same one or through leaves on the ground, in metres. The next one
+# waits until this many seconds are over, unless it's louder: in a field of ferns there's one with almost every step.
+const RUSTLES_AGAIN := 1.5
+const RUSTLES_APART := 0.25
 
 class Seen:
 	extends RefCounted
@@ -38,6 +43,11 @@ class Seen:
 	var grounded: bool
 	var steps: int
 	var brushed_at: Vector3
+	# Where the plants are that they touched the last time, and when, where and how loud something rustled
+	var touched := PackedVector3Array()
+	var rustled := -INF
+	var rustled_at := Vector3.INF
+	var amount := 0.0
 
 var particles: Particles
 # What there is to brush against and to leave prints on, or null for none
@@ -56,26 +66,30 @@ func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) 
 	dry = 1.0 - heaven.weather_now.wetness
 	time += seconds
 	if footprints: footprints.tell(time)
-	for id: Variant in seen.keys(): if not walkers.has(id): seen.erase(id)
+	if not walkers.has_all(seen.keys()): for id: Variant in seen.keys(): if not walkers.has(id): seen.erase(id)
 	if seconds <= 0: return
 	for id: Variant in walkers:
-		var pose: Pose = walkers[id].pose
-		var at := pose.place()
+		var walker: Dictionary = walkers[id]
 		var last: Seen = seen.get(id)
+		if last and walker.get(&"rests", false):
+			last.falls = 0.0
+			continue
+		var pose: Pose = walker.pose
+		var at := pose.place()
 		if not last:
 			last = Seen.new()
 			last.y = at.y
 			last.brushed_at = at
 			last.grounded = pose.grounded
-			last.steps = walkers[id].steps
+			last.steps = walker.steps
 			seen[id] = last
 			continue
 		var falls := (last.y - at.y) / seconds
-		if Vector2(at.x - eyes.x, at.z - eyes.z).length_squared() < NEAR * NEAR: walk(id, pose, at, last, falls, walkers[id])
+		if Vector2(at.x - eyes.x, at.z - eyes.z).length_squared() < NEAR * NEAR: walk(id, pose, at, last, falls, walker)
 		last.y = at.y
 		last.falls = falls
 		last.grounded = pose.grounded
-		last.steps = walkers[id].steps
+		last.steps = walker.steps
 
 func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker: Dictionary) -> void:
 	if pose.grounded and not last.grounded:
@@ -86,10 +100,11 @@ func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker
 			landed.emit(id, pose, minf(1, hard))
 			if footprints: footprints.leave_both(at, pose.yaw, ground_at.call(at), time)
 	elif not pose.grounded and last.grounded and falls < 0:
-		particles.thump(Vector3(at.x, last.y, at.z), ground_at.call(at), 0)
-		jumped.emit(id, pose)
+		var from := Vector3(at.x, last.y, at.z)
+		particles.thump(from, ground_at.call(at), 0)
+		jumped.emit(id, pose, from)
 	if Vector2(at.x - last.brushed_at.x, at.z - last.brushed_at.z).length_squared() > BRUSH * BRUSH:
-		brush(id, pose, at)
+		brush(id, pose, at, last)
 		if pose.grounded: particles.step(at, pose.yaw, pose.speed, ground_at.call(at), TRAIL, dry)
 		last.brushed_at = at
 	if not pose.grounded or walker.steps == last.steps: return
@@ -103,17 +118,25 @@ func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker
 	else: footprints.leave_both(foot, pose.yaw, ground, time)
 
 # What comes off plants, and fallen leaves, when someone moves through them
-func brush(id: Variant, pose: Pose, at: Vector3) -> void:
+func brush(id: Variant, pose: Pose, at: Vector3, last: Seen) -> void:
 	var amount := 0.0
+	var touched := PackedVector3Array()
+	var goes_on := last.rustled_at.distance_to(at) < RUSTLES_AGAIN
 	var effort := minf(1, pose.speed / Particles.RUN)
 	for plant in plants.loose_near(at.x, at.z) if plants else []:
 		if Vector2(plant.at.x - at.x, plant.at.z - at.z).length() > plant.radius + TOUCH or at.y > plant.at.y + 0.2 or at.y < plant.at.y - 1.5: continue
-		amount = maxf(amount, RUSTLES[plant.kind])
+		touched.append(plant.at)
+		if not goes_on or not plant.at in last.touched: amount = maxf(amount, RUSTLES[plant.kind])
 		if plant.kind == &"fern" or plant.kind == &"reed" or randf() > 0.15 + effort * 0.45: continue
 		var from: Vector3 = plant.at.lerp(at + Vector3.UP * 0.3, 0.5 if plant.radius else 0.0)
 		for i in Particles.roughly(1.5 if plant.radius else 0.7):
 			var color: Variant = Plants.leaf_color(plant.colors, randf(), plant.at.x, plant.at.z) if plant.kind == &"leaf" else plant.colors.pick_random()
 			if color is String: color = SeasonLook.linear(color)
 			particles.flake(plant.kind, from, color, Particles.along(pose.yaw, pose.speed))
-	if particles.kick(at, pose.yaw, pose.speed): amount = maxf(amount, LITTER)
-	if amount: brushed.emit(id, pose, amount)
+	last.touched = touched
+	if particles.kick(at, pose.yaw, pose.speed) and not goes_on: amount = maxf(amount, LITTER)
+	if not amount or (time - last.rustled < RUSTLES_APART and amount <= last.amount): return
+	last.rustled = time
+	last.rustled_at = at
+	last.amount = amount
+	brushed.emit(id, pose, amount)

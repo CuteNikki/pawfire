@@ -20,6 +20,7 @@ func run() -> void:
 	sounds.played.connect(func(name: StringName, volume: float, _pitch: float, _place: Variant) -> void: heard.append("%s %.2f" % [name, volume]))
 	await create_timer(0.1).timeout
 	await feet()
+	await in_each_other()
 	await doing()
 	around()
 	thunder()
@@ -40,7 +41,7 @@ func feet() -> void:
 	is_equal(await since(), ["grass 1.00"], "someone runs by")
 	noises.step(near, 0.0, &"wetSand", false, true)
 	is_equal(await since(), ["wet_sand 0.30"], "the player tiptoes")
-	noises.step(near, 6.4, &"", false, false)
+	noises.step(near, 6.4, &"cloth", false, false)
 	is_equal(await since(), ["tent_floor 1.00"], "on cloth")
 	noises.step(near, 6.4, &"puddle", false, false)
 	is_equal(await since(), ["splat_hard 1.00"], "running through a puddle")
@@ -50,6 +51,10 @@ func feet() -> void:
 	is_equal(await since(), ["wade 1.00"], "in the water")
 	noises.step(near, 6.4, &"grass", true, false, true)
 	is_equal(await since(), [], "in a floatie")
+	noises.jump(near, false, false)
+	is_equal(await since(), ["jump 1.00"], "a jump")
+	noises.jump(near, true, false)
+	is_equal(await since(), ["wade 0.80"], "up out of the water")
 	noises.land(near, 0.0, 1.0, &"puddle", false, false)
 	is_equal(await since(), ["landing 1.00", "puddle 1.00"], "both feet into a puddle")
 	noises.jump_in(near, 1.0, 1.0)
@@ -58,10 +63,20 @@ func feet() -> void:
 	noises.plop(near, 0.2)
 	noises.snow(near, &"hits")
 	is_equal(await since(), ["bobber 0.52", "snow_hits 1.00"], "a pebble and a snowball")
+	# Everyone hears the same recording of what happens anywhere on the island
+	for at: Vector3 in [near, Vector3(-3.1, 0, 0.4), Vector3(-0.7, 0, -5.2)]:
+		var takes := {}
+		for i in 6:
+			noises.hiss(at)
+			takes[Sounds.the()._last[&"hiss_in_snow"]] = true
+			await since()
+		is_equal(takes.size(), 1, "one recording of a snowball in a fire at %s: %s" % [at, takes.keys()])
 	noises.comes(Vector3(0, 1, 0), Vector3(-3, 1, 0), 0.1)
 	is_equal(await since(), ["snow_comes 1.00"], "a snowball flies right past")
 	noises.comes(Vector3(0, 9, 0), Vector3(-3, 9, 0), 0.0)
 	is_equal(await since(), [], "and one far above")
+	noises.piece(near, &"put")
+	is_equal(await since(), ["wood 1.00"], "a piece is put down as loud as a step")
 	noises.snow(Vector3(27, 0, 0), &"breaks")
 	is_equal(await since(), ["snow_breaks 0.18"], "a snowball as far away as they land")
 
@@ -87,6 +102,7 @@ func doing() -> void:
 	is_equal(await tell.call({ fishing = &"wait", nibbles = 1 }), ["nibble 1.00"], "something nibbles")
 	is_equal(await tell.call({ fishing = &"bite" }), ["bite 1.00"], "it bites")
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "it's reeled in")
+	is_equal(Sounds.the()._fades.size(), 1, "and the water of the bite is quiet")
 	is_equal(await tell.call({ fishing = &"pull" }), [], "it's out")
 	is_equal(await tell.call({ fishing = &"carry", is_new = true }), ["special 1.00"], "a new one")
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "again")
@@ -118,6 +134,27 @@ func doing() -> void:
 	var from := Time.get_ticks_usec()
 	for i in 100: noises.update(0.016, all, "ben")
 	print("  a full camp takes %.2f ms" % ((Time.get_ticks_usec() - from) / 100000.0))
+
+# Two of them stand in each other and do the same at the same moment: what the player does is heard whatever the other one does
+func in_each_other() -> void:
+	Sounds.listen(Vector3.ZERO, 0.0)
+	var noises := Noises.new()
+	var all: Dictionary[String, Audible] = { "ben": Audible.new(), "cat": Audible.new() }
+	all["cat"].at = Vector3(0.2, 0, 0)
+	noises.update(0.1, all, "ben")
+	await since()
+	var ways: Dictionary[String, Callable] = {
+		"step": func(at: Vector3, is_me: bool) -> void: noises.step(at, 6.4, &"grass", false, is_me),
+		"jump": func(at: Vector3, is_me: bool) -> void: noises.jump(at, false, is_me),
+		"jump out of the water": func(at: Vector3, is_me: bool) -> void: noises.jump(at, true, is_me),
+	}
+	for how in ways:
+		ways[how].call(all["cat"].at, false)
+		ways[how].call(Vector3.ZERO, true)
+		is_equal((await since()).size(), 2, "both of them %s" % how)
+	for one: Audible in all.values(): one.emote = &"hug"
+	noises.update(0.1, all, "ben")
+	is_equal((await since()).size(), 2, "both of them hug")
 
 func around() -> void:
 	Here.land = Round.new()
@@ -154,9 +191,9 @@ func around() -> void:
 	is_true(out._crickets._wanted == 0.0 and out._leaves._wanted == 0.0 and out._waves._wanted > 0.0, "only waves far out")
 	var storm: Ambience = here.call(41, 0, 1, { rain = 1.0, wind = 1.0 })
 	is_true(storm._rain._wanted == 1.0 and storm._gale._wanted == 1.0 and storm._surf._wanted > storm._waves._wanted and storm._blizzard._wanted == 0.0, "a storm")
-	var tent: Ambience = here.call(5, 0, 1, { rain = 1.0, has_roof = true })
-	is_near(tent._rain._wanted, 0.3, "rain outside of a tent", 0.001)
-	is_near(tent._rain_on_tent._wanted, 1.0, "and on it", 0.001)
+	var tent: Ambience = here.call(5, 0, 1, { rain = 1.0, roof = &"tent" })
+	is_near(tent._rain._wanted, Ambience.IN_TENT.rain, "rain outside of a tent", 0.001)
+	is_near(tent._rain_on_tent._wanted, Ambience.ON_CLOTH, "and on it", 0.001)
 	var bee: Ambience = here.call(5, 0, 1, { bee = Vector3(6, 3, 0) })
 	is_near(bee._bee._wanted, 1.0, "a bee", 0.001)
 	heard.clear()

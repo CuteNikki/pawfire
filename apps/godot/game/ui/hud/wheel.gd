@@ -22,6 +22,8 @@ const GAP := 5.0
 # Around the outside of a group, as there's more that way
 const RIM := OUTER + 4
 const RIM_WIDTH := 3.0
+# How close to the edge of the screen it gets
+const EDGE := 4.0
 # How long a mouse without a cursor is ignored after a click into a group, in ms, as the hand may still be moving
 const SETTLE := 160
 # Letting go of the key this soon after the wheel or a group opened, in ms, leaves it open to click on
@@ -44,6 +46,7 @@ var _aim := Vector2.ZERO
 var _opened_at := 0
 var _settled_at := 0
 var _center := Vector2.ZERO
+var _is_in_middle := true
 var _grown := 1.0
 
 func _init() -> void:
@@ -55,16 +58,27 @@ func _ready() -> void:
 	HeldMouse.points = true
 	Pad.mode = &"menu"
 	# Around the cursor, for each slice to be the same small move away, but only for whoever moves one
-	_center = _middle_of_screen() if not is_held or HeldMouse.is_held() or Ui.device == &"pad" else get_viewport().get_mouse_position()
-	var room := Vector2(OUTER, OUTER) + Vector2(8, 8)
-	_center = _center.clamp(room, (Ui.size - room).max(room))
+	_is_in_middle = not is_held or HeldMouse.is_held() or Ui.device == &"pad"
+	_center = get_viewport().get_mouse_position()
+	_fit()
+	Ui.root.changed.connect(_fit)
 	_pop()
 	Ui.sound(&"open")
 
+# On the screen as a whole, also once a phone is turned
+func _fit() -> void:
+	if _is_in_middle: _center = _middle_of_screen()
+	var room := Vector2(RIM, RIM) + Vector2(EDGE, EDGE)
+	var first := Vector2(Ui.safe.x, Ui.safe.y) + room
+	_center = _center.clamp(first, (Ui.size - Vector2(Ui.safe.z, Ui.safe.w) - room).max(first))
+	AboveWorld.wheel = Rect2(_center - room, room * 2)
+	queue_redraw()
+
 func _exit_tree() -> void:
 	HeldMouse.points = false
+	AboveWorld.wheel = Rect2()
 
-func _middle_of_screen() -> Vector2: return Ui.size / 2
+func _middle_of_screen() -> Vector2: return Vector2(Ui.safe.x, Ui.safe.y) + Ui.room() / 2
 
 func _pop() -> void:
 	if Ui.is_calm: return

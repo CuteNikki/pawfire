@@ -5,6 +5,7 @@ extends Flock
 const TINTS: Array[String] = ["#ffb347", "#8fc7ff", "#ff9ec4", "#fff3a8", "#c9a7ff", "#ffffff"]
 const SEEN := 24.0
 const ROOM := 0.2
+const SMOOTH_TO := 12.0
 # Beating to fly, and slowly opening and closing
 const FLIES := Vector3(0.3, 0.95, 24)
 const RESTS := Vector3(0.75, 0.55, 2.4)
@@ -56,7 +57,9 @@ var _guest: Critter
 # The last visit that is over, as there's only one each time
 var _visited := -1
 
-func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("butterflies", its_creatures, SEEN, ROOM, material)
+func _init(its_creatures: Creatures, material: ShaderMaterial) -> void:
+	super("butterflies", its_creatures, SEEN, ROOM, material)
+	smooth_to = SMOOTH_TO
 
 func sits_on(visitor: Visitor) -> bool: return host != null and host == visitor and _guest.is_resting and _guest.awake > 0
 

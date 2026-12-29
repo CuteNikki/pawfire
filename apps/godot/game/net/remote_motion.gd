@@ -25,6 +25,12 @@ var last_time := 0.0
 # The moment they were last shown in, on the server's clock
 var moment := 0.0
 var shown := Pose.new()
+# Whether that's just like the last time
+var stays := false
+# The one of those poses that is shown as it is, for as long as they stand still
+var _shows: Pose
+# Whether there's nothing else to come after that one yet
+var _is_last := false
 # The walk they are on in that moment, and what tells them apart, with the one of each of those poses
 var outing: Outing
 var outings := Outings.new()
@@ -51,6 +57,7 @@ func add(time: float, pose: Pose) -> void:
 	_outings.append(_outing_of(time, pose))
 	times.append(time)
 	poses.append(pose)
+	_is_last = false
 
 # The walk someone says they are on, or else what it seems to be
 func _outing_of(time: float, pose: Pose) -> Outing:
@@ -63,23 +70,28 @@ func _outing_of(time: float, pose: Pose) -> Outing:
 func at(playback: float) -> Pose:
 	var time := playback - lateness(playback)
 	moment = time
+	# Most of them stand around
+	stays = _is_last
+	if stays: return shown
 	while times.size() > 2 and times[1] <= time:
 		times.remove_at(0)
 		poses.remove_at(0)
 		_outings.remove_at(0)
 	var from := poses[0]
-	shown.copy(from)
 	outing = _outings[0]
-	if times.size() < 2 or time <= times[0]: return shown
+	if times.size() < 2 or time <= times[0]:
+		_is_last = times.size() < 2
+		return _show(from)
 	var to := poses[1]
 	# Whoever sets off is on the next one already
 	outing = _outings[1]
 	if time >= times[1]:
-		shown.copy(to)
-		return shown
+		_is_last = times.size() == 2
+		return _show(to)
 	var took := times[1] - times[0]
 	var far := sqrt((to.x - from.x) * (to.x - from.x) + (to.z - from.z) * (to.z - from.z))
-	if far > maxf(LEAP_FAR, (LEAP_FLYING if to.flies else LEAP_FAST) * took / 1000): return shown
+	if far > maxf(LEAP_FAR, (LEAP_FLYING if to.flies else LEAP_FAST) * took / 1000): return _show(from)
+	_shows = null
 	var t := (time - times[0]) / took
 	shown.x = lerpf(from.x, to.x, t)
 	shown.y = lerpf(from.y, to.y, t)
@@ -90,6 +102,13 @@ func at(playback: float) -> Pose:
 	shown.flies = to.flies
 	shown.low = to.low
 	shown.dozes = to.dozes
+	shown.gait = from.gait
+	return shown
+
+func _show(pose: Pose) -> Pose:
+	if _shows == pose: return shown
+	_shows = pose
+	shown.copy(pose)
 	return shown
 
 # How much later to show them now, in ms

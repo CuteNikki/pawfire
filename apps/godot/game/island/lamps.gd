@@ -54,15 +54,32 @@ const PIXELS_EACH := 3
 const ONE_ROUND := 1 << 4
 # The layer of the table that the lamp with shadows stands on, see `_leave_out`
 const OWN_TABLE := 1 << 5
-# The layers that the two lights with shadows have light on by themselves
-const LIGHTS := ~(Animal.IS_ONE | Animal.HAS_LIGHT | ONE_ROUND)
+# The layer of what only these two have shadows of, and the sun has not
+const CASTS := 1 << 6
+# The layers of what's close enough to the fire with shadows for its light and in its shadow, and the same for the lamp. `Near` has things
+# in there in addition to their own layers.
+const BY_FIRE := 1 << 7
+const FIRE_CASTS := 1 << 8
+const BY_LAMP := 1 << 9
+const LAMP_CASTS := 1 << 10
+const NEAR := BY_FIRE | FIRE_CASTS | BY_LAMP | LAMP_CASTS
+# The layers that these two have light on once it's close
+const LIGHTS := ~(Animal.IS_ONE | Animal.HAS_LIGHT | ONE_ROUND | NEAR)
 # From so far away, in metres, nobody sees what a lamp shines on
 const SEEN := 45.0
 # A little further than the light, for its end to be where the shaders have it
 const MARGIN := 1.05
+# Past this share of how far they reach, nothing is left of their shadows, and the shaders have their light on in the round of the sun:
+# `CAST_FADES` of game/light.gdshaderinc. Only what's closer is drawn again for them, and only that is in their shadows.
+const SHADOWS_REACH := 0.55
+# How much further than that it's looked for, in metres, and after how many frames all of it is told again, for whatever changed its layers
+const AROUND := 0.5
+const AGAIN := 10
 # How many pixels wide each of the six sides of a shadow is with these settings. Godot doesn't soften this kind, so only more of
 # them make edges smoother.
 const PIXELS := { &"simple": 1024, &"fine": 2048 }
+# Vulkan needs more of it for the same, and softens these as well
+const MOST_ROOM := 4096
 
 
 # Something that shines. Those with `reach` and `fades` of their own can be brighter or smaller than a lamp.
@@ -79,6 +96,46 @@ class Glow:
 	# from its own lamp.
 	var table := Vector2.ZERO
 	var cast: MeshInstance3D
+
+
+# What's close to one of the two lights with shadows. Godot goes by how far a light reaches, and would draw everything up to there once more,
+# and all of its shadows six times.
+class Near:
+	extends RefCounted
+	var lit: int
+	var casts: int
+	# The layers it has light on, and those it has shadows of
+	var lights: int
+	var casters: int
+	# Whether something close may have changed its layers just now
+	static var is_due := false
+	var _ids := PackedInt64Array()
+	var _frames := 0
+
+	func _init(its_lit: int, its_casts: int, its_lights: int, its_casters: int) -> void:
+		lit = its_lit
+		casts = its_casts
+		lights = its_lights
+		casters = its_casters
+
+	# A reach of 0 is for a light that's off
+	func look(world: World3D, at: Vector3, reach: float) -> void:
+		var ids := PackedInt64Array()
+		if reach: ids = RenderingServer.instances_cull_aabb(AABB(at, Vector3.ZERO).grow(reach + AROUND), world.scenario)
+		_frames = (_frames + 1) % AGAIN if not is_due else 0
+		if ids == _ids and _frames: return
+		for id in _ids: if not ids.has(id): _tell(id, false)
+		for id in ids: if not _frames or not _ids.has(id): _tell(id, true)
+		_ids = ids
+
+	func _tell(id: int, is_near: bool) -> void:
+		var node := instance_from_id(id) as GeometryInstance3D
+		if not node: return
+		var layers := node.layers & ~(lit | casts)
+		# Without what's only there because it's close to the other one
+		var its := layers & ~NEAR
+		if is_near: layers |= (lit if its & lights else 0) | (casts if its & casters else 0)
+		if node.layers != layers: node.layers = layers
 
 
 # A light that goes from one lamp to another
@@ -114,6 +171,8 @@ var has_shadows := true
 var dark := 1.0
 var fire_light := make_light(true)
 var lamp_light := make_light(false)
+var _by_fire := Near.new(BY_FIRE, FIRE_CASTS, LIGHTS, ~Crowd.SUN_ONLY)
+var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT | OWN_TABLE))
 var picture: ImageTexture
 var numbers := PackedFloat32Array()
 var fire_color := Color(FIRE_COLOR).srgb_to_linear()
@@ -135,7 +194,7 @@ static func fire_flickers(time: float, blow: float) -> float:
 	return FIRE_BRIGHT + (sin(time * 11) + sin(time * 7.3)) * FIRE_FLICKERS * (1.0 + minf(blow, MOST_BLOW) * GUTTERS)
 
 
-# The light of the closest fire, or that of the closest lamp. It only says where there are shadows: see game/light.gdshaderinc
+# For the shadows of the closest fire, or of the closest lamp. It only says where there are some: see game/light.gdshaderinc
 static func make_light(is_fire: bool) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.light_color = Color.RED if is_fire else Color.GREEN
@@ -143,16 +202,22 @@ static func make_light(is_fire: bool) -> OmniLight3D:
 	light.omni_range = (FIRE_REACH if is_fire else LAMP_REACH) * MARGIN
 	light.light_specular = 0
 	light.shadow_enabled = true
-	light.light_cull_mask = LIGHTS
-	light.shadow_caster_mask = ~Crowd.SUN_ONLY if is_fire else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT | OWN_TABLE)
+	light.light_cull_mask = BY_FIRE if is_fire else BY_LAMP
+	light.shadow_caster_mask = FIRE_CASTS if is_fire else LAMP_CASTS
 	light.shadow_normal_bias = 1.0
 	light.shadow_bias = 0.05
 	light.visible = false
 	return light
 
 
-# For the shadows of both. Each gets all of a quarter of the room there is.
+# For the shadows of both. Each gets all of a quarter of the room there is. With Vulkan, one has two halves, each in a place of its own next to
+# the other, so a quarter for each has to be split up. Both take the first one then, with all four places.
 static func make_room(screen: Viewport, pixels: int) -> void:
+	if ScreenColors.are_needed():
+		screen.positional_shadow_atlas_size = mini(pixels * 4, MOST_ROOM)
+		screen.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
+		for quarter in [1, 2, 3]: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_DISABLED)
+		return
 	screen.positional_shadow_atlas_size = pixels * 2
 	for quarter in 2: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	for quarter in [2, 3]: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_DISABLED)
@@ -242,6 +307,10 @@ func update(seconds: float, eyes: Vector3) -> void:
 			_leave_out(lamp.cast if is_instance_valid(lamp.cast) else null)
 		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades, lamp.table)
 	if not lamp_light.visible: RenderingServer.global_shader_parameter_set("lamp_light", Vector4.ZERO)
+	if is_inside_tree():
+		_by_fire.look(get_world_3d(), fire_light.position, FIRE_REACH * SHADOWS_REACH if fire_light.visible else 0.0)
+		_by_lamp.look(get_world_3d(), lamp_light.position, first.lamp.reach * SHADOWS_REACH if lamp_light.visible else 0.0)
+		Near.is_due = false
 	if in_picture: picture.update(_image())
 	if in_picture != shown_count:
 		shown_count = in_picture
@@ -266,6 +335,7 @@ func _leave_out(cast: MeshInstance3D) -> void:
 	if _left_out: _left_out.layers = 1
 	_left_out = cast
 	if cast: cast.layers = OWN_TABLE
+	Near.is_due = true
 
 
 # For one of the two with shadows

@@ -7,30 +7,19 @@ global uniform float wetness;
 
 const vec3 SNOW = vec3(1.00382, 1.05133, 1.12);
 
+#include "res://game/noise.gdshaderinc"
+
 // 1 above 0, with an edge as soft as a pixel
 float settled_above(float value) {
 	float soft = max(fwidth(value), 1e-4);
 	return smoothstep(-soft, soft, value);
-}
-float settled_hash(vec2 p) {
-	vec3 any = fract(p.xyx * 0.1031);
-	any += dot(any, any.yzx + 33.33);
-	return fract((any.x + any.y) * any.z);
-}
-float settled_noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(
-		mix(settled_hash(cell), settled_hash(cell + vec2(1.0, 0.0)), f.x),
-		mix(settled_hash(cell + vec2(0.0, 1.0)), settled_hash(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 // Some color with the snow on it, where it `faces` up by as much. `steep` is how steep it can still lie, from 0 for upright
 // walls to 1 for only where it's flat.
 vec3 snowy(vec3 color, float faces, vec3 at, float steep) {
 	if (snow_cover <= 0.0) return color;
-	float rough = settled_noise(at.xz * 5.0 + at.y * 3.0) * 0.22 + settled_noise(at.xz * 1.3) * 0.2;
+	float rough = noise_at(at.xz * 5.0 + at.y * 3.0) * 0.22 + noise_at(at.xz * 1.3) * 0.2;
 	float least = mix(1.25, steep, snow_cover) + rough - 0.2;
 	return mix(color, SNOW, settled_above(faces - least));
 }
@@ -40,7 +29,7 @@ vec3 snowy(vec3 color, float faces, vec3 at, float steep) {
 vec3 snow_rounded(vec3 color, vec3 at, float cap, float steep) {
 	if (snow_cover <= 0.0) return color;
 	// Not so rough that there are holes in it, or patches next to it
-	float rough = settled_noise(at.xz * 2.6 + at.y * 1.7) * 0.3 + settled_noise(at.xz * 7.0) * 0.07;
+	float rough = noise_at(at.xz * 2.6 + at.y * 1.7) * 0.3 + noise_at(at.xz * 7.0) * 0.07;
 	float least = mix(1.25, steep, snow_cover) + rough - 0.2;
 	return mix(color, SNOW, settled_above(cap - least));
 }
@@ -48,7 +37,7 @@ vec3 snow_rounded(vec3 color, vec3 at, float cap, float steep) {
 // For steep trees: snow lies on each layer of branches from the top down, by the `cap` of a corner, which is 1 up there
 vec3 snow_capped(vec3 color, float faces, vec3 at, float cap) {
 	if (snow_cover <= 0.0) return color;
-	float rough = settled_noise(at.xz * 3.1 + at.y * 2.0) * 0.34 + settled_noise(at.xz * 8.0 - at.y * 5.0) * 0.14;
+	float rough = noise_at(at.xz * 3.1 + at.y * 2.0) * 0.34 + noise_at(at.xz * 8.0 - at.y * 5.0) * 0.14;
 	float edge = 1.0 - snow_cover * 0.95 + rough;
 	return mix(color, SNOW, settled_above(cap - edge) * step(0.0, faces));
 }

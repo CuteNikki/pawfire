@@ -1,11 +1,15 @@
 class_name Photo
 extends UiView
-# Hides everything but the world, unless something is open, and says for a moment how to get everything back. Props: ui: GameUi
+# Hides everything but the world, and says for a moment how to get everything back. A menu or the chat closes for that, and opening one
+# of them ends it, as there's something to read or to type in there. Wheels and questions are only there in the meantime. Props: ui: GameUi
 
 const SAYS := 3.0
 # A touch that's no longer than this, in ms, and goes no further, in pixels, isn't meant to walk or to look around
 const TAP := 250
 const MOVES := 10.0
+
+# What names and the stick for fingers are in, or null without a world
+static var labels: CanvasLayer
 
 var _says := false
 var _touched := Vector2.ZERO
@@ -14,18 +18,23 @@ var _touched_at := 0
 func mounted() -> void:
 	watch_screen()
 	_follow(UiState.the.changed, func(name: StringName) -> void: if name in [&"is_photo", &"asking"]: _update(name == &"is_photo"))
-	props.ui.menu.page_changed.connect(func(_page: StringName) -> void: _update(false))
+	props.ui.menu.page_changed.connect(func(page: StringName) -> void: _open(page != &""))
+	props.ui.chat.opened.connect(_open)
 
 func _is_hidden() -> bool: return UiState.the.is_photo and not props.ui.is_covered()
 
+func _open(is_open: bool) -> void:
+	if is_open: UiState.the.change({ &"is_photo": false })
+	_update(false)
+
 func _update(is_new: bool) -> void:
-	# It may have been turned on with something open
-	if props.ui.menu.page and UiState.the.is_photo and not is_new:
-		UiState.the.change({ &"is_photo": false })
-		return
-	for one: CanvasItem in [props.ui.hud, props.ui.chat]: one.visible = not _is_hidden()
-	# Names and the stick for fingers, which still work
-	if AboveWorld.offer_slot.is_inside_tree() and AboveWorld.offer_slot.get_canvas_layer_node(): AboveWorld.offer_slot.get_canvas_layer_node().visible = not _is_hidden()
+	if UiState.the.is_photo and is_new:
+		props.ui.menu.close()
+		props.ui.chat.close()
+		if UiPopover.opened: UiPopover.opened.close()
+	for one: CanvasItem in [props.ui.hud, props.ui.top_left, AboveWorld.prompts, props.ui.chat]: one.visible = not _is_hidden()
+	# Names and the stick for fingers, which still works
+	if labels: labels.visible = not _is_hidden()
 	if is_new and UiState.the.is_photo: _say()
 	rerender()
 

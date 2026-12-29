@@ -5,7 +5,7 @@ class_name Ui
 static var size := Vector2(1280, 720)
 # How many pixels of the screen there are to one of the page
 static var density := 1.0
-# What a phone has at its edges: left, top, right, bottom
+# What a phone has at its edges: left, top, right, bottom. On an iPhone that's also what its browser has there, with the game behind it.
 static var safe := Vector4.ZERO
 static var is_dark := false
 # &"keys", &"pad" or &"touch": what the player used last
@@ -19,18 +19,21 @@ static var root: UiRoot
 # What does what the player asks for: the game sets its own
 static var game := UiGame.new()
 
+# How much of the screen there is between those edges
+static func room() -> Vector2: return size - Vector2(safe.x + safe.z, safe.y + safe.w)
+
 # A phone, whichever way it's held
-static func is_small() -> bool: return size.x < 768 or size.y < 576
+static func is_small() -> bool: return size.x < 768 or room().y < 576
 # One that's held upright, or a window as narrow
 static func is_narrow() -> bool: return size.x < 768 and not is_flat()
 # One that's held on its side, with room next to a menu, but hardly any above and below
-static func is_flat() -> bool: return size.y < 480 and size.x > size.y * 1.5
+static func is_flat() -> bool: return room().y < 480 and size.x > room().y * 1.5
 # The smallest of them
 static func is_tiny() -> bool: return size.x < 352
 # Laptops, where long menus don't fit in one column
-static func is_low() -> bool: return size.y < 864
+static func is_low() -> bool: return room().y < 864
 # Laptops with little room left for the page, where the menu that the game opens with has to be lower
-static func is_short() -> bool: return size.y < 760
+static func is_short() -> bool: return room().y < 760
 
 static func color(name: StringName, alpha := 1.0) -> Color:
 	var found: Color = (UiColors.dark if is_dark else UiColors.light)[name]

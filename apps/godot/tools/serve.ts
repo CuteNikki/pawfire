@@ -2,6 +2,8 @@
 // Voices go over a LiveKit of its own: signals through this server, sound straight to ports 7891 TCP and 7892 UDP.
 // Phones use https on 5174, this computer http://localhost:5175. Bots walk around with /bots?n=30. Whoever signs in picks who they are
 // (tools/accounts.ts), and what they have stays for the next time. With SHIFT=100, all ports are that much higher, for a second one.
+// With OTHER=<folder>, what's published in there is at /other/, to compare it with. What a page sends to /note is kept in build/me/notes,
+// for tests that run on a phone.
 import { mkdtempSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import {
@@ -66,6 +68,7 @@ process.on('SIGINT', end);
 process.on('SIGTERM', end);
 
 const godot = openGame(`${HERE}/web`);
+const other = process.env.OTHER ? openGame(process.env.OTHER) : null;
 const server = ways(`http://127.0.0.1:${GAME}`, PUBLIC_URL, discord.url.origin);
 
 const land = new Land(landOf(EVERYONES_CAMP));
@@ -160,8 +163,14 @@ async function fetchFor(request: Request, self: Bun.Server<Link>) {
     setBots(Math.min(98, Math.max(0, Number(searchParams.get('n')) || 0)));
     return new Response(String(bots.length));
   }
+  if (pathname === '/note' && request.method === 'POST') {
+    await Bun.write(`${HERE}/me/notes/${new Date().toISOString().replaceAll(':', '-')}.txt`, await request.bytes());
+    return new Response();
+  }
   if (pathname === '/godot') return Response.redirect('/godot/');
   if (pathname.startsWith('/godot/')) return godot(pathname.slice('/godot/'.length), request);
+  if (other && pathname === '/other') return Response.redirect('/other/');
+  if (other && pathname.startsWith('/other/')) return other(pathname.slice('/other/'.length), request);
   if (!isVoice) return server.ask(request);
   const from = await fetch(`http://127.0.0.1:${VOICE.signals}${pathname}${search}`, {
     headers: { 'Accept-Encoding': 'identity', Authorization: request.headers.get('Authorization') ?? '' },

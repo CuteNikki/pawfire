@@ -25,6 +25,9 @@ class Look:
 	var caster: Mesh
 	var caster_material: ShaderMaterial
 	var has_shadow := false
+	# Where its branches are, for those the camera may get into, see `OutOfBranches.Plant`
+	var crown := Vector4.ZERO
+	var trunk := 0.0
 
 class Square:
 	extends RefCounted
@@ -80,8 +83,18 @@ func finish(giving_way: GivingWay = null) -> void:
 			square.drawn.append(shadow)
 		if look.clear and giving_way:
 			for one in square.drawn:
-				if one.material_override == look.whole and not one.has_meta("shadow"): giving_way.add(one, middle, around + reach * SWAYS, look.whole, look.clear)
+				if one.material_override == look.whole and not one.has_meta("shadow"): giving_way.add(one, middle, around + reach * SWAYS + (OutOfBranches.AROUND if look.crown else 0.0), look.whole, look.clear)
+		if look.crown and giving_way: _make_way(square, giving_way.branches)
 		square.buffer = PackedFloat32Array()
+
+func _make_way(square: Square, branches: OutOfBranches) -> void:
+	var from := square.buffer
+	for i in square.order.size():
+		var n := i * EACH
+		var plant := branches.add(Vector3(from[n + 3], from[n + 7], from[n + 11]), from[n + 5], look.crown, look.trunk)
+		plant.copies = square.drawn[0].multimesh
+		plant.index = i
+		plant.color = Color(from[n + 12], from[n + 13], from[n + 14])
 
 func _draw(square: Square, mesh: Mesh, from: float, until: float) -> MultiMeshInstance3D:
 	var copies := MultiMesh.new()
@@ -89,6 +102,8 @@ func _draw(square: Square, mesh: Mesh, from: float, until: float) -> MultiMeshIn
 	copies.use_colors = true
 	copies.mesh = mesh
 	copies.instance_count = square.order.size()
+	# Those that change later need all of them in memory as well, which Godot would have to ask the graphics card for otherwise, and wait
+	if look.crown and mesh == look.mesh: copies.set_instance_color(0, Color.WHITE)
 	copies.buffer = square.buffer
 	copies.custom_aabb = square.box
 	var node := MultiMeshInstance3D.new()

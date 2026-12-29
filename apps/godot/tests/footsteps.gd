@@ -16,6 +16,8 @@ func run() -> void:
 		var gait := StringName(String(named).get_slice(" ", 0))
 		if SPEEDS.has(gait): for style in EveryWay.styles(named): for speed: float in SPEEDS[gait]: _walks(named, style, speed)
 	_stops()
+	_comes_ashore()
+	_shakes_dry()
 
 func _walks(named: StringName, style: int, speed: float) -> void:
 	var one := EveryWay.new({}).does(named, style)
@@ -86,3 +88,43 @@ func _stops() -> void:
 		for i in OFTEN: _go(one)
 		is_equal(one.animal.steps(), before, "steps of someone who floats")
 		one.animal.free()
+
+# Whoever swims ashore is heard on the ground as soon as they run there, whatever their feet did in the water
+func _comes_ashore() -> void:
+	const RUNS := 6.4
+	const FIRST := 0.32
+	for late in 6:
+		var one := _swims_first(60 + late * 7, RUNS)
+		one.state.speed = RUNS
+		# None is left out while they still get upright either
+		for part in 3:
+			var before := one.animal.steps()
+			for i in int(FIRST * OFTEN): _go(one)
+			is_true(one.animal.steps() > before, "no step from %.2f to %.2f s after coming ashore" % [part * FIRST, (part + 1) * FIRST])
+		one.animal.free()
+
+# Nobody hears someone run who stands there and shakes the water off, in all the ways to do that
+func _shakes_dry() -> void:
+	const ALL_OVER := 4.0
+	for way: float in [0.1, 0.4, 0.7, 0.9]:
+		var one := _swims_first(60, 0.0)
+		one.animal.wet._way = way
+		_go(one)
+		var before := one.animal.steps()
+		var most := 0.0
+		for i in int(ALL_OVER * OFTEN):
+			_go(one)
+			most = maxf(most, one.animal.shaking())
+		is_true(most > 0.9, "it shakes itself: %.1f" % most)
+		is_true(one.animal.steps() - before <= 1, "%d steps while it shakes itself" % (one.animal.steps() - before))
+		one.animal.free()
+
+func _swims_first(frames: int, speed: float) -> EveryWay:
+	var one := EveryWay.new({})
+	one.state.depth = 1.0
+	one.state.floating = true
+	one.state.speed = speed
+	for i in frames: _go(one)
+	one.state.depth = 0.0
+	one.state.floating = false
+	return one

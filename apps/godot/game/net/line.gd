@@ -55,7 +55,8 @@ func _listen() -> void:
 	while true:
 		_look()
 		_lock.lock()
-		if _closes and until == INF:
+		# What they said right before that goes out first
+		if _closes and until == INF and not (_leaving and _state == WebSocketPeer.STATE_OPEN):
 			_socket.close()
 			until = ServerClock.here() + LINGERS
 		var is_over := _state == WebSocketPeer.STATE_CLOSED or ServerClock.here() > until

@@ -36,12 +36,13 @@ signal grown
 const SHARES := { &"few": 0.3, &"some": 0.65, &"all": 1.0 }
 # How wide the squares are that trees and rocks are drawn in, in metres
 const SQUARE := 40.0
-# Each kind of tree: the color some of them are tinted with, up to all of it, and how far the wind bends them
+# Each kind of tree: the color some of them are tinted with, up to all of it, how far the wind bends them, where its branches are and
+# how wide its trunk is (see `OutOfBranches.Plant`)
 const TREES := {
-	&"pine": { tint = "#d5e6c4", sways = 0.0018, shader = "pine" },
-	&"oak": { tint = "#e6f0b8", sways = 0.0018, shader = "leafy", tints = SeasonLook.OAK },
-	&"birch": { tint = "#f1f3ea", sways = 0.0024, shader = "leafy", tints = SeasonLook.BIRCH },
-	&"oldTree": { tint = "#ffffff", sways = 0.0004, shader = "leafy", tints = SeasonLook.OLD_TREE, shape = &"old-tree" },
+	&"pine": { tint = "#d5e6c4", sways = 0.0018, shader = "pine", crown = Vector4(2.25, 0.8, 6.16, 1), trunk = 0.32 },
+	&"oak": { tint = "#e6f0b8", sways = 0.0018, shader = "leafy", crown = Vector4(2.0, 1.9, 4.7, 0), trunk = 0.3, tints = SeasonLook.OAK },
+	&"birch": { tint = "#f1f3ea", sways = 0.0024, shader = "leafy", crown = Vector4(1.15, 2.2, 5.35, 0), trunk = 0.16, tints = SeasonLook.BIRCH },
+	&"oldTree": { tint = "#ffffff", sways = 0.0004, shader = "leafy", crown = Vector4(4.8, 3.8, 9.4, 0), trunk = 1.1, tints = SeasonLook.OLD_TREE, shape = &"old-tree" },
 }
 # Snow lies where it's no steeper, from 0 for upright walls to 1
 const LEAVES_STEEP := 0.3
@@ -152,6 +153,8 @@ func _tree(kind: StringName, shapes: NatureShapes) -> Crowd.Look:
 	var shape: StringName = about.get("shape", kind)
 	var look := Crowd.Look.new()
 	look.mesh = shapes.meshes[shape]
+	look.crown = about.crown
+	look.trunk = about.trunk
 	look.has_shadow = true
 	look.whole = _material(about.shader, { sways = about.sways, steep = LEAVES_STEEP }, about.get("tints", {}))
 	look.clear = _material(about.shader + "_clear", { sways = about.sways, steep = LEAVES_STEEP }, about.get("tints", {}))
@@ -160,7 +163,7 @@ func _tree(kind: StringName, shapes: NatureShapes) -> Crowd.Look:
 		look.caster_material = _material("leafy_shadow", { sways = about.sways })
 	return look
 
-func _rock(shader: String) -> ShaderMaterial: return _material(shader, { color = Color(ROCK_COLOR), closest = ROCK_CLOSEST })
+func _rock(shader: String) -> ShaderMaterial: return _material(shader, { color = Paints.plain(Color(ROCK_COLOR)), closest = ROCK_CLOSEST })
 
 func _material(shader: String, values := {}, tints := {}) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -184,6 +187,7 @@ func _stand(look: Crowd.Look, kind: StringName, shape: int, tint: String, pause:
 # No grass comes through what stands or lies on the ground
 func _clear(pause: Pause) -> void:
 	for prop in land.props:
+		if pause.is_due(): await pause.over()
 		match prop.kind:
 			&"log":
 				for along: float in Plants.LOGS:
@@ -199,6 +203,7 @@ func _clear(pause: Pause) -> void:
 				maps.keep_round_clear(at.x, at.z, Spot.WRECK.wide)
 		elif Spot.STANDS.has(spot.kind): maps.keep_round_clear(spot.x, spot.z, Spot.STANDS[spot.kind].radius)
 	for deck in land.decks:
+		if pause.is_due(): await pause.over()
 		var middle := deck.middle()
 		maps.keep_clear(middle.x, middle.z, deck.length / 2 + deck.half, _outside_deck.bind(deck))
 	maps.keep_round_clear(0, 0, land.clearing - GRASS_COMES)
@@ -206,7 +211,9 @@ func _clear(pause: Pause) -> void:
 	if pause.is_due(): await pause.over()
 	for kind in growing.kinds:
 		if kind.name != &"bush" and kind.name != &"berries": continue
-		for i in kind.tops.size(): maps.keep_round_clear(kind.tops[i].x, kind.tops[i].z, kind.reaches[i] / 0.5 * UNDER_BUSH)
+		for i in kind.tops.size():
+			maps.keep_round_clear(kind.tops[i].x, kind.tops[i].z, kind.reaches[i] / 0.5 * UNDER_BUSH)
+			if pause.is_due(): await pause.over()
 	maps.finish_clear()
 
 static func _outside_roof(x: float, z: float, prop: Prop) -> float: return Roofs.outside(prop, x, z, EAVES)
@@ -227,9 +234,11 @@ func update(seconds: float, visitors: Dictionary, camera: Camera3D, eyes: Vector
 	stirs.update()
 	rustle.update(seconds, visitors, eyes, stirs.going)
 	giving_way.look(from, eyes)
+	giving_way.branches.look(seconds, camera.global_transform)
 	grass.look(from)
 	sea.follow(from)
 	sea.set_wind(weather_now.wind)
 	puddles.update(weather_now.puddles, weather_now.snow_cover)
+	splashes.view = camera.global_transform
 	splashes.follow(visitors, seconds)
 	splashes.update(seconds)

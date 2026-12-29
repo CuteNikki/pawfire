@@ -1,10 +1,11 @@
 // Light, shade and haze as Pawfire has them, for every shader in the world. See `game/toon.gdshader` for how to use it.
 //
-// Godot's renderer for browsers and phones draws everything once for each light with shadows, and adds that to the picture in the
+// Godot's renderer for browsers (OpenGL) draws everything once for each light with shadows, and adds that to the picture in the
 // colors of the screen. three.js adds up all light first and turns only the sum into those. That makes everything look different,
 // so all light is worked out in here, in `lit()`, and Godot only says where there are shadows:
-// - The round of the sun has all of the light but that of the two others with shadows.
-// - Those of the fire and of the lamp have what they add to it.
+// - The round of the sun has all of the light but that of the two others where they have shadows.
+// - Those of the fire and of the lamp have what they add to it, which is only close to them. `Lamps` sees to it that nothing else is drawn
+//   again for them.
 //
 // A shader sets `paint`, and `glow`, `shade` and so on if it needs them, after `BEGIN`, and
 // has `LIGHT_UP` in `light()`. All colors in here are linear, but those of
@@ -79,6 +80,9 @@ vec3 screen(vec3 color) {
 	return mix(all * 12.92, pow(all, vec3(0.41666)) * 1.055 - 0.055, step(0.0031308, all));
 }
 
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// What's `unshaded` and dark enough can go without the way back: it only gets a bit darker
+#define AS_ON_SCREEN(color) (color)
 // What Godot shows as that color: it takes a shorter way to the screen, which makes dark colors darker than they are
 vec3 shown(vec3 on_screen) { return pow((max(on_screen, 0.0) + 0.055) / 1.055, vec3(2.4)); }
 // The same for the `ALBEDO` of what's `unshaded`, which Godot takes there and back, as an `on_screen` color it should be
@@ -88,12 +92,23 @@ vec3 unlit(vec3 on_screen) {
 	vec3 guess = mix((sqrt(wanted * 2.728684 + 0.000156822) - 0.012522878) * 0.732954, on_screen, step(0.15, on_screen));
 	return guess - (((guess * 0.305306011 + 0.682171111) * guess + 0.012522878) * guess - wanted) / ((guess * 0.915918033 + 1.364342222) * guess + 0.012522878);
 }
+#else
+// With Vulkan, `ScreenColors` has colors of the screen all the way
+vec3 shown(vec3 on_screen) { return on_screen; }
+vec3 unlit(vec3 on_screen) { return on_screen; }
+#define AS_ON_SCREEN(color) (color)
+#endif
 
 // Godot has the fine shadows of the sun go over into the coarse ones all the way from the camera on, which makes even those right
 // around the player blurry. It only goes by how far away `LIGHT_VERTEX` is, which nothing else needs. So what's before the change is
 // said to be right at the camera, and what's in it further and further away. This is by how many metres.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 float sooner_at(float away) { return away < shadow_split.x ? away - shadow_split.x * max(1.0 - (shadow_split.x - away) / shadow_split.y, 0.0) : 0.0; }
 #define CHANGE_SOFTLY sooner = sooner_at(-VERTEX.z); if (!IN_SHADOW_PASS) LIGHT_VERTEX.z += sooner
+#else
+// Vulkan only does that right before the change
+#define CHANGE_SOFTLY sooner = 0.0
+#endif
 
 // Godot only lets `fragment()` itself set these, so what begins and ends every shader are macros
 #ifdef SOFT
@@ -120,13 +135,15 @@ float sun_tone(float towards, float shadow) {
 
 // Flames are wide, so what they cast gets weaker on its way: from here to there, as a share of how far their light reaches
 const vec2 CAST_FADES = vec2(0.17, 0.55);
+// Past that share of its reach, none of its shadows are left. That light is in the round of the sun.
+bool is_past(vec4 at) { return distance(at.xyz, stands_at) >= at.w * CAST_FADES.y; }
 // How much further Godot takes their light to reach (`MARGIN` of lamps.gd)
 const float REACH_MARGIN = 1.05;
 // `back` is the way to the camera's back. Godot's light gets weaker with how far away it takes something to be, which isn't where it is.
 float of_shadow(vec4 at, float attenuation, vec3 back) {
-	float far = distance(at.xyz, stands_at + back * sooner) / (at.w * REACH_MARGIN);
-	far *= far;
-	float left = max(1.0 - far * far, 0.0);
+	float gone = distance(at.xyz, stands_at + back * sooner) / (at.w * REACH_MARGIN);
+	gone *= gone;
+	float left = max(1.0 - gone * gone, 0.0);
 	float shadow = left > 0.1 ? min(attenuation / (left * left), 1.0) : 1.0;
 	return mix(shadow, 1.0, smoothstep(CAST_FADES.x, CAST_FADES.y, distance(at.xyz, stands_at) / at.w));
 }
@@ -134,21 +151,21 @@ float of_shadow(vec4 at, float attenuation, vec3 back) {
 // Fires and lamps glow softly instead of in steps
 vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	vec3 way = at.xyz - stands_at;
-	float far = length(way);
-	float share = far / at.w;
-	share *= share;
-	float window = clamp(1.0 - share * share, 0.0, 1.0);
-	float towards = dot(normal, way / max(far, 0.0001));
+	float gone = length(way);
+	float of_reach = gone / at.w;
+	of_reach *= of_reach;
+	float window = clamp(1.0 - of_reach * of_reach, 0.0, 1.0);
+	float towards = dot(normal, way / max(gone, 0.0001));
 #ifdef LAMBERT
 	towards = max(towards, 0.0);
 #else
 	towards = smoothstep(-0.4, 1.0, towards);
 #endif
-	return light.rgb * window * window / max(pow(far, light.a), 0.01) * towards;
+	return light.rgb * window * window / max(pow(gone, light.a), 0.01) * towards;
 }
 
 // A table is so close to its own lantern that its shadow is a soft one, which Godot has none of. It's worked out from where the way to the
-// lamp goes through its top and its benches: how far they are to each side of its middle, with the middle of a bench last, and how
+// lamp goes through its top and its benches: how gone they are to each side of its middle, with the middle of a bench last, and how
 // high up, in metres. Then where the light is, seen from the foot of the table, how soft a shadow is right there and further below, and how
 // much light is gone in it.
 const vec4 TABLE_TOP = vec4(0.46, 0.42, 0.0, 0.5);
@@ -161,9 +178,9 @@ float behind(vec4 board, vec3 at) {
 	if (below < 0.03) return 0.0;
 	vec3 through = mix(TABLE_LAMP, at, (TABLE_LAMP.y - board.w) / (TABLE_LAMP.y - at.y));
 	vec2 past = abs(vec2(through.x, abs(through.z) - board.z)) - board.xy;
-	float far = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0);
+	float gone = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0);
 	float soft = TABLE_SOFT.x + TABLE_SOFT.y * below;
-	return 1.0 - smoothstep(-soft, soft, far);
+	return 1.0 - smoothstep(-soft, soft, gone);
 }
 float past_table(vec4 lamp, vec2 turned) {
 	if (turned == vec2(0.0)) return 1.0;
@@ -175,12 +192,12 @@ float past_table(vec4 lamp, vec2 turned) {
 }
 
 // What there is to see for this much light, without any haze
-vec3 seen(vec3 light) {
-	vec3 color = paint * light + glow;
+vec3 seen(vec3 falls) {
+	vec3 comes = paint * falls + glow;
 #ifdef SOFT
-	color = (color + paint * rim) * 0.9;
+	comes = (comes + paint * rim) * 0.9;
 #endif
-	return color;
+	return comes;
 }
 float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
 // Haze comes over everything last, in the colors of the screen, as in three.js. Up close there's none to work out.
@@ -208,12 +225,20 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 #ifdef ONE_ROUND
 	// The two with shadows as well, but without those
 	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
-#endif
+	return in_haze(seen(light));
+#else
+	bool is_past_fire = is_past(fire_at);
+	bool is_past_lamp = is_past(lamp_at);
+	if (is_past_fire && fire_light.r > 0.0) light += of_lamp(fire_at, fire_light, normal);
+	if (is_past_lamp && lamp_light.r > 0.0) light += of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
 	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
+		if (is_past_fire) return vec3(0.0);
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
 		return added(light, light + fire * of_shadow(fire_at, attenuation, inverse_view[2].xyz));
 	}
-	light += of_lamp(fire_at, fire_light, normal);
+	if (is_past_lamp) return vec3(0.0);
+	if (!is_past_fire) light += of_lamp(fire_at, fire_light, normal);
 	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
+#endif
 }

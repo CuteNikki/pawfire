@@ -2,12 +2,18 @@ extends "res://tests/checks.gd"
 # What programs prepare at the first start: godot --headless --path . --script tests/shaders.gd
 
 const OTHERS := 20
+# From which bit on a mesh says which version of Godot it's from
+const VERSION := 35
 
 func run() -> void:
 	var known := ShaderKinds.read()
 	files(known)
 	what_it_depends_on()
 	takes()
+	pipelines(known)
+	helps()
+	names()
+	noise()
 	await everything(known)
 
 func files(known: ShaderKinds) -> void:
@@ -23,6 +29,15 @@ func what_it_depends_on() -> void:
 	ShaderTour._read("res://game/island/thing_clear.gdshader", texts, read)
 	is_true(read.has("res://game/light.gdshaderinc") and texts.size() == read.size() and "" not in texts, "what a shader includes counts too")
 	is_equal(ShaderTour._shaders(), ShaderTour._shaders(), "the same shaders are the same")
+
+# With Vulkan, one of each kind of mesh is made at every start, of exactly what the real one is made of
+func pipelines(known: ShaderKinds) -> void:
+	is_equal(known.all.filter(func(kind: ShaderKinds.Kind) -> bool: return not kind.makes).map(func(kind: ShaderKinds.Kind) -> String: return kind.shader), [], "kinds without anything that's drawn like that")
+	var all: Array = known.all.reduce(func(sum: Array, kind: ShaderKinds.Kind) -> Array: return sum + kind.makes, [])
+	is_equal(all.filter(func(make: Array) -> bool: return _plain(ShaderKinds._make_of(Pipelines.mesh_of(make[0], make[1]), 0)) != _plain(make)), [], "each can be made anew")
+
+# Without how its corners are counted, and which version of Godot it's from, which are above and among the rest
+static func _plain(make: Array) -> Array: return [make[0], make[1] & ~Mesh.ARRAY_FORMAT_INDEX & (1 << VERSION) - 1]
 
 func takes() -> void:
 	var gallery := ShaderGallery.new()
@@ -40,6 +55,50 @@ func takes() -> void:
 	gallery.has_shadows = false
 	is_equal(steps.call(), [ShaderGallery.ALONE], "without shadows, there's one picture")
 	gallery.free()
+
+# Several processes share the work by its numbers, so they have to mean the same in all of them
+func helps() -> void:
+	var gallery := ShaderGallery.new()
+	var all := ShaderTour.units(gallery, [[true, false], [true, true], [false, false], [false, true]])
+	var shared := all.filter(func(unit: ShaderTour.Unit) -> bool: return unit.is_shared())
+	var numbers := shared.map(func(unit: ShaderTour.Unit) -> int: return unit.number)
+	is_true(shared.size() > 50 and shared.size() < all.size(), "most shaders can be prepared by any process, but not all")
+	is_true(numbers.all(func(number: int) -> bool: return numbers.count(number) == 1), "each has its own number")
+	var paths := ShaderKinds.shaders("spatial")
+	is_true(shared.all(func(unit: ShaderTour.Unit) -> bool: return unit.stops.all(func(stop: ShaderTour.Stop) -> bool: return stop.kind.shader == paths[unit.number])), "which is the one of its shader")
+	var works := shared.map(func(unit: ShaderTour.Unit) -> float: return unit.work())
+	is_true(range(1, works.size()).all(func(i: int) -> bool: return works[i] <= works[i - 1]), "what takes longest comes first")
+	var home := "/somewhere/else"
+	is_true(ShaderHelpers._folder_in(home).begins_with(home + "/"), "a helper has a user folder of its own")
+	is_equal(ShaderHelpers._folder_in(home).get_file(), OS.get_user_data_dir().get_file(), "which is called like the player's")
+	gallery.free()
+
+# With Vulkan, a name of something inside a function that's also one of a uniform means that instead, and it can't be drawn
+func names() -> void:
+	var types := "(?:float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D)"
+	var outer := RegEx.create_from_string("\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+(\\w+)")
+	var inner := RegEx.create_from_string("\\b%s\\s+(\\w+)\\s*[=;]" % types)
+	var varying := RegEx.create_from_string("\\bvarying [^;]*;")
+	var comments := RegEx.create_from_string("//[^\\n]*")
+	var clashes := PackedStringArray()
+	for path in ShaderKinds.shaders("spatial") + ShaderKinds.shaders("canvas_item") + ShaderKinds.shaders("particles"):
+		var texts := PackedStringArray()
+		ShaderTour._read(path, texts, {})
+		var text := comments.sub("\n".join(texts), "", true)
+		var outside := outer.search_all(text).map(func(found: RegExMatch) -> String: return found.get_string(1))
+		var inside := inner.search_all(varying.sub(outer.sub(text, "", true), "", true)).map(func(found: RegExMatch) -> String: return found.get_string(1))
+		for name: String in outside: if name in inside: clashes.append("%s: %s" % [path.get_file(), name])
+	is_equal(clashes, PackedStringArray(), "nothing inside a function is called like a uniform")
+
+# Any numbers for the corners of a grid come from whole numbers, as Vulkan rounds fractions differently from each of the cells around them
+func noise() -> void:
+	var next_corner := RegEx.create_from_string("\\w+\\(\\w+ \\+ vec[23]\\((?:1\\.0, [01]\\.0|0\\.0, 1\\.0)")
+	var torn := PackedStringArray()
+	for path in ShaderKinds.shaders("spatial") + ShaderKinds.shaders("canvas_item") + ShaderKinds.shaders("particles"):
+		var texts := PackedStringArray()
+		ShaderTour._read(path, texts, {})
+		if next_corner.search("\n".join(texts)): torn.append(path.get_file())
+	is_equal(torn, PackedStringArray(), "nothing has noise of fractions, which is torn where cells meet")
 
 # Whatever stands around in the game is in the list, in every season
 func everything(known: ShaderKinds) -> void:
@@ -66,4 +125,5 @@ func everything(known: ShaderKinds) -> void:
 static func _is_new(kind: ShaderKinds.Kind, known: ShaderKinds) -> bool:
 	if not known.has(kind.shader, kind.is_many): return true
 	var before := known._of(kind.shader, kind.is_many)
+	if kind.makes.any(func(make: Array) -> bool: return make not in before.makes): return true
 	return kind.is_seen and not before.is_seen or kind.casts and not before.casts or kind.is_lit_by_lamps() and not before.is_lit_by_lamps()

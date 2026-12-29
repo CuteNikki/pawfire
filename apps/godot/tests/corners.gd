@@ -68,15 +68,13 @@ func run() -> void:
 func _measure_playing(ui: GameUi, example: UiExample, wide: int) -> void:
 	# The world would put them where they belong
 	var slots: Array[Control] = [AboveWorld.offer_slot, AboveWorld.neighbor_slot]
-	for slot in slots:
-		root.add_child(slot)
-		slot.show()
+	for slot in slots: slot.show()
 	for device: StringName in [&"keys", &"pad", &"touch"]:
 		ui.set_device(device)
 		for snowball: StringName in [&"near", &"held"]:
 			UiState.the.change({ &"snowball": snowball })
 			await _settle()
-			for part: Node in [ui] + slots: _measure(part, "%s playing with %s" % [wide, device])
+			_measure(ui, "%s playing with %s" % [wide, device])
 		ui.hud.show_players()
 		await _settle()
 		_measure(ui, "%s players with %s" % [wide, device])
@@ -86,7 +84,7 @@ func _measure_playing(ui: GameUi, example: UiExample, wide: int) -> void:
 			await _settle()
 			_measure(ui, "%s %s with %s" % [wide, how, device])
 		UiState.the.change({ &"board": {}, &"neighbor": { id = "p2", name = "Biscuit", open = true, dances = false, hungry = true, treat = "" }, &"offer": { kind = &"cook" } })
-	for slot in slots: root.remove_child(slot)
+	for slot in slots: slot.hide()
 	ui.set_device(&"keys")
 
 # What opens on top of a page: maps of camps, colors and looks

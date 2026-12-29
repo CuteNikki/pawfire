@@ -175,6 +175,9 @@ func relation_to(id: String) -> String: return session.friend_calls.relation_to(
 func emote(name: String, its_move := "") -> void: world.player.emote(StringName(name), its_move)
 func stop_emote() -> void: world.player.stop_emote()
 func current_emote() -> String: return String(world.player.emote_now())
+func pace() -> StringName:
+	if not world.controls.direction(): return &""
+	return &"run" if world.player.speed > lerpf(Movement.WALK_SPEED, Movement.RUN_SPEED, 0.5) else &"walk"
 func jump() -> void: world.controls.jump()
 func sink(is_down: bool) -> void: world.controls.sink(is_down)
 func snowball() -> void: world.player.snowball()

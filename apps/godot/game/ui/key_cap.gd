@@ -29,5 +29,7 @@ static func menu(action: StringName) -> Variant: return key(shown(action)) if sh
 # What to press for something that can be tapped as well, with whatever the player uses. At the end of a pill it's a &"KeyCapRound",
 # and a finger for those who tap: out in the world a pill looks like a name otherwise.
 static func action(name: StringName, which: StringName, kind := &"KeyCap") -> Variant:
-	if Ui.device == &"touch": return _cap(H.icon(&"pointer", 14), kind) if kind == &"KeyCapRound" else null
+	if Ui.device == &"touch": return touch() if kind == &"KeyCapRound" else null
 	return button(which, kind) if Ui.device == &"pad" else key(Keys.name_for(name), kind)
+
+static func touch() -> Dictionary: return _cap(H.icon(&"pointer", 14), &"KeyCapRound")

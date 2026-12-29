@@ -11,7 +11,7 @@ boot_splash/image="res://made/ui/paw.png"
 boot_splash/stretch_mode=0
 run/flush_stdout_on_print=true
 config/icon="res://made/ui/icon.png"
-config/project_settings_override="user://first_picture.cfg"
+config/project_settings_override="user://start.cfg"
 
 [audio]
 driver/enable_input=true
@@ -31,8 +31,9 @@ enabled=PackedStringArray("res://addons/build-time/plugin.cfg")
 pointing/emulate_mouse_from_touch=true
 
 [rendering]
-renderer/rendering_method="gl_compatibility"
+renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=2048

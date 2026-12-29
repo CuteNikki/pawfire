@@ -4,11 +4,15 @@ extends "res://tests/checks.gd"
 
 class Listener extends Connection:
 	var said := []
+	# What else they said
+	var all: Array[String] = []
 	func _init() -> void: pass
 	func open() -> void: pass
 	func step() -> void: pass
 	func is_open() -> bool: return true
-	func send(event: Dictionary) -> void: if event.type == "ghost": said.append(event.duplicate(true))
+	func send(event: Dictionary) -> void:
+		all.append(event.type)
+		if event.type == "ghost": said.append(event.duplicate(true))
 	func ping() -> void: pass
 
 const HIGH := 60.0
@@ -41,6 +45,12 @@ func run() -> void:
 	unseen_in_the_fall()
 	down_and_up_again()
 	smoothly_up_and_down()
+	onto_a_fire()
+	far_out()
+	Ui.game = UiGame.new()
+	world.player.is_playing = true
+	nothing_to_sit_on()
+	from_a_bench()
 	world.free()
 	session.free()
 
@@ -117,6 +127,43 @@ func smoothly_up_and_down() -> void:
 		is_smooth("%s, caught" % what, press)
 	hold(&"run", false)
 
+# It sends them up again, as it does with everyone, and they don't hang in the flames
+func onto_a_fire() -> void:
+	var fire := Here.land.fires[0]
+	var player := world.player
+	answer(false, true)
+	player.move_to(Pose.at(Vector3(fire.x, Here.land.terrain_height(fire.x, fire.z) + 6.0, fire.z), 0.0))
+	Here.set_lit(0, true)
+	walk(0.5)
+	line.said.clear()
+	press()
+	var lowest := INF
+	var highest := -INF
+	for i in roundi(3.0 / FRAME):
+		player.walk(FRAME)
+		if player.flight: continue
+		lowest = minf(lowest, player.body.y - Here.land.terrain_height(fire.x, fire.z))
+		highest = maxf(highest, player.body.y - Here.land.terrain_height(fire.x, fire.z))
+	is_equal([player.flight, line.said], ["", [{ type = "ghost", flying = false }]], "down on a fire is down")
+	is_true(highest - lowest > 0.4 and lowest < Surfaces.FIRE_HEIGHT + 0.1, "the fire sends them up from %.2f to %.2f m" % [lowest, highest])
+	answer(false, false)
+
+# Landing where there's only the sea ends on the shore, seen from the water
+func far_out() -> void:
+	var player := world.player
+	answer(false, true)
+	for angle in 8:
+		var out := Vector2.from_angle(angle * TAU / 8) * Here.land.half * 1.5
+		player.move_to(Pose.at(Vector3(out.x, 5.0, out.y), 0.0))
+		press()
+		var body := player.body
+		is_true(not Here.land.is_too_far(body.x, body.z), "on the shore")
+		var eyes := player.eyes()
+		var camera := eyes + Vector3(sin(world.orbit.yaw), 0.0, cos(world.orbit.yaw)) * world.orbit.distance
+		var higher := Here.land.terrain_height(camera.x, camera.z) - Here.land.terrain_height(body.x, body.z)
+		is_true(higher < 0.0, "the ground at the camera is %.1f m higher than where they land" % higher)
+		press()
+
 func is_smooth(what: String, does: Callable) -> void:
 	var body := world.player.body
 	var before := body.y
@@ -134,3 +181,38 @@ func is_smooth(what: String, does: Callable) -> void:
 		speed = now
 	print("  %s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])
 	is_true(sudden < SUDDEN and fastest < FASTEST, "%s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])
+
+# Whoever sits or lies gets up as they take off, and can't do it up there, but dance
+func nothing_to_sit_on() -> void:
+	var fire := Here.land.fires[0]
+	var player := world.player
+	answer(false, false)
+	for what: StringName in [&"sit", &"lie", &"sleep"]:
+		player.move_to(Pose.at(Vector3(fire.x + 5, Here.land.floor_height(fire.x + 5, fire.z + 5), fire.z + 5), 0.0))
+		player.emote(what)
+		walk(3.0)
+		is_equal(player.emote_now(), what, "%s on the ground" % what)
+		press()
+		answer(false, true)
+		line.all.clear()
+		walk(0.5)
+		is_equal([player.emote_now(), line.all.count("emote")], [&"", 1], "not in the air, and tells everyone")
+		player.emote(what)
+		walk(0.5)
+		is_equal(player.emote_now(), &"", "nor from there")
+		player.emote(&"dance")
+		walk(0.5)
+		is_equal(player.emote_now(), &"dance", "but dances")
+		press()
+		walk(FALLS / 4)
+		answer(false, false)
+
+# Whoever flies off in the middle of a game gets up, or the other one would wait for them
+func from_a_bench() -> void:
+	answer(false, false)
+	line.all.clear()
+	world.table._seated = { table = 0, seat = 0 }
+	press()
+	answer(false, true)
+	walk(0.5)
+	is_equal([world.table.sits, line.all.count("get-up")], [false, 1], "gives the seat back, once")

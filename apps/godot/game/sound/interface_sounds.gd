@@ -7,17 +7,22 @@ extends RefCounted
 const SAME := 120
 # What comes with a click is heard that much earlier at most, in ms: nobody clicks twice in that time
 const AT_ONCE := 20
+# The mouse can cross a whole menu in a moment, which isn't to rattle, in ms
+const TICKS_APART := 100
 
 # When a click was heard, and a menu that opened or closed
 static var _clicked_at := -SAME
 static var _menu_at := -SAME
+static var _ticked_at := -TICKS_APART
 
 static func play(name: StringName) -> void:
 	name = StringName(String(name).to_snake_case())
 	var now := Time.get_ticks_msec()
 	match name:
 		# Not for what just came up under the mouse
-		&"tick": if now - maxi(_menu_at, _clicked_at) <= SAME: return
+		&"tick":
+			if now - maxi(_menu_at, _clicked_at) <= SAME or now - _ticked_at < TICKS_APART: return
+			_ticked_at = now
 		# Once it's done, as a menu that opens or closes with it is heard instead
 		&"click":
 			_click.call_deferred(now)

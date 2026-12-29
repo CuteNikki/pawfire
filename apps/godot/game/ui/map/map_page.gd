@@ -46,9 +46,8 @@ var _named_width := 0.0
 func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_IGNORE
-	# Whatever is in it ends at its round corners
-	_frame.clip_children = CLIP_CHILDREN_ONLY
-	_frame.draw.connect(func() -> void: _frame.draw_style_box(UiTheme.box(Color.WHITE, UiTheme.RADIUS_LARGE), Rect2(Vector2.ZERO, _frame.size)))
+	# Both that are in it end at its round corners
+	_over.material = IslandPicture.rounded()
 	_frame.gui_input.connect(_look)
 	add_child(_frame)
 	_map.is_square = false
@@ -89,11 +88,12 @@ static func part_of(x: float, z: float) -> Vector2:
 func _fit() -> void:
 	# All of it is in sight
 	const AROUND := 144.0
-	var side := minf(size.x, maxf(Ui.size.y - AROUND, 160))
+	var side := minf(size.x, maxf(Ui.room().y - AROUND, 160))
 	custom_minimum_size.y = side
 	_frame.size = Vector2(side, side)
 	_frame.position = Vector2(roundf((size.x - side) / 2), 0)
 	var button := _closer.get_combined_minimum_size()
+	IslandPicture.look_through(_over.material, Rect2(Vector2.ZERO, _frame.size), UiTheme.RADIUS_LARGE)
 	_further.position = _frame.position + Vector2(side, side) - button - Vector2(EDGE, EDGE)
 	_closer.position = _further.position - Vector2(0, button.y + GAP)
 	_show()
@@ -101,6 +101,7 @@ func _fit() -> void:
 func _show() -> void:
 	_map.position = _at * _frame.size
 	_map.size = _frame.size * _zoom
+	_map.window = Rect2(-_map.position, _frame.size)
 	# They stay as they are, only what's on them fades
 	_closer.disabled = _wanted_zoom >= MOST
 	_further.disabled = _wanted_zoom <= LEAST
@@ -236,12 +237,10 @@ func _draw_over() -> void:
 	var you: Dictionary = there.get("you", {})
 	if not you: return
 	# An arrow that points up, which is away from the camera's zero
-	_over.draw_set_transform(_on_map(part_of(you.x, you.z)), PI - you.facing)
-	var arrow := PackedVector2Array([Vector2(0, -13), Vector2(9, 11), Vector2(0, 6), Vector2(-9, 11)])
+	var arrow := Transform2D(PI - you.facing, _on_map(part_of(you.x, you.z))) * PackedVector2Array([Vector2(0, -13), Vector2(9, 11), Vector2(0, 6), Vector2(-9, 11)])
 	_over.draw_colored_polygon(arrow, Ui.color(&"primary"))
 	arrow.append(arrow[0])
 	_over.draw_polyline(arrow, Ui.color(&"tag"), 2, true)
-	_over.draw_set_transform(Vector2.ZERO)
 
 static func _is_known(id: String) -> bool:
 	return Ui.game.relation_to(id) == "friend" or UiState.the.party.get("members", []).any(func(one: Dictionary) -> bool: return one.player == id)

@@ -28,6 +28,16 @@ const FADES := 0.85
 # Only far sides cast shadows, so those are moved towards the sun: shadows touch what they are of, and dark sides have no stripes
 const BIAS := -0.3
 const NORMAL_BIAS := 0.6
+# Vulkan always has the near sides cast them, which are moved the other way, or they would be in their own shadow
+const NEAR_BIAS := 0.05
+const NEAR_NORMAL_BIAS := 1.0
+
+# Clouds spread the light of the sun, so shadows fade with how much of the sky they cover, from here to there, until this much of them is
+# left. That keeps what stands on the ground from floating. Where nothing was in the way of the sun, nothing changes.
+const CLOUDED := Vector2(0.1, 0.95)
+const CLOUDED_LEFT := 0.45
+# In steps this small, which nobody sees
+const FADE_STEP := 0.004
 
 const MODE := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
@@ -43,8 +53,8 @@ func _init() -> void:
 	directional_shadow_fade_start = FADES
 	# The far sides of things cast them, as in three.js, so what's lit has none of its own on it
 	shadow_reverse_cull_face = true
-	shadow_bias = BIAS
-	shadow_normal_bias = NORMAL_BIAS
+	shadow_bias = NEAR_BIAS if ScreenColors.are_needed() else BIAS
+	shadow_normal_bias = NEAR_NORMAL_BIAS if ScreenColors.are_needed() else NORMAL_BIAS
 	set_kind("simple", "usual")
 
 func set_kind(shadows: String, distance: String) -> void:
@@ -53,11 +63,17 @@ func set_kind(shadows: String, distance: String) -> void:
 	reach = REACH * DISTANCES[distance] * (SIMPLE_REACH if shadows == "simple" else 1.0)
 	shadow_enabled = shadows != "off"
 	if not shadow_enabled: return
-	shadow_caster_mask = 0xffffffff & ~(MOVING | Animal.IS_ONE | Animal.HAS_LIGHT) if shadows == "static" else 0xffffffff
+	shadow_caster_mask = 0xffffffff & ~Lamps.CASTS
+	if shadows == "static": shadow_caster_mask &= ~(MOVING | Animal.IS_ONE | Animal.HAS_LIGHT)
 	# A millimetre is fine enough for how deep they are, and it's half of the memory
 	RenderingServer.directional_shadow_atlas_set_size(PIXELS[shadows], true)
 	# The same for every setting, only softer on a computer than on a phone: each quality takes shaders of its own
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if Settings.is_phone() else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+
+# `overcast` is how much of the sky is covered, from 0 to 1
+func fade(overcast: float) -> void:
+	var left := snappedf(lerpf(1.0, CLOUDED_LEFT, smoothstep(CLOUDED.x, CLOUDED.y, overcast)), FADE_STEP)
+	if shadow_opacity != left: shadow_opacity = left
 
 # `way` is that to the sun, and `player` who they are around
 func follow(way: Vector3, player: Vector3, camera: Camera3D) -> void:

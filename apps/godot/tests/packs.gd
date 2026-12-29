@@ -59,6 +59,9 @@ class Server:
 		line.sent += part.size()
 		line.next = _time + EVERY
 
+# What tools/shaders/baked.gd makes for exporting programs
+const FOR_PROGRAMS := "made/baked/*"
+
 func run() -> void:
 	_look_at_presets()
 	Engine.time_scale = HURRIES
@@ -79,7 +82,8 @@ func _look_at_presets() -> void:
 		for path in Later.files(pack):
 			is_true(ResourceLoader.exists(path), "%s is there" % path)
 			is_true(left_out.has(_filter_of(path)) or left_out.has(_filter_of(path.get_base_dir()) + "/*"), "%s isn't in the first pack too" % path)
-	for filter in left_out: if filter.begins_with("made/"): is_true(_is_later(filter), "%s comes later" % filter)
+	is_true(FOR_PROGRAMS in left_out, "browsers have no use for what Vulkan's shaders are baked from")
+	for filter in left_out: if filter.begins_with("made/") and filter != FOR_PROGRAMS: is_true(_is_later(filter), "%s comes later" % filter)
 
 # As in a browser that has nothing yet
 static func _forget() -> void:
@@ -92,9 +96,18 @@ func _until(what: Callable) -> bool:
 		await process_frame
 	return false
 
+# Time goes by as it does in the game meanwhile, or what it looks at is over after a few slow frames
+func _look(frames: int) -> void:
+	Engine.time_scale = 1.0
+	for i in frames: await process_frame
+	Engine.time_scale = HURRIES
+
 func _bring_them() -> void:
 	_forget()
-	var to := OS.get_temp_dir().path_join("pawfire-packs-test.pck")
+	# Its own, as tests in other copies of the game may be at it too
+	var own := DirAccess.create_temp("pawfire-packs")
+	Later.folder = own.get_current_dir()
+	var to := Later.folder.path_join("test.pck")
 	var packer := PCKPacker.new()
 	packer.pck_start(to)
 	packer.add_file_from_buffer("res://later-test.txt", "there".repeat(400).to_utf8_buffer())
@@ -143,7 +156,7 @@ func _play_without() -> void:
 	session.stand_in = Stage.new(PLAYERS, about, Looks.random_look(func() -> float: return 0.3))
 	var stage: Stage = session.stand_in
 	session.join({})
-	for i in LOOKS / 4: await process_frame
+	await _look(LOOKS / 4)
 	is_equal(session.phase, "joining", "whoever comes to a camp waits for what's on its way")
 	is_true(await _until(func() -> bool: return session.phase == "playing"), "but not forever")
 	is_true(session.waiting.is_empty() and not session.is_busy, "and hears everything that was said meanwhile")
@@ -153,10 +166,11 @@ func _play_without() -> void:
 	session.camp = session.camp.merged({ time = session.camp.time.merged({ hour = 0.0, moves = false }, true), season = session.camp.season.merged({ season = "halloween", moves = false }, true) }, true)
 	stage.tell({ type = "catch", id = "other-1", catch = { kind = "minnow", size = 20, style = 0 } })
 	stage.tell({ type = "catch", id = "other-2", catch = { kind = "boot", size = 30, style = 1 } })
-	for i in LOOKS: await process_frame
+	await _look(LOOKS)
 	var decorations := main.world.scene.things.decorations
 	var wildlife := main.world.causes.wildlife
 	var morsels := func() -> Array: return main.world.find_children("*", "Morsel", true, false) + main.world.find_children("*", "Prize", true, false)
+	await _until(func() -> bool: return wildlife._makes_ghosts)
 	is_equal([decorations.party, wildlife.ghosts, wildlife._makes_ghosts], [null, null, true], "what needs it isn't there yet, and waits")
 	is_true(morsels.call().size() >= 3 and morsels.call().all(func(one: MeshInstance3D) -> bool: return one.mesh == null), "nor what they hold")
 	for path in Later.files(Later.THINGS): is_true(not ResourceLoader.has_cached(path), "nobody has asked for %s" % path)

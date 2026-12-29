@@ -28,9 +28,20 @@ const RISES_TO := 3.0
 const GLIDES := 12.0
 const ZOOMS := 6.0
 const FOLLOWS := 18.0
+# How long it takes to go around to where something else than the player wants it, in seconds, and how far they turn it for that to be
+# over, in radians. A hand that rests on the mouse moves it a bit here and there, which isn't turning it: what counts is how far it
+# gets from where it was, and all of that is forgotten in about so many seconds.
+const GOES_AROUND := 1.6
+const TURNS_AT_LEAST := 0.03
+const TURNS_FADE := 1.0
 # How high it stays above whatever is below it, in metres, and above the sea
 const ABOVE_FLOOR := 0.45
 const ABOVE_SEA := 0.1
+# And how high above the ground it looks at the player, for a rise in it not to hide them. It looks for one at some of so many steps on
+# the way there: right in front of them there's none, and the camera would have to be far up to see past it.
+const PAST_RISES := 0.4
+const RISES_STEPS := 8
+const RISES_FIRST := 3
 const NEAR := 0.1
 # What's closer to it than this isn't drawn, in metres. Depth gets coarser with the distance, and the further away `near` is, the
 # finer it stays: from high up in the air, docks and logs flickered with what lies right below them. So it's one of these: the last
@@ -69,6 +80,10 @@ var gets_closer := false
 # Where tests hold it, as [its place, what it looks at] in the world, or nothing
 var held: Array[Vector3] = []
 var spins := false
+# Whether the player turned it themselves since `forget_turns`
+var was_turned := false
+# And came closer or went further away
+var was_zoomed := false
 
 var _fingers: Dictionary[int, Vector2] = {}
 var _is_dragging := false
@@ -78,11 +93,18 @@ var _pitch := 0.3
 var _distance := 5.2
 var _near := NEAR
 var _shifted := Vector2.ZERO
+# How far `glide_to` turns it in all, aside and up, in radians, and how much further away it goes, in metres. And how much of that is
+# done, from 0 to 1.
+var _goes := Vector3.ZERO
+var _gone := 0.0
+var _turned := Vector2.ZERO
+var _heights := PackedFloat32Array()
 
 func _init() -> void:
 	camera.near = NEAR
 	camera.far = FAR
 	camera.fov = 50.0
+	camera.environment = ScreenColors.environment()
 	add_child(camera)
 
 func input(event: InputEvent) -> void:
@@ -135,16 +157,61 @@ func _apart() -> float:
 
 # Around the player, or the player themselves if they are what spins, in radians
 func turn(angle: float) -> void:
-	if spins: spun.emit(angle)
-	else: yaw -= angle
+	if spins:
+		spun.emit(angle)
+		return
+	yaw -= angle
+	_take_over(Vector2(angle, 0))
 
 func tilt(angle: float) -> void:
+	_take_over(Vector2(0, angle))
 	# Not next to a menu, where it's the character that is dragged around
 	var way := -1.0 if is_reversed and not spins else 1.0
 	pitch = clampf(pitch + angle * way, PITCH_MIN if looks_up else PITCH_LOW, PITCH_MAX)
 
+# Goes around the player to there, slowly, unless they turn it themselves. How far away it is goes on in that case, but not once they
+# zoom.
+func glide_to(way: float, up := pitch, away := distance) -> void:
+	_goes = Vector3(angle_difference(yaw, way), up - pitch, away - distance)
+	_gone = 0.0
+
+func stop_gliding() -> void: _goes = Vector3.ZERO
+
+# At once to where it glides to
+func finish_gliding() -> void: _go_around(GOES_AROUND)
+
+func forget_turns() -> void:
+	was_turned = false
+	was_zoomed = false
+	_turned = Vector2.ZERO
+
+func _take_over(by: Vector2) -> void:
+	_turned += by
+	if _turned.length() < TURNS_AT_LEAST: return
+	was_turned = true
+	_goes = Vector3(0, 0, _goes.z)
+
+func _go_around(seconds: float) -> void:
+	if not _goes: return
+	var next := minf(1.0, _gone + seconds / GOES_AROUND)
+	var part := _goes * (smoothstep(0.0, 1.0, next) - smoothstep(0.0, 1.0, _gone))
+	yaw += part.x
+	pitch += part.y
+	distance += part.z
+	_gone = next
+	if next == 1.0: stop_gliding()
+
+# Where it is once it looks at `target` from that side, if nothing is below it
+func place_at(target: Vector3, way: float, up := pitch, away := distance) -> Vector3: return _around(target, way, up, away)
+
+static func _around(target: Vector3, way: float, up: float, away: float) -> Vector3:
+	var tilted := maxf(up, PITCH_LOW)
+	return target + Vector3(sin(way) * cos(tilted), sin(tilted), cos(way) * cos(tilted)) * away
+
 # Closer below 1, further away above it
 func zoom(factor: float) -> void:
+	was_zoomed = true
+	_goes.z = 0.0
 	distance = clampf(distance * pow(factor, 1.0 if spins else zoom_speed), closest, furthest)
 
 # Goes straight to where it is headed, without the glide
@@ -164,6 +231,8 @@ func follow(target: Vector3, seconds: float, in_air := false) -> void:
 	if held:
 		camera.look_at_from_position(held[0], held[1])
 		return
+	_go_around(seconds)
+	_turned *= exp(-seconds / TURNS_FADE)
 	var glide := 1.0 if is_steady else 1.0 - exp(-GLIDES * seconds)
 	var height := _focus.y
 	# Over to wherever someone washes ashore at an even pace, rather than in a flash
@@ -176,13 +245,20 @@ func follow(target: Vector3, seconds: float, in_air := false) -> void:
 	_pitch += (pitch - _pitch) * glide
 	_distance += (distance - _distance) * (1.0 if is_steady else 1.0 - exp(-ZOOMS * seconds))
 	var tilted := maxf(_pitch, PITCH_LOW)
-	var at := _focus + Vector3(sin(_yaw) * cos(tilted), sin(tilted), cos(_yaw) * cos(tilted)) * _distance
+	var at := _around(_focus, _yaw, _pitch, _distance)
 	if Here.land:
 		var below := maxf(Here.land.floor_height(at.x, at.z, _focus.y), 0.0)
-		at.y = maxf(at.y, maxf(below + ABOVE_FLOOR, ABOVE_SEA))
+		at.y = _over_rises(maxf(at.y, maxf(below + ABOVE_FLOOR, ABOVE_SEA)), at)
 		_see_from(NEAR if gets_closer else minf((at.y - below) * NEAR_OF_HEIGHT, at.distance_to(_focus) * NEAR_OF_DISTANCE))
 	camera.look_at_from_position(at, _focus)
 	camera.rotate_object_local(Vector3.RIGHT, tilted - _pitch)
+
+# How high up it sees the player from `at` past the ground between them, or `high` if that's enough
+func _over_rises(high: float, at: Vector3) -> float:
+	_heights.clear()
+	Here.land.add_heights(_heights, _focus, at, RISES_STEPS, RISES_FIRST, RISES_STEPS - 1)
+	for i in _heights.size(): high = maxf(high, _focus.y + (_heights[i] + PAST_RISES - _focus.y) * RISES_STEPS / (i + RISES_FIRST))
+	return high
 
 # Has `near` at no more than `most`, see `NEARS`
 func _see_from(most: float) -> void:

@@ -64,9 +64,13 @@ static func _shape(is_heart: bool) -> ArrayMesh:
 	shape.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://game/characters/floating.gdshader")
-	paint.set_shader_parameter(&"color", Color("ff8fa3") if is_heart else Color("8ea2f0"))
+	paint.set_shader_parameter(&"color", Paints.plain(Color("ff8fa3") if is_heart else Color("8ea2f0")))
 	shape.surface_set_material(0, paint)
 	return shape
+
+
+## Whether any of them can be seen.
+func is_on() -> bool: return true in _alive
 
 
 ## `yaw` is where the camera is, in the world. Those on their way finish it when `flows` ends.

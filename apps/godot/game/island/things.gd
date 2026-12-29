@@ -22,6 +22,9 @@ extends Node3D
 # - `shows_animals`: whether bats fly around at Halloween.
 
 const WORKS := 10.0
+# How far it is once everything is put together, and once it has shadows too, from 0 to 1
+const JOINED := 0.4
+const CAST := 0.8
 # Things this close to a fire, or to the middle of a place, are drawn along with it, and all others in squares this wide, in metres
 const TOGETHER := 18.0
 const SQUARE := 36.0
@@ -30,6 +33,9 @@ const LIGHT_ABOVE := 1.0
 const FLAMES_ABOVE := 0.14
 # How long a fire takes to burn after someone lit it, and to go out, in seconds
 const CATCHES := 2.2
+# A first small flame is there right with the sound of it, in seconds, and how high that is as a share of the last ones
+const FIRST_FLAME_IN := 0.16
+const FIRST_FLAME := 0.4
 const GOES_OUT := 6.0
 # How much lower flames burn in heavy rain and in heavy snow, as a share of their height
 const LOWER_IN_RAIN := 0.34
@@ -70,7 +76,7 @@ var flames: MultiMesh
 # How much of each there is, from 0 to 1 (`WeatherNow`)
 var rain := 0.0
 var snow := 0.0
-var logs: Dictionary[Prop, int] = {}
+var logs: Dictionary[Prop, ThingTop] = {}
 var table_lights: Array[Lamps.Glow] = []
 var is_made := false
 var _flames_paint: ShaderMaterial
@@ -88,16 +94,24 @@ var shows_animals := true:
 		decorations.shows_animals = value
 
 
-func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORKS) -> void:
+# `tell` hears how far it is, from 0 to 1
+func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORKS, tell := func(_part: float) -> void: pass) -> void:
 	land = its_land
 	lamps = its_lamps
 	shelf = ThingShelf.open("island")
 	var pause := Pause.new(milliseconds)
+	# Unpacking it takes long enough
+	if pause.is_due(): await pause.over()
 	var groups: Dictionary[String, ThingJoiner] = {}
+	# Shadows of all of them together are for the sun. Fires and lamps only get to some, and look six ways for that, so they have the tall things
+	# one by one.
 	var casts: Dictionary[String, ThingJoiner] = {}
+	var by_fires: Dictionary[String, ThingJoiner] = {}
 	var stones := ThingJoiner.new()
 	var counts := {}
-	for prop in land.props:
+	for at_prop in land.props.size():
+		var prop := land.props[at_prop]
+		tell.call(JOINED * at_prop / land.props.size())
 		if not SINGLE.has(prop.kind) and not LOW.has(prop.kind) and prop.kind != &"stone": continue
 		var number: int = counts.get(prop.kind, 0)
 		counts[prop.kind] = number + 1
@@ -108,12 +122,16 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		var cast_key := "table %d" % number if prop.kind == &"table" else key
 		if not casts.has(cast_key): casts[cast_key] = ThingJoiner.new()
 		casts[cast_key].add_shadow(shape, at)
+		if prop.kind != &"table":
+			var fire_key := "%s %d" % [prop.kind, number] if SINGLE.has(prop.kind) else key
+			if not by_fires.has(fire_key): by_fires[fire_key] = ThingJoiner.new()
+			by_fires[fire_key].add_shadow(shape, at)
 		if SINGLE.has(prop.kind): _stand(shape, at, paints.tents if prop.kind == &"tent" else paints.signs if prop.kind == &"sign" else paints.things)
 		elif prop.kind == &"stone": stones.add(shape, at)
 		else:
 			if not groups.has(key): groups[key] = ThingJoiner.new()
 			groups[key].add(shape, at, number if prop.kind == &"campfire" else -1)
-			if prop.kind == &"log": logs[prop] = number
+			if prop.kind == &"log": logs[prop] = ThingTop.new(shape)
 			if prop.kind == &"campfire": _add_fire(prop, number)
 		if pause.is_due(): await pause.over()
 	for i in land.decks.size():
@@ -128,13 +146,21 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		decks.append(deck)
 		deck_ways.append(way)
 		if pause.is_due(): await pause.over()
-	for key in groups: _draw(groups[key].shape().mesh(), paints.things.whole)
-	if pause.is_due(): await pause.over()
+	for key in groups:
+		_draw(groups[key].shape().mesh(), paints.things.whole)
+		if pause.is_due(): await pause.over()
 	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
 	var table_casts: Array[MeshInstance3D] = []
+	tell.call(JOINED)
 	for key in casts:
 		var cast := _cast(casts[key])
 		if key.begins_with("table "): table_casts.append(cast)
+		elif not key.begins_with("deck "): cast.layers = Crowd.SUN_ONLY
+		if pause.is_due(): await pause.over()
+	for key in by_fires:
+		_cast(by_fires[key]).layers = Lamps.CASTS
+		if pause.is_due(): await pause.over()
+	tell.call(CAST)
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)
@@ -171,6 +197,12 @@ func update(seconds: float, camera: Camera3D, eyes: Vector3, dark: float) -> voi
 
 
 func glow_of(fire: int) -> float: return fires[fire].glow
+# How much of its usual size the flames of a fire have that burns so much
+static func flames_of(glow: float) -> float: return smoothstep(0.0, FIRST_FLAME_IN / CATCHES, glow) * lerpf(FIRST_FLAME, 1.0, glow)
+# The same for the one closest to a spot that burns, which crackles as much
+func flames_near(at: Vector3) -> float:
+	var fire := Here.burning_near(at.x, at.z)
+	return flames_of(fires[land.fires.find(fire)].glow) if fire else 0.0
 func flames_at(fire: int) -> Vector3: return fires[fire].at
 func set_fineness(pixels: float) -> void:
 	paints.set_fineness(pixels)
@@ -180,14 +212,8 @@ func shape(name: String) -> ThingShape: return shelf.shape(name)
 
 func log_top(prop: Prop, x: float, z: float) -> float:
 	if not logs.has(prop): return NAN
-	var found := shelf.shape("log %d" % (logs[prop] % 36))
-	var at := place_of(prop)
-	var from := at.affine_inverse() * Vector3(x, prop.y + 2, z)
-	var best := NAN
-	for i in range(0, found.cast_index.size(), 3):
-		var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, found.cast_places[found.cast_index[i]], found.cast_places[found.cast_index[i + 1]], found.cast_places[found.cast_index[i + 2]])
-		if hit != null and (is_nan(best) or hit.y > best): best = hit.y
-	return best if is_nan(best) else prop.y + best * prop.scale
+	var from := place_of(prop).affine_inverse() * Vector3(x, prop.y + 2, z)
+	return prop.y + logs[prop].at(from.x, from.y, from.z) * prop.scale
 
 
 static func place_of(prop: Prop) -> Transform3D:
@@ -272,7 +298,7 @@ func _show_fire(i: int) -> void:
 	var fire := fires[i]
 	paints.set_burning(i, fire.glow)
 	var foot := fire.at + Vector3.DOWN * (LIGHT_ABOVE - FLAMES_ABOVE)
-	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow * (1.0 - _ducked(i)), 0.0001)), foot))
+	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(flames_of(fire.glow) * (1.0 - _ducked(i)), 0.0001)), foot))
 
 
 # A snowball ended at a spot. Returns the number of the fire it fell into, which hisses and steams, or -1 if there's none that burns.

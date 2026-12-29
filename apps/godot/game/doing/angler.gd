@@ -11,7 +11,7 @@ extends Node3D
 #   angler.cast(Vector2(x, z))             # what the server says: `cast`, `bite`, `reel(catch)`, `release`, `stop`. With `already`
 #                                          # and `carry`, they did that before they were seen for the first time.
 #   # Every frame, after `animal.update`:
-#   angler.update(seconds, has_no_paws)
+#   angler.update(seconds, has_no_paws, others)     # with everyone who is there, so that nobody gets a fish in the face
 #
 # For sounds: `phase`, `time`, `nibbles` and `bobber_at`.
 
@@ -87,6 +87,10 @@ const GRIP_BOTH := Vector3(-0.02, 0.05, 0.25)
 const GRIP_ONE := Vector3(-0.25, 0.04, 0.15)
 const LEFT_ON_ROD := Vector3(0.02, 0.01, 0.2)
 const RIGHT_ON_ROD := Vector3(-0.04, 0.07, 0.28)
+# How it's held up with a catch on it: up, over and bent, as in `_rod_at`. The first one is the usual one, and the others are for whoever has
+# someone right beside them: straight ahead, and back over the shoulder. How quickly it goes there.
+const CARRIES: Array[Vector3] = [Vector3(0.95, 0.52, 0.12), Vector3(0.8, 0.0, 0.12), Vector3(2.2, 0.5, 0.12)]
+const CARRIES_TURNS := 3.5
 # From the middle of a catch to where the hook is, for one that's one long
 const HOOK := 0.46
 # How far below the tip a line without anything on it ends, in metres
@@ -110,6 +114,9 @@ var spot := Vector3.ZERO
 var caught := {}
 # How many times something nibbled
 var nibbles := 0
+# Whether there's nothing of it left to see
+var is_idle: bool:
+	get: return not phase and _drawn == 0.0 and _returning < 0.0 and not _thrown
 # Whether there's a line in the water, or on its way there
 var is_fishing: bool:
 	get: return phase == &"cast" or phase == &"wait" or phase == &"bite"
@@ -143,6 +150,10 @@ var _swing := Pendulum.new()
 # How the rod is held: how far up, how far over to the right, and how bent it is, all in radians
 var _held := Vector3.ZERO
 var _grip := GRIP_BOTH
+# The same for a catch, on its way to one of `CARRIES`
+var _carried := CARRIES[0]
+var _room := RoomBeside.new()
+var _people: Array[Animal] = []
 # How far it's bent right now, and how far its last two pieces have slid out, from 0 to 1
 var _bend := 0.0
 var _slid := Vector2.ONE
@@ -285,7 +296,8 @@ func _pick(least_most: Vector2, at: float) -> float:
 
 
 # After the animal has moved. It's put away while there's no paw left for the rod.
-func update(seconds: float, has_no_paws := false) -> void:
+func update(seconds: float, has_no_paws := false, others: Array[Animal] = []) -> void:
+	_people = others
 	_fall_back(seconds)
 	if phase == &"" and _drawn == 0.0 and _returning < 0.0:
 		_animal.fishing = null
@@ -356,8 +368,7 @@ func _show(seconds: float, out: bool) -> void:
 		if not caught: _bobber.position = _fly(_from, short, Poses.smooth(0.05, SECONDS.reel, time), ARC_EMPTY)
 		_hang_line(tip, _bobber.position)
 	elif _prize:
-		# Long ones hang on a shorter line, or they'd touch the ground
-		var reach := maxf(SHORT_LINE, 0.62 - _prize.length * 0.6)
+		var reach := _hangs_by()
 		if phase == &"pull":
 			_hook = _fly(spot, tip + Vector3.DOWN * reach, Poses.smooth(0.0, SECONDS.pull, time), ARC_PULL)
 			_swing.reset()
@@ -420,7 +431,7 @@ func _rod_at() -> Vector3:
 		&"pull":
 			var part := Poses.smooth(0.25, SECONDS.pull, time)
 			return Vector3(1.2 - part * 0.25, 0.52, 0.16 - part * 0.04)
-		&"carry": return Vector3(0.95, 0.52, 0.12)
+		&"carry": return _carried
 		&"toss":
 			var swing := Poses.during(0.0, SECONDS.toss, time)
 			return Vector3(0.95 - swing * 0.6, 0.52 - swing * 0.3, 0.12 - swing * 0.1)
@@ -431,6 +442,10 @@ func _rod_at() -> Vector3:
 func _hold_rod(seconds: float) -> void:
 	# The other paw may have a lantern in it
 	var one := _animal.has_lamp or phase == &"carry" or phase == &"toss" or (phase == &"pull" and time > SECONDS.pull / 2.0)
+	if phase == &"carry":
+		_room.look(seconds, _animal, _people, CARRIES.size(), _spots_with)
+		_carried = _carried.lerp(CARRIES[_room.way], 1.0 - exp(-CARRIES_TURNS * seconds))
+	elif phase != &"toss": _carried = CARRIES[0]
 	if phase:
 		# Everything moves on from where it was, or starts there
 		var starts := phase == &"cast" and time < 0.1
@@ -467,16 +482,41 @@ func _hold_rod(seconds: float) -> void:
 	_animal.fishing = _doing
 
 
+# Where the rod and its catch would be with one of `CARRIES`, in the world
+func _spots_with(way: int) -> PackedVector3Array:
+	var chest := _animal.chest_place()
+	var held := CARRIES[way]
+	var turn := Basis(Vector3.BACK, held.y) * Basis(Vector3.RIGHT, -held.x)
+	var from := chest * (GRIP_ONE + Vector3.UP * _animal.over_ring(GRIP_ONE))
+	var spots := PackedVector3Array()
+	for i in [4, 6, ROD_PARTS]:
+		var on := _on_rod(i, held.z)
+		spots.append(from + chest.basis * (turn * Vector3(0.0, on.x, on.y)))
+	var mouth := spots[-1] + Vector3.DOWN * _hangs_by()
+	for part: float in [0.0, 0.5, 1.0]: spots.append(mouth + Vector3.DOWN * _prize.length * part)
+	return spots
+
+
+# How long the line is with a catch on it, in metres: long ones hang on a shorter one, or they'd touch the ground
+func _hangs_by() -> float: return maxf(SHORT_LINE, 0.62 - _prize.length * 0.6)
+
+
 # Where the rod ends. The same as in `vertex()` of game/doing/held.gdshaderinc, for only that one spot.
 func _tip() -> Vector3:
+	var on := _on_rod(ROD_PARTS, _bend, _slid)
+	return _rod.global_transform * Vector3(0.0, on.x, on.y)
+
+
+# Where so many of its parts end, how far up and how far ahead
+static func _on_rod(parts: int, bend: float, slid := Vector2.ONE) -> Vector2:
 	var middle := Vector2.ZERO
 	var turned := 0.0
-	for i in range(1, ROD_PARTS + 1):
-		var out_by := 1.0 if i < ROD_PER_SLIDE else (_slid.x if i < ROD_PER_SLIDE * 2 else _slid.y)
+	for i in range(1, parts + 1):
+		var out_by := 1.0 if i < ROD_PER_SLIDE else (slid.x if i < ROD_PER_SLIDE * 2 else slid.y)
 		if i == ROD_PARTS: out_by = 1.0
 		middle += Vector2(-sin(turned), cos(turned)) * ROD_LENGTH / ROD_PARTS * out_by
-		turned += _bend * 6.0 * i / (ROD_PARTS * (ROD_PARTS - 1))
-	return _rod.global_transform * Vector3(0.0, middle.x, middle.y)
+		turned += bend * 6.0 * i / (ROD_PARTS * (ROD_PARTS - 1))
+	return middle
 
 
 # Hangs the catch on the hook, along the line, with its side to where its owner looks

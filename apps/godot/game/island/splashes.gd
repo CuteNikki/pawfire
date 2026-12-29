@@ -65,6 +65,8 @@ class Seen:
 	extends RefCounted
 	var at := Vector3.ZERO
 	var is_wet := false
+	# Whether there was neither water nor a puddle around them
+	var is_dry := false
 	var next := 0.0
 	var steps := 0
 	# Whether they were on their way up, or down, so fast that the water notices
@@ -84,6 +86,8 @@ var drops := MultiMeshInstance3D.new()
 var time := 0.0
 var ends := 0.0
 var flying: Array[Drop] = []
+# Whether there are any drops in the air or bubbles in the water
+var are_flying := false
 var next_ring := 0
 var next_drop := 0
 # Parts of a drop that are still to leave someone's fur
@@ -94,12 +98,16 @@ var wakes: Dictionary[Variant, Wake] = {}
 # Trails that nobody makes any longer
 var old_wakes: Array[Wake] = []
 var wake_material := ShaderMaterial.new()
+var trails := Wakes.new(wake_material)
+# Where the picture is taken from
+var view := Transform3D.IDENTITY
 
 func make(its_land: Land) -> void:
 	land = its_land
 	wake_material.shader = preload("res://game/island/wake.gdshader")
 	# After the sea, which it lies on
 	wake_material.render_priority = -5
+	add_child(trails)
 	for i in DROPS: flying.append(Drop.new())
 	_start(rings, _ring_shape(), RINGS, preload("res://game/island/ring.gdshader"))
 	_forget_rings()
@@ -160,6 +168,7 @@ func _forget_rings() -> void:
 func _new_drop() -> Drop:
 	if randf() >= share: return null
 	next_drop += 1
+	are_flying = true
 	return flying[next_drop % DROPS]
 
 func _throw(at: Vector3, speed: Vector3, size: float) -> void:
@@ -259,12 +268,15 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 		if visitors.has(id): continue
 		seen.erase(id)
 		_leave_wake(id)
+	var has_puddles := puddles and puddles.level > 0
 	for id: Variant in visitors:
 		var who: Dictionary = visitors[id]
+		var last: Seen = seen.get(id)
+		# Whoever just stands there on dry ground gets no wetter
+		if last and last.is_dry and not has_puddles and who.get(&"rests", false): continue
 		var at: Vector3 = who.at
 		var speed: float = who.speed
 		var steps: int = who.get("steps", 0)
-		var last: Seen = seen.get(id)
 		if not last:
 			last = Seen.new()
 			last.at = at
@@ -273,6 +285,7 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 		elif last.at.distance_squared_to(at) > APART * APART:
 			last.at = at
 			_leave_wake(id)
+		elif last.is_dry and last.at == at and last.steps == steps and not has_puddles: continue
 		# Most of them are nowhere near any
 		var ground := land.terrain_height(at.x, at.z)
 		var warm := land.in_spring(at.x, at.y, at.z)
@@ -297,19 +310,22 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 					last.next = CALM.every
 			if at.y > -1:
 				if wakes.has(id) and absf(wakes[id].height - top - SURFACE) > 0.01: _leave_wake(id)
-				if not wakes.has(id):
-					wakes[id] = Wake.new(wake_material, top + SURFACE)
-					add_child(wakes[id])
-				wakes[id].width = maxf(wide, Wake.WIDTH)
-				wakes[id].follow(Vector2(at.x, at.z), moving, seconds)
-				wakes[id].update(seconds, Vector2(at.x, at.z))
+				var wake: Wake = wakes.get(id)
+				if not wake:
+					wake = Wake.new(top + SURFACE)
+					wakes[id] = wake
+				wake.width = maxf(wide, Wake.WIDTH)
+				wake.follow(Vector2(at.x, at.z), moving, seconds)
+				wake.update(seconds)
 			else: _leave_wake(id)
 		else:
 			_leave_wake(id)
-			if puddles and puddles.level > 0: _stir_puddle(last, at, speed, who.foot if steps != last.steps else Vector3.INF, seconds)
+			last.is_dry = not has_puddles
+			if not last.is_dry: _stir_puddle(last, at, speed, who.foot if steps != last.steps else Vector3.INF, seconds)
 		last.at = at
 		last.steps = steps
 		last.is_wet = wet
+		if wet: last.is_dry = false
 		last.leaps = up > HARD
 		last.falls = up < -HARD
 
@@ -353,20 +369,21 @@ func _wade(at: Vector3, top: float, speed: float, wide: float) -> void:
 # What's left of a trail fades on its own
 func _leave_wake(id: Variant) -> void:
 	if not wakes.has(id): return
+	wakes[id].head = Vector2.INF
 	old_wakes.append(wakes[id])
 	wakes.erase(id)
 
 func update(seconds: float) -> void:
 	for i in range(old_wakes.size() - 1, -1, -1):
 		old_wakes[i].update(seconds)
-		if not old_wakes[i].is_gone(): continue
-		old_wakes[i].queue_free()
-		old_wakes.remove_at(i)
+		if old_wakes[i].is_gone(): old_wakes.remove_at(i)
+	if wakes or old_wakes or trails.visible: trails.draw(wakes.values() + old_wakes, view)
 	time += seconds
 	rings.visible = time < ends
 	if rings.visible: (rings.material_override as ShaderMaterial).set_shader_parameter("time", time)
 	elif ends > 0: _forget_rings()
 	else: time = 0
+	if not are_flying: return
 	var shown := 0
 	for drop in flying:
 		if drop.size <= 0: continue
@@ -392,3 +409,4 @@ func update(seconds: float) -> void:
 		shown += 1
 	drops.multimesh.visible_instance_count = shown
 	drops.visible = shown > 0
+	are_flying = drops.visible

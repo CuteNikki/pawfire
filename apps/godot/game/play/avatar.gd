@@ -66,6 +66,8 @@ const STILL := 0.1
 const ASKS_AGAIN := 0.05
 # Whoever stays right where they are only finds out every so often again what's below, around and above them, in seconds
 const LOOKS_AGAIN := 0.2
+# And whoever walks further away does after so many metres
+const LOOKS_AFTER := 0.2
 
 # What it's like at the camp, see `CampNow`. The main scene sets these.
 static var rain := 0.0
@@ -110,8 +112,21 @@ var _ducked := 0.0
 # When they last found out what's around them, and what they did then
 var _looked_ago := INF
 var _looked_doing := &""
+var _looked_like := Pose.new()
+# Whether that can wait a little while they walk, for those further away
+var looks_less := false
 var _had_floatie := false
 var _is_in_fire := false
+# How many times they moved, or what they do went on, by now: whoever looks at everyone in each frame can leave out those who didn't
+var changes := 0
+var _faces := 0.0
+var _has_nothing_left := false
+var _name_shown := 1.0
+# How much taller their hat makes them, in metres, and where their name is, with what `changes` was then
+var _taller := 0.0
+var _label_at := Vector3.ZERO
+var _labeled := -1
+var _heard := -1
 # What they were last seen to do that has a word above their head
 var _acts := &""
 
@@ -122,6 +137,7 @@ func _init(look: Dictionary, its_name := "", level := 0) -> void:
 	skewer = Skewer.new(animal)
 	thrower = Thrower.new(animal)
 	lamp = Lamp.new(animal, look)
+	_measure()
 	for part: Node in [animal, angler, skewer, thrower, lamp]: add_child(part)
 	tag = NameTag.new(its_name)
 	angler.showed.connect(_show_catch)
@@ -132,6 +148,7 @@ func _show_catch(caught: Dictionary) -> void:
 func set_look(look: Dictionary) -> void:
 	animal.set_look(look)
 	lamp.set_look(look)
+	_measure()
 
 func at() -> Vector3: return animal.position
 
@@ -153,10 +170,18 @@ func _burn() -> void:
 	_tail_fire.queue_free()
 	_tail_fire = null
 
-func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
+func _measure() -> void:
+	_taller = CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
+	_labeled = -1
+
+func taller() -> float: return _taller
 func label_spot() -> Vector3:
-	var spot := animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows() - animal.ducks(), 0)
-	return spot + animal.basis.z * animal.ducks() * AHEAD_OF_FEET if animal.ducks() else spot
+	if _labeled == changes: return _label_at
+	_labeled = changes
+	var ducks := animal.ducks()
+	_label_at = animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + _taller + animal.grows() - ducks, 0)
+	if ducks: _label_at += animal.basis.z * ducks * AHEAD_OF_FEET
+	return _label_at
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")
@@ -204,17 +229,25 @@ func place(to: Pose) -> void:
 	_looked_ago = INF
 
 func _put(to: Pose) -> void:
+	changes += 1
 	pose.copy(to)
-	animal.position = Vector3(to.x, to.y + _lift - _behind, to.z)
-	animal.rotation.y = to.yaw
+	# Moving something takes a while even if it stays right there, with all that hangs on it
+	var spot := Vector3(to.x, to.y + _lift - _behind, to.z)
+	if spot != animal.position: animal.position = spot
+	if to.yaw != _faces:
+		_faces = to.yaw
+		animal.rotation.y = to.yaw
 
 # Hides the names of those who are `away` metres from the player, and what they say from even further
-func fade_label(away: float, is_crowded: bool) -> bool:
+func fade_label(away: float, is_crowded: bool, has_bubbles: bool) -> bool:
 	var names: Array = NAMES_CROWDED if is_crowded and not talks else NAMES
 	# Whoever can be heard has a name
 	var until: float = maxf(names[0], hears_until) if talks else names[0]
-	tag.name_shown = roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
-	return tag.name_shown > 0 or (tag.has_bubbles() and away < BUBBLES_END)
+	var shown := roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
+	if shown != _name_shown:
+		_name_shown = shown
+		tag.name_shown = shown
+	return shown > 0 or (has_bubbles and away < BUBBLES_END)
 
 # Which way is up from what they are on, seen from them
 func _find_slope(to: Pose) -> void:
@@ -301,11 +334,16 @@ const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"stor
 # `time` is the server's clock, `moment` when on it this was, `view` the way the camera looks from and `outing` the walk
 # they are on. Without one it's the player's own, who chooses it, and `to` gets its number to tell everyone.
 func update(to: Pose, seconds: float, time: float, view: float, moment := time, outing: Outing = null) -> void:
-	tag.update(seconds)
+	_update_tag(seconds)
 	if talks: animal.talk(MOUTH_SECONDS)
 	_looked_ago += seconds
-	if _looked_ago >= LOOKS_AGAIN or not _is_still(to) or animal.emote != _looked_doing: _look_around(to)
-	elif _is_in_fire: animal.burn()
+	var is_still := _is_still(to)
+	if _looked_ago >= LOOKS_AGAIN or animal.emote != _looked_doing or not (is_still or _knows(to)): _look_around(to)
+	else:
+		if _is_in_fire: animal.burn()
+		if not is_still:
+			_find_slope(to)
+			if to.low == Sneaks.CRAWLS: _feel_ground(to)
 	# Sitting in it, it's the seat that floats
 	var seated := SEAT_LIFT if _state.floating and animal.emote == &"sit" else 0.0
 	var deep := _duck(to) if _state.floating else 0.0
@@ -340,12 +378,20 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 		tag.act("")
 	_burn()
 
+func _update_tag(seconds: float) -> void: tag.update(seconds)
+
 # Whether they stand on the very same spot as before
 func _is_still(to: Pose) -> bool:
 	return to.grounded and pose.grounded and to.x == pose.x and to.z == pose.z and to.y == pose.y and to.yaw == pose.yaw and animal.has_floatie == _had_floatie
 
+# Whether what they found on their way is still close enough for someone further away. Only the ground they stand on is another one.
+func _knows(to: Pose) -> bool:
+	return looks_less and to.grounded and _looked_like.grounded and to.low == _looked_like.low and (to.speed > STILL) == (_looked_like.speed > STILL) \
+		and animal.has_floatie == _had_floatie and to.place().distance_squared_to(_looked_like.place()) < LOOKS_AFTER * LOOKS_AFTER
+
 # Finds out what they stand on, or are in, and what's above them
 func _look_around(to: Pose) -> void:
+	_looked_like.copy(to)
 	_looked_ago = 0.0
 	_looked_doing = animal.emote
 	_had_floatie = animal.has_floatie
@@ -405,12 +451,42 @@ func _is_sheltered(spot: Vector3) -> bool:
 # Whether they have no paw left to hold something
 func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
 
-# What can be heard of them right now, for `Noises`
-func hear_all() -> void:
+# Whether there's nothing to hear of them, and nothing that begins or ends either
+func _is_quiet(before: Audible) -> bool:
+	if angler.phase or skewer.phase or thrower.phase or _state.floating or not animal.is_quiet(): return false
+	return animal.emote == before.emote and animal.has_floatie == before.floatie and skewer.sticks == before.sticks and (lamp.kind if lamp.on else &"") == before.light
+
+# Most of them have nothing in their paws, and what they did have was put away for good the last time
+func _has_nothing() -> bool:
+	var had_nothing := _has_nothing_left
+	_has_nothing_left = not thrower.phase and angler.is_idle and skewer.is_idle and lamp.is_idle
+	return had_nothing and _has_nothing_left
+
+# What they do with them after they moved. `time` is the server's clock, and `people` everyone whose food they could look at. Whoever
+# `reaches` moves the arm with their lamp only now, for the next time.
+func use_paws(seconds: float, time: float, people: Array[Animal], reaches := false) -> void:
+	if _has_nothing(): return
+	var has_none := has_no_paws()
+	if reaches: lamp.reach(seconds, has_none)
+	thrower.update(seconds, has_none)
+	if angler.is_fishing and (pose.speed > STILL or not pose.grounded): angler.stop()
+	angler.update(seconds, has_none, people)
+	skewer.update(seconds, time, has_none or angler.phase != &"", people)
+	lamp.update(seconds)
+
+# What can be heard of them right now, for `Noises`, and from where. Too far away, that's nothing.
+func hear_all(ears: Vector3) -> void:
 	var now := audible
+	now.is_same = changes == _heard
+	if now.is_same: return
 	now.at = pose.place()
+	if now.at.distance_squared_to(ears) > Noises.SPLASH * Noises.SPLASH: return
+	_heard = changes
 	now.speed = pose.speed
-	now.head = animal.head_top()
+	if lamp.on: now.light_at = lamp.at
+	var was_quiet := now.is_quiet
+	now.is_quiet = _is_quiet(now)
+	if was_quiet and now.is_quiet: return
 	now.emote = animal.emote
 	now.shaking = animal.shaking()
 	var soaked := animal.soaked()
@@ -419,9 +495,9 @@ func hear_all() -> void:
 	now.floatie = animal.has_floatie
 	now.afloat = _state.floating
 	now.light = lamp.kind if lamp.on else &""
-	now.light_at = lamp.at
 	now.bell = animal.bell_speed
 	now.pats = animal.pats() if animal.is_patting() else 0
+	if now.pats: now.head = animal.head_top()
 	now.pats_how = &"stroke" if animal.pat_style() % 2 == 0 else &"pat"
 	now.strokes = animal.strokes()
 	now.sinking = animal.sinking() if animal.sinking() > 0 else -1.0
