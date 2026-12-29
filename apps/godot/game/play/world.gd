@@ -482,8 +482,11 @@ func _correct(event: Dictionary) -> void:
 	table.forget()
 	# Unless the server still has them at a table
 	table.check(-1, player.body.place())
+	if not is_far: return
 	# Nobody wants to watch the whole way there
-	if is_far: orbit.snap(player.eyes())
+	orbit.snap(player.eyes())
+	Sounds.listen(player.body.place(), orbit.yaw)
+	noises.arrive(player.body.place(), ground_below(player.body.place()))
 
 # Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next.
 func _celebrate(event: Dictionary) -> void:

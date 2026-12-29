@@ -118,6 +118,11 @@ func land(at: Vector3, speed: float, strength: float, ground: StringName, in_wat
 	if ground == &"puddle": Sounds.play_at(&"puddle", at, USUAL, 0.6 + 0.4 * strength)
 	else: step(at, speed, ground, false, is_me, false, 1.2, beneath)
 
+# The player is somewhere else all at once, such as back at the fire: they shake out their clothes and stand there
+func arrive(at: Vector3, ground: StringName) -> void:
+	Sounds.play_at(&"clothes", at, STEPS, 0.7)
+	step(at, 0.0, ground, ground == &"", true)
+
 # Plants that someone walks through, up to 1 for the loudest
 func brush(at: Vector3, speed: float, amount: float) -> void:
 	Sounds.play_at(&"rustle", at, STEPS, amount * (0.35 + 0.65 * minf(1.0, speed / RUNNING)))
