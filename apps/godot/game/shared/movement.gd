@@ -34,6 +34,8 @@ const WADING := 0.45
 const FLOAT_DEPTH := 0.28
 ## How far down whoever swims without one is, with their chin just above the water, in metres.
 const SWIM_DEPTH := WADE_DEPTH + 0.03
+## Where the steep edge under water ends. Whoever is in that is carried up to there, however short a frame is.
+const EDGE_DEPTH := LandTerrain.SHALLOW_FLOOR
 ## The furthest down anyone sinks.
 const SINK_DEPTH := 1.9
 ## How much deeper someone with a floatie goes to get under planks, in metres.
@@ -174,7 +176,7 @@ static func _can_enter(land: Land, body: Body, x: float, z: float, floats: bool)
 	var highest := STEP_HEIGHT if body.grounded else PROP_STEP
 	var floor_height := land.floor_height(x, z, body.y + highest)
 	if not _can_stand(land, x, z, maxf(body.y, floor_height), highest, DUCK_DEPTH if floats else 0.0): return false
-	var climb := floor_height - body.y
+	var climb := floor_height - maxf(body.y, -EDGE_DEPTH)
 	if climb <= 0: return true
 	# The edge of planks is a step, anything else a slope
 	if climb <= highest and land.deck_at(x, z): return true

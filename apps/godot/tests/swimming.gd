@@ -5,9 +5,14 @@ const FRAME := 1.0 / 60
 # How far above the water the middle of a face is at least, in metres
 const MOUTH_OUT := 0.03
 const MOUTH := Vector3(0, -0.12, 0.28)
+# Islands to swim to, how many ways there are for each, and how many frames there may be in a second
+const ISLANDS: Array[Array] = [[Land.HUB_SIZE, Land.HUB_SEED], [&"small", 7], [&"medium", 99], [&"large", 3]]
+const WAYS := 60
+const RATES: Array[float] = [30, 60, 144, 360]
 
 func run() -> void:
 	_stays_up()
+	_gets_ashore()
 	_looks()
 	_jumps()
 	_soaks()
@@ -31,6 +36,41 @@ func _stays_up() -> void:
 	intent.swims = false
 	for i in 30: Movement.step(land, body, intent, FRAME)
 	is_true(body.y < -Movement.SWIM_DEPTH - 0.1, "goes under once they can't any more")
+
+# Straight from the deep to the beach with nothing but forward held, however short frames are, tired, in a hurry or with a swim ring.
+# There's a steep edge under water, just where swimmers get to stand again.
+func _gets_ashore() -> void:
+	for island in ISLANDS:
+		var land := Land.new(island[0], island[1])
+		var stuck: Dictionary[String, int] = {}
+		var climbs := 0.0
+		var tried := 0
+		var i := 0
+		while tried < WAYS:
+			i += 1
+			var way := Vector2.from_angle(i % 4 * PI / 2).round()
+			var across := fposmod(i * 7.3, land.half * 2) - land.half
+			var from := way * -land.half + way.orthogonal() * across
+			while from.dot(way) < 0 and land.terrain_height(from.x, from.y) < -Movement.SWIM_DEPTH: from += way * 0.05
+			if from.dot(way) >= 0 or land.is_by_planks(from.x, from.y) or land.near(from.x, from.y): continue
+			from -= way * (0.3 + 0.01 * (tried % 10))
+			tried += 1
+			for rate in RATES: for named: String in ["fresh", "tired", "runs", "floats"]:
+				var body := Body.new(from.x, -Movement.FLOAT_DEPTH if named == "floats" else -Movement.SWIM_DEPTH, from.y)
+				var intent := Intent.new()
+				intent.swims = true
+				intent.floats = named == "floats"
+				intent.run = named == "runs"
+				var speed := 1.0 - Swimming.SLOWER if named == "tired" else 1.0
+				intent.x = way.x * speed
+				intent.z = way.y * speed
+				for k in int(rate * 1.5):
+					var last := Vector3(body.x, maxf(body.y, -Movement.EDGE_DEPTH), body.z)
+					Movement.step(land, body, intent, 1.0 / rate)
+					climbs = maxf(climbs, body.y - last.y - maxf(Movement.LEAST_CLIMB, Vector2(body.x - last.x, body.z - last.z).length() * Movement.MAX_SLOPE))
+				if (Vector2(body.x, body.z) - from).dot(way) < 0.9: stuck["%s at %d" % [named, rate]] = stuck.get("%s at %d" % [named, rate], 0) + 1
+		is_true(not stuck, "%s %d: they don't get ashore from %d places: %s" % [island[0], island[1], WAYS, stuck])
+		is_true(climbs <= 0.0001, "%s %d: they climb %.1f cm too much" % [island[0], island[1], climbs * 100.0])
 
 func _looks() -> void:
 	var one := EveryWay.new({ species = "cat" })
