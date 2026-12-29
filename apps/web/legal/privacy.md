@@ -1,12 +1,12 @@
 # Privacy
 
-_Last updated: December 27, 2026_
+_Last updated: December 29, 2026_
 
 What the game Pawfire and this website store about you, why, on what legal basis and for how long, as required by the General Data Protection Regulation (GDPR).
 
 ## In short
 
-You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. There are no ads, no analytics and no trackers, and nothing is sold.
+You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. How well the game runs on your device is only sent to us if you press a button for it. There are no ads, no analytics and no trackers, and nothing is sold.
 
 ## Who is responsible
 
@@ -36,7 +36,7 @@ The game also keeps your IP address in memory while you play, together with a ra
 
 ## In your browser
 
-The game keeps your name, your characters, what you caught, your settings and which island you were on in your browser's storage, along with the random number from above. That's needed for the game to work as you left it (§ 25(2) no. 2 TDDDG). It stays there until you clear it.
+The game keeps your name, your characters, what you caught, your settings and which island you were on in your browser's storage, along with the random number from above. That's needed for the game to work as you left it (§ 25(2) no. 2 TDDDG). It stays there until you clear it. The version for computers keeps the same in a folder on your computer.
 
 ## With an account
 
@@ -87,6 +87,12 @@ Owners of a camp and its camp moderators can keep players with an account out of
 
 **Legal basis:** the legitimate interest of all players in a game without insults, harassment and cheating (Art. 6(1)(f) GDPR). If you think a ban is wrong, write to us, and a person looks at it again.
 
+## Sharing a benchmark
+
+Settings > Graphics has a benchmark that measures how well the game runs. Its report stays on your device, unless you press "Share with the developers" at its end. Then it's sent to our server and stored there. It has what kind of device, system and browser you use, your graphics card, the size of your screen, your graphics settings, how fast and for how long your connection loaded the game, how full your battery was if your browser tells, and how smoothly everything ran. It doesn't have your name, your account or your IP address, so we can't tell whose it is, and can't find yours to delete it earlier either. Only the game's developers read it, to make the game run better.
+
+**Legal basis:** your consent, which you give by pressing the button (Art. 6(1)(a) GDPR).
+
 ## Who else gets data
 
 - **Discord** learns that you sign in to Pawfire. In the game's menu, your browser loads your own picture from Discord, which sees your IP address when it does. Discord's [privacy policy](https://discord.com/privacy) applies there.
@@ -108,6 +114,7 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 - The history of a camp, for 90 days, or until the camp is deleted. When you delete your account, your name and character go from the history of other camps right away.
 - What those who look after the game do, for a year.
 - Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
+- Benchmarks you shared, for 90 days at most.
 - Notes about errors, for 14 days.
 - What the server only has in memory, until you leave, or a day for blocks and bans.
 
