@@ -14,7 +14,7 @@ const PAGE := "JSON.stringify((() => {
 	const about = {
 		program: navigator.userAgent, card: gl ? String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '',
 		api: gl ? String(gl.getParameter(gl.VERSION)) : '', threads: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0,
-		screen: [screen.width, screen.height], ratio: devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, isSecure: isSecureContext,
+		screen: [screen.width, screen.height], ratio: window.pawfirePixels ?? devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, isSecure: isSecureContext,
 		now: performance.now(), files: files.length, loaded: files.reduce((all, { transferSize }) => all + (transferSize || 0), 0),
 	};
 	gl?.getExtension('WEBGL_lose_context')?.loseContext();

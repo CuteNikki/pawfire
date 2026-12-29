@@ -16,6 +16,10 @@
     <meta name="theme-color" content="#fbe3c4" />
     <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
     <script>
+      // Phones draw the game with two pixels for each one of the page at most, as the first Pawfire does. Three would be more than twice as many to
+      // fill in every frame, for text that hardly looks any sharper.
+      window.pawfirePixels = devicePixelRatio;
+      if (matchMedia('(pointer: coarse)').matches && devicePixelRatio > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 });
       // Right away, so nobody gets blinded at night. The game says it again once it knows: BrowserPage.show_theme
       const DEVICE = matchMedia('(prefers-color-scheme: dark)');
       const CHOSEN = 'campfire:theme';
