@@ -21,6 +21,7 @@ func run() -> void:
 	await process_frame
 	UiState.the.change({ &"phase": &"playing" })
 	_press_all("without a menu", true)
+	_lets_go_of_the_stick()
 	ui.show_page(&"list")
 	_press_all("with the menu open", false)
 	ui.menu.close()
@@ -54,3 +55,33 @@ func _press_all(when: String, does: bool) -> void:
 	world.me.tag.hush()
 	_key(&"snowball", true)
 	is_equal(world.me.tag.has_bubbles(), does, "makes a snowball %s" % when)
+
+# A thumb that is still on the stick when the menu opens doesn't walk on, but someone who writes can
+func _lets_go_of_the_stick() -> void:
+	var stick := world.controls.stick
+	stick.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	stick.size = Vector2(1280, 720)
+	var device := Ui.device
+	Ui.device = &"touch"
+	stick.is_on = true
+	var down := InputEventScreenTouch.new()
+	down.position = stick.size * Vector2(0.2, 0.8)
+	down.pressed = true
+	stick.input(down)
+	var drag := InputEventScreenDrag.new()
+	drag.position = down.position + Vector2(0, -80)
+	stick.input(drag)
+	is_equal([world.controls.direction(), world.controls.runs()], [Vector2.UP, true], "runs with the stick")
+	world.controls.type()
+	is_equal(world.controls.direction(), Vector2.UP, "walks on with the stick while writing")
+	world.controls.let_go()
+	stick.input(drag)
+	is_equal([world.controls.direction(), world.controls.runs()], [Vector2.ZERO, false], "the stick is let go of")
+	down.position.x += 10.0
+	stick.input(down)
+	drag.position = down.position + Vector2(0, -80)
+	stick.input(drag)
+	is_equal(world.controls.direction(), Vector2.UP, "a finger can take it again")
+	world.controls.let_go()
+	Ui.device = device
+	stick.look_again()
