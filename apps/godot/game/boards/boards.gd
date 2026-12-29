@@ -83,8 +83,8 @@ func seat_of(id: String) -> Dictionary:
 
 # What someone who sits at a table looks at while they play, or null
 func watched_by(id: String) -> Variant:
-	var found := seat_of(id)
-	return views[found.table].middle() if found and views[found.table].play else null
+	for view in views: if view.play and id and view.seat_of(id) >= 0: return view.middle()
+	return null
 
 # `_dark` is there for lights
 func update(seconds: float, camera: Camera3D, _dark := 0.0) -> void:
@@ -115,6 +115,6 @@ func _show_marks() -> void:
 func _show_ghost(view: BoardView) -> void:
 	var letter := BoardRules.lettered("o", view.play.position.turn)
 	ghost.mesh = pieces.shapes.shape(view.game, BoardSizes.shape_of(view.game, letter), true)
-	ghost.material_override.set_shader_parameter("own", BoardSizes.color_of(view.game, letter))
+	ghost.material_override.set_shader_parameter("own", Paints.plain(BoardSizes.color_of(view.game, letter)))
 	ghost.transform = view.board.translated_local(BoardSizes.spot_of(view.game, view.cursor))
 	ghost.visible = true

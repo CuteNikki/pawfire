@@ -151,7 +151,7 @@ varying vec2 spot;
 uniform bool is_tree = false;
 #ifdef CLEAR
 // How much of all of it is gone as the camera is in it, from 0 to 1: see game/island/out_of_branches.gd
-uniform float gone = 0.0;
+uniform float left_out = 0.0;
 #endif
 uniform sampler2DArray pictures : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec2 spot;
@@ -350,7 +350,7 @@ void fragment() {
 #ifdef CLEAR
 	if (does.y > 0.0) SEE_THROUGH_AT(does.y, does.z, stands_at);
 #ifdef FESTIVE
-	if (gone > dots_at(FRAGCOORD.xy)) discard;
+	if (left_out > dots_at(FRAGCOORD.xy)) discard;
 #endif
 #endif
 	if (kind >= LINE && kind <= LINE_STAYS) {

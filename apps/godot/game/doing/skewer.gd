@@ -111,6 +111,9 @@ var bond: Skewer
 var bond_gave := false
 # Where the food is, in the world
 var at := Vector3.ZERO
+# Whether there's nothing of it left to see
+var is_idle: bool:
+	get: return not phase and _drawn == 0.0 and not _morsel and not _dropped
 # Something to take off the fire or to eat, or null
 var food: Node3D:
 	get: return _morsel if (phase == &"roast" or phase == &"hold") and _drawn == 1.0 else null

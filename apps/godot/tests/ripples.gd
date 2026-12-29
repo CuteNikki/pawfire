@@ -20,7 +20,7 @@ func run() -> void:
 	is_true(not _land.springs.is_empty(), "there's a hot spring")
 	for spring in _land.springs: _look_at(Vector3(spring.x, spring.water + DEEP, spring.z), spring.water, "in a hot spring")
 	_in_a_puddle()
-	_no_river_in_the_sea()
+	await _no_river_in_the_sea()
 	# Nothing on land
 	_count()
 	_stay(Vector3(_land.spawn.x, _land.terrain_height(_land.spawn.x, _land.spawn.z), _land.spawn.z), 3)
@@ -132,7 +132,7 @@ func _faces_up() -> void:
 func _no_river_in_the_sea() -> void:
 	const FLOWS := 4.0
 	var sea := Sea.new()
-	var image := sea._river(_land).get_image()
+	var image := (await sea._river(_land, Pause.new(INF))).get_image()
 	var wrong := 0
 	for y in image.get_height(): for x in image.get_width() - 1:
 		var far := image.get_pixel(x, y).b

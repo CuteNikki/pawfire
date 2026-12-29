@@ -71,7 +71,6 @@ func _moves_all_the_time() -> void:
 		is_equal(_shown(one, gets_down, true), roundi(gets_down / FRAME), "%s: every frame until they touch the ground" % lasting)
 	one.free()
 
-var _clock := ServerClock.new()
 var _now := 0.0
 
 # In how many frames of that many seconds they moved, 5 metres away
@@ -80,7 +79,7 @@ func _shown(one: RemoteAvatar, seconds: float, is_seen: bool) -> int:
 	var before := one.changes
 	for i in roundi(seconds / FRAME):
 		_now += FRAME * 1000.0
-		one.show_at(_clock, _now, FRAME, 0.0, AWAY, AWAY, is_seen, true, false)
+		one.show_at(_now, _now, FRAME, 0.0, AWAY, AWAY, is_seen, true, false)
 	return one.changes - before
 
 static func _big(one: RemoteAvatar) -> float: return one.scale.x

@@ -265,6 +265,9 @@ func flush(stir: Stirs.Stir, since: float) -> Flushed.Flight:
 # Whether a butterfly sits on this visitor's head right now
 func sits_on(visitor: Visitor) -> bool: return are_shown and butterflies.sits_on(visitor)
 
+# Whose head that is, or null
+func guest_on() -> Visitor: return host if host and sits_on(host) else null
+
 # Where those that are awake are, for their sounds
 func birds() -> PackedVector3Array: return _awake_birds if are_shown else PackedVector3Array()
 

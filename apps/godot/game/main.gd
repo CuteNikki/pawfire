@@ -60,17 +60,18 @@ func _ready() -> void:
 	for setting: StringName in [&"display", &"frames", &"resolution", &"smoothing", &"speakers_id"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
 	# The island is made while the browser still compiles what it takes to draw it, so nothing of it may be drawn that early
-	get_viewport().disable_3d = OS.has_feature("web")
+	get_viewport().disable_3d = OS.has_feature("web") or ShaderTour.is_due()
+	Pipelines.prepare(self)
 	# That takes much longer than the island
 	var shaders := SHADERS_PART if ShaderTour.is_due() else 0.0
 	if shaders:
 		_curtain.is_first = true
 		var tour := ShaderTour.new()
-		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(progress * shaders, LoadingScreen.with_share(SHADERS, progress)))
+		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(lerpf(LoadingScreen.LOADED, shaders, progress), LoadingScreen.with_share(SHADERS, progress)))
 		await tour.run(self)
 	var tell := func(progress: float) -> void:
 		var doing := LoadingScreen.with_share(ISLAND if progress < IslandScene.SCENERY else CAMP, progress)
-		_curtain.tell(lerpf(shaders, 1.0, progress), doing)
+		_curtain.tell(lerpf(maxf(LoadingScreen.LOADED, shaders), 1.0, progress), doing)
 		BrowserPage.show_progress(progress, doing)
 	world.traveled.connect(tell)
 	session.start()

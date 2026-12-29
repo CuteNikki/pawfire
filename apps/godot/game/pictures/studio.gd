@@ -54,7 +54,7 @@ func _init(its_cell: Vector2i, its_cells: Vector2i, is_flat: bool) -> void:
 	copied.shader = preload("res://game/pictures/copied.gdshader")
 	_onto.material = copied
 	add_child(_onto)
-	var environment := Environment.new()
+	var environment := ScreenColors.environment().duplicate() if ScreenColors.are_needed() else Environment.new()
 	environment.background_mode = Environment.BG_KEEP
 	camera.environment = environment
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL if is_flat else Camera3D.PROJECTION_FRUSTUM
@@ -63,7 +63,7 @@ func _init(its_cell: Vector2i, its_cells: Vector2i, is_flat: bool) -> void:
 	stage.add_child(DirectionalLight3D.new())
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://game/pictures/wall.gdshader")
-	paint.set_shader_parameter(&"color", Color(WALL))
+	paint.set_shader_parameter(&"color", Paints.plain(Color(WALL)))
 	_wall.mesh = QuadMesh.new()
 	_wall.material_override = paint
 	stage.add_child(_wall)

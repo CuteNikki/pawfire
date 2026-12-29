@@ -57,6 +57,8 @@ const PLACES = [
   [0, -9],
 ] as const;
 const DOES = ['wave', 'dance', 'sit', 'love', 'cry', 'sleep'];
+/** Pages that draw something of their own, such as the map and pictures of fish. Each would stop the game the first time it's opened. */
+const PAGES = ['list', 'character', 'catches', 'map', 'settings'];
 /** How long it takes at most until one of everything was drawn, in seconds. */
 const GALLERY = 120;
 
@@ -225,6 +227,12 @@ export default async ({ open, sleep, bots }: any) => {
     for (const [at, settings] of tour.entries()) {
       for (const [x, z] of [FIRE, PLACES[at % PLACES.length]!])
         await look(settings, false, { me: { x, z }, emote: DOES[at % DOES.length], do: `world.set_light(${settings.time !== NOON.time})` });
+    }
+    // Those are the same in every season
+    for (const page of PAGES) {
+      await tell({ do: `Ui.show_page("${page}")` });
+      await sleep(SETTLES);
+      await note(tour[0]!, false, true);
     }
     // A few at a time, as all of them are longer than what can be said at once
     const heard: Heard[] = [];

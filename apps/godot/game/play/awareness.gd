@@ -60,10 +60,11 @@ const CARES := 0.75
 const CARES_FOR := 12.0
 # How many of those who watch a dance bob along
 const BOBS := 0.35
+# Of so many of them someone keeps in mind how long they look at their dances
+const DANCERS := 64
 # Whoever goes faster than this, in m/s, has no time for what happens around them
 const STILL := 0.1
-# From this many metres on there's nothing to notice about anyone
-const NOTHING := 16.0
+
 # How often they look around, in seconds, not all of them in the same frame. What they look at already is followed all the time.
 const LOOKS := 0.2
 
@@ -72,9 +73,9 @@ class Mind:
 	# How far ahead of the clock it is with looking around, as a share of `LOOKS`, and how often it did by now
 	var ahead := 0.0
 	var looked := -1
-	# What `Avatar.changes` was when they last thought of anything, and how many seconds ago that was
+	# What `Avatar.changes` was when they last thought of anything, and when that was
 	var changes := -1
-	var owed := 0.0
+	var thought := 0.0
 	# What they look at, and for how much longer. It only starts once they noticed.
 	var key := ""
 	var sight := &""
@@ -86,6 +87,8 @@ class Mind:
 	var bored: Dictionary[String, float] = {}
 	# Who is close already
 	var met: Dictionary[String, bool] = {}
+	# See `_dance_times`
+	var dances: Dictionary[String, Vector2] = {}
 	# For how long there has been something between them and one other
 	var between := &""
 	var between_time := 0.0
@@ -107,10 +110,20 @@ var _minds: Dictionary[String, Mind] = {}
 # What there is to see about everyone, and how many things that were by now
 var _sights: Dictionary[String, StringName] = {}
 var _counts: Dictionary[String, int] = {}
-# Everyone in the same order, to go through quickly: who they are, where, and what there is to see about them
+# Everyone in the same order, to go through quickly: who they are, what `Avatar.changes` was when they were last looked at, where they
+# are, and what there is to see about them
+var _avatars: Array = []
 var _ids: Array[String] = []
+var _changes := PackedInt64Array()
 var _places := PackedVector2Array()
 var _heights := PackedFloat32Array()
+# From how far away there's something to notice about them, in metres, how much that matters, which is 0 for nothing, and whether they
+# stand
+var _reaches := PackedFloat32Array()
+var _weights := PackedInt32Array()
+var _stands := PackedByteArray()
+# Which of them it is by their id
+var _which: Dictionary[String, int] = {}
 var _seen: Array[StringName] = []
 var _offers: Array[Dictionary] = []
 var happenings := Happenings.new()
@@ -153,7 +166,16 @@ static func _head(one: Avatar) -> Vector3: return one.animal.head_place().origin
 
 # For how long someone has been looking at a dance this time, in seconds, which may be longer than they do
 func _into_dance(id: String, who: String, dance: Choreography) -> float:
-	return fposmod(_now - dance.since / 1000.0, _long(id, who, &"dances") + _pick(AGAIN, [id, who, &"dances"]))
+	var times := _dance_times(id, who)
+	return fposmod(_now - dance.since / 1000.0, times.x + times.y)
+
+# For how long someone looks at the dances of another one, and for how long they don't after that. It's always the same for the two.
+func _dance_times(id: String, who: String) -> Vector2:
+	var known := _minds[id].dances
+	if known.has(who): return known[who]
+	if known.size() >= DANCERS: known.clear()
+	known[who] = Vector2(_long(id, who, &"dances"), _pick(AGAIN, [id, who, &"dances"]))
+	return known[who]
 
 # For how long they look at it, with what it takes to notice
 static func _long(id: String, who: String, sight: StringName) -> float:
@@ -165,40 +187,63 @@ func update(seconds: float, now: float, people: Dictionary, boards: Callable) ->
 	_now = now / 1000.0
 	if _sights.size() > people.size() or not people.has_all(_ids): _forget_gone(people)
 	if _offers: _offers = _offers.filter(func(one: Dictionary) -> bool: return _time < one.until and people.has(one.from) and people[one.from].skewer.phase == &"hold")
-	_ids.clear()
-	_places.clear()
-	_heights.clear()
-	_seen.clear()
-	for id: String in people:
-		var one: Avatar = people[id]
-		var mind: Mind = _minds.get(id)
-		# Nothing about whoever didn't move is different
-		var sight := _sights[id] if mind and mind.changes == one.changes else sight_of(one)
+	var avatars := people.values()
+	# The player's own only has an id once they are at a camp
+	if avatars != _avatars or people.keys() != _ids: _get_to_know(people, avatars, seconds)
+	# Most of them only stand around. Nothing about whoever didn't move is different, and they only look somewhere else when they
+	# move the next time.
+	var moved: Array[int] = []
+	for i in _avatars.size():
+		var one: Avatar = _avatars[i]
+		var changes := one.changes
+		if changes == _changes[i]: continue
+		_changes[i] = changes
+		moved.append(i)
+		var id := _ids[i]
+		var sight := sight_of(one)
 		if not id in _sights: _counts[id] = 0
 		elif _sights[id] != sight: _counts[id] += 1
 		_sights[id] = sight
-		_ids.append(id)
 		var at := one.at()
-		_places.append(Vector2(at.x, at.z))
-		_heights.append(at.y)
-		_seen.append(sight)
+		_places[i] = Vector2(at.x, at.z)
+		_heights[i] = at.y
+		_seen[i] = sight
+		_reaches[i] = SIGHTS[sight][FAR] if sight else CLOSE
+		_weights[i] = SIGHTS[sight][WEIGHT] if sight else 0
+		_stands[i] = int(not one.pose.speed)
 	_looked += seconds
 	if _looked >= LOOKS:
 		_looked = 0.0
 		happenings.update(_now, people)
-	for id: String in people:
-		var one: Avatar = people[id]
-		var mind: Mind = _minds.get(id)
-		if not mind:
-			mind = Mind.new()
-			mind.ahead = Rounds.chance_of([id, "looks"])
-			_minds[id] = mind
-		mind.owed += seconds
-		# They only look somewhere else when they move the next time
-		if mind.changes == one.changes: continue
-		mind.changes = one.changes
-		one.animal.notice = null if (one is RemoteAvatar and one.is_away) or one.pose.dozes else _think(id, one, people, mind.owed, boards)
-		mind.owed = 0.0
+	for i in moved:
+		var id := _ids[i]
+		var one: Avatar = _avatars[i]
+		var mind := _minds[id]
+		if mind.changes == _changes[i]: continue
+		mind.changes = _changes[i]
+		one.animal.notice = null if (one is RemoteAvatar and one.is_away) or one.pose.dozes else _think(id, one, people, _time - mind.thought, boards)
+		mind.thought = _time
+
+# Someone came or went: everyone is looked at again
+func _get_to_know(people: Dictionary, avatars: Array, seconds: float) -> void:
+	_avatars = avatars
+	_ids.assign(people.keys())
+	_changes.resize(_ids.size())
+	_changes.fill(-1)
+	_places.resize(_ids.size())
+	_heights.resize(_ids.size())
+	_reaches.resize(_ids.size())
+	_weights.resize(_ids.size())
+	_stands.resize(_ids.size())
+	_which.clear()
+	for i in _ids.size(): _which[_ids[i]] = i
+	_seen.resize(_ids.size())
+	for id in _ids:
+		if id in _minds: continue
+		var mind := Mind.new()
+		mind.ahead = Rounds.chance_of([id, "looks"])
+		mind.thought = _time - seconds
+		_minds[id] = mind
 
 func _forget_gone(people: Dictionary) -> void:
 	for id: String in _sights.keys():
@@ -306,30 +351,29 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 	var best := &""
 	var best_who := ""
 	var from := Vector2(here.x, here.z)
-	if mind.met: _forget_far(mind, people, from)
+	if mind.met: _forget_far(mind, from)
 	for i in _places.size():
-		var squared := _places[i].distance_squared_to(from)
+		var away := _places[i].distance_to(from)
 		# That's most of them
-		if squared > NOTHING * NOTHING: continue
-		var sight := _seen[i]
-		var is_close := squared < CLOSE * CLOSE
-		if not (sight or is_close) or absf(_heights[i] - here.y) > LEVEL: continue
+		if away > _reaches[i]: continue
+		var is_close := away < CLOSE
+		if absf(_heights[i] - here.y) > LEVEL: continue
 		var who := _ids[i]
 		if who == id: continue
 		# Whoever sits there already doesn't have to be greeted
-		if is_close and not (people[who] as Avatar).pose.speed: mind.met[who] = true
-		if not sight:
+		if is_close and _stands[i]: mind.met[who] = true
+		var weight := _weights[i]
+		if not weight:
 			if not is_close or who in mind.met: continue
-			sight = &"comes"
-		var away := sqrt(squared)
-		var its: Array = SIGHTS[sight]
-		if away > its[FAR] or (mind.key and its[WEIGHT] <= now): continue
+			weight = SIGHTS[&"comes"][WEIGHT]
+		if mind.key and weight <= now: continue
 		# Of two that matter as much, the one that's closer
-		var matters: float = its[WEIGHT] + 0.9 * (1 - away / its[FAR])
+		var matters := weight + 0.9 * (1 - away / _reaches[i])
 		if matters <= most: continue
+		var sight := _seen[i] if _seen[i] else &"comes"
 		var key := who + " comes" if sight == &"comes" else "%s %d" % [who, _counts[who]]
 		if key == mind.key or mind.bored.get(key, 0.0) > _time: continue
-		if sight == &"dances" and _into_dance(id, who, (people[who] as Avatar).animal.dance()) >= _long(id, who, sight): continue
+		if sight == &"dances" and _into_dance(id, who, (people[who] as Avatar).animal.dance()) >= _dance_times(id, who).x: continue
 		# Not worth it for some, this time
 		if sight in LITTLE and Rounds.chance_of([id, who, sight, floori(_now / CARES_FOR)]) >= CARES:
 			mind.bored[key] = _time + CARES_FOR - fposmod(_now, CARES_FOR)
@@ -354,10 +398,10 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 	mind.who = best_who
 
 # Whoever went away is greeted again when they come back
-static func _forget_far(mind: Mind, people: Dictionary, from: Vector2) -> void:
+func _forget_far(mind: Mind, from: Vector2) -> void:
 	for who: String in mind.met.keys():
-		var other: Avatar = people.get(who)
-		if other and Vector2(other.at().x, other.at().z).distance_squared_to(from) > GONE * GONE: mind.met.erase(who)
+		var i: int = _which.get(who, -1)
+		if i >= 0 and _places[i].distance_squared_to(from) > GONE * GONE: mind.met.erase(who)
 
 func _watch(id: String, one: Avatar, mind: Mind, people: Dictionary, seconds: float) -> bool:
 	if not mind.key: return false

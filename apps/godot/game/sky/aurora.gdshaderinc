@@ -35,7 +35,7 @@ vec3 aurora_curtain(float x, float up, float seed, float blur) {
 	float fine = blur >= 4.0 ? 0.5 : mix(aurora_noise((x + shift) * 0.24 + t * 0.35), 0.5, smoothstep(1.0, 4.0, blur));
 	float rays = mix(aurora_noise((x + shift) * 0.075 - t * 0.12), 0.5, smoothstep(4.0, 14.0, blur));
 	// Parts of it light up while others fade, and now and then a wave of light runs along
-	float parts = smoothstep(0.22, 0.75, aurora_noise((x + shift) * 0.0042 - t * 0.035));
+	float patches = smoothstep(0.22, 0.75, aurora_noise((x + shift) * 0.0042 - t * 0.035));
 	float wave = pow(aurora_noise((x + shift) * 0.011 + t * 0.3), 3.0);
 	// Each ray ends at its own height
 	float height = up / (0.45 + rays * 0.55);
@@ -51,7 +51,7 @@ vec3 aurora_curtain(float x, float up, float seed, float blur) {
 	vec3 light = color * body * (0.35 + rays * 0.45 + fine * 0.4);
 	light += mix(vec3(0.38, 1.0, 0.36), vec3(1.0, 0.42, 0.62), min(1.0, wave * 2.0) * rose) * edge * (0.25 + fine * 0.35);
 	light += vec3(0.05, 0.75, 0.25) * halo;
-	return light * (0.12 + parts * 0.88) * (0.8 + wave * 1.3) * (1.0 - smoothstep(AURORA_REACH * 0.55, AURORA_REACH, abs(x)));
+	return light * (0.12 + patches * 0.88) * (0.8 + wave * 1.3) * (1.0 - smoothstep(AURORA_REACH * 0.55, AURORA_REACH, abs(x)));
 }
 // For what has the aurora in a mirror: its light from the way that looks, by where it meets each curtain
 vec3 aurora_from(vec3 look) {

@@ -78,6 +78,8 @@ const AGAIN := 10
 # How many pixels wide each of the six sides of a shadow is with these settings. Godot doesn't soften this kind, so only more of
 # them make edges smoother.
 const PIXELS := { &"simple": 1024, &"fine": 2048 }
+# Vulkan needs more of it for the same, and softens these as well
+const MOST_ROOM := 4096
 
 
 # Something that shines. Those with `reach` and `fades` of their own can be brighter or smaller than a lamp.
@@ -208,8 +210,14 @@ static func make_light(is_fire: bool) -> OmniLight3D:
 	return light
 
 
-# For the shadows of both. Each gets all of a quarter of the room there is.
+# For the shadows of both. Each gets all of a quarter of the room there is. With Vulkan, one has two halves, each in a place of its own next to
+# the other, so a quarter for each has to be split up. Both take the first one then, with all four places.
 static func make_room(screen: Viewport, pixels: int) -> void:
+	if ScreenColors.are_needed():
+		screen.positional_shadow_atlas_size = mini(pixels * 4, MOST_ROOM)
+		screen.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
+		for quarter in [1, 2, 3]: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_DISABLED)
+		return
 	screen.positional_shadow_atlas_size = pixels * 2
 	for quarter in 2: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	for quarter in [2, 3]: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_DISABLED)

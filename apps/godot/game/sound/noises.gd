@@ -227,7 +227,7 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 		var last: Audible = _before.get(id)
 		if last:
 			last._owed += seconds
-			if now.is_same: continue
+			if now.is_same or (now.is_quiet and last.is_quiet and not _settles(last)): continue
 			_hear(now, last, last._owed, id == me)
 			last._owed = 0.0
 		else:
@@ -238,7 +238,8 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 
 func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	last._gurgles -= seconds
-	var pulls := now.strokes != last.strokes
+	# Nobody counts them for those who are quiet
+	var pulls := not last.is_quiet and now.strokes != last.strokes
 	if pulls and now.afloat and not now.emote and now.speed > DRIFTING: _play(is_me, &"swim", now.at, USUAL, effort(now.speed))
 	elif pulls and now.afloat and not now.emote and not now.floatie and now.sinking < 0.0: _play(is_me, &"swim", now.at, USUAL, TREADS)
 	var shakes := now.shaking > SHAKING
@@ -266,6 +267,9 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	_settle(now, last, seconds, is_me)
 	if now.pats != last.pats and now.pats > 0: _play(is_me, now.pats_how, now.head, STEPS)
 	_sink(now, last, pulls, is_me)
+
+# Whether someone is still on their way down to the ground, which is heard once they are there
+static func _settles(last: Audible) -> bool: return last._emotes_for < TOUCHES.get(last.emote, 0.0)
 
 # Whoever sits or lies down gets to the ground a moment later, and has to get up again. Their steps are enough for those who walk away.
 func _settle(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:

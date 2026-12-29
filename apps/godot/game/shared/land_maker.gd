@@ -244,6 +244,8 @@ class Branch:
 var progress := Callable()
 ## How long it may take in one frame, in microseconds, or 0 for all at once.
 var most := 0
+## How much of the island is there by now, from 0 to 1.
+var there := 0.0
 
 var _land: Land
 var _seed: int
@@ -278,10 +280,11 @@ func _random_for(part: int) -> LandRandom:
 	return LandRandom.for_part(_seed, part)
 
 
-## Lets a frame pass if this one has worked long enough. `done` is how much of the island is there.
-func _breathe(done: float) -> void:
+## Lets a frame pass if this one has worked long enough. `by_now` is how much of the island is there.
+func _breathe(by_now: float) -> void:
+	there = by_now * GROWN
 	if most == 0 or Time.get_ticks_usec() < _until: return
-	if progress.is_valid(): progress.call(done * GROWN)
+	if progress.is_valid(): progress.call(there)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 	_until = Time.get_ticks_usec() + most
 

@@ -194,11 +194,14 @@ func _init(its_size: StringName, its_seed: int, now := true) -> void:
 	if now: LandMaker.new(self).make()
 
 
-## The same as `Land.new`, but takes a break whenever a frame has worked on it for `most` milliseconds. `progress` gets
-## numbers from 0 to 1.
+## The same as `Land.new`, but in another thread, or, where there are none, with a break whenever a frame has worked on it for
+## `most` milliseconds. `progress` gets numbers from 0 to 1.
 static func grown(its_size: StringName, its_seed: int, progress := Callable(), most := WORKS) -> Land:
 	var land := Land.new(its_size, its_seed, false)
 	var maker := LandMaker.new(land)
+	if Aside.is_there():
+		await Aside.run(maker.make, func() -> void: if progress.is_valid(): progress.call(maker.there))
+		return land
 	maker.progress = progress
 	maker.most = int(most * 1000)
 	await maker.make()

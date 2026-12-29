@@ -5,6 +5,8 @@ extends RefCounted
 
 # Whether nothing about it is different from the last time
 var is_same := false
+# Whether there's nothing to hear of them right now but their feet, and their torch
+var is_quiet := false
 # Their feet, how fast they are over the ground in m/s, and the top of their head
 var at := Vector3.ZERO
 var speed := 0.0
@@ -76,6 +78,7 @@ var _emotes_for := INF
 
 # Takes everything that a change can be heard of
 func copy(from: Audible) -> void:
+	is_quiet = from.is_quiet
 	steps = from.steps
 	emote = from.emote
 	shaking = from.shaking

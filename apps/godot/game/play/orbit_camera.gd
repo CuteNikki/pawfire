@@ -98,6 +98,7 @@ func _init() -> void:
 	camera.near = NEAR
 	camera.far = FAR
 	camera.fov = 50.0
+	camera.environment = ScreenColors.environment()
 	add_child(camera)
 
 func input(event: InputEvent) -> void:

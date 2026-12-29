@@ -26,6 +26,9 @@ static func mix(a: Color, b: Color, amount: float) -> Color:
 
 
 ## As shaders take them.
+# A color for a shader, as it is: Vulkan takes every `Color` that a shader for the world is given for one of the screen, and turns it into light
+static func plain(color: Color) -> Vector3: return Vector3(color.r, color.g, color.b)
+
 static func linear(color: Color) -> Vector3:
 	var light := color.srgb_to_linear()
 	return Vector3(light.r, light.g, light.b)

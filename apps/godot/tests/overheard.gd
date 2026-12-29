@@ -4,6 +4,7 @@ extends "res://tests/checks.gd"
 const ANN := "ann"
 const BEN := "ben"
 const FRAME := 1.0 / 60
+const STEPS: Array[StringName] = [&"dirt", &"grass", &"sand", &"wet_sand", &"wood", &"stone", &"snow"]
 
 var session: Session
 var world: World
@@ -20,6 +21,7 @@ func run() -> void:
 	await jumps()
 	await arrives()
 	await someone_comes()
+	await sits_down()
 	await a_game_ends()
 	world.free()
 	session.free()
@@ -71,9 +73,9 @@ func arrives() -> void:
 	say({ type = "correct", pose = pose_at(there + Vector3(0.5, 0, 0)) })
 	is_equal(await since(), [], "but not for a small step aside")
 
-# Those who come grow
+# Those who come grow. Not in the fire, which is on the other side.
 func someone_comes() -> void:
-	var at := world.player.body.place() + Vector3(2, 0, 0)
+	var at := world.player.body.place() - Vector3(2, 0, 0)
 	say({ type = "joined", player = {
 		id = BEN, number = 1, name = "Ben", look = Looks.random_look(PawRandom.new(7).next), pose = pose_at(at), floatie = false, light = false,
 		fishing = null, carries = null, snack = null, snowball = false, emote = null, afk = false,
@@ -82,6 +84,20 @@ func someone_comes() -> void:
 	is_true(ben.scale.x < 0.1, "someone who comes begins small")
 	await create_timer(RemoteAvatar.COMES + 0.2).timeout
 	is_near(ben.scale.x, 1.0, "and grows", 0.0001)
+
+# Nobody listens closely to those who only stand around, but sitting down is heard once they're on the ground
+func sits_down() -> void:
+	var ben: RemoteAvatar = world.others[BEN]
+	ben.animal.set_look(ben.animal.look.merged({ neck = "none" }, true))
+	Sounds.listen(ben.at(), 0.0)
+	await create_timer(0.5).timeout
+	is_true(ben.audible.is_quiet, "whoever stands around is quiet")
+	await since()
+	say({ type = "emote", id = BEN, emote = "sit", dance = null })
+	await create_timer(0.3).timeout
+	is_equal((await since()).filter(func(name: StringName) -> bool: return name in STEPS), [], "nothing touches the ground yet")
+	await create_timer(0.5).timeout
+	is_equal((await since()).filter(func(name: StringName) -> bool: return name in STEPS).size(), 1, "it's heard once they sit")
 
 # The last piece is put down before it's over
 func a_game_ends() -> void:

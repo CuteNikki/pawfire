@@ -108,4 +108,4 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * seen;
 	if (lines == 0.0) POSITION = vec4(0.0);
 }
-void fragment() { ALBEDO = screen(mix(INK, haze_color, smoothstep(haze_near, haze_far, -VERTEX.z))); }
+void fragment() { ALBEDO = AS_ON_SCREEN(screen(mix(INK, haze_color, smoothstep(haze_near, haze_far, -VERTEX.z)))); }

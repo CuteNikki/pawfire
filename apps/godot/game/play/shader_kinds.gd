@@ -8,6 +8,8 @@ const FILE := "res://made/shader-kinds.bytes"
 const FOLDER := "res://game"
 # Instead of a shader, for shadows of what isn't painted by itself
 const NONE := ""
+# What each corner has of quads, balls and all others that Godot makes itself
+const SIMPLE := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV
 
 class Kind:
 	extends RefCounted
@@ -22,6 +24,8 @@ class Kind:
 	var is_lit := false
 	# All the layers something of it is on, as fires, lamps and their shadows leave some out
 	var layers := 0
+	# What the meshes are made of that are drawn with it, each as [what its corners make, what each of them has]: `Pipelines` needs one of each
+	var makes: Array[Array] = []
 
 	# Whether it's drawn once more for every lamp close to it
 	func is_lit_by_lamps() -> bool: return is_lit and layers & Lamps.LIGHTS != 0
@@ -37,33 +41,37 @@ static func read() -> ShaderKinds:
 		kind.casts = about.casts
 		kind.is_lit = about.lit
 		kind.layers = int(about.layers)
+		for make: Array in about.makes: kind.makes.append([int(make[0]), int(make[1])])
 	return kinds
 
 func write() -> void:
 	var file := FileAccess.open(FILE, FileAccess.WRITE)
 	all.sort_custom(func(a: Kind, b: Kind) -> bool: return a.shader < b.shader or a.shader == b.shader and a.is_many < b.is_many)
-	file.store_line("[\n%s\n]" % ",\n".join(all.map(func(kind: Kind) -> String: return JSON.stringify({ shader = kind.shader, many = kind.is_many, seen = kind.is_seen, casts = kind.casts, lit = kind.is_lit, layers = kind.layers }))))
+	file.store_line("[\n%s\n]" % ",\n".join(all.map(func(kind: Kind) -> String: return JSON.stringify({ shader = kind.shader, many = kind.is_many, seen = kind.is_seen, casts = kind.casts, lit = kind.is_lit, layers = kind.layers, makes = kind.makes }))))
 
 func has(shader: String, is_many: bool) -> bool: return _known.has(_key(shader, is_many))
 
 # Takes in everything there is below a node, whether it can be seen right now or not
 func collect(from: Node) -> void:
 	for node: GeometryInstance3D in from.find_children("*", "GeometryInstance3D", true, false):
+		var mesh := _mesh_of(node)
 		if node.material_override:
 			add(node.material_override, node)
 			continue
-		var mesh: Mesh = null
-		if node is MeshInstance3D: mesh = node.mesh
-		elif node is MultiMeshInstance3D and node.multimesh: mesh = node.multimesh.mesh
 		for surface in mesh.get_surface_count() if mesh else 0:
 			var own: Material = node.get_active_material(surface) if node is MeshInstance3D else mesh.surface_get_material(surface)
-			add(own, node)
+			add(own, node, surface)
+
+static func _mesh_of(node: GeometryInstance3D) -> Mesh:
+	if node is MeshInstance3D: return node.mesh
+	if node is GPUParticles3D: return node.draw_pass_1
+	return node.multimesh.mesh if node is MultiMeshInstance3D and node.multimesh else null
 
 # What something has instead of its own material while it's between the camera and the player
 func collect_clear(from: GivingWay) -> void: for thing in from.things: add(thing.clear, thing.node)
 
-# Shadows alone may be of nothing in particular, which is null
-func add(material: Material, from: GeometryInstance3D) -> void:
+# Shadows alone may be of nothing in particular, which is null. It's for all surfaces of the mesh, or `only` for one.
+func add(material: Material, from: GeometryInstance3D, only := -1) -> void:
 	if not material or material is ShaderMaterial and material.shader.resource_path:
 		var path: String = material.shader.resource_path if material else NONE
 		var kind := _of(path, not from is MeshInstance3D)
@@ -71,7 +79,14 @@ func add(material: Material, from: GeometryInstance3D) -> void:
 		if from.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: kind.casts = true
 		if material and "unshaded" not in material.shader.code: kind.is_lit = true
 		kind.layers |= from.layers
-	if material and material.next_pass: add(material.next_pass, from)
+		var mesh := _mesh_of(from)
+		for surface in range(mesh.get_surface_count()) if mesh else []:
+			var make := _make_of(mesh, surface)
+			if only in [-1, surface] and make not in kind.makes: kind.makes.append(make)
+	if material and material.next_pass: add(material.next_pass, from, only)
+
+static func _make_of(mesh: Mesh, surface: int) -> Array:
+	return [int(mesh.surface_get_primitive_type(surface)), int(mesh.surface_get_format(surface))] if mesh is ArrayMesh else [int(Mesh.PRIMITIVE_TRIANGLES), SIMPLE]
 
 func _of(shader: String, is_many: bool) -> Kind:
 	var key := _key(shader, is_many)

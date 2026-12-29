@@ -65,6 +65,9 @@ var at: Vector3:
 # How bright it is, from 0 to 1. It lights up once it's out.
 var strength: float:
 	get: return light.glow
+# Whether there's nothing of it left to see
+var is_idle: bool:
+	get: return not on and not tried and _drawn == 0.0
 var is_out: bool:
 	get: return on and strength > 0.0
 
@@ -139,6 +142,8 @@ func hold() -> void:
 # Before the animal moves. It's put away while there's no paw left for it.
 func reach(seconds: float, has_no_paws := false) -> void:
 	var out := (on or tried) and not has_no_paws
+	# From the start it's held the way they sit by then
+	if _drawn == 0.0: _seated = float(_animal.emote == &"sit")
 	_drawn = clampf(_drawn + (seconds / DRAW_OUT if out else -seconds / DRAW_AWAY), 0.0, 1.0)
 	_seated += (float(_animal.emote == &"sit") - _seated) * (1.0 - exp(-8.0 * seconds))
 	_animal.has_lamp = out or _drawn > LIGHTS_UP
