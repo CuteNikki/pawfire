@@ -112,21 +112,22 @@ static func the() -> Sounds:
 
 # Plays a sound once, as another one of its kind than the last time. `volume` is next to how loud it usually is, `pitch` 2 is an
 # octave higher, and `after` in how many seconds. Without it being there yet, it's just not heard.
-static func play(name: StringName, volume := 1.0, pitch := 1.0, after := 0.0) -> void: the()._play(name, volume, pitch, after, null)
+static func play(name: StringName, volume := 1.0, pitch := 1.0, after := 0.0) -> void: the()._play(name, volume, pitch, after, null, true)
 
-# The same from a place that can be heard from `reach` metres away. Returns what plays it, or null, for `fade_out`.
-static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.0, pitch := 1.0, after := 0.0) -> Node:
+# The same from a place that can be heard from `reach` metres away. It's the player's own if `is_own`, however
+# close others are. Returns what plays it, or null, for `fade_out`.
+static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.0, pitch := 1.0, after := 0.0, is_own := false) -> Node:
 	var away := the().ears.position.distance_to(place)
-	return the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null)
+	return the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null, is_own)
 
 # The same for what everyone around hears at once: always that `take` of it, counted on and on, and exactly that pitch, where
 # `higher` goes from -1 to 1 for as much as the recipe says it varies
 static func play_take(name: StringName, take: int, higher: float, place: Vector3, reach: float, volume := 1.0) -> void:
 	var away := the().ears.position.distance_to(place)
-	the()._play(name, volume * fading(away, reach), 1.0, 0.0, place if away > HERE else null, 0.0, take, higher)
+	the()._play(name, volume * fading(away, reach), 1.0, 0.0, place if away > HERE else null, false, 0.0, take, higher)
 
 # The same from a direction, wherever that is, without the first `skip` seconds of it
-static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0, skip := 0.0) -> void: the()._play(name, volume, pitch, 0.0, place, skip)
+static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0, skip := 0.0) -> void: the()._play(name, volume, pitch, 0.0, place, false, skip)
 
 # Ends a sound before it's over, in so many seconds. `player` is what `play_at` gave back for it, which may play others by now.
 static func fade_out(name: StringName, player: Node, seconds: float) -> void:
@@ -223,14 +224,13 @@ func is_silenced(name: StringName) -> bool:
 	var silenced: Array = settings.silenced
 	return not silenced.is_empty() and SoundRecipes.kinds_of(name).any(func(kind: StringName) -> bool: return kind in silenced)
 
-func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant, skip := 0.0, take := -1, higher := 0.0) -> Node:
+func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant, is_own: bool, skip := 0.0, take := -1, higher := 0.0) -> Node:
 	if volume <= SMALL or not _is_awake or not is_inside_tree() or is_silenced(name): return null
 	var now := Time.get_ticks_msec()
 	if after > 0.0:
-		_soon.append({ at = now + after * 1000.0, name = name, volume = volume, pitch = pitch, place = place })
+		_soon.append({ at = now + after * 1000.0, name = name, volume = volume, pitch = pitch, place = place, is_own = is_own })
 		return null
 	var one := cooked(name)
-	var is_own := place == null
 	var before := _own_at if is_own else _others_at
 	if one == null or (_playing >= MOST and not is_own) or now - before.get(name, -APART) < APART: return null
 	var count := one.variants.size()
@@ -243,10 +243,9 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.stream = one.variants[variant]
 	player.bus = recipe.group
 	player.pitch_scale = pitch * 2.0 ** (randf_range(-varies, varies) if take < 0 else higher * varies)
-	# Whatever is in the middle of the world is the player's own
 	var left := _again(name, volume, now) if not is_own or not recipe.group in IN_SIGHT else 1.0
-	player.volume_linear = recipe.level * volume * left * (MIDDLE if is_own else 1.0)
-	if not is_own: player.attenuation_filter_cutoff_hz = NO_FILTER if recipe.group == SoundRecipes.WORLD and not recipe.has(&"far") else FILTER
+	player.volume_linear = recipe.level * volume * left * (MIDDLE if place == null else 1.0)
+	if place != null: player.attenuation_filter_cutoff_hz = NO_FILTER if recipe.group == SoundRecipes.WORLD and not recipe.has(&"far") else FILTER
 	_playing += 1
 	player.play(skip)
 	played.emit(name, volume, pitch, place)
@@ -303,7 +302,7 @@ func _process(seconds: float) -> void:
 	for one: Dictionary in _soon.duplicate():
 		if now < one.at: continue
 		_soon.erase(one)
-		_play(one.name, one.volume, one.pitch, 0.0, one.place)
+		_play(one.name, one.volume, one.pitch, 0.0, one.place, one.is_own)
 	for one in _loops.duplicate(): one.step(seconds)
 	for fade: Dictionary in _fades.duplicate(): _fade(fade, seconds)
 	if _waiting: _prepare(_waiting.pop_front())

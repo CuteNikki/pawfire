@@ -153,7 +153,7 @@ func _init(its_session: Session) -> void:
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
-	heaven.feet.brushed.connect(func(_id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount))
+	heaven.feet.brushed.connect(func(id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount, id == session.you))
 	heaven.feet.ground_at = ground_below
 
 func _ready() -> void:
