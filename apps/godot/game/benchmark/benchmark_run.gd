@@ -229,6 +229,7 @@ func _try_qualities(chosen: Dictionary) -> void:
 	actor.set_sky(scene.sky)
 	await scene.begin.call(actor)
 	await _settle(scene, ServerClock.here())
+	is_covered = true
 	for quality: StringName in Settings.QUALITIES:
 		if not _begin(QUALITY_STEP + quality): return
 		# Everyone is there already, so it's only about the change
