@@ -58,8 +58,7 @@ float above(float edge, float value) {
 	return smoothstep(edge - soft, edge + soft, value);
 }
 
-void fragment() {
-	BEGIN;
+vec3 painted() {
 	float edge = about_at(spot.xz).a;
 	vec2 p = spot.xz;
 	// Only seen where one kind of ground ends
@@ -93,7 +92,19 @@ void fragment() {
 		lies *= settled_above(spot.y + (drift - 0.5) * 0.3 - 0.23);
 		ground = mix(ground, SNOW * (0.93 + drift * 0.1), lies);
 	}
-	paint = ground;
+	return ground;
 }
 
+void fragment() {
+	BEGIN;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// All lights are in the same round there
+	paint = painted();
+#endif
+}
+
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+void light() { if (!adds_nothing(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR)) LIGHT_UP_AS(painted()); }
+#else
 void light() { LIGHT_UP; }
+#endif

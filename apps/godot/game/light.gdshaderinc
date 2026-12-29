@@ -126,7 +126,8 @@ float sooner_at(float away) { return away < shadow_split.x ? away - shadow_split
 #else
 #define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0); CHANGE_SOFTLY
 #endif
-#define LIGHT_UP DIFFUSE_LIGHT += lit(NORMAL, LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, ATTENUATION, INV_VIEW_MATRIX)
+#define LIGHT_UP_AS(painted) DIFFUSE_LIGHT += lit(painted, NORMAL, LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, ATTENUATION, INV_VIEW_MATRIX)
+#define LIGHT_UP LIGHT_UP_AS(paint)
 
 float sun_tone(float towards, float shadow) {
 #ifdef LAMBERT
@@ -145,6 +146,9 @@ float sun_tone(float towards, float shadow) {
 const vec2 CAST_FADES = vec2(0.17, 0.55);
 // Past that share of its reach, none of its shadows are left. That light is in the round of the sun.
 bool is_past(vec4 at) { return distance(at.xyz, stands_at) >= at.w * CAST_FADES.y; }
+// Whether the round of this light has nothing to add here. What's slow to paint is best painted after that: with OpenGL, everything that a
+// fire or a lamp gets to is drawn once more for each.
+bool adds_nothing(bool is_sun, vec3 color) { return !is_sun && is_past(color.r > color.g ? fire_at : lamp_at); }
 // How much further Godot takes their light to reach (`MARGIN` of lamps.gd)
 const float REACH_MARGIN = 1.05;
 // `back` is the way to the camera's back. Godot's light gets weaker with how far away it takes something to be, which isn't where it is.
@@ -200,13 +204,14 @@ float past_table(vec4 lamp, vec2 turned) {
 }
 
 // What there is to see for this much light, without any haze
-vec3 seen(vec3 falls) {
-	vec3 comes = paint * falls + glow;
+vec3 seen_as(vec3 painted, vec3 falls) {
+	vec3 comes = painted * falls + glow;
 #ifdef SOFT
-	comes = (comes + paint * rim) * 0.9;
+	comes = (comes + painted * rim) * 0.9;
 #endif
 	return comes;
 }
+vec3 seen(vec3 falls) { return seen_as(paint, falls); }
 float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
 // Haze comes over everything last, in the colors of the screen, as in three.js. Up close there's none to work out.
 vec3 in_haze(vec3 color) {
@@ -216,13 +221,13 @@ vec3 in_haze(vec3 color) {
 }
 
 // What another light makes of it, as what gets the right step on the screen when it's added there
-vec3 added(vec3 before, vec3 after) { return shown((screen(seen(after)) - screen(seen(before))) * (1.0 - haze_at(is_away))); }
+vec3 added(vec3 painted, vec3 before, vec3 after) { return shown((screen(seen_as(painted, after)) - screen(seen_as(painted, before))) * (1.0 - haze_at(is_away))); }
 
 // What `LIGHT_UP` adds. The fire's light is red for Godot, and that of the lamp green, to tell them apart. Neither gets
 // weaker with distance there but at the very end of its reach.
-vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inverse_view) {
+vec3 lit(vec3 painted, vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inverse_view) {
 	vec3 normal = normalize((inverse_view * vec4(view_normal, 0.0)).xyz);
-	if (studio == 1) return shown(screen(seen(mix(STUDIO_BELOW, STUDIO_ABOVE, normal.y * 0.5 + 0.5) + STUDIO_SUN * sun_tone(dot(normal, STUDIO_WAY), 1.0))));
+	if (studio == 1) return shown(screen(seen_as(painted, mix(STUDIO_BELOW, STUDIO_ABOVE, normal.y * 0.5 + 0.5) + STUDIO_SUN * sun_tone(dot(normal, STUDIO_WAY), 1.0))));
 	if (studio == 2) return shown(screen(STUDIO_SHAPE));
 #ifndef ONE_ROUND
 	bool is_past_fire = is_past(fire_at);
@@ -239,16 +244,16 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 #ifdef ONE_ROUND
 	// The two with shadows as well, but without those
 	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
-	return in_haze(seen(light));
+	return in_haze(seen_as(painted, light));
 #else
 	if (is_past_fire && fire_light.r > 0.0) light += of_lamp(fire_at, fire_light, normal);
 	if (is_past_lamp && lamp_light.r > 0.0) light += of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
-	if (is_sun) return in_haze(seen(light));
+	if (is_sun) return in_haze(seen_as(painted, light));
 	if (color.r > color.g) {
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
-		return added(light, light + fire * of_shadow(fire_at, attenuation, inverse_view[2].xyz));
+		return added(painted, light, light + fire * of_shadow(fire_at, attenuation, inverse_view[2].xyz));
 	}
 	if (!is_past_fire) light += of_lamp(fire_at, fire_light, normal);
-	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
+	return added(painted, light, light + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
 #endif
 }
