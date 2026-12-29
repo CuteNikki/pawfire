@@ -55,12 +55,16 @@ const VISIBILITY := { "least": 20, "usual": 100, "most": 100, "step": 10 }
 # In percent of all the way
 const DEAD_ZONE := { "least": 4, "usual": 18, "most": 50, "step": 2 }
 const PERCENT := { "least": 0, "usual": 100, "most": 100, "step": 1 }
+# In percent of the pixels along each side that there are otherwise
+const SHARPNESS := { "least": 67, "usual": 100, "most": 100, "step": 1 }
 
 # Every setting: what it can be, as a list, limits, or its type for what's only looked at with care. The usual one is first below.
 const OPTIONS: Dictionary[StringName, Variant] = {
 	# Whether everything down to the particles goes along with how well the game runs
 	&"auto_quality": TYPE_BOOL,
 	&"resolution": [&"half", &"most", &"full", &"extra"],
+	# How sharp the island is with that while the quality takes care of itself, which nobody chooses: see `Sharpness`
+	&"sharpness": SHARPNESS,
 	# Static ones are only those of what stands still, such as trees and tents
 	&"shadows": [&"off", &"static", &"simple", &"fine"],
 	&"shadow_distance": [&"near", &"usual", &"far"],
@@ -200,7 +204,10 @@ static func _wants_less_motion() -> bool:
 
 # How many pixels the island is drawn with for each one of the page, along one side. On screens with very fine pixels, twice as many
 # as the page has are enough.
-static func picture_scale() -> float: return minf(1.0, 2.0 / pixel_density()) * RESOLUTIONS[of(&"resolution")]
+static func picture_scale() -> float:
+	var share: float = RESOLUTIONS[of(&"resolution")]
+	if of(&"auto_quality"): share = maxf(share * of(&"sharpness") / 100.0, minf(share, RESOLUTIONS[&"half"]))
+	return minf(1.0, 2.0 / pixel_density()) * share
 static func pixel_density() -> float: return maxf(1.0, (Engine.get_main_loop() as SceneTree).root.content_scale_factor)
 # Whether it's a device that's mostly used with fingers
 static func is_phone() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")

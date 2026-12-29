@@ -30,6 +30,28 @@ func run() -> void:
 	var stops := play(func(_level: int, minute: float) -> float: return QualityKeeper.smoothness(second(60, [300.0] if int(minute * 60) % 2 else [])), 5, 3, 3)
 	is_equal(stops, [3], "A phone that stops every other second, and is smooth in between, keeps its quality")
 
+	# A phone that has room to spare for 17 seconds, and then draws less than half as much in the same time
+	var phone := func(sharp: float, second: int) -> float: return minf(60.0, 1000.0 / ((5.0 + 20.0 * (sharp / 100.0) ** 2) * (1.0 if second > 17 else 0.45)))
+	var steps := sharpen(phone, 120)
+	is_equal(steps[17], 100.0, "It's as sharp as can be while that's smooth")
+	is_true(phone.call(steps[28], 28) >= 60.0 * Sharpness.SMOOTH, "Ten seconds after a phone turned down, it's smooth again: %s" % [steps.slice(15, 30)])
+	is_true(steps.slice(30).all(func(sharp: float) -> bool: return sharp >= 60.0), "And no less sharp than it has to be")
+	var changes := 0
+	var long := sharpen(phone, 1800)
+	for i in range(60, long.size()): if long[i] != long[i - 1]: changes += 1
+	is_true(changes <= 16, "It hardly tries for more in half an hour: %d changes" % changes)
+	is_equal(sharpen(func(_sharp: float, second: int) -> float: return 60.0 if second > 30 else 40.0, 600)[-1], 100.0, "It gets sharp again once there's room")
+	var busy := sharpen(func(_sharp: float, _second: int) -> float: return 35.0, 60)
+	is_equal(busy[-1], 100.0, "It's sharp if fewer pixels don't help: %s" % [busy])
+	is_equal(sharpen(func(_sharp: float, second: int) -> float: return 40.0 if second % 5 == 0 else 60.0, 60)[-1], 100.0, "One slow second doesn't matter")
+
+# How sharp it is after each second, with as many frames as there are then
+func sharpen(frames_at: Callable, seconds: int) -> Array:
+	var keeper := Sharpness.new()
+	var all := [100.0]
+	for second in seconds: all.append(keeper.add(frames_at.call(all[-1], second), INF, all[-1]))
+	return all
+
 # A second with that many frames, and some more
 func second(frames: int, more := []) -> PackedFloat32Array:
 	var all: PackedFloat32Array = []

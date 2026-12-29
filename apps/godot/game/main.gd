@@ -57,7 +57,7 @@ func _ready() -> void:
 	if SoundLog.is_wanted(): add_child(SoundLog.new())
 	Settings.the.changed.connect(_follow_setting)
 	WindowMode.start(get_window())
-	for setting: StringName in [&"display", &"frames", &"resolution", &"smoothing", &"speakers_id"]: _follow_setting(setting)
+	for setting: StringName in [&"display", &"frames", &"resolution", &"sharpness", &"smoothing", &"speakers_id"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
 	# The island is made while the browser still compiles what it takes to draw it, so nothing of it may be drawn that early
 	get_viewport().disable_3d = OS.has_feature("web") or ShaderTour.is_due()
@@ -133,7 +133,7 @@ func _follow_setting(setting: StringName) -> void:
 			# While they are unplugged, it's whatever the device uses
 			var called := speakers if speakers and speakers in AudioServer.get_output_device_list() else "Default"
 			if AudioServer.output_device != called: AudioServer.output_device = called
-		&"resolution":
+		&"resolution", &"sharpness", &"auto_quality":
 			var is_scaled := get_viewport().scaling_3d_scale != 1.0
 			if world.scene and is_scaled != (Settings.picture_scale() != 1.0): await BrowserPage.prepare_shaders(world.season_seen())
 			get_viewport().scaling_3d_scale = Settings.picture_scale()

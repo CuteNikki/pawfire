@@ -3,6 +3,7 @@ extends Timer
 # Goes down through the levels of quality while the game doesn't run smoothly, as others come along or a phone gets hot, and up
 # again once it does (quality.ts). If less to draw doesn't help, something else is slow, and it goes back to how it was. Moments in
 # which everything stops don't count: they come from making something new, which another quality would only do more of.
+# On screens with fine pixels, how sharp the island is goes down before all of that: see `Sharpness`.
 
 # Fewer frames than this in a second don't feel smooth, and with a limit there are never quite as many as that
 const SMOOTH := 50.0
@@ -21,6 +22,8 @@ const LEAST_REST := 60
 const MOST_REST := 960
 # How many times as long as usual a frame takes when the game stopped for a moment
 const STOPS := 4.0
+# How many pixels there are in one of the page, along each side, on a screen with fine ones
+const FINE := 1.5
 
 # The level it never goes above, which has the lowest number
 var best := 0
@@ -37,6 +40,7 @@ var _is_raised := false
 var _resting := 0
 var _rest := LEAST_REST
 var _was_auto := false
+var _sharpness := Sharpness.new()
 # How long each frame of the last second took, in ms, and when the last one was
 var _frames: PackedFloat32Array = []
 var _last := 0
@@ -84,8 +88,22 @@ func _look() -> void:
 		_counts.clear()
 		_skips = SETTLES
 		return
-	var next := add(smoothness(frames), frames_wanted())
+	var smooth := smoothness(frames)
+	if Settings.pixel_density() >= FINE and _sharpen(smooth): return
+	var next := add(smooth, frames_wanted())
 	if next >= 0: Settings.change(Settings.levels[next])
+
+# Whether that's enough for now, with nothing else to change
+func _sharpen(frames: float) -> bool:
+	var limit: StringName = Settings.of(&"frames")
+	var now: float = Settings.of(&"sharpness")
+	var next := _sharpness.add(frames, INF if limit == &"all" else float(String(limit)), now)
+	if next != now: Settings.change({ &"sharpness": int(next) })
+	var is_enough := next != now or (frames < frames_wanted() and not _sharpness.is_done(now))
+	if is_enough:
+		_counts.clear()
+		_skips = SETTLES
+	return is_enough
 
 static func _level_of(values: Dictionary) -> int:
 	for i in Settings.levels.size():
