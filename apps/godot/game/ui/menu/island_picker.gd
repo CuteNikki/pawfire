@@ -39,7 +39,7 @@ func render() -> Variant:
 	var ours := _ours()
 	var shown := _shown()
 	var is_other := shown != ours
-	var side := minf(Ui.size.y * HIGH, 400)
+	var side := minf(Ui.room().y * HIGH, 400)
 	var button := func(words: String, does: Callable, more := {}) -> Dictionary: return H.button(words, more.get(&"kind", &"Outline"), does, { &"size_flags_horizontal": H.FILL }.merged(more.get(&"set", {})))
 	return H.column([
 		H.row(IslandPicture.of(shown.island, shown.seed, { &"compares": true, &"custom_minimum_size": Vector2(side, side), &"size_flags_horizontal": 0 }), 0, { &"alignment": BoxContainer.ALIGNMENT_CENTER }) if Ui.size.x > side * 1.5 \

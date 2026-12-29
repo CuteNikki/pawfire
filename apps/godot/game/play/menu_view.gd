@@ -39,6 +39,8 @@ var fit := DISTANCE
 # Where the camera was before the character had to pose for it while playing: { yaw, pitch, distance }
 var _posing := {}
 var _shift := Vector2.ZERO
+# What the picture was last fitted to
+var _safe := Vector4.ZERO
 
 func _init(its_world: World) -> void: world = its_world
 
@@ -100,7 +102,10 @@ func resize() -> void:
 	var size := world.above.size
 	if not size.x or not size.y: return
 	var orbit := world.orbit
-	orbit.camera.fov = FIELD_OF_VIEW if is_posing() else float(Settings.of(&"field_of_view"))
+	_safe = Ui.safe
+	# That's for what isn't behind the bars of a phone. There's more to see in there, nothing gets larger for it.
+	var seen := deg_to_rad(float(Settings.of(&"field_of_view")))
+	orbit.camera.fov = FIELD_OF_VIEW if is_posing() else rad_to_deg(atan(tan(seen / 2) * size.y / (size.y - Ui.safe.y - Ui.safe.w)) * 2)
 	orbit.looks_up = not is_posing()
 	if is_posing():
 		# Not even next to a menu that covers nearly everything does it end up far away
@@ -122,14 +127,17 @@ func resize() -> void:
 
 func _wanted_shift() -> Vector2:
 	if is_posing(): return Vector2(-left / 2.0, (bottom - top) / 2.0)
-	if not world.table.wants_panel: return Vector2.ZERO
+	# In the middle of what isn't behind those bars
+	var middle := Vector2(0, (Ui.safe.w - Ui.safe.y) / 2)
+	if not world.table.wants_panel: return middle
 	# On a phone held sideways, the buttons at the top would be over the far corner of the board
 	var size := world.above.size
-	var half := (size.y - world.table.panel()) * BOARD_HALF
+	var half := (size.y - Ui.safe.y - Ui.safe.w - world.table.panel()) * BOARD_HALF
 	var over := clampf(size.x / 2.0 + half - (size.x - BUTTONS - Ui.safe.z), 0.0, maxf(0.0, size.x / 2.0 - half)) if Ui.is_flat() and Ui.device == &"touch" else 0.0
-	return Vector2(over, world.table.panel() / 2.0)
+	return middle + Vector2(over, world.table.panel() / 2.0)
 
 func update(seconds: float) -> void:
+	if _safe != Ui.safe: resize()
 	var wanted := _wanted_shift()
 	if _shift == wanted: return
 	_shift = _shift.lerp(wanted, 1 - exp(-SHIFTS * seconds))

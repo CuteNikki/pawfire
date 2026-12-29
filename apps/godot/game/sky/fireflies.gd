@@ -19,12 +19,15 @@ const SEED := 77
 const FIRST := 0.5
 const ALL := 0.95
 const PRIORITY := 15
+# How long the first ones take to light up once there are flowers, in seconds
+const LIGHTS_UP := 3.0
 
 # Where each lives, and when it blinks
 var homes := PackedVector3Array()
 var beats := PackedFloat32Array()
 # How much of the way each drifts
 var shares := PackedFloat32Array()
+var _lit := 0.0
 
 func _init() -> void:
 	multimesh = MultiMesh.new()
@@ -37,19 +40,22 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
-# Around these flowers, on an island or on none
+# Around these flowers, on an island or on none. There are none of them without flowers, as long as those are still growing.
 func settle(flowers: PackedVector3Array, land: Land = null, obstacles: Obstacles = null) -> void:
 	var random := PawRandom.new(SEED)
 	var bounds := AABB()
 	homes.clear()
 	beats.clear()
 	shares.clear()
+	_lit = 0.0
+	visible = false
+	if not flowers: return
 	for i in COUNT:
 		var home := Vector3.ZERO
 		var share := 0.0
 		# Wherever it can drift the furthest
-		for k in TRIES if flowers and obstacles else 1:
-			var flower := flowers[floori(random.next() * flowers.size())] if flowers else Vector3.ZERO
+		for k in TRIES if obstacles else 1:
+			var flower := flowers[floori(random.next() * flowers.size())]
 			var spot := flower + Vector3(random.between(-AROUND, AROUND), random.between(HEIGHT.x, HEIGHT.y), random.between(-AROUND, AROUND))
 			if land: spot.y = maxf(spot.y, _ground(land, spot) + RISES + CLEAR)
 			var room := _room(obstacles, spot) if obstacles else 1.0
@@ -80,8 +86,10 @@ static func _room(obstacles: Obstacles, spot: Vector3) -> float:
 	for share in SHARES: if obstacles.is_open(spot, share * DRIFTS * sqrt(2) + CLEAR): return share
 	return SHARES[-1] / 2 if obstacles.is_open(spot, CLEAR) else 0.0
 
-func update(dark: float, share := 1.0) -> void:
-	var out := smoothstep(FIRST, ALL, dark)
+func update(dark: float, seconds: float, share := 1.0) -> void:
+	if not homes: return
+	_lit = minf(1.0, _lit + seconds / LIGHTS_UP)
+	var out := smoothstep(FIRST, ALL, dark) * _lit
 	visible = out > 0 and share > 0
 	if not visible: return
 	multimesh.visible_instance_count = ceili(COUNT * share)
