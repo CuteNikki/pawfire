@@ -5,6 +5,8 @@ const CAMPS: Array[Array] = [["huge", 153], ["huge", 5]]
 const SEASONS: Array[StringName] = [&"halloween", &"easter", &"christmas", &"pride", &"valentines", &"newyear", &"summer"]
 const EYES := Vector3(3, 2.5, 5)
 const STEP := 0.05
+# When a fire that was just lit is loudest, in seconds: at least a small flame has to be there by then
+const FIRST_FLAME := 0.18
 const LONGEST := 400
 # The kind of what a tent is covered with, in game/island/thing.gdshaderinc
 const CLOTH := 14
@@ -50,8 +52,13 @@ func _test() -> void:
 			_check(pictures < LONGEST, "%s gets there" % season)
 		var small := 1
 		Here.set_lit(small, true)
+		var spot := things.flames_at(small)
+		_check(things.flames_near(spot) == 0.0, "a fire that was just lit neither burns nor crackles")
+		for i in ceili(FIRST_FLAME / STEP): things.update(STEP, camera, EYES, 1)
+		var first := things.flames_near(spot)
+		_check(first > 0.35 and first < 0.6, "its first flame is there with the sound of it, and small")
 		for i in 100: things.update(STEP, camera, EYES, 1)
-		_check(things.glow_of(small) == 1.0, "a fire catches")
+		_check(things.glow_of(small) == 1.0 and things.flames_near(spot) == 1.0, "a fire catches")
 		_snowball(things, small)
 		Here.set_lit(small, false)
 		for i in 200: things.update(STEP, camera, EYES, 1)

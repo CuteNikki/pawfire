@@ -950,6 +950,7 @@ func _listen(seconds: float) -> void:
 	ambience.lightning = heaven.lightning if weather.is_stormy() else {}
 	ambience.fireworks = heaven.fireworks
 	ambience.is_home = not player.is_playing
+	ambience.flames = scene.things.flames_near(me.at())
 	ambience.has_roof = Surfaces.has_roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()

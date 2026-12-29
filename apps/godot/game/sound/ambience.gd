@@ -19,6 +19,8 @@ var fireworks: Fireworks
 var has_roof := false
 # Whether it's the home screen, where the fire is only there behind the music
 var is_home := false
+# How high the flames of the closest fire are, from 0 to 1: one that was just lit crackles as little as it burns
+var flames := 1.0
 # Whether there are animals at all, where the birds and gulls are that are awake, and the closest bee, or null
 var animals := true
 var birds := PackedVector3Array()
@@ -220,7 +222,7 @@ func _flow(seconds: float) -> void:
 	_river.set_volume(_stream, _bank_at)
 
 func _burn(ears: Vector3) -> void:
-	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) * _fire_share if _burns else 0.0, _flames)
+	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) * _fire_share * flames if _burns else 0.0, _flames)
 	if not _burns: return
 	_hiss()
 	var drops := floori(SharedTime.exact / SIZZLES)
