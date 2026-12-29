@@ -63,6 +63,10 @@ func _twice(ui: GameUi, game: Asked) -> void:
 	is_true(ui.hud.act(&"accept", true) and game.joined.is_empty(), "but not with the same press again")
 	ui.hud._party_offer.accept()
 	is_true(game.joined.is_empty(), "nor a tap")
+	for i in 4:
+		await create_timer(KeyTurns.PAUSE / 2000.0).timeout
+		ui.hud.act(&"accept", true)
+	is_true(game.joined.is_empty(), "nor for as long as they go on pressing it")
 	await _pause()
 	ui.hud.act(&"accept", true)
 	is_equal(game.joined, ["d"] as Array[String], "after a moment it is")

@@ -27,4 +27,9 @@ func follow(what: String) -> void:
 	_now = what
 	if what: _counts_from = _seen + PAUSE if what != _last else time
 
-func counts() -> bool: return Time.get_ticks_msec() >= _counts_from
+# Whoever presses it again and again hasn't seen yet that it's something else, so the pause begins anew with every press
+func counts() -> bool:
+	var time := Time.get_ticks_msec()
+	if time >= _counts_from: return true
+	_counts_from = time + PAUSE
+	return false
