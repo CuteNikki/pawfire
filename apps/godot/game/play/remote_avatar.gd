@@ -141,9 +141,8 @@ func show_at(time: float, now: float, seconds: float, view: float, distance: flo
 	return has_label
 
 # What they hold only moves along with them, so this is only for those who don't rest
-func use_paws(_seconds: float, time: float, people: Array[Animal]) -> void:
-	lamp.reach(holding_owed, has_no_paws())
-	super(holding_owed, time, people)
+func use_paws(_seconds: float, time: float, people: Array[Animal], _reaches := true) -> void:
+	super(holding_owed, time, people, true)
 	holding_owed = 0.0
 
 # Only `show_at` does, see there

@@ -120,6 +120,7 @@ var _is_in_fire := false
 # How many times they moved, or what they do went on, by now: whoever looks at everyone in each frame can leave out those who didn't
 var changes := 0
 var _faces := 0.0
+var _has_nothing_left := false
 var _name_shown := 1.0
 # How much taller their hat makes them, in metres, and where their name is, with what `changes` was then
 var _taller := 0.0
@@ -455,9 +456,18 @@ func _is_quiet(before: Audible) -> bool:
 	if angler.phase or skewer.phase or thrower.phase or _state.floating or not animal.is_quiet(): return false
 	return animal.emote == before.emote and animal.has_floatie == before.floatie and skewer.sticks == before.sticks and (lamp.kind if lamp.on else &"") == before.light
 
-# What they do with them after they moved. `time` is the server's clock, and `people` everyone whose food they could look at.
-func use_paws(seconds: float, time: float, people: Array[Animal]) -> void:
+# Most of them have nothing in their paws, and what they did have was put away for good the last time
+func _has_nothing() -> bool:
+	var had_nothing := _has_nothing_left
+	_has_nothing_left = not thrower.phase and angler.is_idle and skewer.is_idle and lamp.is_idle
+	return had_nothing and _has_nothing_left
+
+# What they do with them after they moved. `time` is the server's clock, and `people` everyone whose food they could look at. Whoever
+# `reaches` moves the arm with their lamp only now, for the next time.
+func use_paws(seconds: float, time: float, people: Array[Animal], reaches := false) -> void:
+	if _has_nothing(): return
 	var has_none := has_no_paws()
+	if reaches: lamp.reach(seconds, has_none)
 	thrower.update(seconds, has_none)
 	if angler.is_fishing and (pose.speed > STILL or not pose.grounded): angler.stop()
 	angler.update(seconds, has_none)
