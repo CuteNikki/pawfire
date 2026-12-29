@@ -25,6 +25,8 @@ var place := Vector2(0.5, 0.5):
 
 # Where the menu is now
 signal placed(rect: Rect2)
+# Nothing can be seen through it anymore, or it is somewhere else since then
+signal covers(rect: Rect2)
 var _placed := Rect2()
 
 func _init() -> void:
@@ -40,6 +42,7 @@ func _appear() -> void:
 	if _fade: _fade.kill()
 	_fade = create_tween()
 	_fade.tween_property(self, ^"modulate:a", 1.0, APPEARS)
+	_fade.tween_callback(func() -> void: if is_visible_in_tree(): covers.emit(_placed))
 var _fade: Tween
 
 func _notification(what: int) -> void:
@@ -68,6 +71,7 @@ func _sort() -> void:
 		if rect != _placed:
 			_placed = rect
 			placed.emit(rect)
+			if not _fade or not _fade.is_running(): covers.emit(rect)
 
 # How much more there is to see in what scrolls
 static func _scrolled(node: Node) -> float:

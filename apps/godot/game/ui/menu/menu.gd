@@ -47,6 +47,8 @@ var page := &"":
 var is_introducing := false
 # Whether the map was opened by its key, so that there's no menu to go back to
 var is_map_only := false
+# Keeps the world from being drawn where the menu covers it
+var _behind := BehindMenu.new()
 # Which page they were on, to go on from its entry
 var _left := &""
 
@@ -55,6 +57,8 @@ func mounted() -> void:
 	watch_screen()
 	watch_settings(&"keys", &"show_keys")
 	UiState.the.changed.connect(_follow_phase)
+	add_child(_behind)
+	visibility_changed.connect(func() -> void: if not is_visible_in_tree(): _behind.cover(Rect2()))
 	if UiState.the.has_sign_in_failed: page = &"account"
 
 func _is_home() -> bool: return UiState.the.is_in_menu()
@@ -119,7 +123,12 @@ func render() -> Variant:
 		if is_home and which == &"list": which = &""
 		pages.keeps.append(key.call(which))
 		pages.ahead[pages.keeps[-1]] = _all_of.bind(which)
-	return H.of(UiKept, { &"pages": pages }, null, { &"turned": func(_key: Variant) -> void: _focus_soon() })
+	return H.of(UiKept, { &"pages": pages }, null, { &"turned": _turned })
+
+func _turned(_key: Variant) -> void:
+	# Whatever comes next can be seen through at first
+	_behind.cover(Rect2())
+	_focus_soon()
 
 func _all_of(which: StringName) -> Array:
 	if which != &"": return _sheet(which)
@@ -141,7 +150,7 @@ func _frame(which: StringName, inner: Dictionary, set_on := {}, kind := &"MenuHo
 	var most := Vector2(4096, 4096) if narrow else Vector2(minf(HOME.x, Ui.size.x * 0.54), HOME.y) if Ui.is_flat() else HOME
 	return H.keyed(&"sheet", H.of(UiSheet, {
 		&"edges": edges, &"most": most, &"place": Vector2(0, 1 if narrow else 0.5), &"is_tall": not narrow and (_is_tall(which) or which == &"character"),
-	}.merged(set_on, true), H.panel(kind, inner), { &"placed": _make_room }))
+	}.merged(set_on, true), H.panel(kind, inner), { &"placed": _make_room, &"covers": _behind.cover }))
 
 func _home() -> Dictionary:
 	return _frame(&"", H.column([
@@ -171,7 +180,7 @@ func _sheet(which: StringName) -> Array:
 	if which == &"map": width = minf(width, Ui.size.y - 64)
 	return [
 		H.keyed(&"shade", H.of(ColorRect, { &"color": Color(0, 0, 0, SHADE) }, null, { &"gui_input": _close_beside })),
-		H.keyed(&"sheet", H.of(UiSheet, { &"edges": Ui.safe + Vector4(side, EDGE, side, EDGE), &"most": Vector2(width, MOST_TALL if _is_tall(which) and which != &"settings" else 4096), &"is_tall": _is_tall(which) }, H.panel(&"Menu" if which == &"list" else &"MenuPage", content))),
+		H.keyed(&"sheet", H.of(UiSheet, { &"edges": Ui.safe + Vector4(side, EDGE, side, EDGE), &"most": Vector2(width, MOST_TALL if _is_tall(which) and which != &"settings" else 4096), &"is_tall": _is_tall(which) }, H.panel(&"Menu" if which == &"list" else &"MenuPage", content), { &"covers": _behind.cover })),
 	]
 
 func _close_beside(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close()
