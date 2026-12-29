@@ -6,12 +6,12 @@ const FRAME := 0.05
 # What's quieter than this next to how loud it gets isn't heard over the wind
 const HEARD := 0.1
 
-# What was played, as [name, volume, pitch, place, when]
+# What was played, as [name, volume, pitch, place, when, which one of its kind]
 var heard: Array[Array] = []
 
 func run() -> void:
 	root.add_child(Camera3D.new())
-	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact]))
+	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact, Sounds.the()._last[name].x]))
 	Here.move_to(&"huge", 153)
 	await process_frame
 	birds()
@@ -50,29 +50,41 @@ func calls_of(kind: StringName, least := 0.0) -> Array: return heard.filter(func
 
 func birds() -> void:
 	var here := above(30, -40)
-	# In about every other square, as on the island
+	# A few in each part of the island
 	var all := PackedVector3Array()
-	for x in range(-96, 97, 24): for z in range(-96, 97, 24): all.append(Vector3(x + fposmod(z * 7.0, 11.0), 6.0, z + fposmod(x * 5.0, 13.0)))
+	for x in range(-99, 100, 18): for z in range(-99, 100, 18): all.append(Vector3(x + fposmod(z * 7.0, 11.0), 6.0, z + fposmod(x * 5.0, 13.0)))
 	var often := func(changes: Dictionary, at := here) -> float:
 		listen(at, 600.0, { birds = all }.merged(changes))
 		return calls_of(&"bird", HEARD).size() / 10.0
 	var day: float = often.call({ nature = "summer" })
-	is_true(day > 5.0 and day < 9.0, "%.1f birds are heard in a minute in summer" % day)
+	is_true(day > 2.5 and day < 6.0, "%.1f birds are heard in a minute in summer" % day)
 	for spot: Vector2 in [Vector2(-30, 40), Vector2(0, 5), Vector2(64, -6)]:
 		var there: float = often.call({ nature = "summer" }, above(spot.x, spot.y))
-		is_true(there > 4.0 and there < 10.0, "and %.1f at %s" % [there, spot])
+		is_true(there > 2.0 and there < 6.0, "and %.1f at %s" % [there, spot])
 	var spring: float = often.call({ nature = "spring", hour = 11.0 })
 	var dawn: float = often.call({ nature = "spring", hour = 5.5 })
-	is_true(dawn > spring * 1.6 and dawn < spring * 2.4, "%.1f at dawn, and %.1f later" % [dawn, spring])
+	is_true(dawn > 6.0 and dawn < 10.0 and dawn > spring * 1.5 and dawn < spring * 2.2, "%.1f at dawn, and %.1f later" % [dawn, spring])
 	var fall: float = often.call({ nature = "fall" })
 	is_true(fall > day * 0.4 and fall < day * 0.8, "%.1f in fall" % fall)
 	is_equal(often.call({ animals = false }), 0.0, "none for those who want no animals")
+
+	# There are only three kinds of songs: never the same twice in a row from one part of the island, and hardly ever from two of them. None is loud.
+	const KINDS := 3
+	var few := PackedVector3Array([here, here + Vector3(-6, 5, -8), here + Vector3(-9, 5, -4)])
+	for one: Array in [[few, 0.0], [all, 0.08]]:
+		for hour: float in [5.5, 11.0]:
+			listen(here + Vector3(1, 0, 0), 1800.0, { nature = "spring", hour = hour, birds = one[0] })
+			var sung := calls_of(&"bird", HEARD)
+			var again := 0
+			for i in range(1, sung.size()): again += int(sung[i][5] % KINDS == sung[i - 1][5] % KINDS)
+			is_true(sung.size() > 40 and again <= sung.size() * one[1], "%d of %d songs from %d birds are like the one before" % [again, sung.size(), one[0].size()])
+			is_true(sung.all(func(call: Array) -> bool: return call[1] <= Ambience.LOUDEST_BIRD + 0.001), "none is loud, however close")
 
 	# Two friends some steps apart hear the same ones, with the same song, at the same moment
 	var told: Array[Array] = []
 	for at: Vector3 in [here, here + Vector3(5, 0, 3)]:
 		listen(at, 300.0, { birds = all })
-		told.append(calls_of(&"bird", 0.3).map(func(one: Array) -> Array: return [snappedf(one[4], 0.01), one[3], snappedf(one[2], 0.001)]))
+		told.append(calls_of(&"bird", 0.2 if told else 0.3).map(func(one: Array) -> Array: return [snappedf(one[4], 0.01), one[3], snappedf(one[2], 0.001)]))
 	var same := told[0].filter(func(one: Array) -> bool: return one in told[1])
 	is_true(told[0].size() > 5 and same.size() >= told[0].size() * 0.8, "%d of %d are heard by both" % [same.size(), told[0].size()])
 
