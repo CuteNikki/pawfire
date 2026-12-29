@@ -63,8 +63,13 @@ func _start() -> void:
 	_volume = 0.0
 	_told = 0.0
 	if _is_placed: _player.position = _place
-	# Not always from the same moment on
-	_player.play(randf() * _player.stream.get_length())
+	_player.play(_part_now(_player.stream))
+
+# Everyone hears the same part of it at the same moment. If there's a second one of the same somewhere else, that's half of it behind.
+func _part_now(stream: AudioStreamOggVorbis) -> float:
+	var round_length := stream.get_length() - stream.loop_offset
+	var others := _sounds._loops.filter(func(one: SoundLoop) -> bool: return one != self and one._name == _name and one._player != null)
+	return stream.loop_offset + fposmod(SharedTime.exact + others.size() * round_length / 2.0, round_length)
 
 func stop() -> void:
 	_wanted = 0.0
