@@ -172,6 +172,8 @@ const LEVELED := 3.5
 
 ## How much of the work is done once everything has its place.
 const GROWN := 0.7
+## How many squares of a row of the ground are painted at once.
+const PAINTS := 6
 ## How often to look for a better island, and how much of its land has to be in one piece.
 const ATTEMPTS := 24
 const WHOLE := 0.9
@@ -293,12 +295,12 @@ func make() -> void:
 	land.character = _make_character(_random_for(10))
 	land._woods_from = Land.WOODED[land.character.woods]
 	# Until there's one with a river and a place for a bridge, and without a big piece of it far off
-	var bridges: Array[Deck] = _draw(2, 3, 4)
+	var bridges: Array[Deck] = await _draw(2, 3, 4)
 	for attempt in range(1, ATTEMPTS):
 		await _breathe(0.02 * attempt)
 		if _river and bridges and _is_whole(): break
 		var part := 100 + attempt * 10
-		bridges = _draw(part, part + 1, part + 2)
+		bridges = await _draw(part, part + 1, part + 2)
 	land._coast = _coast
 	land.river = _river
 	await _breathe(0.2)
@@ -325,12 +327,12 @@ func make() -> void:
 	var middle := PackedInt32Array([Trails.index_in(_half, 0, 0)])
 	var rough := Trails.new(_half, middle, _uneven(efforts, _seed), links, LEAST_EFFORT)
 	await _breathe(0.45)
-	_place_goals(_random_for(6), rough)
+	await _place_goals(_random_for(6), rough)
 	await _breathe(0.5)
-	_place_hangouts(_random_for(8), rough)
+	await _place_hangouts(_random_for(8), rough)
 	await _breathe(0.55)
 	var apart: Spot = _settle(_random_for(11)) if _isle else null
-	_place_spots(_random_for(12), rough, apart)
+	await _place_spots(_random_for(12), rough, apart)
 	if apart: land.spots.append(apart)
 	land.fires.append(Point.new())
 	for one in land.hangouts: land.fires.append(one)
@@ -354,8 +356,7 @@ func make() -> void:
 	# All of the ground is drawn anyway
 	if most:
 		for i in land._rows():
-			land._paint_row()
-			await _breathe((1 + (1 / GROWN - 1) * i / land._rows()))
+			await _paint_row(i)
 	if progress.is_valid(): progress.call(1.0)
 
 
@@ -367,10 +368,25 @@ static func _make_character(random: LandRandom) -> Land.Character:
 	return character
 
 
+## The same as `_paint_row` of the land, a few squares at a time.
+func _paint_row(row: int) -> void:
+	var blocks := _coast._blocks
+	var done := 1 + (1 / GROWN - 1) * row / _land._rows()
+	for i in range(0, blocks, PAINTS):
+		_terrain.finish_row(row, i, mini(i + PAINTS, blocks))
+		await _breathe(done)
+	for i in range(0, blocks, PAINTS):
+		_land._bare.paint_row(row, _terrain.values, Land.IN_SIGHT, i, mini(i + PAINTS, blocks))
+		await _breathe(done)
+	_land._painted += 1
+
+
 func _draw(coasts: int, rivers: int, bridges: int) -> Array[Deck]:
 	_coast = LandCoast.new(_random_for(coasts), _plan, _land.character.shape)
+	await _breathe(0.0)
 	_isle = _coast.isle
 	_river = River.make(_random_for(rivers), _coast, _plan)
+	await _breathe(0.0)
 	if _river: return _place_bridges(_random_for(bridges))
 	var none: Array[Deck] = []
 	return none
@@ -531,6 +547,7 @@ func _place_goals(random: LandRandom, reach: Trails) -> void:
 		var ahead := Exact.sin(angle)
 		var aside := Exact.cos(angle)
 		var distance: float = _plan.level[0]
+		await _breathe(0.45 + 0.02 * i / steps)
 		while distance < _half - 24:
 			var x := ahead * distance
 			var z := aside * distance
@@ -552,6 +569,7 @@ func _place_goals(random: LandRandom, reach: Trails) -> void:
 	var docks: Array[Deck] = []
 	for i in _order(scores):
 		if docks.size() >= _plan.docks: break
+		await _breathe(0.47)
 		var at := shore[i].at
 		var turn := shore[i].turn
 		if docks.any(func(dock: Deck) -> bool: return not _is_elsewhere(dock, at)): continue
@@ -583,6 +601,7 @@ func _place_goals(random: LandRandom, reach: Trails) -> void:
 	var beaches: Array[Goal] = []
 	var worse := PackedFloat64Array()
 	for one in shore:
+		await _breathe(0.48)
 		var spot := one.at.beside(one.turn, -3.5)
 		var gap := INF
 		for goal in _goals: gap = minf(gap, goal.at.distance_to(spot))
@@ -680,6 +699,7 @@ func _place_hangouts(random: LandRandom, reach: Trails) -> void:
 		var spot: Point = null
 		for place in PLACES:
 			for i in AWAY_TRIES:
+				if i % 32 == 0: await _breathe(0.5)
 				if i >= spots.size():
 					var turn := random.next() * TURN
 					spots.append(Point.new().beside(turn, random.between(AWAY_LEAST, AWAY_MOST)))
@@ -776,6 +796,7 @@ func _place_spots(random: LandRandom, reach: Trails, taken: Spot) -> void:
 	var candidates := PackedFloat64Array()
 	var from: float = _plan.clearing + FINDS_LEAST
 	for i in FINDS_TRIES:
+		if i % 64 == 0: await _breathe(0.55)
 		var x := random.between(-reaches, reaches)
 		var z := random.between(-reaches, reaches)
 		if sqrt(x * x + z * z) <= from or _coast.low(_coast.block_at(x, z)) >= -4: continue
@@ -806,6 +827,7 @@ func _place_spots(random: LandRandom, reach: Trails, taken: Spot) -> void:
 			if gap <= FINDS_APART + room: continue
 			free.append(k)
 			worse.append(-(gap + sqrt(x * x + z * z) * FINDS_FAR))
+		await _breathe(0.58)
 		for i in _order(worse):
 			var spot := Point.new(candidates[free[i]], candidates[free[i] + 1])
 			if _try_spot(reach, kind, place, spot): break
@@ -1110,7 +1132,8 @@ func _place_things() -> void:
 	for hangout in land.hangouts: _furnish(props, hangout)
 	for spot in land.spots: _add_stands(props, spot)
 	await _breathe(0.82)
-	var shelters := _place_shelters(_random_for(9), props)
+	var shelters := await _place_shelters(_random_for(9), props)
+	await _breathe(0.83)
 	_level_around(shelters, props)
 	props.append_array(shelters)
 	if land.size == Land.HUB_SIZE and land.seed == Land.HUB_SEED:
@@ -1420,6 +1443,7 @@ func _place_shelters(random: LandRandom, taken: Array[Prop]) -> Array[Prop]:
 	var edge := land.clearing + 0.6
 	# Beside the fire rather than in front of the tents
 	_put_shelter(random, placed, kept, fire, edge, land.heading + PI / 2, ROOFS_AT_FIRE)
+	await _breathe(0.82)
 	if _plan.fire_roofs > 1: _put_shelter(random, placed, kept, fire, edge, land.heading - PI / 2, ROOFS_AT_FIRE)
 	for goal in _goals:
 		if not ROOFS_BY.has(goal.to): continue
@@ -1430,6 +1454,7 @@ func _place_shelters(random: LandRandom, taken: Array[Prop]) -> Array[Prop]:
 			if one.kind != goal.to: continue
 			camp = one
 			break
+		await _breathe(0.82)
 		if camp: _put_shelter(random, placed, kept, camp, camp.clearing + 0.4, camp.heading + PI / 2, roofs)
 		else: _put_shelter(random, placed, kept, goal.at, ROOF_NEAR, goal.turn + PI / 2, roofs)
 	return placed
