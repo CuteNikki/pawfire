@@ -19,6 +19,8 @@ func mounted() -> void:
 	watch(&"players", &"account_role")
 	watch_settings(&"keys", &"show_keys")
 
+func put_away() -> void: _pick(&"", HOW)
+
 func _shown() -> Array: return NAMES.keys().filter(func(action: StringName) -> bool: return UiState.the.my_role() != "" or not action in FOR_STAFF)
 
 func _pick(action: StringName, news: String) -> void:

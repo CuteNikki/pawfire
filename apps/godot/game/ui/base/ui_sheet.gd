@@ -2,9 +2,6 @@ class_name UiSheet
 extends Container
 # Where a menu goes: as high as what's in it needs, up to all the room there is. What scrolls in it gets smaller then.
 
-# All that are there, for the world to know what nobody sees of it
-const ALL := &"sheets"
-
 # How much of the screen it leaves free at the left, top, right and bottom
 var edges := Vector4(16, 16, 16, 16):
 	set(next):
@@ -28,18 +25,25 @@ var place := Vector2(0.5, 0.5):
 
 # Where the menu is now
 signal placed(rect: Rect2)
+# Nothing can be seen through it anymore, or it is somewhere else since then
+signal covers(rect: Rect2)
 var _placed := Rect2()
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
-func _enter_tree() -> void:
-	add_to_group(ALL)
+func _enter_tree() -> void: if is_visible_in_tree(): _appear()
+
+func _appear() -> void:
 	if Ui.is_calm: return
 	const APPEARS := 0.12
 	modulate.a = 0
-	create_tween().tween_property(self, ^"modulate:a", 1.0, APPEARS)
+	if _fade: _fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(self, ^"modulate:a", 1.0, APPEARS)
+	_fade.tween_callback(func() -> void: if is_visible_in_tree(): covers.emit(_placed))
+var _fade: Tween
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_SORT_CHILDREN: _sort()
@@ -47,8 +51,11 @@ func _notification(what: int) -> void:
 		# Something else may have been in its place meanwhile
 		_placed = Rect2()
 		queue_sort()
+		_appear()
 
 func _sort() -> void:
+	# Its place is only for others to know while it's there
+	if not is_visible_in_tree(): return
 	var from := Vector2(edges.x, edges.y)
 	var free := size - from - Vector2(edges.z, edges.w)
 	for child in get_children():
@@ -64,6 +71,7 @@ func _sort() -> void:
 		if rect != _placed:
 			_placed = rect
 			placed.emit(rect)
+			if not _fade or not _fade.is_running(): covers.emit(rect)
 
 # How much more there is to see in what scrolls
 static func _scrolled(node: Node) -> float:

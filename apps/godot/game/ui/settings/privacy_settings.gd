@@ -13,6 +13,11 @@ var _saved := ""
 
 func mounted() -> void: watch(&"privacy")
 
+func put_away() -> void:
+	_has_failed = false
+	_is_deleting = false
+	_saved = ""
+
 func _change(changes: Dictionary) -> void:
 	_has_failed = false
 	_has_failed = not await Ui.game.change_privacy(changes)
