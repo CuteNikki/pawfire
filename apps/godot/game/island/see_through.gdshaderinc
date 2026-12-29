@@ -31,9 +31,9 @@ const float UPRIGHT = 0.6;
 float in_face(vec3 seen_at, float wider, float high, float faces) {
 	float ahead = seen_at.z;
 	float aside = (length(seen_at.xy / max(ahead, 0.01) - sight.xy / max(sight.z, 0.01)) - wider) * sight.z;
-	float closest = wider > 0.0 ? IN_FRONT.y : IN_FRONT.x;
+	float from_there = wider > 0.0 ? IN_FRONT.y : IN_FRONT.x;
 	float from = abs(faces) < UPRIGHT ? STANDS_ON.x : STANDS_ON.y;
-	return (1.0 - smoothstep(FACE.x, FACE.y, aside)) * smoothstep(closest, closest * 2.2, sight.z - ahead) * smoothstep(from, from + 0.1, high);
+	return (1.0 - smoothstep(FACE.x, FACE.y, aside)) * smoothstep(from_there, from_there * 2.2, sight.z - ahead) * smoothstep(from, from + 0.1, high);
 }
 
 // With a soft edge of ever fewer dots

@@ -216,7 +216,7 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 
 
 static func _fade_tree(gone: float, made: Party, lights: FairyLights, first: int, count: int) -> void:
-	made.of_tree.clear.set_shader_parameter(&"gone", gone)
+	made.of_tree.clear.set_shader_parameter(&"left_out", gone)
 	if count: lights.fade(first, count, 1.0 - gone)
 	if made.face: made.face.visible = gone < 0.5
 	for one in made.moving: if one is HangingEggs: one.is_gone = gone > 0.5
