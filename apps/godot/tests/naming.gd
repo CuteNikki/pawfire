@@ -42,6 +42,8 @@ func _asks(device: StringName) -> void:
 	var button := _button("Enter a name to join")
 	is_true(button != null and not button.disabled, "%s: the button says what's missing" % device)
 	if not button: return
+	# Or an iPhone doesn't open its keyboard
+	is_true(button.is_in_group(&"fields"), "%s: phones know that it leads to a field" % device)
 	button.pressed.emit()
 	is_true(field.has_focus() and field.is_editing(), "%s: it goes to the field" % device)
 	field.text = "Mochi"
