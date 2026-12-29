@@ -1799,6 +1799,8 @@ func _pose(state: State, seconds: float) -> Joints:
 	if side < 0 and not walking: to.mirror()
 	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
 	elif has_lamp and (action == &"idle" or action == &"sit"): Poses.rest_left_arm(to)
+	# Everything else is in the right one
+	if waits and waits != &"lamp": Poses.rest_right_arm(to)
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
 	if _thinking.whole: _thinking.play(to)
