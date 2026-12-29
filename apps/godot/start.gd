@@ -7,12 +7,18 @@ const PARTS: Array[String] = [
 	"res://game/shared/land.gd", "res://game/characters/animal.gd", "res://game/session.gd", "res://game/island/things.gd",
 	"res://game/sky/heaven.gd", "res://game/play/player.gd", "res://game/ui/game_ui.gd",
 ]
+# With this argument it's no game, but one of `ShaderHelpers`, for the program with the user folder that comes after it. That one needs
+# little of the game, so it's only loaded then.
+const HELPS := "--prepares-shaders-for="
+const HELPER := "res://game/play/shader_helper.gd"
+
 # How many of them there are already
 var _loaded := 0
 
 func _ready() -> void:
 	var scene := GAME
 	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with(HELPS): return add_child(load(HELPER).new(argument.trim_prefix(HELPS)))
 		if argument.begins_with("--scene="): scene = argument.trim_prefix("--scene=")
 	# The browser compiles what the menu takes while everything else loads
 	BrowserPage.prepare_shaders(Season.season_now())

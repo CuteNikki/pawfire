@@ -17,8 +17,9 @@ const NAMES := "res://made/shader-names.bytes"
 # A file of its cache (drivers/gles3/shader_gles3.cpp) that holds none of the four variants of a shader yet
 const HEAD := "GLSC"
 const EMPTY: Array[int] = [3, 4, 0, 0, 0, 0]
-# How long to go on before the loading screen gets its turn, in ms
-const WORKS := 25.0
+const EMPTY_SIZE := 28
+# How long to go on before the loading screen gets its turn, in ms. A single stop takes longer than that often enough.
+const WORKS := 8.0
 
 # One thing to draw
 class Stop:
@@ -31,15 +32,29 @@ class Stop:
 	var canvas := ""
 	var work := 1.0
 
+# All of them with the same shader, whose programs Godot keeps in one file
+class Unit:
+	extends RefCounted
+	# Which of the world's shaders it is, the same in every process. It's -1 for what `ShaderHelpers` leave to this one: what's painted on the
+	# screen, and shadows of nothing in particular.
+	var number := -1
+	var stops: Array[Stop] = []
+	func is_shared() -> bool: return number >= 0
+	func work() -> float: return stops.reduce(func(sum: float, stop: Stop) -> float: return sum + stop.work, 0.0)
+
 static var _due := -1
+var _done := 0.0
+var _all := 1.0
+# When this frame began to work, in ms
+var _from := 0
 
 static func is_due() -> bool:
 	if ALWAYS in OS.get_cmdline_user_args(): return true
 	if OS.has_feature("web") or OS.has_feature("editor") or DisplayServer.get_name() == "headless": return false
-	if _due < 0: _due = int(_done() != PackedStringArray([_driver(), _shaders()]))
+	if _due < 0: _due = int(_done_before() != PackedStringArray([_driver(), _shaders()]))
 	return _due == 1
 
-static func _done() -> PackedStringArray: return FileAccess.get_file_as_string(DONE).split("\n") if FileAccess.file_exists(DONE) else PackedStringArray()
+static func _done_before() -> PackedStringArray: return FileAccess.get_file_as_string(DONE).split("\n") if FileAccess.file_exists(DONE) else PackedStringArray()
 
 # What the compiled shaders depend on: what compiles them, and what they are
 static func _driver() -> String: return " ".join([Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
@@ -61,7 +76,7 @@ static func _read(path: String, texts: PackedStringArray, known: Dictionary) -> 
 # then what's really drawn. That takes most of the time, unless it finds a file for the shader, even if there's nothing in there. Where a
 # name isn't right anymore, or Godot has another kind of file, that shader only takes longer.
 static func _skip_unused() -> void:
-	var is_same_driver := _done().slice(0, 1) == PackedStringArray([_driver()])
+	var is_same_driver := _done_before().slice(0, 1) == PackedStringArray([_driver()])
 	for folder in DirAccess.get_directories_at(CACHE):
 		for name in FileAccess.get_file_as_string(NAMES).split("\n", false):
 			var path := CACHE.path_join(folder).path_join(name + ".cache")
@@ -75,17 +90,43 @@ static func _skip_unused() -> void:
 # `looks` says which shadows and sizes to go through, as in `_looks`
 func run(on: Node, looks := _looks()) -> void:
 	_skip_unused()
+	# If someone closes it before the end, what's there by then stays
+	_note("")
 	var gallery := ShaderGallery.new()
 	on.add_child(gallery)
-	var stops := _stops(gallery, looks)
-	var all: float = stops.reduce(func(sum: float, stop: Stop) -> float: return sum + stop.work, 0.0)
-	var done := 0.0
+	var all := units(gallery, looks)
+	_all = all.reduce(func(sum: float, unit: Unit) -> float: return sum + unit.work(), 0.0)
 	# Nothing has to wait for the screen here
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	await on.get_tree().process_frame
-	var from := Time.get_ticks_msec()
-	for stop in stops:
+	for unit in all: if not unit.is_shared(): await go(on, gallery, unit)
+	var shared: Dictionary[int, Unit] = {}
+	for unit in all: if unit.is_shared(): shared[unit.number] = unit
+	# Drivers don't keep everything they do for another process: what's left takes a quarter of the time. So this one draws each shader too,
+	# once one of the others has it, and the rest if there are none.
+	var helpers := ShaderHelpers.new()
+	on.tree_exiting.connect(helpers.stop)
+	helpers.start()
+	var next := await helpers.next(on)
+	while next >= 0:
+		if shared.has(next): await go(on, gallery, shared[next])
+		shared.erase(next)
+		next = await helpers.next(on)
+	helpers.stop()
+	on.tree_exiting.disconnect(helpers.stop)
+	for unit: Unit in shared.values(): await go(on, gallery, unit)
+	gallery.queue_free()
+	FrameLimit.follow(not on.get_window().has_focus())
+	_note(_shaders())
+	_due = 0
+
+static func _note(shaders: String) -> void:
+	var file := FileAccess.open(DONE, FileAccess.WRITE)
+	if file: file.store_string("%s\n%s" % [_driver(), shaders])
+
+func go(on: Node, gallery: ShaderGallery, unit: Unit) -> void:
+	for stop in unit.stops:
 		gallery.has_shadows = stop.has_shadows
 		gallery.is_scaled = stop.is_scaled
 		if stop.canvas:
@@ -94,16 +135,11 @@ func run(on: Node, looks := _looks()) -> void:
 		else: gallery.show_kind(stop.kind, stop.step)
 		# At once, as a frame has more to do than that
 		RenderingServer.force_draw(false)
-		done += stop.work
-		progressed.emit(done / all)
-		if Time.get_ticks_msec() - from < WORKS: continue
+		_done += stop.work
+		progressed.emit(_done / _all)
+		if Time.get_ticks_msec() - _from < WORKS: continue
 		await on.get_tree().process_frame
-		from = Time.get_ticks_msec()
-	gallery.queue_free()
-	FrameLimit.follow(not on.get_window().has_focus())
-	var file := FileAccess.open(DONE, FileAccess.WRITE)
-	if file: file.store_string("%s\n%s" % [_driver(), _shaders()])
-	_due = 0
+		_from = Time.get_ticks_msec()
 
 # Whether there are shadows and whether the picture is drawn smaller than it's shown, for each time it goes through everything. What's needed
 # first comes first, in case someone closes it. All kinds of shadows take the same programs, but none at all takes others. So does a picture
@@ -113,12 +149,19 @@ static func _looks() -> Array[Array]:
 	var is_scaled := Settings.picture_scale() != 1.0
 	return [[has_shadows, is_scaled], [has_shadows, not is_scaled], [not has_shadows, is_scaled], [not has_shadows, not is_scaled]]
 
-func _stops(gallery: ShaderGallery, looks: Array[Array]) -> Array[Stop]:
-	var stops: Array[Stop] = []
+# Everything there is to draw, those shaders first that take longest
+static func units(gallery: ShaderGallery, looks := _looks()) -> Array[Unit]:
+	var by_shader: Dictionary[String, Unit] = {}
+	var numbers := ShaderKinds.shaders("spatial")
+	var add := func(shader: String, stop: Stop) -> void:
+		if not by_shader.has(shader):
+			by_shader[shader] = Unit.new()
+			by_shader[shader].number = numbers.find(shader)
+		by_shader[shader].stops.append(stop)
 	for path in ShaderKinds.shaders("canvas_item"):
 		var stop := Stop.new()
 		stop.canvas = path
-		stops.append(stop)
+		add.call(path, stop)
 	var kinds := ShaderKinds.read()
 	for look in looks:
 		gallery.has_shadows = look[0]
@@ -131,5 +174,7 @@ func _stops(gallery: ShaderGallery, looks: Array[Array]) -> Array[Stop]:
 				stop.has_shadows = look[0]
 				stop.is_scaled = look[1]
 				stop.work = ShaderGallery.WORK[step]
-				stops.append(stop)
-	return stops
+				add.call(kind.shader, stop)
+	var all: Array[Unit] = by_shader.values()
+	all.sort_custom(func(a: Unit, b: Unit) -> bool: return a.work() > b.work())
+	return all

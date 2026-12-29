@@ -6,8 +6,6 @@ extends SceneTree
 
 # At most so many are there for what Godot draws by itself
 const OWN := 4
-# How large a file is that has nothing in it, in bytes
-const EMPTY := 28
 
 func _initialize() -> void: _write.call_deferred()
 
@@ -27,5 +25,5 @@ static func _names() -> PackedStringArray:
 	for folder in DirAccess.get_directories_at(ShaderTour.CACHE):
 		var at := ShaderTour.CACHE.path_join(folder)
 		# Those that the tour wrote for names which aren't right anymore have stayed empty
-		for file in DirAccess.get_files_at(at): if FileAccess.get_size(at.path_join(file)) > EMPTY: names.append(file.get_basename())
+		for file in DirAccess.get_files_at(at): if FileAccess.get_size(at.path_join(file)) > ShaderTour.EMPTY_SIZE: names.append(file.get_basename())
 	return names
