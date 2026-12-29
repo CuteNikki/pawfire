@@ -316,6 +316,12 @@ static func has_roof_above(land: Land, at: Vector3) -> bool:
 	return is_below and is_under_roof(land, at.x, at.z)
 
 
+## What kind of roof someone has above them, for `has_roof_above`: 'tent', 'shelter' or nothing.
+static func roof_above(land: Land, at: Vector3) -> StringName:
+	if not has_roof_above(land, at): return &''
+	return &'tent' if is_under_tent(land, at.x, at.z) else &'shelter'
+
+
 ## The highest a player at a spot can get their feet, because of what's above them, or INF.
 static func ceiling_at(land: Land, x: float, z: float, y: float) -> float:
 	if land.is_by_planks(x, z):

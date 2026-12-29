@@ -14,6 +14,7 @@ func run() -> void:
 	await process_frame
 	over_water()
 	thunder()
+	roofs()
 
 # What someone hears at a spot for so many seconds
 func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambience:
@@ -63,3 +64,38 @@ func thunder() -> void:
 				var off := ((place - ears) * Vector3(1, 0, 1)).angle_to((bolt.position - ears) * Vector3(1, 0, 1))
 				is_true(rad_to_deg(off) < 1.0, "lightning at %.0f, %.0f degrees, is heard %.0f degrees from where it's seen" % [far * 100, rad_to_deg(turn), rad_to_deg(off)])
 	bolt.free()
+
+# --- Roofs
+
+# How loud all of what goes on is, as power, where each file is about as loud as the others
+func power(one: Ambience, all: Array) -> float: return all.reduce(func(sum: float, loop: StringName) -> float: return sum + (one.get("_" + loop)._wanted * SoundRecipes.ALL[loop].level) ** 2, 0.0)
+
+func roofs() -> void:
+	var kinds := {}
+	for prop in Here.land.props:
+		if prop.kind != &"tent" and prop.kind != &"shelter": continue
+		var below := above(prop.x + 0.6, prop.z + 0.6, 0.15)
+		is_equal(Surfaces.roof_above(Here.land, below), prop.kind, "what's above someone in a %s" % prop.kind)
+		is_equal(Surfaces.roof_above(Here.land, below + Vector3(0, 9, 0)), &"", "and nothing on top of it")
+		kinds[prop.kind] = true
+	is_equal(kinds.size(), 2, "both are on the island")
+	var at := above(11.4, 10)
+	for weather: Dictionary in [{ rain = 0.6, wind = 0.4 }, { rain = 1.0, wind = 1.0 }, { snow = 1.0, wind = 1.0 }]:
+		var all: Array[StringName] = [&"wind", &"gale", &"blizzard", &"leaves", &"rain", &"rain_on_tent", &"waves", &"surf", &"river", &"crickets"]
+		var outside := power(listen(at, 3.0, weather), all)
+		var tent := listen(at, 3.0, weather.merged({ roof = &"tent" }))
+		var quieter := 10.0 * log(power(tent, all) / outside) / log(10.0)
+		is_true(quieter < -4.0 and quieter > -7.0, "%s is %.1f dB in a tent" % [weather, quieter])
+		var shelter := listen(at, 3.0, weather.merged({ roof = &"shelter" }))
+		is_true(shelter._rain_on_tent._wanted < 0.001, "there's no cloth above someone in a shelter")
+		quieter = 10.0 * log(power(shelter, all) / outside) / log(10.0)
+		is_true(quieter <= 0.0 and quieter > -3.0, "%s is %.1f dB in a shelter" % [weather, quieter])
+	for kind: Dictionary in [{ far = 0.1, name = &"strike" }, { far = 0.6, name = &"thunder" }]:
+		var loud: Array[float] = []
+		for roof: StringName in [&"", &"tent"]:
+			var ambience := listen(at, 3.0, { roof = roof })
+			ambience.lightning = { ago = 0.0, turn = 1.0, far = kind.far, shape = 1 }
+			heard.clear()
+			for i in 100: ambience.update(FRAME)
+			loud.append(calls_of(kind.name)[0][1])
+		is_true(loud[1] < loud[0] * 0.7, "%s in a tent" % kind.name)
