@@ -1,17 +1,24 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
-// The warm water of a hot spring: the sea, only smaller and calmer. UV.x is how deep it is at a corner, in metres.
+// The warm water of a hot spring: the sea, only smaller and calmer.
 #include "res://game/island/water.gdshaderinc"
 
-varying float under;
+// Up to how far from its middle it's as deep as it gets, from where on there's none of it anymore, and how deep that is, seen from the
+// ground around it, which is so much higher than the water, in metres
+uniform vec4 bowl;
+// It ends that much before the ground begins, whose corners would show in its edge
+const float SHORT = 0.05;
+
+varying vec2 from_middle;
 varying vec3 place;
 
 void vertex() {
-	under = UV.x;
+	from_middle = VERTEX.xz;
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	float under = bowl.z * (1.0 - smoothstep(bowl.x, bowl.y, length(from_middle))) - bowl.w - SHORT;
 	vec2 spot = place.xz;
 	float away = -VERTEX.z;
 	float ripple = noise_at(spot * 1.6 + air_time * 0.25) + noise_at(spot * 2.6 - air_time * 0.2);

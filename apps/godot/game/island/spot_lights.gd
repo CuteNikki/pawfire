@@ -17,8 +17,10 @@ const TABLE_LIGHT := Vector3(0.2, 1.0, 0)
 const TABLE_BRIGHT := 0.62
 # How far around its middle the water of a hot spring is drawn, which the ground hides the rest of, in metres, and how finely
 const WATER_REACH := 2.95
-const WATER_AROUND := 48
-const WATER_ROWS := 12
+const WATER_AROUND := 24
+# In how many places a hot spring bubbles, with how many bubbles in all of them and elsewhere, and how far from its middle. How big they
+# are, in metres, and how long each takes, in seconds.
+const BUBBLING := { places = 5, count = 45, others = 16, reach = 1.95, small = 0.022, big = 0.095, quick = 1.3, slow = 3.6 }
 const PUFFS := 26
 # How far the wind may take them, in metres
 const STEAM_DRIFTS := 5.0
@@ -58,7 +60,8 @@ func make(land: Land, lamps: Lamps, pause: Pause) -> void:
 	lights.finish()
 	add_child(lights)
 	if land.springs:
-		for spring in land.springs: _make_water(land, spring)
+		for spring in land.springs: _make_water(spring)
+		_make_bubbles(land.springs)
 		_make_steam(land.springs)
 	if pause.is_due(): await pause.over()
 	_make_buoys(shelf, land.buoys(BUOYS_APART))
@@ -111,28 +114,60 @@ func _make_tower(shelf: ThingShelf, at: Transform3D) -> void:
 	beams.custom_aabb = AABB(Vector3(-34, -4, -34), Vector3(68, 8, 68))
 
 
-func _make_water(land: Land, spring: Spring) -> void:
-	var places := PackedVector3Array()
-	var depths := PackedVector2Array()
+func _make_water(spring: Spring) -> void:
+	var places := PackedVector3Array([Vector3.ZERO])
 	var index := PackedInt32Array()
-	for row in WATER_ROWS + 1:
-		for i in WATER_AROUND + 1:
-			var way := Vector2.from_angle(TAU * i / WATER_AROUND) * WATER_REACH * row / WATER_ROWS
-			places.append(Vector3(way.x, 0, way.y))
-			depths.append(Vector2(spring.water - land.terrain_height(spring.x + way.x, spring.z + way.y), 0))
-			if row == 0 or i == 0: continue
-			var last := places.size() - 1
-			var before := last - WATER_AROUND - 1
-			index.append_array([before - 1, last - 1, before, before, last - 1, last])
+	for i in WATER_AROUND:
+		var way := Vector2.from_angle(TAU * i / WATER_AROUND) * WATER_REACH
+		places.append(Vector3(way.x, 0, way.y))
+		index.append_array([0, i + 1, (i + 1) % WATER_AROUND + 1])
+	# Below the rings and trails on it
+	var node := _draw(_mesh_of(places, index), "spring", -6)
+	node.position = Vector3(spring.x, spring.water, spring.z)
+	var info := Spot.SPRING
+	(node.material_override as ShaderMaterial).set_shader_parameter(&"bowl", Vector4(info.radius - info.shore, info.radius + info.shore / 2, info.below + info.deep, info.below))
+
+
+static func _mesh_of(places: PackedVector3Array, index: PackedInt32Array, about := PackedVector2Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = places
-	arrays[Mesh.ARRAY_TEX_UV] = depths
+	if about: arrays[Mesh.ARRAY_TEX_UV] = about
 	arrays[Mesh.ARRAY_INDEX] = index
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	# Below the rings and trails on it
-	_draw(mesh, "spring", -6).position = Vector3(spring.x, spring.water, spring.z)
+	return mesh
+
+
+# A square for the bubble, and one for the ring that's left of it: bubbles.gdshader
+static func _bubble() -> ArrayMesh:
+	var places := PackedVector3Array()
+	var about := PackedVector2Array()
+	var index := PackedInt32Array()
+	for which in 2:
+		index.append_array([0, 1, 2, 0, 2, 3].map(func(i: int) -> int: return i + which * 4))
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			places.append(Vector3(corner.x, 0, corner.y))
+			about.append(Vector2(which, 0))
+	return _mesh_of(places, index, about)
+
+
+# Most of them come up in a few places, and some anywhere
+func _make_bubbles(springs: Array[Spring]) -> void:
+	var random := PawRandom.new(5)
+	var numbers := PackedFloat32Array()
+	for spring in springs:
+		var bubbling: Array[Vector2] = []
+		for i in BUBBLING.places: bubbling.append(Vector2.from_angle((i + random.next() * 0.7) * TAU / BUBBLING.places) * lerpf(0.4, 1.0, random.next()) * BUBBLING.reach)
+		for i in BUBBLING.count + BUBBLING.others:
+			var at := bubbling[i % bubbling.size()] if i < BUBBLING.count else Vector2.from_angle(random.next() * TAU) * sqrt(random.next()) * BUBBLING.reach
+			# Only few of them are big, and those take longer
+			var big := random.next() ** 2
+			numbers.append_array([1.0, 0.0, 0.0, spring.x + at.x, 0.0, 1.0, 0.0, spring.water, 0.0, 0.0, 1.0, spring.z + at.y])
+			numbers.append_array([random.next(), lerpf(BUBBLING.small, BUBBLING.big, big), lerpf(BUBBLING.quick, BUBBLING.slow, (big + random.next()) / 2), 0.0])
+	# Between the water and the rings around everyone
+	var node := _copies(_bubble(), numbers, _material("bubbles", -3))
+	node.extra_cull_margin = 0.5
 
 
 func _make_steam(springs: Array[Spring]) -> void:

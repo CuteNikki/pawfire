@@ -10,6 +10,8 @@ const GRAVITY := 9.0
 # How fast bubbles rise, in m/s, and how long they last on the water, in seconds
 const BUBBLE_SPEED := 0.9
 const BUBBLE_LASTS := 0.35
+# How far from the edge of a hot spring rings end, in metres
+const SHORE := 0.12
 # Drops a second from wet fur, how many more when it's shaken, and from how far up, in metres
 const DROPS_FROM := {
 	&"feet": { drips = 4.0, flung = 45.0, top = 0.14 },
@@ -151,6 +153,10 @@ func _ring_shape() -> ArrayMesh:
 # A ring that grows to `size` metres, on the sea or on water that's higher up. It starts `from` so far from its middle, or a quarter
 # of its size, and shows as well as `shows`, up to 1.
 func ring(x: float, z: float, size: float, y := 0.0, from := -1.0, lasts := RING_LIFE, shows := 0.85) -> void:
+	for spring in land.springs:
+		# Not over the ground around it, which begins a bit later than its water ends
+		var room := Spot.SPRING.radius - Exact.hypot(x - spring.x, z - spring.z)
+		if room > 0 and absf(y - spring.water) < 0.1: size = minf(size, maxf(room - SHORE, from + SHORE))
 	var i := next_ring % RINGS
 	next_ring += 1
 	var says := Basis(Vector3(size * 0.25 if from < 0 else from, size, shows), Vector3(time, lasts, 0), Vector3.ZERO)
