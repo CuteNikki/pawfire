@@ -1,0 +1,145 @@
+extends Control
+# The first thing the program does: it looks for a newer version, loads it, and begins with that. Whatever goes wrong, it begins with
+# what it has. Only downloaded programs have this: pages are always the newest, and Steam and consoles do it themselves.
+
+const Updates := preload("res://boot/updates.gd")
+const START := "res://start.tscn"
+# Somewhere else to get them from, or `none`. The helpers of a program (`ShaderHelpers`) are told which version that one has.
+const FROM := "--updates="
+const PACK := "--pack="
+# These only try something, and that with the version they came with
+const TRYING: Array[String] = ["--server=", "--scene="]
+# Tells the game which file it's from, and nothing if that's the program's own: ProgramStart
+const META := &"pack"
+const WEBSITE := "https://pawfire.xyz/#download"
+
+# As on the game's loading screen, so that one goes on where this ends: game/ui/loading_screen.gd
+const WORDS_AT := 0.86
+const WORDS_SIZE := 16
+const SMALL := 13
+const LINE := 24.0
+const FAINT := 0.7
+const INK: Array[Color] = [Color("#4a3527"), Color("#f6e9dc")]
+const FONT := "res://made/ui/fonts/nunito-latin.woff2"
+const EMBER: Array[Color] = [Color("#b3491f"), Color("#ff9f70")]
+const ROOM := Vector2(18, 9)
+const GAP := 10
+const RADIUS := 12
+# Nobody has to read it if there's an answer this soon, in seconds
+const SOON := 0.7
+
+var _updates := Updates.new()
+var _back: Color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+var _look := int(_back.get_luminance() < 0.5)
+var _paw := _splash()
+var _font := FontVariation.new()
+var _says := ""
+var _more := ""
+var _buttons := HBoxContainer.new()
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_font.base_font = load(FONT)
+	_font.opentype_features = { TextServerManager.get_primary_interface().name_to_tag("tnum"): 1 }
+	_buttons.add_theme_constant_override(&"separation", GAP)
+	add_child(_buttons)
+	resized.connect(_place)
+	var pack := _argument(PACK)
+	if pack: ProjectSettings.load_resource_pack(pack)
+	elif _looks(): await _update()
+	get_tree().change_scene_to_file.call_deferred(START)
+
+static func _argument(name_: String) -> String:
+	for argument in OS.get_cmdline_user_args(): if argument.begins_with(name_): return argument.trim_prefix(name_)
+	return ""
+
+func _looks() -> bool:
+	if not OS.has_feature("template") or OS.has_feature("steam") or not _updates.needs: return false
+	var from := _argument(FROM)
+	if from: _updates.from = from
+	return from != "none" if from else not TRYING.any(func(what: String) -> bool: return _argument(what) != "")
+
+func _update() -> void:
+	var version := _updates.kept()
+	get_tree().create_timer(SOON).timeout.connect(func() -> void: if not _says: _say("Looking for updates"))
+	var newest := await _updates.newest(self)
+	if newest and newest.build > maxi(_updates.own_build, version.build if version else 0) and _updates.tries_of(newest) < Updates.TRIES:
+		if not _updates.fits(newest): await _tell_of_program()
+		elif await _bring(newest): version = newest
+	_updates.tidy(version)
+	_say("Starting the game")
+	await get_tree().process_frame
+	if version and _updates.use(version): Engine.set_meta(META, ProjectSettings.globalize_path(_updates.path_of(version)))
+
+func _bring(version: Updates.Version) -> bool:
+	_offer({ "Not now": func() -> void: _updates.is_stopped = true })
+	var tells := func() -> void: _say("Downloading the update, %d%%" % floori(100.0 * _updates.loaded / version.size))
+	get_tree().process_frame.connect(tells)
+	var is_here := await _updates.fetch(self, version)
+	get_tree().process_frame.disconnect(tells)
+	_offer({})
+	return is_here
+
+# A new engine can't come that way
+func _tell_of_program() -> void:
+	var pressed := [false]
+	_say("There's a new Pawfire", "This one can't update itself to it, so please download it again.")
+	_offer({
+		"Download it": func() -> void:
+			OS.shell_open(WEBSITE)
+			pressed[0] = true,
+		"Not now": func() -> void: pressed[0] = true,
+	})
+	while not pressed[0]: await get_tree().process_frame
+	_offer({})
+
+func _say(what: String, more := "") -> void:
+	if what == _says and more == _more: return
+	_says = what
+	_more = more
+	queue_redraw()
+
+# The first one of two is what most want
+func _offer(choices: Dictionary[String, Callable]) -> void:
+	for old in _buttons.get_children(): old.queue_free()
+	for words in choices:
+		var button := Button.new()
+		button.text = words
+		button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		button.add_theme_font_override(&"font", _font)
+		button.add_theme_font_size_override(&"font_size", WORDS_SIZE)
+		var is_main: bool = choices.size() > 1 and words == choices.keys()[0]
+		for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+			var box := StyleBoxFlat.new()
+			box.bg_color = EMBER[_look] if is_main else Color(INK[_look], 0.08 if state == &"normal" else 0.14)
+			if is_main and state != &"normal": box.bg_color = box.bg_color.lerp(INK[_look], 0.1)
+			box.set_corner_radius_all(RADIUS)
+			box.content_margin_left = ROOM.x
+			box.content_margin_right = ROOM.x
+			box.content_margin_top = ROOM.y
+			box.content_margin_bottom = ROOM.y
+			button.add_theme_stylebox_override(state, box)
+		for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color", &"font_hover_pressed_color"]:
+			button.add_theme_color_override(state, _back if is_main else INK[_look])
+		button.pressed.connect(choices[words])
+		_buttons.add_child(button)
+	_place.call_deferred()
+
+func _place() -> void:
+	_buttons.reset_size()
+	_buttons.position = Vector2((size.x - _buttons.size.x) / 2, size.y * WORDS_AT + LINE * (1.5 if _more else 0.7)).round()
+	queue_redraw()
+
+# The picture that Godot begins with: ProgramStart keeps one of its own
+static func _splash() -> Texture2D:
+	var path: String = ProjectSettings.get_setting("application/boot_splash/image")
+	if path.begins_with("res://"): return load(path)
+	var image := Image.load_from_file(path) if FileAccess.file_exists(path) else null
+	return ImageTexture.create_from_image(image) if image else null
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), _back)
+	if _paw: draw_texture(_paw, ((size - _paw.get_size()) / 2).round())
+	var words := roundf(size.y * WORDS_AT)
+	draw_string(_font, Vector2(0, words), _says, HORIZONTAL_ALIGNMENT_CENTER, size.x, WORDS_SIZE, INK[_look])
+	if _more: draw_string(_font, Vector2(0, words + LINE), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, SMALL, Color(INK[_look], FAINT))

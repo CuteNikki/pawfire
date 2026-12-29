@@ -90,6 +90,7 @@ func _ready() -> void:
 	# The first pictures take the longest
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
+	ProgramStart.works()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
 	# What few come by as well, while nothing moves before the first press. Whoever asks last takes over what's left.
 	BrowserPage.prepare_shaders(world.season_seen(), &"all")

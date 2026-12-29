@@ -77,6 +77,8 @@ static func _arguments() -> PackedStringArray:
 	# Windows would have it on the taskbar if it didn't belong to this one
 	if OS.get_name() == "Windows": arguments.append_array(["--wid", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))])
 	arguments.append_array(["--", Start.HELPS + OS.get_user_data_dir()])
+	# From the same version as this one
+	if Engine.has_meta(ProgramStart.PACK): arguments.append(ProgramStart.PACK_ARGUMENT + str(Engine.get_meta(ProgramStart.PACK)))
 	return arguments
 
 static func _run(home: String, arguments: PackedStringArray) -> int:

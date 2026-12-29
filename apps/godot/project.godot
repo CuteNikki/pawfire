@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/name="Pawfire"
 run/main_scene="res://start.tscn"
+run/main_scene.pc="res://boot/boot.tscn"
 config/use_custom_user_dir.editor=true
 config/custom_user_dir_name.editor="pawfire-from-source"
 config/features=PackedStringArray("4.8", "GL Compatibility")

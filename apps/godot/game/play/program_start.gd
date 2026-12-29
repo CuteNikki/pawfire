@@ -4,6 +4,11 @@ class_name ProgramStart
 
 const FILE := "user://start.cfg"
 
+# Which file the game is from if that came as an update, and where boot/updates.gd notes that it's being tried
+const PACK := &"pack"
+const PACK_ARGUMENT := "--pack="
+const TRIED := "user://updates/tried.txt"
+
 static var _kept: ConfigFile
 
 static func is_program() -> bool: return not (OS.has_feature("web") or OS.has_feature("mobile")) and DisplayServer.get_name() != "headless"
@@ -20,6 +25,9 @@ static func keep(settings: Dictionary[String, Variant]) -> void:
 	var before := _file().encode_to_text()
 	for setting in settings: put(_kept, setting, settings[setting])
 	if _kept.encode_to_text() != before: _kept.save(FILE)
+
+# The menu is there, so this update may stay
+static func works() -> void: if Engine.has_meta(PACK): DirAccess.remove_absolute(TRIED)
 
 static func kept(setting: String, otherwise: Variant) -> Variant: return _file().get_value(_section(setting), _key(setting), otherwise)
 
