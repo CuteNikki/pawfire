@@ -41,12 +41,16 @@ func _shadows() -> void:
 
 func _auroras() -> void:
 	_hour = NIGHT
-	for kind: String in ["clear", "always"]:
-		_heaven.aurora = kind
-		_turn("clear")
-		is_true(_heaven.curtains.strength > 0.95, "an aurora on a clear night (%s)" % kind)
-		_turn("fog")
-		is_true(_heaven.curtains.strength < 0.001, "none in fog (%s): %s" % [kind, _heaven.curtains.strength])
+	# Whoever picked them has them in any weather
+	_heaven.aurora = "always"
+	for weather: String in ["clear", "fog"] + CLOSED:
+		_turn(weather)
+		is_true(_heaven.curtains.strength > 0.95, "one that was picked in %s: %s" % [weather, _heaven.curtains.strength])
+	_heaven.aurora = "clear"
+	_turn("clear")
+	is_true(_heaven.curtains.strength > 0.95, "an aurora on a clear night")
+	_turn("fog")
+	is_true(_heaven.curtains.strength < 0.001, "none in fog: %s" % _heaven.curtains.strength)
 	for weather in CLOSED:
 		_turn(weather)
 		is_true(_heaven.curtains.strength < FAINT.y, "it's faint in %s: %s" % [weather, _heaven.curtains.strength])

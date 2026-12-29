@@ -15,10 +15,8 @@ const GAMMA := 2.2
 const FAINT := 0.002
 const PRIORITY := -119
 # How much of its light clouds let through goes down this quickly with how much of the sky they cover: screens show even a little of it
-# as a lot. Where there are auroras every night, or someone wants one, that much is left behind any clouds. In fog there's none from here
-# to there: enough haze for what's far away to be gone, but not as little as falling snow brings.
+# as a lot. In fog there's none from here to there: enough haze for what's far away to be gone, but not as little as falling snow brings.
 const THROUGH := 1.6
-const ALWAYS_LEFT := 0.05
 const FOG := Vector2(0.45, 0.9)
 
 # How bright it looks, and how strong its light is, from 0 to 1
@@ -54,11 +52,12 @@ static func make_curtains() -> ArrayMesh:
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return made
 
-# How much of one can be seen from below in some weather, from 0 to 1. `kind` is "none", "clear" for one of the usual nights, or "always".
+# How much of one can be seen from below in some weather, from 0 to 1. `kind` is "none", "clear" for one of the usual nights, or "always" for
+# any weather, as somebody picked that.
 static func seen_in(kind: String, overcast: float, haze: float) -> float:
 	if kind == "none": return 0.0
-	var through := pow(1.0 - overcast, THROUGH)
-	return maxf(through, ALWAYS_LEFT if kind == "always" else 0.0) * (1.0 - smoothstep(FOG.x, FOG.y, haze))
+	if kind == "always": return 1.0
+	return pow(1.0 - overcast, THROUGH) * (1.0 - smoothstep(FOG.x, FOG.y, haze))
 
 # `goal` is what its strength should get to
 func update(goal: float, seconds: float) -> void:

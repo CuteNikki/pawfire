@@ -88,7 +88,7 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"weather": [&"camp", &"clear", &"cloudy", &"rain", &"storm", &"fog", &"snow", &"blizzard"],
 	# What grows and lies around, what stands there for it, and what there is to hear
 	&"season": [&"camp", &"spring", &"summer", &"fall", &"winter", &"valentines", &"easter", &"pride", &"halloween", &"christmas", &"newyear"],
-	# In any weather but fog, fainter behind clouds, and only at night
+	# In any weather, but only at night
 	&"aurora": [&"camp", &"on", &"off"],
 	&"brightness": [&"dim", &"usual", &"bright"],
 	&"colors": [&"soft", &"usual", &"vivid"],
