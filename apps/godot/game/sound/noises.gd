@@ -88,6 +88,9 @@ const SNEAKS := 0.45
 const SNEAKS_OWN := 0.7
 # How loud planks are beneath the snow on them, next to steps on dry ones
 const BENEATH := 0.45
+# How many fallen leaves around a paw are as loud as it gets, and how loud a single one is next to that
+const MANY_LEAVES := 3
+const ONE_LEAF := 0.55
 # How much louder and lower a landing from high up gets than the hardest one after a jump
 const FALL_LOUDER := 0.8
 const FALL_LOWER := 0.15
@@ -110,6 +113,12 @@ func step(at: Vector3, speed: float, ground: StringName, in_water: bool, is_me: 
 # The same for one of someone who dances or hops on the spot, or `both`
 func stamp(at: Vector3, both: bool, ground: StringName, in_water: bool, is_me: bool, beneath := &"") -> void:
 	step(at, 0.0, ground, in_water, is_me, false, STAMPS_BOTH if both else STAMPS, beneath)
+
+# Fallen leaves are heard on top of the ground they lie on, for how many there are, and how dry, from 0 to 1. Wet ones aren't crisp.
+func litter(at: Vector3, speed: float, leaves: int, dry: float, is_me: bool, extra := 1.0) -> void:
+	if leaves == 0 or dry <= 0: return
+	var share := lerpf(ONE_LEAF, 1.0, minf(1.0, (leaves - 1.0) / (MANY_LEAVES - 1.0)))
+	Sounds.play_at(&"litter", at, STEPS, effort(speed) * share * dry * extra * (OWN if is_me else 1.0))
 
 static func _of(ground: StringName, speed: float) -> StringName:
 	match ground:

@@ -36,6 +36,8 @@ const ROLL_SECONDS := 5.0
 const MISSED_SECONDS := 2.0
 # What others do is seen this much later than where they are, in ms
 const OTHERS_WAIT := 50.0
+# From how far away a paw moves fallen leaves, in metres
+const AROUND_PAW := 0.4
 # How much of a puddle flies up from a step, a jump and a landing
 const PUDDLE_JUMP := 0.3
 
@@ -575,7 +577,12 @@ func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var one: Avatar = everyone.get(id)
 	var is_me: bool = id == session.you
 	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.sneaks(is_me) if pose.low else 1.0, _beneath(at, ground))
+	_litter(at, ground, pose.speed, is_me, Noises.sneaks(is_me) if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
+
+# The fallen leaves around a paw, unless they are in a puddle or beneath snow
+func _litter(at: Vector3, ground: StringName, speed: float, is_me: bool, extra := 1.0) -> void:
+	if ground == &"grass" or ground == &"dirt": noises.litter(at, speed, scene.nature.growing.leaves_near(at, AROUND_PAW), heaven.feet.dry, is_me, extra)
 
 # A foot of someone who dances or hops on the spot, or both. What it's on is as high as they are.
 func _stamp(id: String, foot: Vector3, both: bool, at: Vector3) -> void:
@@ -590,6 +597,7 @@ func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose.place())
 	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you, _beneath(pose.place(), ground))
+	_litter(pose.place(), ground, pose.speed, id == session.you)
 	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * minf(1.0, strength))
 
 # --- Bushes
