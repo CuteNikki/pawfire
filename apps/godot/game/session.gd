@@ -684,6 +684,10 @@ func play_sound_of(event: Dictionary) -> void:
 				sound = &"party_message" if event.type == "party-chat" else (&"message" if event.type in ["chat", "roll"] and not event.has("to") else &"whisper")
 				pitch = voice_of(event.name)
 		"joined", "left": if not is_at_hub(): sound = StringName(event.type)
+		# As when they ask for a hug
+		"offer": if event.to == you:
+			sound = &"whisper"
+			pitch = voice_of(players.get(event.id, {}).get("name", ""))
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)
 		"party": if event.news: sound = PARTY_SOUNDS.get(event.news.kind)
 	if sound != null: sound_wanted.emit(sound, pitch)

@@ -15,6 +15,13 @@ func run() -> void:
 	root.add_child(soundscape)
 	for name in [&"message", &"partyMessage", &"whisper", &"sent", &"joined", &"left", &"asked", &"friendly", &"wrong"]: session.sound_wanted.emit(name, 1.1)
 	is_equal(heard, [&"message", &"party_message", &"whisper", &"sent", &"joined", &"left", &"asked", &"friendly", &"wrong"], "messages")
+	heard.clear()
+	await create_timer(0.1).timeout
+	session.you = "ada"
+	session.play_sound_of({ type = "offer", id = "ben", to = "cleo" })
+	is_equal(heard, [], "what someone offers to others")
+	session.play_sound_of({ type = "offer", id = "ben", to = "ada" })
+	is_equal(heard, [&"whisper"], "what someone offers to the player")
 	Settings.change({ &"menu_volume": 40, &"hears_until": 30, &"silenced": [&"rain"] })
 	await process_frame
 	is_equal([Sounds.the().settings.menu_volume, soundscape.voice._settings.hears_until, Sounds.the().is_silenced(&"rain")], [40, 30, true], "settings")
