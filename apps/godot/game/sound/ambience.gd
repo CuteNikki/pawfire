@@ -90,6 +90,8 @@ const NEAR_BIRD := 0.3
 # When they sing the most, as hours that it begins, is at its most, and is over again, and how much is left of it for the rest of the day
 const DAWN: Array[float] = [4.5, 5.0, 6.5, 7.5]
 const AFTER_DAWN := 0.62
+# From how much wind on birds and gulls begin to wait for better weather, and when all of them do: in a storm and a blizzard none is heard
+const HIDES := Vector2(0.45, 0.75)
 # How far the fire is heard on the home screen, in metres, how much of it is left there, and how long it takes to get all of it back at a camp, in seconds
 const HOME_REACH := 17.0
 const HOME_FIRE := 0.5
@@ -453,8 +455,9 @@ func _live(ears: Vector3) -> void:
 	_crickets.set_volume(out * CRICKETS[nature] * maxf(0.0, dark * 2.0 - 1.0) * dry * _meadow * _outside(&"crickets"))
 	if bee is Vector3 and animals: _bee.set_volume(Sounds.fading(ears.distance_to(bee), REACH[&"bee"]), bee)
 	else: _bee.set_volume(0.0)
-	_sing(ears, BIRDS[nature] * out * _songs() * (0.15 + 0.85 * dry))
-	var random := _calls(&"gull", day * (0.3 + 0.7 * dry))
+	var stays_out := 1.0 - smoothstep(HIDES.x, HIDES.y, wind)
+	_sing(ears, BIRDS[nature] * out * _songs() * (0.15 + 0.85 * dry) * stays_out)
+	var random := _calls(&"gull", day * (0.3 + 0.7 * dry) * stays_out)
 	if random:
 		var gull := _one_around(&"gull", gulls, ears, random)
 		if gull >= 0: Sounds.play_at(&"gull", gulls[gull], REACH[&"gull"], _outside(&"gull"))
@@ -476,6 +479,7 @@ func _live(ears: Vector3) -> void:
 
 # One bird after the other, as often as there are `many` of them, from 0 to 1
 func _sing(ears: Vector3, many: float) -> void:
+	if many <= 0.0: _answer = {}
 	if _answer and SharedTime.exact >= _answer.at:
 		if SharedTime.exact < _answer.at + LATE: _sing_from(_answer.place, _answer.kind, _answer.random)
 		_answer = {}

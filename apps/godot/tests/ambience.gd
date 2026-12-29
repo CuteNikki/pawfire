@@ -125,6 +125,16 @@ func birds() -> void:
 	listen(above(-60, -40), 600.0, { gulls = gulls })
 	is_equal(calls_of(&"gull").size(), 0, "and none where there are none")
 
+	# In bad weather nobody is in the mood to sing, in any season and at any time of day
+	for weather: String in WeatherNow.CONDITIONS:
+		var like: Array = WeatherNow.CONDITIONS[weather]
+		var most := 0
+		for nature: String in ["spring", "winter"]:
+			for hour: float in [5.5, 11.0]:
+				listen(here, 1200.0, { nature = nature, hour = hour, birds = all, gulls = PackedVector3Array([here + Vector3(9, 14, 0)]), rain = like[WeatherNow.RAIN], snow = like[WeatherNow.SNOW], wind = like[WeatherNow.WIND] })
+				most += calls_of(&"bird").size() + calls_of(&"gull").size()
+		is_true(most == 0 if weather in ["storm", "blizzard"] else most > 0, "%d calls in 80 minutes of %s" % [most, weather])
+
 func grasshoppers() -> void:
 	# The middle of the camp with its tents, the edge of the woods and the beach
 	for spot: Vector2 in [Vector2(0, 5), Vector2(11.4, 10), Vector2(30, -40), Vector2(18, 63)]:
