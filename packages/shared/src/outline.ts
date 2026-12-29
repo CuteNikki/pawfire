@@ -47,6 +47,22 @@ export class Outline {
     return isInside ? 0 : least;
   }
 
+  /** Where someone goes on along the edge who would get further out than that: the closest spot that isn't. */
+  broughtIn({ x, z }: Point, out: number): Point {
+    let least = Infinity;
+    let near: Point = { x: 0, z: 0 };
+    for (const { from, to, length } of this.sides) {
+      const [dx, dz] = [to.x - from.x, to.z - from.z];
+      const part = Math.min(1, Math.max(0, ((x - from.x) * dx + (z - from.z) * dz) / (length * length)));
+      const on = { x: from.x + dx * part, z: from.z + dz * part };
+      const far = hypot(x - on.x, z - on.z);
+      if (far >= least) continue;
+      least = far;
+      near = on;
+    }
+    return { x: near.x + ((x - near.x) * out) / least, z: near.z + ((z - near.z) * out) / least };
+  }
+
   /** Spots all around it, `out` metres outside of it and about `every` so many metres. */
   around(out: number, every: number) {
     const total = this.sides.reduce((sum, { length }) => sum + length, 2 * Math.PI * out);

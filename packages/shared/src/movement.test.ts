@@ -182,6 +182,29 @@ test('the beach goes on into shallows to wade in, slower with every step, and th
   expect(speed).toBeGreaterThan(WALK_SPEED * 0.5);
 });
 
+test('whoever swims against the end of the sea at an angle goes along it, without a stop or a zigzag', () => {
+  for (const island of [land, new Land({ size: 'huge', seed: 153 }), new Land({ size: 'small', seed: 7 })]) {
+    for (let i = 0; i < 24; i++) {
+      const angle = (i * Math.PI) / 12 + 0.05;
+      const out = { x: Math.cos(angle), z: Math.sin(angle) };
+      let far = island.half * 0.5;
+      while (!island.isTooFar(out.x * (far + 1), out.z * (far + 1))) far += 0.5;
+      const way = angle + (i % 2 ? 0.9 : -0.9);
+      const input = { ...still, x: Math.cos(way), z: Math.sin(way), floats: true };
+      const body: Body = { x: out.x * far, y: -FLOAT_DEPTH, z: out.z * far, ...STANDING };
+      for (let frame = 0; frame < 300; frame++) {
+        const last = { ...body };
+        step(island, body, input, FRAME);
+        const now = island.outAtSea(body.x, body.z);
+        expect(now).toBeLessThanOrEqual(SEA_REACH);
+        if (frame < 120 || !island.isTooFar(last.x + input.x * 0.1, last.z + input.z * 0.1)) continue;
+        expect(Math.abs(now - island.outAtSea(last.x, last.z))).toBeLessThan(0.002);
+        expect(Math.hypot(body.x - last.x, body.z - last.z)).toBeGreaterThan(0.005);
+      }
+    }
+  }
+});
+
 test('whoever is up to their chin in water gets ashore over its steep edge, however short a frame is', () => {
   const ways = [
     { x: 1, z: 0 },

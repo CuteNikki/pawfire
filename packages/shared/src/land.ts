@@ -143,6 +143,8 @@ const DROP = { from: 1.6, to: 2.4 };
 export const SEABED = -4;
 /** Nobody gets further out from the island than this, in metres, whose bays all count as a part of it. */
 export const SEA_REACH = 40;
+/** Whoever goes along the edge of that stays so far within it, in metres. */
+const JUST_WITHIN = 0.001;
 /** How far outside of that the buoys float, in metres. */
 const BUOYS = 0.7;
 /** The ground is this high where there are no hills. */
@@ -734,6 +736,11 @@ export class Land {
   /** Whether a spot is further out than anyone gets. */
   isTooFar(x: number, z: number) {
     return this.outAtSea(x, z) > SEA_REACH;
+  }
+
+  /** The closest spot to one that is, just within reach. */
+  withinReach(x: number, z: number) {
+    return this.outline.broughtIn({ x, z }, SEA_REACH - JUST_WITHIN);
   }
 
   /** Metres to the edge of the closest way, below 0 on it. */
