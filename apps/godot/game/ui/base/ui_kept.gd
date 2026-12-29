@@ -26,6 +26,8 @@ var _held := {}
 var _unmade := {}
 var _seen: Variant = null
 var _rest := 0.0
+# In which frame it last made some of it, as each only has time for that once
+var _made_in := -1
 
 func _init() -> void: mouse_filter = MOUSE_FILTER_IGNORE
 func _enter_tree() -> void: _turn()
@@ -65,6 +67,7 @@ func _begin(key: Variant, page: Variant) -> void:
 	add_child(holder)
 
 func _go_on(key: Variant, most: int) -> void:
+	_made_in = Engine.get_process_frames()
 	var from := Time.get_ticks_usec()
 	# Nobody waits for a frame without a screen
 	var has_all_day := DisplayServer.get_name() == "headless"
@@ -90,7 +93,7 @@ func _finish(key: Variant, page: Variant) -> void:
 
 func _process(seconds: float) -> void:
 	if pages.shown in _unmade:
-		_go_on(pages.shown, WAITED_FOR)
+		if _made_in != Engine.get_process_frames(): _go_on(pages.shown, WAITED_FOR)
 		return
 	_rest -= seconds
 	if _rest > 0 or not is_visible_in_tree(): return
