@@ -49,6 +49,8 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	wade = { group = WORLD, level = 0.5, varies = 0.15 },
 	swim = { group = WORLD, level = 0.56, varies = 0.12 },
 	landing = { group = WORLD, level = 0.42, varies = 0.15 },
+	landing_snow = { group = WORLD, level = 0.42, varies = 0.15 },
+	landing_tent_floor = { group = WORLD, level = 0.42, varies = 0.15 },
 	jump = { group = WORLD, level = 0.22, varies = 0.15 },
 	# Plants and what someone wears, eats and does
 	rustle = { group = WORLD, level = 0.45, varies = 0.15 },
@@ -135,6 +137,7 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"birds": [&"bird", &"gull", &"owl", &"wings"],
 	&"insects": [&"bee", &"crickets", &"grasshopper"],
 	&"steps": [
+		&"landing_snow", &"landing_tent_floor",
 		&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone", &"jump", &"landing", &"snow_scoop",
 		&"snow_press", &"snow_throw", &"snow_breaks", &"snow_hits", &"snow_comes",
 	],

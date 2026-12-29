@@ -12,7 +12,7 @@ const PLACES := {
 	"steps": [-34.5, -33.0, [&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone"]],
 	"steps in water": [-30.5, -28.0, [&"wade", &"swim"]],
 	"steps in puddles, through the rain": [-26.0, -24.0, [&"splat", &"splat_hard"]],
-	"jumps": [-37.5, -31.0, [&"jump", &"landing"]],
+	"jumps": [-37.5, -31.0, [&"jump", &"landing", &"landing_snow", &"landing_tent_floor"]],
 	"jumps into water": [-30.0, -25.5, [&"splash_shallow", &"puddle", &"plop", &"struggle", &"shake"]],
 	"what paws do": [-37.0, -30.5, [
 		&"rustle", &"bell", &"munch", &"crunch", &"chew", &"clothes", &"pat", &"stroke", &"wings", &"floatie", &"floatie_off", &"lantern", &"out",
@@ -25,7 +25,7 @@ const PLACES := {
 	"weather": [-37.0, -28.0, [&"rain", &"rain_on_tent", &"gale", &"blizzard", &"surf", &"leaves"]],
 	"wind at its strongest": [-25.0, -23.0, [&"wind"]],
 	"what's always there": [-40.0, -35.5, [&"fire", &"waves", &"river", &"crickets", &"bee"]],
-	"animals far away": [-36.5, -23.0, [&"grasshopper", &"bird", &"gull", &"owl"]],
+	"animals far away": [-37.0, -23.0, [&"grasshopper", &"bird", &"gull", &"owl"]],
 	"fireworks, for how far away they are": [-32.0, -24.0, [&"firework", &"firework_big"]],
 	"what else there is of fireworks": [-41.0, -31.0, [&"firework_crackle", &"firework_rises"]],
 	"lightning": [-19.0, -14.0, [&"strike", &"thunder"]],

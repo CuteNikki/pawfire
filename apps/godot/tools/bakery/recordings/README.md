@@ -20,3 +20,25 @@ The fireworks in there are cut by tools/bakery/fireworks.py, out of recordings t
 | firework_big          | [Fireworks from a distance](https://archive.org/details/aporee_47469_53941) in the woods of Colmeosa, public domain |
 | firework_crackle      | [Fireworks on the beach](https://archive.org/details/aporee_22604_26239) of Cabourg, public domain            |
 | firework_rises        | [Rockets that whiz by](https://archive.org/details/SSE_Library_FIREWORKS), USC and Sunset Editorial, CC0       |
+
+## Chosen on the listening page
+
+In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the ones that Pawfire has by the same name.
+
+| Sound | From | License |
+| --- | --- | --- |
+| snow | [Snow crackles](https://archive.org/details/aporee_62996_72463) by margareta | public domain |
+| tent_floor | [R26-10-Shaking Heavy Cloth](https://archive.org/details/Red_Library_Foley_Props_3) by USC and Sunset Editorial sound effects | CC0 |
+| landing | [Snow crackles](https://archive.org/details/aporee_62996_72463) by margareta | public domain |
+| landing | [R26-10-Shaking Heavy Cloth](https://archive.org/details/Red_Library_Foley_Props_3) by USC and Sunset Editorial sound effects | CC0 |
+| swim | [G54-26-Person Swimming](https://archive.org/details/GOLD_TAPE_53_54_Water) by USC and Sunset Editorial sound effects | CC0 |
+| rain_on_tent | [Rain on the umbrella](https://archive.org/details/aporee_42286_48219) by Vinzenz Mell | public domain |
+| bird | [Robin Redbreast on the top of the valley (Valley Traouïero)](https://archive.org/details/aporee_45005_51135) by Yponomeutaneko ! | public domain |
+| bird | [Robin](https://archive.org/details/aporee_23506_27327) by TonyW | public domain |
+| bird | [Blackcap sing in an oak tree](https://archive.org/details/aporee_60446_69431) by Peter Cusack | public domain |
+| bird | [1056 very close Euroasian blackcap](https://archive.org/details/aporee_51783_73338) by Piotrek Zyla | public domain |
+| grasshopper | [Grasshoppers in Hönow](https://archive.org/details/aporee_32662_37543) by philipmill6 | public domain |
+| grasshopper | [Habitable](https://archive.org/details/aporee_58395_66996) by oprescu.simina | public domain |
+| grasshopper | [Sauterelles - Grasshoppers](https://archive.org/details/aporee_68757_79754) by Flavien Gillié | public domain |
+| grasshopper | [Grasshoppers, Birds](https://archive.org/details/aporee_17879_20783) by damir.kustic | public domain |
+| surf | [Beach at Struer sound of medium heavy waves.](https://archive.org/details/aporee_58338_66924) by audiotraction | public domain |
