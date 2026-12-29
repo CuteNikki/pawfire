@@ -101,6 +101,8 @@ var _soon: Array[Array] = []
 # What everyone's feet do, for all that hears or sees it: { at, speed, pose, steps, feet_together } by id
 var _walkers := {}
 var _audible := {}
+# Those of everyone, made anew when someone comes or leaves
+var _animals: Array[Animal] = []
 var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
 # Whether it's only made to look like night for a picture that nobody sees
@@ -335,6 +337,7 @@ func _remove_other(id: String) -> void:
 	other.queue_free()
 	others.erase(id)
 	everyone.erase(id)
+	_animals = []
 	_forget(id)
 
 func _forget(id: String) -> void:
@@ -772,8 +775,9 @@ func _is_in_the_way(at: Vector3, from: Vector3) -> bool:
 
 func _use_paws(seconds: float) -> void:
 	var time := session.now()
-	var animals: Array[Animal] = []
-	for one: Avatar in everyone.values(): animals.append(one.animal)
+	if _animals.size() != everyone.size():
+		_animals = []
+		for one: Avatar in everyone.values(): _animals.append(one.animal)
 	for one: Avatar in everyone.values():
 		var passed := seconds
 		if one is RemoteAvatar:
@@ -787,7 +791,7 @@ func _use_paws(seconds: float) -> void:
 		one.thrower.update(passed, has_no_paws)
 		if one.angler.is_fishing and (one.pose.speed > 0.1 or not one.pose.grounded): one.angler.stop()
 		one.angler.update(passed, has_no_paws)
-		one.skewer.update(passed, time, has_no_paws or one.angler.phase != &"", animals)
+		one.skewer.update(passed, time, has_no_paws or one.angler.phase != &"", _animals)
 		one.lamp.update(passed)
 	snowballs.update(seconds, session.you, everyone)
 	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.aimed(), _things())
@@ -915,7 +919,13 @@ func _follow_sky() -> void:
 func _find_walkers(seconds: float) -> void:
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO })
+		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, changes = -1, rests = false })
+		walker.rests = walker.changes == one.changes
+		if walker.rests:
+			_visitor_of[id].still += seconds
+			_visitor_of[id].is_shown = one.visible
+			continue
+		walker.changes = one.changes
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
 		var steps := one.animal.steps()
@@ -944,9 +954,10 @@ func _listen(seconds: float) -> void:
 	if _hearing_owed < OFTEN: return
 	seconds = _hearing_owed
 	_hearing_owed = 0.0
+	var ears := me.at()
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		one.hear_all()
+		one.hear_all(ears)
 		if voice:
 			var heard: Hearing.Heard = voice.heard.get(id)
 			one.show_voice(heard.level if heard else -1.0, heard != null and heard.talks, heard != null and heard.is_silenced)

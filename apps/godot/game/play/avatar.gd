@@ -112,6 +112,9 @@ var _looked_ago := INF
 var _looked_doing := &""
 var _had_floatie := false
 var _is_in_fire := false
+# How many times they moved, or what they do went on, by now: whoever looks at everyone in each frame can leave out those who didn't
+var changes := 0
+var _heard := -1
 # What they were last seen to do that has a word above their head
 var _acts := &""
 
@@ -204,6 +207,7 @@ func place(to: Pose) -> void:
 	_looked_ago = INF
 
 func _put(to: Pose) -> void:
+	changes += 1
 	pose.copy(to)
 	animal.position = Vector3(to.x, to.y + _lift - _behind, to.z)
 	animal.rotation.y = to.yaw
@@ -405,12 +409,15 @@ func _is_sheltered(spot: Vector3) -> bool:
 # Whether they have no paw left to hold something
 func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
 
-# What can be heard of them right now, for `Noises`
-func hear_all() -> void:
+# What can be heard of them right now, for `Noises`, and from where. Too far away, that's nothing.
+func hear_all(ears: Vector3) -> void:
 	var now := audible
+	now.is_same = changes == _heard
+	if now.is_same: return
 	now.at = pose.place()
+	if now.at.distance_squared_to(ears) > Noises.SPLASH * Noises.SPLASH: return
+	_heard = changes
 	now.speed = pose.speed
-	now.head = animal.head_top()
 	now.emote = animal.emote
 	now.shaking = animal.shaking()
 	var soaked := animal.soaked()
@@ -422,6 +429,7 @@ func hear_all() -> void:
 	now.light_at = lamp.at
 	now.bell = animal.bell_speed
 	now.pats = animal.pats() if animal.is_patting() else 0
+	if now.pats: now.head = animal.head_top()
 	now.pats_how = &"stroke" if animal.pat_style() % 2 == 0 else &"pat"
 	now.strokes = animal.strokes()
 	now.sinking = animal.sinking() if animal.sinking() > 0 else -1.0

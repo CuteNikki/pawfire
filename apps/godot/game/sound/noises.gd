@@ -145,7 +145,11 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 				torch = loud
 				torch_at = burns
 		var last: Audible = _before.get(id)
-		if last: _hear(now, last, seconds, id == me)
+		if last:
+			last._owed += seconds
+			if now.is_same: continue
+			_hear(now, last, last._owed, id == me)
+			last._owed = 0.0
 		else:
 			last = Audible.new()
 			_before[id] = last
