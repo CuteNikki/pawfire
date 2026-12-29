@@ -309,6 +309,17 @@ func keep_someone_out() -> void:
 	type(ada, "/unblock bee")
 	await says(ada, "You unblocked Bee")
 
+func share_benchmarks() -> void:
+	var report := "# Pawfire benchmark (Godot), 2026-12-29 12:35 UTC\nBuild 1325 (77d2af9), made 2026-12-29 09:05 UTC\n- It doesn't run smoothly.\n\nruns in: Mozilla/5.0 (iPhone) Version/27.2 Mobile/15E148 Safari/604.1, Godot 4.8\n" + "a line of a long table\n".repeat(5000)
+	is_equal(await cat.benchmarks.share(report), true, "guests can share one, however long it is")
+	is_equal(await cat.benchmarks.share("Hello"), false, "and nothing else")
+	is_equal([await cat.benchmarks.read(), await ada.benchmarks.read()], [null, null], "nobody but developers reads them, not even game moderators")
+	var all: Array = await dev.benchmarks.read()
+	is_equal([all.size(), SharedBenchmarks.device_of(all[0].start), SharedBenchmarks.findings(all[0].start)], [1, "iPhone, Safari 27.2", ["- It doesn't run smoothly."]], "what it's about")
+	is_equal(await dev.benchmarks.read_one(all[0].id), report, "all of it")
+	is_equal(await dev.benchmarks.drop(all[0].id), true, "deleted")
+	is_equal([await dev.benchmarks.read(), await dev.benchmarks.read_one(all[0].id)], [[], ""], "and gone")
+
 func look_after_the_game() -> void:
 	for session: Session in [ada, bee, cat, dev]: session.join({})
 	await until(func() -> bool: return dev.players.size() == 4 and cat.players.size() == 4 and ada.phase == "playing" and bee.phase == "playing", "at everyone's camp")
@@ -343,6 +354,7 @@ func look_after_the_game() -> void:
 	await until(func() -> bool: return cat.phase == "menu", "and in the menu")
 	is_equal(cat.error, Session.ERRORS.sent_out, "by a game moderator, and not by an owner")
 	await pick_a_game_moderator()
+	await share_benchmarks()
 	is_equal(await dev.moderation.take_measure({ player = bee.you }, "Bee", { measure = "game", reason = "other", note = "a test", hours = Moderation.BAN_HOURS[0] }), true, "banned")
 	await until(func() -> bool: return bee.phase == "menu", "and gone")
 	# Until when and why comes together with the end of the connection, which Godot hardly ever lets anyone hear

@@ -6,6 +6,7 @@ const { FriendStore } = await import(`${source}/friends/friend-store.ts`);
 const { CampStore } = await import(`${source}/camps/camp-store.ts`);
 const { ModerationStore } = await import(`${source}/moderation/moderation-store.ts`);
 const { CampHistory } = await import(`${source}/camps/camp-history.ts`);
+const { BenchmarkStore } = await import(`${source}/benchmarks/benchmark-store.ts`);
 const { Doors } = await import(`${source}/moderation/kept-out.ts`);
 const { parsePrivacy, newCode, isBan, STAFF_ACTIONS } = await import(`${process.env.PAWFIRE}/packages/shared/src/index.ts`);
 
@@ -56,6 +57,15 @@ Object.assign(Accounts.prototype, {
     friends = friends.filter((one) => one.by !== id && one.to !== id);
     camps = camps.filter((one) => one.owner !== id);
   },
+});
+
+let benchmarks: { id: string; at: number; report: string }[] = [];
+Object.assign(BenchmarkStore.prototype, {
+  async clean() {},
+  async add(report: string) { benchmarks.unshift({ id: newId(), at: Date.now(), report }); },
+  async list() { return benchmarks.map(({ id, at, report }) => ({ id, at, start: report.slice(0, 1500) })); },
+  async read(id: string) { return benchmarks.find((one) => one.id === id)?.report ?? null; },
+  async drop(id: string) { benchmarks = benchmarks.filter((one) => one.id !== id); },
 });
 
 Object.assign(FriendStore.prototype, {

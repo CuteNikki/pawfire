@@ -181,6 +181,7 @@ var wardrobe: Wardrobe
 var friend_calls: FriendCalls
 var party_calls: PartyCalls
 var moderation: ModerationCalls
+var benchmarks: BenchmarkCalls
 var camp_calls: CampCalls
 var camp_team: CampTeamCalls
 var voices: VoiceCalls
@@ -219,6 +220,7 @@ func _init(its_storage := Storage.new(), origin := ServerAddress.origin) -> void
 	friend_calls = FriendCalls.new(self)
 	party_calls = PartyCalls.new(self)
 	moderation = ModerationCalls.new(self)
+	benchmarks = BenchmarkCalls.new(self)
 	camp_calls = CampCalls.new(self)
 	camp_team = CampTeamCalls.new(self)
 	voices = VoiceCalls.new(self)

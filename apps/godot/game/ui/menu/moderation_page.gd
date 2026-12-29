@@ -173,6 +173,7 @@ func _tools() -> Array:
 			"They look after the whole game, at every camp. Camp moderators are something else: owners pick those for their own camp.", &"Muted",
 		) }) if is_developer else null,
 		_pick_game_moderator() if is_developer else null,
+		H.view(SharedBenchmarks) if is_developer else null,
 	]
 
 func render() -> Variant:

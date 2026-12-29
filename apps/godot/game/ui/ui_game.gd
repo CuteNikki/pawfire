@@ -112,6 +112,10 @@ func read_report_sound(_id: String) -> PackedByteArray: return PackedByteArray()
 # For the whole game, and only for developers, who have to type the name
 func pick_game_moderator(_player: String, _name: String, _typed: String) -> void: pass
 func drop_game_moderator(_id: String) -> bool: return true
+# What the benchmark found for others, only for developers: see BenchmarkCalls
+func read_benchmarks() -> Variant: return []
+func read_benchmark(_id: String) -> String: return ""
+func drop_benchmark(_id: String) -> bool: return true
 # What was done, see Moderation. All may be empty, and so is what comes back if it didn't work.
 func read_staff_history(_kind: String, _name: String, _before: String) -> Dictionary: return {}
 func report(_player: String, _name: String, _reason: String, _note: String) -> void: pass

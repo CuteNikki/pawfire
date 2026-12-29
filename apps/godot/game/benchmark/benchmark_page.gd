@@ -22,10 +22,17 @@ var benchmark: Benchmark:
 	get: return props.benchmark
 # What was done with the report last: &"copied", or where the file is
 var _done := ""
+const SHARING: Dictionary[StringName, String] = { &"": "Share with the developers", &"going": "Sharing", &"done": "Shared" }
+# How far sharing it is, which is only once for each
+var _shared := &""
 
 func mounted() -> void:
 	watch_screen()
-	_follow(benchmark.changed, rerender)
+	_follow(benchmark.changed, func() -> void:
+		if benchmark.state == &"running":
+			_shared = &""
+			_done = ""
+		rerender())
 
 # While it runs, nothing the player does gets to the game, other than stopping it
 func _input(event: InputEvent) -> void:
@@ -57,8 +64,8 @@ func _make_room(rect: Rect2) -> void:
 	if Ui.is_narrow(): Ui.game.set_menu_size(0, Ui.size.y - rect.position.y, 0)
 	else: Ui.game.set_menu_size(rect.end.x, 0, 0)
 
-static func _button(words: String, kind: StringName, on_press: Callable, icon := &"") -> Dictionary:
-	return H.button(words, kind, on_press, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL }.merged({ &"icon": icon } if icon else {}))
+static func _button(words: String, kind: StringName, on_press: Callable, icon := &"", is_off := false) -> Dictionary:
+	return H.button(words, kind, on_press, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": is_off }.merged({ &"icon": icon } if icon else {}))
 
 # --- Before it
 
@@ -127,8 +134,9 @@ func _result() -> Array:
 			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings%s." % (", and how much of your graphics card other programs used, without their names" if BenchmarkReport.others_of(report) else ""), &"Muted"),
 		], 16),
 		H.text(_done, &"Muted") if _done and _done != "copied" else null,
+		_button(SHARING[_shared], &"Primary", _share, &"check" if _shared == &"done" else &"send-horizontal", _shared in [&"going", &"done"]),
 		H.grid(2, [
-			_button("Copied" if _done == "copied" else "Copy report", &"Primary", _copy, &"check" if _done == "copied" else &"copy"),
+			_button("Copied" if _done == "copied" else "Copy report", &"Outline", _copy, &"check" if _done == "copied" else &"copy"),
 			_button("Save report", &"Outline", _save, &"download"),
 			_button("Run again", &"Outline", benchmark.start),
 			_button("Back", &"Outline", benchmark.close),
@@ -217,12 +225,15 @@ func _say(what: String) -> void:
 	_done = what
 	rerender()
 
-func _save() -> void:
-	var text := BenchmarkReport.text(benchmark.report)
-	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), FILE, "text/plain")
-		return
-	var path := OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS).path_join(FILE)
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file: file.store_string(text)
-	_say("Saved as %s" % path if file else "It couldn't be saved. Copy it instead.")
+func _save() -> void: _say(BenchmarkFile.save(BenchmarkReport.text(benchmark.report), FILE))
+
+# With those who make the game: SharedBenchmarks
+func _share() -> void:
+	var report := benchmark.report
+	_shared = &"going"
+	_say("")
+	var worked: bool = await benchmark.world.session.benchmarks.share(BenchmarkReport.text(report))
+	# Another run may have begun meanwhile
+	if benchmark.report != report: return
+	_shared = &"done" if worked else &""
+	_say("Thank you! This helps to make the game faster." if worked else "It couldn't be shared. Try again later, or save it.")
