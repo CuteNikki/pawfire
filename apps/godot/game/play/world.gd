@@ -319,14 +319,16 @@ func _wet_rod(angler: Angler) -> void:
 	angler.rippled.connect(func(at: Vector3, wide: float) -> void: scene.nature.splashes.ring(at.x, at.z, wide))
 	angler.sprayed.connect(func(at: Vector3, count: int, speed: float) -> void: scene.nature.splashes.spray(at, count, speed))
 
-func _remove_other(id: String) -> void:
+# `at_once` is for when all of them are gone, as the player is somewhere else
+func _remove_other(id: String, at_once := false) -> void:
 	_waiting = _waiting.filter(func(one: Dictionary) -> bool: return one.id != id)
 	var other: RemoteAvatar = others.get(id)
 	if not other: return
 	if other.tag.slot: above.hide_label(AboveWorld.neighbor_slot)
 	above.take_out(other.tag)
 	lamps.remove(other.lamp.light)
-	other.queue_free()
+	if at_once: other.queue_free()
+	else: other.leave()
 	others.erase(id)
 	everyone.erase(id)
 	_forget(id)
@@ -341,7 +343,7 @@ func _forget(id: String) -> void:
 func _clear_others() -> void:
 	_waiting.clear()
 	_soon.clear()
-	for id: String in others.keys(): _remove_other(id)
+	for id: String in others.keys(): _remove_other(id, true)
 
 # Adds those who were here before the player, as many as there's time for, and at least one
 func _add_waiting() -> void:
@@ -366,6 +368,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"welcome": _be_welcomed(event)
 		"joined":
 			_add_other(event.player)
+			if others.has(event.player.id): others[event.player.id].come()
 			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
