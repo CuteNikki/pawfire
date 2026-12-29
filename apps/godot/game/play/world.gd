@@ -30,11 +30,9 @@ const PLANE_BOTTOM := 5
 const SNOW_PLOP := 0.25
 # How close to the ground of a puddle one has to end to fall into it, in metres
 const SNOW_ON_GROUND := 0.2
-# Snow that slides off a tree by itself, next to a snowball: how much, how wide, and how loud it lands, up to how many metres away
-const SLIDES := 1.4
-const SLIDES_WIDE := 2.5
+# How loud snow lands that slides off a tree by itself, next to a snowball, and from how far away it's heard, in metres
 const SLIDES_LOUD := 0.5
-const SLIDES_HEARD := 24.0
+const SLIDES_HEARD := 17.0
 # How far from its trunk, next to what's in the way there, a snowball still hit a tree, in metres
 const BY_TRUNK := 0.3
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
@@ -625,11 +623,10 @@ func _stir(stir: Stirs.Stir, shake: Stirs.Shake) -> void:
 # --- Snow in the trees
 
 # Some of it slides off a pine, and falls into the snow below
-func _let_snow_go(at: Vector3) -> void: if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.burst(at, SLIDES, Vector3.ZERO, SLIDES_WIDE)
+func _let_snow_go(tree: Prop, at: Vector3) -> void:
+	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
 
-func _land_snow(at: Vector3, take: int, higher: float) -> void:
-	Sounds.play_take(&"snow_hits", take, higher, at, SLIDES_HEARD, SLIDES_LOUD)
-	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.burst(at, SLIDES, Vector3.ZERO, SLIDES_WIDE)
+func _land_snow(at: Vector3, take: int, higher: float) -> void: Sounds.play_take(&"snow_hits", take, higher, at, SLIDES_HEARD, SLIDES_LOUD)
 
 # --- Every frame
 

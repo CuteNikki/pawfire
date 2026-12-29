@@ -13,10 +13,17 @@ const FAR := 5.0
 class Written extends Particles:
 	var begins: Array[Vector3] = []
 	var says: Array = []
+	var puffed: Array = []
 	func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, random: Rounds.Chance = null, later := 0.0, always := false, big := 1.0) -> void:
 		begins.append(at)
 		says.append([kind, at, speed, random.next() if random else NAN, later, big])
 		super(kind, at, color, speed, random, later, always, big)
+	func puff(at: Vector3, color: Color, size: float, speed: Vector3, random: Rounds.Chance = null) -> void:
+		puffed.append([at, size, speed, random.next() if random else NAN])
+		super(at, color, size, speed, random)
+
+# Those of the last tree
+var puffed: Array = []
 
 func run() -> void:
 	var trees := {}
@@ -34,7 +41,9 @@ func run() -> void:
 		is_true(Particles.is_shaky(kind), "%s can be shaken" % kind)
 		trees[kind] = _shaken(_tree(kind), DEEP)
 		is_true(trees[kind].size() >= 20, "snow comes off %s" % kind)
+		var before := puffed
 		is_equal(_shaken(_tree(kind), DEEP), trees[kind], "everyone sees the same come off %s" % kind)
+		is_true(before.size() > 5 and puffed == before and not before.any(func(one: Array) -> bool: return is_nan(one[3])), "and the same puffs")
 		is_equal(_shaken(_tree(kind), 0.0).size(), 0, "nothing comes off %s without snow" % kind)
 	is_true(not Particles.is_shaky(&"oldTree") and not Particles.is_shaky(&"lamp"), "others stay as they are")
 
@@ -54,6 +63,7 @@ func _shaken(tree: Prop, snow_cover: float) -> Array:
 	root.add_child(particles)
 	particles.shake_tree(tree, _foot(tree) + Vector3(ENDS.x, ENDS.y, 0) * tree.scale, snow_cover)
 	var says := particles.says
+	puffed = particles.puffed
 	particles.free()
 	return says
 

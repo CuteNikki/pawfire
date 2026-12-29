@@ -4,11 +4,11 @@ extends RefCounted
 # everyone to see and hear the same.
 #
 #   slides.settle(land.props)          # once for each island
-#   slides.slid.connect(...)           # it goes over the edge of some branches, once for each below one another, and then
-#   slides.landed.connect(...)         # it falls into the snow below, for what's seen and heard of both
+#   slides.slid.connect(...)           # it leaves the branches of a pine around a spot (`Particles.shake_tree`), and then
+#   slides.landed.connect(...)         # most of it falls into the snow below
 #   slides.update(eyes, snow_cover)    # every frame
 
-signal slid(at: Vector3)
+signal slid(tree: Prop, at: Vector3)
 signal landed(at: Vector3, take: int, higher: float)
 
 # One in so many seconds, at some moment in the first part of them, in one of the nine squares around the player: whichever it is has its
@@ -19,15 +19,13 @@ const SQUARE := 12.0
 const LIKELY := 0.65
 # It has to be this white, from 0 to 1
 const SNOWED_IN := 0.6
-# The edges of a pine's branches from the top down, as how far out and how high, in metres: from one of the first two it goes over all below
-const EDGES: Array[Vector2] = [Vector2(1.1, 3.2), Vector2(1.55, 2.0), Vector2(2.0, 1.1)]
-# How quickly it falls, in metres per second squared: a bit slower than a stone
-const FALLS := 7.0
+# How high up on the pine, in metres, for one that isn't scaled
+const HIGH := Vector2(1.4, 3.4)
 # Whoever comes later than this, in seconds, has missed it
 const LATE := 0.4
 const TAKES := 1000
-# It has to fall this far below the last edge, in metres: not right onto a log
-const LEAST := 0.5
+# It has to fall this far, in metres: not right onto a log
+const LEAST := 1.0
 
 # None on the home screen, where it's quiet
 var are_out := true
@@ -59,18 +57,18 @@ func _plan(turn: int, eyes: Vector3) -> void:
 	if not _pines.has(square): return
 	chance = Rounds.Chance.new(Rounds.seed_of(["slides", turn, square.x, square.y]))
 	var pine: Prop = _pines[square][int(chance.next() * _pines[square].size())]
-	var first := int(chance.next() * (EDGES.size() - 1))
 	var way := chance.next() * TAU
-	var over: Array[Vector3] = []
-	for edge in EDGES.slice(first):
-		over.append(Vector3(pine.x + sin(way) * edge.x * pine.scale, pine.y + edge.y * pine.scale, pine.z + cos(way) * edge.x * pine.scale))
-	var last := over[-1]
-	var ground := Vector3(last.x, Here.land.floor_height(last.x, last.z, last.y), last.z)
-	if last.y - ground.y < LEAST: return
+	var high := lerpf(HIGH.x, HIGH.y, chance.next())
+	var skirt: Array = Particles.SKIRTS[&"pine"]
+	var out := remap(high, skirt[1].x, skirt[1].y, skirt[0].x, skirt[0].y)
+	var from := Vector3(pine.x, pine.y, pine.z) + Vector3(sin(way) * out, high, cos(way) * out) * pine.scale
+	var ground := Vector3(from.x, Here.land.floor_height(from.x, from.z, from.y), from.z)
+	if from.y - ground.y < LEAST: return
 	var starts := (turn + chance.next() * LATEST) * EVERY
 	var take := int(chance.next() * TAKES)
 	var higher := chance.next() * 2.0 - 1.0
-	var falls := func(to: Vector3) -> float: return starts + sqrt(2.0 * (over[0].y - to.y) / FALLS)
-	_coming = []
-	for at in over: _coming.append([falls.call(at), func() -> void: slid.emit(at)])
-	_coming.append([falls.call(ground), func() -> void: landed.emit(ground, take, higher)])
+	# As long as most of the grains take: they don't all go at once, and the air holds them back a little more the longer they fall
+	var grain: Dictionary = Particles.KINDS[&"grain"]
+	var falls := sqrt(2.0 * (from.y - ground.y) / (grain.drag * grain.falls))
+	var lands: float = starts + Particles.SLIDES / 2.0 + falls * (1.0 + grain.drag * falls / 6.0)
+	_coming = [[starts, func() -> void: slid.emit(pine, from)], [lands, func() -> void: landed.emit(ground, take, higher)]]

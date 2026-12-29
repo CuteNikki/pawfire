@@ -148,32 +148,30 @@ func winter() -> void:
 			is_true(loud > -45.0 and loud < -41.5, "the wind at %s in winter is at %.1f" % [spot, loud])
 
 func slides() -> void:
-	var pines: Array[Prop] = Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"pine")
+	# How long grains really take from there, on their way through the air
+	var particles := Particles.new()
+	root.add_child(particles)
+	particles.land = Here.land
 	var told: Array[Array] = [[], []]
 	for screen in 2:
 		var slides := Slides.new()
 		slides.settle(Here.land.props)
-		var from := [Vector3.ZERO]
-		slides.slid.connect(func(at: Vector3) -> void: from[0] = at)
-		slides.landed.connect(func(at: Vector3, take: int, higher: float) -> void: told[screen].append([from[0], at, take, higher]))
+		var from := []
+		slides.slid.connect(func(tree: Prop, at: Vector3) -> void: from.assign([tree, at, SharedTime.exact]))
+		slides.landed.connect(func(at: Vector3, take: int, higher: float) -> void: told[screen].append([from[0], from[1], at, take, higher, SharedTime.exact - from[2]]))
 		for snow_cover: float in [0.0, 1.0]:
 			SharedTime.exact = BEGINS
 			while SharedTime.exact < BEGINS + 600.0:
-				SharedTime.exact += [FRAME, 0.013][screen]
+				SharedTime.exact += FRAME
 				slides.update(above(30 + screen, -40), snow_cover)
 			if snow_cover == 0.0: is_equal(told[screen].size(), 0, "no snow falls where none is")
 	is_equal(told[0], told[1], "both see the same snow fall")
 	is_true(told[0].size() > 10 and told[0].size() < 40, "%d times in 10 minutes" % told[0].size())
 	for one: Array in told[0]:
-		var from: Vector3 = one[0]
-		is_true(from.y > one[1].y + 0.4, "it falls")
-		is_true(pines.any(func(pine: Prop) -> bool: return Vector2(pine.x - from.x, pine.z - from.z).length() < 2.1 * pine.scale and from.y > pine.y and from.y < pine.y + 5.0 * pine.scale), "out of a pine: %s" % from)
-	# Nobody sees what is inside of the branches
-	var faces: PackedVector3Array = load(Nature.SHAPES).meshes["pine"].get_faces()
-	for edge in Slides.EDGES:
-		var wide := 0.0
-		for at in faces: if absf(at.y - edge.y) < 0.2: wide = maxf(wide, Vector2(at.x, at.z).length())
-		is_true(absf(edge.x - wide) < 0.1, "branches end %.2f m out at a height of %.1f m, where snow falls %.2f m out" % [wide, edge.y, edge.x])
+		is_true(one[0].kind == &"pine" and Vector2(one[1].x - one[0].x, one[1].z - one[0].z).length() < 2.0 * one[0].scale, "off a pine: %s" % one[1])
+		var lasts := particles.lands_after(Particles.KINDS[&"grain"], one[1], Vector3.ZERO, 0.0) + Particles.SLIDES / 2.0
+		is_true(absf(one[5] - lasts) < 0.1, "heard after %.2f s, and most of it lands after %.2f s" % [one[5], lasts])
+	particles.free()
 
 # --- Everyone hears the same
 
