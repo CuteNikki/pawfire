@@ -6,7 +6,7 @@ extends RefCounted
 #   feet.follow(walkers, eyes, seconds, heaven)
 #
 # `walkers` has everyone: any id > { pose: Pose, steps: how many they made so far, side: which foot that was, 1 for the left one, -1 for the
-# right one and 0 for both, foot: where it came down }.
+# right one and 0 for both, foot: where it came down }. Nothing is looked for with those who have `rests` in there, and it's true.
 # `ground_at.call(at)` says what is below someone's feet, such as `Footing.felt_at`.
 
 # A foot, or both, came down there
@@ -59,26 +59,27 @@ func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) 
 	for id: Variant in seen.keys(): if not walkers.has(id): seen.erase(id)
 	if seconds <= 0: return
 	for id: Variant in walkers:
-		var pose: Pose = walkers[id].pose
-		var at := pose.place()
-		if Vector2(at.x - eyes.x, at.z - eyes.z).length_squared() >= NEAR * NEAR:
-			seen.erase(id)
-			continue
+		var walker: Dictionary = walkers[id]
 		var last: Seen = seen.get(id)
+		if last and walker.get(&"rests", false):
+			last.falls = 0.0
+			continue
+		var pose: Pose = walker.pose
+		var at := pose.place()
 		if not last:
 			last = Seen.new()
 			last.y = at.y
 			last.brushed_at = at
 			last.grounded = pose.grounded
-			last.steps = walkers[id].steps
+			last.steps = walker.steps
 			seen[id] = last
 			continue
 		var falls := (last.y - at.y) / seconds
-		walk(id, pose, at, last, falls, walkers[id])
+		if Vector2(at.x - eyes.x, at.z - eyes.z).length_squared() < NEAR * NEAR: walk(id, pose, at, last, falls, walker)
 		last.y = at.y
 		last.falls = falls
 		last.grounded = pose.grounded
-		last.steps = walkers[id].steps
+		last.steps = walker.steps
 
 func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker: Dictionary) -> void:
 	if pose.grounded and not last.grounded:

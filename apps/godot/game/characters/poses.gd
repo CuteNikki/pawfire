@@ -797,22 +797,23 @@ static func struggle(pose: Joints, time: float) -> void:
 
 
 ## Adds what a cat is doing to its pose, one part of the body after the other rather than all as one: moves start in the
-## hips, and everything else follows a little later.
-static func perform(take: Callable, pose: Joints, time: float) -> void:
+## hips, and everything else follows a little later. `is_far` is for whoever is too far away to see one part follow the other: all of them
+## come at once there, which takes half as long.
+static func perform(take: Callable, pose: Joints, time: float, is_far := false) -> void:
 	_before.copy(pose)
 	take.call(pose, time, 0.0)
 	Footwork.is_off = true
-	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.045), 0.0)
+	take.call(_late.copy_followers(_before), maxf(0.0, time - (0.08 if is_far else 0.045)), 0.0)
 	pose.chest_lean = _late.chest_lean
 	pose.chest_sway = _late.chest_sway
 	pose.chest_twist = _late.chest_twist
-	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.08), 0.0)
+	if not is_far: take.call(_late.copy_followers(_before), maxf(0.0, time - 0.08), 0.0)
 	pose.left_arm = _late.left_arm
 	pose.right_arm = _late.right_arm
 	pose.nod = _late.nod
 	pose.tilt = _late.tilt
 	pose.head_turn = _late.head_turn
-	take.call(_late.copy_followers(_before), maxf(0.0, time - 0.12), 0.0)
+	if not is_far: take.call(_late.copy_followers(_before), maxf(0.0, time - 0.12), 0.0)
 	Footwork.is_off = false
 	pose.left_arm_swing = _late.left_arm_swing
 	pose.right_arm_swing = _late.right_arm_swing

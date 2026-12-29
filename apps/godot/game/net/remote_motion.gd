@@ -25,6 +25,8 @@ var last_time := 0.0
 # The moment they were last shown in, on the server's clock
 var moment := 0.0
 var shown := Pose.new()
+# The one of those poses that is shown as it is, for as long as they stand still
+var _shows: Pose
 # The walk they are on in that moment, and what tells them apart, with the one of each of those poses
 var outing: Outing
 var outings := Outings.new()
@@ -68,18 +70,16 @@ func at(playback: float) -> Pose:
 		poses.remove_at(0)
 		_outings.remove_at(0)
 	var from := poses[0]
-	shown.copy(from)
 	outing = _outings[0]
-	if times.size() < 2 or time <= times[0]: return shown
+	if times.size() < 2 or time <= times[0]: return _show(from)
 	var to := poses[1]
 	# Whoever sets off is on the next one already
 	outing = _outings[1]
-	if time >= times[1]:
-		shown.copy(to)
-		return shown
+	if time >= times[1]: return _show(to)
 	var took := times[1] - times[0]
 	var far := sqrt((to.x - from.x) * (to.x - from.x) + (to.z - from.z) * (to.z - from.z))
-	if far > maxf(LEAP_FAR, (LEAP_FLYING if to.flies else LEAP_FAST) * took / 1000): return shown
+	if far > maxf(LEAP_FAR, (LEAP_FLYING if to.flies else LEAP_FAST) * took / 1000): return _show(from)
+	_shows = null
 	var t := (time - times[0]) / took
 	shown.x = lerpf(from.x, to.x, t)
 	shown.y = lerpf(from.y, to.y, t)
@@ -90,6 +90,13 @@ func at(playback: float) -> Pose:
 	shown.flies = to.flies
 	shown.low = to.low
 	shown.dozes = to.dozes
+	shown.gait = from.gait
+	return shown
+
+func _show(pose: Pose) -> Pose:
+	if _shows == pose: return shown
+	_shows = pose
+	shown.copy(pose)
 	return shown
 
 # How much later to show them now, in ms

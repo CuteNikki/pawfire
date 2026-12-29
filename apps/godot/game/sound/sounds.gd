@@ -125,8 +125,9 @@ static func loop(name: StringName, placed := false) -> SoundLoop: return SoundLo
 
 # Where the player hears from: their head, turned as the camera is, 0 for looking along -z
 static func listen(at: Vector3, yaw: float) -> void:
-	the().ears.position = at
-	the().ears.rotation.y = yaw
+	var ears := the().ears
+	if at != ears.position: ears.position = at
+	if not is_equal_approx(yaw, ears.rotation.y): ears.rotation.y = yaw
 
 static func change(changes: Dictionary) -> void:
 	for name: StringName in USUAL:

@@ -69,6 +69,10 @@ static func _shape(is_heart: bool) -> ArrayMesh:
 	return shape
 
 
+## Whether any of them can be seen.
+func is_on() -> bool: return true in _alive
+
+
 ## `yaw` is where the camera is, in the world. Those on their way finish it when `flows` ends.
 func update(flows: bool, animal: Animal, yaw: float, seconds: float) -> void:
 	if not flows and true not in _alive: return
