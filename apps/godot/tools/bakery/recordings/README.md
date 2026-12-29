@@ -33,3 +33,7 @@ In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the
 | landing | [R26-10-Shaking Heavy Cloth](https://archive.org/details/Red_Library_Foley_Props_3) by USC and Sunset Editorial sound effects | CC0 |
 | swim | [G54-26-Person Swimming](https://archive.org/details/GOLD_TAPE_53_54_Water) by USC and Sunset Editorial sound effects | CC0 |
 | rain_on_tent | [Rain on the umbrella](https://archive.org/details/aporee_42286_48219) by Vinzenz Mell | public domain |
+| bird | [Robin Redbreast on the top of the valley (Valley Traouïero)](https://archive.org/details/aporee_45005_51135) by Yponomeutaneko ! | public domain |
+| bird | [Robin](https://archive.org/details/aporee_23506_27327) by TonyW | public domain |
+| bird | [Blackcap sing in an oak tree](https://archive.org/details/aporee_60446_69431) by Peter Cusack | public domain |
+| bird | [1056 very close Euroasian blackcap](https://archive.org/details/aporee_51783_73338) by Piotrek Zyla | public domain |
