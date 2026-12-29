@@ -56,6 +56,17 @@ func run() -> void:
 	is_true(tenth < 0.45, "the tenth in a moment is a lot quieter: %.2f" % tenth)
 	is_near(sounds._again(&"dirt", 1.0, 110000), 1.0, "and later they're as loud as ever", 0.01)
 
+	# In a crowd, someone else's step a moment ago doesn't take the player's own away
+	var own := [0]
+	var count := func(_name: StringName, _volume: float, _pitch: float, place: Variant) -> void: if place == null: own[0] += 1
+	sounds.played.connect(count)
+	for i in 3:
+		Sounds.play_at(&"dirt", Vector3(3, 0, 0), REACH)
+		Sounds.play_at(&"dirt", Sounds.the().ears.position, REACH)
+		await wait(0.1)
+	sounds.played.disconnect(count)
+	is_equal(own[0], 3, "every step of the player's own is heard")
+
 	# From places: the camera looks along -z, so +x is on the right
 	Sounds.listen(Vector3(10, 1, 10), 0.0)
 	var right := await loudest(Vector3(15, 1, 10))
