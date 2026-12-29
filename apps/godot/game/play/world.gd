@@ -684,9 +684,9 @@ func _process(delta: float) -> void:
 	# What's there is shown where it is in every picture
 	_finding_owed += seconds
 	if player.neighbor or player.offer or _finding_owed >= FINDS:
-		_finding_owed = 0.0
 		player.find_neighbor()
-		player.find_offer()
+		player.find_offer(_finding_owed)
+		_finding_owed = 0.0
 	player.find_snow(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())

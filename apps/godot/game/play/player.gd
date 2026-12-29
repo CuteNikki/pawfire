@@ -137,6 +137,9 @@ const RACK_TOP := 1.55
 const RACK_HIGH := 1.6
 # How high above a log or a bench it's offered to sit there, and above the water of a hot spring, in metres
 const ABOVE_SEAT := 0.35
+# Between which offers it waits a moment, and for how long, in seconds
+const CALM_OFFERS: Array[StringName] = [&"", &"sit", &"cook", &"cast"]
+const OFFER_STAYS := 0.2
 # How often it looks for snow within reach, in seconds
 const SNOW_SEEN := 0.25
 const PROUD := Angler.PROUD
@@ -220,6 +223,8 @@ var _snow_seen := 0.0
 var _seats := Seats.new()
 # Where they would sit if they take the offer to, see `Seats`
 var _free_seat := {}
+# For how long something else would have been offered, in seconds. INF once they have taken it, as it goes away right then.
+var _unsettled := 0.0
 var _pose := Pose.new()
 var _intent := Intent.new()
 var _others: Dictionary[String, RemoteAvatar]:
@@ -416,6 +421,7 @@ func _settle_at(place: Dictionary, what: StringName) -> void:
 func _sit_on(place: Dictionary) -> void:
 	if Animal.is_lasting(emote_now()): stop_emote()
 	leave_plans(false, false, true, true)
+	_unsettled = INF
 	_seat = { x = place.x, up = place.y, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = act.bind(&"sit") }
 
 func _step_to(place: Dictionary, then: Callable) -> void:
@@ -1253,7 +1259,7 @@ func _stay(seconds: float) -> void:
 
 # --- What there is to do right here
 
-func find_offer() -> void:
+func find_offer(seconds := INF) -> void:
 	var kind := &""
 	var spot := Vector3.ZERO
 	var land := Here.land
@@ -1293,6 +1299,7 @@ func find_offer() -> void:
 	if _free_seat:
 		kind = &"sit"
 		spot = Vector3(_free_seat.x, _free_seat.y + ABOVE_SEAT, _free_seat.z)
+	if not _is_settled(kind, seconds): return
 	if kind: world.above.place(AboveWorld.offer_slot, spot)
 	var next := {}
 	if kind: next = { kind = kind, seat = seat } if seat else { kind = kind }
@@ -1301,6 +1308,16 @@ func find_offer() -> void:
 	if kind == &"hooked": Ui.game.buzz()
 	offer = next
 	UiState.the.change({ &"offer": next })
+
+# Whether it's time to offer something else. What depends on a few steps, or on a place that is still looked for, only changes once it has been
+# something else for a moment, or it would flicker.
+func _is_settled(kind: StringName, seconds: float) -> bool:
+	var was: StringName = offer.get("kind", &"")
+	if kind != was and kind in CALM_OFFERS and was in CALM_OFFERS:
+		_unsettled += seconds
+		if _unsettled < OFFER_STAYS: return false
+	_unsettled = 0.0
+	return true
 
 # Where to sit on a log, on a bench or in warm water, for those who have nothing else to do: { x, y, z, yaw }, or empty
 func _find_free_seat(micro := INF) -> Dictionary:
@@ -1399,6 +1416,7 @@ func cook(food: String) -> void:
 		break
 	if Animal.is_lasting(emote_now()): stop_emote()
 	leave_plans(false, false, true, true)
+	_unsettled = INF
 	_seat = { x = best.x, z = best.y, yaw = atan2(fire.x - best.x, fire.z - best.y), left = ERRAND_SECONDS, arrive = _begin_cooking.bind(food) }
 
 func _begin_cooking(food: String) -> void:
@@ -1413,6 +1431,7 @@ func take_offer() -> void:
 	if table.sits:
 		table.next()
 		return
+	_unsettled = INF
 	match offer.get("kind", &""):
 		# Whoever is there first picks one of them
 		&"play": if offer.seat.other: _sit_down(offer.seat, offer.seat.game)

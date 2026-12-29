@@ -12,6 +12,8 @@ class Listener extends Connection:
 
 const FRAME := 1.0 / 60
 const TAKES := 4.0
+# How many frames something is offered for at least
+const SEEN := 11
 const ISLANDS: Array[String] = ["huge:153", "small:7", "medium:9", "large:33"]
 # How far from the fire they stand, beside a log, in metres
 const BESIDE := 2.2
@@ -30,6 +32,8 @@ func run() -> void:
 	# A wide hat doesn't fit between the bench of a hut and its wall
 	world.me.animal.set_look(Looks.random_look(PawRandom.new(4).next).merged({ hat = "none" }, true))
 	await _beside_a_log()
+	_stays_a_moment()
+	_passes_by()
 	for island in ISLANDS: await _from_every_seat(StringName(island.get_slice(":", 0)), int(island.get_slice(":", 1)))
 	world.free()
 	session.free()
@@ -108,3 +112,42 @@ func _from_every_seat(size: StringName, land_seed: int) -> void:
 	print("  %s:%d: %d seats at a fire" % [size, land_seed, seats])
 	is_true(seats > 0, "there are seats at a fire")
 	for problem in problems: is_true(false, problem)
+
+# While someone looks around for a better place to stand, for some frames, they can't sit down
+func _stays_a_moment() -> void:
+	var player := world.player
+	_stand(Vector2(0, BESIDE), Vector2.ZERO)
+	is_equal(player.offer.get("kind"), &"sit", "offered to sit")
+	player._looks = { kinds = [] }
+	for i in SEEN - 1: player.find_offer(FRAME)
+	is_equal(player.offer.get("kind"), &"sit", "that stays for a moment")
+	for i in SEEN: player.find_offer(FRAME)
+	is_true(player.offer.get("kind") != &"sit", "but not for longer")
+	player._looks = {}
+	for i in SEEN * 2: player.find_offer(FRAME)
+	is_equal(player.offer.get("kind"), &"sit", "offered again")
+	player.take_offer()
+	player.find_offer(FRAME)
+	is_equal(player.offer.get("kind", &""), &"", "whoever takes it has it go away at once")
+	player.leave_plans()
+
+# Whoever walks around between the logs and the fire sees one hint after the other, and none that is gone again in a blink
+func _passes_by() -> void:
+	var shortest: Dictionary[StringName, int] = {}
+	var changes := 0
+	for far: float in [2.4, 2.8, 3.1, 3.6, 4.2, 5.2]:
+		_stand(Vector2(0, far), Vector2.ZERO)
+		var lasts := -1000
+		for i in int(TAU * far / Movement.WALK_SPEED / FRAME):
+			var at := Vector2(0, far).rotated(i * FRAME * Movement.WALK_SPEED / far)
+			world.player.move_to(Pose.at(Vector3(at.x, Surfaces.surface_at(Here.land, at.x, at.y, 1.7, 0.0).height, at.y), 0.0))
+			world.me.place(world.player.pose())
+			var was: StringName = world.player.offer.get("kind", &"")
+			world.player.find_offer(FRAME)
+			lasts += 1
+			if world.player.offer.get("kind", &"") == was: continue
+			if lasts > 0: shortest[was] = mini(shortest.get(was, 1000), lasts)
+			lasts = 0
+			changes += 1
+	is_true(changes > 10, "what's offered changes on the way")
+	for kind in shortest: is_true(shortest[kind] >= SEEN, "'%s' is only offered for %d frames" % [kind, shortest[kind]])
