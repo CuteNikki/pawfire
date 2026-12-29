@@ -28,6 +28,9 @@ const FADES := 0.85
 # Only far sides cast shadows, so those are moved towards the sun: shadows touch what they are of, and dark sides have no stripes
 const BIAS := -0.3
 const NORMAL_BIAS := 0.6
+# Vulkan always has the near sides cast them, which are moved the other way, or they would be in their own shadow
+const NEAR_BIAS := 0.05
+const NEAR_NORMAL_BIAS := 1.0
 
 const MODE := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
@@ -43,8 +46,8 @@ func _init() -> void:
 	directional_shadow_fade_start = FADES
 	# The far sides of things cast them, as in three.js, so what's lit has none of its own on it
 	shadow_reverse_cull_face = true
-	shadow_bias = BIAS
-	shadow_normal_bias = NORMAL_BIAS
+	shadow_bias = NEAR_BIAS if ScreenColors.are_needed() else BIAS
+	shadow_normal_bias = NEAR_NORMAL_BIAS if ScreenColors.are_needed() else NORMAL_BIAS
 	set_kind("simple", "usual")
 
 func set_kind(shadows: String, distance: String) -> void:
