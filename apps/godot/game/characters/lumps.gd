@@ -37,6 +37,6 @@ static func snow() -> ShaderMaterial:
 static func drawn(color: Color) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://game/toon.gdshader")
-	paint.set_shader_parameter(&"color", color)
+	paint.set_shader_parameter(&"color", Paints.plain(color))
 	paint.next_pass = Animal.line()
 	return paint

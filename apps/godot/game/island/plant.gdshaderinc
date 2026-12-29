@@ -36,7 +36,7 @@ const vec2 RANK = vec2(1.618, 7.236);
 const float OFF_ITSELF = 0.2;
 const vec3 BRIGHTNESS = vec3(0.2126, 0.7152, 0.0722);
 
-uniform vec3 color : source_color = vec3(1.0);
+uniform vec3 color = vec3(1.0);
 uniform float sways = 0.0;
 #ifdef SWAY
 // It rocks by itself, leans the way the wind blows, and rocks harder in it: each times `sways`

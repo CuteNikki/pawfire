@@ -17,7 +17,7 @@ void vertex() {
 	if (age >= 1.0) VERTEX = vec3(0.0);
 	NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	POSITION.z += 0.00003 * POSITION.w;
+	POSITION.z += 0.00003 * 0.5 * (1.0 - CLIP_SPACE_FAR) * POSITION.w;
 }
 
 void fragment() {

@@ -12,7 +12,7 @@ void vertex() {
 	paint = CUSTOM0;
 	// However close they're drawn, the far end of the island may be in front of them
 	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
-	POSITION.z = -POSITION.w * 0.99999;
+	POSITION.z = POSITION.w * mix(CLIP_SPACE_FAR, 1.0, 0.000005);
 }
 
 void fragment() {
