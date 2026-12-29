@@ -134,10 +134,10 @@ func _play_all(chosen: Dictionary) -> void:
 	var scenes := BenchmarkScenes.all()
 	var only := _wanted_words()
 	if only: scenes = scenes.filter(func(scene: BenchmarkScene) -> bool: return Array(only).any(func(words: String) -> bool: return words in scene.name))
-	steps = scenes.size() + (2 if only else Settings.QUALITIES.size() + OTHER_STEPS)
+	steps = scenes.size() + (2 if only else Settings.qualities.size() + OTHER_STEPS)
 	var last := BenchmarkScenes.first(BenchmarkScenes.FIRST + BenchmarkScenes.AGAIN)
 	_coming.assign(["Getting ready", STANDS_STILL] + scenes.map(func(scene: BenchmarkScene) -> String: return scene.name))
-	if not only: _coming.append_array([BenchmarkScenes.for_quality().name] + Settings.QUALITIES.keys().map(func(quality: StringName) -> String: return QUALITY_STEP + quality) + _low_steps() + [last.name, BUSY, RESTS, RESTED, BenchmarkScenes.for_costs().name])
+	if not only: _coming.append_array([BenchmarkScenes.for_quality().name] + Settings.qualities.keys().map(func(quality: StringName) -> String: return QUALITY_STEP + quality) + _low_steps() + [last.name, BUSY, RESTS, RESTED, BenchmarkScenes.for_costs().name])
 	if not _begin("Getting ready"): return
 	await actor.arrive(0)
 	actor.woods = actor.find_woods()
@@ -290,16 +290,16 @@ func _try_qualities(chosen: Dictionary) -> void:
 	await scene.begin.call(actor)
 	await _settle(scene, ServerClock.here())
 	is_covered = true
-	for quality: StringName in Settings.QUALITIES:
+	for quality: StringName in Settings.qualities:
 		if not _begin(QUALITY_STEP + quality): return
 		# Everyone is there already, so it's only about the change
-		var change := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.QUALITIES[quality])
+		var change := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.qualities[quality])
 		var result := await _play(BenchmarkScene.new(String(quality), { sky = scene.sky, begin = change, go = scene.go, settles = QUALITY.settles, lasts = QUALITY.lasts }))
 		if result: report.qualities.append(result)
 	for step in _low_steps():
 		if not _begin(step): return
 		pulse.keep_card_busy(step == LOW_BUSY)
-		var turn_low := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.QUALITIES[&"low"])
+		var turn_low := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.qualities[&"low"])
 		var result := await _play(BenchmarkScene.new(step, { sky = scene.sky, begin = turn_low, go = scene.go, settles = LOW_TAKES.settles, lasts = LOW_TAKES.lasts }))
 		if result: report.trials.append(result)
 	pulse.keep_card_busy(false)

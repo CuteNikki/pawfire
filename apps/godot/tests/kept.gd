@@ -21,7 +21,7 @@ func run() -> void:
 	await _settle()
 	is_true(not low.is_visible_in_tree(), "what was there is out of sight")
 	is_equal(low.theme_type_variation, &"Option", "not picked yet")
-	Settings.change({ &"auto_quality": false }.merged(Settings.QUALITIES[&"low"]), false)
+	Settings.change({ &"auto_quality": false }.merged(Settings.qualities[&"low"]), false)
 	await _settle()
 	is_equal(low.theme_type_variation, &"Option", "nothing is made anew that nobody sees")
 	page.open("Graphics")

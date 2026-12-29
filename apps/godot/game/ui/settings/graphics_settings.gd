@@ -13,7 +13,7 @@ static func _choose(name: StringName) -> Callable: return func(value: Variant) -
 
 static func _pick_quality(picked: StringName) -> void:
 	if picked != &"auto":
-		Settings.change({ &"auto_quality": false }.merged(Settings.QUALITIES[picked]))
+		Settings.change({ &"auto_quality": false }.merged(Settings.qualities[picked]))
 		return
 	# From the best there is on their device, and down from there if that's too much
 	var level := 0

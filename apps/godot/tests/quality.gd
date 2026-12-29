@@ -4,7 +4,7 @@ extends "res://tests/checks.gd"
 const WANTED := QualityKeeper.SMOOTH
 
 func run() -> void:
-	var places := [&"high", &"medium", &"low"].map(func(name: StringName) -> int: return Settings.levels.find(Settings.QUALITIES[name]))
+	var places := [&"high", &"medium", &"low"].map(func(name: StringName) -> int: return Settings.levels.find(Settings.qualities[name]))
 	is_equal(places, [0, 3, Settings.levels.size() - 1], "All three qualities are among the levels")
 	for i in Settings.levels.size(): is_equal(Settings.levels.find(Settings.levels[i]), i, "Level %d is like no other" % i)
 

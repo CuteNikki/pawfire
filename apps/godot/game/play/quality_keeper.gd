@@ -81,6 +81,8 @@ func _look() -> void:
 		best = maxi(0, _level_of(Settings.usual))
 		var now := Settings.level()
 		level = now if now >= 0 else best
+		# What was kept from before may be of an older version of the game
+		if now < 0: Settings.change(Settings.levels[best])
 	_was_auto = is_auto
 	if not is_auto: return
 	# While shaders are made the last change may not be there yet, and that takes time of its own

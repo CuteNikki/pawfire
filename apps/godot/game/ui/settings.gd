@@ -32,16 +32,18 @@ const QUALITIES: Dictionary[StringName, Dictionary] = {
 		&"clouds": true, &"outlines": true, &"animals": true, &"smoothing": &"4",
 	},
 }
+# The same on this device: edges only take half as much work on phones, where pixels are too small to see much of that
+static var qualities: Dictionary[StringName, Dictionary] = _qualities()
 # From high over medium to low, with less to draw each time. What's missed the least goes first.
 static var levels: Array[Dictionary] = [
-	QUALITIES[&"high"],
-	QUALITIES[&"high"].merged({ &"shadows": &"simple" }, true),
-	QUALITIES[&"medium"].merged({ &"resolution": &"full" }, true),
-	QUALITIES[&"medium"],
-	QUALITIES[&"medium"].merged({ &"shadow_distance": &"near", &"lamps": &"1" }, true),
-	QUALITIES[&"low"].merged({ &"resolution": &"most", &"shadows": &"simple" }, true),
-	QUALITIES[&"low"].merged({ &"resolution": &"most" }, true),
-	QUALITIES[&"low"],
+	qualities[&"high"],
+	qualities[&"high"].merged({ &"shadows": &"simple" }, true),
+	qualities[&"medium"].merged({ &"resolution": &"full" }, true),
+	qualities[&"medium"],
+	qualities[&"medium"].merged({ &"shadow_distance": &"near", &"lamps": &"1" }, true),
+	qualities[&"low"].merged({ &"resolution": &"most", &"shadows": &"simple" }, true),
+	qualities[&"low"].merged({ &"resolution": &"most" }, true),
+	qualities[&"low"],
 ]
 
 # How far voices can be heard, in metres
@@ -193,7 +195,7 @@ static func _defaults() -> Dictionary[StringName, Variant]:
 static func _usual() -> Dictionary[StringName, Variant]:
 	var all := defaults.duplicate()
 	# Phones have less to draw with, and get hot
-	if DisplayServer.is_touchscreen_available() and is_phone(): all.merge(QUALITIES[&"medium"], true)
+	if DisplayServer.is_touchscreen_available() and is_phone(): all.merge(qualities[&"medium"], true)
 	all[&"less_motion"] = _wants_less_motion()
 	return all
 
@@ -213,6 +215,11 @@ static func pixel_density() -> float: return maxf(1.0, (Engine.get_main_loop() a
 static func is_phone() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")
 
 var values: Dictionary[StringName, Variant] = {}
+
+static func _qualities() -> Dictionary[StringName, Dictionary]:
+	var all := QUALITIES.duplicate()
+	if is_phone(): all[&"medium"] = all[&"medium"].merged({ &"smoothing": &"2" }, true)
+	return all
 
 func _init() -> void:
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else OldSettings.find()
@@ -284,8 +291,8 @@ static func _is_like(graphics: Dictionary) -> bool: return GRAPHICS.all(func(nam
 
 # Which quality the settings add up to, or nothing for a mix
 static func quality() -> StringName:
-	for name in QUALITIES:
-		if _is_like(QUALITIES[name]): return name
+	for name in qualities:
+		if _is_like(qualities[name]): return name
 	return &""
 
 # Which of the levels they are at, or -1 for none of them
