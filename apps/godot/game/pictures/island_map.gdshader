@@ -11,15 +11,22 @@ uniform vec3 flowers[8];
 uniform int flower_count;
 uniform vec3 springs[8];
 uniform int spring_count;
+// How much of each season it is: spring, summer, fall and winter
+global uniform vec4 season;
 
 const vec3 SHALLOW = vec3(0.549, 0.859, 0.804);
 const vec3 DEEP = vec3(0.290, 0.616, 0.733);
 const vec3 FAR = vec3(0.227, 0.537, 0.671);
 const vec3 SAND = vec3(0.941, 0.859, 0.659);
-const vec3 MEADOW = vec3(0.620, 0.780, 0.384);
-const vec3 WOODS = vec3(0.408, 0.643, 0.337);
+// By the season, with snow in winter
+const vec3 MEADOW[4] = { vec3(0.667, 0.851, 0.420), vec3(0.620, 0.780, 0.384), vec3(0.706, 0.690, 0.322), vec3(0.937, 0.953, 0.976) };
+const vec3 WOODS[4] = { vec3(0.459, 0.722, 0.365), vec3(0.408, 0.643, 0.337), vec3(0.545, 0.545, 0.255), vec3(0.796, 0.855, 0.906) };
 const vec3 WAY = vec3(0.816, 0.639, 0.439);
 const vec3 BLOOMS = vec3(0.886, 0.643, 0.745);
+// How much there's left of the flowers in each season
+const vec4 BLOOMING = vec4(1.0, 1.0, 0.65, 0.0);
+
+vec3 by_season(vec3 colors[4]) { return colors[0] * season.x + colors[1] * season.y + colors[2] * season.z + colors[3] * season.w; }
 
 // 1 within so many metres, with a smooth edge
 float inside(float away, float metres) { return smoothstep(metres, -metres, away); }
@@ -44,8 +51,8 @@ void fragment() {
 	float light = clamp(1.0 - slope * 0.16, 0.78, 1.14);
 	float inland = smoothstep(8.0, 15.0, -shore);
 	float beach = 0.92 - 0.66 * inland;
-	vec3 land = mix(mix(MEADOW, WOODS, here.b * 0.75), SAND, inside(height - beach, 0.04));
-	for (int i = 0; i < flower_count; i++) land = mix(land, BLOOMS, inside(distance(at, flowers[i].xy) - flowers[i].z, metre));
+	vec3 land = mix(mix(by_season(MEADOW), by_season(WOODS), here.b * 0.75), SAND, inside(height - beach, 0.04));
+	for (int i = 0; i < flower_count; i++) land = mix(land, BLOOMS, inside(distance(at, flowers[i].xy) - flowers[i].z, metre) * dot(BLOOMING, season));
 	if (height > 0.4) land = mix(land, WAY, inside(here.a, metre));
 	land *= light;
 	for (int i = 0; i < spring_count; i++) land = mix(land, SHALLOW, inside(distance(at, springs[i].xy) - springs[i].z, metre));
