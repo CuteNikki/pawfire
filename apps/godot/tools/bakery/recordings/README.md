@@ -32,7 +32,6 @@ Places that go on are made by tools/bakery/places.py, out of recordings that are
 | Sound      | From |
 | ---------- | ---- |
 | hot_spring | The bubbles of [Ear Spring](https://archive.org/details/nps-yell-sounds-earspring) in Yellowstone, National Park Service, public domain, with the trickling of a [spring in the woods](https://archive.org/details/aporee_59512_68326) of Wildwood, public domain |
-| rain_in_tent | `rain.ogg`, see above, without most of what's high |
 
 ## Chosen on the listening page
 

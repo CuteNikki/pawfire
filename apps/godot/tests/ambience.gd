@@ -70,7 +70,7 @@ func birds() -> void:
 	is_true(fall > day * 0.4 and fall < day * 0.8, "%.1f in fall" % fall)
 	is_equal(often.call({ animals = false }), 0.0, "none for those who want no animals")
 
-	# There are only three kinds of songs: never the same twice in a row from one square of the island, and seldom from two of them. None is loud.
+	# There are only a few kinds of songs: never the same twice in a row from one square of the island, and seldom from two of them. None is loud.
 	for hour: float in [5.5, 11.0]:
 		listen(here + Vector3(1, 0, 0), 1800.0, { nature = "spring", hour = hour, birds = all })
 		var sung := calls_of(&"bird", HEARD)
@@ -342,7 +342,7 @@ func roofs() -> void:
 	is_equal(kinds.size(), 2, "both are on the island")
 	var at := above(11.4, 10)
 	for weather: Dictionary in [{ rain = 0.6, wind = 0.4 }, { rain = 1.0, wind = 1.0 }, { snow = 1.0, wind = 1.0 }]:
-		var all: Array[StringName] = [&"wind", &"gale", &"blizzard", &"leaves", &"rain", &"rain_in_tent", &"rain_on_tent", &"waves", &"surf", &"river", &"crickets"]
+		var all: Array[StringName] = [&"wind", &"gale", &"blizzard", &"leaves", &"rain", &"rain_on_tent", &"waves", &"surf", &"river", &"crickets"]
 		var outside := power(listen(at, 3.0, weather), all)
 		var tent := listen(at, 3.0, weather.merged({ roof = &"tent" }))
 		var quieter := 10.0 * log(power(tent, all) / outside) / log(10.0)

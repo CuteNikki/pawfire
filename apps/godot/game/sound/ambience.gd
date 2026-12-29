@@ -75,8 +75,9 @@ const SONGS := 16.0
 # close to it. One without any stays quiet: if a bird from next to it sang instead, that would sing everything around it, and answer itself.
 const PARTS := 20.0
 const ORDER: Array[int] = [0, 2, 1, 6, 8, 7, 4, 3, 5]
-# The files are of so many kinds of songs, one after the other. In this order, few are like the one before, and never two from one square.
-const KINDS := 3
+# The files are of so many kinds of songs, one after the other: three made by code, two of robins and two of blackcaps, see `inTurns` in
+# tools/bakery/choose.ts. In this order, few are like the one before, and never two from one square.
+const KINDS := 7
 const TAKES := 60
 # In how many turns it's worked out which ones are left out later in the day, in rain and in winter, and in which share of its turn one begins,
 # for the answer to come before the next one
@@ -115,12 +116,11 @@ const FAINT := 0.6
 # How much of what's outside is left in a tent, all of it together about 5 dB less. Cloth takes the most away from what's high, so it gets
 # duller as well.
 const IN_TENT := {
-	&"wind": 0.65, &"gale": 0.55, &"blizzard": 0.5, &"leaves": 0.4, &"rain": 0.15, &"sea": 0.55, &"river": 0.55, &"fire": 0.8, &"crickets": 0.55,
+	&"wind": 0.65, &"gale": 0.55, &"blizzard": 0.5, &"leaves": 0.4, &"rain": 0.4, &"sea": 0.55, &"river": 0.55, &"fire": 0.8, &"crickets": 0.55,
 	&"bird": 0.55, &"gull": 0.55, &"owl": 0.65, &"thunder": 0.6, &"strike": 0.5,
 }
-# How loud the rain is that comes through the cloth, and that's on it, and how much of the rain is left below any other roof, which is open to all sides
-const THROUGH_CLOTH := 0.46
-const ON_CLOTH := 0.3
+# How loud the rain is on its cloth, and how much of the rain is left below any other roof, which is open to all sides
+const ON_CLOTH := 0.4
 const IN_SHELTER := 0.8
 # How far sound gets, in metres per second: a rocket is seen before it's heard
 const SOUND := 343.0
@@ -183,7 +183,6 @@ var _gale := Sounds.loop(&"gale")
 var _blizzard := Sounds.loop(&"blizzard")
 var _leaves := Sounds.loop(&"leaves")
 var _rain := Sounds.loop(&"rain")
-var _rain_in_tent := Sounds.loop(&"rain_in_tent")
 var _rain_on_tent := Sounds.loop(&"rain_on_tent")
 var _waves := Sounds.loop(&"waves", true)
 var _lapping := Sounds.loop(&"waves", false, 0.5)
@@ -328,7 +327,6 @@ func _blow(seconds: float, ears: Vector3) -> void:
 	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust * _outside(&"leaves"))
 	var pours := rain * db_to_linear(RAIN_GUSTS * rough * strong)
 	_rain.set_volume(pours * _outside(&"rain") * lerpf(1.0, IN_SHELTER, _sheltered))
-	_rain_in_tent.set_volume(pours * _tented * THROUGH_CLOTH)
 	_rain_on_tent.set_volume(pours * _tented * ON_CLOTH)
 
 # How much of a gust is heard somewhere, from 0 to 1, where the weakest is `least` strong
@@ -552,4 +550,4 @@ func _calls(kind: StringName, many: float) -> PawRandom:
 	return random if random.next() < many else null
 
 func stop() -> void:
-	for one: SoundLoop in [_wind, _air, _gale, _blizzard, _leaves, _rain, _rain_in_tent, _rain_on_tent, _waves, _lapping, _surf, _river, _bubbles, _crickets, _bee, _fire]: one.stop()
+	for one: SoundLoop in [_wind, _air, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _lapping, _surf, _river, _bubbles, _crickets, _bee, _fire]: one.stop()
