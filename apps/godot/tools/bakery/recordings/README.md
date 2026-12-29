@@ -41,3 +41,4 @@ In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the
 | grasshopper | [Habitable](https://archive.org/details/aporee_58395_66996) by oprescu.simina | public domain |
 | grasshopper | [Sauterelles - Grasshoppers](https://archive.org/details/aporee_68757_79754) by Flavien Gillié | public domain |
 | grasshopper | [Grasshoppers, Birds](https://archive.org/details/aporee_17879_20783) by damir.kustic | public domain |
+| surf | [Beach at Struer sound of medium heavy waves.](https://archive.org/details/aporee_58338_66924) by audiotraction | public domain |
