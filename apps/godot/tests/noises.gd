@@ -63,6 +63,14 @@ func feet() -> void:
 	noises.plop(near, 0.2)
 	noises.snow(near, &"hits")
 	is_equal(await since(), ["bobber 0.52", "snow_hits 1.00"], "a pebble and a snowball")
+	# Everyone hears the same recording of what happens anywhere on the island
+	for at: Vector3 in [near, Vector3(-3.1, 0, 0.4), Vector3(-0.7, 0, -5.2)]:
+		var takes := {}
+		for i in 6:
+			noises.hiss(at)
+			takes[Sounds.the()._last[&"hiss_in_snow"]] = true
+			await since()
+		is_equal(takes.size(), 1, "one recording of a snowball in a fire at %s: %s" % [at, takes.keys()])
 	noises.comes(Vector3(0, 1, 0), Vector3(-3, 1, 0), 0.1)
 	is_equal(await since(), ["snow_comes 1.00"], "a snowball flies right past")
 	noises.comes(Vector3(0, 9, 0), Vector3(-3, 9, 0), 0.0)

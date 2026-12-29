@@ -124,7 +124,8 @@ static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.
 # `higher` goes from -1 to 1 for as much as the recipe says it varies
 static func play_take(name: StringName, take: int, higher: float, place: Vector3, reach: float, volume := 1.0) -> void:
 	var away := the().ears.position.distance_to(place)
-	the()._play(name, volume * fading(away, reach), 1.0, 0.0, place if away > HERE else null, false, 0.0, take, higher)
+	# Below 0 it would be any of them
+	the()._play(name, volume * fading(away, reach), 1.0, 0.0, place if away > HERE else null, false, 0.0, absi(take), higher)
 
 # The same from a direction, wherever that is, without the first `skip` seconds of it
 static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0, skip := 0.0) -> void: the()._play(name, volume, pitch, 0.0, place, false, skip)
