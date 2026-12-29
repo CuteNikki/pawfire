@@ -50,6 +50,8 @@ const ALL_TREES := 5.0
 # On calm days the wind is only just there, and it gets louder quicker than it gets stronger
 const BREEZE := 0.04
 const BREEZE_POWER := 2.5
+# In winter there's never less of it than this, or there would be nothing at all to hear in the snow, away from the water and the fires
+const WINTER_BREEZE := 0.12
 # How many of them there are in each season, from 0 to 1
 const CRICKETS := { "spring": 0.6, "summer": 1.0, "fall": 0.5, "winter": 0.0 }
 const BIRDS := { "spring": 1.0, "summer": 0.8, "fall": 0.5, "winter": 0.25 }
@@ -281,7 +283,8 @@ func _blow(seconds: float, ears: Vector3) -> void:
 	var gust := db_to_linear(lerpf(GUSTS, STORM_GUSTS, rough) * (Wind.gust_at(ears) - USUAL_GUST))
 	_gale.set_volume(rough * gust * _outside(&"gale"))
 	_blizzard.set_volume(rough * snow * gust * _outside(&"blizzard"))
-	_wind.set_volume((1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned * gust * _outside(&"wind"))
+	var breeze := (1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned
+	_wind.set_volume((maxf(breeze, WINTER_BREEZE) if nature == "winter" else breeze) * gust * _outside(&"wind"))
 	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust * _outside(&"leaves"))
 	_rain.set_volume(rain * _outside(&"rain") * lerpf(1.0, IN_SHELTER, _sheltered))
 	_rain_on_tent.set_volume(rain * _tented * ON_CLOTH)

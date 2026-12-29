@@ -19,6 +19,7 @@ func run() -> void:
 	over_water()
 	fire()
 	hot_spring()
+	winter()
 	slides()
 	loops()
 	gusts()
@@ -134,6 +135,17 @@ func hot_spring() -> void:
 	var loud: Array[float] = []
 	for away: float in [0.0, 2.5, 6.0, 10.0, 14.0]: loud.append(listen(above(spring.x + away, spring.z, 0.3), 5.0)._bubbles._wanted)
 	is_true(loud[0] > 0.99 and loud[1] > 0.8 and loud[2] > 0.3 and loud[3] > 0.05 and loud[4] < 0.004, "a hot spring gets quieter over some steps: %s" % [loud])
+
+# Away from the water and the fires, snow is quiet, but it doesn't seem as if the sound was off
+func winter() -> void:
+	for spot: Vector2 in [Vector2(30, -40), Vector2(78, 30)]:
+		for weather: Dictionary in [{ snow = 1.0, wind = 0.2 }, { wind = 0.15, dark = 1.0 }]:
+			var ears := above(spot.x, spot.y)
+			var ambience := listen(ears, 3.0, weather.merged({ nature = "winter" }))
+			# All files that go on are at -21
+			var gust := db_to_linear(Ambience.GUSTS * (Wind.gust_at(ears) - Ambience.USUAL_GUST))
+			var loud := -21.2 + linear_to_db(ambience._wind._wanted / gust * SoundRecipes.ALL[&"wind"].level)
+			is_true(loud > -45.0 and loud < -41.5, "the wind at %s in winter is at %.1f" % [spot, loud])
 
 func slides() -> void:
 	var pines: Array[Prop] = Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"pine")
