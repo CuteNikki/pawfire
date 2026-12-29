@@ -18,6 +18,7 @@ func run() -> void:
 	grasshoppers()
 	over_water()
 	fire()
+	hot_spring()
 	loops()
 	gusts()
 	thunder()
@@ -125,6 +126,12 @@ func fire() -> void:
 	is_true(listen(above(tent.x, tent.z), 3.0, { roof = &"tent" })._fire._wanted > 0.1, "it's heard in a tent")
 	is_true(at.call(16.0) > 0.12 and at.call(27.0) == 0.0, "and on the way to the camp")
 	for away: float in [3.0, 8.0, 12.0]: is_near(at.call(away, { is_home = true }), Sounds.fading(away, 17.0) * 0.5, "on the home screen, %.0f m away" % away, 0.002)
+
+func hot_spring() -> void:
+	var spring := Here.land.springs[0]
+	var loud: Array[float] = []
+	for away: float in [0.0, 2.5, 6.0, 10.0, 14.0]: loud.append(listen(above(spring.x + away, spring.z, 0.3), 5.0)._bubbles._wanted)
+	is_true(loud[0] > 0.99 and loud[1] > 0.8 and loud[2] > 0.3 and loud[3] > 0.05 and loud[4] < 0.004, "a hot spring gets quieter over some steps: %s" % [loud])
 
 # --- Everyone hears the same
 

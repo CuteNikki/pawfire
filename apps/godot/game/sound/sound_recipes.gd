@@ -100,6 +100,7 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	waves = { group = NATURE, level = 0.18, loops = true },
 	surf = { group = NATURE, level = 0.35, loops = true },
 	river = { group = NATURE, level = 0.18, loops = true },
+	hot_spring = { group = NATURE, level = 0.14, loops = true },
 	crickets = { group = NATURE, level = 0.12, loops = true },
 	bee = { group = NATURE, level = 0.15, loops = true },
 	grasshopper = { group = NATURE, level = 0.25, varies = 0.1 },
@@ -130,7 +131,7 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"rain": [&"rain", &"rain_on_tent", &"sizzle", &"hiss"],
 	&"thunder": [&"strike", &"thunder"],
 	&"waves": [&"waves", &"surf"],
-	&"river": [&"river"],
+	&"river": [&"river", &"hot_spring"],
 	&"birds": [&"bird", &"gull", &"owl", &"wings"],
 	&"insects": [&"bee", &"crickets", &"grasshopper"],
 	&"steps": [

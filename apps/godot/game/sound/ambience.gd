@@ -28,7 +28,7 @@ var bee: Variant = null
 
 # From how far away they can be heard, in metres
 const REACH := {
-	&"fire": 26.0, &"sizzle": 11.0, &"sea": 34.0, &"river": 17.0, &"leaves": 34.0, &"bird": 42.0, &"gull": 75.0, &"owl": 75.0,
+	&"fire": 26.0, &"sizzle": 11.0, &"sea": 34.0, &"river": 17.0, &"hot_spring": 13.0, &"leaves": 34.0, &"bird": 42.0, &"gull": 75.0, &"owl": 75.0,
 	&"crickets": 26.0, &"grasshopper": 16.0, &"bee": 4.5,
 }
 # Up to how far above the ground there are leaves, and owls in them, in metres
@@ -142,6 +142,7 @@ var _waves := Sounds.loop(&"waves", true)
 var _lapping := Sounds.loop(&"waves")
 var _surf := Sounds.loop(&"surf", true)
 var _river := Sounds.loop(&"river", true)
+var _bubbles := Sounds.loop(&"hot_spring", true)
 var _crickets := Sounds.loop(&"crickets")
 var _bee := Sounds.loop(&"bee", true)
 var _fire := Sounds.loop(&"fire", true)
@@ -164,6 +165,9 @@ var _laps := 0.0
 var _bank := 0.0
 var _bank_at := Vector3.ZERO
 var _stream := 0.0
+var _spring := 0.0
+var _bubbling := 0.0
+var _spring_at := Vector3.ZERO
 var _flames := Vector3.ZERO
 var _fire_share := 1.0
 # Whether any fire burns at all. Without one, `_flames` is where the last one went out.
@@ -211,6 +215,7 @@ func _look(ears: Vector3) -> void:
 	_meadow = from_land.call(REACH[&"crickets"], 0.0)
 	_look_for_sea(ears)
 	_look_for_river(ears)
+	_look_for_spring(ears)
 	_around = LAPS * smoothstep(LAPS_FROM, LAPS_ALL, coast) * Sounds.fading(ears.y, LAPS_HIGH)
 	var fire := Here.burning_near(ears.x, ears.z)
 	_burns = fire != null
@@ -273,7 +278,19 @@ func _flow(seconds: float) -> void:
 	var sea := _sea * _outside(&"sea")
 	_waves.set_volume(sea * (0.75 + 0.25 * wind) * (1.0 - (1.0 - LEFT_WAVES) * rough), _shore_at)
 	_surf.set_volume(sea * rough, _shore_at)
+	_bubbling = lerpf(_bubbling, _spring, ease_by)
+	_bubbles.set_volume(_bubbling, _spring_at)
 	_river.set_volume(_stream * _outside(&"river"), _bank_at)
+
+# The closest hot spring, which bubbles all over: whoever is in it hears it in the middle of all of it
+func _look_for_spring(ears: Vector3) -> void:
+	_spring = 0.0
+	for spring in Here.land.springs:
+		var middle := Vector3(spring.x, spring.water, spring.z)
+		var loud := Sounds.fading(middle.distance_to(ears), REACH[&"hot_spring"])
+		if loud <= _spring: continue
+		_spring = loud
+		_spring_at = middle
 
 func _burn(ears: Vector3) -> void:
 	# All of it once all of the sound is back
@@ -430,4 +447,4 @@ func _calls(kind: StringName, many: float) -> PawRandom:
 	return random if random.next() < many else null
 
 func stop() -> void:
-	for one: SoundLoop in [_wind, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _lapping, _surf, _river, _crickets, _bee, _fire]: one.stop()
+	for one: SoundLoop in [_wind, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _lapping, _surf, _river, _bubbles, _crickets, _bee, _fire]: one.stop()
