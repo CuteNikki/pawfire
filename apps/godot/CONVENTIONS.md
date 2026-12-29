@@ -1,7 +1,7 @@
 # How this project is built
 
-Pawfire (`~/Code/pawfire`, three.js and TypeScript) is being rewritten in Godot 4.8. `PLAN.md` has the goal. This says how, so
-that parts made at the same time fit together. **Pawfire itself is only read, never changed.**
+Pawfire (`apps/game`, three.js and TypeScript) is being rewritten in Godot 4.8. `PLAN.md` has the goal. This says how, so
+that parts made at the same time fit together. **The original is only read, never changed.**
 
 ## The rules
 
@@ -66,6 +66,6 @@ that parts made at the same time fit together. **Pawfire itself is only read, ne
 
 ## Working at the same time
 
-Each part has its own worktree and branch (`~/Code/pawfire-godot-<part>`), and only changes its own folders, its own files in
+Each part has its own worktree and branch, and only changes its own folders, its own files in
 `tests` and `tools/bakery`, and lines it adds to `project.godot`. One commit per finished step, by file name. Nothing is pushed.
 Commit messages end with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
