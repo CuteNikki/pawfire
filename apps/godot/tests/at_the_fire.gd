@@ -10,6 +10,10 @@ class Listener extends Connection:
 	func send(event: Dictionary) -> void: said.append(event)
 	func ping() -> void: pass
 
+# Finds none, as if someone stood in between
+class NoSeats extends Seats:
+	func find(_land: Land, _things: Array[Prop], _body: Body, _one: Animal, _others: Array[Animal], _micro := INF) -> Dictionary: return {}
+
 const FRAME := 1.0 / 60
 const TAKES := 4.0
 # How many frames something is offered for at least
@@ -113,19 +117,28 @@ func _from_every_seat(size: StringName, land_seed: int) -> void:
 	is_true(seats > 0, "there are seats at a fire")
 	for problem in problems: is_true(false, problem)
 
-# While someone looks around for a better place to stand, for some frames, they can't sit down
+# While no place is found for some frames, it stays offered, and whoever takes it then sits down there
 func _stays_a_moment() -> void:
 	var player := world.player
 	_stand(Vector2(0, BESIDE), Vector2.ZERO)
 	is_equal(player.offer.get("kind"), &"sit", "offered to sit")
-	player._looks = { kinds = [] }
+	var seat := player._offered_seat
+	player._seats = NoSeats.new()
 	for i in SEEN - 1: player.find_offer(FRAME)
 	is_equal(player.offer.get("kind"), &"sit", "that stays for a moment")
-	for i in SEEN: player.find_offer(FRAME)
+	player.take_offer()
+	is_equal([player._seat.get("x"), player._seat.get("z")], [seat.x, seat.z], "and is still what the key does")
+	player.leave_plans()
+	for i in SEEN * 2: player.find_offer(FRAME)
 	is_true(player.offer.get("kind") != &"sit", "but not for longer")
-	player._looks = {}
+	player._seats = Seats.new()
 	for i in SEEN * 2: player.find_offer(FRAME)
 	is_equal(player.offer.get("kind"), &"sit", "offered again")
+	player._errand = { touch = &"pat", to = "", left = 1.0 }
+	player.find_offer(FRAME)
+	is_true(player.offer.get("kind") != &"sit", "gone at once for whoever is on their way to someone")
+	player.leave_plans()
+	for i in SEEN * 2: player.find_offer(FRAME)
 	player.take_offer()
 	player.find_offer(FRAME)
 	is_equal(player.offer.get("kind", &""), &"", "whoever takes it has it go away at once")

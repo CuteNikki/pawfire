@@ -231,6 +231,10 @@ var _snow_seen := 0.0
 var _seats := Seats.new()
 # Where they would sit if they take the offer to, see `Seats`
 var _free_seat := {}
+# The one that's offered, which is where they sit down, even if they couldn't find it again right now
+var _offered_seat := {}
+# The same for where they would fish
+var _offered_fish := Vector2.INF
 # For how long something else would have been offered, in seconds. INF once they have taken it, as it goes away right then.
 var _unsettled := 0.0
 var _pose := Pose.new()
@@ -511,7 +515,12 @@ func _step_aside(seconds: float, goes_on: bool) -> void:
 	if emote == &"sit" or Animal.is_lying(emote): return
 	_look_for([RestingSpots.ASIDE_FROM], RestingSpots.new(Here.land, _things(), body, yaw, me.animal), func(_kind: StringName, place: Dictionary) -> void:
 		if place and Exact.hypot(place.x - body.x, place.z - body.z) > ARRIVED:
-			_seat = { x = place.x, z = place.z, yaw = yaw, left = ERRAND_SECONDS, arrive = func() -> void: _seat = {} })
+			_seat = { x = place.x, z = place.z, yaw = yaw, left = ERRAND_SECONDS, is_aside = true, arrive = func() -> void: _seat = {} })
+	_looks.is_aside = true
+
+# Whether they are on their way somewhere, or about to be. That half a step back isn't: nobody chose it, so they can do anything else instead.
+func _has_plans() -> bool:
+	return not _errand.is_empty() or not (_seat.is_empty() or _seat.has("is_aside")) or not (_looks.is_empty() or _looks.has("is_aside"))
 
 # Joins the neighbor's dance, move for move
 func dance_along() -> void:
@@ -1339,6 +1348,8 @@ func find_offer(seconds := INF) -> void:
 		kind = &"sit"
 		spot = Vector3(_free_seat.x, _free_seat.y + ABOVE_SEAT, _free_seat.z)
 	if not _is_settled(kind, seconds): return
+	_offered_seat = _free_seat
+	if kind == &"cast": _offered_fish = Vector2(spot.x, spot.z)
 	if kind:
 		var reach: float = Prize.length_of(angler.caught) / 2 if kind == &"letGo" or kind == &"throwBack" else (ABOVE_FOOD if kind in MEALS else SEEN_LARGE.get(kind, SEEN))
 		world.above.place_beside(AboveWorld.offer_slot, spot - Vector3(0, reach, 0), reach)
@@ -1358,20 +1369,30 @@ func _find_rack() -> Prop:
 	return null
 
 # Whether it's time to offer something else. What depends on a few steps, or on a place that is still looked for, only changes once it has been
-# something else for a moment, or it would flicker.
+# something else for a moment, or it would flicker. It never stays once they couldn't do it anymore.
 func _is_settled(kind: StringName, seconds: float) -> bool:
 	var was: StringName = offer.get("kind", &"")
-	if kind != was and kind in CALM_OFFERS and was in CALM_OFFERS:
+	if kind != was and kind in CALM_OFFERS and was in CALM_OFFERS and _still_can(was):
 		_unsettled += seconds
 		if _unsettled < OFFER_STAYS: return false
 	_unsettled = 0.0
 	return true
 
+func _still_can(what: StringName) -> bool:
+	match what:
+		# In warm water they sit down wherever they are
+		&"sit": return _can_sit() and (_offered_seat.has("yaw") or is_in_water())
+		&"cast": return _can_fish()
+	return true
+
+func _can_sit() -> bool:
+	var emote := emote_now()
+	var is_occupied: bool = is_busy() or me.angler.phase or _has_plans() or _before or table.sits or is_out_of_depth() or flight
+	return is_playing and body.grounded and not is_occupied and not is_touching() and emote != &"sit" and not Animal.is_lying(emote)
+
 # Where to sit on a log, on a bench or in warm water, for those who have nothing else to do: { x, y, z, yaw }, or empty
 func _find_free_seat(micro := INF) -> Dictionary:
-	var emote := emote_now()
-	var is_occupied: bool = is_busy() or me.angler.phase or _errand or _seat or _before or _looks or table.sits or is_out_of_depth() or flight
-	if not is_playing or not body.grounded or is_occupied or is_touching() or emote == &"sit" or Animal.is_lying(emote): return {}
+	if not _can_sit(): return {}
 	# Anywhere in the water does, and that's offered in the middle of it
 	for spring in Here.land.springs:
 		if is_in_water() and Exact.hypot(body.x - spring.x, body.z - spring.z) < Spot.SPRING.radius: return { x = spring.x, y = spring.water, z = spring.z }
@@ -1379,7 +1400,7 @@ func _find_free_seat(micro := INF) -> Dictionary:
 
 # A free seat to play at, for those who have nothing else to do
 func _find_seat() -> Dictionary:
-	var is_occupied: bool = me.angler.phase or me.skewer.phase or _errand or _seat or is_out_of_depth() or flight
+	var is_occupied: bool = me.angler.phase or me.skewer.phase or _has_plans() or is_out_of_depth() or flight
 	if not is_playing or is_occupied or not body.grounded or is_touching(): return {}
 	return table.find_seat(body.place())
 
@@ -1423,7 +1444,7 @@ func _find_meal() -> Dictionary:
 		return { kind = &"takeOffDone" if skewer.stage == &"golden" else &"takeOff", spot = above }
 	var land := Here.land
 	var fire := land.fire_near(body.x, body.z)
-	var is_occupied: bool = skewer.phase or me.angler.is_fishing or _errand or _seat or is_out_of_depth()
+	var is_occupied: bool = skewer.phase or me.angler.is_fishing or _has_plans() or is_out_of_depth()
 	var far := Exact.hypot(body.x - fire.x, body.z - fire.z)
 	if far > COOK_SEATED or not body.grounded or is_occupied or is_touching(): return {}
 	var burns := Here.burns_near(body.x, body.z)
@@ -1480,7 +1501,9 @@ func take_offer() -> void:
 	match offer.get("kind", &""):
 		# Whoever is there first picks one of them
 		&"play": if offer.seat.other: _sit_down(offer.seat, offer.seat.game)
-		&"sit": emote(&"sit")
+		&"sit":
+			if _offered_seat.has("yaw"): _sit_on(_offered_seat)
+			else: emote(&"sit")
 		&"kindle": session.kindle()
 		&"cookCatch": cook("catch")
 		&"takeOff", &"takeOffDone", &"takeOffBurning": session.take_off()
@@ -1505,12 +1528,13 @@ func toggle_floatie() -> void:
 	else: _wear_floatie(not me.animal.has_floatie)
 
 # Where the player's line would go: into the water ahead, if they're standing or sitting still. A Vector2, or null.
-func _find_fish() -> Variant:
+func _find_fish() -> Variant: return _fish_towards(yaw) if _can_fish() else null
+
+func _can_fish() -> bool:
 	var emote := emote_now()
-	var is_settled := body.grounded and speed < 0.1 and not is_out_of_depth()
-	var is_occupied: bool = me.angler.phase or me.skewer.phase or _errand or _seat or _before or heading != null
-	if not is_playing or not is_settled or is_occupied or (emote and emote != &"sit"): return null
-	return _fish_towards(yaw)
+	var is_settled := _seat.has("is_aside") or (speed < 0.1 and heading == null)
+	var is_occupied: bool = me.angler.phase or me.skewer.phase or _has_plans() or _before or is_out_of_depth()
+	return is_playing and body.grounded and is_settled and not is_occupied and (not emote or emote == &"sit")
 
 func _fish_towards(way: float) -> Variant:
 	for distance in CASTS:
@@ -1534,8 +1558,10 @@ func _let_go(to: Vector2) -> void:
 	if speed < 0.1 and emote_now() != &"sit": _face_to(to.x, to.y)
 
 func _cast() -> void:
-	var spot: Variant = _find_fish()
-	if spot == null: return
+	if not _can_fish(): return
+	var spot := _offered_fish
+	leave_plans(false, false, false, true)
+	_halt()
 	# The camp has to know that they've stopped, or it takes the last step for leaving again
 	tell()
 	me.thrower.stop()
@@ -1580,7 +1606,7 @@ func snowball() -> void:
 		# Whoever stands there turns along
 		if speed < 0.1 and emote_now() != &"sit": _turn_to(way)
 		return
-	if me.thrower.phase or not body.grounded or _errand or _seat or Animal.is_touch(emote_now()): return
+	if me.thrower.phase or not body.grounded or _has_plans() or Animal.is_touch(emote_now()): return
 	if is_busy() or me.angler.phase:
 		me.warn("My paws are full", WARNS)
 		return
