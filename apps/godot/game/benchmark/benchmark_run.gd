@@ -30,7 +30,6 @@ const COSTS := { frames = 6, least = 2, before = 3, rounds = 4, budget = 25000.0
 # Where what there is of a report stays while it's being made
 const TRAIL := "user://benchmark"
 const PLAYER := "player"
-const OTHER_STEPS := 8
 # The first scene once more in other ways, for finding out why some devices get slower: while another thread never rests, and after
 # nothing was drawn for so many seconds
 const BUSY := "Camp by day, with a second thread kept busy"
@@ -134,10 +133,10 @@ func _play_all(chosen: Dictionary) -> void:
 	var scenes := BenchmarkScenes.all()
 	var only := _wanted_words()
 	if only: scenes = scenes.filter(func(scene: BenchmarkScene) -> bool: return Array(only).any(func(words: String) -> bool: return words in scene.name))
-	steps = scenes.size() + (2 if only else Settings.qualities.size() + OTHER_STEPS)
 	var last := BenchmarkScenes.first(BenchmarkScenes.FIRST + BenchmarkScenes.AGAIN)
 	_coming.assign(["Getting ready", STANDS_STILL] + scenes.map(func(scene: BenchmarkScene) -> String: return scene.name))
 	if not only: _coming.append_array([BenchmarkScenes.for_quality().name] + Settings.qualities.keys().map(func(quality: StringName) -> String: return QUALITY_STEP + quality) + _low_steps() + [last.name, BUSY, RESTS, RESTED, BenchmarkScenes.for_costs().name])
+	steps = _coming.size()
 	if not _begin("Getting ready"): return
 	await actor.arrive(0)
 	actor.woods = actor.find_woods()
