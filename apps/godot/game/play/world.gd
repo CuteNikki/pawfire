@@ -30,6 +30,9 @@ const PLANE_BOTTOM := 5
 const SNOW_PLOP := 0.25
 # How close to the ground of a puddle one has to end to fall into it, in metres
 const SNOW_ON_GROUND := 0.2
+# How loud snow lands that slides off a tree by itself, next to a snowball, and from how far away it's heard, in metres
+const SLIDES_LOUD := 0.5
+const SLIDES_HEARD := 17.0
 # How far from its trunk, next to what's in the way there, a snowball still hit a tree, in metres
 const BY_TRUNK := 0.3
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
@@ -46,6 +49,8 @@ const ROLL_SECONDS := 5.0
 const MISSED_SECONDS := 2.0
 # What others do is seen this much later than where they are, in ms
 const OTHERS_WAIT := 50.0
+# From how far away a paw moves fallen leaves, in metres
+const AROUND_PAW := 0.4
 # How much of a puddle flies up from a step, a jump and a landing
 const PUDDLE_JUMP := 0.3
 
@@ -164,6 +169,7 @@ func _init(its_session: Session) -> void:
 	heaven.feet.landed.connect(_come_down)
 	heaven.feet.brushed.connect(func(id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount, id == session.you))
 	heaven.feet.ground_at = ground_below
+	noises.ground_at = ground_below
 
 func _ready() -> void:
 	orbit.camera.make_current()
@@ -207,6 +213,8 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
 	next.nature.stirs.shook.connect(_stir)
+	next.nature.slides.slid.connect(_let_snow_go)
+	next.nature.slides.landed.connect(_land_snow)
 	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
@@ -270,6 +278,7 @@ func _show_animals() -> void:
 	scene.things.shows_animals = are_shown
 	# Nor does anything move in the bushes
 	scene.nature.stirs.are_out = player.is_playing
+	scene.nature.slides.are_out = player.is_playing
 
 func _follow_session(what: StringName) -> void:
 	match what:
@@ -394,8 +403,10 @@ func _hear(event: Dictionary, now: float) -> void:
 			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
-			_celebrate(event)
+			var ends := scene.boards.end_for(session.you, int(event.table), event.state)
 			scene.boards.set_table(int(event.table), session.tables[int(event.table)])
+			if not event.state.ended: _is_winner = false
+			if ends: scene.boards.once_landed(int(event.table), _celebrate.bind(ends, event.state.ended.how))
 			table.check(int(event.table), player.body.place())
 		"played":
 			scene.boards.played(int(event.table), session.tables[int(event.table)])
@@ -509,17 +520,17 @@ func _correct(event: Dictionary) -> void:
 	table.forget()
 	# Unless the server still has them at a table
 	table.check(-1, player.body.place())
+	if not is_far: return
 	# Nobody wants to watch the whole way there
-	if is_far: orbit.snap(player.eyes())
+	orbit.snap(player.eyes())
+	Sounds.listen(player.body.place(), orbit.yaw)
+	noises.arrive(player.body.place(), ground_below(player.body.place()))
 
-# Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next. That's when both have
-# seen how it ended and look at each other, or right away for those who look around.
-func _celebrate(event: Dictionary) -> void:
-	var ended: Variant = event.state.ended
-	if not ended: _is_winner = false
-	if not ended or ended.how != "played" or ended.winner == null or event.state.seats[int(ended.winner)] != session.you: return
-	if scene.boards.has_ended(int(event.table)): return
-	_is_winner = true
+# Whoever played hears that it's over, see `Boards.end_for`. Whoever won it with a move is happy about it, once, and not again for
+# whatever they want next. That's when both have seen how it ended and look at each other, or right away for those who look around.
+func _celebrate(ends: StringName, how: String) -> void:
+	Sounds.play(ends)
+	_is_winner = ends == &"won" and how == "played"
 	if not table.wants_panel: _cheer()
 var _is_winner := false
 
@@ -584,7 +595,9 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 	noises.snow(at, &"breaks")
 	heaven.flying.burst(at, 1.0, way)
 	var tree := _tree_at(at, on)
-	if tree: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+	if not tree: return
+	heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+	noises.shake_tree(at)
 
 # The one whose branches or trunk a snowball hit there, or null
 func _tree_at(at: Vector3, on: StringName) -> Prop:
@@ -609,11 +622,28 @@ static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
 	return (at.y < -Footing.AWASH and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
+# What the snow lies on that someone feels there, or nothing without any
+static func _beneath(at: Vector3, ground: StringName) -> StringName: return Footing.felt_below(Here.land, at, 0.0, null) if ground == &"snow" else &""
+
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
 	var one: Avatar = everyone.get(id)
-	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
+	# None gets further than those in the water
+	if at.distance_to(Sounds.the().ears.position) > Noises.USUAL: return
+	var is_me: bool = id == session.you
+	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.sneaks(is_me) if pose.low else 1.0, _beneath(at, ground))
+	_litter(at, ground, pose.speed, is_me, Noises.sneaks(is_me) if pose.low else 1.0)
+
+# The fallen leaves around a paw, unless they are in a puddle or beneath snow
+func _litter(at: Vector3, ground: StringName, speed: float, is_me: bool, extra := 1.0) -> void:
+	if ground == &"grass" or ground == &"dirt": noises.litter(at, speed, scene.nature.growing.leaves_near(at, AROUND_PAW), heaven.feet.dry, is_me, extra)
+
+# A foot of someone who dances or hops on the spot, or both. What it's on is as high as they are.
+func _stamp(id: String, foot: Vector3, both: bool, at: Vector3) -> void:
+	foot = Footing.paw_on(Here.land, foot, at)
+	var ground := ground_below(foot)
+	noises.stamp(foot, both, ground, _is_in_water(foot), id == session.you, _beneath(foot, ground))
 
 func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 	noises.jump(from, _is_in_water(from), id == session.you)
@@ -621,8 +651,9 @@ func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose.place())
-	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you)
-	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * strength)
+	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you, _beneath(pose.place(), ground))
+	_litter(pose.place(), ground, pose.speed, id == session.you)
+	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * minf(1.0, strength))
 
 # --- Bushes
 
@@ -634,6 +665,16 @@ func _stir(stir: Stirs.Stir, shake: Stirs.Shake) -> void:
 	if shake != stir.shakes[-1] or not stir.has_bird or camp_now.dark > Flock.BEDTIME.x: return
 	var bird := scene.creatures.flush(stir, shake.from)
 	if bird: causes.stir(stir, shake.from, bird)
+
+# --- Snow in the trees
+
+# Some of it slides off a pine, and falls into the snow below
+func _let_snow_go(tree: Prop, at: Vector3) -> void:
+	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover, true)
+
+func _land_snow(at: Vector3, take: int, higher: float) -> void:
+	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.land_snow(at)
+	Sounds.play_take(&"snow_hits", take, higher, at, SLIDES_HEARD, SLIDES_LOUD)
 
 # --- Every frame
 
@@ -962,7 +1003,7 @@ func _find_walkers(seconds: float) -> void:
 	var moved: Array = _moved if _walkers.size() == everyone.size() else everyone.values()
 	for one: Avatar in moved:
 		var id: String = one.id if one is RemoteAvatar else _own_id
-		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, changes = -1, rests = false })
+		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, stamps = 0, changes = -1, rests = false })
 		if walker.changes == one.changes: continue
 		walker.rests = false
 		_walked.append(walker)
@@ -974,6 +1015,9 @@ func _find_walkers(seconds: float) -> void:
 			walker.steps = steps
 			walker.side = one.animal.step_side()
 			walker.foot = one.animal.foot_at(walker.side)
+		if one.animal.stamps() != walker.stamps:
+			walker.stamps = one.animal.stamps()
+			_stamp(id, one.animal.foot_at(one.animal.stamp_side()), one.animal.stamp_side() == 0, one.pose.place())
 		walker.wide = 0.42 if one.is_afloat() else Splashes.WIDE
 		if not _visitor_of.has(id):
 			_visitor_of[id] = Visitor.new()
@@ -1006,6 +1050,7 @@ func _listen(seconds: float) -> void:
 	noises.update(seconds, _audible, session.you)
 	var weather := heaven.weather_now
 	ambience.dark = heaven.dark
+	ambience.hour = heaven.hour
 	ambience.rain = weather.rain
 	ambience.snow = weather.snow
 	ambience.wind = weather.wind
@@ -1014,6 +1059,7 @@ func _listen(seconds: float) -> void:
 	ambience.fireworks = heaven.fireworks
 	ambience.is_home = not player.is_playing
 	ambience.flames = scene.things.flames_near(me.at())
+	ambience.flies = player.flight != &""
 	ambience.roof = Surfaces.roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()

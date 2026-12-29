@@ -37,7 +37,26 @@ func _fall_again() -> void:
 		await process_frame
 	for i in 600: await process_frame
 	is_equal(count.call(), 1, "fallen leaves are only made once")
+	_find_leaves(nature)
 	nature.free()
+
+# They are heard beneath a paw where they lie, and only while they are shown
+func _find_leaves(nature: Nature) -> void:
+	const REACH := 0.4
+	var kind: Plants.Kind = nature.growing.kinds.filter(func(it: Plants.Kind) -> bool: return it.name == &"fallen")[0]
+	is_true(kind.tops.size() > 1000, "%d fallen leaves" % kind.tops.size())
+	for i in range(0, kind.tops.size(), 97):
+		var at := kind.tops[i]
+		var found := 0
+		for one in kind.tops: if one.distance_to(at) < REACH: found += 1
+		is_equal(nature.growing.leaves_near(at, REACH), found, "leaves around one of them")
+	var first := kind.tops[0]
+	is_equal(nature.growing.leaves_near(first + Vector3.UP, REACH), 0, "leaves below a deck")
+	nature.season = &"winter"
+	is_equal(nature.growing.leaves_near(first, REACH), 0, "leaves in winter")
+	nature.season = &"fall"
+	nature.growing.set_amount(0.0)
+	is_equal(nature.growing.leaves_near(first, REACH), 0, "leaves for whoever doesn't show any")
 
 func _look_at_ground(nature: Nature) -> void:
 	is_equal(Footing.ground_at(Here.land, 3, 3), &"dirt", "ground in the camp")

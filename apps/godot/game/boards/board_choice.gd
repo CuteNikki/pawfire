@@ -12,6 +12,8 @@ var picked := -1
 # A pawn that got to the end, before it's clear what it becomes, or empty, and what that would be
 var promoting := {}
 var into := BoardRules.PROMOTIONS[0]
+# Whether the last pick was somewhere they can't do anything, while the game goes on
+var is_refused := false
 
 func _init(its_boards: Boards, its_who := "") -> void:
 	boards = its_boards
@@ -64,10 +66,13 @@ func steer(x: int, y: int) -> void:
 
 # Picks up what's under the cursor, or puts it there. Returns the move once it's clear which one, or else nothing.
 func pick(with_keys: bool) -> Dictionary:
+	is_refused = false
 	# Clicking somewhere else means neither of them
 	if promoting and with_keys: return promote(into, true)
 	var view := _view()
-	if not _is_on() or cursor < 0: return {}
+	if not _is_on() or cursor < 0:
+		is_refused = cursor >= 0 and view and view.play and not view.is_over() and view.state.ended == null
+		return {}
 	var options := view.play.options.filter(func(move: Dictionary) -> bool: return move.to == cursor and _from(move) == picked)
 	if options:
 		picked = -1
@@ -77,8 +82,9 @@ func pick(with_keys: bool) -> Dictionary:
 		if not promoting and not with_keys: cursor = -1
 		_show()
 		return {} if promoting else options[0]
-	promoting = {}
 	var can_go := view.play.options.any(func(move: Dictionary) -> bool: return _from(move) == cursor)
+	is_refused = not can_go and promoting.is_empty()
+	promoting = {}
 	picked = cursor if can_go and cursor != picked else -1
 	_show()
 	return {}

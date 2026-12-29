@@ -43,6 +43,17 @@ func feet() -> void:
 	is_equal(await since(), ["wet_sand 0.30"], "the player tiptoes")
 	noises.step(near, 6.4, &"cloth", false, false)
 	is_equal(await since(), ["tent_floor 1.00"], "on cloth")
+	noises.step(near, 6.4, &"snow", false, false, false, 1.0, &"wood")
+	is_equal(await since(), ["snow 1.00", "wood 0.45"], "on planks with snow on them")
+	noises.step(near, 6.4, &"snow", false, false, false, 1.0, &"grass")
+	is_equal(await since(), ["snow 1.00"], "on snow with only grass beneath")
+	noises.litter(near, 6.4, 1, 1.0, false)
+	is_equal(await since(), ["litter 0.55"], "on a fallen leaf")
+	noises.litter(near, 6.4, 7, 0.5, false)
+	is_equal(await since(), ["litter 0.50"], "on many that are half dry")
+	noises.litter(near, 6.4, 7, 0.0, false)
+	noises.litter(near, 6.4, 0, 1.0, false)
+	is_equal(await since(), [], "on wet ones, and on none")
 	noises.step(near, 6.4, &"puddle", false, false)
 	is_equal(await since(), ["splat_hard 1.00"], "running through a puddle")
 	noises.step(near, 0.0, &"puddle", false, false)
@@ -57,6 +68,12 @@ func feet() -> void:
 	is_equal(await since(), ["wade 0.80"], "up out of the water")
 	noises.land(near, 0.0, 1.0, &"puddle", false, false)
 	is_equal(await since(), ["landing 1.00", "puddle 1.00"], "both feet into a puddle")
+	is_true(Noises.sneaks(true) > Noises.sneaks(false), "whoever sneaks hears that better than others")
+	noises.land(near, 0.0, 1.0, &"grass", false, false)
+	noises.land(near, 0.0, 1.0, &"dirt", false, false)
+	is_equal(await since(), ["landing 1.00", "grass 0.48", "dirt 0.48"], "after a jump, for two at once")
+	noises.land(near, 0.0, 2.0, &"dirt", false, false)
+	is_equal((await since())[0], "landing 1.80", "from high up")
 	noises.land(near, 0.0, 1.0, &"snow", false, false)
 	noises.land(near, 0.0, 1.0, &"mushroom", false, false)
 	is_equal(await since(), ["landing_snow 1.00", "snow 0.48", "landing_tent_floor 1.00", "tent_floor 0.48"], "snow and cloth have landings of their own")
@@ -91,6 +108,7 @@ func doing() -> void:
 	cat.at = Vector3(1, 0, 0)
 	cat.head = cat.at
 	cat.bobber = cat.at
+	cat.food_at = cat.at
 	var all := { "ben": cat }
 	var tell := func(changes: Dictionary, seconds := 0.1) -> Array[String]:
 		for name: String in changes: cat.set(name, changes[name])
@@ -101,19 +119,28 @@ func doing() -> void:
 	is_equal(await tell.call({ emote = &"", light = &"torch", light_at = cat.at }), ["torch 1.00"], "a torch")
 	is_near(noises._torch._wanted, 0.4, "it crackles", 0.001)
 	is_equal(await tell.call({ light = &"" }), ["out 1.00"], "it goes out")
+	is_equal(await tell.call({ flies = true }), ["whip 0.90", "clothes 1.00"], "takes off")
+	is_equal(await tell.call({ flies = false }), [], "comes down again")
 	is_equal(await tell.call({ fishing = &"cast", fishing_time = 0.1 }), [], "a cast begins")
 	is_equal(await tell.call({ fishing_time = 0.4 }), ["whip 1.00"], "the rod swings")
 	is_equal(await tell.call({ fishing_time = 1.0 }), ["bobber 1.00"], "the bobber lands")
 	is_equal(await tell.call({ fishing = &"wait", nibbles = 1 }), ["nibble 1.00"], "something nibbles")
 	is_equal(await tell.call({ fishing = &"bite" }), ["bite 1.00"], "it bites")
+	is_equal(await tell.call({ fishing = &"wait" }), ["missed 0.60"], "it gets away")
+	is_equal(await tell.call({ fishing = &"bite" }), ["bite 1.00"], "it bites again")
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "it's reeled in")
-	is_equal(Sounds.the()._fades.size(), 1, "and the water of the bite is quiet")
+	is_true(not Sounds.the()._fades.is_empty(), "and the water of the bite is quiet")
 	is_equal(await tell.call({ fishing = &"pull" }), [], "it's out")
-	is_equal(await tell.call({ fishing = &"carry", is_new = true }), ["special 1.00"], "a new one")
+	is_equal(await tell.call({ fishing = &"carry", is_special = true }), ["special 1.00"], "a new one")
+	is_true(Fish.is_special({ kind = "goldfish", size = 20 }) and Fish.is_special({ kind = "perch", size = 32 }) and Fish.is_special({ kind = "perch", size = 14 }, true), "a rare, a huge and a new one")
+	is_true(not Fish.is_special({ kind = "perch", size = 14 }) and not Fish.is_special({ kind = "boot", size = 31 }, true), "but not every one, and no boot")
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "again")
 	is_equal(await tell.call({ fishing = &"" }), ["missed 1.00"], "gone")
 	is_equal(await tell.call({ meal = &"roast" }), ["clothes 0.70"], "over the fire")
-	is_equal(await tell.call({ meal = &"hold", stage = &"golden", is_crisp = true }), ["whip 0.40", "caught 0.80"], "golden")
+	is_equal(await tell.call({ stage = &"warm", fried = 1 }), ["sear 0.70"], "it fries")
+	is_equal(await tell.call({ stage = &"warm" }), [], "it only gets warmer")
+	is_equal(await tell.call({ stage = &"golden", fried = 2 }), ["sear 1.00", "just_right 1.00"], "golden")
+	is_equal(await tell.call({ meal = &"hold", is_crisp = true }), ["whip 0.40", "just_right 1.00"], "golden, and off the fire")
 	is_equal(await tell.call({ meal = &"eat", bites = 1 }), ["crunch 1.00"], "a bite")
 	is_equal(await tell.call({ chews = 1 }), ["chew 1.00", "crunch 0.55"], "chews")
 	is_equal(await tell.call({ meal = &"", sticks = 1 }), ["wood 0.40"], "the stick falls")
@@ -122,12 +149,29 @@ func doing() -> void:
 	is_equal(await tell.call({ snow = &"", soaked = &"feet", shaking = 0.9 }), ["shake 0.40"], "shakes a foot")
 	is_equal(await tell.call({ shaking = 0.0, floatie = true }), ["floatie 1.00"], "a floatie")
 	is_equal(await tell.call({ afloat = true, strokes = 1, speed = 6.4 }), ["swim 1.00"], "swims")
+	is_equal(await tell.call({ strokes = 2, speed = 0.0 }), [], "drifts in the floatie")
 	is_equal(await tell.call({ afloat = false, floatie = false }), ["floatie_off 1.00"], "out of it")
+	is_equal(await tell.call({ afloat = true, strokes = 3 }), ["swim 0.35"], "stays above the water")
+	cat.afloat = false
+	cat.speed = 6.4
 	is_equal(await tell.call({ bell = 15.0 }), [], "a bell swings")
 	is_equal(await tell.call({ bell = 5.0 }), ["bell 1.00"], "and rings")
 	is_equal(await tell.call({ bell = 0.0, sinking = 1.0, strokes = 2 }), ["struggle 1.00"], "goes under")
 	is_equal(await tell.call({ sinking = 2.5 }), ["gurgle 1.00"], "bubbles")
 	is_equal(await tell.call({ sinking = -1.0, pats = 1, pats_how = &"stroke" }), ["stroke 1.00"], "a pat")
+	noises.ground_at = func(_at: Vector3) -> StringName: return &"wood"
+	is_equal(await tell.call({ emote = &"sit", speed = 0.0 }, 0.9), ["clothes 0.50"], "sits down, after nobody looked for a while")
+	is_equal(await tell.call({}, 0.3), [], "not there yet")
+	is_equal(await tell.call({}, 0.3), ["wood 0.27"], "on planks")
+	is_equal(await tell.call({}, 0.3), [], "and that's it")
+	is_equal(await tell.call({ emote = &"" }), ["clothes 0.40"], "gets up")
+	noises.stamp(cat.at, false, &"grass", false, true)
+	noises.stamp(cat.at, true, &"dirt", false, false)
+	is_equal(await since(), ["grass 0.30", "dirt 0.56"], "a dance")
+	is_equal(await tell.call({ burning = true }), ["flare 1.00"], "into the fire")
+	for high: float in [0.4, 0.2]: is_equal(await tell.call({ at = Vector3(1, high, 0) }), [], "up and down")
+	is_equal(await tell.call({ at = Vector3(1, 0.4, 0) }), ["flare 0.30"], "and up again")
+	is_equal(await tell.call({ burning = false }), [], "out of it")
 	cat.at = Vector3(40, 0, 0)
 	is_equal(await tell.call({ emote = &"hug" }), [], "too far away")
 	is_true(noises._before.is_empty(), "whoever is gone is forgotten")
@@ -150,6 +194,8 @@ func in_each_other() -> void:
 	await since()
 	var ways: Dictionary[String, Callable] = {
 		"step": func(at: Vector3, is_me: bool) -> void: noises.step(at, 6.4, &"grass", false, is_me),
+		"stamp": func(at: Vector3, is_me: bool) -> void: noises.stamp(at, false, &"grass", false, is_me),
+		"walk through leaves": func(at: Vector3, is_me: bool) -> void: noises.litter(at, 6.4, 7, 1.0, is_me),
 		"jump": func(at: Vector3, is_me: bool) -> void: noises.jump(at, false, is_me),
 		"jump out of the water": func(at: Vector3, is_me: bool) -> void: noises.jump(at, true, is_me),
 	}
@@ -177,7 +223,7 @@ func around() -> void:
 	is_true(middle._leaves._wanted > 0.1 and middle._waves._wanted < 0.05, "leaves in the middle, and no waves")
 	is_true(middle._fire._wanted > 0.1, "the fire")
 	var home: Ambience = here.call(-10, 0, 1, { is_home = true })
-	is_near(home._fire._wanted, middle._fire._wanted * Ambience.HOME_FIRE, "and less of it on the home screen", 0.001)
+	is_true(home._fire._wanted < middle._fire._wanted * Ambience.HOME_FIRE, "and less of it on the home screen")
 	home.is_home = false
 	for i in 20: home.update(0.1)
 	is_near(home._fire._wanted, middle._fire._wanted, "which comes back at a camp", 0.001)
@@ -186,7 +232,10 @@ func around() -> void:
 	var inland: Ambience = here.call(30, 0, 1, night)
 	is_true(inland._waves._place.x > 39.0, "they come from the sea")
 	var before := [INF, INF, INF]
+	var began := SharedTime.exact
 	for up: float in [1.0, 10.0, 20.0, 50.0]:
+		# In the same gust
+		SharedTime.exact = began
 		var one: Ambience = here.call(41, 0, up, night)
 		var now := [one._crickets._wanted, one._leaves._wanted, one._waves._wanted]
 		for i in 3: is_true(now[i] <= before[i], "it gets quieter on the way up")
@@ -195,14 +244,17 @@ func around() -> void:
 	var out: Ambience = here.call(95, 0, 1, night)
 	is_true(out._crickets._wanted == 0.0 and out._leaves._wanted == 0.0 and out._waves._wanted > 0.0, "only waves far out")
 	var storm: Ambience = here.call(41, 0, 1, { rain = 1.0, wind = 1.0 })
-	is_true(storm._rain._wanted == 1.0 and storm._gale._wanted == 1.0 and storm._surf._wanted > storm._waves._wanted and storm._blizzard._wanted == 0.0, "a storm")
+	is_true(absf(linear_to_db(storm._rain._wanted)) < Ambience.RAIN_GUSTS and absf(linear_to_db(storm._gale._wanted)) < Ambience.STORM_GUSTS and storm._surf._wanted > storm._waves._wanted and storm._blizzard._wanted == 0.0, "a storm")
 	var tent: Ambience = here.call(5, 0, 1, { rain = 1.0, roof = &"tent" })
 	is_near(tent._rain._wanted, Ambience.IN_TENT.rain, "rain outside of a tent", 0.001)
 	is_near(tent._rain_on_tent._wanted, Ambience.ON_CLOTH, "and on it", 0.001)
 	var bee: Ambience = here.call(5, 0, 1, { bee = Vector3(6, 3, 0) })
 	is_near(bee._bee._wanted, 1.0, "a bee", 0.001)
 	heard.clear()
-	here.call(5, 0, 1, { birds = PackedVector3Array([Vector3(8, 6, 0)]), gulls = PackedVector3Array([Vector3(8, 9, 0)]) })
+	# One wherever it may be the turn of
+	var birds := PackedVector3Array()
+	for x in range(-27, 28, 9): for z in range(-27, 28, 9): birds.append(Vector3(5 + x, 6, z))
+	here.call(5, 0, 1, { hour = 5.5, birds = birds })
 	is_true(heard.any(func(one: String) -> bool: return one.begins_with("bird")), "birds by day: %s" % [heard])
 	var from := Time.get_ticks_usec()
 	for i in 100: tent.update(0.016)

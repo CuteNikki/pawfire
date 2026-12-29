@@ -29,11 +29,15 @@ func run() -> void:
 	root.size = Vector2i(1280, 720)
 	camera.fov = 50
 	root.add_child(camera)
+	Sounds.the()
+	await process_frame
+	await process_frame
 	boards_have_their_games()
 	another_board()
 	nobody_plays_alone()
 	with_keys()
 	not_their_turn()
+	not_allowed()
 	pawns()
 	full_columns()
 	same_column()
@@ -43,6 +47,8 @@ func run() -> void:
 	is_in_front()
 	sits_down()
 	how_it_ends()
+	who_hears_the_end()
+	heard_once_it_lands()
 	boards.free()
 	session.free()
 	camera.free()
@@ -136,6 +142,28 @@ func not_their_turn() -> void:
 	go_to(ann, 52)
 	ann.pick(true)
 	is_true(not ann.holds(), "nothing of Ben's in Ann's paw")
+
+# Where they can't do anything they are told so, but not for putting something back or picking up another piece
+func not_allowed() -> void:
+	var picks := func(who: String, cells: Array) -> Array:
+		var choice := BoardChoice.new(boards, who)
+		return cells.map(func(cell: int) -> bool:
+			choice.cursor = cell
+			choice.pick(false)
+			return choice.is_refused)
+	sit_at("chess")
+	is_equal(picks.call(ANN, [12, 12, 12, 11, 27]), [false, false, false, false, false], "picks up, puts back, picks up, another one, and a move")
+	is_equal(picks.call(ANN, [36, 52, 12, 44, -1]), [true, true, false, true, false], "nothing there, Ben's, one of hers, too far for it, and next to the board")
+	is_equal(picks.call(BEN, [52, 36, -1]), [true, true, false], "it isn't Ben's turn")
+	sit_at("ticTacToe", [{ from = null, to = 4 }])
+	is_equal(picks.call(BEN, [4, 0]), [true, false], "a taken one, and a free one")
+	session.set_table(2, session.tables[2].state.merged({ ended = { winner = 0, how = "gaveUp" } }, true))
+	boards.set_table(2, session.tables[2])
+	is_equal(picks.call(BEN, [4, 0]), [false, false], "it's over")
+	sit_at("connectFour", [3, 10, 17, 24, 31, 38].map(func(to: int) -> Dictionary: return { from = null, to = to }))
+	var view := boards.views[2]
+	var over := func(cell: int) -> int: return view.cell_at(view.board * (BoardSizes.spot_of("connectFour", cell) + Vector3(0, 0, 1)), view.board.basis * Vector3.FORWARD)
+	is_equal(picks.call(ANN, [over.call(24), over.call(2)]), [true, false], "a full column, and one that isn't")
 
 func pawns() -> void:
 	sit_at("chess", [move(8, 24), move(49, 33), move(24, 33), move(48, 40), move(33, 40), move(62, 45), move(40, 48), move(45, 62)])
@@ -318,6 +346,17 @@ func sits_down() -> void:
 		at_table.input(click(spot, true))
 		at_table.input(click(spot, false))
 	is_equal(session.sent, [{ type = "play", move = move(12, 28), at = 0 }], "a move with two clicks")
+	# Clicks where nothing can be done are heard, but don't rattle
+	var refused: Array[float] = []
+	var hears := func(sound: StringName, volume: float, _pitch: float, _place: Variant) -> void: if sound == &"wrong": refused.append(volume)
+	Sounds.the().played.connect(hears)
+	for wait: int in [0, 0, AtTable.REFUSED_APART]:
+		at_table._refused_at -= wait
+		Sounds.the()._others_at.clear()
+		Sounds.the()._own_at.clear()
+		at_table.input(click(camera.unproject_position(view.board * BoardSizes.spot_of("chess", 36)), true))
+	Sounds.the().played.disconnect(hears)
+	is_equal(refused, [AtTable.REFUSED, AtTable.REFUSED], "twice, for three of them")
 	# With a finger that drags it there
 	session.sent.clear()
 	at_table.input(touch(camera.unproject_position(view.board * BoardSizes.spot_of("chess", 11)), true))
@@ -376,6 +415,45 @@ func touch(at: Vector2, is_down: bool) -> InputEventScreenTouch:
 	event.position = at
 	event.pressed = is_down
 	return event
+
+# Through the state the server sends. Whoever left or was too slow isn't in it anymore.
+func who_hears_the_end() -> void:
+	for one: Array in [
+		[0, "played", [ANN, BEN], &"won", &"over"], [null, "played", [ANN, BEN], &"over", &"over"], [1, "gaveUp", [ANN, BEN], &"over", &"won"],
+		[0, "left", [ANN, null], &"over", &""], [1, "slow", [null, BEN], &"over", &"won"],
+	]:
+		sit_at("ticTacToe")
+		var state: Dictionary = session.tables[2].state.merged({ seats = one[2], ended = { winner = one[0], how = one[1] } }, true)
+		is_equal([boards.end_for(ANN, 2, state), boards.end_for(BEN, 2, state), boards.end_for("cleo", 2, state)], [one[3], one[4], &""], "%s, %s: Ann, Ben and someone who watches" % [one[0], one[1]])
+		is_equal(boards.end_for(ANN, 2, session.tables[2].state), &"", "not before that")
+		session.set_table(2, state)
+		boards.set_table(2, session.tables[2])
+		is_equal([boards.end_for(ANN, 2, state), boards.end_for(BEN, 2, state)], [&"", &""], "and only once")
+
+# The last piece lands first, wherever the camera is, and whether it goes there from another cell, is put there or falls
+func heard_once_it_lands() -> void:
+	for one: Array in [["ticTacToe", { from = null, to = 2 }], ["connectFour", { from = null, to = 0 }], ["chess", move(12, 28)]]:
+		sit_at(one[0])
+		settle(2)
+		heard.clear()
+		play(one[1])
+		boards.once_landed(2, func() -> void: heard.append(&"over"))
+		is_equal(heard, [], "%s: not while it's in the air" % one[0])
+		settle(2)
+		is_equal([heard.find(&"over"), heard.count(&"over")], [1, 1], "%s: right after it's there: %s" % [one[0], heard])
+		boards.once_landed(2, func() -> void: heard.append(&"now"))
+		is_equal(heard.back(), &"now", "%s: at once without anything on its way" % one[0])
+	sit_at("chess")
+	settle(2)
+	play(move(12, 28))
+	heard.clear()
+	boards.once_landed(2, func() -> void: heard.append(&"over"))
+	camera.position = Vector3(0, 60, 0)
+	boards.update(STEP, camera)
+	is_equal(heard, [&"over"], "nobody waits for a piece they can't see")
+	play(move(52, 36))
+	boards.once_landed(2, func() -> void: heard.append(&"now"))
+	is_equal(heard, [&"over", &"now"], "nor for one they never saw")
 
 func how_it_ends() -> void:
 	var line := [0, 3, 1, 4].map(func(to: int) -> Dictionary: return { from = null, to = to })

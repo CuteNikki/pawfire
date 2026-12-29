@@ -126,4 +126,5 @@ def main() -> None:
     finish('firework_rises', rises)
 
 
-main()
+if __name__ == '__main__':
+    main()

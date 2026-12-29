@@ -29,6 +29,8 @@ interface Care {
   warms?: number;
   /** Other ears get it from another time, for something that is wide but was recorded with one. */
   widens?: boolean;
+  /** Takes the swells out of what blows, as the game has its own gusts: those that bend the trees. */
+  evens?: boolean;
 }
 /** Steps are heard the most of all. */
 const STEP: Care = { tone: [['below', 130, -4], ['above', 4500, -3]], space: 0.8 };
@@ -84,7 +86,10 @@ const CARE: Record<string, Care> = {
   flare: { space: 0.4 },
   sizzle: { tone: [['above', 5500, -4]], space: 0.3 },
   rainOnTent: { tone: [['above', 3000, -7]] },
-  leaves: { tone: [['above', 6000, -3]] },
+  wind: { evens: true },
+  gale: { evens: true },
+  blizzard: { evens: true },
+  leaves: { tone: [['above', 6000, -3]], evens: true },
   river: { widens: true },
   grasshopper: { tone: [['above', 6000, -3]], space: 0.8 },
   bird: { space: 1 },
@@ -196,6 +201,22 @@ function leave(ear: Samples, rate: number, seconds = LEAVES): Samples {
   return ear.map((sample, i) => sample * min(1, (ear.length - 1 - i) / last) ** 1.5);
 }
 
+/** How long the moments are that are made as loud as one another, in seconds, and how much of how different they are is taken out. What's
+ *  shorter stays, such as a rustle in the leaves. */
+const EVENS_OVER = 1;
+const EVENS_BY = 0.92;
+/** What goes on and on without its swells, in all ears at once. */
+function evened(ears: readonly Samples[], rate: number): Samples[] {
+  const length = ears[0]!.length;
+  const half = Math.round((EVENS_OVER * rate) / 2);
+  const sums = new Float64Array(length * 3 + 1);
+  for (let i = 0; i < length * 3; i++) sums[i + 1] = sums[i]! + ears.reduce((sum, ear) => sum + ear[i % length]! ** 2, 0);
+  const usual = sums[length]! / length;
+  const by = new Float32Array(length);
+  for (let i = 0; i < length; i++) by[i] = (usual / max(1e-12, (sums[length + i + half]! - sums[length + i - half]!) / (half * 2))) ** (EVENS_BY / 2);
+  return ears.map((ear) => ear.map((sample, i) => sample * by[i]!));
+}
+
 /** A clearing: what comes back from the ground and the closest trees, in seconds and how much of it, and all others after that. */
 const NEAR = [[0.013, 0.3], [0.021, -0.24], [0.034, 0.2], [0.049, -0.15], [0.067, 0.11]] as const;
 const FAR = { from: 0.03, until: 0.34, fades: 0.075, count: 340, share: 0.05 };
@@ -231,9 +252,9 @@ const soften = (sample: number) =>
 
 /** All variants of a sound, each with one or two ears, as they are in the game. `isMade` is for those that code made. */
 export function master(name: string, variants: readonly Samples[][], rate: number, goesOn: boolean, isMade: boolean): Samples[][] {
-  const { tone = [], space = 0, warms = 0, widens = false } = CARE[name] ?? {};
-  const shaped = variants.map((ears) =>
-    ears.map((ear, side) => {
+  const { tone = [], space = 0, warms = 0, widens = false, evens = false } = CARE[name] ?? {};
+  const shaped = variants.map((ears) => {
+    const all = ears.map((ear, side) => {
       let samples = ear;
       if (warms) samples = warm(samples, warms);
       if (!goesOn && !isMade) samples = leave(hush(samples, rate), rate);
@@ -245,8 +266,9 @@ export function master(name: string, variants: readonly Samples[][], rate: numbe
         samples = other;
       }
       return space && !goesOn ? outside(samples, rate, space) : samples;
-    }),
-  );
+    });
+    return evens ? evened(all, rate) : all;
+  });
   const loud = shaped.map((ears) => loudnessOf(ears, rate, goesOn));
   const usual = loud.reduce((sum, one) => sum + one, 0) / loud.length;
   const wanted = LOUDNESS + (LOUDER[name] ?? 0);

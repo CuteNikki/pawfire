@@ -10,12 +10,17 @@ var is_quiet := false
 # Their feet, how fast they are over the ground in m/s, and the top of their head
 var at := Vector3.ZERO
 var speed := 0.0
+# How many steps they made so far, and whether the last one was with both feet at once
+var steps := 0
+var hops := false
 var head := Vector3.ZERO
 # What they do, or nothing
 var emote := &""
 # How hard they shake themselves, up to 1, and how much of them got wet: 'feet', 'belly' or 'all'
 var shaking := 0.0
 var soaked := &"all"
+# Whether they fly
+var flies := false
 # Whether they, or their tail, are on fire
 var burning := false
 var floatie := false
@@ -34,16 +39,18 @@ var strokes := 0
 # For how long they've been going under, in seconds, or below 0 if they don't
 var sinking := -1.0
 # Fishing: 'cast', 'wait', 'bite', 'reel', 'pull', 'carry', 'toss' or nothing, for how long, where the bobber is, how often something
-# nibbled, and whether they never caught such a one before
+# nibbled, and whether what they caught is something special: a new kind, a rare one or a huge one
 var fishing := &""
 var fishing_time := 0.0
 var bobber := Vector3.ZERO
 var nibbles := 0
-var is_new := false
-# Food on a stick: 'get', 'hold', 'roast', ... or nothing, how it is by now ('golden', 'burning', ...), and how many bites they took,
-# chewed and sticks they dropped
+var is_special := false
+# Food on a stick: 'get', 'hold', 'roast', ... or nothing, how it is by now ('golden', 'burning', ...), where it is, how many bits of it
+# have fried so far, and how many bites they took, chewed and sticks they dropped
 var meal := &""
 var stage := &""
+var food_at := Vector3.ZERO
+var fried := 0
 var is_crisp := false
 var charred := false
 var bites := 0
@@ -54,19 +61,28 @@ var stick_is_wet := false
 var snow := &""
 var snow_time := 0.0
 
-# Only for `Noises`: how many seconds nothing changed, whether the bell's swing gets faster, and how long until it rings again and until the
-# next bubbles come up, and what plays the water of a bite
+# Only for `Noises`: how many seconds nothing changed, whether the bell's swing gets faster, and how fast it got lately, how long ago
+# and at which step it rang, and whether because of that, how long until the next bubbles come up, what plays the water of a bite, how
+# high up they were, whether they fell, and how long they've been doing what they do
 var _owed := 0.0
 var _rises := false
-var _silent := 0.0
+var _rang_for := INF
+var _rang_at := 0
+var _rang_with_step := false
+var _swung := 0.0
 var _gurgles := 0.0
 var _bite: Node = null
+var _was_at := 0.0
+var _goes_down := false
+var _emotes_for := INF
 
 # Takes everything that a change can be heard of
 func copy(from: Audible) -> void:
 	is_quiet = from.is_quiet
+	steps = from.steps
 	emote = from.emote
 	shaking = from.shaking
+	flies = from.flies
 	burning = from.burning
 	floatie = from.floatie
 	light = from.light
@@ -77,6 +93,8 @@ func copy(from: Audible) -> void:
 	fishing_time = from.fishing_time
 	nibbles = from.nibbles
 	meal = from.meal
+	stage = from.stage
+	fried = from.fried
 	charred = from.charred
 	bites = from.bites
 	chews = from.chews

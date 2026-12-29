@@ -13,10 +13,17 @@ const FAR := 5.0
 class Written extends Particles:
 	var begins: Array[Vector3] = []
 	var says: Array = []
+	var puffed: Array = []
 	func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, random: Rounds.Chance = null, later := 0.0, always := false, big := 1.0) -> void:
 		begins.append(at)
 		says.append([kind, at, speed, random.next() if random else NAN, later, big])
 		super(kind, at, color, speed, random, later, always, big)
+	func puff(at: Vector3, color: Color, size: float, speed: Vector3, random: Rounds.Chance = null, later := 0.0) -> void:
+		puffed.append([at, size, speed, random.next() if random else NAN])
+		super(at, color, size, speed, random, later)
+
+# Those of the last tree
+var puffed: Array = []
 
 func run() -> void:
 	var trees := {}
@@ -34,9 +41,34 @@ func run() -> void:
 		is_true(Particles.is_shaky(kind), "%s can be shaken" % kind)
 		trees[kind] = _shaken(_tree(kind), DEEP)
 		is_true(trees[kind].size() >= 20, "snow comes off %s" % kind)
+		var before := puffed
 		is_equal(_shaken(_tree(kind), DEEP), trees[kind], "everyone sees the same come off %s" % kind)
+		is_true(before.size() > 5 and puffed == before and not before.any(func(one: Array) -> bool: return is_nan(one[3])), "and the same puffs")
 		is_equal(_shaken(_tree(kind), 0.0).size(), 0, "nothing comes off %s without snow" % kind)
+	_by_itself()
 	is_true(not Particles.is_shaky(&"oldTree") and not Particles.is_shaky(&"lamp"), "others stay as they are")
+
+# What slides off a pine by itself has to be seen from wherever it's heard: some of it on each side
+func _by_itself() -> void:
+	var tree := _tree(&"pine")
+	var hit := _shaken(tree, DEEP)
+	var hit_puffs := puffed.size()
+	var fell := _shaken(tree, DEEP, true)
+	var puffs := puffed
+	is_true(fell.size() > hit.size() and puffs.size() > hit_puffs * 2, "it's more than what a snowball knocks off")
+	for side in 4:
+		var way := Vector3(1, 0, 0).rotated(Vector3.UP, side * PI / 2)
+		is_true(puffs.filter(func(one: Array) -> bool: return (one[0] - _foot(tree)).dot(way) > 0.3).size() >= 5, "some of it is on side %d" % side)
+	is_equal([_shaken(tree, DEEP, true), puffed], [fell, puffs], "and everyone sees the same")
+	is_equal(_landed(), _landed(), "also where it lands")
+
+func _landed() -> Array:
+	var particles := Written.new()
+	root.add_child(particles)
+	particles.land_snow(Vector3(3, 1, 2))
+	var all := particles.puffed
+	particles.free()
+	return all
 
 func _tree(kind: StringName, scale := 1.0) -> Prop:
 	var tree := Prop.new()
@@ -49,11 +81,12 @@ func _tree(kind: StringName, scale := 1.0) -> Prop:
 
 func _foot(tree: Prop) -> Vector3: return Vector3(tree.x, tree.y, tree.z)
 
-func _shaken(tree: Prop, snow_cover: float) -> Array:
+func _shaken(tree: Prop, snow_cover: float, by_itself := false) -> Array:
 	var particles := Written.new()
 	root.add_child(particles)
-	particles.shake_tree(tree, _foot(tree) + Vector3(ENDS.x, ENDS.y, 0) * tree.scale, snow_cover)
+	particles.shake_tree(tree, _foot(tree) + Vector3(ENDS.x, ENDS.y, 0) * tree.scale, snow_cover, by_itself)
 	var says := particles.says
+	puffed = particles.puffed
 	particles.free()
 	return says
 

@@ -6,7 +6,9 @@ const WHICH := 3
 class Game extends UiGame:
 	var talks: Array = []
 	var sinks: Array = []
+	var sounds: Array = []
 	func press_talk(channel: StringName, is_down: bool) -> void: talks.append([channel, is_down])
+	func play_sound(sound: StringName) -> void: sounds.append(sound)
 	func sink(is_down: bool) -> void: sinks.append(is_down)
 
 func _button(which: int, button: JoyButton, is_down: bool) -> void:
@@ -61,4 +63,32 @@ func run() -> void:
 	Input.joy_connection_changed.emit(WHICH, false)
 	await process_frame
 	is_true(not ui.hud.has_wheel(), "and is closed without picking anything")
+	await _sounds(game, ui)
 	ui.free()
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	return event
+
+# What opens and closes by a key is heard as well as with the mouse
+func _sounds(game: Game, ui: GameUi) -> void:
+	game.sounds.clear()
+	ui.chat.open()
+	ui.chat.close()
+	is_equal(game.sounds, [&"open", &"close"], "the chat opens and closes")
+	ui.chat.open("hi")
+	ui.chat._submit()
+	is_equal([game.sounds, ui.chat.is_open], [[&"open", &"close", &"open"], false], "whoever sends something only hears that")
+	game.sounds.clear()
+	var wheel := Wheel.new()
+	wheel.entries = Wheels.emotes()
+	root.add_child(wheel)
+	wheel._hear_key(_key(KEY_3))
+	is_equal(game.sounds, [&"open", &"click"], "into a group")
+	wheel._hear_key(_key(KEY_ESCAPE))
+	is_equal(game.sounds, [&"open", &"click", &"click"], "and back out")
+	wheel.free()
+	await process_frame

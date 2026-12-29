@@ -37,6 +37,11 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	left = { group = MESSAGES, level = 0.47 },
 	asked = { group = MESSAGES, level = 1.19 },
 	friendly = { group = MESSAGES, level = 1.12 },
+	# The player can't swim for much longer
+	tired = { group = MESSAGES, level = 0.8 },
+	# A game on a board that the player played: they won, or not
+	won = { group = MESSAGES, level = 0.75 },
+	over = { group = MESSAGES, level = 0.5 },
 	# Feet and paws
 	grass = { group = WORLD, level = 0.34, varies = 0.14 },
 	dirt = { group = WORLD, level = 0.34, varies = 0.12 },
@@ -48,6 +53,11 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	stone = { group = WORLD, level = 0.34, varies = 0.1 },
 	wade = { group = WORLD, level = 0.5, varies = 0.15 },
 	swim = { group = WORLD, level = 0.56, varies = 0.12 },
+	# Food over a fire: what fries, again and again, and when it's golden, the only one of these with a note
+	sear = { group = WORLD, level = 0.16, varies = 0.14 },
+	just_right = { group = WORLD, level = 0.48, varies = 0.02 },
+	# Fallen leaves beneath a step, on top of that of the ground
+	litter = { group = WORLD, level = 0.26, varies = 0.12 },
 	landing = { group = WORLD, level = 0.42, varies = 0.15 },
 	landing_snow = { group = WORLD, level = 0.42, varies = 0.15 },
 	landing_tent_floor = { group = WORLD, level = 0.42, varies = 0.15 },
@@ -103,6 +113,7 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	waves = { group = NATURE, level = 0.18, loops = true },
 	surf = { group = NATURE, level = 0.35, loops = true },
 	river = { group = NATURE, level = 0.18, loops = true },
+	hot_spring = { group = NATURE, level = 0.14, loops = true },
 	crickets = { group = NATURE, level = 0.12, loops = true },
 	bee = { group = NATURE, level = 0.15, loops = true },
 	grasshopper = { group = NATURE, level = 0.25, varies = 0.1 },
@@ -133,12 +144,12 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"rain": [&"rain", &"rain_on_tent", &"sizzle", &"hiss"],
 	&"thunder": [&"strike", &"thunder"],
 	&"waves": [&"waves", &"surf"],
-	&"river": [&"river"],
+	&"river": [&"river", &"hot_spring"],
 	&"birds": [&"bird", &"gull", &"owl", &"wings"],
 	&"insects": [&"bee", &"crickets", &"grasshopper"],
 	&"steps": [
 		&"landing_snow", &"landing_tent_floor",
-		&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone", &"jump", &"landing", &"snow_scoop",
+		&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone", &"litter", &"jump", &"landing", &"snow_scoop",
 		&"snow_press", &"snow_throw", &"snow_breaks", &"snow_hits", &"snow_comes",
 	],
 	&"bell": [&"bell"],
@@ -151,7 +162,7 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"fire": [&"fire", &"flare", &"torch", &"lantern", &"out", &"sizzle", &"hiss", &"hiss_in_snow"],
 	&"fireworks": [&"firework", &"firework_big", &"firework_crackle", &"firework_rises"],
 	&"hugs": [&"clothes", &"pat", &"stroke"],
-	&"eating": [&"munch", &"crunch", &"chew"],
+	&"eating": [&"munch", &"crunch", &"chew", &"sear", &"just_right"],
 }
 
 # The kinds each sound is of. None for those of menus and messages.

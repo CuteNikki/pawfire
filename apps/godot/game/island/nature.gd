@@ -22,6 +22,7 @@ extends Node3D
 # - `giving_way.add(node, middle, radius, whole, clear)`: something else that gets holes in front of the player.
 # - `melt(fire, x, z, burns)`: a fire keeps the snow away from it, by how much it burns.
 # - `stirs.shook` and `stirs.are_out`: bushes that rustle by themselves.
+# - `slides`: snow that slides off the pines.
 # - `growing.shared_flowers`, `growing.bushes()`, `growing.loose_near(x, z)`: for animals, and for petals and leaves that fly up.
 # - `puddles.is_in(x, z)`, `puddles.sunk`, `Footing.felt_at(...)`: what someone stands on.
 # - `footprints.leave(...)`, `splashes.plop(...)`, `.puddle(...)`, `.fling(...)`, `.struggle(...)`, and the signals of `splashes`.
@@ -75,6 +76,7 @@ var maps := GroundMaps.new()
 var giving_way := GivingWay.new()
 var rustle := Rustle.new()
 var stirs := Stirs.new()
+var slides := Slides.new()
 var terrain := Terrain.new()
 var sea := Sea.new()
 var puddles := Puddles.new()
@@ -137,6 +139,7 @@ func grow(milliseconds := Pause.SPARE) -> void:
 	add_child(growing)
 	await growing.make(land, shapes, pause, giving_way)
 	stirs.settle(growing.shared_bushes())
+	slides.settle(land.props)
 	await _clear(pause)
 	grass.name = "Grass"
 	add_child(grass)
@@ -232,6 +235,7 @@ func update(seconds: float, visitors: Dictionary, camera: Camera3D, eyes: Vector
 	var from := camera.global_position
 	RenderingServer.global_shader_parameter_set("sight", -(camera.global_transform.affine_inverse() * eyes))
 	stirs.update()
+	slides.update(eyes, weather_now.snow_cover)
 	rustle.update(seconds, visitors, eyes, stirs.going)
 	giving_way.look(from, eyes)
 	giving_way.branches.look(seconds, camera.global_transform)

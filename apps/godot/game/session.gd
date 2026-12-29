@@ -58,6 +58,8 @@ const CALLED := {
 const TURNED := { stop = "stopped the seasons from changing", go = "let the seasons change by themselves" }
 const FRIEND_SOUNDS := { asked = &"asked", invited = &"asked", accepted = &"friendly", online = &"friendly" }
 const PARTY_SOUNDS := { invited = &"asked", called = &"asked", joined = &"friendly", promoted = &"friendly", left = &"left", declined = &"left", removed = &"left", ended = &"left" }
+# Someone who came this long ago, in ms, just did: who of them is a friend is only known a moment later
+const JUST_CAME := 5000.0
 # How long `get_ready` may take, in ms, before the player gets in without
 const READY_WITHIN := 25_000.0
 # How often to say that the game goes on, in ms
@@ -129,6 +131,9 @@ var you := ""
 var was_you := ""
 # Where the others are, as RemoteMotion by id
 var motions := {}
+# When those at everyone's camp came who did after the player, and who there is a friend or in the player's party, by their ids
+var arrivals := {}
+var close_here := {}
 # The ids by the short number that's sent with `moves`
 var numbered := {}
 var clock := ServerClock.new()
@@ -275,6 +280,7 @@ func update(changes: Dictionary) -> void:
 	if &"account" in news: friend_calls.check()
 	if &"look" in news: look_due_at = ServerClock.here() + Lobby.SETTLED
 	if &"my_name" in news or &"look" in news or &"kept" in news or &"catches" in news: accounts.keep()
+	if &"friends" in news or &"party" in news: _greet()
 	for part in news: changed.emit(part)
 
 static func is_same_part(before: Variant, after: Variant) -> bool:
@@ -517,6 +523,8 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 		"pings": update({ pings = event.pings })
 		"joined":
 			add_player(event.player)
+			arrivals[event.player.id] = arrived
+			_greet()
 			changed.emit(&"players")
 			if not is_at_hub(): chat.add_about(chat.who_is(event.player.id, event.player.name, event.player.look), "{name} joined", "joined")
 		"left":
@@ -524,6 +532,8 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			if not is_at_hub(): chat.add_about(chat.who_is(event.id, one.name), "{name} left", "left")
 			players.erase(event.id)
 			motions.erase(event.id)
+			arrivals.erase(event.id)
+			close_here.erase(event.id)
 			if numbered.get(int(one.number)) == event.id: numbered.erase(int(one.number))
 			changed.emit(&"players")
 		"moves":
@@ -629,6 +639,8 @@ func be_welcomed(event: Dictionary, arrived: float) -> void:
 	players = {}
 	motions = {}
 	numbered = {}
+	arrivals = {}
+	close_here = {}
 	lit = {}
 	tables = []
 	clock = ServerClock.new()
@@ -682,7 +694,15 @@ static func voice_of(called: String) -> float:
 	for i in called.length(): sum = (sum * 31 + called.unicode_at(i)) % 997
 	return pow(2, (sum / 997.0 - 0.5) * 0.6)
 
-# What someone wrote, who came and went, and what friends and the party want
+# Whoever sits across the table from the player and wants to play something next, which they didn't before, or ""
+func _asks_to_play(table: int, state: Dictionary) -> String:
+	var seat: int = state.seats.find(you)
+	if seat < 0 or table >= tables.size(): return ""
+	var other := TableRules.other_seat(seat)
+	var game: Variant = state.wants[other]
+	return state.seats[other] if game != null and game != tables[table].state.wants[other] else ""
+
+# What someone wrote, who came and went, and what friends and the party want, before that has changed anything
 func play_sound_of(event: Dictionary) -> void:
 	var sound: Variant = null
 	var pitch := 1.0
@@ -693,10 +713,28 @@ func play_sound_of(event: Dictionary) -> void:
 			else:
 				sound = &"party_message" if event.type == "party-chat" else (&"message" if event.type in ["chat", "roll"] and not event.has("to") else &"whisper")
 				pitch = voice_of(event.name)
-		"joined", "left": if not is_at_hub(): sound = StringName(event.type)
+		"joined", "left":
+			# There it's only about friends and the party, and nobody else is told apart
+			if not is_at_hub() or (event.type == "left" and close_here.has(event.id)): sound = StringName(event.type)
+		# As when they ask for a hug
+		"offer": if event.to == you:
+			sound = &"whisper"
+			pitch = voice_of(players.get(event.id, {}).get("name", ""))
+		"table":
+			var asks := _asks_to_play(int(event.table), event.state)
+			if asks:
+				sound = &"whisper"
+				pitch = voice_of(players.get(asks, {}).get("name", ""))
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)
 		"party": if event.news: sound = PARTY_SOUNDS.get(event.news.kind)
 	if sound != null: sound_wanted.emit(sound, pitch)
+
+# Finds out who at the camp is a friend or in the party, and those who just came are heard at everyone's camp as well
+func _greet() -> void:
+	for id: String in friend_calls.close_ones():
+		if id == you or not players.has(id) or close_here.has(id): continue
+		close_here[id] = true
+		if is_at_hub() and arrivals.has(id) and ServerClock.here() - arrivals[id] < JUST_CAME: sound_wanted.emit(&"joined", 1.0)
 
 # --- What it's like at the camp right now
 

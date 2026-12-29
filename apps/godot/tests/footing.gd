@@ -12,6 +12,7 @@ func run() -> void:
 		Here.move_to(island[0], island[1])
 		_walk(Here.land)
 	_tops()
+	_edges()
 
 func _walk(land: Land) -> void:
 	var edges := 0
@@ -34,9 +35,31 @@ func _walk(land: Land) -> void:
 				is_equal(Noises._of(ground, 3.6), &"wet_sand", "the edge of the water at %s" % at)
 	is_true(edges > 10 and spots > 1000, "enough of both: %d, %d" % [edges, spots])
 
+# Who dances on a log, a bench or a rock hears that with each paw, also with those that are next to it
+func _edges() -> void:
+	Here.move_to(&"huge", 153)
+	var land := Here.land
+	var tried := {}
+	for prop in land.props:
+		var spots: Array[Vector3] = []
+		if prop.kind == &"table": for seat in TableRules.SEATS: spots.append(TableRules.seat_at(Vector3(prop.x, prop.y, prop.z), prop.rotation, seat).place)
+		elif prop.kind == &"log": spots.append(Vector3(prop.x, Surfaces.top_of(prop, prop.x, prop.z), prop.z))
+		for spot in spots:
+			tried[prop.kind] = tried.get(prop.kind, 0) + 1
+			for turn in 8:
+				var paw := spot + Vector3(sin(turn * TAU / 8), 0, cos(turn * TAU / 8)) * Footing.PAW
+				is_equal(Footing.felt_below(land, Footing.paw_on(land, paw, spot), 0.0, null), &"wood", "a paw on a %s" % prop.kind)
+	is_true(tried.get(&"table", 0) == 8 and tried.get(&"log", 0) > 5, "tables and logs: %s" % tried)
+	# But next to them, and in the air above, it's the ground
+	var table: Prop = land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"table")[0]
+	for next_to: Vector3 in [Vector3(1.3, 0, 0), Vector3(0, 0, 1.3)]:
+		var at := Vector3(table.x, 0, table.z) + next_to
+		at.y = land.terrain_height(at.x, at.z)
+		is_true(Footing.felt_below(land, at, 0.0, null) != &"wood", "the ground next to a table")
+
 # What's underfoot on top of each thing
 func _tops() -> void:
-	const FEELS := { &"mushroom": &"mushroom" }
+	const FEELS := { &"mushroom": &"mushroom", &"boat": &"hull" }
 	var seen := {}
 	for island: Array in [[&"huge", 153], [&"medium", 5], [&"large", 8]]:
 		Here.move_to(island[0], island[1])
@@ -46,5 +69,5 @@ func _tops() -> void:
 			var top := Surfaces.top_of(prop, prop.x + 0.5, prop.z)
 			seen[kind] = true
 			is_equal(Footing.felt_below(Here.land, Vector3(prop.x + 0.5, top, prop.z), 0.0, null), FEELS.get(kind, &"wood"), "on top of the %s" % kind)
-	is_true(seen.has(&"mushroom"), "one is there: %s" % [seen.keys()])
+	is_true(seen.has(&"mushroom") and seen.has(&"boat"), "both are there: %s" % [seen.keys()])
 	is_equal(Noises._of(&"cloth", 1.0), &"tent_floor", "cloth sounds like cloth")

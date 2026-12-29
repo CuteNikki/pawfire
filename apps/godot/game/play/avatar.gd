@@ -454,7 +454,7 @@ func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_to
 # Whether there's nothing to hear of them, and nothing that begins or ends either
 func _is_quiet(before: Audible) -> bool:
 	if angler.phase or skewer.phase or thrower.phase or _state.floating or not animal.is_quiet(): return false
-	return animal.emote == before.emote and animal.has_floatie == before.floatie and skewer.sticks == before.sticks and (lamp.kind if lamp.on else &"") == before.light
+	return animal.emote == before.emote and animal.has_floatie == before.floatie and skewer.sticks == before.sticks and (lamp.kind if lamp.on else &"") == before.light and pose.flies == before.flies
 
 # Most of them have nothing in their paws, and what they did have was put away for good the last time
 func _has_nothing() -> bool:
@@ -487,10 +487,13 @@ func hear_all(ears: Vector3) -> void:
 	var was_quiet := now.is_quiet
 	now.is_quiet = _is_quiet(now)
 	if was_quiet and now.is_quiet: return
+	now.steps = animal.steps()
+	now.hops = not animal.step_side()
 	now.emote = animal.emote
 	now.shaking = animal.shaking()
 	var soaked := animal.soaked()
 	if soaked: now.soaked = soaked
+	now.flies = pose.flies
 	now.burning = animal.is_burning()
 	now.floatie = animal.has_floatie
 	now.afloat = _state.floating
@@ -505,9 +508,11 @@ func hear_all(ears: Vector3) -> void:
 	now.fishing_time = angler.time
 	now.bobber = angler.spot
 	now.nibbles = angler.nibbles
-	now.is_new = news != ""
+	now.is_special = not angler.caught.is_empty() and Fish.is_special(angler.caught, news == Wardrobe.FIRST)
 	now.meal = skewer.phase
 	now.stage = skewer.stage
+	now.food_at = skewer.at
+	now.fried = skewer.fried
 	now.is_crisp = skewer.is_crisp
 	now.charred = skewer.charred
 	now.bites = skewer.bites
