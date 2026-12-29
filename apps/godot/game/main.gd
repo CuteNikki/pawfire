@@ -45,6 +45,7 @@ func _ready() -> void:
 	Ui.game = PawfireGame.new(session, world)
 	ui = GameUi.new()
 	_add_layer(LABELS_LAYER, [world.above, world.stick])
+	Photo.labels = world.above.get_parent()
 	_add_layer(MENU_LAYER, [ui])
 	_add_layer(CURTAIN_LAYER, [_curtain])
 	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP

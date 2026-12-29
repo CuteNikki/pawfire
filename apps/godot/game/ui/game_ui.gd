@@ -3,6 +3,7 @@ extends UiRoot
 # All of the interface. The game adds it above the world, and sets `Ui.game` before.
 
 var hud := Hud.new()
+var top_left := TopLeft.new()
 var chat := ChatBox.new()
 var menu := Menu.new()
 var asking := AskingDialog.new()
@@ -18,11 +19,11 @@ var instead: Control:
 func _ready() -> void:
 	_pad.ui = self
 	add_child(_pad)
-	hud.props = { &"ui": self }
+	for part: UiView in [hud, top_left]: part.props = { &"ui": self }
 	photo.props = { &"ui": self }
 	place_chat()
 	_chat_button.props = { &"ui": self }
-	for part: Control in [hud, chat, menu, _chat_button, asking, photo]:
+	for part: Control in [top_left, AboveWorld.prompts, hud, chat, menu, _chat_button, asking, photo]:
 		add_child(part)
 		part.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(PhoneFields.new())
@@ -33,6 +34,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	super()
 	UiState.the.changed.disconnect(_follow_state)
+	# They are there for as long as the program, and the next one may take them
+	remove_child(AboveWorld.prompts)
 
 func _follow_state(name: StringName) -> void:
 	if name in [&"phase", &"party"]: place_chat()
@@ -84,7 +87,7 @@ func place_chat() -> void:
 	if UiState.the.is_in_menu():
 		chat.props = { &"edges": Ui.safe + Vector4(EDGE, ROW, EDGE, EDGE), &"place": Vector2(1, 0 if Ui.is_narrow() else 1) }
 	elif Ui.device == &"touch":
-		chat.props = { &"edges": Ui.safe + Vector4(small, ROW + hud.above_chat, PARTY if UiState.the.party_others() else small, small), &"place": Vector2.ZERO }
+		chat.props = { &"edges": Ui.safe + Vector4(small, ROW + top_left.high, PARTY if UiState.the.party_others() else small, small), &"place": Vector2.ZERO }
 	else: chat.props = { &"edges": Vector4(EDGE, ROW, EDGE, EDGE), &"place": Vector2(0, 1) }
 	if not chat.is_inside_tree(): return
 	# On phones it's in front of that menu
