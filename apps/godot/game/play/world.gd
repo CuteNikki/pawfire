@@ -99,6 +99,7 @@ var _others_in_view: Array[Plane] = []
 # Whether it's only made to look like night for a picture that nobody sees
 var _tries_night := false
 var _points_at_board := false
+var shield: Shield
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
 var _hearing_owed := OFTEN
@@ -113,6 +114,8 @@ func _init(its_session: Session) -> void:
 	table = AtTable.new(session)
 	everyone[""] = me
 	for part: Node in [heaven, lamps, me, far_shadows, snowballs, orbit, portraits, finds, maps]: add_child(part)
+	shield = Shield.new(orbit.camera)
+	orbit.camera.add_child(shield)
 	lamps.add(me.lamp.light)
 	above.add(me.tag)
 	above.own = me.tag
@@ -674,6 +677,7 @@ func _process(delta: float) -> void:
 	var eyes := view.eyes()
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
+	shield.update()
 	FrameReport.mark(&"camera")
 	_place_labels()
 	FrameReport.mark(&"labels")
