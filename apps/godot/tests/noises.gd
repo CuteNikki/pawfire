@@ -133,7 +133,11 @@ func doing() -> void:
 	is_equal(await tell.call({ snow = &"", soaked = &"feet", shaking = 0.9 }), ["shake 0.40"], "shakes a foot")
 	is_equal(await tell.call({ shaking = 0.0, floatie = true }), ["floatie 1.00"], "a floatie")
 	is_equal(await tell.call({ afloat = true, strokes = 1, speed = 6.4 }), ["swim 1.00"], "swims")
+	is_equal(await tell.call({ strokes = 2, speed = 0.0 }), [], "drifts in the floatie")
 	is_equal(await tell.call({ afloat = false, floatie = false }), ["floatie_off 1.00"], "out of it")
+	is_equal(await tell.call({ afloat = true, strokes = 3 }), ["swim 0.35"], "stays above the water")
+	cat.afloat = false
+	cat.speed = 6.4
 	is_equal(await tell.call({ bell = 15.0 }), [], "a bell swings")
 	is_equal(await tell.call({ bell = 5.0 }), ["bell 1.00"], "and rings")
 	is_equal(await tell.call({ bell = 0.0, sinking = 1.0, strokes = 2 }), ["struggle 1.00"], "goes under")

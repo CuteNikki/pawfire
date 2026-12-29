@@ -26,6 +26,8 @@ const HOLLOW := 0.78
 const LEAVES_WATER := 0.8
 # Someone slower than this in the water isn't getting anywhere
 const DRIFTING := 0.4
+# How loud the paws are of someone who only stays above the water
+const TREADS := 0.35
 # When someone who sits or lies down touches the ground, in seconds after they began, and how loud that and getting up again are
 const TOUCHES: Dictionary[StringName, float] = { &"sit": 0.5, &"lie": 0.88, &"lieBack": 0.47, &"sleep": 0.67 }
 const TOUCHES_AT := 0.9
@@ -221,6 +223,7 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	last._gurgles -= seconds
 	var pulls := now.strokes != last.strokes
 	if pulls and now.afloat and not now.emote and now.speed > DRIFTING: Sounds.play_at(&"swim", now.at, USUAL, effort(now.speed))
+	elif pulls and now.afloat and not now.emote and not now.floatie and now.sinking < 0.0: Sounds.play_at(&"swim", now.at, USUAL, TREADS)
 	var shakes := now.shaking > SHAKING
 	var bell := rings(now, last, seconds)
 	if bell: Sounds.play_at(&"bell", now.at, STEPS, bell)
