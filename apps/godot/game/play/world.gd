@@ -567,7 +567,7 @@ func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
 	var one: Avatar = everyone.get(id)
 	var is_me: bool = id == session.you
-	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0, _beneath(at, ground))
+	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.sneaks(is_me) if pose.low else 1.0, _beneath(at, ground))
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
 func _jump(id: Variant, pose: Pose, from: Vector3) -> void:

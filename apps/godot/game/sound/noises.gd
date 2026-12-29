@@ -65,8 +65,9 @@ const PIECES := { &"put": [1.0, 2.1], &"takes": [1.4, 1.7], &"falls": [1.1, 2.6]
 var _before: Dictionary[String, Audible] = {}
 var _torch := Sounds.loop(&"fire", true)
 
-# And how loud those are of someone who sneaks or crawls
+# How loud those are of someone who sneaks or crawls, for others and for themselves, who should still hear that they're quiet
 const SNEAKS := 0.45
+const SNEAKS_OWN := 0.7
 # How loud planks are beneath the snow on them, next to steps on dry ones
 const BENEATH := 0.45
 # How much louder and lower a landing from high up gets than the hardest one after a jump
@@ -75,6 +76,8 @@ const FALL_LOWER := 0.15
 
 # How loud someone is for how fast they are
 static func effort(speed: float) -> float: return 0.4 + 0.6 * minf(1.0, speed / RUNNING)
+
+static func sneaks(is_me: bool) -> float: return SNEAKS_OWN if is_me else SNEAKS
 
 # A foot comes down, harder the faster they are. Those `in_water` wade, unless they swim. `extra` is for those who come down on both, and
 # `beneath` what the snow lies on.

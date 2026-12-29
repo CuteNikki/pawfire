@@ -60,6 +60,7 @@ func feet() -> void:
 	is_equal(await since(), ["wade 0.80"], "up out of the water")
 	noises.land(near, 0.0, 1.0, &"puddle", false, false)
 	is_equal(await since(), ["landing 1.00", "puddle 1.00"], "both feet into a puddle")
+	is_true(Noises.sneaks(true) > Noises.sneaks(false), "whoever sneaks hears that better than others")
 	noises.land(near, 0.0, 1.0, &"grass", false, false)
 	noises.land(near, 0.0, 2.0, &"dirt", false, false)
 	is_equal(await since(), ["landing 1.00", "grass 0.48", "dirt 0.48"], "after a jump")
