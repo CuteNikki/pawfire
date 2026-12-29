@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""tools/bakery/fireworks.py FOLDER: cuts the sounds of fireworks out of three recordings and puts them into own-sounds, finished.
+"""tools/bakery/fireworks.py FOLDER: cuts the sounds of fireworks out of four recordings and puts them into own-sounds, finished.
 Needs numpy, scipy and soundfile, and in FOLDER the recordings: see ORIGINALS, and recordings/README.md for whose they are.
 
-They were all made from as far away as a player is, and keep their echo and their lows. What's cut away is only the wind and the
+They were made from as far away as a player is, but for the crackles, and keep their echo and their lows. What's cut away is only the wind and the
 cars below the bursts, and the noise once an echo has gone."""
 import subprocess
 import sys
@@ -19,14 +19,16 @@ ORIGINALS = {
     'valley': 'https://archive.org/download/aporee_52767_62124/Fireworks821.mp3',
     'woods': 'https://archive.org/download/aporee_47469_53941/montage2.flac',
     'rockets': 'https://archive.org/download/SSE_Library_FIREWORKS/COMMERCIAL/FRWKComr_Many%20fireworks%20rockets%20whiz%20by_CS_USC.flac',
+    'beach': 'https://archive.org/download/aporee_22604_26239/plagefeux2.WAV',
 }
 # Where each begins, in seconds, and how long it is
 BURSTS = [(4.37, 1.40), (5.88, 1.45), (7.43, 1.65), (9.20, 1.9), (15.39, 1.9), (18.02, 1.9), (28.25, 2.0), (33.03, 1.9)]
 BIG = [(175.29, 3.2), (185.15, 2.3), (63.11, 2.4), (47.98, 2.2), (32.10, 2.2)]
-# Little cracks after some bursts in the woods, each cluster for itself, and how several of them follow each other
-CRACKS = [(76.28, .36), (77.38, .62), (78.85, .5), (133.48, .34), (136.38, .46), (137.62, .48), (133.0 + 2.28, .4)]
-CRACKLES = [(0, 1, 4), (5, 2, 1), (4, 6, 2), (1, 5, 0), (2, 4, 5)]
-CRACKLE_AFTER = (0.0, 0.3, 0.68)
+# Each a whole one, from its first cracks to its last ones: put together from several, they'd sound like a machine
+CRACKLES = [(1.0, 2.05), (4.24, 2.05), (76.62, 2.15), (79.84, 1.62), (60.2, 1.15), (23.32, 1.15)]
+# Nothing but the beach, for so many seconds, and what the air leaves of them from as far away as a player is
+BEACH = (82.6, 1.2)
+FAR = 3200
 RISES = [(15.65, 2.1), (34.2, 1.9), (42.95, 2.1), (51.0, 1.7)]
 RISE = 1.5
 # The loudest 0.4 seconds, as in mastering.ts
@@ -53,11 +55,11 @@ def level(x: np.ndarray, seconds: float) -> np.ndarray:
     return np.sqrt(np.maximum(uniform_filter1d(x ** 2, int(seconds * RATE), mode='constant'), 0)) + 1e-9
 
 
-def hush(x: np.ndarray, quiet: int) -> np.ndarray:
-    """Takes out what was there all along, pitch by pitch, as it was in the first `quiet` samples. Echoes stay."""
-    size, step = 2048, 256
-    parts = stft(x, RATE, nperseg=size, noverlap=size - step)[2]
-    noise = np.mean(np.abs(parts[:, 4:(quiet - size) // step]) ** 2, axis=1, keepdims=True)
+def hush(x: np.ndarray, quiet: np.ndarray, size: int = 2048) -> np.ndarray:
+    """Takes out what was there all along, pitch by pitch, as it is in `quiet`. Echoes stay."""
+    step = size // 8
+    parts, alone = (stft(one, RATE, nperseg=size, noverlap=size - step)[2] for one in (x, quiet))
+    noise = np.mean(np.abs(alone[:, 4:(len(quiet) - size) // step]) ** 2, axis=1, keepdims=True)
     # Over some pitches and moments around, or it would sound like water
     heard = uniform_filter(np.abs(parts) ** 2, (3, 5))
     share = np.sqrt(np.clip(1 - 2.2 * noise / (heard + 1e-20), LEFT ** 2, 1))
@@ -69,10 +71,22 @@ def cut(x: np.ndarray, begins: float, lasts: float, lows: float, hushes: bool = 
     before = int(.5 * RATE)
     first = int(begins * RATE)
     piece = sosfiltfilt(butter(2, lows, 'hp', fs=RATE, output='sos'), x[first - before:first + int(lasts * RATE) + before])
-    out = (hush(piece, int(before * .85)) if hushes else piece)[before - int(.004 * RATE):before + int(lasts * RATE)].copy()
+    out = (hush(piece, piece[:int(before * .85)]) if hushes else piece)[before - int(.004 * RATE):before + int(lasts * RATE)].copy()
     fade = int(min(.9, lasts * .5) * RATE)
     out[-fade:] *= np.linspace(1, 0, fade) ** 1.5
     out[:96] *= np.linspace(0, 1, 96)
+    return out
+
+
+def crackle(x: np.ndarray, begins: float, lasts: float) -> np.ndarray:
+    lows = butter(2, 260, 'hp', fs=RATE, output='sos')
+    piece, quiet = (sosfiltfilt(lows, x[int(a * RATE):int((a + b) * RATE)]) for a, b in ((begins, lasts), BEACH))
+    # In shorter parts than echoes, or every crack would come with a breath before it
+    out = hush(piece, quiet, 512)[:len(piece)]
+    out = out if FAR is None else sosfilt(butter(1, FAR, fs=RATE, output='sos'), out)
+    into, end = int(.03 * RATE), int(.25 * RATE)
+    out[:into] *= np.linspace(0, 1, into)
+    out[-end:] *= np.linspace(1, 0, end)
     return out
 
 
@@ -95,19 +109,10 @@ def finish(name: str, takes: list[np.ndarray], differ: float = .1) -> None:
 
 def main() -> None:
     folder = Path(sys.argv[1])
-    valley, woods, rockets = (load(folder, name) for name in ORIGINALS)
+    valley, woods, rockets, beach = (load(folder, name) for name in ORIGINALS)
     finish('firework', [cut(valley, *one, 55) for one in BURSTS])
     finish('firework_big', [cut(woods, *one, 32) for one in BIG])
-    cracks = [cut(woods, *one, 220) for one in CRACKS]
-    cracks = [one / level(one, .1).max() for one in cracks]
-    takes = []
-    for order in CRACKLES:
-        out = np.zeros(int(1.6 * RATE))
-        for which, after, share in zip(order, CRACKLE_AFTER, (.8, 1, .6)):
-            first = int(after * RATE)
-            out[first:first + len(cracks[which])] += cracks[which] * share
-        takes.append(out)
-    finish('firework_crackle', takes)
+    finish('firework_crackle', [crackle(beach, *one) for one in CRACKLES])
     rises = []
     for begins, lasts in RISES:
         x = cut(rockets, begins, lasts, 90, hushes=False)

@@ -62,7 +62,8 @@ The fireworks in there are cut by tools/bakery/fireworks.py, out of recordings t
 | Sound                 | From                                                                                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------------------- |
 | firework              | [Distant fireworks](https://archive.org/details/aporee_52767_62124) across a valley in Malvern, public domain |
-| firework_big, _crackle | [Fireworks from a distance](https://archive.org/details/aporee_47469_53941) in the woods of Colmeosa, public domain |
+| firework_big          | [Fireworks from a distance](https://archive.org/details/aporee_47469_53941) in the woods of Colmeosa, public domain |
+| firework_crackle      | [Fireworks on the beach](https://archive.org/details/aporee_22604_26239) of Cabourg, public domain            |
 | firework_rises        | [Rockets that whiz by](https://archive.org/details/SSE_Library_FIREWORKS), USC and Sunset Editorial, CC0       |
 
 # Steps in puddles and shallow water
