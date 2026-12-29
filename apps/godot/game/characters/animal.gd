@@ -215,6 +215,9 @@ const FACE_AT := Vector3(0.12, 0.2, 0.2)
 const TAIL_REACHES := 0.25
 const EARS_REACH := 0.12
 const FLOATS_UP := 0.35
+## How much alike two ways to hold a head are that look the same on its face, 1 for each axis: half a degree, and one and a half from far away.
+const FACES_SAME := 3.0 - 0.00008
+const FACES_SAME_FAR := 3.0 - 0.0007
 ## By how much an arm can turn before it's worked out again how it hangs, in radians: up close, and from far away.
 const SAME := 0.003
 const SAME_FAR := 0.045
@@ -560,6 +563,7 @@ var _chest := Transform3D.IDENTITY
 var _head := Transform3D.IDENTITY
 ## The way it's turned, without its size.
 var _head_way := Basis.IDENTITY
+var _head_way_shown := Basis.IDENTITY
 ## The parts of the hips and the head that aren't in those.
 var _hips_turn := Quaternion.IDENTITY
 var _hips_size := Vector3.ONE
@@ -2997,7 +3001,10 @@ func _show_bones() -> void:
 	if _arms_shown:
 		_show_arms_to_cape()
 		if look.species in SHORT_TAILS: _show_tail_to_cape()
-	_paint.set_shader_parameter(&"head_turn", _head_way)
+	# All of its paint is told again to the graphics card for that, which only shades its face
+	if _head_way.x.dot(_head_way_shown.x) + _head_way.y.dot(_head_way_shown.y) + _head_way.z.dot(_head_way_shown.z) < (FACES_SAME_FAR if is_far else FACES_SAME):
+		_head_way_shown = _head_way
+		_paint.set_shader_parameter(&"head_turn", _head_way)
 	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.from_scale(Vector3.ONE * _ring_size()), Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y + _ring_up, 0.0))
 
 
