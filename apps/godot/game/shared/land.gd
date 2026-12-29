@@ -197,12 +197,8 @@ func _init(its_size: StringName, its_seed: int, now := true) -> void:
 static func grown(its_size: StringName, its_seed: int, progress := Callable(), most := WORKS) -> Land:
 	var land := Land.new(its_size, its_seed, false)
 	var maker := LandMaker.new(land)
-	if OS.has_feature("threads"):
-		var task := WorkerThreadPool.add_task(maker.make)
-		while not WorkerThreadPool.is_task_completed(task):
-			if progress.is_valid(): progress.call(maker.there)
-			await (Engine.get_main_loop() as SceneTree).process_frame
-		WorkerThreadPool.wait_for_task_completion(task)
+	if Aside.is_there():
+		await Aside.run(maker.make, func() -> void: if progress.is_valid(): progress.call(maker.there))
 		return land
 	maker.progress = progress
 	maker.most = int(most * 1000)

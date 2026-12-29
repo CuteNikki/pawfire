@@ -22,6 +22,13 @@ func make(its_land: Land, pause: Pause) -> void:
 	side = land.side()
 	var kept := GroundPictures.of(land)
 	if kept: corners = land.terrain_corners()
+	elif Aside.is_there():
+		var found: Array[GroundPictures] = []
+		await Aside.run(func() -> void:
+			var at_once := Pause.new(INF)
+			await _measure(at_once)
+			found.append(await ask(at_once)))
+		kept = found[0]
 	else: await _measure(pause)
 	heights = _picture(corners, Image.FORMAT_RF)
 	smooth_heights = _picture(corners, Image.FORMAT_RH)
