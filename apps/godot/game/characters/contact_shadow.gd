@@ -9,6 +9,8 @@ const STANDING := 0.75
 const LONG := 0.42
 const WIDE := 0.72
 const HIGHEST := 1.6
+## Before the sea, see `Sea`.
+const BELOW_WATER := -11
 
 ## Whether there's one under everyone, all the time.
 static var under_everyone := false
@@ -24,6 +26,8 @@ func _init() -> void:
 		_plane.size = Vector2(0.8, 1.3)
 		var paint := ShaderMaterial.new()
 		paint.shader = preload("res://game/characters/contact_shadow.gdshader")
+		# It's on the ground, so whatever water is above that comes over it
+		paint.render_priority = BELOW_WATER
 		_plane.material = paint
 	mesh = _plane
 	visible = false
