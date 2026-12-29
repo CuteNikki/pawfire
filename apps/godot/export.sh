@@ -21,8 +21,8 @@ program() {
   shaders=$(grep -aoE "SceneForwardMobileShaderRD/[0-9a-f]+/[0-9a-f]+\.vulkan" "$2" | sort -u | wc -l)
   [ "$shaders" -ge "$(ls made/baked | wc -l)" ] || echo "$2 only has $shaders shaders for Vulkan"
 }
-program Linux "build/programs/linux-$version/pawfire-test.x86_64"
-program Windows "build/programs/windows-$version/pawfire-test.exe"
+program Linux "build/programs/linux-$version/Pawfire.x86_64"
+program Windows "build/programs/windows-$version/Pawfire.exe"
 runs() { ls -l /proc/[0-9]*/exe 2>/dev/null | grep -q "/build/$1/"; }
 # Where to start the newest one: build/linux and build/windows
 for system in linux windows; do
