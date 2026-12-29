@@ -42,6 +42,7 @@ func run() -> void:
 	# A wide hat doesn't fit between the bench of a hut and its wall
 	world.me.animal.set_look(Looks.random_look(PawRandom.new(4).next).merged({ hat = "none" }, true))
 	for island in ISLANDS: await _on(island)
+	await _at_the_same_moment()
 	world.free()
 	session.free()
 
@@ -118,3 +119,60 @@ func _beside_other(island: String, land: Land, log_: Prop, other: Animal) -> voi
 	other.play(&"sit", null, "", 0)
 	var second := Seats.new().find(land, [], body, world.me.animal, [other])
 	is_true(not second.is_empty() and Vector2(second.x - first.x, second.z - first.z).length() >= Seats.APART, "%s: next to someone who sits there: %s, %s" % [island, first, second])
+
+# Two press the key at the same moment and get the same place, and only see that once they sit, or while one is still on the way. The one
+# who gives way sits down next to the other one, or gets off a log that's full.
+func _at_the_same_moment() -> void:
+	var land := await Land.found(&"huge", 153)
+	Here.settle(land)
+	for i in land.fires.size(): Here.set_lit(i, true)
+	session.you = "z"
+	for prop in land.props.filter(func(one: Prop) -> bool: return one.kind == &"log").slice(0, LOGS):
+		for sits_after: float in [0.2, 10.0]: _clash(land, prop, sits_after, false)
+		_clash(land, prop, 10.0, true)
+	for id: String in world.others.keys(): _leaves(id)
+
+func _joins(id: String, seat: Dictionary) -> RemoteAvatar:
+	var pose := Pose.at(Vector3(seat.x, seat.y, seat.z), seat.yaw).to_message()
+	var one := RemoteAvatar.new({ id = id, name = id, look = world.me.animal.look, pose = pose, floatie = false, light = false, fishing = null, carries = null, snack = null, snowball = false, emote = null, dance = null }, null)
+	world.add_child(one)
+	world.others[id] = one
+	return one
+
+func _leaves(id: String) -> void:
+	world.others[id].free()
+	world.others.erase(id)
+
+func _clash(land: Land, prop: Prop, sits_after: float, is_full: bool) -> void:
+	for id: String in world.others.keys(): _leaves(id)
+	var player := world.player
+	var from := Vector2(-prop.x, -prop.z).normalized()
+	player.leave_plans()
+	world.me.animal.stop_looping()
+	player.move_to(Pose.at(Vector3(prop.x - from.x, prop.y, prop.z - from.y), 0.0))
+	world.me.place(player.pose())
+	player._seats = Seats.new()
+	player.find_offer()
+	var seat := player._free_seat.duplicate()
+	player.take_offer()
+	if is_full: _joins("c", _beside(land, prop, seat)).animal.play(&"sit", null, "", 0)
+	var other: RemoteAvatar = null
+	for i in int(6.0 / FRAME):
+		if not other and (i * FRAME >= sits_after or player.emote_now() == &"sit"):
+			other = _joins("b", seat)
+			other.animal.play(&"sit", null, "", 0)
+		player.walk(FRAME)
+		world.me.place(player.pose())
+		player.find_offer(FRAME)
+	var what := "%s, %s%s" % [seat, player.body.place(), ", full" if is_full else ""]
+	var apart := Vector2(player.body.x - seat.x, player.body.z - seat.z).length()
+	is_true(other != null and apart >= Seats.APART, "one of two moves away: " + what)
+	if is_full: is_true(player.emote_now() == &"" and player.body.y < seat.y - 0.2 and player.offer.get("kind") != &"sit", "there's no room for a third, who gets off it: %s, offered %s" % [what, player.offer])
+	else: is_true(player.emote_now() == &"sit" and absf(player.body.y - seat.y) < 0.1, "who gives way sits next to the other one: " + what)
+
+func _beside(land: Land, prop: Prop, seat: Dictionary) -> Dictionary:
+	var one := _joins("d", seat)
+	one.animal.play(&"sit", null, "", 0)
+	var found := Seats.new().find(land, [], Body.new(seat.x, seat.y, seat.z), world.me.animal, [one.animal]).duplicate()
+	_leaves("d")
+	return found

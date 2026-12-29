@@ -24,6 +24,8 @@ const FIRE := 5.0
 ## A place stays the same until someone is this much further along, in metres. Where there was none it looks again after so long, in ms.
 const STAYS := 0.3
 const AGAIN := 1000
+## How far away from a seat someone stands who had to get off it, in metres.
+const DOWN := 0.9
 ## How closely the way there is looked at, in metres.
 const STEP := 0.1
 ## How wide the way has to be to both sides: they slide past what they only touch.
@@ -86,9 +88,26 @@ func find(land: Land, things: Array[Prop], body: Body, one: Animal, others: Arra
 
 
 static func _is_taken(seat: Dictionary, others: Array[Animal]) -> bool:
-	for other in others:
-		if absf(other.position.y - seat.y) < APART and Vector2(other.position.x - seat.x, other.position.z - seat.z).length() < APART: return true
-	return false
+	return others.any(func(other: Animal) -> bool: return is_at(other, seat))
+
+
+## Whether someone is where only one of them has room.
+static func is_at(other: Animal, seat: Dictionary) -> bool:
+	return absf(other.position.y - seat.y) < APART and Vector2(other.position.x - seat.x, other.position.z - seat.z).length() < APART
+
+
+## Where whoever is on one gets down from it, in front of it or behind it, or empty.
+static func way_down(land: Land, things: Array[Prop], body: Body, others: Array[Animal]) -> Dictionary:
+	var at := Vector2(body.x, body.z)
+	var line := _closest(land, at, body.y)
+	if not line: return {}
+	for face in line.faces:
+		var ahead := face.rotated(line.turned(line.along(at)))
+		var down := at + ahead * DOWN
+		if Movement.free_way(land, body, ahead, DOWN, things) < DOWN: continue
+		var place := { x = down.x, y = land.floor_height(down.x, down.y, body.y), z = down.y, yaw = atan2(ahead.x, ahead.y) }
+		if not _is_taken(place, others): return place
+	return {}
 
 
 ## All places on a line, the closest to whoever is at `at` first, and those with their back to what there is to see last.
