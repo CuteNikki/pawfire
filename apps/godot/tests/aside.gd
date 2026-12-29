@@ -16,6 +16,7 @@ func run() -> void:
 	_from_docks(orbit)
 	_where_they_begin(orbit)
 	_past_a_friend(orbit)
+	_over_a_rise(orbit)
 	orbit.queue_free()
 
 func _stay(orbit: OrbitCamera, seconds: float) -> void: for i in roundi(seconds / STEP): orbit.follow(EYES, STEP)
@@ -272,3 +273,37 @@ func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 		is_near(orbit.distance, was if zooms else MenuView.PLAY_DISTANCE, "as far away as the player had it", 0.001)
 		is_near(orbit.pitch, MenuView.PLAY_PITCH, "and as high up", 0.001)
 		is_near(orbit.yaw, 0.8, "but still from that side", 0.001)
+
+# Whoever turns around somewhere on the island, near and far, is never behind the ground, and the camera goes up for that softly
+func _over_a_rise(orbit: OrbitCamera) -> void:
+	var land := Here.land
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	var hidden := 0
+	var rises := 0
+	var fastest := 0.0
+	orbit.pitch = 0.05
+	for i in 150:
+		var at := Vector3(random.randf_range(-45, 45), 0, random.randf_range(-45, 45))
+		at.y = land.terrain_height(at.x, at.z)
+		if at.y < 0: continue
+		orbit.distance = OrbitCamera.FURTHEST if i % 2 else MenuView.PLAY_DISTANCE
+		orbit.yaw = 0.0
+		orbit.snap(at + EYES)
+		orbit.follow(at + EYES, STEP)
+		var before := orbit.camera.position
+		for turn in 120:
+			orbit.yaw += TAU / 120
+			orbit.snap(at + EYES)
+			orbit.follow(at + EYES, STEP)
+			var from := orbit.camera.position
+			fastest = maxf(fastest, absf(from.y - before.y) / before.distance_to(from))
+			before = from
+			rises += int(from.y > orbit.place_at(at + EYES, orbit.yaw).y + 0.01)
+			for part: float in [0.4, 0.5, 0.6, 0.7, 0.8, 0.9]:
+				var past := (at + EYES).lerp(from, part)
+				if land.terrain_height(past.x, past.z) > past.y:
+					hidden += 1
+					break
+	is_equal(hidden, 0, "nobody is behind a rise in the ground")
+	is_true(rises > 0 and fastest < 1.5, "the camera goes up for %d, no steeper than %.2f" % [rises, fastest])
