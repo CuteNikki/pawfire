@@ -40,6 +40,8 @@ void vertex() {
 	float bulb_size = INSTANCE_CUSTOM.x;
 	float wide = max(abs(INSTANCE_CUSTOM.y) * 0.5, bulb_size * TALL);
 	float shown = INSTANCE_CUSTOM.y < 0.0 ? 1.0 : 1.0 - hidden_at(-middle, 0.5, 0.0);
+	// Those on a tree go along with it
+	shown *= COLOR.a;
 	left_there = shown;
 	vec3 way = normalize(CAMERA_POSITION_WORLD - at);
 	// From above, they are as round as they are wide

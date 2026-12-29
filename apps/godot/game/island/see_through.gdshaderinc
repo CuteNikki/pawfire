@@ -2,6 +2,8 @@
 // `SEE_THROUGH(closest, wider)` in `fragment()` does it up to `closest` metres in front of them. Drawn lines need to clear a
 // little `wider`, or they are all that's left at the edge. Usually that's 0.5 and 0, and 0.15 and 0.06 for lines. What players
 // can stand on only does it further away, or they'd lose the floor around them: 1 and 0, and 1 and 0.02 for lines.
+// Branches that the camera is in would still be all over the picture around that hole: all of such a plant goes, see
+// game/island/out_of_branches.gd.
 // It costs a lot on phones, so only what may be in the way gets a material with it: see game/island/giving_way.gd.
 
 // Where the player's eyes are, seen from the camera, in metres: to the left, down and ahead

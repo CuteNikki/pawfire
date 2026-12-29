@@ -45,6 +45,8 @@ const HANGS := {
 const HANGS_WIDE := 0.26
 const HANGS_LONG := 0.95
 const TREES: Array[StringName] = [&"christmasTree", &"eggTree"]
+# Where the branches of trees are, and how wide their trunk is, see `OutOfBranches.Plant`. No season has more than one of them.
+const BRANCHES := { &"christmasTree": [Vector4(2.3, 0.4, 6.3, 1), 0.3], &"eggTree": [Vector4(3.5, 2.7, 7.5, 0), 0.45], &"grinningTree": [Vector4(1.6, 1.6, 4.0, 0), 0.4] }
 const WORKS := 4.0
 
 # Something that moves by itself in a season
@@ -59,8 +61,9 @@ class Moving:
 class Party:
 	extends Node3D
 	var paints: ThingPaints.Pair
-	# For trees that bend in the wind
-	var bending: ThingPaints.Pair
+	# For the tree, which bends in the wind, and goes while the camera is in it
+	var of_tree: ThingPaints.Pair
+	var face: Node3D
 	var giving_way := GivingWay.new()
 	var moving: Array[Moving] = []
 
@@ -72,7 +75,7 @@ var fineness := 1.0:
 	set(value):
 		fineness = value
 		if party:
-			for pair in [party.paints, party.bending]: pair.give(&"fineness", value)
+			for pair in [party.paints, party.of_tree]: pair.give(&"fineness", value)
 var party: Party
 var shown := &""
 # How often that has changed: whatever was being made for an earlier one isn't wanted anymore, also if it's the same season again
@@ -92,6 +95,7 @@ func make(its_land: Land, its_extras: Extras) -> void:
 func update(seconds: float, camera: Camera3D, eyes: Vector3, dark: float) -> void:
 	if not party: return
 	party.giving_way.look(camera.global_position, eyes)
+	party.giving_way.branches.look(seconds, camera.global_transform)
 	for one in party.moving:
 		one.visible = shows_animals or not one.is_animal
 		if one.visible: one.move(seconds, eyes, dark)
@@ -137,9 +141,8 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	var props := extras.in_season(name)
 	if pause.is_due(): await pause.over()
 	made.paints = ThingPaints.festive(shelf)
-	made.bending = ThingPaints.festive(shelf)
-	made.bending.give(&"is_tree", true)
-	for pair in [made.paints, made.bending]: pair.give(&"fineness", fineness)
+	made.of_tree = ThingPaints.festive(shelf)
+	for pair in [made.paints, made.of_tree]: pair.give(&"fineness", fineness)
 	if pause.is_due(): await pause.over()
 	var together := ThingJoiner.new()
 	var lights := FairyLights.new()
@@ -168,17 +171,20 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 			_cast(made, shape.caster().mesh(), made.paints.whole).transform = at
 		elif is_tree:
 			# Bends from its foot
-			_stand(made, joiner.shape().mesh(), at, made.bending)
+			made.of_tree.give(&"is_tree", true)
+			_stand(made, joiner.shape().mesh(), at, made.of_tree)
 			var cast := ThingJoiner.new()
 			for shape: String in about.looks[prop.kind]: cast.add_shadow(shelf.shape(shape), Transform3D.IDENTITY)
-			_cast(made, cast.shape().shadow(), made.bending.whole).transform = at
-		else: _stand(made, joiner.shape().mesh(), Transform3D.IDENTITY)
+			_cast(made, cast.shape().shadow(), made.of_tree.whole).transform = at
+		else: _stand(made, joiner.shape().mesh(), Transform3D.IDENTITY, made.of_tree if BRANCHES.has(prop.kind) else made.paints)
 		if about.get("from", {}).has(prop.kind): tied.append(at * (about.from[prop.kind] as Vector3))
+		var first_light := lights.count()
 		for light: Dictionary in shelf.about.get("lights", {}).get(prop.kind, []):
 			var faces := prop.rotation if light.faces else FairyLights.ALL_WAYS
 			var spot := Vector3(light.at[0], light.at[1], light.at[2])
 			var held := _held(prop.kind, spot)
 			lights.add(at * spot, Color(light.color as String).srgb_to_linear(), light.size, light.glow, faces, true, 0.0, at.basis * Vector3(held.x, held.y, held.z), held.w)
+		if BRANCHES.has(prop.kind): made.giving_way.branches.add(at.origin, prop.scale, BRANCHES[prop.kind][0], BRANCHES[prop.kind][1], _fade_tree.bind(made, lights, first_light, lights.count() - first_light))
 		if pause.is_due(): await pause.over()
 	if tied: FestiveWires.hang(land, tied, about.colors, lights, together)
 	if pause.is_due(): await pause.over()
@@ -197,7 +203,7 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 			made.add_child(await FestiveSpots.hidden_eggs(land, shelf, made.paints.whole, pause))
 			for prop in props: if prop.kind == &"eggTree": made.moving.append(HangingEggs.new(prop, shelf, made.paints.whole))
 		&"halloween":
-			FestiveSpots.grin(made, props, shelf)
+			made.face = FestiveSpots.grin(made, props, shelf)
 			made.add_child(FestiveSpots.spill(land, props))
 			var ghosts := Ghosts.new()
 			made.moving.append(ghosts)
@@ -207,6 +213,13 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 			await bats.make(land, props, shelf, pause)
 	for one in made.moving: made.add_child(one)
 	shelf.forget()
+
+
+static func _fade_tree(gone: float, made: Party, lights: FairyLights, first: int, count: int) -> void:
+	made.of_tree.clear.set_shader_parameter(&"gone", gone)
+	if count: lights.fade(first, count, 1.0 - gone)
+	if made.face: made.face.visible = gone < 0.5
+	for one in made.moving: if one is HangingEggs: one.is_gone = gone > 0.5
 
 
 # Tells it what the wind does to it

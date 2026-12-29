@@ -149,6 +149,10 @@ varying vec2 spot;
 #ifdef FESTIVE
 // Whether all of it is a tree that bends in the wind, with its foot where it is
 uniform bool is_tree = false;
+#ifdef CLEAR
+// How much of all of it is gone as the camera is in it, from 0 to 1: see game/island/out_of_branches.gd
+uniform float gone = 0.0;
+#endif
 uniform sampler2DArray pictures : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec2 spot;
 
@@ -345,6 +349,9 @@ void fragment() {
 	BEGIN;
 #ifdef CLEAR
 	if (does.y > 0.0) SEE_THROUGH(does.y, does.z);
+#ifdef FESTIVE
+	if (gone > dots_at(FRAGCOORD.xy)) discard;
+#endif
 #endif
 	if (kind >= LINE && kind <= LINE_STAYS) {
 		paint = WOOD * (1.0 - inked);
