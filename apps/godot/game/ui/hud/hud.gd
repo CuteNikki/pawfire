@@ -25,6 +25,7 @@ var _is_players_held := false
 var _camp_code: Variant = null
 var _offer := OfferButton.new()
 var _neighbor := NeighborButton.new()
+var _party_offer: PartyOffer
 var _page := BrowserPage.new()
 
 func mounted() -> void:
@@ -138,7 +139,7 @@ func act(action: StringName, is_down: bool) -> bool:
 		&"offer":
 			if state.board: Ui.game.next_at_table()
 			else: OfferButton.take(func() -> void: open_wheel(OfferButton.wheel(), action))
-		&"accept": return NeighborButton.accept()
+		&"accept": return NeighborButton.accept() or (is_instance_valid(_party_offer) and _party_offer.accept())
 		&"light": Ui.game.set_light(not state.light)
 		&"chat": props.ui.chat.open()
 		&"map": props.ui.menu.open_map()
@@ -322,6 +323,7 @@ func render() -> Variant:
 		_free(below, [
 			_ghost() if not is_touch else null,
 			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
+			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
 		_free(_edges(0, TouchStick.room() if is_touch else 80.0), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END),
