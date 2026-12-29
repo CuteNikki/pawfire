@@ -151,7 +151,9 @@ func _init(its_session: Session) -> void:
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
-	table.lifted.connect(func(friend: Vector3) -> void: aside.see_across(player, friend, _things()))
+	table.lifted.connect(func(friend: Vector3) -> void:
+		aside.see_across(player, friend, _things())
+		_cheer())
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)
@@ -512,12 +514,20 @@ func _correct(event: Dictionary) -> void:
 	# Nobody wants to watch the whole way there
 	if is_far: orbit.snap(player.eyes())
 
-# Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next.
+# Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next. That's when both have
+# seen how it ended and look at each other, or right away for those who look around.
 func _celebrate(event: Dictionary) -> void:
 	var ended: Variant = event.state.ended
+	if not ended: _is_winner = false
 	if not ended or ended.how != "played" or ended.winner == null or event.state.seats[int(ended.winner)] != session.you: return
 	if scene.boards.has_ended(int(event.table)): return
-	if player.emote_now() == &"sit": player.act(&"cheer")
+	_is_winner = true
+	if not table.wants_panel: _cheer()
+var _is_winner := false
+
+func _cheer() -> void:
+	if _is_winner and player.emote_now() == &"sit": player.act(&"cheer")
+	_is_winner = false
 
 # Back to the menu, or on the way to another camp
 func stop() -> void:
