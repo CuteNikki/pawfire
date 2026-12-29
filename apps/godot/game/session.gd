@@ -684,7 +684,15 @@ static func voice_of(called: String) -> float:
 	for i in called.length(): sum = (sum * 31 + called.unicode_at(i)) % 997
 	return pow(2, (sum / 997.0 - 0.5) * 0.6)
 
-# What someone wrote, who came and went, and what friends and the party want
+# Whoever sits across the table from the player and wants to play something next, which they didn't before, or ""
+func _asks_to_play(table: int, state: Dictionary) -> String:
+	var seat: int = state.seats.find(you)
+	if seat < 0 or table >= tables.size(): return ""
+	var other := TableRules.other_seat(seat)
+	var game: Variant = state.wants[other]
+	return state.seats[other] if game != null and game != tables[table].state.wants[other] else ""
+
+# What someone wrote, who came and went, and what friends and the party want, before that has changed anything
 func play_sound_of(event: Dictionary) -> void:
 	var sound: Variant = null
 	var pitch := 1.0
@@ -702,6 +710,11 @@ func play_sound_of(event: Dictionary) -> void:
 		"offer": if event.to == you:
 			sound = &"whisper"
 			pitch = voice_of(players.get(event.id, {}).get("name", ""))
+		"table":
+			var asks := _asks_to_play(int(event.table), event.state)
+			if asks:
+				sound = &"whisper"
+				pitch = voice_of(players.get(asks, {}).get("name", ""))
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)
 		"party": if event.news: sound = PARTY_SOUNDS.get(event.news.kind)
 	if sound != null: sound_wanted.emit(sound, pitch)

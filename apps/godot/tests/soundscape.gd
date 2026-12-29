@@ -29,6 +29,7 @@ func run() -> void:
 	await interface()
 	soundscape.free()
 	_company(session)
+	_next_game(session)
 	session.free()
 
 # At everyone's camp only friends and the party are heard as they come and go
@@ -87,3 +88,27 @@ func interface() -> void:
 		await create_timer(0.03).timeout
 		InterfaceSounds.play(&"tick")
 	is_equal(heard, [&"tick"], "the mouse crosses a whole menu in a moment")
+
+# Whoever sits there hears that the other one wants to play, once, and nobody else does
+func _next_game(session: Session) -> void:
+	var sounds: Array[StringName] = []
+	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds.append(sound))
+	session.players = { ada = { name = "Ada" }, ben = { name = "Ben" } }
+	session.set_table(0, TableRules.empty_table("chess"))
+	var over: Dictionary = TableRules.empty_table("chess").merged({ seats = ["ada", "ben"], ended = { winner = null, how = "played" } }, true)
+	var hears := func(who: String, wants: Array) -> Array[StringName]:
+		sounds.clear()
+		session.you = who
+		var event := { type = "table", table = 0, state = over.merged({ wants = wants }, true) }
+		session.play_sound_of(event)
+		return sounds.duplicate()
+	for who: Array in [["ada", [null, "chess"]], ["ben", ["checkers", null]]]:
+		session.set_table(0, over)
+		is_equal(hears.call(who[0], [null, null]), [], "nobody wants to play yet")
+		is_equal(hears.call(who[0], who[1]), [&"whisper"], "the other one wants to")
+		is_equal(hears.call("cleo", who[1]), [], "but not from someone who watches")
+		session.set_table(0, over.merged({ wants = who[1] }, true))
+		is_equal(hears.call(who[0], who[1]), [], "and only once")
+		is_equal(hears.call(who[0], who[1].map(func(game: Variant) -> Variant: return "ticTacToe" if game else null)), [&"whisper"], "or something else")
+	session.set_table(0, over)
+	is_equal(hears.call("ada", ["chess", null]), [], "nobody hears what they want themselves")
