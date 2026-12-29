@@ -37,12 +37,13 @@ func _write() -> void:
 	print("%d kinds%s" % [kinds.all.size(), ", but never saw %s" % ", ".join(missing) if missing else ""])
 	quit()
 
-# What's only there once someone catches, drops or swims
+# What's only there once someone catches, drops, swims or opens the menu
 func _rare() -> Node3D:
 	var all := Node3D.new()
 	all.add_child(Prize.new({ kind = "perch", size = 30.0, style = 0 }))
 	all.add_child(DroppedStick.new(BoxMesh.new(), PackedVector3Array(), Transform3D.IDENTITY, 0, 1, 0.01))
 	all.add_child(Wake.new(world.scene.nature.splashes.wake_material, 0))
+	all.add_child(BehindMenu.new())
 	return all
 
 func _look() -> void:
