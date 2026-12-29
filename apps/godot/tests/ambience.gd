@@ -1,0 +1,48 @@
+extends "res://tests/checks.gd"
+# godot --headless --audio-driver Dummy --path . --script tests/ambience.gd: what places, weather and animals sound like around the player
+
+const BEGINS := 1790000000.0
+const FRAME := 0.05
+
+# What was played, as [name, volume, pitch, place, when]
+var heard: Array[Array] = []
+
+func run() -> void:
+	root.add_child(Camera3D.new())
+	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact]))
+	Here.move_to(&"huge", 153)
+	await process_frame
+	over_water()
+
+# What someone hears at a spot for so many seconds
+func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambience:
+	var ambience := Ambience.new()
+	for name: String in changes: ambience.set(name, changes[name])
+	Sounds.listen(at, 0.0)
+	heard.clear()
+	SharedTime.exact = from
+	while SharedTime.exact < from + seconds:
+		SharedTime.exact += FRAME
+		# Much quicker than sounds may come after each other
+		Sounds.the()._playing = 0
+		Sounds.the()._last.clear()
+		Sounds.the()._often.clear()
+		ambience.update(FRAME)
+	return ambience
+
+func above(x: float, z: float, up := 1.0) -> Vector3: return Vector3(x, maxf(0.0, Here.land.terrain_height(x, z)) + up, z)
+
+func calls_of(kind: StringName, least := 0.0) -> Array: return heard.filter(func(one: Array) -> bool: return one[0] == kind and one[1] >= least)
+
+# --- Places
+
+func over_water() -> void:
+	# At the end of a dock, in a bay where `Land.woods` says that it's all trees
+	var dock := above(45, 54, 5.0)
+	is_true(Here.land.woods(dock.x, dock.z) > 0.9, "there could be woods at the dock")
+	var night := { dark = 1.0 }
+	var there := listen(dock, 1.0, night)
+	var beach := listen(above(18, 63), 1.0, night)
+	var woods := listen(above(11.4, 6), 1.0, night)
+	is_true(there._leaves._wanted < beach._leaves._wanted and beach._leaves._wanted < woods._leaves._wanted * 0.6, "leaves over the water %.2f, at the beach %.2f, in the woods %.2f" % [there._leaves._wanted, beach._leaves._wanted, woods._leaves._wanted])
+	is_true(there._crickets._wanted < beach._crickets._wanted * 0.6, "crickets over the water %.2f, at the beach %.2f" % [there._crickets._wanted, beach._crickets._wanted])
