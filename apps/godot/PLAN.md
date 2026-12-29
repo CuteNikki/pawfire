@@ -15,6 +15,7 @@ Goal: everything Pawfire can do today, in Godot, for the browser, phones and Ste
 - `bun tools/play.ts steps.ts` plays it in a hidden browser on a server of its own; `tools/bots.ts` fills the camp. `--frames` as an argument of the game says what each frame is spent on.
 - `bun tools/serve.ts` lets others try it: http://localhost:5175/godot/, phones over https on port 5174. `export.sh` builds what it shows, next to it in `build/next`, and `tools/publish.ts` then puts that in place while others play: everything but the page goes to `assets/`, named after its content, so browsers keep it, and the files of the two builds before stay for tabs that are open. The presets "Web with tests" are for tools only.
 - After changes to shaders or Godot's version, `bun tools/play.ts tools/shaders/record.ts --release --cold` records again what browsers compile beforehand (7 minutes). `export.sh` says at its end when that's due (`tools/shaders/check.ts`).
+- Programs draw with Vulkan, or OpenGL where there is none; browsers only have OpenGL. After something new is drawn, `tools/shaders/kinds.gd` writes down what it's made of (`tests/shaders.gd` says when), for `Pipelines` to have it ready at the start. `export.sh` translates the shaders beforehand, on a desktop that nobody sees (`tools/hidden.sh`), as that takes a graphics card.
 - `tools/check.py game tests` says what doesn't parse. `tools/compare` compares rules and numbers with Pawfire's own, `tools/shot` compares pictures.
 
 ## Steps
