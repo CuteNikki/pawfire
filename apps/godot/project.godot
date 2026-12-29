@@ -11,6 +11,7 @@ boot_splash/image="res://made/ui/paw.png"
 boot_splash/stretch_mode=0
 run/flush_stdout_on_print=true
 config/icon="res://made/ui/icon.png"
+config/project_settings_override="user://first_picture.cfg"
 
 [audio]
 driver/enable_input=true

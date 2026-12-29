@@ -60,6 +60,12 @@ static func address_of(file: String) -> String:
 	var named: Variant = window.pawfireFiles[file] if window.pawfireFiles else null
 	return str(window.document.baseURI).get_slice("?", 0).get_slice("#", 0).get_base_dir().path_join(str(named) if named else file)
 
+# For the page around the game, and for its loading screen the next time, which is there before the settings are
+static func show_theme(chosen: StringName, is_dark: bool) -> void:
+	if not OS.has_feature("web"): return
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	if window.pawfireTheme: window.pawfireTheme(String(chosen), is_dark)
+
 # The first picture is there, and the page's loading screen says that it's up to the player now: see FirstPress
 static func show_wait() -> void:
 	if not OS.has_feature("web"): return

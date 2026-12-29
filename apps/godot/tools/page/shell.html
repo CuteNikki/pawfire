@@ -11,13 +11,31 @@
     <meta name="theme-color" content="#fbe3c4" />
     <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
     <script>
-      // Right away, so nobody gets blinded at night. From then on it's up to theme.ts.
-      const theme = localStorage.getItem('campfire:theme');
-      const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
-      if (theme === 'dark' || (theme !== 'light' && prefersDark)) {
-        document.documentElement.classList.add('dark');
-        document.querySelector('meta[name="theme-color"]').content = '#2b2030';
+      // Right away, so nobody gets blinded at night. The game says it again once it knows: BrowserPage.show_theme
+      const DEVICE = matchMedia('(prefers-color-scheme: dark)');
+      const CHOSEN = 'campfire:theme';
+      function dress(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        document.querySelector('meta[name="theme-color"]').content = isDark ? '#2b2030' : '#fbe3c4';
       }
+      // What was chosen here, or else in the first Pawfire
+      function chosen() {
+        try {
+          return localStorage.getItem(CHOSEN) ?? JSON.parse(localStorage.getItem('campfire:settings'))?.theme;
+        } catch {
+          // Then it's as the device is
+        }
+      }
+      const theme = chosen();
+      dress(theme === 'dark' || (theme !== 'light' && DEVICE.matches));
+      window.pawfireTheme = (theme, isDark) => {
+        dress(isDark);
+        try {
+          localStorage.setItem(CHOSEN, theme);
+        } catch {
+          // It's only for this visit
+        }
+      };
     </script>
     <style>
       html,

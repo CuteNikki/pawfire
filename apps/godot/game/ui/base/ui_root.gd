@@ -48,6 +48,10 @@ func _measure() -> void:
 	Ui.size = Vector2(window.size) / density
 	Ui.density = density
 	Ui.is_dark = _prefers_dark() if wanted == &"system" else wanted == &"dark"
+	if _shown_theme != [wanted, Ui.is_dark]:
+		_shown_theme = [wanted, Ui.is_dark]
+		BrowserPage.show_theme(wanted, Ui.is_dark)
+		LoadingScreen.keep_look(Ui.is_dark)
 	Ui.text_scale = Settings.TEXT_SIZES[Settings.of(&"text_size")]
 	Ui.is_calm = Settings.of(&"less_motion")
 	Ui.safe = _safe_edges(window, density)
@@ -69,6 +73,7 @@ func _prefers_dark() -> bool:
 var _dark_query: JavaScriptObject
 var _on_dark: JavaScriptObject
 var _small_before := false
+var _shown_theme := []
 
 # Around the notch and the bar at the bottom of phones
 const SAFE_EDGES := """(() => {

@@ -229,8 +229,6 @@ static func _keep() -> void:
 	var file := FileAccess.open(FILE, FileAccess.WRITE)
 	# Without a place to keep them, they are only for this time
 	if file: file.store_string(JSON.stringify(the.values))
-	# For the loading screen of the page (tools/page/shell.html), which is there before any of this
-	if OS.has_feature("web"): JavaScriptBridge.get_interface("localStorage").setItem("campfire:theme", String(the.values.theme))
 	if file: file.close()
 
 # Whether a setting can be this
