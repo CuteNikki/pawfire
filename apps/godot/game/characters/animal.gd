@@ -3173,5 +3173,9 @@ func _float_up(state: State, seconds: float) -> void:
 	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat) + Vector3.UP * float(SNOW_OVER.get(look.hat, WOOL_HIGH if look.species == "sheep" and look.hat == "none" else 0.0)))
 
 
+# Skeletons come with something for bodies that fall over, for which they'd copy all of their bones back and forth each time they move
+func _ready() -> void: for one in _skeleton.get_children(true): if one is PhysicalBoneSimulator3D: one.queue_free()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE: for key: String in [_key, _caster_key]: if key: CharacterShapes.release(key)
