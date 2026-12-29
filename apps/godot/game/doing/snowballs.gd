@@ -87,8 +87,6 @@ var _lands: SnowballLanding
 
 
 func _init() -> void:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://game/doing/aim.gdshader")
 	var dot := SphereMesh.new()
 	dot.radius = DOTS_SIZE
 	dot.height = DOTS_SIZE * 2.0
@@ -105,6 +103,10 @@ func _init() -> void:
 	ring.ring_segments = 6
 	_ring.mesh = ring
 	for part: GeometryInstance3D in [_dots, _ring]:
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://game/doing/aim.gdshader")
+		paint.set_shader_parameter("is_ring", part == _ring)
+		paint.set_shader_parameter("radius", RING_THICK if part == _ring else DOTS_SIZE)
 		part.material_override = paint
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
