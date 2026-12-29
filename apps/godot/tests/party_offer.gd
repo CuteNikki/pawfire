@@ -47,6 +47,7 @@ func run() -> void:
 	is_true(_words(ui).is_empty(), "not for those who are in one")
 	await _twice(ui, game)
 	await _offers(ui, game)
+	await _at_once(ui, game)
 	ui.queue_free()
 
 # The same key twice in a row is for the first of them both times
@@ -63,14 +64,31 @@ func _twice(ui: GameUi, game: Asked) -> void:
 	is_true(ui.hud.act(&"accept", true) and game.joined.is_empty(), "but not with the same press again")
 	ui.hud._party_offer.accept()
 	is_true(game.joined.is_empty(), "nor a tap")
-	for i in 4:
-		await create_timer(KeyTurns.PAUSE / 2000.0).timeout
-		ui.hud.act(&"accept", true)
-	is_true(game.joined.is_empty(), "nor for as long as they go on pressing it")
+	await create_timer(KeyTurns.PAUSE * 0.7 / 1000).timeout
+	ui.hud.act(&"accept", true)
+	is_true(game.joined.is_empty(), "nor with a third one in a row, although that's later than the pause")
 	await _pause()
 	ui.hud.act(&"accept", true)
 	is_equal(game.joined, ["d"] as Array[String], "after a moment it is")
 	UiState.the.change({ &"party_invites": [] })
+
+# Whoever has pressed nothing yet means what they see, even if it has only just come. Nobody presses a key for long that does nothing.
+func _at_once(ui: GameUi, game: Asked) -> void:
+	for kind: StringName in [&"sit", &"takeFloatie", &"kindle"]:
+		await _pause()
+		game.offers = 0
+		UiState.the.change({ &"offer": { kind = &"cast" } })
+		UiState.the.change({ &"offer": { kind = kind } })
+		ui.hud.act(&"offer", true)
+		is_equal(game.offers, 1, "%s, right as it comes" % kind)
+	UiState.the.change({ &"offer": { kind = &"cast" } })
+	game.offers = 0
+	const FAST := 0.2
+	for i in ceili(KeyTurns.MOST / 1000.0 / FAST) + 1:
+		await create_timer(FAST).timeout
+		ui.hud.act(&"offer", true)
+	is_true(game.offers >= 1, "in the end it does what it says, however fast it's pressed")
+	UiState.the.change({ &"offer": {} })
 
 func _offers(ui: GameUi, game: Asked) -> void:
 	for one: Array in [[&"takeOff", &"eat", false], [&"reel", &"hooked", true], [&"takeOff", &"takeOffDone", true], [&"takeFloatie", &"", true]]:
