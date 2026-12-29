@@ -1,0 +1,120 @@
+extends "res://tests/checks.gd"
+# From all around every log and bench of some islands: it's offered to sit there, and whoever takes that ends up on it, with their legs over
+# its edge, facing the fire if there's one, and not on the ground beside it.
+
+class Listener extends Connection:
+	func _init() -> void: pass
+	func open() -> void: pass
+	func step() -> void: pass
+	func is_open() -> bool: return true
+	func send(_event: Dictionary) -> void: pass
+	func ping() -> void: pass
+
+const ISLANDS: Array[String] = ["huge:153", "small:7", "medium:9", "large:33"]
+const FRAME := 1.0 / 60
+const SIDES := 8
+# Where they come from, in metres from its middle
+const OUTSIDE := 4.0
+const INSIDE := 0.7
+# How high above the ground they sit at least, in metres
+const HIGH := 0.15
+# For how many frames it can look for a place
+const FRAMES := 60
+# On how many logs of each island two of them sit down
+const LOGS := 3
+# How long it takes them to sit at most, in seconds
+const TAKES := 2.5
+# From how much of the places around them it has to work: between two posts, or beside a tent, there isn't always room
+const SHARE := 0.8
+# How far off the fire someone may look, in radians
+const FACES := 1.0
+
+var session: Session
+var world: World
+
+func run() -> void:
+	session = Session.new(Storage.new("user://test-seats"), "http://127.0.0.1:1")
+	root.add_child(session)
+	session.connection = Listener.new()
+	world = World.new(session)
+	Ui.game = UiGame.new()
+	world.player.is_playing = true
+	# A wide hat doesn't fit between the bench of a hut and its wall
+	world.me.animal.set_look(Looks.random_look(PawRandom.new(4).next).merged({ hat = "none" }, true))
+	for island in ISLANDS: await _on(island)
+	world.free()
+	session.free()
+
+func _on(island: String) -> void:
+	var land := await Land.found(StringName(island.get_slice(":", 0)), int(island.get_slice(":", 1)))
+	Here.settle(land)
+	for i in land.fires.size(): Here.set_lit(i, true)
+	var tried := {}
+	var offered := {}
+	var sat := {}
+	var took := 0
+	var looks := 0
+	var problems: Array[String] = []
+	for prop in land.props:
+		if prop.kind not in [&"log", &"oldTree", &"shelter"] or (prop.kind == &"shelter" and not Shelters.benches(prop.shape)): continue
+		var called := String(prop.kind) if prop.kind != &"shelter" else String(Shelters.NAMES[prop.shape])
+		var fire := land.fire_near(prop.x, prop.z)
+		for side in SIDES:
+			var way := Vector2.from_angle(side * TAU / SIDES + 0.1)
+			# In towards it until something is in the way, as someone would walk, and inside shelters from their middle to all sides
+			var at := Vector2(prop.x, prop.z) + way * (-INSIDE if prop.kind == &"shelter" else OUTSIDE)
+			var body := Body.new(at.x, Surfaces.surface_at(land, at.x, at.y, prop.y + 0.5, 0.0).height, at.y)
+			if prop.kind != &"shelter" and (land.is_deep(at.x, at.y) or absf(body.y - prop.y) > 0.6 or land.is_blocked(at.x, at.y)): continue
+			var intent := Intent.new()
+			intent.x = -way.x
+			intent.z = -way.y
+			for i in 90: Movement.step(land, body, intent, FRAME, [])
+			var player := world.player
+			player.move_to(Pose.at(body.place(), atan2(-way.x, -way.y)))
+			player._looks = {}
+			world.me.animal.stop_looping()
+			world.me.place(player.pose())
+			player._seats = Seats.new()
+			var began := Time.get_ticks_usec()
+			player.find_offer()
+			took += Time.get_ticks_usec() - began
+			looks += 1
+			for i in FRAMES: player.find_offer()
+			if Seats._closest(land, Vector2(body.x, body.z), body.y) == null: continue
+			tried[called] = tried.get(called, 0) + 1
+			if player.offer.get("kind") != &"sit": continue
+			offered[called] = offered.get(called, 0) + 1
+			var seat := player._free_seat
+			if Vector2(world.above._spots[AboveWorld.offer_slot].x - seat.x, world.above._spots[AboveWorld.offer_slot].z - seat.z).length() > 0.01: problems.append("%s: the hint is somewhere else" % called)
+			player.take_offer()
+			for i in int(TAKES / FRAME):
+				player.walk(FRAME)
+				world.me.place(player.pose())
+				if player.emote_now() == &"sit": break
+			var what := "%s at (%.2f, %.2f) from side %d" % [called, prop.x, prop.z, side]
+			if player.emote_now() != &"sit": problems.append("%s: they don't sit, but are at %s from %s, to %s" % [what, player.body.place(), body.place(), seat])
+			elif absf(player.body.y - seat.y) > 0.05 or player.body.y < land.floor_height(player.body.x, player.body.z, prop.y) + HIGH: problems.append("%s: they sit at %.2f instead of %.2f" % [what, player.body.y, seat.y])
+			elif not Edges.dangles(player.body.place(), player.yaw): problems.append("%s: their legs aren't over the edge, at %s for %s, turned %.2f" % [what, player.body.place(), seat, player.yaw])
+			elif Vector2(seat.x - prop.x, seat.z - prop.z).length() < 1.2 and prop.kind == &"log" and Vector2(fire.x - prop.x, fire.z - prop.z).length() < Seats.FIRE and absf(angle_difference(player.yaw, atan2(fire.x - player.body.x, fire.z - player.body.z))) > FACES: problems.append("%s: they don't face the fire, from %s to %s" % [what, body.place(), seat])
+			else: sat[called] = sat.get(called, 0) + 1
+	print("  %s: beside %s, offered %s, sat %s, %.1f ms each" % [island, tried, offered, sat, took / 1000.0 / looks])
+	for problem in problems: is_true(false, problem)
+	for called: String in tried: is_true(offered.get(called, 0) >= tried[called] * SHARE, "%s, %s: offered from %d of %d places" % [island, called, offered.get(called, 0), tried[called]])
+	_beside_others(island, land)
+
+# Whoever comes to a log where someone sits already gets a place next to them
+func _beside_others(island: String, land: Land) -> void:
+	var other := Animal.new(world.me.animal.look)
+	root.add_child(other)
+	for prop in land.props.filter(func(one: Prop) -> bool: return one.kind == &"log").slice(0, LOGS): _beside_other(island, land, prop, other)
+	other.free()
+
+func _beside_other(island: String, land: Land, log_: Prop, other: Animal) -> void:
+	var way := Vector2(-log_.x, -log_.z).normalized() * 0.7
+	var body := Body.new(log_.x + way.x, log_.y, log_.z + way.y)
+	var first := Seats.new().find(land, [], body, world.me.animal, []).duplicate()
+	other.position = Vector3(first.x, first.y, first.z)
+	other.rotation.y = first.yaw
+	other.play(&"sit", null, "", 0)
+	var second := Seats.new().find(land, [], body, world.me.animal, [other])
+	is_true(not second.is_empty() and Vector2(second.x - first.x, second.z - first.z).length() >= Seats.APART, "%s: next to someone who sits there: %s, %s" % [island, first, second])
