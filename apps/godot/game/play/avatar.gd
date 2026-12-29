@@ -410,6 +410,7 @@ func hear_all() -> void:
 	var now := audible
 	now.at = pose.place()
 	now.speed = pose.speed
+	now.steps = animal.steps()
 	now.head = animal.head_top()
 	now.emote = animal.emote
 	now.shaking = animal.shaking()

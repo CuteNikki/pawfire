@@ -6,6 +6,8 @@ extends RefCounted
 # Their feet, how fast they are over the ground in m/s, and the top of their head
 var at := Vector3.ZERO
 var speed := 0.0
+# How many steps they made so far
+var steps := 0
 var head := Vector3.ZERO
 # What they do, or nothing
 var emote := &""
@@ -50,10 +52,12 @@ var stick_is_wet := false
 var snow := &""
 var snow_time := 0.0
 
-# Only for `Noises`: whether the bell's swing gets faster, how long until it rings again and until the next bubbles come up, and what
-# plays the water of a bite
+# Only for `Noises`: whether the bell's swing gets faster, how long ago and at which step it rang, and after how many it does again, how
+# long until the next bubbles come up, and what plays the water of a bite
 var _rises := false
-var _silent := 0.0
+var _rang_for := INF
+var _rang_at := 0
+var _rings_after := 0
 var _gurgles := 0.0
 var _bite: Node = null
 

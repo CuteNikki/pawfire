@@ -48,11 +48,14 @@ const DEEP := 0.45
 # How much of someone shakes: just a foot is quieter and quicker than all of them
 const SHAKES := { &"feet": [0.4, 1.45], &"belly": [0.7, 1.12], &"all": [1.0, 0.95] }
 const SHAKING := 0.15
-# A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second. It rings
-# again after so many seconds, or sooner on someone who shakes themselves.
-const BELL_FROM := 1.6
+# A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second. It rings with every
+# second or third step, or after so many seconds without any, and sooner on someone who shakes themselves. On someone who only stands
+# there it's softer.
+const BELL_FROM := 3.0
 const BELL_LOUDEST := 15.0
-const BELL_APART := 0.2
+const BELL_STEPS := 2
+const BELL_APART := 1.2
+const BELL_RESTS := 0.5
 const BELL_SHAKEN := 0.13
 # What there is to hear of a snowball
 const SNOW_SOUNDS := {
@@ -177,11 +180,11 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 
 func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	last._gurgles -= seconds
-	last._silent -= seconds
 	var pulls := now.strokes != last.strokes
 	if pulls and now.afloat and not now.emote and now.speed > DRIFTING: Sounds.play_at(&"swim", now.at, USUAL, effort(now.speed))
 	var shakes := now.shaking > SHAKING
-	_ring(now, last, shakes)
+	var bell := rings(now, last, seconds)
+	if bell: Sounds.play_at(&"bell", now.at, STEPS, bell)
 	if now.fishing or last.fishing: _fish(now, last, is_me)
 	if now.meal or last.meal or now.sticks != last.sticks: _cook(now, last, is_me)
 	if now.snow == &"scoop":
@@ -198,19 +201,21 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	if now.pats != last.pats and now.pats > 0: Sounds.play_at(now.pats_how, now.head, STEPS)
 	_sink(now, last, pulls)
 
-# The ball in a bell hits it whenever that's at its fastest
-func _ring(now: Audible, last: Audible, shakes: bool) -> void:
+# The ball in a bell hits it whenever that's at its fastest. Returns how loud, or 0 when it doesn't.
+static func rings(now: Audible, last: Audible, seconds: float) -> float:
+	last._rang_for += seconds
 	var rose := last._rises
 	last._rises = now.bell > last.bell
 	# Not for a foot, which is far away from it
-	if now.bell > 0.0 and shakes and now.soaked != &"feet":
-		if last._silent > 0.0: return
-		last._silent = BELL_SHAKEN
-		Sounds.play_at(&"bell", now.at, STEPS, now.shaking)
-		return
-	if last._rises or not rose or last._silent > 0.0 or last.bell < BELL_FROM: return
-	last._silent = BELL_APART
-	Sounds.play_at(&"bell", now.at, STEPS, minf(1.0, last.bell / BELL_LOUDEST) ** 1.5)
+	if now.bell > 0.0 and now.shaking > SHAKING and now.soaked != &"feet":
+		if last._rang_for < BELL_SHAKEN: return 0.0
+		last._rang_for = 0.0
+		return now.shaking
+	if last._rises or not rose or last.bell < BELL_FROM or (last._rang_for < BELL_APART and now.steps - last._rang_at < last._rings_after): return 0.0
+	last._rang_for = 0.0
+	last._rang_at = now.steps
+	last._rings_after = BELL_STEPS + (last._rings_after + 1) % 2
+	return minf(1.0, last.bell / BELL_LOUDEST) ** 1.5 * (1.0 if now.speed > DRIFTING else BELL_RESTS)
 
 # Goes under, and `beats` the water in this moment
 func _sink(now: Audible, last: Audible, beats: bool) -> void:

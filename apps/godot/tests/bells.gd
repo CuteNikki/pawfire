@@ -8,6 +8,7 @@ const AROUND := 8
 
 var _animal: Animal
 var _state := Animal.State.new()
+var _now := Audible.new()
 var _last := Audible.new()
 
 func run() -> void:
@@ -15,10 +16,15 @@ func run() -> void:
 	# The little jump of someone new is over first
 	_rings(1.0)
 	is_true(_rings(2.0).size() < 2, "hardly anything rings on someone who only stands there")
-	_state.speed = 3.6
-	is_true(_rings(3.0).size() >= 5, "it rings while they walk")
+	for speed: float in [3.6, 6.4]:
+		_state.speed = speed
+		_rings(1.0)
+		var steps := _animal.steps()
+		var rang := _rings(4.0).size()
+		steps = _animal.steps() - steps
+		is_true(rang >= steps / 4.0 and rang <= ceili(steps / 2.0), "at %.1f m/s it rings %d times in %d steps" % [speed, rang, steps])
 	_state.speed = 0.0
-	is_true(not _rings(0.6).is_empty(), "and when they stop")
+	is_true(not _rings(1.5).is_empty(), "and when they stop")
 	_rings(2.0)
 	is_true(_rings(1.0).is_empty(), "but not for long")
 	for high: float in [0.8, 1.36]:
@@ -54,17 +60,14 @@ func _fall(high: float) -> void:
 func _rings(seconds: float) -> Array[int]:
 	var rang: Array[int] = []
 	var hung: Array[Vector2] = []
-	var speeds: Array[float] = [0.0]
-	var silent := 0.0
 	for i in int(seconds / FRAME):
 		_animal.update(_state, FRAME)
-		silent -= FRAME
 		hung.append(Vector2(_animal._bell_x, _animal._bell_z))
-		speeds.append(_animal.bell_speed)
-		var last := speeds.size() - 2
-		if last > 0 and speeds[last] > speeds[last - 1] and speeds[last + 1] <= speeds[last] and speeds[last] >= Noises.BELL_FROM and silent <= 0.0:
-			silent = Noises.BELL_APART
-			rang.append(i)
+		_now.bell = _animal.bell_speed
+		_now.steps = _animal.steps()
+		_now.speed = _state.speed
+		if Noises.rings(_now, _last, FRAME): rang.append(i)
+		_last.copy(_now)
 	for i in rang:
 		var most := 0.0
 		for k in range(maxi(0, i - AROUND), mini(hung.size(), i + AROUND)): most = maxf(most, hung[k].distance_to(hung[i]))
