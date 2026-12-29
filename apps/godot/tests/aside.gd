@@ -14,6 +14,7 @@ func run() -> void:
 	_follows(orbit, _finds_a_side(orbit, land))
 	_at_every_fire(orbit)
 	_from_docks(orbit)
+	_where_they_begin(orbit)
 	_past_a_friend(orbit)
 	orbit.queue_free()
 
@@ -148,6 +149,26 @@ func _at_every_fire(orbit: OrbitCamera) -> void:
 					is_fine = is_fine and Nature.TREES.has(prop.kind) and OutOfBranches.of_tree(prop).distance_to_go(at, at.direction_to(eyes)) <= 0.0
 				if not is_fine: is_true(false, "the camera is in something at (%.0f, %.0f), from %d degrees" % [fire.x, fire.z, i * 15])
 			is_equal(goes, 24, "%d wide, goes aside at the fire at (%.0f, %.0f) from every side" % [size.x, fire.x, fire.z])
+
+# All around the fire of everyone's camp, where the server lets people begin, who look at it
+func _where_they_begin(orbit: OrbitCamera) -> void:
+	var land := Here.land
+	var none: Array[Prop] = []
+	var turned := 0
+	orbit.pitch = MenuView.PLAY_PITCH
+	orbit.distance = MenuView.PLAY_DISTANCE
+	for i in 72:
+		for out: float in [5.0, 8.0, 11.1]:
+			var way := i * TAU / 72
+			var eyes := Vector3(sin(way) * out, land.floor_height(sin(way) * out, cos(way) * out), cos(way) * out) + EYES
+			if land.is_blocked(eyes.x, eyes.z) or not ViewAside._has_room(eyes + Vector3(0, 0.3, 0.4), eyes, none, none): continue
+			var yaw := ViewAside.on_arrival(orbit, eyes, way, none)
+			turned += int(yaw != way)
+			if not ViewAside._has_room(orbit.place_at(eyes, yaw), eyes, none, none): is_true(false, "something in the way for whoever begins at %s" % eyes)
+	is_true(turned > 0 and turned < 50, "straight from behind for nearly everyone, but for %d" % turned)
+	var tent := Vector3(-8.7, land.floor_height(-8.7, 6.9), 6.9) + EYES
+	var behind := atan2(tent.x, tent.z)
+	is_true(ViewAside.on_arrival(orbit, tent, behind, none) != behind, "past the tent that was all over the first picture")
 
 # From all over every dock: whatever the bobber is thrown past, no post is in front of it then
 func _from_docks(orbit: OrbitCamera) -> void:

@@ -481,10 +481,10 @@ func _be_welcomed(event: Dictionary) -> void:
 	if not was_playing:
 		orbit.pitch = MenuView.PLAY_PITCH
 		orbit.distance = MenuView.PLAY_DISTANCE
-		orbit.yaw = player.yaw + PI
+		orbit.yaw = ViewAside.on_arrival(orbit, player.eyes(), player.yaw + PI, _things())
 		orbit.carry(here - before, player.yaw - before_yaw)
 	elif here.distance_to(before) > Player.LEAP:
-		orbit.yaw = player.yaw + PI
+		orbit.yaw = ViewAside.on_arrival(orbit, player.eyes(), player.yaw + PI, _things())
 		orbit.snap(player.eyes())
 	HeldMouse.start()
 	# A press from before joining doesn't count

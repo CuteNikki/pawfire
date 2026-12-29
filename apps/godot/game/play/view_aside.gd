@@ -115,6 +115,19 @@ static func found(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float,
 	search.go_on(INF)
 	return search.best
 
+# How far to one side at most, and in which steps, in radians, for whoever has just come
+const COMES_FROM := 0.9
+const COMES_IN := 0.1
+
+# From which side to see someone who has just come somewhere, as straight from behind as there's nothing in the way: the first picture was
+# the back of a tent for some
+static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others: Array[Prop]) -> float:
+	for i in roundi(COMES_FROM / COMES_IN) + 1:
+		for side: float in [1.0, -1.0]:
+			var way := behind + side * i * COMES_IN
+			if _has_room(orbit.place_at(eyes, way), eyes, others, Land.NOTHING): return way
+	return behind
+
 # Tries one place after the other, the best ones first. That takes a few frames in the middle of trees and tents.
 class Search:
 	extends RefCounted
