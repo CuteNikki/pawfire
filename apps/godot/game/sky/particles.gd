@@ -85,13 +85,14 @@ const LUMPS := 1.55
 # How long that goes on, in seconds
 const SLIDES := 0.45
 # The edge of the branches of those whose snow slides off right there, for one that isn't scaled: how far out at the bottom and at the top,
-# and how high up those are, in metres. Whatever is further in can't be seen. Those with bare branches lose it from all of their crown, but
-# not as much.
+# and how high up those are, in metres. Whatever is further in can't be seen. Those with bare branches lose it from all of their crown.
 const SKIRTS := {
 	&"pine": [Vector2(1.95, 0.45), Vector2(1.0, 5.4)], &"christmasTree": [Vector2(1.55, 0.3), Vector2(0.5, 3.6)],
 }
 const SHAKY: Array[StringName] = [&"oak", &"birch"]
-const OFF_CROWN := 0.5
+# There, only puffs can be seen from further away: one for so many grains, and how big those are, in metres
+const CROWN_PUFF_EVERY := 3
+const CROWN_PUFF_SIZE := 0.13
 # How far to both sides of where it was hit, in radians, and how far up and down, in metres
 const SLIDES_ASIDE := 0.75
 const SLIDES_UP := 0.35
@@ -314,7 +315,7 @@ func shake_tree(tree: Prop, at: Vector3, snow_cover: float) -> void:
 	var skirt: Array = SKIRTS.get(tree.kind, [])
 	var side := atan2(at.x - tree.x, at.z - tree.z)
 	var high := (at.y - tree.y) / tree.scale
-	for i in roundi(OFF_TREE * (1.0 if skirt else OFF_CROWN)):
+	for i in OFF_TREE:
 		var turn := side + between(random, -SLIDES_ASIDE, SLIDES_ASIDE)
 		var up := high + between(random, -SLIDES_DOWN, SLIDES_UP)
 		var out := 0.0
@@ -329,7 +330,7 @@ func shake_tree(tree: Prop, at: Vector3, snow_cover: float) -> void:
 		var from := Vector3(tree.x, tree.y, tree.z) + (way * out + Vector3.UP * up) * tree.scale
 		var later := random.next() * SLIDES
 		flake(&"grain", from, snow, way * between(random, 0.1, 0.8) + Vector3.UP * between(random, -0.4, 0.4), Rounds.Chance.new(int(random.next() * Rounds.MASK)), later, false, LUMPS)
-		if skirt and i % PUFF_EVERY == 0: puff(from, SeasonLook.linear(DUST[&"snow"]), PUFF_SIZE, way * 0.4 + Vector3.DOWN * 1.2)
+		if i % (PUFF_EVERY if skirt else CROWN_PUFF_EVERY) == 0: puff(from, SeasonLook.linear(DUST[&"snow"]), PUFF_SIZE if skirt else CROWN_PUFF_SIZE, way * 0.4 + Vector3.DOWN * 1.2)
 
 # Whether any comes off it. The old tree is too thick to shake.
 static func is_shaky(kind: StringName) -> bool: return SKIRTS.has(kind) or kind in SHAKY
