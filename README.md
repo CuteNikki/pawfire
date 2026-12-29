@@ -236,8 +236,8 @@ elsewhere, has to go over them.
 - `apps/game`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
   made in code: the characters are sculpted from
   distance fields (`sculpt.ts`, `cat-shapes.ts`) and painted by shaders (`cat-paint.ts`).
-- `apps/godot`: the same game made again in Godot, for browsers and as a program of its own. It's going to take the place of `apps/game`:
-  [PLAN.md](apps/godot/PLAN.md).
+- `apps/godot`: the same game made again in Godot, for browsers and as a program of its own, and the one that goes online. It's going to
+  take the place of `apps/game` altogether: [PLAN.md](apps/godot/PLAN.md).
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
 - `apps/web`: the website, on its own.
 - `packages/shared`: what the game and its server need to agree on: the shape of the islands, how players move, and the messages.
@@ -264,8 +264,12 @@ cp .env.example .env
 Fill in `.env`, which explains each setting, then start it. The same command updates it after a `git pull`:
 
 ```sh
+export BUILD="$(git rev-list --count HEAD) $(git describe --always)"
 docker compose up -d --build
 ```
+
+`BUILD` is the number that the game shows on its loading screen. The first time takes a while, as it downloads
+[Godot](https://godotengine.org), which makes the version for browsers. That needs nothing else on your machine.
 
 The game is at port 3002 and the website at 3001, both only for this machine: point the reverse proxy there. `/ws` needs
 WebSockets, which some proxies have to be told. With voice chat, port 7880 needs an address as well, and 7881 (TCP) and 7882 (UDP) have to

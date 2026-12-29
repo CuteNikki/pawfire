@@ -5,6 +5,7 @@ WORKDIR /app
 # Dependencies first, so a change to the code alone reuses them. The lockfile is about all packages, so it needs them all
 COPY package.json bun.lock ./
 COPY apps/game/package.json apps/game/
+COPY apps/godot/tools/package.json apps/godot/tools/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/

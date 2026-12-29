@@ -5,6 +5,11 @@
 **/.env*
 **/*.tsbuildinfo
 .git
-apps/godot
+# The sources of what's in made, what Godot makes from it, and the voice chat of the programs
+apps/godot/.godot
+apps/godot/build
+apps/godot/raw
+apps/godot/made/baked
+apps/godot/addons/godot-livekit/bin
 branding
 docs

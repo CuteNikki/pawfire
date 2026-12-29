@@ -6,19 +6,7 @@ export PAWFIRE_BUILD="$(git rev-list --count HEAD) $(git describe --always --dir
 GODOT="$HOME/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64"
 # Nobody gets a version that may freeze: see tools/shaders/prove.ts
 [ -n "$UNPROVEN" ] || bun tools/shaders/proven.ts || exit 1
-# Made next to the one that others may be playing, which only changes once everything is there
-next=build/next
-rm -rf "$next"
-mkdir -p "$next"
-"$GODOT" --headless --path . --export-release Web "$next/index.html" 2>&1 | grep -iE "error|fail"
-# What the browser gets once the game runs
-"$GODOT" --headless --path . --script tools/pack.gd -- "$next" 2>&1 | grep -iE "error|fail"
-# The page loads this for those who talk to others
-bun tools/voice/build.ts "$next"
-# And these, for the first picture to be there much sooner
-bun tools/shaders/build.ts "$next"
-bun tools/publish.ts "$next" build/web || echo "build/web is still the one from before"
-rm -rf "$next"
+GODOT="$GODOT" tools/web.sh build/next build/web
 # A program reads from its own file for as long as it runs, so whoever plays with it needs theirs to stay: each one has its own
 version=$(date +%m%d-%H%M%S)
 mkdir -p "build/programs/linux-$version" "build/programs/windows-$version"
