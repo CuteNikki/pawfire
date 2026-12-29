@@ -63,23 +63,27 @@ const LEAVES := { "spring": 0.8, "summer": 1.0, "fall": 1.0, "winter": 0.25 }
 # comes later than `LATE`, in seconds, has missed it.
 const EVERY := { &"gull": 7.0, &"owl": 52.0, &"grasshopper": 6.0 }
 const LATE := 0.5
-# How many birds begin to sing around the player in a minute while the sun comes up in spring, if there are any. This is the one number to
-# change for more or fewer of them: at the camp, about 12 a minute are heard then with those that answer, and 6 later in the day.
-const SONGS := 8.5
-# They take turns between four parts of the island next to each other, this wide in metres. For a part without any, the closest to its
-# middle sings, up to so far away, or there would be gaps.
+# How many turns birds have in a minute while the sun comes up in spring. This is the one number to change for more or fewer of them: at the
+# camp, about 11 a minute are heard then with those that answer, and 6 later in the day.
+const SONGS := 16.0
+# The island is in squares this wide for them, in metres, and one of nine next to each other has its turn, in this order, for everyone who is
+# close to it. One without any stays quiet: if a bird from next to it sang instead, that would sing everything around it, and answer itself.
 const PARTS := 20.0
-const LENDS := 40.0
-const NEIGHBORS := 4
+const ORDER: Array[int] = [0, 2, 1, 6, 8, 7, 4, 3, 5]
+# The files are of so many kinds of songs, one after the other. In this order, few are like the one before, and never two from one square.
+const KINDS := 3
+const TAKES := 60
 # In how many turns it's worked out which ones are left out later in the day, in rain and in winter, and in which share of its turn one begins,
 # for the answer to come before the next one
 const TURNS := 64
-const BEGINS := 0.5
-# Nobody hears one louder than this, from however close: about as loud as rain
+const BEGINS := 0.3
+# Nobody hears one louder than this, from however close, which is about as loud as rain. From where one is `NEAR_BIRD` on, it only gets a little
+# louder for those who come closer.
 const LOUDEST_BIRD := 0.4
+const NEAR_BIRD := 0.3
 # When they sing the most, as hours that it begins, is at its most, and is over again, and how much is left of it for the rest of the day
 const DAWN: Array[float] = [4.5, 5.0, 6.5, 7.5]
-const AFTER_DAWN := 0.55
+const AFTER_DAWN := 0.62
 # How far the fire is heard on the home screen, in metres, how much of it is left there, and how long it takes to get all of it back at a camp, in seconds
 const HOME_REACH := 17.0
 const HOME_FIRE := 0.5
@@ -93,8 +97,10 @@ const SQUARES := { &"gull": 34.0, &"grasshopper": 8.0 }
 const DRY := 0.9
 const NEXT_TO_TENT := 0.5
 # How likely another bird of that part answers, and after how long, in seconds
-const ANSWERS := 0.4
+const ANSWERS := 0.5
 const ANSWER_AFTER := 1.6
+# Two that are closer to each other than this seem to be one, in metres
+const NEXT_TO_EACH_OTHER := 3.0
 # Thunder comes this long after its lightning, in seconds, for the closest and the furthest, and whoever comes after `MISSED` hasn't
 # seen it. Off the beach, the strike itself is heard, and only its rumbling from further away, down to `FAINT`.
 const THUNDER_FIRST := 0.15
@@ -456,12 +462,10 @@ func _live(ears: Vector3) -> void:
 		place.y = Here.land.terrain_height(place.x, place.z)
 		if _is_meadow(place): Sounds.play_at(&"grasshopper", place, REACH[&"grasshopper"])
 
-# One bird after the other, as often as there are `many` of them, from 0 to 1. There are three kinds of songs, one after the other in the files
-# as well, and each time it's the next one, in the next part of the island: nobody hears the same twice in a row from there, and hardly ever
-# from two of them.
+# One bird after the other, as often as there are `many` of them, from 0 to 1
 func _sing(ears: Vector3, many: float) -> void:
 	if _answer and SharedTime.exact >= _answer.at:
-		if SharedTime.exact < _answer.at + LATE: _sing_from(_answer.place, _answer.song, _answer.higher)
+		if SharedTime.exact < _answer.at + LATE: _sing_from(_answer.place, _answer.kind, _answer.random)
 		_answer = {}
 	var lasts := 60.0 / SONGS
 	var turn := floori(SharedTime.exact / lasts)
@@ -473,40 +477,31 @@ func _sing(ears: Vector3, many: float) -> void:
 	var song := floori(turn % TURNS * many)
 	if since > LATE or floori((turn % TURNS + 1) * many) == song: return
 	song += turn / TURNS * floori(TURNS * many)
-	var which := song % NEIGHBORS
-	var part := Vector2i(_part_near(ears.x, which % 2), _part_near(ears.z, which / 2))
-	var random := Flock.chances_of(["bird", turn, part.x, part.y])
+	var which := ORDER[song % ORDER.size()]
+	var part := Vector2i(which % 3, which / 3)
+	var kind := part.x + part.y + 2 * (song / ORDER.size())
+	part = Vector2i(square_near(ears.x / PARTS, part.x), square_near(ears.z / PARTS, part.y))
+	var random := Flock.chances_of(["bird", song, part.x, part.y])
 	var there := _birds_of(part)
 	if there.is_empty(): return
-	var first := int(random.next() * there.size())
-	_sing_from(there[first], song, random.next() * 2.0 - 1.0)
-	if random.next() >= ANSWERS: return
-	# Another one if there is, with neither the same song nor the one that comes next
-	var other := there[(first + 1 + int(random.next() * maxi(0, there.size() - 1))) % there.size()]
-	_answer = { at = SharedTime.exact + ANSWER_AFTER * (0.6 + random.next()), place = other, song = song + 2, higher = random.next() * 2.0 - 1.0 }
+	var first: Vector3 = there.pop_at(int(random.next() * there.size()))
+	_sing_from(first, kind, random)
+	# Another one, with another song. One that is alone has nobody to answer it.
+	there = there.filter(func(bird: Vector3) -> bool: return bird.distance_to(first) >= NEXT_TO_EACH_OTHER)
+	if there.is_empty() or random.next() >= ANSWERS: return
+	_answer = { at = SharedTime.exact + ANSWER_AFTER * (0.6 + random.next()), place = there[int(random.next() * there.size())], kind = kind + 1, random = random }
 
 # Where those in some part of the island are
-func _birds_of(part: Vector2i) -> PackedVector3Array:
-	var there := PackedVector3Array()
-	var middle := (Vector2(part) + Vector2(0.5, 0.5)) * PARTS
-	var closest := Vector3.INF
-	var least := LENDS
-	for bird in birds:
-		if floori(bird.x / PARTS) == part.x and floori(bird.z / PARTS) == part.y: there.append(bird)
-		var away := middle.distance_to(Vector2(bird.x, bird.z))
-		if away >= least: continue
-		least = away
-		closest = bird
-	if there.is_empty() and closest.is_finite(): there.append(closest)
+func _birds_of(part: Vector2i) -> Array[Vector3]:
+	var there: Array[Vector3] = []
+	for bird in birds: if floori(bird.x / PARTS) == part.x and floori(bird.z / PARTS) == part.y: there.append(bird)
 	return there
 
-func _sing_from(place: Vector3, song: int, higher: float) -> void:
-	# No louder, however close it is
-	var most := minf(1.0, LOUDEST_BIRD / maxf(LOUDEST_BIRD, Sounds.fading(Sounds.the().ears.position.distance_to(place), REACH[&"bird"])))
-	Sounds.play_take(&"bird", song, higher, place, REACH[&"bird"], most * _outside(&"bird"))
-
-# The closest part of every second one, along one side of the island
-static func _part_near(at: float, second: int) -> int: return second + 2 * roundi((at / PARTS - 0.5 - second) / 2.0)
+func _sing_from(place: Vector3, kind: int, random: PawRandom) -> void:
+	var loud := Sounds.fading(Sounds.the().ears.position.distance_to(place), REACH[&"bird"])
+	var most := remap(loud, NEAR_BIRD, 1.0, NEAR_BIRD, LOUDEST_BIRD) / loud if loud > NEAR_BIRD else 1.0
+	var take := kind % KINDS + KINDS * int(random.next() * TAKES)
+	Sounds.play_take(&"bird", take, random.next() * 2.0 - 1.0, place, REACH[&"bird"], most * _outside(&"bird"))
 
 # How much of all that there can be birds sing at this time of day. At night most sleep, and don't count as birds that are there.
 func _songs() -> float: return lerpf(AFTER_DAWN, 1.0, smoothstep(DAWN[0], DAWN[1], hour) * (1.0 - smoothstep(DAWN[2], DAWN[3], hour)))

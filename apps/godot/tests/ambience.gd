@@ -61,25 +61,51 @@ func birds() -> void:
 	is_true(day > 2.5 and day < 6.0, "%.1f birds are heard in a minute in summer" % day)
 	for spot: Vector2 in [Vector2(-30, 40), Vector2(0, 5), Vector2(64, -6)]:
 		var there: float = often.call({ nature = "summer" }, above(spot.x, spot.y))
-		is_true(there > 2.0 and there < 6.0, "and %.1f at %s" % [there, spot])
+		is_true(there > 2.0 and there < 7.0, "and %.1f at %s" % [there, spot])
 	var spring: float = often.call({ nature = "spring", hour = 11.0 })
 	var dawn: float = often.call({ nature = "spring", hour = 5.5 })
-	is_true(dawn > 6.0 and dawn < 10.0 and dawn > spring * 1.5 and dawn < spring * 2.2, "%.1f at dawn, and %.1f later" % [dawn, spring])
+	is_true(dawn > 7.0 and dawn < 12.0 and dawn > spring * 1.5 and dawn < spring * 2.2, "%.1f at dawn, and %.1f later" % [dawn, spring])
 	var fall: float = often.call({ nature = "fall" })
 	is_true(fall > day * 0.4 and fall < day * 0.8, "%.1f in fall" % fall)
 	is_equal(often.call({ animals = false }), 0.0, "none for those who want no animals")
 
-	# There are only three kinds of songs: never the same twice in a row from one part of the island, and hardly ever from two of them. None is loud.
-	const KINDS := 3
-	var few := PackedVector3Array([here, here + Vector3(-6, 5, -8), here + Vector3(-9, 5, -4)])
-	for one: Array in [[few, 0.0], [all, 0.08]]:
-		for hour: float in [5.5, 11.0]:
-			listen(here + Vector3(1, 0, 0), 1800.0, { nature = "spring", hour = hour, birds = one[0] })
-			var sung := calls_of(&"bird", HEARD)
-			var again := 0
-			for i in range(1, sung.size()): again += int(sung[i][5] % KINDS == sung[i - 1][5] % KINDS)
-			is_true(sung.size() > 40 and again <= sung.size() * one[1], "%d of %d songs from %d birds are like the one before" % [again, sung.size(), one[0].size()])
-			is_true(sung.all(func(call: Array) -> bool: return call[1] <= Ambience.LOUDEST_BIRD + 0.001), "none is loud, however close")
+	# There are only three kinds of songs: never the same twice in a row from one square of the island, and seldom from two of them. None is loud.
+	for hour: float in [5.5, 11.0]:
+		listen(here + Vector3(1, 0, 0), 1800.0, { nature = "spring", hour = hour, birds = all })
+		var sung := calls_of(&"bird", HEARD)
+		var again := 0
+		var in_square := 0
+		var last := {}
+		for i in range(1, sung.size()): again += int(sung[i][5] % Ambience.KINDS == sung[i - 1][5] % Ambience.KINDS)
+		for one: Array in calls_of(&"bird"):
+			var square := Vector2i(floori(one[3].x / Ambience.PARTS), floori(one[3].z / Ambience.PARTS))
+			# Not those of which some are too far away
+			if ((Vector2(square) + Vector2(0.5, 0.5)) * Ambience.PARTS).distance_to(Vector2(here.x, here.z)) > Ambience.PARTS: continue
+			in_square += int(last.get(square, -1) == one[5] % Ambience.KINDS)
+			last[square] = one[5] % Ambience.KINDS
+		is_true(sung.size() > 40 and again <= sung.size() * 0.2, "%d of %d songs are like the one before" % [again, sung.size()])
+		is_equal(in_square, 0, "none of them from the same square")
+		is_true(sung.all(func(call: Array) -> bool: return call[1] <= Ambience.LOUDEST_BIRD + 0.001), "none is loud, however close")
+
+	# One that is alone sings now and then, but never answers itself, and gets a little louder for those who come closer
+	var alone := here + Vector3(-9, 5, -4)
+	for spot: Vector3 in [here, here + Vector3(-18, 0, 5), here + Vector3(-9, 0, -10)]:
+		listen(spot, 1800.0, { nature = "spring", hour = 5.5, birds = PackedVector3Array([alone]) })
+		var sung := calls_of(&"bird").map(func(call: Array) -> float: return call[4])
+		var least := INF
+		for i in range(1, sung.size()): least = minf(least, sung[i] - sung[i - 1])
+		is_true(sung.size() > 40 and least >= 20.0, "a single bird sings %d times in half an hour, %.1f s apart or more" % [sung.size(), least])
+	var loud: Array = [3.0, 8.0, 17.0, 30.0].map(func(away: float) -> float:
+		listen(alone + Vector3(away, 0, 0), 300.0, { nature = "spring", hour = 5.5, birds = PackedVector3Array([alone]) })
+		return calls_of(&"bird")[0][1] if calls_of(&"bird") else 0.0)
+	is_true(loud[0] > loud[1] * 1.03 and loud[1] > loud[2] * 1.1 and loud[2] > loud[3] * 1.5, "from 3, 8, 17 and 30 m away it's %s" % [loud])
+	# Nor do two on the same branch, but others do
+	for apart: float in [1.0, 6.0]:
+		listen(here, 1800.0, { nature = "spring", hour = 5.5, birds = PackedVector3Array([alone, alone - Vector3(0, 0, apart)]) })
+		var answers := 0
+		var sung := calls_of(&"bird")
+		for i in range(1, sung.size()): answers += int(sung[i][4] - sung[i - 1][4] < 5.0)
+		is_true(answers == 0 if apart < 3.0 else answers > 10, "%d answers from one %.0f m next to it" % [answers, apart])
 
 	# Two friends some steps apart hear the same ones, with the same song, at the same moment
 	var told: Array[Array] = []
