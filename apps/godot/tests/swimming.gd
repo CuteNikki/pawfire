@@ -11,6 +11,7 @@ const WAYS := 60
 const RATES: Array[float] = [30, 60, 144, 360]
 
 func run() -> void:
+	_soaks_at_the_edge()
 	_stays_up()
 	_gets_ashore()
 	_goes_along_the_buoys()
@@ -164,3 +165,23 @@ func _soaks() -> void:
 		is_true(lowest > 0.0, "%s: a mouth is %.1f cm in the water" % [one.title, -lowest * 100.0])
 		is_true(one.animal._beat.eyes in [&"closed", &"cozy", &"happy"], "%s: eyes are %s" % [one.title, one.animal._beat.eyes])
 		one.animal.free()
+
+# With the back to the edge, beside whoever is there already, and right there in the middle
+func _soaks_at_the_edge() -> void:
+	var land := Land.new(Land.HUB_SIZE, Land.HUB_SEED)
+	var spring := land.springs[0]
+	var middle := Vector2(spring.x, spring.z)
+	var others: Array[Vector3] = []
+	var at := func(way: float, away: float) -> Vector3:
+		var spot := middle + Vector2.from_angle(way) * away
+		return Vector3(spot.x, land.terrain_height(spot.x, spot.y), spot.y)
+	is_equal(Soaking.place(land, at.call(1.0, 0.8), others), {}, "right there in the middle")
+	is_equal(Soaking.place(land, at.call(1.0, 6.0), others), {}, "nowhere on land")
+	for i in 5:
+		var place := Soaking.place(land, at.call(1.0, 2.2), others)
+		var spot := Vector2(place.x, place.z)
+		is_near(spot.distance_to(middle), Soaking.SITS, "how far from the middle", 0.001)
+		is_true(spot.distance_to(middle + Vector2.from_angle(1.0) * Soaking.SITS) < 2.5, "still on that side")
+		is_near((middle - spot).normalized().dot(Vector2(sin(place.yaw), cos(place.yaw))), 1.0, "looks at the water", 0.001)
+		for other in others: is_true(Vector2(other.x, other.z).distance_to(spot) >= Soaking.ROOM, "has room")
+		others.append(Vector3(spot.x, 0, spot.y))

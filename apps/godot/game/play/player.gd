@@ -356,6 +356,10 @@ func emote(picked: StringName, move := "") -> void:
 	elif picked == &"lie": next = StringName(Looks.lie_down(String(now)))
 	if next != picked and next == now: return
 	_choose(next)
+	var soaks := Soaking.place(Here.land, body.place(), _places_of_others()) if next == &"sit" and body.grounded and not is_busy() else {}
+	if soaks:
+		_step_to(soaks, act.bind(next))
+		return
 	# With a line in the water or something over the fire they sit down right here
 	if body.grounded and not is_in_water() and (Animal.is_lying(next) or (next == &"sit" and not is_busy())):
 		_rest(next)
@@ -475,6 +479,11 @@ func _all_others() -> Array[Animal]:
 	var others: Array[Animal] = []
 	for other: RemoteAvatar in _others.values(): others.append(other.animal)
 	return others
+
+func _places_of_others() -> Array[Vector3]:
+	var places: Array[Vector3] = []
+	for other: RemoteAvatar in _others.values(): places.append(other.at())
+	return places
 
 func _step_to(place: Dictionary, then: Callable) -> void:
 	_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = then }
