@@ -290,7 +290,10 @@ func _thunder(seconds: float, ears: Vector3) -> void:
 		if one.left > 0.0: continue
 		_coming.erase(one)
 		var is_close: bool = one.far < Weather.STRIKES.close
-		var place := ears + Vector3(sin(one.turn), 0.0, cos(one.turn)) * SOMEWHERE
+		var way := Vector3(sin(one.turn), 0.0, cos(one.turn))
+		# From where it's seen, which is off the beach as seen from the middle of the island
+		if is_close: way = ((LightningBolt.off_the_beach(one.turn, Here.land) - ears) * Vector3(1, 0, 1)).normalized()
+		var place := ears + way * SOMEWHERE
 		Sounds.play_from(&"strike" if is_close else &"thunder", place, 1.0 if is_close else 1.0 - (1.0 - FAINT) * one.far)
 
 # Everything of a rocket is heard as much later than it's seen as it's far away
