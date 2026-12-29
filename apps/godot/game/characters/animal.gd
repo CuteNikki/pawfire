@@ -133,6 +133,8 @@ const LONGEST_REACH := ARM_LONGEST / ARM_LENGTH - 1.0
 const GRIPPED := 0.7
 ## These need both arms, whatever is in its paw.
 const FREE_ARMS: Array[StringName] = [&"cheer", &"laugh", &"dance", &"shrug", &"stretch", &"openArms"]
+## How far apart those who hug are, in metres. Heads are wider than that, so they only step in for it while they lean back.
+const HUGS_FROM := 0.37
 ## When the hearts begin to float up, in seconds, the snoring once it's asleep, and once it has eaten something just right.
 const HEARTS_AFTER: Dictionary[StringName, float] = {&"hug": 0.6, &"love": 0.3, &"kiss": 0.8}
 const SNORES_AFTER := 2.0
@@ -620,6 +622,8 @@ var _choreography: Choreography
 var _hug: Choreography
 ## Whether one of those two wears something like glasses, which the other one's face has to stay away from.
 var _hugs_glasses := false
+## How far it steps towards whoever it hugs, in metres.
+var _hug_steps := 0.0
 var _expressions := Expressions.new()
 var _beat: Expressions.Beat = Expressions.CALM
 var _blinks: Rounds
@@ -1264,7 +1268,11 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 
 
 ## Hugs `whom`, in every frame of that.
-func hold(whom: Animal) -> void: _hugs_glasses = CharacterShapes.is_out_ahead(look) or CharacterShapes.is_out_ahead(whom.look)
+func hold(whom: Animal) -> void:
+	_hugs_glasses = CharacterShapes.is_out_ahead(look) or CharacterShapes.is_out_ahead(whom.look)
+	var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
+	# Both come half of the way
+	_hug_steps = clampf((far - HUGS_FROM) / 2.0, 0.0, Pats.STEPS)
 
 
 ## Whether they still can pat each other, or that one is about to be done.
@@ -1904,6 +1912,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	# Cheek to cheek, with their faces to whoever is looking
 	if _thinking.whole: _thinking.play(to)
 	if does == &"hug":
+		to.surge += _hug_steps
 		if _hugs_glasses: Poses.beside_glasses(to)
 		else: to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
 	# Without a start, whatever else changes in that moment

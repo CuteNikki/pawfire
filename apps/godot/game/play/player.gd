@@ -38,8 +38,8 @@ const LIFT_EASE := 5.0
 const LIFT_FAST := 18.0
 # What whoever opens their arms whispers
 const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
-# How far apart those who hug or hand over food are, and those who pat from the middle of the other's head, in metres
-const APART: Dictionary[StringName, float] = { &"hug": 0.37, &"pat": 0.75, &"food": 0.95 }
+# How far apart those who hand over food are, and those who pat from the middle of the other's head, in metres
+const APART: Dictionary[StringName, float] = { &"pat": 0.75, &"food": 0.95 }
 # How far to turn past a head to pat it, as an arm only gets past its own head to the side
 const PAT_TURN := 1.35
 # How much time there is to walk to a place for a pat besides what that takes, or without getting any closer, in seconds
@@ -87,6 +87,8 @@ const IN_LINE := 0.05
 const SAME_HEIGHT := 0.05
 # After a pat or a hug, the moment before they go back to what they did, and how long going back may take, in seconds
 const AFTERGLOW := 0.6
+# And how long they wait for the server to say that a hug begins
+const HUG_BEGINS := 2.0
 const BACK_SECONDS := 4.0
 # Turning without a hurry: at most so many radians a second, less with `CALM_SLOWS` times the rest of the way
 const CALM_SPEED := 3.2
@@ -716,6 +718,7 @@ func _finish_errand() -> void:
 	if errand.touch == &"food":
 		session.accept(errand.to)
 		return
+	if errand.touch == &"hug" and _before: _before.left = HUG_BEGINS
 	var times := _count_of(errand.touch)
 	if errand.touch == &"pat": me.animal.play(&"pat", null, errand.to, times)
 	session.touch(String(errand.touch), errand.to, times)
@@ -814,6 +817,8 @@ func _place_beside(other: RemoteAvatar, what: StringName) -> Vector2:
 	var top := other.animal.head_top()
 	var head := Vector2(top.x, top.z) if what == &"pat" else root
 	var way := Vector2(body.x, body.z) - head
+	# With room for both heads, or from right where they are if that's closer
+	var apart: float = clampf(way.length(), Animal.HUGS_FROM, Pats.stands_to_hug(me.animal, other.animal)) if what == &"hug" else APART[what]
 	way = way.normalized() if way.length_squared() >= 1e-6 else Vector2(0, 1)
 	var to_camera := Vector2(sin(orbit.yaw), cos(orbit.yaw))
 	var across := Vector2(to_camera.y, -to_camera.x)
@@ -828,7 +833,7 @@ func _place_beside(other: RemoteAvatar, what: StringName) -> Vector2:
 		# Not on top of the rest of them
 		var behind := way.dot(rest)
 		if behind < 0: way = (way - rest * behind).normalized()
-	return way * APART[what] + head
+	return way * apart + head
 
 func offer_food() -> void:
 	var other: RemoteAvatar = _others.get(neighbor.get("id", ""))

@@ -334,6 +334,14 @@ static func _find_stands(angle: float, sits: bool, hat: String, own_hat: String,
 	return maxf(around, apart(angle, sits, hat, own_hat, higher))
 
 
+## How far apart two who are about to hug stand, facing each other, with room for what's on their faces.
+static func stands_to_hug(one: Animal, other: Animal) -> float:
+	var wearing := int(CharacterShapes.is_out_ahead(one.look)) + int(CharacterShapes.is_out_ahead(other.look))
+	return stands(0.0, false, CharacterShapes.hat_on(other.look), CharacterShapes.hat_on(one.look), 0.0) + BEFORE_FACES * wearing
+
+const BEFORE_FACES := 0.06
+
+
 static func _between(got: Joints, given: Joints, angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
 	var head := Animal.head_of(got)
 	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
