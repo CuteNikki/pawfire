@@ -219,7 +219,10 @@ func around() -> void:
 	var inland: Ambience = here.call(30, 0, 1, night)
 	is_true(inland._waves._place.x > 39.0, "they come from the sea")
 	var before := [INF, INF, INF]
+	var began := SharedTime.exact
 	for up: float in [1.0, 10.0, 20.0, 50.0]:
+		# In the same gust
+		SharedTime.exact = began
 		var one: Ambience = here.call(41, 0, up, night)
 		var now := [one._crickets._wanted, one._leaves._wanted, one._waves._wanted]
 		for i in 3: is_true(now[i] <= before[i], "it gets quieter on the way up")
@@ -228,7 +231,7 @@ func around() -> void:
 	var out: Ambience = here.call(95, 0, 1, night)
 	is_true(out._crickets._wanted == 0.0 and out._leaves._wanted == 0.0 and out._waves._wanted > 0.0, "only waves far out")
 	var storm: Ambience = here.call(41, 0, 1, { rain = 1.0, wind = 1.0 })
-	is_true(storm._rain._wanted == 1.0 and absf(linear_to_db(storm._gale._wanted)) < Ambience.STORM_GUSTS and storm._surf._wanted > storm._waves._wanted and storm._blizzard._wanted == 0.0, "a storm")
+	is_true(absf(linear_to_db(storm._rain._wanted)) < Ambience.RAIN_GUSTS and absf(linear_to_db(storm._gale._wanted)) < Ambience.STORM_GUSTS and storm._surf._wanted > storm._waves._wanted and storm._blizzard._wanted == 0.0, "a storm")
 	var tent: Ambience = here.call(5, 0, 1, { rain = 1.0, roof = &"tent" })
 	is_near(tent._rain._wanted, Ambience.IN_TENT.rain, "rain outside of a tent", 0.001)
 	is_near(tent._rain_on_tent._wanted, Ambience.ON_CLOTH, "and on it", 0.001)

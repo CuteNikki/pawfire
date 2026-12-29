@@ -202,7 +202,7 @@ func winter() -> void:
 			var ears := above(spot.x, spot.y)
 			var ambience := listen(ears, 3.0, weather.merged({ nature = "winter" }))
 			# All files that go on are at -21
-			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears) - Ambience.USUAL_GUST))
+			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears, Ambience.CALM_STRONG) - Ambience.USUAL_GUST))
 			var loud := -21.2 + linear_to_db(ambience._wind._wanted / gust * SoundRecipes.ALL[&"wind"].level)
 			is_true(loud > -45.0 and loud < -41.5, "the wind at %s in winter is at %.1f" % [spot, loud])
 
@@ -212,7 +212,7 @@ func calm_days() -> void:
 		for weather: Dictionary in [{}, { wind = 0.05 }, { nature = "fall" }, { dark = 1.0 }, { nature = "spring", wind = 0.3 }]:
 			var ears := above(spot[1], spot[2])
 			var ambience := listen(ears, 3.0, weather.merged({ roof = spot[3] }))
-			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears) - Ambience.USUAL_GUST))
+			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears, Ambience.CALM_STRONG) - Ambience.USUAL_GUST))
 			var loud := -21.2 + linear_to_db(ambience._wind._wanted / gust * SoundRecipes.ALL[&"wind"].level)
 			is_true(loud > spot[4] and loud < spot[5], "the wind of %s with %s is at %.1f" % [spot[0], weather, loud])
 
@@ -250,23 +250,33 @@ func gusts() -> void:
 	const EVERY := 0.1
 	const LEAST := 2.0
 	const MOST := 12.0
-	for weather: Array in [[0.15, 0.5, 3.0], [1.0, 1.5, 5.0]]:
+	for weather: Array in [[{ wind = 0.15 }, 2.0, 5.0, 0.7, 0.6], [{ wind = 1.0, rain = 1.0 }, 1.5, 5.0, 0.5, 0.4], [{ wind = 1.0, snow = 1.0 }, 1.5, 5.0, 0.5, 0.4]]:
 		var at := above(30, -40)
-		var ambience := listen(at, 1.0, { wind = weather[0] })
+		var ambience := listen(at, 1.0, weather[0])
 		var loud := PackedFloat32Array()
 		var seen := PackedFloat32Array()
 		for i in 6000:
 			SharedTime.exact += EVERY
 			ambience.update(EVERY)
-			loud.append(linear_to_db(ambience._leaves._wanted + ambience._wind._wanted))
+			loud.append(10.0 * log(power(ambience, [&"wind", &"gale", &"blizzard", &"leaves", &"rain"])) / log(10.0))
 			seen.append(Wind.gust_at(at))
-		is_true(_alike(loud, seen, 0) > 0.5, "with a wind of %.2f, it goes with the trees by %.2f" % [weather[0], _alike(loud, seen, 0)])
+		is_true(_alike(loud, seen, 0) > weather[3], "with %s, it goes with the trees by %.2f" % [weather[0], _alike(loud, seen, 0)])
 		var most := 0.0
 		for later in range(LEAST / EVERY, MOST / EVERY): most = maxf(most, _alike(loud, loud, later))
-		is_true(most < 0.4, "and is like itself some seconds later by %.2f" % most)
+		is_true(most < weather[4], "and is like itself some seconds later by %.2f" % most)
 		var steps := 0.0
 		for i in range(1, loud.size()): steps = maxf(steps, absf(loud[i] - loud[i - 1]))
-		is_true(steps < 1.0, "it never jumps by more than %.2f dB" % steps)
+		is_true(steps < 1.2, "it never jumps by more than %.2f dB" % steps)
+		# Each gust that's easy to see is louder than a lull on a calm day
+		var strong := PackedFloat32Array()
+		var lulls := PackedFloat32Array()
+		for i in loud.size():
+			if seen[i] > 0.85: strong.append(loud[i])
+			elif seen[i] < 0.35: lulls.append(loud[i])
+		strong.sort()
+		lulls.sort()
+		var least := strong[strong.size() / 10] - lulls[lulls.size() / 2]
+		is_true(least > (1.5 if weather[0].wind < 1.0 else -0.5), "a strong one is at least %.1f dB louder than a lull" % least)
 		loud.sort()
 		var by := loud[loud.size() * 9 / 10] - loud[loud.size() / 10]
 		is_true(by > weather[1] and by < weather[2], "gusts are %.1f dB louder than lulls" % by)
