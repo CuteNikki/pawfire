@@ -130,8 +130,13 @@ const ROUGH := 0.3
 # How much louder a gust that gets here is than a lull, in decibels, on a calm day and in a storm: the same gusts that bend the trees. The
 # wind is as loud as it should be when there's this much of one, from 0 to 1.
 const GUSTS := 4.0
-const STORM_GUSTS := 10.0
-const USUAL_GUST := 0.6
+const STORM_GUSTS := 9.0
+const USUAL_GUST := 0.38
+# Most of those are weak and a few strong, or they would come and go like breath. What's left of a gust that is as weak as it can be is as much as
+# in a lull, and for so much of its length each turns into the next one.
+const LULL := 0.22
+const STRONG := 2.0
+const TURNS_INTO := 0.2
 # How much of the breeze and of the usual waves is left in one
 const LEFT_BREEZE := 0.2
 const LEFT_WAVES := 0.35
@@ -201,6 +206,9 @@ var _speed := 0.0
 var _height := 0.0
 # Whether any fire burns at all. Without one, `_flames` is where the last one went out.
 var _burns := false
+# Which gust is around the player, and how strong the one before it and that one are, from 0 to 1
+var _front := -1
+var _strong: Array[float] = [0.0, 0.0]
 # How much the player is in a tent, and below another roof
 var _tented := 0.0
 var _sheltered := 0.0
@@ -291,7 +299,7 @@ func _blow(seconds: float, ears: Vector3) -> void:
 	var gets_there := 1.0 - exp(-6.0 * seconds)
 	_tented += (float(roof == &"tent") - _tented) * gets_there
 	_sheltered += (float(roof == &"shelter") - _sheltered) * gets_there
-	var gust := db_to_linear(lerpf(GUSTS, STORM_GUSTS, rough) * (Wind.gust_at(ears) - USUAL_GUST))
+	var gust := db_to_linear(lerpf(GUSTS, STORM_GUSTS, rough) * (_gust_at(ears) - USUAL_GUST))
 	_gale.set_volume(rough * gust * _outside(&"gale"))
 	_blizzard.set_volume(rough * snow * gust * _outside(&"blizzard"))
 	var breeze := (1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned
@@ -300,6 +308,17 @@ func _blow(seconds: float, ears: Vector3) -> void:
 	_rain.set_volume(rain * _outside(&"rain") * lerpf(1.0, IN_SHELTER, _sheltered))
 	_rain_in_tent.set_volume(rain * _tented * THROUGH_CLOTH)
 	_rain_on_tent.set_volume(rain * _tented * ON_CLOTH)
+
+# How much of a gust is heard somewhere, from 0 to 1
+func _gust_at(place: Vector3) -> float:
+	var fronts := Wind.front_at(place) / TAU + 0.25
+	var one := floori(fronts)
+	if one != _front:
+		_front = one
+		_strong = [_strength_of(one - 1), _strength_of(one)]
+	return LULL + lerpf(_strong[0], _strong[1], smoothstep(0.0, TURNS_INTO, fronts - one)) * (Wind.gust_at(place) - LULL)
+
+static func _strength_of(front: int) -> float: return Rounds.Chance.new(Rounds.seed_of(["gust", posmod(front, Wind.FRONTS)])).next() ** STRONG
 
 # The air around whoever flies, up and down as well
 func _rush(seconds: float, ears: Vector3) -> void:

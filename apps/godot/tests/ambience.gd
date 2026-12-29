@@ -174,7 +174,7 @@ func winter() -> void:
 			var ears := above(spot.x, spot.y)
 			var ambience := listen(ears, 3.0, weather.merged({ nature = "winter" }))
 			# All files that go on are at -21
-			var gust := db_to_linear(Ambience.GUSTS * (Wind.gust_at(ears) - Ambience.USUAL_GUST))
+			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears) - Ambience.USUAL_GUST))
 			var loud := -21.2 + linear_to_db(ambience._wind._wanted / gust * SoundRecipes.ALL[&"wind"].level)
 			is_true(loud > -45.0 and loud < -41.5, "the wind at %s in winter is at %.1f" % [spot, loud])
 
@@ -206,21 +206,44 @@ func slides() -> void:
 
 # --- Wind
 
-# The wind gets loud when a gust gets to the player, as far as it's seen in the trees there
+# The wind gets loud when a gust gets to the player, as far as it's seen in the trees there, but not each time and not equally: it isn't
+# something that comes and goes by itself every few seconds.
 func gusts() -> void:
-	for weather: Array in [[0.15, 1.5, 3.5], [1.0, 4.5, 8.0]]:
+	const EVERY := 0.1
+	const LEAST := 2.0
+	const MOST := 12.0
+	for weather: Array in [[0.15, 0.5, 3.0], [1.0, 1.5, 5.0]]:
 		var at := above(30, -40)
 		var ambience := listen(at, 1.0, { wind = weather[0] })
-		var all: Array[Vector2] = []
-		for i in 1200:
-			SharedTime.exact += FRAME * 2
-			ambience.update(FRAME * 2)
-			var loud := ambience._leaves._wanted + ambience._wind._wanted
-			all.append(Vector2(Wind.gust_at(at), linear_to_db(loud)))
-		all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-		for i in range(1, all.size()): if all[i].y < all[i - 1].y - 0.01: return is_true(false, "a stronger gust is louder")
-		var by := all[all.size() * 9 / 10].y - all[all.size() / 10].y
-		is_true(by > weather[1] and by < weather[2], "gusts are %.1f dB louder than lulls with a wind of %.2f" % [by, weather[0]])
+		var loud := PackedFloat32Array()
+		var seen := PackedFloat32Array()
+		for i in 6000:
+			SharedTime.exact += EVERY
+			ambience.update(EVERY)
+			loud.append(linear_to_db(ambience._leaves._wanted + ambience._wind._wanted))
+			seen.append(Wind.gust_at(at))
+		is_true(_alike(loud, seen, 0) > 0.5, "with a wind of %.2f, it goes with the trees by %.2f" % [weather[0], _alike(loud, seen, 0)])
+		var most := 0.0
+		for later in range(LEAST / EVERY, MOST / EVERY): most = maxf(most, _alike(loud, loud, later))
+		is_true(most < 0.4, "and is like itself some seconds later by %.2f" % most)
+		var steps := 0.0
+		for i in range(1, loud.size()): steps = maxf(steps, absf(loud[i] - loud[i - 1]))
+		is_true(steps < 1.0, "it never jumps by more than %.2f dB" % steps)
+		loud.sort()
+		var by := loud[loud.size() * 9 / 10] - loud[loud.size() / 10]
+		is_true(by > weather[1] and by < weather[2], "gusts are %.1f dB louder than lulls" % by)
+
+# How much one goes with another so many steps later, up to 1 for all of it
+func _alike(one: PackedFloat32Array, other: PackedFloat32Array, later: int) -> float:
+	var middle := Vector2.ZERO
+	for i in one.size(): middle += Vector2(one[i], other[i]) / one.size()
+	var both := 0.0
+	var each := Vector2.ZERO
+	for i in one.size() - later:
+		var off := Vector2(one[i], other[i + later]) - middle
+		both += off.x * off.y
+		each += off * off
+	return both / sqrt(each.x * each.y)
 
 # --- In the air
 

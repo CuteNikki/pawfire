@@ -8,6 +8,7 @@ class_name Wind
 
 const WAY := Vector2(0.864533, 0.502577)
 const A_ROUND := TAU / 7200.0
+const FRONTS := 1467
 # A blizzard is harder than a storm
 const IN_SNOW := 0.25
 # What's left of it for those who want less motion
@@ -26,10 +27,17 @@ static func follow(weather: WeatherNow) -> void:
 static func gust_at(place: Vector3, time := SharedTime.short()) -> float:
 	var along := place.x * WAY.x + place.z * WAY.y
 	var across := place.z * WAY.x - place.x * WAY.y
-	var front := sin(along * 0.16 - time * 1467.0 * A_ROUND + sin(across * 0.07 + time * 126.0 * A_ROUND) * 1.4)
+	var front := sin(front_at(place, time))
 	var lull := sin(along * 0.027 - time * 252.0 * A_ROUND)
 	var eddy := sin(along * 0.52 + across * 0.33 - time * 4870.0 * A_ROUND)
 	return clampf(0.5 + front * 0.28 + lull * 0.17 + eddy * 0.1, 0.0, 1.0)
+
+# Which gust is there and how far it has come, in radians: each is `TAU` long, with its lull a quarter of that before a whole one. They come one
+# after the other, about 12 a minute, and there are `FRONTS` of them until the clock starts over.
+static func front_at(place: Vector3, time := SharedTime.short()) -> float:
+	var along := place.x * WAY.x + place.z * WAY.y
+	var across := place.z * WAY.x - place.x * WAY.y
+	return along * 0.16 - time * FRONTS * A_ROUND + sin(across * 0.07 + time * 126.0 * A_ROUND) * 1.4
 
 static func blows_at(place: Vector3) -> float: return strength * (0.3 + 1.2 * gust_at(place))
 
