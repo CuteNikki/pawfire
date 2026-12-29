@@ -79,6 +79,8 @@ func show_kind(kind: ShaderKinds.Kind, step: int) -> void:
 		light.position = CAMERA if light.position != CAMERA else CAMERA + MOVES
 		light.force_update_transform()
 	node.layers = kind.layers
+	if kind.is_lit_by_lamps(): node.layers |= Lamps.BY_FIRE | Lamps.BY_LAMP
+	if kind.casts: node.layers |= Lamps.FIRE_CASTS | Lamps.LAMP_CASTS
 	node.custom_aabb = ROOM
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not kind.is_seen: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY

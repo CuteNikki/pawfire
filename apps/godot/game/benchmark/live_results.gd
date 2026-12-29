@@ -12,6 +12,9 @@ const LEAST_END := 1.0
 # From this width on, in pixels, there's room for the temperatures too
 const WIDE := 300.0
 
+# How far apart the two texts above the graph are at least
+const APART := 12.0
+
 # What all of it took the last time, for the report: { times, spent } in microseconds
 static var costs := { times = 0, spent = 0 }
 
@@ -38,15 +41,23 @@ func _draw() -> void:
 	if bars: BenchmarkGraph.draw_bars(self, room, bars, BenchmarkTrace.BARS, end)
 	var fps := trace.fps() if trace else 0.0
 	var is_trying := trace != null and trace.is_aside and trace.tries != ""
-	_say("Without %s" % trace.tries if is_trying else "%s FPS" % (str(roundi(fps)) if fps else "-"), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.of(&"sans", 700, true), UiTheme.TEXT, &"foreground")
 	var small := UiFonts.of(&"sans", 400, true)
-	if bars: _say("%s a frame" % Numbers._ms(trace.tried) if is_trying else "Slowest %s" % Numbers._ms(BenchmarkTrace.most(bars)), HORIZONTAL_ALIGNMENT_RIGHT, small, UiTheme.TEXT_SMALL, &"muted-foreground")
+	var time := "" if not bars else Numbers._ms(trace.tried) if is_trying else "Slowest %s" % Numbers._ms(BenchmarkTrace.most(bars))
+	if time: _say(time, HORIZONTAL_ALIGNMENT_RIGHT, small, UiTheme.TEXT_SMALL, &"muted-foreground")
+	var room_left := size.x - (small.get_string_size(time, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + APART if time else 0.0)
+	_say("Without %s" % trace.tries if is_trying else "%s FPS" % (str(roundi(fps)) if fps else "-"), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.of(&"sans", 700, true), UiTheme.TEXT, &"foreground", room_left)
 	if size.x >= WIDE and not is_trying: _say("   ".join(_heats()), HORIZONTAL_ALIGNMENT_CENTER, small, UiTheme.TEXT_SMALL, &"muted-foreground")
 	costs.times += 1
 	costs.spent += Time.get_ticks_usec() - from
 
-func _say(words: String, place: HorizontalAlignment, font: Font, large: int, color: StringName) -> void:
-	draw_string(font, Vector2(0, font.get_ascent(UiTheme.TEXT)), words, place, size.x, large, Ui.color(color))
+# What doesn't fit into `room` ends in dots
+func _say(words: String, place: HorizontalAlignment, font: Font, large: int, color: StringName, room := size.x) -> void:
+	var line := TextLine.new()
+	line.add_string(words, font, large)
+	line.alignment = place
+	line.width = room
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.draw(get_canvas_item(), Vector2(0, font.get_ascent(UiTheme.TEXT) - line.get_line_ascent()), Ui.color(color))
 
 static func _heats() -> PackedStringArray:
 	var parts := PackedStringArray()

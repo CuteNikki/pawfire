@@ -182,8 +182,12 @@ func steps() -> void:
 		var now := {}
 		for flock in creatures._flocks:
 			for critter in flock.near:
-				if before.has(critter): fastest[flock.name] = maxf(fastest.get(flock.name, 0.0), before[critter].distance_to(critter.at) / STEP)
-				now[critter] = critter.at
+				# Those that nobody sees wait for a while until they go on
+				if critter.owed > 0 and before.has(critter):
+					now[critter] = before[critter]
+					continue
+				if before.has(critter): fastest[flock.name] = maxf(fastest.get(flock.name, 0.0), before[critter].at.distance_to(critter.at) / (STEP * (i - before[critter].step)))
+				now[critter] = { at = critter.at, step = i }
 		before = now
 	print("  fastest: ", fastest)
 	for kind: String in fastest: is_true(fastest[kind] < (12 if kind == "birds" else 8), "%s jumps: %s m/s" % [kind, fastest[kind]])

@@ -102,6 +102,7 @@ func _everywhere() -> void:
 	# The world has it otherwise
 	var slot := AboveWorld.offer_slot
 	root.add_child(slot)
+	slot.show()
 	var button := ui.hud._offer
 	for i in Learned.ENOUGH + 1:
 		UiState.the.change({ &"offer": { kind = &"cast" } })
@@ -110,8 +111,17 @@ func _everywhere() -> void:
 		is_equal(not button._moment.is_stopped(), i == Learned.ENOUGH, "for a moment only once they have done it often: time %d" % (i + 1))
 		OfferButton.take(func() -> void: pass)
 		if i == Learned.ENOUGH: break
+		slot.hide()
 		UiState.the.change({ &"offer": {} })
 		await _settle()
+		slot.show()
+	# Somewhere else and back, out of sight in between
+	slot.hide()
+	UiState.the.change({ &"offer": {} })
+	button._moment.stop()
+	UiState.the.change({ &"offer": { kind = &"cast" } })
+	slot.show()
+	is_true(not button._moment.is_stopped(), "for a moment again the next time")
 	button._moment.timeout.emit()
 	await _settle()
 	is_true(button.find_children("*", "UiButton", true, false).is_empty(), "gone, while it can still be done")

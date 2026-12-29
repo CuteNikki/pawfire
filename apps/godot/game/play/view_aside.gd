@@ -3,7 +3,7 @@ extends RefCounted
 # Straight from behind, the player's own head hides what they roast and the bobber of what they fish with. When either begins, the
 # camera glides over to the side, once, where nothing is in its way. Whoever turns it themselves has it from then on.
 #
-#   aside.update(player, others)      # every frame, before `OrbitCamera.follow`
+#   aside.update(player, things)      # every frame, before `OrbitCamera.follow`
 #   ViewAside.found(orbit, eyes, spot, most, others)     # which way to look from for `spot` to be next to a head, or null
 
 # How far off to the side it goes, in radians: as far as leaves the spot in the picture, and not at all if not even the least does
@@ -30,15 +30,17 @@ var _doing := &""
 # Where they were when they last turned the camera themselves meanwhile
 var _kept_at := Vector3.INF
 
-func update(player: Player, others: Array[Prop]) -> void:
+# `things` says what else stands around, see World._things
+func update(player: Player, things: Callable) -> void:
 	var orbit := player.orbit
 	var now := _doing_now(player)
+	if not now and not _doing: return
 	var eyes := player.eyes()
 	if now != _doing:
 		if not now: orbit.stop_gliding()
 		elif not orbit.is_steady and eyes.distance_to(_kept_at) > KEEPS:
 			var spot: Variant = _spot(player, now)
-			var to: Variant = found(orbit, eyes, spot, MOST, others) if spot != null else null
+			var to: Variant = found(orbit, eyes, spot, MOST, things.call()) if spot != null else null
 			if to != null: orbit.glide_to(to)
 		_doing = now
 		orbit.forget_turns()

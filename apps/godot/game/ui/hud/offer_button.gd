@@ -20,6 +20,8 @@ var _moment := Timer.new()
 func mounted() -> void:
 	super()
 	watch(&"offer", &"players")
+	# Nothing is made anew while it's out of sight, so it can't be noticed there
+	_follow(UiState.the.changed, func(name: StringName) -> void: if name == &"offer": _follow_offer(UiState.the.offer.get("kind", &"")))
 	_moment.one_shot = true
 	_moment.timeout.connect(func() -> void:
 		_is_over = true
@@ -58,6 +60,5 @@ static func _play(seat: Dictionary) -> String:
 
 func render() -> Variant:
 	var offer := UiState.the.offer
-	_follow_offer(offer.get("kind", &""))
 	if not offer or (_is_over and _is_brief(offer.kind)): return null
 	return pill(KeyCap.action(&"offer", &"west", &"KeyCapRound"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], take.bind(func() -> void: props.open.call(wheel())))

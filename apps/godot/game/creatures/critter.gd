@@ -3,6 +3,13 @@ extends RefCounted
 # One animal: where it is, where it's going and how it holds its wings. `Flock` moves and draws those of a kind.
 
 var at := Vector3.ZERO
+# Seconds that passed since it last did anything
+var owed := 0.0
+# Whether it was just put somewhere
+var is_put := true
+# The middle of everywhere it goes, and how far it gets from there, in metres along the ground
+var middle := Vector2.ZERO
+var reach := 0.0
 # In m/s, for those that fly
 var speed := Vector3.ZERO
 var target := Vector3.ZERO

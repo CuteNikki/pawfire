@@ -66,7 +66,7 @@ func make(its_land: Land, pause: Pause) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 	await _find(pause)
-	if all: mesh = _shape()
+	if all: mesh = await _shape(pause)
 
 # How far out the edge is in a direction, next to its usual size: the same as `rim` in the shader
 static func _rim(angle: float, bays: float, more: float) -> float:
@@ -131,12 +131,13 @@ func _is_free(x: float, z: float, height: float) -> bool:
 		and not land.is_blocked(x, z) and not Roofs.is_under(land, x, z))
 
 # All of them in one piece, as they all are filled by the same rain
-func _shape() -> ArrayMesh:
+func _shape(pause: Pause) -> ArrayMesh:
 	var places := PackedVector3Array()
 	var spots := PackedVector2Array()
 	var kinds := PackedFloat32Array()
 	var corners := PackedInt32Array()
 	for one in all:
+		if pause.is_due(): await pause.over()
 		var first := places.size()
 		for out in OUT + 1:
 			for i in AROUND + 1:

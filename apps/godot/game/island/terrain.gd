@@ -6,9 +6,8 @@ extends Node3D
 # How many of the island's squares a piece of ground is wide
 const CELLS := 48
 const SIDE := CELLS + 1
-# Far away it's made of squares that are this many times as wide, once a pixel covers so many metres
-const COARSE := 4
-const COARSE_FROM := 0.06
+# Further away it's made of squares that are so many times as wide, by how many metres that's off by, which mostly is less than a pixel
+const COARSE: Dictionary[float, int] = { 0.02: 2, 0.06: 4 }
 const SKIRT := 0.7
 # There's no ground where all of it is deeper than this, as nobody sees it through the water right above. From low over the shallows one
 # looks through them at what's further out, though, so there's a flat bottom so much below the deepest ground, and so many times as wide as
@@ -92,8 +91,10 @@ func _grid() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = places
 	arrays[Mesh.ARRAY_INDEX] = _triangles(rim, 1)
+	var coarse := {}
+	for error in COARSE: coarse[error] = _triangles(rim, COARSE[error])
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], { COARSE_FROM: _triangles(rim, COARSE) })
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], coarse)
 	return mesh
 
 func _triangles(rim: PackedInt32Array, step: int) -> PackedInt32Array:

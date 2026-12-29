@@ -35,6 +35,8 @@ class Watcher:
 	var seen: Dictionary[String, Array] = {}
 
 	func go(now: float) -> void:
+		# They only think of anything when they move, which they do in every frame here
+		for one: Avatar in people.values(): one.changes += 1
 		awareness.update(step, now * 1000.0, people, func(_id: String) -> Variant: return null)
 		for id: String in people:
 			var notice: Notice = people[id].animal.notice

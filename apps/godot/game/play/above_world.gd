@@ -81,7 +81,7 @@ func place_beside(label: Control, middle: Vector3, reach: float) -> void:
 	_reaches[label] = reach
 
 func hide_label(label: Control) -> void:
-	_spots.erase(label)
+	if not _spots.erase(label): return
 	_reaches.erase(label)
 	_sides.erase(label)
 	label.visible = false
@@ -126,6 +126,7 @@ static func _across(camera: Camera3D, at: Vector3, metres: float) -> float:
 # What's to press is never cut off by the edge of the screen, and never in front of what it's about, the player's own head, what they
 # say, or the name of whoever is close by
 func _arrange_slots(camera: Camera3D) -> void:
+	if not neighbor_slot.visible and not offer_slot.visible: return
 	var taken: Array[Rect2] = []
 	if head != Vector3.INF and not camera.is_position_behind(head): taken.append(_around(camera.unproject_position(head), _across(camera, head, HEAD)))
 	if own and own.visible and own.has_bubbles(): taken.append(Rect2(own.position + own.box.position, own.box.size))
