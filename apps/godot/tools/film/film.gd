@@ -13,6 +13,8 @@ const STEPS := 60
 const FIELD := 38.0
 # The layer that only shows whoever is cut out
 const ALONE := 20
+# How long whoever is cut out has their eyes open, in steps
+const AWAKE := 12
 # How long everything may take to be there, in steps
 const PATIENCE := 60 * STEPS
 const SECOND := 1000.0
@@ -25,6 +27,15 @@ class Last extends Node:
 		does = its_does
 	func _process(_seconds: float) -> void: does.call()
 
+# Does one thing of its own while nothing is up, from the beginning of a film on
+class OneThing extends Takes:
+	var does := &""
+	var seconds := func() -> float: return 0.0
+	func update(action: StringName, _who: int, _time: float, _times: int) -> void:
+		var all := Poses.ways_of(action)
+		style = maxi(0, all.find_custom(func(way: Callable) -> bool: return way.get_method() == does))
+		since = maxf(0.0, seconds.call())
+
 var film: Dictionary
 var world: World
 var stage: FilmStage
@@ -34,12 +45,18 @@ var _step := 0
 var _is_on := false
 # What everyone looked like in each step before the beginning: see `_come_back`
 var _before: Dictionary[int, Dictionary] = {}
+# What `_lower_aurora` has changed, as it would be loaded anew otherwise
+var _lowered: Array[Resource] = []
+# While they glide: how the game last had them, and how they were put instead
+var _own := {}
+var _put := {}
 var _slow := 0.0
 var _short := 0.0
 
 func _initialize() -> void:
 	film = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("FILM")))
 	ServerClock.film = CLOCK
+	if film.sky.has("low"): _lower_aurora(film.sky.low)
 	Settings.change(FINEST.merged(film.get("settings", {}), true), false)
 	if film.has("plays"):
 		Ui.is_coarse = true
@@ -52,6 +69,13 @@ func _initialize() -> void:
 func _process(seconds: float) -> bool:
 	ServerClock.film += seconds * SECOND
 	return false
+
+# Lets northern lights hang lower than in the game, where the camera would have to look up to see them
+func _lower_aurora(share: float) -> void:
+	for file: String in ["aurora.gdshaderinc", "aurora.gdshader"]:
+		var sky: Resource = load("res://game/sky/" + file)
+		sky.code = sky.code.replace("curtain.y", "curtain.y * %f" % share)
+		_lowered.append(sky)
 
 func _wait(steps: int) -> void: for i in steps: await process_frame
 
@@ -124,6 +148,7 @@ func _aim() -> void:
 	camera.fov = view.get("fov", FIELD)
 	camera.near = view.get("near", 0.1)
 	var heaven := world.heaven
+	if film.sky.has("moon"): heaven.dome.set_shader_parameter("moon", camera.project_ray_normal(Vector2(film.sky.moon[0], film.sky.moon[1]) * Vector2(root.size)))
 	if view.has("far"):
 		camera.far = maxf(camera.far, view.far * 3.0)
 		heaven.tell("haze_near", view.far * 1.4)
@@ -140,6 +165,8 @@ func _aim() -> void:
 	heaven.dome.set_shader_parameter("time", _short + swing)
 	heaven.clouds.material.set_shader_parameter("time", _slow + swing)
 	heaven.clouds.rotation.y = fposmod((_slow + swing) * Clouds.DRIFT, TAU)
+	# So that nobody blinks in the picture that's there before it moves
+	if film.has("cutouts") and _step < AWAKE: (world.others[FilmStage.id_of(0)] as Avatar).animal._face.wear(&"open", &"smile")
 	_come_back()
 	_step += 1
 
@@ -153,7 +180,7 @@ func _come_back() -> void:
 	var again := _step - roundi(film.loop * STEPS)
 	var part := smoothstep(0.0, 1.0, (again - _before.keys().min()) / float(glides)) if _before else 0.0
 	if again >= 0 or not _before.has(again) or part <= 0.0: return
-	var now := _all_poses()
+	var now := _own_poses()
 	for id: String in now:
 		var animal: Animal = world.others[id].animal
 		var poses: Dictionary = _before[again][id]
@@ -166,6 +193,22 @@ func _come_back() -> void:
 				var from: Variant = now[id].shapes[mesh][shape]
 				if to != null and from != null: mesh.set(shape, lerp(from, to, part) if typeof(to) in [TYPE_FLOAT, TYPE_VECTOR3, TYPE_VECTOR4] else to)
 		if part > 0.5: animal._face.wear(poses.face[0], poses.face[1])
+	_own = now
+	_put = _all_poses()
+
+# What the game has them do. It doesn't move those who rest in every step, and then what's there is how far they glided in the last one: to glide
+# on from that would take them ahead, and back again as soon as the game moves them.
+func _own_poses() -> Dictionary:
+	var now := _all_poses()
+	for id: String in now:
+		if not _put.has(id): continue
+		for bone in now[id].bones.size(): if now[id].bones[bone] == _put[id].bones[bone]: now[id].bones[bone] = _own[id].bones[bone]
+		for node: Node3D in now[id].nodes: if _put[id].nodes.has(node) and now[id].nodes[node] == _put[id].nodes[node]: now[id].nodes[node] = _own[id].nodes[node]
+		for mesh: MeshInstance3D in now[id].shapes:
+			if not _put[id].shapes.has(mesh): continue
+			for shape: String in now[id].shapes[mesh]:
+				if now[id].shapes[mesh][shape] == _put[id].shapes[mesh].get(shape): now[id].shapes[mesh][shape] = _own[id].shapes[mesh][shape]
+	return now
 
 static func _between(from: Transform3D, to: Transform3D, part: float) -> Transform3D:
 	return to if part >= 1.0 or is_zero_approx(from.basis.determinant()) or is_zero_approx(to.basis.determinant()) else from.interpolate_with(to, part)
@@ -190,7 +233,8 @@ func _all_poses() -> Dictionary:
 
 func _shoot() -> void:
 	var skips := _steps_each()
-	_step = int(film.get("begins", 0)) * skips
+	# The frame that this is in counts as well, and is over before the first picture
+	_step = int(film.get("begins", 0)) * skips - 1
 	_is_on = true
 	var cues: Array = film.get("cues", [])
 	var ffmpeg := OS.execute_with_pipe("ffmpeg", film.ffmpeg) if film.has("ffmpeg") else {}
@@ -207,27 +251,45 @@ func _shoot() -> void:
 		ffmpeg.stdio.close()
 		while OS.is_process_running(ffmpeg.pid): await create_timer(0.05).timeout
 
-# The first one in each of these looks, without anything around: once before black and once before white. What differs is see-through.
+# The first one in each of these looks, without anything around, and each does something. Every picture is there once before black and once
+# before white: what differs is see-through.
 func _cut_out() -> void:
 	var avatar: Avatar = world.others[FilmStage.id_of(0)]
-	var file := FileAccess.open(film.picture, FileAccess.WRITE)
+	var ffmpeg := OS.execute_with_pipe("ffmpeg", film.ffmpeg)
 	# What the camera doesn't see gives no light either
 	for light: Light3D in root.find_children("*", "Light3D", true, false): light.set_layer_mask_value(ALONE, true)
-	for look: String in film.cutouts:
-		avatar.set_look(FilmStage.look_of(look))
+	var skips := _steps_each()
+	for cutout: Dictionary in film.cutouts:
+		avatar.set_look(FilmStage.look_of(cutout.look))
+		var takes := OneThing.new()
+		takes.does = StringName(cutout.does)
+		takes.seconds = func() -> float: return _step / float(STEPS) if _is_on else 0.0
+		avatar.animal._takes = takes
 		await _wait(roundi(film.waits * STEPS))
-		avatar.animal._face.wear(&"open", &"smile")
 		for node: VisualInstance3D in avatar.find_children("*", "VisualInstance3D", true, false):
 			if not node is Light3D: node.set_layer_mask_value(ALONE, not node is ContactShadow)
-		var camera := world.orbit.camera
-		var usual := camera.cull_mask
-		camera.cull_mask = 1 << ALONE - 1
-		for ground: Color in [Color.BLACK, Color.WHITE]:
-			RenderingServer.set_default_clear_color(ground)
-			# The picture of the first one is only there after the second
-			for i in 3: RenderingServer.force_draw()
-			var picture := root.get_texture().get_image()
-			picture.convert(Image.FORMAT_RGB8)
-			file.store_buffer(picture.get_data())
-		camera.cull_mask = usual
-	file.close()
+		_before.clear()
+		_own.clear()
+		_put.clear()
+		_step = -int(film.glides) * skips - 1
+		_is_on = true
+		for i in range(-int(film.glides), roundi(film.loop * film.fps)):
+			if i == int(film.glides) and Emotes.SETS.has(StringName(cutout.does)): avatar.act_out(cutout.does)
+			for k in skips: await process_frame
+			await RenderingServer.frame_post_draw
+			if i >= 0: for ground: Color in [Color.BLACK, Color.WHITE]: ffmpeg.stdio.store_buffer(_before_ground(ground))
+		_is_on = false
+	ffmpeg.stdio.close()
+	while OS.is_process_running(ffmpeg.pid): await create_timer(0.05).timeout
+
+func _before_ground(ground: Color) -> PackedByteArray:
+	var camera := world.orbit.camera
+	var usual := camera.cull_mask
+	camera.cull_mask = 1 << ALONE - 1
+	RenderingServer.set_default_clear_color(ground)
+	# The picture of the first one is only there after the second
+	for i in 3: RenderingServer.force_draw()
+	var picture := root.get_texture().get_image()
+	picture.convert(Image.FORMAT_RGB8)
+	camera.cull_mask = usual
+	return picture.get_data()
