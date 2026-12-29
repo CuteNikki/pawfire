@@ -43,6 +43,9 @@ const SINKS := 1.9
 const PRESSED := 0.4
 # What's crisp still crunches between the teeth, but less and less
 const CRUMBS: Array[float] = [0.55, 0.38, 0.26]
+# From how far away food can be heard that fries, in metres, and how loud it is until it's golden
+const FRYING := 7.0
+const FRIES := { &"raw": 0.5, &"warm": 0.7 }
 # When the rod swings forwards and when the bobber hits the water, in seconds after the cast began
 const WHIPS := 0.3
 const LANDS := 0.95
@@ -306,6 +309,8 @@ func _cook(now: Audible, last: Audible, is_me: bool) -> void:
 		var how: Array = STICK_WET if now.stick_is_wet else STICK_DRY
 		Sounds.play_at(&"splat" if now.stick_is_wet else &"wood", now.at, STEPS, how[0], how[1])
 	if now.charred and not last.charred: Sounds.play_at(&"flare", now.at, USUAL, 0.45, 1.3)
+	if now.meal == &"roast" and last.meal == &"roast":
+		if now.fried > last.fried: Sounds.play_at(&"sear", now.food_at, FRYING, FRIES.get(now.stage, 1.0))
 	if now.meal == last.meal: return
 	if now.meal == &"roast" or last.meal == &"get": Sounds.play_at(&"clothes", now.at, STEPS, 0.7)
 	if last.meal != &"roast" or now.meal != &"hold": return

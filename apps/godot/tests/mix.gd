@@ -18,6 +18,7 @@ const PLACES := {
 	"what paws do": [-37.0, -30.5, [
 		&"rustle", &"bell", &"munch", &"crunch", &"chew", &"clothes", &"pat", &"stroke", &"wings", &"floatie", &"floatie_off", &"lantern", &"out",
 	]],
+	"food that fries, bit by bit": [-42.0, -39.0, [&"sear"]],
 	"fishing": [-34.0, -28.0, [&"bobber", &"nibble", &"bite", &"whip", &"reel", &"missed"]],
 	"something was caught": [-27.0, -26.0, [&"caught"]],
 	"fire that begins": [-29.5, -27.0, [&"flare", &"torch", &"sizzle"]],

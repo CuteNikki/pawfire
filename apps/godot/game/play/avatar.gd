@@ -433,6 +433,8 @@ func hear_all() -> void:
 	now.is_special = not angler.caught.is_empty() and Fish.is_special(angler.caught, news == Wardrobe.FIRST)
 	now.meal = skewer.phase
 	now.stage = skewer.stage
+	now.food_at = skewer.at
+	now.fried = skewer.fried
 	now.is_crisp = skewer.is_crisp
 	now.charred = skewer.charred
 	now.bites = skewer.bites

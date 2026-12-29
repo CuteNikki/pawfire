@@ -101,6 +101,8 @@ var phase := &""
 var time := 0.0
 # How it is by now: one of `Cooking.STAGES`
 var stage := &"raw"
+# How many bits of it have fried so far
+var fried := 0
 # How many sticks have hit the ground so far, and whether the last one landed in water
 var sticks := 0
 var stick_is_wet := false
@@ -288,6 +290,7 @@ func update(seconds: float, now: float, has_no_paws := false, others: Array[Anim
 	if _snack and phase != &"eat":
 		var done := Cooking.doneness(_snack, now)
 		stage = StringName(Cooking.stage_at(done))
+		fried = Cooking.fried_at(done)
 		_morsel.brown(done)
 	_hold(seconds)
 	if phase == &"roast" and _drawn == 1.0 and DroppedStick.lying: DroppedStick.clear_under(_place.origin, at)

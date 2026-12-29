@@ -94,6 +94,7 @@ func doing() -> void:
 	cat.at = Vector3(1, 0, 0)
 	cat.head = cat.at
 	cat.bobber = cat.at
+	cat.food_at = cat.at
 	var all := { "ben": cat }
 	var tell := func(changes: Dictionary, seconds := 0.1) -> Array[String]:
 		for name: String in changes: cat.set(name, changes[name])
@@ -120,7 +121,10 @@ func doing() -> void:
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "again")
 	is_equal(await tell.call({ fishing = &"" }), ["missed 1.00"], "gone")
 	is_equal(await tell.call({ meal = &"roast" }), ["clothes 0.70"], "over the fire")
-	is_equal(await tell.call({ meal = &"hold", stage = &"golden", is_crisp = true }), ["whip 0.40", "caught 0.80"], "golden")
+	is_equal(await tell.call({ stage = &"warm", fried = 1 }), ["sear 0.70"], "it fries")
+	is_equal(await tell.call({ stage = &"warm" }), [], "it only gets warmer")
+	is_equal(await tell.call({ stage = &"golden", fried = 2 }), ["sear 1.00"], "golden")
+	is_equal(await tell.call({ meal = &"hold", is_crisp = true }), ["whip 0.40", "caught 0.80"], "golden, and off the fire")
 	is_equal(await tell.call({ meal = &"eat", bites = 1 }), ["crunch 1.00"], "a bite")
 	is_equal(await tell.call({ chews = 1 }), ["chew 1.00", "crunch 0.55"], "chews")
 	is_equal(await tell.call({ meal = &"", sticks = 1 }), ["wood 0.40"], "the stick falls")

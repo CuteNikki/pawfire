@@ -57,6 +57,8 @@ These take the place of Pawfire's by the same name. They come from the same reco
 In tools/bakery/own-sounds, which Pawfire has none of: `hiss` and `hiss_in_snow`, longer pieces of [Water vaporizing on hot
 stones](https://commons.wikimedia.org/wiki/File:Water_vaporizing_on_hot_stones.ogg) by natalie, public domain, made softer.
 
+`sear`, food that fries, are pieces of those, cut by tools/bakery/sear.py.
+
 `litter`, steps on fallen leaves, are cut by tools/bakery/leaves.py out of [Crush Leaves and
 Twigs](https://archive.org/details/Red_Library_Foley_Props_3), USC and Sunset Editorial, CC0.
 

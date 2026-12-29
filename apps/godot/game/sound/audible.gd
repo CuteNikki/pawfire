@@ -38,10 +38,12 @@ var fishing_time := 0.0
 var bobber := Vector3.ZERO
 var nibbles := 0
 var is_special := false
-# Food on a stick: 'get', 'hold', 'roast', ... or nothing, how it is by now ('golden', 'burning', ...), and how many bites they took,
-# chewed and sticks they dropped
+# Food on a stick: 'get', 'hold', 'roast', ... or nothing, how it is by now ('golden', 'burning', ...), where it is, how many bits of it
+# have fried so far, and how many bites they took, chewed and sticks they dropped
 var meal := &""
 var stage := &""
+var food_at := Vector3.ZERO
+var fried := 0
 var is_crisp := false
 var charred := false
 var bites := 0
@@ -79,6 +81,8 @@ func copy(from: Audible) -> void:
 	fishing_time = from.fishing_time
 	nibbles = from.nibbles
 	meal = from.meal
+	stage = from.stage
+	fried = from.fried
 	charred = from.charred
 	bites = from.bites
 	chews = from.chews

@@ -14,6 +14,7 @@ func run() -> void:
 	Here.land = FlatLand.new(0.3, Vector2(0.0, 1.3), 20.0)
 	root.add_child(world)
 	_fish()
+	_fry()
 	_cook()
 	_hand_over()
 	_throw()
@@ -76,6 +77,21 @@ func _fish() -> void:
 	animal.free()
 	angler.free()
 
+# What fries comes bit by bit, more and more of it until it's on fire, and never two in one frame
+func _fry() -> void:
+	const LONGEST := 9.0
+	var quarters: Array[int] = []
+	var before := 0
+	for i in 5:
+		var begins := before
+		for frame in int(0.4 * LONGEST / STEP):
+			var fried := Cooking.fried_at(i * 0.4 + frame * STEP / LONGEST)
+			is_true(fried == before or fried == before + 1, "%d bits, and then %d" % [before, fried])
+			before = fried
+		quarters.append(before - begins)
+	for i in range(1, 4): is_true(quarters[i] > quarters[i - 1], "more and more of it: %s" % [quarters])
+	is_equal(Cooking.fried_at(9.0), Cooking.fried_at(Cooking.STAGE_STARTS.burning), "nothing fries that's on fire")
+
 func _cook() -> void:
 	var animal := _animal()
 	var state := Animal.State.new()
@@ -94,6 +110,7 @@ func _cook() -> void:
 	is_equal(skewer.stage, &"raw", "3 s of 9")
 	_go(6.0, step)
 	is_equal(skewer.stage, &"golden", "9 s of 9")
+	is_true(skewer.fried > 0, "it has fried by then")
 	_go(8.0, step)
 	is_true(skewer.stage == &"burning" and skewer.charred, "17 s of 9")
 	skewer.take({ food = "marshmallow", since = began, taken = began + 9000.0 })

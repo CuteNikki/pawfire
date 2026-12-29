@@ -48,6 +48,8 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	stone = { group = WORLD, level = 0.34, varies = 0.1 },
 	wade = { group = WORLD, level = 0.5, varies = 0.15 },
 	swim = { group = WORLD, level = 0.56, varies = 0.12 },
+	# Food over a fire: what fries, again and again
+	sear = { group = WORLD, level = 0.16, varies = 0.14 },
 	# Fallen leaves beneath a step, on top of that of the ground
 	litter = { group = WORLD, level = 0.26, varies = 0.12 },
 	landing = { group = WORLD, level = 0.42, varies = 0.15 },
@@ -150,7 +152,7 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"fire": [&"fire", &"flare", &"torch", &"lantern", &"out", &"sizzle", &"hiss", &"hiss_in_snow"],
 	&"fireworks": [&"firework", &"firework_big", &"firework_crackle", &"firework_rises"],
 	&"hugs": [&"clothes", &"pat", &"stroke"],
-	&"eating": [&"munch", &"crunch", &"chew"],
+	&"eating": [&"munch", &"crunch", &"chew", &"sear"],
 }
 
 # The kinds each sound is of. None for those of menus and messages.
