@@ -59,6 +59,8 @@ func _make(species: String) -> Animal:
 	var animal := Animal.new(Looks.random_look(PawRandom.new(7).next).merged({ species = species, clothes = "none", back = "none", hat = "none" }, true))
 	root.add_child(animal)
 	animal.set_who("someone")
+	# Only stands there: some ways to do that take the hips along
+	animal._takes = EveryWay.Fixed.new()
 	return animal
 
 func _way(way: int) -> Callable:

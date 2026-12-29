@@ -2,7 +2,7 @@ class_name Fidgets
 extends RefCounted
 ## What someone does while they only stand or sit there: ways to stay, little things they do for a moment, and what the weather, a
 ## fire or the time of day makes them do. Each changes a pose, `time` seconds after it began. What's done for a moment is over
-## before the next one can begin, `Takes.LENGTHS`.
+## before the next one can begin, `Takes.LENGTHS`. Paws ahead of a belly never go up and down in turns: they move together.
 
 ## Paws on its own head, see `Joints.paw_height`.
 const CHEEK := -1.0
@@ -19,7 +19,7 @@ const HAT := 1.5
 const PLACES: Array[StringName] = [&"", &"late", &"sun", &"rain", &"snow", &"blizzard", &"warm", &"warmLate", &"storm", &"hot", &"spring"]
 
 static var CALM: Array[Callable] = [_still, _shifts, _paws_together, _taps, _rocks]
-static var MOMENTS: Array[Callable] = [_stretches, _scratches, _looks_at_paws, _dusts, _swings_arms, _hops, _draws, _hums, _looks_out, _looks_at_tail]
+static var MOMENTS: Array[Callable] = [_stretches, _scratches, _looks_at_paws, _swings_arms, _hops, _draws, _hums, _looks_out, _looks_at_tail]
 static var LATE: Array[Callable] = [_yawns, _rubs_eye, _nods_off]
 static var SUN: Array[Callable] = [_basks, _fans, _spreads_arms]
 static var RAIN: Array[Callable] = [_huddles, _covers_head, _feels_drops, _shakes_paws, _shakes_head, _scolds, _dabbles, _squirms]
@@ -55,7 +55,6 @@ static var FACES: Dictionary[StringName, Array] = {
 	&"_stretches": [_beat(&"sleepy", &"smile", 0.5), _beat(&"closed", &"yawn", 1.3), _beat(&"happy", &"smile", 1.2)],
 	&"_scratches": [_beat(&"cozy", &"smile", 2.0), _beat(&"happy", &"smile", 0.8)],
 	&"_looks_at_paws": [_beat(&"open", &"smile", 1.2), _beat(&"open", &"oh", 0.8), _beat(&"happy", &"grin", 1.2)],
-	&"_dusts": [_beat(&"open", &"pout", 1.6), _beat(&"happy", &"smile", 1.0)],
 	&"_swings_arms": [_beat(&"open", &"pout", 2.6)],
 	&"_hops": [_beat(&"happy", &"grin", 2.0)],
 	&"_draws": [_beat(&"open", &"smile", 3.2)],
@@ -349,29 +348,12 @@ static func _looks_at_paws(pose: Joints, time: float, _effort: float) -> void:
 	var turns := sin(time * 2.7) * up
 	Arms.both(pose, Arms.PALM, up)
 	pose.left_elbow_way += turns * 0.5
-	pose.right_elbow_way -= turns * 0.5
+	pose.right_elbow_way += turns * 0.5
 	pose.left_arm_swing -= turns * 0.15
-	pose.right_arm_swing += turns * 0.15
+	pose.right_arm_swing -= turns * 0.15
 	pose.look_nod = up * 0.24
 	pose.look_turn = turns * 0.22
 	pose.chest_lean = up * 0.05
-
-
-# Off with the dust: down its belly, and one hip after the other
-static func _dusts(pose: Joints, time: float, _effort: float) -> void:
-	var up := Poses.held(0.2, 2.5, time, 0.3)
-	var strokes := sin(time * 12.0) * up
-	pose.left_arm = 0.45 - up * (0.18 - strokes * 0.1)
-	pose.right_arm = 0.45 - up * (0.18 + strokes * 0.1)
-	pose.left_arm_swing = up * (-0.95 + strokes * 0.26)
-	pose.right_arm_swing = up * (-0.95 - strokes * 0.26)
-	pose.left_elbow = up * (0.35 - sin(time * 12.0 - 0.9) * 0.3)
-	pose.right_elbow = up * (0.35 + sin(time * 12.0 - 0.9) * 0.3)
-	pose.stretch = up * 0.12
-	pose.chest_lean = up * 0.16
-	pose.look_nod = up * 0.2
-	pose.chest_twist = up * sin(time * 2.4) * 0.16
-	pose.squash = up * -0.02
 
 
 # Nothing to do: arms ahead, and arms back
@@ -430,8 +412,8 @@ static func _hums(pose: Joints, time: float, _effort: float) -> void:
 	pose.squash = absf(beat) * 0.02
 	pose.left_arm = 0.55 + beat * 0.12
 	pose.right_arm = 0.55 - beat * 0.12
-	pose.left_elbow = much * 0.9 + beat * 0.35
-	pose.right_elbow = much * 0.9 - beat * 0.35
+	pose.left_elbow = much * 0.9 + beat * beat * 0.25
+	pose.right_elbow = pose.left_elbow
 	pose.tail_wag = beat * 0.35
 
 
@@ -681,9 +663,9 @@ static func _shakes_paws(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_arm = pose.right_arm
 	var shake := sin(time * 34.0) * 0.28 * Reactions.liveliness()
 	pose.left_arm_swing = up * (-0.5 + shake * 0.4)
-	pose.right_arm_swing = up * (-0.5 - shake * 0.4)
+	pose.right_arm_swing = pose.left_arm_swing
 	pose.left_elbow = up * (0.8 - shake)
-	pose.right_elbow = up * (0.8 + shake)
+	pose.right_elbow = pose.left_elbow
 	pose.chest_lean = up * 0.08
 	pose.nod = up * 0.08
 	pose.squash = -0.03

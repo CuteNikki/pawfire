@@ -15,9 +15,8 @@ const JUMP := 0.09
 const TOUCHES := 0.11
 # How deep the middle of an arm gets into the head on its way around it, in metres
 const ARM_IN := -0.015
-# How far below the middle of a head its chin is, as a direction, and how far ahead of the chest the middle of a paw is on a belly
+# How far below the middle of a head its chin is, as a direction
 const CHIN := -0.6
-const BELLY := 0.09
 # In radians, as an arm has to go around the head for what's high up
 const POINTS_OFF := 0.65
 # For how many frames someone changes from one thing into another, at most, and how far a head gets in one of them, in metres
@@ -50,7 +49,6 @@ func run() -> void:
 	_masks()
 	_jump()
 	_chin()
-	_belly()
 	_landings()
 	_points()
 	_head_turns()
@@ -108,18 +106,6 @@ func _chin() -> void:
 		var on := animal._head.affine_inverse() * (animal._chest * ArmSpots.paw(animal, is_left))
 		is_true(on.normalized().y < CHIN, "a chin in paws has them below it, not at %.2f" % on.normalized().y)
 	animal.free()
-
-# Dusting off its belly is done from outside
-func _belly() -> void:
-	for clothes in Looks.CLOTHES:
-		var animal := _make("none", &"idle", Fidgets.CALM.size() + Fidgets.MOMENTS.find(Fidgets._dusts), clothes)
-		var least := INF
-		for i in int(LASTS / FRAME):
-			animal.update(_state(&"idle", &""), FRAME)
-			if i * FRAME < 0.7 or i * FRAME > 2.0: continue
-			for is_left: bool in [true, false]: least = minf(least, (Transform3D(Basis(animal._chest_turn), Vector3.ZERO) * ArmSpots.paw(animal, is_left)).z)
-		is_true(least > BELLY, "a paw that dusts off %s is %.1f cm ahead" % [clothes, least * 100.0])
-		animal.free()
 
 # Those who flew down there don't fall. How others land is in landings.gd.
 func _landings() -> void:
@@ -208,8 +194,8 @@ func _jump() -> void:
 			is_true(worst < JUMP, "%s after way %d in the rain: a paw jumps %.1f cm" % [its_emote if its_emote else &"notices", style, worst * 100.0])
 			animal.free()
 
-func _make(hat: String, action: StringName, style: int, clothes := "none") -> Animal:
-	var animal := Animal.new(Looks.random_look(PawRandom.new(7).next).merged({ hat = hat, clothes = clothes }, true))
+func _make(hat: String, action: StringName, style: int) -> Animal:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(7).next).merged({ hat = hat, clothes = "none" }, true))
 	root.add_child(animal)
 	animal.set_who("someone")
 	var takes := Fixed.new()

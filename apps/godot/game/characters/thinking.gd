@@ -5,7 +5,7 @@ extends RefCounted
 
 ## How long it takes to begin and to stop, in seconds, so that a single second of typing is no start either.
 const BEGINS := 0.8
-const ENDS := 0.42
+const ENDS := 0.5
 ## How long it takes to get from one way to the next, in seconds, which share of that the last one takes to end and the next one to
 ## begin, and for how long someone does the same, in seconds.
 const CHANGES := 1.1
@@ -246,15 +246,15 @@ static func _looks_forward(pose: Joints, time: float) -> void:
 	pose.tail_lift = 0.1
 
 
-# A little song while it looks for the words, from one side to the other, with its forearms along
+# A little song while it looks for the words, from one side to the other, with both paws up and down on the beat
 static func _hums(pose: Joints, time: float) -> void:
 	var beat := sin(time * 2.8)
 	pose.left_arm = 0.75
 	pose.right_arm = 0.75
-	pose.left_arm_swing = 0.1 - beat * 0.3
-	pose.right_arm_swing = 0.1 + beat * 0.3
-	pose.left_elbow = 1.6 + beat * 0.25
-	pose.right_elbow = 1.6 - beat * 0.25
+	pose.left_arm_swing = 0.1 - beat * beat * 0.15
+	pose.right_arm_swing = pose.left_arm_swing
+	pose.left_elbow = 1.5 + beat * beat * 0.2
+	pose.right_elbow = pose.left_elbow
 	pose.left_elbow_way = 0.35
 	pose.right_elbow_way = pose.left_elbow_way
 	pose.sway = beat * 0.07

@@ -90,6 +90,7 @@ func _stays_whole(species: String) -> void:
 func _stands_as_before() -> void:
 	for species: String in Looks.SPECIES:
 		var one := EveryWay.new({ species = species, clothes = "none", back = "none" })
+		one.does(&"idle", 0)
 		for i in 60: one.step(i)
 		is_equal(one.animal._legs_moved_shown, 0.0, "%s stands" % species)
 		one.animal.free()
