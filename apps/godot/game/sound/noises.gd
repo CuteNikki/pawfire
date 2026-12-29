@@ -2,7 +2,7 @@ class_name Noises
 extends RefCounted
 # What everyone sounds like, from where they are (noises.ts). What happens in one moment is told by calling its function, and
 # `update` hears the rest from what everyone does. Feet are `at`, a Vector3, and `ground` is what `Footing.felt_at` says: 'grass',
-# 'dirt', 'sand', 'wetSand', 'snow', 'wood', 'stone', 'puddle', or nothing on cloth.
+# 'dirt', 'sand', 'wetSand', 'snow', 'cloth', 'wood', 'mushroom', 'stone', 'puddle', or nothing in the water.
 
 # From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, of a snowball that
 # lands, which is up to 27 metres from whoever threw it, of one that flies past, and of a torch
@@ -75,8 +75,9 @@ func step(at: Vector3, speed: float, ground: StringName, in_water: bool, is_me: 
 
 static func _of(ground: StringName, speed: float) -> StringName:
 	match ground:
-		&"": return &"tent_floor"
-		&"wetSand": return &"wet_sand"
+		&"cloth", &"mushroom": return &"tent_floor"
+		# At the edge of the water someone may be neither in it nor on the beach
+		&"wetSand", &"": return &"wet_sand"
 		&"puddle": return &"splat_hard" if speed >= HARD else &"splat"
 	return ground
 
