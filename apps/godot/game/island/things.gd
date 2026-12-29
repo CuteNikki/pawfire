@@ -128,13 +128,15 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		decks.append(deck)
 		deck_ways.append(way)
 		if pause.is_due(): await pause.over()
-	for key in groups: _draw(groups[key].shape().mesh(), paints.things.whole)
-	if pause.is_due(): await pause.over()
+	for key in groups:
+		_draw(groups[key].shape().mesh(), paints.things.whole)
+		if pause.is_due(): await pause.over()
 	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
 	var table_casts: Array[MeshInstance3D] = []
 	for key in casts:
 		var cast := _cast(casts[key])
 		if key.begins_with("table "): table_casts.append(cast)
+		if pause.is_due(): await pause.over()
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)
