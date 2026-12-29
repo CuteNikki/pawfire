@@ -119,9 +119,14 @@ func _notification(what: int) -> void:
 # Wherever the player is, even while they type
 func _input(event: InputEvent) -> void: if WindowMode.input(event): get_viewport().set_input_as_handled()
 
+# With all of its pixels, the island is copied into the finished picture instead of drawn, and the grading reads from it
+func _tell_page() -> void: BrowserPage.show_only(get_viewport().scaling_3d_scale != 1.0 and not grading.visible)
+
 func _follow_setting(setting: StringName) -> void:
 	match setting:
-		&"brightness", &"colors": grading.follow()
+		&"brightness", &"colors":
+			grading.follow()
+			_tell_page()
 		&"display", &"monitor": WindowMode.follow(get_window())
 		&"frames", &"frames_away", &"vsync": FrameLimit.follow(not get_window().has_focus())
 		&"smoothing":
@@ -137,6 +142,7 @@ func _follow_setting(setting: StringName) -> void:
 			var is_scaled := get_viewport().scaling_3d_scale != 1.0
 			if world.scene and is_scaled != (Settings.picture_scale() != 1.0): await BrowserPage.prepare_shaders(world.season_seen())
 			get_viewport().scaling_3d_scale = Settings.picture_scale()
+			_tell_page()
 			# Shapes may be off by as much as a pixel, and these are bigger
 			get_viewport().mesh_lod_threshold = 1.0 / minf(1.0, Settings.picture_scale())
 			world.fineness = Settings.pixel_density() * Settings.picture_scale()

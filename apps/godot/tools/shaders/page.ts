@@ -1,6 +1,6 @@
 import { kindOf } from './kind';
 import { isNeverDrawn } from './never';
-import { leaveOutRepeats } from './repeats';
+import { finishedPicture, leaveOutRepeats } from './repeats';
 
 /**
  * Compiles the game's shaders before the game asks for them, and hands them over once it does. Godot makes each at the moment it's
@@ -82,6 +82,8 @@ declare global {
       part: number;
       prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How, samples: number): void;
       made(): number;
+      /** Whether the game does nothing with its finished picture but show it. */
+      onlyShows(isTrue: boolean): void;
       about(): { count: number; took: number; longest: number };
     };
   }
@@ -681,6 +683,7 @@ window.pawfireShaders = {
   part: 0,
   prepare: (season, shadows, scaled, phone, dark, how, samples) => void prepare({ season, shadows, scaled, phone, dark, samples }, how),
   made: () => 0,
+  onlyShows: (isTrue) => void (finishedPicture.isOnlyShown = isTrue),
   about: () => ({ count: 0, took: 0, longest: 0 }),
 };
 

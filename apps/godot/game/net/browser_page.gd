@@ -53,6 +53,12 @@ static func prepare_shaders(season: String, is_waiting := false, is_dark := true
 		await Engine.get_main_loop().process_frame
 	preparing -= 1
 
+# Whether the finished picture is only drawn into and then shown, so phones can draw it right onto the page (tools/shaders/repeats.ts)
+static func show_only(is_true: bool) -> void:
+	if not OS.has_feature("web"): return
+	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
+	if shaders: shaders.onlyShows(is_true)
+
 # What the game is doing and how far that is, from 0 to 1, for the page's loading screen
 static func show_progress(part: float, doing: String) -> void:
 	if not OS.has_feature("web"): return

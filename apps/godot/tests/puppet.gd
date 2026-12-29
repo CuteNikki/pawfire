@@ -4,6 +4,7 @@ extends Node
 #   camera: [[x, y, z], [x, y, z], fov]     holds the camera there, looking at the second, or null to let go of it
 #   settings: { season = "fall" }     as in game/ui/settings.gd
 #   settle: true     has the light, the weather and the season be there at once
+#   still: true     stops the time, or has it go on
 #   emote: "wave"
 #   look: { ... }     what the player looks like
 #   cast: [{ ... }]     more characters: see cast.gd. What their joints do is in `window.told` then.
@@ -52,6 +53,8 @@ func _process(_seconds: float) -> void:
 	if _held: _change(_held)
 
 func _do(what: Dictionary) -> void:
+	# With none at all, some things would be divided by it
+	if what.has("still"): Engine.time_scale = 0.000001 if what.still else 1.0
 	if what.has("settings"): Settings.change(what.settings, false)
 	if what.get("me") is Dictionary:
 		var to: Dictionary = what.me

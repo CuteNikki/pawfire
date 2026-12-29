@@ -81,6 +81,8 @@ declare global {
     corners?: Corners;
   }
   interface WebGLTexture {
+    /** What draws into it. */
+    owner?: WebGLFramebuffer;
     ways?: Map<number, { wanted: number; said: number | null; isWhole: boolean }>;
     /** Whether nobody looks at it, so it only has to be there. */
     isUnused?: boolean;
@@ -97,6 +99,13 @@ declare global {
     far?: WebGLRenderbuffer;
     draws?: string;
   }
+}
+/** What turns the page around, which not every browser has. */
+interface ClipControl {
+  readonly LOWER_LEFT_EXT: number;
+  readonly UPPER_LEFT_EXT: number;
+  readonly NEGATIVE_ONE_TO_ONE_EXT: number;
+  clipControlEXT(origin: number, depth: number): void;
 }
 type Call = (...args: never[]) => unknown;
 type AnyCall = (...args: unknown[]) => unknown;
@@ -157,6 +166,9 @@ const newSource = (): Source => ({
   one: 0,
   two: 0,
 });
+
+/** Whether the game does nothing with its finished picture but show it, so it can be drawn right onto the page: see `finished` below. */
+export const finishedPicture = { isOnlyShown: false };
 
 export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   const all = gl as unknown as Record<string, Call>;
@@ -221,7 +233,6 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     'cullFace',
     'frontFace',
     'viewport',
-    'scissor',
     'colorMask',
     'clearColor',
     'clearDepth',
@@ -236,6 +247,23 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
       if (!isSame(setting.wanted, args)) want(setting, args);
     }) as Call;
   }
+  // On the page, everything is the other way up
+  const cut = own('scissor');
+  let isTurned = false;
+  const scissor = newSetting(((x: number, y: number, wide: number, high: number) =>
+    cut(x, isTurned ? gl.drawingBufferHeight - y - high : y, wide, high)) as AnyCall);
+  gl.scissor = (...args) => {
+    if (!isSame(scissor.wanted, args)) want(scissor, args);
+  };
+  const clip = navigator.maxTouchPoints ? (gl.getExtension('EXT_clip_control') as ClipControl | null) : null;
+  const upwards = newSetting(((isUp: boolean) => clip?.clipControlEXT(isUp ? clip.LOWER_LEFT_EXT : clip.UPPER_LEFT_EXT, clip.NEGATIVE_ONE_TO_ONE_EXT)) as AnyCall, [true]);
+  const turnPage = (isNow: boolean) => {
+    if (isNow === isTurned) return;
+    isTurned = isNow;
+    want(upwards, [!isNow]);
+    scissor.said = null;
+    if (scissor.wanted.length) want(scissor, scissor.wanted);
+  };
   // The same, for colors and how see-through they are at once
   gl.blendFunc = (from, to) => gl.blendFuncSeparate(from, to, from, to);
   gl.blendEquationSeparate = (colors, see) => {
@@ -255,6 +283,10 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   let boundToDraw: WebGLFramebuffer | null = null;
   let boundToRead: WebGLFramebuffer | null = null;
   let page: WebGLFramebuffer | null = null;
+  // And Godot has another one, which it draws all of the game into, upside down, to put that onto the page as the last thing it does. Phones
+  // write as many pixels as the page has to their memory for that, and get them from there again. So once it's known which one that is, it's
+  // the page as well, the other way up.
+  let finished: WebGLFramebuffer | null = null;
   const settleDrawnTo = (wanted = drawnTo) => {
     if (wanted === boundToDraw) return;
     if (readFrom === wanted) {
@@ -268,13 +300,21 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     if (readFrom !== boundToRead) bindTarget(gl.READ_FRAMEBUFFER, (boundToRead = readFrom));
   };
   gl.bindFramebuffer = (target, next) => {
-    const to = next === page ? null : next;
-    if (target !== gl.READ_FRAMEBUFFER) drawnTo = to;
+    if (!finishedPicture.isOnlyShown) finished = null;
+    const to = next === page || next === finished ? null : next;
+    if (target !== gl.READ_FRAMEBUFFER) {
+      drawnTo = to;
+      turnPage(!!next && next === finished);
+    }
     if (target !== gl.DRAW_FRAMEBUFFER) readFrom = to;
   };
   const deleteTarget = own('deleteFramebuffer');
   gl.deleteFramebuffer = (which) => {
     if (which) {
+      if (which === finished) {
+        finished = null;
+        turnPage(false);
+      }
       if (which === drawnTo) drawnTo = null;
       if (which === readFrom) readFrom = null;
       if (which === boundToDraw) boundToDraw = null;
@@ -335,7 +375,10 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   gl.framebufferTexture2D = (target, at, kind, picture, level) => {
     settleTargets();
     const to = targetOf(target);
-    if (to && at === gl.COLOR_ATTACHMENT0) to.colors = picture ?? undefined;
+    if (to && at === gl.COLOR_ATTACHMENT0) {
+      to.colors = picture ?? undefined;
+      if (picture) picture.owner = to;
+    }
     else if (to) (to.depths ??= new Set()).add(at);
     attachPicture(target, at, kind, picture, level);
   };
@@ -894,6 +937,16 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
       return before(...args);
     }) as Call;
   }
+  // The last thing there is to a frame: the finished picture, put onto the page
+  const drawCorners = gl.drawArrays.bind(gl);
+  gl.drawArrays = (kind, first, count) => {
+    if (clip && finishedPicture.isOnlyShown && !drawnTo && !isTurned && !switches.get(gl.RASTERIZER_DISCARD)?.wanted[0]) {
+      const shown = places.get(gl.TEXTURE0 * 0x10000 + gl.TEXTURE_2D)?.wanted?.owner;
+      if (shown && shown === finished) return;
+      finished = shown ?? null;
+    }
+    drawCorners(kind, first, count);
+  };
   const setPicture = all.texImage2D as unknown as AnyCall;
   all.texImage2D = ((target: number, level: number, kind: number, wide: number, high: number, ...others: unknown[]) => {
     const isUnused = placeOf(target).wanted?.isUnused;
