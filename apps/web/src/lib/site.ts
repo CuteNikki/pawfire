@@ -6,9 +6,16 @@ export const SITE_ABOUT =
 export const GAME_URL = process.env['NEXT_PUBLIC_GAME_URL'] || 'http://localhost:5173';
 export const REPOSITORY_URL = 'https://github.com/CuteNikki/pawfire';
 
+/** The programs for computers, in the newest release at GitHub that isn't only a try. */
+export const DOWNLOADS = [
+  { system: 'Windows', file: 'pawfire-windows.zip' },
+  { system: 'Linux', file: 'pawfire-linux.tar.gz' },
+].map(({ system, file }) => ({ system, href: `${REPOSITORY_URL}/releases/latest/download/${file}` }));
+
 /** The parts of the front page. */
 export const PARTS = [
   { id: 'animals', title: 'Animals' },
   { id: 'together', title: 'What to do' },
+  { id: 'download', title: 'Download' },
   { id: 'questions', title: 'Questions' },
 ] as const;

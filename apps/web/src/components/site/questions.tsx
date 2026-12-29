@@ -10,6 +10,11 @@ const QUESTIONS = [
       "No. Pick a name and an animal, and you're in. If you sign in with Discord, you keep your characters and your catches on every device, and you can add friends, make a camp of your own and talk with your voice.",
   },
   {
+    question: 'Do I have to download something?',
+    answer:
+      "No, it runs in your browser. The version for Windows and Linux is there if you like it better: unpack it anywhere and start Pawfire. It's new, so Windows may say that it doesn't know it yet. Then click More info, and Run anyway.",
+  },
+  {
     question: 'How many friends can I bring?',
     answer: 'Your own camp has room for 12, you included. The big island, where everyone meets, has room for 100.',
   },

@@ -1,7 +1,9 @@
-import { Gamepad2, Monitor, Smartphone } from 'lucide-react';
+import { Download, Gamepad2, Monitor, Smartphone } from 'lucide-react';
 import Image from 'next/image';
 
+import { Button } from '@/components/ui/button';
 import { rems } from '@/lib/pictures';
+import { DOWNLOADS } from '@/lib/site';
 
 import { Arrives } from './arrives';
 import { SectionTitle } from './section';
@@ -13,7 +15,10 @@ const DEVICES = [
 ];
 
 export const Devices = () => (
-  <section className='shell grid grid-cols-1 items-center gap-[clamp(2.5rem,6vw,5.5rem)] part lg:grid-cols-[5fr_7fr]'>
+  <section
+    id='download'
+    className='shell grid grid-cols-1 items-center gap-[clamp(2.5rem,6vw,5.5rem)] part lg:grid-cols-[5fr_7fr]'
+  >
     <div>
       <SectionTitle lines={['Open a tab,', "and you're there."]} />
       <Arrives as='ul' turn={1} className='grid gap-5.5'>
@@ -24,6 +29,25 @@ export const Devices = () => (
             <span className='col-start-2 text-base leading-snug text-muted-foreground'>{about}</span>
           </li>
         ))}
+      </Arrives>
+      <Arrives turn={2} className='mt-9 grid gap-3.5 border-t pt-7'>
+        <h3 className='text-[1.4rem] leading-tight'>Or have it on your computer</h3>
+        <p className='text-base leading-snug text-muted-foreground'>
+          The same game with the same friends, in a window of its own.
+        </p>
+        <div className='flex flex-wrap gap-3'>
+          {DOWNLOADS.map(({ system, href }) => (
+            <Button key={system} variant='outline' size='sm' asChild>
+              <a href={href}>
+                <Download aria-hidden />
+                <span>
+                  <span className='sr-only'>Download for </span>
+                  {system}
+                </span>
+              </a>
+            </Button>
+          ))}
+        </div>
       </Arrives>
     </div>
     <Arrives
