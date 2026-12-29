@@ -16,8 +16,8 @@ var nature := "summer"
 var lightning := {}
 # While there are any, or null
 var fireworks: Fireworks
-# Whether the player is in a tent or has another roof above them
-var has_roof := false
+# What the player has above them: 'tent', 'shelter' for one of boards, straw or a mushroom, or nothing
+var roof := &""
 # Whether it's the home screen, where the fire is only there behind the music
 var is_home := false
 # Whether there are animals at all, where the birds and gulls are that are awake, and the closest bee, or null
@@ -73,6 +73,15 @@ const THUNDER_FIRST := 0.15
 const THUNDER_LAST := 6.0
 const MISSED := 1.0
 const FAINT := 0.6
+# How much of what's outside is left in a tent, all of it together about 5 dB less. Cloth takes the most away from what's high, so it gets
+# duller as well.
+const IN_TENT := {
+	&"wind": 0.65, &"gale": 0.55, &"blizzard": 0.5, &"leaves": 0.4, &"rain": 0.4, &"sea": 0.55, &"river": 0.55, &"fire": 0.8, &"crickets": 0.55,
+	&"bird": 0.55, &"gull": 0.55, &"owl": 0.65, &"thunder": 0.6, &"strike": 0.5,
+}
+# How loud the rain is on its cloth, and how much of the rain is left below any other roof, which is open to all sides
+const ON_CLOTH := 0.4
+const IN_SHELTER := 0.8
 # How far sound gets, in metres per second: a rocket is seen before it's heard
 const SOUND := 343.0
 # From how far away fireworks can be heard, in metres, and how much of them is left in a tent
@@ -155,7 +164,9 @@ var _flames := Vector3.ZERO
 var _fire_share := 1.0
 # Whether any fire burns at all. Without one, `_flames` is where the last one went out.
 var _burns := false
+# How much the player is in a tent, and below another roof
 var _tented := 0.0
+var _sheltered := 0.0
 # How much the river flows at each of its bends, for the island they belong to
 var _flows: PackedFloat32Array
 var _flows_on: Land
@@ -228,22 +239,25 @@ func _look_for_river(ears: Vector3) -> void:
 		_bank = loud
 		_bank_at = at
 
+# How much gets to the player of something outside
+func _outside(what: StringName) -> float: return lerpf(1.0, IN_TENT[what], _tented)
+
 func _blow(seconds: float, ears: Vector3) -> void:
 	# Snow swallows a lot of it
 	var clear := 1.0 - 0.4 * snow
 	# Nor is there much to hear of it in the rain, unless it's a storm
 	var drowned := (1.0 - rain * (1.0 - wind)) ** 2
 	var rough := smoothstep(ROUGH, 1.0, wind)
-	_tented += (float(has_roof) - _tented) * (1.0 - exp(-6.0 * seconds))
-	# Cloth keeps some of it out
-	var outside := 1.0 - 0.4 * _tented
+	var gets_there := 1.0 - exp(-6.0 * seconds)
+	_tented += (float(roof == &"tent") - _tented) * gets_there
+	_sheltered += (float(roof == &"shelter") - _sheltered) * gets_there
 	var gust := db_to_linear(lerpf(GUSTS, STORM_GUSTS, rough) * (Wind.gust_at(ears) - USUAL_GUST))
-	_gale.set_volume(rough * outside * gust)
-	_blizzard.set_volume(rough * snow * outside * gust)
-	_wind.set_volume((1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned * gust)
-	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust)
-	_rain.set_volume(rain * (1.0 - 0.7 * _tented))
-	_rain_on_tent.set_volume(rain * _tented)
+	_gale.set_volume(rough * gust * _outside(&"gale"))
+	_blizzard.set_volume(rough * snow * gust * _outside(&"blizzard"))
+	_wind.set_volume((1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned * gust * _outside(&"wind"))
+	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust * _outside(&"leaves"))
+	_rain.set_volume(rain * _outside(&"rain") * lerpf(1.0, IN_SHELTER, _sheltered))
+	_rain_on_tent.set_volume(rain * _tented * ON_CLOTH)
 
 func _flow(seconds: float) -> void:
 	var ease_by := 1.0 - exp(-EASE * seconds)
@@ -252,12 +266,13 @@ func _flow(seconds: float) -> void:
 	_stream = lerpf(_stream, _bank, ease_by)
 	_laps = lerpf(_laps, _around, ease_by)
 	_lapping.set_volume(_laps)
-	_waves.set_volume(_sea * (0.75 + 0.25 * wind) * (1.0 - (1.0 - LEFT_WAVES) * rough), _shore_at)
-	_surf.set_volume(_sea * rough, _shore_at)
-	_river.set_volume(_stream, _bank_at)
+	var sea := _sea * _outside(&"sea")
+	_waves.set_volume(sea * (0.75 + 0.25 * wind) * (1.0 - (1.0 - LEFT_WAVES) * rough), _shore_at)
+	_surf.set_volume(sea * rough, _shore_at)
+	_river.set_volume(_stream * _outside(&"river"), _bank_at)
 
 func _burn(ears: Vector3) -> void:
-	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) * _fire_share if _burns else 0.0, _flames)
+	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) * _fire_share * _outside(&"fire") if _burns else 0.0, _flames)
 	if not _burns: return
 	_hiss()
 	var drops := floori(SharedTime.exact / SIZZLES)
@@ -294,7 +309,8 @@ func _thunder(seconds: float, ears: Vector3) -> void:
 		# From where it's seen, which is off the beach as seen from the middle of the island
 		if is_close: way = ((LightningBolt.off_the_beach(one.turn, Here.land) - ears) * Vector3(1, 0, 1)).normalized()
 		var place := ears + way * SOMEWHERE
-		Sounds.play_from(&"strike" if is_close else &"thunder", place, 1.0 if is_close else 1.0 - (1.0 - FAINT) * one.far)
+		if is_close: Sounds.play_from(&"strike", place, _outside(&"strike"))
+		else: Sounds.play_from(&"thunder", place, (1.0 - (1.0 - FAINT) * one.far) * _outside(&"thunder"))
 
 # Everything of a rocket is heard as much later than it's seen as it's far away
 func _celebrate(ears: Vector3) -> void:
@@ -330,7 +346,7 @@ func _live(ears: Vector3) -> void:
 	var out := float(animals)
 	var day := out * (1.0 - dark)
 	var dry := 1.0 - maxf(rain, snow)
-	_crickets.set_volume(out * CRICKETS[nature] * maxf(0.0, dark * 2.0 - 1.0) * dry * _meadow)
+	_crickets.set_volume(out * CRICKETS[nature] * maxf(0.0, dark * 2.0 - 1.0) * dry * _meadow * _outside(&"crickets"))
 	if bee is Vector3 and animals: _bee.set_volume(Sounds.fading(ears.distance_to(bee), REACH[&"bee"]), bee)
 	else: _bee.set_volume(0.0)
 	var random := _calls(&"bird", BIRDS[nature] * out * _songs() * (0.15 + 0.85 * dry))
@@ -348,13 +364,13 @@ func _live(ears: Vector3) -> void:
 	random = _calls(&"gull", day * (0.3 + 0.7 * dry))
 	if random:
 		var gull := _one_around(&"gull", gulls, ears, random)
-		if gull >= 0: Sounds.play_at(&"gull", gulls[gull], REACH[&"gull"])
+		if gull >= 0: Sounds.play_at(&"gull", gulls[gull], REACH[&"gull"], _outside(&"gull"))
 	# Somewhere in the woods, wherever that is
 	random = _calls(&"owl", out * dry if dark > 0.7 else 0.0)
 	if random:
 		var volume := random.between(0.4, 1.0)
 		var turn := random.next() * TAU
-		Sounds.play_from(&"owl", ears + Vector3(sin(turn), 0.0, cos(turn)) * SOMEWHERE, volume * _treetops)
+		Sounds.play_from(&"owl", ears + Vector3(sin(turn), 0.0, cos(turn)) * SOMEWHERE, volume * _treetops * _outside(&"owl"))
 	random = _calls(&"grasshopper", GRASSHOPPERS[nature] * day * dry)
 	if random:
 		var square := _square_around(&"grasshopper", ears, random)
@@ -391,7 +407,7 @@ static func _one_beside(all: PackedVector3Array, one: int, random: PawRandom) ->
 	for i in all.size(): if i != one and all[i].distance_to(all[one]) < SQUARES[&"bird"]: there.append(i)
 	return there[int(random.next() * there.size())] if there else one
 
-func _sing(place: Vector3, take: int, random: PawRandom) -> void: Sounds.play_take(&"bird", take, random.next() * 2.0 - 1.0, place, REACH[&"bird"])
+func _sing(place: Vector3, take: int, random: PawRandom) -> void: Sounds.play_take(&"bird", take, random.next() * 2.0 - 1.0, place, REACH[&"bird"], _outside(&"bird"))
 
 # Whether one of a kind calls now, as often as there are `many` of it, from 0 to 1. When it does, and everything about it, is up to
 # the time, so that everyone hears the same: it comes with the chances for that.
