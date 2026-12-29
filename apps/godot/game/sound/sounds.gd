@@ -114,10 +114,10 @@ static func the() -> Sounds:
 # octave higher, and `after` in how many seconds. Without it being there yet, it's just not heard.
 static func play(name: StringName, volume := 1.0, pitch := 1.0, after := 0.0) -> void: the()._play(name, volume, pitch, after, null)
 
-# The same from a place that can be heard from `reach` metres away. Returns what plays it, or null, for `fade_out`.
-static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.0, pitch := 1.0, after := 0.0) -> Node:
+# The same from a place that can be heard from `reach` metres away, without the first `skip` seconds of it. Returns what plays it, or null, for `fade_out`.
+static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.0, pitch := 1.0, after := 0.0, skip := 0.0) -> Node:
 	var away := the().ears.position.distance_to(place)
-	return the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null)
+	return the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null, skip)
 
 # The same for what everyone around hears at once: always that `take` of it, counted on and on, and exactly that pitch, where
 # `higher` goes from -1 to 1 for as much as the recipe says it varies
