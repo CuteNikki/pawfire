@@ -94,6 +94,8 @@ static func findings(report: Dictionary, names_others := true) -> Array[String]:
 	var paused := scenes.filter(func(scene: Dictionary) -> bool: return scene.played.foreign >= FOREIGN_EACH)
 	if paused.size() >= FOREIGN_SCENES:
 		found.append("There are short pauses in %d of %d scenes that don't come from the game. Something else on your device was busy, so close other programs and tabs and run it again." % [paused.size(), scenes.size()])
+	var making: Array = (scenes + report.qualities).filter(func(scene: Dictionary) -> bool: return scene.played.get("making", 0) >= FOREIGN_EACH)
+	if making: found.append("Your graphics card needs new shaders when the quality or the season changes, and can't draw while it makes them. The game stutters for some seconds then.")
 	_find_others(report, found, names_others)
 	_compare_ends(scenes, found)
 	_compare_threads(report, found)
@@ -146,7 +148,7 @@ static func worst(report: Dictionary, count := WORST) -> Array:
 
 # What most of a long frame was for
 static func cause_of(hitch: Dictionary) -> StringName:
-	if hitch.scripts + hitch.drawing < hitch.gap * FrameSums.OWN: return &"other"
+	if hitch.scripts + hitch.drawing < hitch.gap * FrameSums.OWN: return &"shaders" if hitch.get("shaders", false) else &"other"
 	return &"drawing" if hitch.drawing > hitch.scripts else &"game"
 
 static func _add_stops(report: Dictionary, found: Array[String]) -> void:
@@ -284,6 +286,7 @@ static func _describe(scene: Dictionary, is_kept: bool) -> Array:
 		"making the island took %s" % _ms(scene.loading) if scene.loading else null,
 		scene.arriving.hitches.map(func(hitch: Dictionary) -> String: return _hitch("arriving", scene.arriving.hitch_count, hitch)),
 		"%d of %d hitches aren't the game's" % [played.foreign, played.hitch_count] if played.foreign else null,
+		"%d of %d hitches came while new shaders were made" % [played.making, played.hitch_count] if played.get("making", 0) else null,
 		played.hitches.map(func(hitch: Dictionary) -> String: return _hitch("hitch", played.hitch_count, hitch)),
 	]
 
@@ -328,7 +331,7 @@ static func text(report: Dictionary) -> String:
 	var slowest := worst(report)
 	if slowest: lines.append_array(["", "The longest frames of the whole run:", _table(slowest.map(func(one: Dictionary) -> Array:
 		var hitch: Dictionary = one.hitch
-		var why: String = { &"other": "not the game's", &"drawing": "drawing %s" % _ms(hitch.drawing), &"game": "scripts %s: %s" % [_ms(hitch.scripts), _parts(hitch.most, 1)] }[cause_of(hitch)]
+		var why: String = { &"other": "not the game's", &"shaders": "while new shaders were made", &"drawing": "drawing %s" % _ms(hitch.drawing), &"game": "scripts %s: %s" % [_ms(hitch.scripts), _parts(hitch.most, 1)] }[cause_of(hitch)]
 		return [_ms(hitch.gap), "%s, %s%s" % [one.what, why, _brings(hitch)]]))])
 	if report.get("trace"): lines.append_array(["", "How the whole run went, in up to %d seconds of a scene at a time, and until when:" % LINE_SECONDS, _describe_trace(report.trace),
 		"main and other: how many million steps a second the game's thread and another one do, card: how many thousand million the graphics card does, copy: how many GB a second the other one copies, asks: how long an answer from the graphics process takes, behind: until it has drawn everything, waits: how late pictures begin, late: the other thread's clock"

@@ -116,12 +116,12 @@ func _end_drawing() -> void:
 	}
 
 # A frame lasts until the next one begins. All times are in ms: `at` is since `record`, `gap` how long it was, `scripts` how much
-# of that the scripts worked and `parts` for what, `drawing` how long it took to tell the graphics card what to draw, and `card`
-# how long that took for it, or 0 where nobody can say.
+# of that the scripts worked and `parts` for what, `drawing` how long it took to tell the graphics card what to draw, `card` how
+# long that took for it, or 0 where nobody can say, and `shaders` whether the page had it make new shaders meanwhile.
 func _finish(now: int) -> void:
 	_frames.append(_counts.merged({
 		at = (_began - _start) / MILLISECOND, gap = (now - _began) / MILLISECOND, scripts = (_drawing_from - _began) / MILLISECOND,
-		drawing = (_done - _drawing_from) / MILLISECOND,
+		drawing = (_done - _drawing_from) / MILLISECOND, shaders = BrowserPage.makes_shaders(),
 	}))
 	_counts = {}
 

@@ -32,6 +32,10 @@ func sums() -> void:
 	is_near(found.low, 1000 / 30.0, "the slowest hundredth", 1e-9)
 	is_equal([found.middle, found.slowest, found.hitch_count, found.foreign], [10.0, 50.0, 1, 1], "one that stands out, which the game had nothing to do with")
 	is_equal(found.away, 50.0, "how long it was away")
+	frames[-1].shaders = true
+	var made := FrameSums.of(frames, 10.0)
+	is_equal([made.hitch_count, made.foreign, made.making, made.away], [1, 0, 1, 0.0], "one that came while the graphics card made new shaders")
+	is_equal([BenchmarkReport.cause_of(found.hitches[0]), BenchmarkReport.cause_of(made.hitches[0])], [&"other", &"shaders"], "what either is from")
 	is_equal(found.stays, [[1, 0.995], [5, 0.005]], "how long each stays")
 	is_equal(found.parts, [["others", 1.5], ["sky", 0.5]], "what the scripts do")
 	is_near(found.hitches[0].sent, 3.0, "what came to the graphics card", 1e-9)

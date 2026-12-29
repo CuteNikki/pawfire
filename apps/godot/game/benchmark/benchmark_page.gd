@@ -192,7 +192,7 @@ static func _drawn(points: Array, spans: Array, about: Array, unit: String) -> V
 		}),
 	], 6))
 
-const CAUSES: Dictionary[StringName, String] = { &"other": "Something else on your device", &"drawing": "Something new to draw", &"game": "A lot to do for the game" }
+const CAUSES: Dictionary[StringName, String] = { &"other": "Something else on your device", &"shaders": "New shaders for the graphics card", &"drawing": "Something new to draw", &"game": "A lot to do for the game" }
 
 func _worst(report: Dictionary) -> Variant:
 	# One for each scene

@@ -40,7 +40,7 @@ static func _largest(spent: Dictionary, frames := 1) -> Array:
 static func _describe_hitch(frame: Dictionary, before: Dictionary) -> Dictionary:
 	return {
 		at = frame.at, gap = frame.gap, scripts = frame.scripts, drawing = frame.drawing, most = _largest(frame.parts).slice(0, TOLD_PARTS),
-		sent = maxf(0.0, (frame.memory - before.memory) / MEGABYTE), made = maxi(0, int(frame.nodes - before.nodes)),
+		shaders = frame.get("shaders", false), sent = maxf(0.0, (frame.memory - before.memory) / MEGABYTE), made = maxi(0, int(frame.nodes - before.nodes)),
 	}
 
 # How long the slowest frame took in each part of the time, in ms. Where a frame goes on for longer than that, it's in all of them.
@@ -62,6 +62,7 @@ static func over_time(frames: Array[Dictionary], pieces := PIECES) -> PackedFloa
 #   scripts, drawing, card: what a frame takes on average, and parts: what the scripts do in it, the longest first
 #   hitches: the worst ones in the order they came in, and hitch_count: how many there were in all
 #   foreign: how many of those came from something else than the game, which was done long before, and away: how long the longest took
+#   making: how many came while the graphics card had to make new shaders, as many can't draw anything meanwhile
 #   calls, triangles, shadow_triangles, interface_calls, memory in MB
 #   line: how it went over time, see `over_time`, and seconds: how long all of it was
 # `refresh` is how long the screen shows each picture for.
@@ -80,14 +81,17 @@ static func of(frames: Array[Dictionary], refresh: float) -> Dictionary:
 	var spent := {}
 	var hitches: Array[Dictionary] = []
 	var foreign := 0
+	var making := 0
 	var away := 0.0
 	for i in frames.size():
 		var frame := frames[i]
 		for part: StringName in frame.parts: spent[part] = spent.get(part, 0) + frame.parts[part]
 		if frame.gap <= usual * HITCH_TIMES or frame.gap <= usual + HITCH_LONGER: continue
 		if frame.scripts + frame.drawing < frame.gap * OWN:
-			foreign += 1
-			away = maxf(away, frame.gap)
+			if frame.get("shaders", false): making += 1
+			else:
+				foreign += 1
+				away = maxf(away, frame.gap)
 		hitches.append(_describe_hitch(frame, frames[maxi(0, i - 1)]))
 	var worst := hitches.duplicate()
 	worst.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.gap > b.gap)
@@ -97,7 +101,7 @@ static func of(frames: Array[Dictionary], refresh: float) -> Dictionary:
 		frames = frames.size(), fps = SECOND / mean(gaps) if gaps else 0.0, low = SECOND / mean(slow) if slow else 0.0,
 		middle = usual, slowest = gaps[0] if gaps else 0.0,
 		stays = stays.map(func(one: int) -> Array: return [one, float(counts[one]) / gaps.size()]),
-		parts = _largest(spent, maxi(1, frames.size())), hitches = worst, hitch_count = hitches.size(), foreign = foreign, away = away,
+		parts = _largest(spent, maxi(1, frames.size())), hitches = worst, hitch_count = hitches.size(), foreign = foreign, making = making, away = away,
 		line = over_time(frames), seconds = (frames[-1].at + frames[-1].gap - frames[0].at) / SECOND if frames else 0.0,
 	}
 	for part: String in ["scripts", "drawing", "card", "calls", "triangles", "shadow_triangles", "interface_calls", "memory"]: found[part] = mean(_all(frames, part))

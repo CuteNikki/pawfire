@@ -53,6 +53,13 @@ static func prepare_shaders(season: String, is_waiting := false, is_dark := true
 		await Engine.get_main_loop().process_frame
 	preparing -= 1
 
+# Whether some are still being made, also once nobody waits for them anymore
+static func makes_shaders() -> bool:
+	if not OS.has_feature("web"): return false
+	if not _shaders: _shaders = JavaScriptBridge.get_interface("window").pawfireShaders
+	return _shaders != null and _shaders.areComing
+static var _shaders: JavaScriptObject
+
 # Whether the finished picture is only drawn into and then shown, so phones can draw it right onto the page (tools/shaders/repeats.ts)
 static func show_only(is_true: bool) -> void:
 	if not OS.has_feature("web"): return
