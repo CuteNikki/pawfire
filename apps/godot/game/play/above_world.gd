@@ -51,9 +51,7 @@ func take_out(label: Control) -> void:
 
 # Where it is from now on, or nowhere to be seen
 func place(label: Control, at: Vector3) -> void: _spots[label] = at
-func hide_label(label: Control) -> void:
-	_spots.erase(label)
-	label.visible = false
+func hide_label(label: Control) -> void: if _spots.erase(label): label.visible = false
 
 func update(camera: Camera3D) -> void:
 	_shown.clear()

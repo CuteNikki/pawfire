@@ -754,12 +754,15 @@ func _show_others(now: float, seconds: float) -> void:
 	var bottom := sides[PLANE_BOTTOM]
 	var here := me.at()
 	var names: StringName = Settings.of(&"names")
+	var hides_all := names == &"nobody"
+	var hides_most := names == &"friends"
 	for id in others:
 		var other := others[id]
 		var at := other.at()
 		var middle := at + MIDDLE
 		var outside := maxf(maxf(left.distance_to(middle), right.distance_to(middle)), maxf(top.distance_to(middle), bottom.distance_to(middle)))
-		other.tag.is_nameless = names == &"nobody" or (names == &"friends" and not session.friend_calls.is_close(id))
+		var is_nameless: bool = hides_all or (hides_most and not session.friend_calls.is_close(id))
+		if other.tag.is_nameless != is_nameless: other.tag.is_nameless = is_nameless
 		var has_label := other.show_at(session.clock, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
 		if has_label or other.tag.slot: above.place(other.tag, other.label_spot())
 		else: above.hide_label(other.tag)

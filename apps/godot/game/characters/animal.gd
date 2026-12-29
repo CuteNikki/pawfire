@@ -1058,8 +1058,19 @@ func _set_paint() -> void:
 
 # Shapes by how far away it is
 
+## By what share of it a distance has to be another one to look for a better shape, and what that was the last time, and how it was seen.
+const SAME_DISTANCE := 0.01
+var _seen_from := -1.0
+var _seen_how := Vector4.ZERO
+
+
 ## Leaves out what can't be seen from this far away, in metres.
 func set_distance(distance: float, crowded: bool) -> void:
+	var view := Vector4(pixel, fineness, float(crowded), float(has_lines))
+	# Hardly anyone is so much closer from one frame to the next that it matters
+	if absf(distance - _seen_from) < SAME_DISTANCE * distance and view == _seen_how and _key == _wanted_key and _caster_key == _wanted_caster: return
+	_seen_from = distance
+	_seen_how = view
 	var away := distance / (CROWDED if crowded else 1.0)
 	_is_plain = away * smaller() > LINES_END * (LINGERS if _is_plain else 1.0)
 	# Bigger pixels hide more of a shape, also those that are only drawn that big
