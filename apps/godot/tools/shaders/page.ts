@@ -84,14 +84,14 @@ declare global {
   }
 }
 
-/** The same as Godot asks for, but for the better graphics card, where there are two. */
+/** What the page itself needs, as the world is drawn elsewhere and then put there, and on the better graphics card, where there are two. */
 const ATTRIBUTES: WebGLContextAttributes = {
   alpha: false,
-  depth: true,
+  depth: false,
   stencil: false,
   antialias: false,
   premultipliedAlpha: true,
-  preserveDrawingBuffer: true,
+  preserveDrawingBuffer: false,
   powerPreference: 'high-performance',
 };
 /** For what is never drawn with: as little as there can be, and Godot only finds out that it takes none of its numbers. */
@@ -188,23 +188,6 @@ class Compiler {
     };
     this.warmer = new Warmer(gl);
     this.listen();
-    this.remember();
-  }
-
-  /** The game asks for this in every frame, and the browser would have it wait until the graphics card is done with everything before. */
-  private remember() {
-    const { gl } = this;
-    const [enable, disable, getParameter] = [gl.enable.bind(gl), gl.disable.bind(gl), gl.getParameter.bind(gl)];
-    let isScissor = false;
-    gl.enable = (what) => {
-      if (what === gl.SCISSOR_TEST) isScissor = true;
-      enable(what);
-    };
-    gl.disable = (what) => {
-      if (what === gl.SCISSOR_TEST) isScissor = false;
-      disable(what);
-    };
-    gl.getParameter = (what: number) => (what === gl.SCISSOR_TEST ? isScissor : getParameter(what));
   }
 
   /** From now on, the game gets what's ready. */
