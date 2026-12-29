@@ -72,7 +72,7 @@ describe.skipIf(!url)('those who look after a camp', () => {
     doors = new Doors(database, moderation, team);
   };
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, benchmarks, accounts, migrations`;
     await database.get();
   });
   beforeEach(async () => {

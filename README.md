@@ -166,6 +166,9 @@ anything: only their own voice, for game moderators to play until one of them is
 Game moderation > History has everything they did for a year: warnings, kicks and bans, and who ended them, reports they dealt with, who was
 picked and removed, announcements, changes to everyone's camp and where they were unseen.
 
+Whoever runs the benchmark can share what it found. That says a lot about their device and nothing about who they are. Developers read those under
+Escape > Game moderation > Benchmarks. They stay for 90 days, and never more than the newest 200.
+
 ### At a camp
 
 Owners can send players out of their camp, or keep them out until they let them in again under Camp > People. They can also pick up to ten

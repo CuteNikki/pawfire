@@ -59,7 +59,7 @@ describe.skipIf(!url)('moderation', () => {
   let annas: Camp;
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, benchmarks, accounts, migrations`;
     await database.get();
   });
   const start = async () => {

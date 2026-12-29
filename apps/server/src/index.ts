@@ -16,6 +16,8 @@ import {
 import { readDevelopers, setUpAccounts } from './accounts';
 import type { Visitor } from './accounts/accounts';
 import { addressOf } from './address';
+import { BenchmarkStore } from './benchmarks/benchmark-store';
+import { benchmarkRoutes } from './benchmarks/routes';
 import type { Camp } from './camps/camp';
 import { CampHistory } from './camps/camp-history';
 import { CampStore } from './camps/camp-store';
@@ -288,6 +290,7 @@ const server = Bun.serve<SocketData>({
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
     ...(moderation && doors && team && visitors && moderationRoutes(moderation, doors, team, visitors)),
+    ...(database && visitors && benchmarkRoutes(new BenchmarkStore(database), visitors)),
   },
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,

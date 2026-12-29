@@ -39,7 +39,7 @@ describe.skipIf(!url)('signing in with the program', () => {
   const sql = new SQL(url ?? '');
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, benchmarks, accounts, migrations`;
   });
   afterAll(async () => {
     await Promise.all([game.stop(true), discord.stop(true), sql.close()]);

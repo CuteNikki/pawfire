@@ -27,7 +27,7 @@ describe.skipIf(!url)('the server', () => {
   let address: string;
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, benchmarks, accounts, migrations`;
     await database.get();
     // Where nobody keeps any settings
     folder = await mkdtemp(join(tmpdir(), 'server-'));
