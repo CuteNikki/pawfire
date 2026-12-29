@@ -9,6 +9,8 @@ extends RefCounted
 # How far off to the side it goes, in radians: as far as leaves the spot in the picture, and not at all if not even the least does
 const MOST := 0.95
 const LEAST := 0.2
+# The same for whoever sits across a table, who is hidden just as much, and is better seen from between both
+const ACROSS := 1.2
 const STEP := 0.05
 # How far from the middle of the picture the spot may be, as a share of half its width
 const IN_PICTURE := 0.7
@@ -17,6 +19,9 @@ const KEEPS := 4.0
 # How finely it looks for something in the way, in metres, and how far above the ground it stays for that
 const LOOKS_EVERY := 0.25
 const ABOVE_GROUND := 0.2
+# What has a roof, and how high up all of it ends, in metres
+const ROOFED: Array[StringName] = [&"tent", &"shelter"]
+const ROOFS := 3.4
 # Parts of the way there at which the camera has to have room as well
 const ON_THE_WAY: Array[float] = [0.35, 0.7, 1.0]
 
@@ -38,6 +43,12 @@ func update(player: Player, others: Array[Prop]) -> void:
 		_doing = now
 		orbit.forget_turns()
 	elif now and orbit.was_turned: _kept_at = eyes
+
+# While the camera is on its way up from a board, already to where it sees whoever sits across. That way nothing turns.
+func see_across(player: Player, friend: Vector3, others: Array[Prop]) -> void:
+	var eyes := player.eyes()
+	var to: Variant = found(player.orbit, eyes, Vector3(friend.x, eyes.y, friend.z), ACROSS, others)
+	if to != null: player.orbit.yaw = to
 
 static func _doing_now(player: Player) -> StringName:
 	if not player.is_playing: return &""
@@ -81,11 +92,21 @@ static func _sees(from: Vector3, spot: Vector3, others: Array[Prop]) -> bool:
 		before = at
 	return true
 
+# Whether the camera would be in all that makes up a tree, or a tent or a shelter, or right above it
+static func _is_in(prop: Prop, at: Vector3) -> bool:
+	var flying: Dictionary = PropKinds.KINDS[prop.kind].flying
+	var is_tree: bool = flying and flying.as_a == &"tree"
+	if not is_tree and not prop.kind in ROOFED: return false
+	if prop.form < 0: Surfaces._look_at(prop)
+	var wide: float = flying.reach * prop.scale if is_tree else prop.reach
+	return Vector2(at.x - prop.x, at.z - prop.z).length() < wide and at.y < prop.y + (flying.high if is_tree else ROOFS) * prop.scale
+
 # Whether nothing would be between the player and the camera, or around it
 static func _has_room(orbit: OrbitCamera, eyes: Vector3, yaw: float, others: Array[Prop]) -> bool:
 	var to := orbit.place_at(eyes, yaw)
 	var steps := ceili(eyes.distance_to(to) / LOOKS_EVERY)
 	var before := eyes
+	for prop: Prop in Here.land.near(to.x, to.z) + others: if _is_in(prop, to) and not _is_in(prop, eyes): return false
 	# What they sit at is close to them on every side
 	for i in range(2, steps + 2):
 		var at := eyes.lerp(to, i / float(steps))

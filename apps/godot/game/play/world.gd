@@ -132,6 +132,7 @@ func _init(its_session: Session) -> void:
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
+	table.lifted.connect(func(friend: Vector3) -> void: aside.see_across(player, friend, _things()))
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)

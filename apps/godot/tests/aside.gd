@@ -77,6 +77,11 @@ func _finds_a_side(orbit: OrbitCamera, land: Land) -> void:
 	var other := orbit.place_at(eyes, -ViewAside.MOST)
 	var second := land.place(&"pine", Point.new(other.x, other.z), 0.4)
 	is_equal(ViewAside.found(orbit, eyes, fire, ViewAside.MOST, [pine, second] as Array[Prop]), null, "or not at all")
+	# Nor into a tent, through its open side
+	orbit.yaw = 0.0
+	var tent := land.place(&"tent", Point.new(camera.x, camera.z), 2.4)
+	is_near(ViewAside.found(orbit, eyes, fire, ViewAside.MOST, [tent] as Array[Prop]), -ViewAside.MOST, "and from a tent", 0.001)
+	orbit.yaw = 0.1
 	# One that is only in front of the bobber
 	var spot := eyes + Vector3(0, -1, -4)
 	var between := orbit.place_at(eyes, ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none)).lerp(spot, 0.7)
