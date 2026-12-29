@@ -78,6 +78,8 @@ var _cooked: Dictionary[StringName, Cooked] = {}
 var _last: Dictionary[StringName, int] = {}
 var _others_at: Dictionary[StringName, int] = {}
 var _own_at: Dictionary[StringName, int] = {}
+# What plays the last one of each from around the player, how loud that is, and how much there had been of it before
+var _others_by: Dictionary[StringName, Dictionary] = {}
 var _free: Array[AudioStreamPlayer] = []
 var _free_around: Array[AudioStreamPlayer3D] = []
 var _playing := 0
@@ -232,7 +234,10 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 		return null
 	var one := cooked(name)
 	var before := _own_at if is_own else _others_at
-	if one == null or (_playing >= MOST and not is_own) or now - before.get(name, -APART) < APART: return null
+	if one == null: return null
+	# Of all who do the same at once, the closest is heard, whoever comes first
+	if now - before.get(name, -APART) < APART and (is_own or not _make_way(name, volume)): return null
+	if _playing >= MOST and not is_own: return null
 	var count := one.variants.size()
 	var variant: int = (_last.get(name, -1) + 1 + randi() % maxi(1, count - 1)) % count if take < 0 else take % count
 	_last[name] = variant
@@ -243,6 +248,7 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.stream = one.variants[variant]
 	player.bus = recipe.group
 	player.pitch_scale = pitch * 2.0 ** (randf_range(-varies, varies) if take < 0 else higher * varies)
+	if not is_own: _others_by[name] = { player = player, stream = player.stream, volume = volume, often = _often.get(name, Vector2.ZERO) }
 	var left := _again(name, volume, now) if not is_own or not recipe.group in IN_SIGHT else 1.0
 	player.volume_linear = recipe.level * volume * left * (MIDDLE if place == null else 1.0)
 	if place != null: player.attenuation_filter_cutoff_hz = NO_FILTER if recipe.group == SoundRecipes.WORLD and not recipe.has(&"far") else FILTER
@@ -250,6 +256,16 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.play(skip)
 	played.emit(name, volume, pitch, place)
 	return player
+
+# Stops one from around the player that has just begun, for a louder one of its kind. Returns whether it did.
+func _make_way(name: StringName, volume: float) -> bool:
+	var last := _others_by[name]
+	if volume <= last.volume: return false
+	if last.player.playing and last.player.stream == last.stream:
+		last.player.stop()
+		_is_free(last.player)
+	_often[name] = last.often
+	return true
 
 # How much of a sound is left after all of its kind that were heard a moment ago
 func _again(name: StringName, volume: float, now: int) -> float:
@@ -264,14 +280,19 @@ func _player(place: Variant) -> Node:
 		if _free: return _free.pop_back()
 		var player := AudioStreamPlayer.new()
 		_set_up(player)
-		player.finished.connect(func() -> void: _playing -= 1; _free.append(player))
+		player.finished.connect(_is_free.bind(player))
 		return player
 	var around: AudioStreamPlayer3D = _free_around.pop_back() if _free_around else null
 	if around == null:
 		around = make_placed()
-		around.finished.connect(func() -> void: _playing -= 1; _free_around.append(around))
+		around.finished.connect(_is_free.bind(around))
 	around.position = place
 	return around
+
+func _is_free(player: Node) -> void:
+	_playing -= 1
+	if player is AudioStreamPlayer3D: _free_around.append(player)
+	else: _free.append(player)
 
 func _set_up(player: Node) -> void:
 	player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if _is_sampled else AudioServer.PLAYBACK_TYPE_STREAM
