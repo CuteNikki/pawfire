@@ -140,7 +140,10 @@ static func make_triangle() -> ArrayMesh:
 
 func has_shadows() -> bool: return sun.shadow_enabled
 
-func set_shadows(shadows: String, distance := "usual") -> void: sun.set_kind(shadows, distance)
+func set_shadows(shadows: String, distance := "usual") -> void:
+	sun.set_kind(shadows, distance)
+	# Whoever moves has none of their own then
+	ContactShadow.under_everyone = shadows == "off" or shadows == "static"
 
 # What a camp's sky is like at a moment on the server's clock, the same for everyone. `own` has what the player picked for
 # themselves in the settings, if anything: an hour, a weather, a season, and "on" or "off" for the aurora.
