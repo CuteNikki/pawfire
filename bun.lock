@@ -43,6 +43,13 @@
         "vite": "^8.4.6",
       },
     },
+    "apps/godot/tools": {
+      "name": "@campfire/godot-tools",
+      "version": "0.1.0",
+      "dependencies": {
+        "livekit-client": "^2.26.3",
+      },
+    },
     "apps/server": {
       "name": "@campfire/server",
       "version": "0.1.0",
@@ -111,6 +118,8 @@
     "@bufbuild/protobuf": ["@bufbuild/protobuf@1.10.1", "", {}, "sha512-wJ8ReQbHxsAfXhrf9ixl0aYbZorRuOWpBNzm8pL8ftmSxQx/wnJD5Eg861NwJU/czy2VXFIebCeZnZrI9rktIQ=="],
 
     "@campfire/game": ["@campfire/game@workspace:apps/game"],
+
+    "@campfire/godot-tools": ["@campfire/godot-tools@workspace:apps/godot/tools"],
 
     "@campfire/server": ["@campfire/server@workspace:apps/server"],
 

@@ -1,7 +1,4 @@
-// bun tools/voice/build.ts <folder>: makes voices.js, which the page loads for those who use the voice chat. LiveKit's library is
-// the one that Pawfire has.
-const PAWFIRE = `${import.meta.dir}/../../../../apps/game`;
-
+// bun tools/voice/build.ts <folder>: makes voices.js, which the page loads for those who use the voice chat.
 export async function buildVoices(folder: string) {
   const { outputs } = await Bun.build({
     entrypoints: [`${import.meta.dir}/page.ts`],
@@ -10,13 +7,6 @@ export async function buildVoices(folder: string) {
     minify: true,
     format: 'iife',
     target: 'browser',
-    plugins: [
-      {
-        name: 'livekit',
-        setup: (build) =>
-          void build.onResolve({ filter: /^livekit-client$/ }, () => ({ path: Bun.resolveSync('livekit-client', PAWFIRE) })),
-      },
-    ],
   });
   return outputs[0]!;
 }
