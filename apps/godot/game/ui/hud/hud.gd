@@ -11,9 +11,11 @@ const TALKS := {
 const ROW := 36.0
 const LOST := "Connection lost, reconnecting..."
 const TICK := 0.5
+# How far above the edge of the screen hints are
+const HINTS := 80.0
 
-# What the chat has to leave free at the top for fingers
-var above_chat := 0.0
+# How high what's at the top left is, and in the middle there, each with the gap next to it
+var _high: Dictionary[StringName, float] = { &"left": 0.0, &"middle": 0.0 }
 var _wheel: Wheel
 var _wheel_name := &""
 var _wheel_about := {}
@@ -326,23 +328,25 @@ func render() -> Variant:
 			H.row(_talk_button(&"party"), 0, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }) if is_touch and _has_talk(&"party") else null,
 			H.view(PartyList, {}, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
 		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"modulate": Color(1, 1, 1, 0.0 if is_typing or is_behind else 1.0) }),
-		H.keyed(&"left", H.made(_free(beside, [_ghost() if is_touch else null, H.view(Numbers, { &"edges": beside + Vector4(0, ROW + 8 if is_touch and _ghost() else 0.0, 0, 0) })], Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN, { &"visible": not is_typing }), _measure_left)),
-		_free(below, [
+		H.keyed(&"left", H.made(_free(beside, [_ghost() if is_touch else null, H.view(Numbers, { &"edges": beside + Vector4(0, ROW + 8 if is_touch and _ghost() else 0.0, 0, 0) })], Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN, { &"visible": not is_typing }), _measure.bind(&"left"))),
+		H.made(_free(below, [
 			_ghost() if not is_touch else null,
 			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
 			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
-		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN),
+		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
-		_free(_edges(0, TouchStick.room() if is_touch else 80.0), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END),
+		_free(_edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END),
 		_free(_edges(0, 16), [H.made(H.view(TablePanel, { &"open": open_wheel }, { &"visible": not is_quiet }), func(table: TablePanel) -> void: _table = table)], H.MIDDLE, Control.SIZE_SHRINK_END) if state.board else null,
 	]
 
 # The chat goes below what's there on phones
-func _measure_left(room: Control) -> void:
+func _measure(room: Control, what: StringName) -> void:
 	var inner := room.get_child(0) as Control
 	var tell := func() -> void:
 		var high := inner.get_combined_minimum_size().y
-		above_chat = high + 8 if high else 0.0
+		_high[what] = high + 8 if high else 0.0
 		props.ui.place_chat()
 	inner.minimum_size_changed.connect(tell)
 	tell.call()
+
+func above_chat() -> float: return maxf(_high.left, _high.middle)

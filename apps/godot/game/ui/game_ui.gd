@@ -84,7 +84,7 @@ func place_chat() -> void:
 	if UiState.the.is_in_menu():
 		chat.props = { &"edges": Ui.safe + Vector4(EDGE, ROW, EDGE, EDGE), &"place": Vector2(1, 0 if Ui.is_narrow() else 1) }
 	elif Ui.device == &"touch":
-		chat.props = { &"edges": Ui.safe + Vector4(small, ROW + hud.above_chat, PARTY if UiState.the.party_others() else small, small), &"place": Vector2.ZERO }
+		chat.props = { &"edges": Ui.safe + Vector4(small, ROW + hud.above_chat(), PARTY if UiState.the.party_others() else small, small), &"place": Vector2.ZERO }
 	else: chat.props = { &"edges": Vector4(EDGE, ROW, EDGE, EDGE), &"place": Vector2(0, 1) }
 	if not chat.is_inside_tree(): return
 	# On phones it's in front of that menu
