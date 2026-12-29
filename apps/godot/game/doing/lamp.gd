@@ -12,12 +12,13 @@ extends Node3D
 #
 # `kind` is what to hear, while `is_out`, and `at` is where that comes from. `strength` is how bright it is, from 0 to 1.
 
-# How long it takes to get it out and to put it away, in seconds
+# How long it takes to get it out and to put it away, in seconds. It's gone about when the paw is down, see `Animal.LETS_GO`.
 const DRAW_OUT := 0.55
-const DRAW_AWAY := 0.45
-# The way of the paw that holds it, seen from the chest, in metres: from the back, past the side, to the front
-const FROM_BACK := Vector3(0.1, 0.02, -0.17)
-const PAST := Vector3(0.56, 0.2, -0.02)
+const DRAW_AWAY := 0.6
+# From where on it shines on the way out. On the way back it goes out first, and only then the paw goes down.
+const LIGHTS_UP := 0.75
+# Where the paw holds it, seen from the chest, in metres. The arm goes there from wherever it is, and back, and it grows and shrinks in
+# the paw: nobody reaches behind their back for it, where an arm this short would only fold up.
 const IN_FRONT := Vector3(0.3, 0.09, 0.17)
 # How much further out and up it's held while sitting, for a lantern to clear the legs, in metres
 const SITTING := Vector3(0.1, 0.07, -0.02)
@@ -73,7 +74,7 @@ var _glass := MeshInstance3D.new()
 var _halo := MeshInstance3D.new()
 var _flames := Flames.new()
 var _paint: ShaderMaterial
-# How far it's out, from 0 on its owner's back to 1 in front of them
+# How far it's out, from 0 for not at all to 1 for all of it
 var _drawn := 0.0
 # From 0 to 1, how much it sits
 var _seated := 0.0
@@ -140,18 +141,16 @@ func reach(seconds: float, has_no_paws := false) -> void:
 	var out := (on or tried) and not has_no_paws
 	_drawn = clampf(_drawn + (seconds / DRAW_OUT if out else -seconds / DRAW_AWAY), 0.0, 1.0)
 	_seated += (float(_animal.emote == &"sit") - _seated) * (1.0 - exp(-8.0 * seconds))
-	_animal.has_lamp = _drawn > 0.0
-	if _drawn == 0.0: return
-	var part := Poses.smooth(0.0, 1.0, _drawn)
-	var paw := FROM_BACK.lerp(PAST, part).lerp(PAST.lerp(IN_FRONT, part), part) + SITTING * _seated * _drawn
-	var deep := clampf(-_animal.global_position.y - WADES_FROM, 0.0, WADES_MOST) * _drawn
-	_animal.lamp = paw + Vector3(deep * WADES_OUT, deep, 0.0)
+	_animal.has_lamp = out or _drawn > LIGHTS_UP
+	if not _animal.has_lamp: return
+	var deep := clampf(-_animal.global_position.y - WADES_FROM, 0.0, WADES_MOST)
+	_animal.lamp = IN_FRONT + SITTING * _seated + Vector3(deep * WADES_OUT, deep, 0.0)
 
 
 # After the animal has moved
 func update(seconds: float) -> void:
 	visible = _drawn > 0.1 and _animal.is_visible_in_tree()
-	light.glow = Poses.smooth(0.7, 1.0, _drawn)
+	light.glow = Poses.smooth(LIGHTS_UP, 1.0, _drawn)
 	if _drawn == 0.0:
 		_before = Vector3.INF
 		_swing.reset()
