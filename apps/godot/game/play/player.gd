@@ -151,6 +151,8 @@ const OFFER_STAYS := 0.2
 # How often it looks for snow within reach, in seconds
 const SNOW_SEEN := 0.25
 const PROUD := Angler.PROUD
+# How far whoever still walks as they choose something has to turn for that to be a new way, in radians
+const TURNS_AWAY := 0.6
 # Whoever is faster than this is on their way, in m/s
 const SPEED_ASLEEP := 0.05
 
@@ -223,6 +225,8 @@ var _looks_up := 0.0
 var _ran := false
 # How they turn around while they sit or lie
 var _scoots := Scoots.new()
+# Where they still walked as they chose something to do, or nowhere
+var _walked_on := Vector2.ZERO
 var _tap_keys := 0
 var _tap_left := 0.0
 var _drift := Vector3.ZERO
@@ -314,6 +318,16 @@ func _halt() -> void:
 	speed = 0.0
 	body.vx = 0.0
 	body.vz = 0.0
+
+# Where they walk, or nowhere. A key that's still held from before they chose something else doesn't count until it's let go of, or it
+# would end that at once.
+func _direction() -> Vector2:
+	var pushed := controls.direction()
+	if _walked_on and pushed and absf(pushed.angle_to(_walked_on)) < TURNS_AWAY: return Vector2.ZERO
+	_walked_on = Vector2.ZERO
+	return pushed
+
+func _stop_walking() -> void: _walked_on = controls.direction()
 
 # --- Emotes
 
@@ -527,6 +541,7 @@ func dance_along() -> void:
 	var other: RemoteAvatar = _others.get(neighbor.get("id", ""))
 	var dance := other.animal.dance() if other else null
 	if not dance: return
+	_stop_walking()
 	_choose(&"dance")
 	act(&"dance", dance)
 
@@ -556,7 +571,7 @@ func act(what: StringName, dance: Choreography = null, other := "") -> void:
 	_low = 0
 	# Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first, or the last steps
 	# would end an emote that lasts until the player moves.
-	if not controls.direction():
+	if not _direction():
 		_halt()
 		_drift = Vector3.ZERO
 	tell()
@@ -593,6 +608,7 @@ func _is_open(other: RemoteAvatar) -> bool: return other.animal.emote == &"openA
 func _touch(what: StringName, id: String) -> void:
 	var whom: RemoteAvatar = _others.get(id)
 	if not is_playing or not whom or _errand: return
+	_stop_walking()
 	if what == &"hug" and not _is_open(whom):
 		if emote_now() == &"openArms":
 			stop_emote()
@@ -810,6 +826,7 @@ func offer_food() -> void:
 func accept_food() -> void:
 	var other: RemoteAvatar = _others.get(neighbor.get("id", ""))
 	if not other or not neighbor.treat or _errand: return
+	_stop_walking()
 	_errand = { touch = &"food", to = neighbor.id, left = ERRAND_SECONDS }
 	if Exact.hypot(other.pose.x - body.x, other.pose.z - body.z) < ARMS_LENGTH: _finish_errand()
 	elif Animal.is_lasting(emote_now()): stop_emote()
@@ -1071,11 +1088,11 @@ func _get_up(seconds: float) -> void:
 	_looks_up = LOOKS_UP
 	var place := _place_to_stand()
 	if not place:
-		if not controls.direction():
+		if not _direction():
 			me.warn("No room to stand up", WARNS)
 			_gets_up = false
 	elif place.x == body.x and place.z == body.z and place.yaw == yaw: _low = 0
-	elif not controls.direction() and not is_touching() and not _patting: _step_to(place, func() -> void: _seat = {})
+	elif not _direction() and not is_touching() and not _patting: _step_to(place, func() -> void: _seat = {})
 
 # How low they can get right here, with what they have. `asks` is whether they want to know why not any lower.
 func _lowest(asks := false) -> int:
@@ -1130,7 +1147,7 @@ func walk(seconds: float) -> void:
 		controls.take_sink()
 		if heading != null: yaw += angle_difference(yaw, heading) * (1 - exp(-14 * seconds))
 		return
-	var pushed := controls.direction()
+	var pushed := _direction()
 	var is_steering := pushed != Vector2.ZERO
 	# Up on the keyboard is away from the camera
 	var ahead := Vector2(sin(orbit.yaw), cos(orbit.yaw))
@@ -1296,7 +1313,7 @@ func _room_to_turn(way: float) -> float:
 func _stay(seconds: float) -> void:
 	leave_plans()
 	speed = 0.0
-	var kept := table.keep(body, yaw, seconds, controls.take_jump(), controls.direction())
+	var kept := table.keep(body, yaw, seconds, controls.take_jump(), _direction())
 	yaw = kept.yaw
 	if not body.grounded: me.animal.stop_looping()
 	# The camera is behind them when they look up from the board
@@ -1418,6 +1435,7 @@ func _sit_down(free: Dictionary, game: String) -> void:
 		me.warn("Nobody can see me", NO_SEAT)
 		return
 	if Animal.is_lasting(emote_now()): stop_emote()
+	_stop_walking()
 	leave_plans(false, false, true, true)
 	me.thrower.stop()
 	_go_on_to_seat(table.way_to(free, body.place()), 0, free, game)
@@ -1481,6 +1499,7 @@ func cook(food: String) -> void:
 		best = spot
 		break
 	if Animal.is_lasting(emote_now()): stop_emote()
+	_stop_walking()
 	leave_plans(false, false, true, true)
 	_unsettled = INF
 	_seat = { x = best.x, z = best.y, yaw = atan2(fire.x - best.x, fire.z - best.y), left = ERRAND_SECONDS, arrive = _begin_cooking.bind(food) }
@@ -1502,6 +1521,7 @@ func take_offer() -> void:
 		# Whoever is there first picks one of them
 		&"play": if offer.seat.other: _sit_down(offer.seat, offer.seat.game)
 		&"sit":
+			_stop_walking()
 			if _offered_seat.has("yaw"): _sit_on(_offered_seat)
 			else: emote(&"sit")
 		&"kindle": session.kindle()
