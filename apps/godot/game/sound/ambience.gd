@@ -103,6 +103,12 @@ const INLAND := 4.0
 const CALMS := 8.0
 # What's left of the waves for someone far out, as they break at the beach
 const OUT_AT_SEA := 0.25
+# What's around whoever swims or stands on a dock: the same waves, but quiet ones right there. How loud, from how far off the coast on,
+# in metres, and up to how far above the water.
+const LAPS := 0.5
+const LAPS_FROM := 1.0
+const LAPS_ALL := 8.0
+const LAPS_HIGH := 14.0
 # How quickly the sea and the river get louder and quieter, as a share of the rest of the way per second
 const EASE := 2.5
 # What's only in some direction is this far away, in metres
@@ -115,6 +121,7 @@ var _leaves := Sounds.loop(&"leaves")
 var _rain := Sounds.loop(&"rain")
 var _rain_on_tent := Sounds.loop(&"rain_on_tent")
 var _waves := Sounds.loop(&"waves", true)
+var _lapping := Sounds.loop(&"waves")
 var _surf := Sounds.loop(&"surf", true)
 var _river := Sounds.loop(&"river", true)
 var _crickets := Sounds.loop(&"crickets")
@@ -134,6 +141,8 @@ var _treetops := 0.0
 var _shore := 0.0
 var _shore_at := Vector3.ZERO
 var _sea := 0.0
+var _around := 0.0
+var _laps := 0.0
 var _bank := 0.0
 var _bank_at := Vector3.ZERO
 var _stream := 0.0
@@ -182,6 +191,7 @@ func _look(ears: Vector3) -> void:
 	_meadow = from_land.call(REACH[&"crickets"], 0.0)
 	_look_for_sea(ears)
 	_look_for_river(ears)
+	_around = LAPS * smoothstep(LAPS_FROM, LAPS_ALL, coast) * Sounds.fading(ears.y, LAPS_HIGH)
 	var fire := Here.burning_near(ears.x, ears.z)
 	_burns = fire != null
 	if fire: _flames = Vector3(fire.x, land.terrain_height(fire.x, fire.z), fire.z)
@@ -234,6 +244,8 @@ func _flow(seconds: float) -> void:
 	var rough := smoothstep(ROUGH, 1.0, wind)
 	_sea = lerpf(_sea, _shore, ease_by)
 	_stream = lerpf(_stream, _bank, ease_by)
+	_laps = lerpf(_laps, _around, ease_by)
+	_lapping.set_volume(_laps)
 	_waves.set_volume(_sea * (0.75 + 0.25 * wind) * (1.0 - (1.0 - LEFT_WAVES) * rough), _shore_at)
 	_surf.set_volume(_sea * rough, _shore_at)
 	_river.set_volume(_stream, _bank_at)
@@ -384,4 +396,4 @@ func _calls(kind: StringName, many: float) -> PawRandom:
 	return random if random.next() < many else null
 
 func stop() -> void:
-	for one: SoundLoop in [_wind, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _surf, _river, _crickets, _bee, _fire]: one.stop()
+	for one: SoundLoop in [_wind, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _lapping, _surf, _river, _crickets, _bee, _fire]: one.stop()

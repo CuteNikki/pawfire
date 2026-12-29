@@ -16,6 +16,7 @@ func run() -> void:
 	await process_frame
 	birds()
 	over_water()
+	loops()
 
 # What someone hears at a spot for so many seconds
 func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambience:
@@ -88,3 +89,26 @@ func over_water() -> void:
 	var woods := listen(above(11.4, 6), 1.0, night)
 	is_true(there._leaves._wanted < beach._leaves._wanted and beach._leaves._wanted < woods._leaves._wanted * 0.6, "leaves over the water %.2f, at the beach %.2f, in the woods %.2f" % [there._leaves._wanted, beach._leaves._wanted, woods._leaves._wanted])
 	is_true(there._crickets._wanted < beach._crickets._wanted * 0.6, "crickets over the water %.2f, at the beach %.2f" % [there._crickets._wanted, beach._crickets._wanted])
+
+	# Water around the swimmer, however far the beach is, but not on land, by the river or high up in the air
+	var far := listen(above(57, 106), 5.0)
+	is_true(far._lapping._wanted > 0.4 and far._lapping._wanted > far._waves._wanted, "water around someone far out: %.2f, and %.2f of the beach" % [far._lapping._wanted, far._waves._wanted])
+	for spot: Vector3 in [above(18, 63), above(30, -40), above(-31, -14), above(57, 106, 30.0)]:
+		is_true(listen(spot, 5.0)._lapping._wanted < 0.02, "but not at %s: %.2f" % [spot, listen(spot, 5.0)._lapping._wanted])
+
+# --- Everyone hears the same
+
+func loops() -> void:
+	var one := Sounds.loop(&"waves")
+	var other := Sounds.loop(&"waves", true)
+	var stream := Sounds.the().cooked(&"waves").variants[0] as AudioStreamOggVorbis
+	var round_length := stream.get_length() - stream.loop_offset
+	SharedTime.exact = BEGINS
+	var part := one._part_now(stream)
+	is_near(one._part_now(stream), part, "two who come at the same moment hear the same part", 1e-4)
+	SharedTime.exact += round_length * 3 + 1.0
+	is_near(fposmod(one._part_now(stream) - part, round_length), 1.0, "and someone who comes later as well", 1e-3)
+	one.set_volume(1.0)
+	one.step(0.1)
+	is_near(fposmod(other._part_now(stream) - one._part_now(stream), round_length), round_length / 2.0, "the second one of them isn't at the same part", 1e-3)
+	one.stop()
