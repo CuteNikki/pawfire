@@ -1131,7 +1131,10 @@ func _towards(x: float, z: float) -> Vector2:
 func walk(seconds: float) -> void:
 	orbit.keeps_up = flight != &""
 	if flight == &"up":
-		if table.sits: table.forget()
+		if table.sits:
+			# Nobody can play from up there
+			table.forget()
+			session.get_up()
 		_soar(seconds)
 		return
 	# Down on a fire is down as well, though nobody gets to stand there: it sends them up again like everyone else

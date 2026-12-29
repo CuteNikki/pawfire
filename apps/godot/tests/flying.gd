@@ -4,11 +4,15 @@ extends "res://tests/checks.gd"
 
 class Listener extends Connection:
 	var said := []
+	# What else they said
+	var all: Array[String] = []
 	func _init() -> void: pass
 	func open() -> void: pass
 	func step() -> void: pass
 	func is_open() -> bool: return true
-	func send(event: Dictionary) -> void: if event.type == "ghost": said.append(event.duplicate(true))
+	func send(event: Dictionary) -> void:
+		all.append(event.type)
+		if event.type == "ghost": said.append(event.duplicate(true))
 	func ping() -> void: pass
 
 const HIGH := 60.0
@@ -43,6 +47,9 @@ func run() -> void:
 	smoothly_up_and_down()
 	onto_a_fire()
 	far_out()
+	Ui.game = UiGame.new()
+	world.player.is_playing = true
+	from_a_bench()
 	world.free()
 	session.free()
 
@@ -173,3 +180,13 @@ func is_smooth(what: String, does: Callable) -> void:
 		speed = now
 	print("  %s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])
 	is_true(sudden < SUDDEN and fastest < FASTEST, "%s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])
+
+# Whoever flies off in the middle of a game gets up, or the other one would wait for them
+func from_a_bench() -> void:
+	answer(false, false)
+	line.all.clear()
+	world.table._seated = { table = 0, seat = 0 }
+	press()
+	answer(false, true)
+	walk(0.5)
+	is_equal([world.table.sits, line.all.count("get-up")], [false, 1], "gives the seat back, once")
