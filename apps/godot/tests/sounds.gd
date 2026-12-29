@@ -71,16 +71,18 @@ func run() -> void:
 	await wait(2.0)
 	is_true(bite in sounds._free_around, "and there for the next one")
 
-	# In a crowd, someone else's step a moment ago doesn't take the player's own away
-	var steps := [0]
-	var count := func(_name: StringName, _volume: float, _pitch: float, place: Variant) -> void: if place == null: steps[0] += 1
-	sounds.played.connect(count)
-	for i in 3:
-		Sounds.play_at(&"dirt", Vector3(3, 0, 0), REACH)
-		Sounds.play_at(&"dirt", Sounds.the().ears.position, REACH)
-		await wait(0.1)
-	sounds.played.disconnect(count)
-	is_equal(steps[0], 3, "every step of the player's own is heard")
+	# Someone else's step a moment ago doesn't take the player's own away, not even of someone who stands right in them
+	var here := Sounds.the().ears.position
+	for place: Vector3 in [here + Vector3(3, 0, 0), here + Vector3(0.3, 0, 0), here]:
+		var steps := [0]
+		var count := func(_name: StringName, _volume: float, _pitch: float, _place: Variant) -> void: steps[0] += 1
+		for i in 3:
+			Sounds.play_at(&"dirt", place, REACH)
+			sounds.played.connect(count)
+			Sounds.play_at(&"dirt", here, REACH, 1.0, 1.0, 0.0, 0.0, true)
+			sounds.played.disconnect(count)
+			await wait(0.1)
+		is_equal(steps[0], 3, "every step of the player's own is heard with someone %.1f m away" % place.distance_to(here))
 
 	# From places: the camera looks along -z, so +x is on the right
 	Sounds.listen(Vector3(10, 1, 10), 0.0)
@@ -95,7 +97,7 @@ func run() -> void:
 		var strength := func(place: Variant) -> float:
 			await peaks(func() -> void:
 				sounds._often.clear()
-				sounds._play(name, 1.0, 1.0, 0.0, place, 0.0, 0))
+				sounds._play(name, 1.0, 1.0, 0.0, place, place == null, 0.0, 0))
 			return _strength
 		var own: float = await strength.call(null)
 		var beside: float = await strength.call(Vector3(10, 1, 9))

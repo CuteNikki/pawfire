@@ -20,6 +20,7 @@ func run() -> void:
 	sounds.played.connect(func(name: StringName, volume: float, _pitch: float, _place: Variant) -> void: heard.append("%s %.2f" % [name, volume]))
 	await create_timer(0.1).timeout
 	await feet()
+	await in_each_other()
 	await doing()
 	around()
 	thunder()
@@ -169,6 +170,29 @@ func doing() -> void:
 	var from := Time.get_ticks_usec()
 	for i in 100: noises.update(0.016, all, "ben")
 	print("  a full camp takes %.2f ms" % ((Time.get_ticks_usec() - from) / 100000.0))
+
+# Two of them stand in each other and do the same at the same moment: what the player does is heard whatever the other one does
+func in_each_other() -> void:
+	Sounds.listen(Vector3.ZERO, 0.0)
+	var noises := Noises.new()
+	var all: Dictionary[String, Audible] = { "ben": Audible.new(), "cat": Audible.new() }
+	all["cat"].at = Vector3(0.2, 0, 0)
+	noises.update(0.1, all, "ben")
+	await since()
+	var ways: Dictionary[String, Callable] = {
+		"step": func(at: Vector3, is_me: bool) -> void: noises.step(at, 6.4, &"grass", false, is_me),
+		"stamp": func(at: Vector3, is_me: bool) -> void: noises.stamp(at, false, &"grass", false, is_me),
+		"walk through leaves": func(at: Vector3, is_me: bool) -> void: noises.litter(at, 6.4, 7, 1.0, is_me),
+		"jump": func(at: Vector3, is_me: bool) -> void: noises.jump(at, false, is_me),
+		"jump out of the water": func(at: Vector3, is_me: bool) -> void: noises.jump(at, true, is_me),
+	}
+	for how in ways:
+		ways[how].call(all["cat"].at, false)
+		ways[how].call(Vector3.ZERO, true)
+		is_equal((await since()).size(), 2, "both of them %s" % how)
+	for one: Audible in all.values(): one.emote = &"hug"
+	noises.update(0.1, all, "ben")
+	is_equal((await since()).size(), 2, "both of them hug")
 
 func around() -> void:
 	Here.land = Round.new()
