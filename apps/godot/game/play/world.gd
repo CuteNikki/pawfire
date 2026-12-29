@@ -628,10 +628,12 @@ static func _beneath(at: Vector3, ground: StringName) -> StringName: return Foot
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
 	var one: Avatar = everyone.get(id)
+	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
+	# None gets further than those in the water
+	if at.distance_to(Sounds.the().ears.position) > Noises.USUAL: return
 	var is_me: bool = id == session.you
 	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.sneaks(is_me) if pose.low else 1.0, _beneath(at, ground))
 	_litter(at, ground, pose.speed, is_me, Noises.sneaks(is_me) if pose.low else 1.0)
-	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
 # The fallen leaves around a paw, unless they are in a puddle or beneath snow
 func _litter(at: Vector3, ground: StringName, speed: float, is_me: bool, extra := 1.0) -> void:
