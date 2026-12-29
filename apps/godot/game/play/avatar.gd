@@ -119,6 +119,7 @@ var _had_floatie := false
 var _is_in_fire := false
 # How many times they moved, or what they do went on, by now: whoever looks at everyone in each frame can leave out those who didn't
 var changes := 0
+var _faces := 0.0
 var _heard := -1
 # What they were last seen to do that has a word above their head
 var _acts := &""
@@ -214,8 +215,12 @@ func place(to: Pose) -> void:
 func _put(to: Pose) -> void:
 	changes += 1
 	pose.copy(to)
-	animal.position = Vector3(to.x, to.y + _lift - _behind, to.z)
-	animal.rotation.y = to.yaw
+	# Moving something takes a while even if it stays right there, with all that hangs on it
+	var spot := Vector3(to.x, to.y + _lift - _behind, to.z)
+	if spot != animal.position: animal.position = spot
+	if to.yaw != _faces:
+		_faces = to.yaw
+		animal.rotation.y = to.yaw
 
 # Hides the names of those who are `away` metres from the player, and what they say from even further
 func fade_label(away: float, is_crowded: bool) -> bool:
