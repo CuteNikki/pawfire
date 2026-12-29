@@ -17,7 +17,7 @@ static func parts(world: World) -> Array[Array]:
 	var far_away := heaven.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D)
 	var fires := things.get_children().filter(func(one: Node) -> bool: return one is MultiMeshInstance3D)
 	return [
-		["nothing, to see how exact this is", _hide([])],
+		["any change, to see how exact this is", _hide([])],
 		["other players", _hide(others)],
 		["your own character", _hide([world.me])],
 		["simple shadows further away", _hide([world.far_shadows])],
