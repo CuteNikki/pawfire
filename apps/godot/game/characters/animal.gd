@@ -368,6 +368,9 @@ const PAW_ON_GROUND := 0.017
 const IS_IN_WATER := 3
 const TAKES_HOLD := 0.3
 const LETS_GO := 0.42
+## From how far an arm swings back its paw takes longer for both, up to how far and how much, as it goes all the way around from behind the back.
+const COMES_AROUND := Vector2(0.4, 1.1)
+const COMES_LATER := 0.8
 ## How far it leans into a curve for each m/s and radian a second, and how far ahead it looks into it, in radians.
 const BANKS := 0.012
 const BANKS_MOST := 0.2
@@ -2675,14 +2678,17 @@ func _hold(seconds: float) -> void:
 			right = one.right
 	var follow := 1.0 - exp(-24.0 * seconds)
 	# An empty paw has time to come back, which may be all the way from behind its back
-	_left_grips = move_toward(_left_grips, float(has_left), seconds / (TAKES_HOLD if has_left else LETS_GO))
-	_right_grips = move_toward(_right_grips, float(has_right), seconds / (TAKES_HOLD if has_right else LETS_GO))
+	_left_grips = move_toward(_left_grips, float(has_left), seconds / ((TAKES_HOLD if has_left else LETS_GO) * _goes_around(pose.left_arm_swing)))
+	_right_grips = move_toward(_right_grips, float(has_right), seconds / ((TAKES_HOLD if has_right else LETS_GO) * _goes_around(pose.right_arm_swing)))
 	_left_holds = smoothstep(0.0, 1.0, _left_grips)
 	_right_holds = smoothstep(0.0, 1.0, _right_grips)
 	if has_left: _left_spot = _left_spot.lerp(left, 1.0 if _left_holds < 0.05 else follow)
 	if has_right: _right_spot = _right_spot.lerp(right, 1.0 if _right_holds < 0.05 else follow)
 	if _left_holds > 0.01: _put_paw(true, _left_holds, _left_spot)
 	if _right_holds > 0.01: _put_paw(false, _right_holds, _right_spot)
+
+
+static func _goes_around(swing: float) -> float: return 1.0 + smoothstep(COMES_AROUND.x, COMES_AROUND.y, swing) * COMES_LATER
 
 
 ## Brings a paw to a spot, seen from the chest, or as close as it gets. `folds` is how much of the usual its elbow folds for that.
