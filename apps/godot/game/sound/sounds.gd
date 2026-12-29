@@ -62,6 +62,10 @@ const HERE := 0.6
 const SIDES := 1.6
 # How loud each ear gets what's in the middle, for what's the same for both
 const MIDDLE := sqrt(0.5)
+# Godot's filter for what's far away, in Hz, fades in for the first 10 ms, even if it doesn't filter anything: a step next to the player was
+# 3 dB quieter than their own. This turns it off. What's only heard from far away was set by ear with it, and keeps it.
+const NO_FILTER := 20500.0
+const FILTER := 5000.0
 # Longer ones are unpacked when they are needed for the first time, and all others before, in seconds
 const LONG := 5.0
 
@@ -233,8 +237,9 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.bus = recipe.group
 	player.pitch_scale = pitch * 2.0 ** (randf_range(-varies, varies) if take < 0 else higher * varies)
 	# Whatever is in the middle of the world is the player's own
-	var left := _again(name, volume, now) if place != null or not recipe.group in IN_SIGHT else 1.0
-	player.volume_linear = recipe.level * volume * left * (MIDDLE if place == null else 1.0)
+	var left := _again(name, volume, now) if not is_own or not recipe.group in IN_SIGHT else 1.0
+	player.volume_linear = recipe.level * volume * left * (MIDDLE if is_own else 1.0)
+	if not is_own: player.attenuation_filter_cutoff_hz = NO_FILTER if recipe.group == SoundRecipes.WORLD and not recipe.has(&"far") else FILTER
 	_playing += 1
 	player.play(skip)
 	played.emit(name, volume, pitch, place)

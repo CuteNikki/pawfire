@@ -16,6 +16,7 @@ const GROUPS: Array[StringName] = [NATURE, WORLD, MENUS, MESSAGES, MUSIC]
 #     them: 1 is -24 LUFS for what's heard once, right where the player is, and -21 for what goes on. tests/mix.gd has what each is for.
 #   varies: how much higher or lower it may be every time, where 1 is an octave
 #   loops: whether it goes on for as long as it's needed
+#   far: whether it's only ever heard from far away, where nothing begins sharply
 const ALL: Dictionary[StringName, Dictionary] = {
 	# Menus
 	click = { group = MENUS, level = 0.5, varies = 0.05 },
@@ -111,10 +112,10 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	strike = { group = NATURE, level = 0.84, varies = 0.06 },
 	thunder = { group = NATURE, level = 0.89, varies = 0.1 },
 	# Fireworks, from as far away as they are
-	firework = { group = WORLD, level = 0.72, varies = 0.12 },
-	firework_big = { group = WORLD, level = 0.76, varies = 0.08 },
-	firework_crackle = { group = WORLD, level = 0.36, varies = 0.12 },
-	firework_rises = { group = WORLD, level = 0.17, varies = 0.18 },
+	firework = { group = WORLD, level = 0.72, varies = 0.12, far = true },
+	firework_big = { group = WORLD, level = 0.76, varies = 0.08, far = true },
+	firework_crackle = { group = WORLD, level = 0.36, varies = 0.12, far = true },
+	firework_rises = { group = WORLD, level = 0.17, varies = 0.18, far = true },
 	# Snowballs
 	snow_scoop = { group = WORLD, level = 0.25, varies = 0.08 },
 	snow_press = { group = WORLD, level = 0.21, varies = 0.08 },
