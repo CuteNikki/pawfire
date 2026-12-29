@@ -97,7 +97,11 @@ func place_chat() -> void:
 	# In a narrow window it's above the hint, or it would be in front of it
 	else: chat.props = { &"edges": Vector4(EDGE, ROW, EDGE, EDGE if chat.is_open or Ui.size.x > BESIDE_HINT else maxf(EDGE, hud.below_chat())), &"place": Vector2(0, 1) }
 	if not chat.is_inside_tree(): return
-	# On phones it's in front of that menu
-	var last: Control = menu if not UiState.the.is_in_menu() else chat
-	var first: Control = chat if last == menu else menu
-	if first.get_index() > last.get_index(): move_child(first, last.get_index())
+	# On phones it's in front of that menu. While playing there's only something to read as long as it's closed, which never covers what
+	# there is to press in the world.
+	_put_below(_chat_button if UiState.the.is_in_menu() else menu if chat.is_open else AboveWorld.prompts)
+
+# The chat, right behind that one
+func _put_below(front: Control) -> void:
+	var there := front.get_index() - int(chat.get_index() < front.get_index())
+	if chat.get_index() != there: move_child(chat, there)

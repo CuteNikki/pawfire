@@ -15,6 +15,7 @@ func run() -> void:
 	for wide: Vector2i in [Vector2i(320, 568), Vector2i(390, 844)]:
 		await _start(wide, &"touch")
 		await _invitation(wide)
+		await _layers(wide)
 		ui.queue_free()
 		await process_frame
 	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
@@ -47,6 +48,24 @@ func _invitation(wide: Vector2i) -> void:
 	UiState.the.change({ &"party_invites": [] })
 	await _settle()
 	is_true(_lines()[0].position.y < before, "%d: the chat takes its place again" % wide.x)
+
+# A friend's name and hug can be anywhere. What's said is behind them, but for the chat that's open.
+func _layers(wide: Vector2i) -> void:
+	is_true(_is_behind(ui.chat, AboveWorld.prompts) and _is_behind(ui.top_left, ui.chat), "%d: the closed chat is behind what there is to press in the world" % wide.x)
+	ui.chat.open()
+	await _settle()
+	is_true(_is_behind(ui.hud, ui.chat) and _is_behind(ui.chat, ui.menu), "%d: the open one is in front of it, and behind the menu" % wide.x)
+	ui.chat.close()
+	await _settle()
+	is_true(_is_behind(ui.chat, AboveWorld.prompts), "%d: and goes back" % wide.x)
+	UiState.the.change({ &"phase": &"menu" })
+	await _settle()
+	is_true(_is_behind(ui.menu, ui.chat) and _is_behind(ui.chat, ui._chat_button), "%d: in front of the menu that the game opens with" % wide.x)
+	UiState.the.change({ &"phase": &"playing" })
+	await _settle()
+	is_true(_is_behind(ui.chat, AboveWorld.prompts), "%d: and behind again in the camp" % wide.x)
+
+static func _is_behind(one: Control, other: Control) -> bool: return one.get_index() < other.get_index()
 
 func _hint(wide: Vector2i) -> void:
 	UiState.the.change({ &"chat": [game.say_line(1, HAZEL, "", "one two"), game.say_line(2, HAZEL, "", "three four five six"), game.say_line(3, HAZEL, "", "seven, and so much more that it takes all the room that there is for it")] })
