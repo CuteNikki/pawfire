@@ -28,7 +28,40 @@ func run() -> void:
 	Settings.change({ &"menu_volume": 100, &"hears_until": 20, &"silenced": [] })
 	await interface()
 	soundscape.free()
+	_company(session)
 	session.free()
+
+# At everyone's camp only friends and the party are heard as they come and go
+func _company(session: Session) -> void:
+	var sounds: Array[StringName] = []
+	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds.append(sound))
+	session.you = "ada"
+	session.camp = { about = { code = null } }
+	var hear := func(event: Dictionary) -> Array[StringName]:
+		sounds.clear()
+		session.play_sound_of(event)
+		session.apply(event)
+		return sounds.duplicate()
+	var comes := func(id: String, number: int) -> Array[StringName]:
+		return hear.call({ type = "joined", player = { id = id, number = number, name = id, look = { species = "cat" }, pose = { x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, speed = 0.0, grounded = true, low = 0 } } })
+	is_equal(comes.call("ben", 1), [], "a stranger comes")
+	is_equal(hear.call({ type = "left", id = "ben" }), [], "and leaves")
+	is_equal(comes.call("cleo", 2), [], "someone else comes")
+	session.update({ friends = { friends = [{ id = "f", player = "cleo" }] } })
+	is_equal(sounds, [&"joined"], "who turns out to be a friend")
+	session.update({ friends = { friends = [{ id = "f", player = "cleo", isOnline = true }] } })
+	is_equal(sounds, [&"joined"], "which is only heard once")
+	session.update({ friends = { friends = [{ id = "f", player = null }] } })
+	is_equal(hear.call({ type = "left", id = "cleo" }), [&"left"], "and leaves, also if that's known already")
+	session.update({ party = { members = [{ id = "m", player = "dan" }] } })
+	is_equal(comes.call("dan", 3), [&"joined"], "someone of the party")
+	session.arrivals = {}
+	session.close_here = {}
+	sounds.clear()
+	session.update({ party = { members = [{ id = "m", player = "dan" }], you = "x" } })
+	is_equal(sounds, [], "whoever was there before the player")
+	session.camp = { about = { code = "abc" } }
+	is_equal(comes.call("eve", 4), [&"joined"], "anyone at a camp of one's own")
 
 func interface() -> void:
 	var after := func(names: Array) -> Array[StringName]:
