@@ -16,6 +16,8 @@ const RAGGED_WET := 0.15
 const AWASH := 0.05
 # Someone this far above the ground stands on something else, in metres
 const ABOVE := 0.12
+# How far from someone's middle their paws get, in metres
+const PAW := 0.3
 # A fire keeps the ground around it free of snow, this far out in metres
 const MELTED := 2.3
 # How far away the snow can be that someone reaches for, and in how many ways around them to look
@@ -24,6 +26,13 @@ const WAYS := 12
 
 # Whether someone with their feet at `at` stands on the ground itself, instead of on something above it
 static func is_on_ground(land: Land, at: Vector3) -> bool: return at.y <= land.terrain_height(at.x, at.z) + ABOVE
+
+# Where a paw comes down of someone who stands at `body`, as high as they are. If it's next to what carries them, such as a log or a bench, that's
+# in their middle.
+static func paw_on(land: Land, paw: Vector3, body: Vector3) -> Vector3:
+	paw.y = body.y
+	var hangs := Surfaces.ground_at(land, paw.x, paw.z, paw.y, ABOVE) < paw.y - ABOVE
+	return body if hangs and Surfaces.ground_at(land, body.x, body.z, body.y, ABOVE) >= body.y - ABOVE else paw
 
 # Below this height there's sand at a spot
 static func sand_line(land: Land, x: float, z: float) -> float:
@@ -54,7 +63,7 @@ static func felt_below(land: Land, at: Vector3, snow_cover: float, puddles: Pudd
 		on = &"cloth" if Surfaces.is_under_tent(land, at.x, at.z) else ground_at(land, at.x, at.z)
 	else:
 		if prop: on = PropKinds.KINDS[prop.kind].floor
-		elif land.floor_height(at.x, at.z, at.y + ABOVE) > land.terrain_height(at.x, at.z): on = &"wood"
+		elif land.floor_height(at.x, at.z, at.y + ABOVE) > land.terrain_height(at.x, at.z) or _is_on_bench(land, at): on = &"wood"
 		# Next to something nobody gets onto, or with a foot over a slope
 		if not on: on = ground_at(land, at.x, at.z)
 		# Snow never gets to all of a shelter but its roof
@@ -63,6 +72,11 @@ static func felt_below(land: Land, at: Vector3, snow_cover: float, puddles: Pudd
 			if roof == -INF or at.y < roof - ABOVE: return on
 			on = Shelters.ROOF_FLOORS.get(Shelters.NAMES[prop.shape], on)
 	return felt_at(land, at.x, at.z, on, snow_cover, puddles, snow_blown)
+
+# Whether someone is on the bench of a table, which only those get onto who play there
+static func _is_on_bench(land: Land, at: Vector3) -> bool:
+	return land.near(at.x, at.z).any(func(prop: Prop) -> bool:
+		return prop.kind == &"table" and absf(at.y - prop.y - TableRules.TABLE.bench.height) < ABOVE and Vector2(at.x - prop.x, at.z - prop.z).length() < TableRules.TABLE.bench.to + PAW)
 
 # The same, but `on` is what someone stands on there, on snow once enough of it lies there, in a blizzard also on the ways, and in puddles
 # after it poured

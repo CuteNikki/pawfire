@@ -629,7 +629,7 @@ func _litter(at: Vector3, ground: StringName, speed: float, is_me: bool, extra :
 
 # A foot of someone who dances or hops on the spot, or both. What it's on is as high as they are.
 func _stamp(id: String, foot: Vector3, both: bool, at: Vector3) -> void:
-	foot.y = at.y
+	foot = Footing.paw_on(Here.land, foot, at)
 	var ground := ground_below(foot)
 	noises.stamp(foot, both, ground, _is_in_water(foot), id == session.you, _beneath(foot, ground))
 

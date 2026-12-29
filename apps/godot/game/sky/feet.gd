@@ -117,7 +117,7 @@ func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker
 		last.brushed_at = at
 	if not pose.grounded or walker.steps == last.steps: return
 	# What it stands on is as high as its owner is, however steep that is
-	var foot := Vector3(walker.foot.x, at.y, walker.foot.z)
+	var foot := Footing.paw_on(Here.land, walker.foot, at)
 	var ground: StringName = ground_at.call(foot)
 	particles.step(foot, pose.yaw, pose.speed, ground, 1, dry)
 	stepped.emit(id, pose, foot)
