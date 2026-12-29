@@ -100,6 +100,8 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	lamps = its_lamps
 	shelf = ThingShelf.open("island")
 	var pause := Pause.new(milliseconds)
+	# Unpacking it takes long enough
+	if pause.is_due(): await pause.over()
 	var groups: Dictionary[String, ThingJoiner] = {}
 	# Shadows of all of them together are for the sun. Fires and lamps only get to some, and look six ways for that, so they have the tall things
 	# one by one.

@@ -187,6 +187,7 @@ func _stand(look: Crowd.Look, kind: StringName, shape: int, tint: String, pause:
 # No grass comes through what stands or lies on the ground
 func _clear(pause: Pause) -> void:
 	for prop in land.props:
+		if pause.is_due(): await pause.over()
 		match prop.kind:
 			&"log":
 				for along: float in Plants.LOGS:
@@ -202,6 +203,7 @@ func _clear(pause: Pause) -> void:
 				maps.keep_round_clear(at.x, at.z, Spot.WRECK.wide)
 		elif Spot.STANDS.has(spot.kind): maps.keep_round_clear(spot.x, spot.z, Spot.STANDS[spot.kind].radius)
 	for deck in land.decks:
+		if pause.is_due(): await pause.over()
 		var middle := deck.middle()
 		maps.keep_clear(middle.x, middle.z, deck.length / 2 + deck.half, _outside_deck.bind(deck))
 	maps.keep_round_clear(0, 0, land.clearing - GRASS_COMES)
@@ -209,7 +211,9 @@ func _clear(pause: Pause) -> void:
 	if pause.is_due(): await pause.over()
 	for kind in growing.kinds:
 		if kind.name != &"bush" and kind.name != &"berries": continue
-		for i in kind.tops.size(): maps.keep_round_clear(kind.tops[i].x, kind.tops[i].z, kind.reaches[i] / 0.5 * UNDER_BUSH)
+		for i in kind.tops.size():
+			maps.keep_round_clear(kind.tops[i].x, kind.tops[i].z, kind.reaches[i] / 0.5 * UNDER_BUSH)
+			if pause.is_due(): await pause.over()
 	maps.finish_clear()
 
 static func _outside_roof(x: float, z: float, prop: Prop) -> float: return Roofs.outside(prop, x, z, EAVES)
