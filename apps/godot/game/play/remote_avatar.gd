@@ -48,6 +48,7 @@ var rests := false
 var holding_owed := 0.0
 # Seconds that passed since they last moved a limb. They begin anywhere, for not all of them to do so in the same frame.
 var _owed := randf() * SLOW
+var _tag_owed := 0.0
 var _patience := randf_range(1.0 - APART, 1.0 + APART)
 # Whether what they hold has no shadow, as they are too far away for that, and when to look for something new among it
 var _is_bare := false
@@ -115,6 +116,11 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	# Those far away leave out at least every second frame, also where frames take longer than that
 	var is_too_soon: bool = _owed < every or (seems > FAR[room] and _owed == seconds and seconds < SLOWEST)
 	rests = is_too_soon and not _pending
+	# The dots of whoever writes jump up and down, however calm they are
+	_tag_owed = _tag_owed + seconds if tag.has_bubbles() else 0.0
+	if _tag_owed > 0.0 and _tag_owed >= (SLOW if seems > NEAR[room] else 0.0):
+		tag.update(_tag_owed)
+		_tag_owed = 0.0
 	if rests:
 		if has_moved:
 			place(to)
@@ -130,6 +136,9 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 		_pending = {}
 	update(to, passed, clock.time(now), view, motion.moment, motion.outing)
 	return has_label
+
+# Only `show_at` does, see there
+func _update_tag(_seconds: float) -> void: pass
 
 # How many seconds it takes until anything on them has moved by enough to be seen from there, in metres, and `most` for those who are seen
 func _calm_for(distance: float, is_seen: bool, most: float) -> float:

@@ -315,7 +315,7 @@ const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"stor
 # `time` is the server's clock, `moment` when on it this was, `view` the way the camera looks from and `outing` the walk
 # they are on. Without one it's the player's own, who chooses it, and `to` gets its number to tell everyone.
 func update(to: Pose, seconds: float, time: float, view: float, moment := time, outing: Outing = null) -> void:
-	tag.update(seconds)
+	_update_tag(seconds)
 	if talks: animal.talk(MOUTH_SECONDS)
 	_looked_ago += seconds
 	var is_still := _is_still(to)
@@ -358,6 +358,8 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 		_acts = &""
 		tag.act("")
 	_burn()
+
+func _update_tag(seconds: float) -> void: tag.update(seconds)
 
 # Whether they stand on the very same spot as before
 func _is_still(to: Pose) -> bool:
