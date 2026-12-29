@@ -82,6 +82,10 @@ In tools/bakery/own-sounds, put there by tools/bakery/choose.ts, in place of the
 | bird | [Robin](https://archive.org/details/aporee_23506_27327) by TonyW | public domain |
 | bird | [Blackcap sing in an oak tree](https://archive.org/details/aporee_60446_69431) by Peter Cusack | public domain |
 | bird | [1056 very close Euroasian blackcap](https://archive.org/details/aporee_51783_73338) by Piotrek Zyla | public domain |
+| grasshopper | [Grasshoppers in Hönow](https://archive.org/details/aporee_32662_37543) by philipmill6 | public domain |
+| grasshopper | [Habitable](https://archive.org/details/aporee_58395_66996) by oprescu.simina | public domain |
+| grasshopper | [Sauterelles - Grasshoppers](https://archive.org/details/aporee_68757_79754) by Flavien Gillié | public domain |
+| grasshopper | [Grasshoppers, Birds](https://archive.org/details/aporee_17879_20783) by damir.kustic | public domain |
 
 # Steps in puddles and shallow water
 
