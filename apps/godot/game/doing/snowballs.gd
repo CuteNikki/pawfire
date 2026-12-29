@@ -55,12 +55,12 @@ const TURNS := Vector3(9.0, 0.0, 6.0)
 # The dots that show where it would go, how far apart they are in seconds, and how much smaller the last ones are
 const DOTS := 24
 const DOTS_EVERY := 0.06
-const DOTS_SIZE := 0.026
+const DOTS_SIZE := 0.034
 const DOTS_SMALLER := 0.5
 # The ring around where it would land, how much bigger it is around the feet of someone, and how far above the ground, in metres
-const RING := 0.17
-const RING_THICK := 0.014
-const RING_AROUND_FEET := 2.3
+const RING := 0.21
+const RING_THICK := 0.03
+const RING_AROUND_FEET := 1.9
 const RING_ABOVE := 0.03
 
 
@@ -87,8 +87,6 @@ var _lands: SnowballLanding
 
 
 func _init() -> void:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://game/doing/aim.gdshader")
 	var dot := SphereMesh.new()
 	dot.radius = DOTS_SIZE
 	dot.height = DOTS_SIZE * 2.0
@@ -105,6 +103,10 @@ func _init() -> void:
 	ring.ring_segments = 6
 	_ring.mesh = ring
 	for part: GeometryInstance3D in [_dots, _ring]:
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://game/doing/aim.gdshader")
+		paint.set_shader_parameter("is_ring", part == _ring)
+		paint.set_shader_parameter("radius", RING_THICK if part == _ring else DOTS_SIZE)
 		part.material_override = paint
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
