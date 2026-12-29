@@ -17,6 +17,7 @@ func run() -> void:
 	birds()
 	grasshoppers()
 	over_water()
+	fire()
 	loops()
 	gusts()
 	thunder()
@@ -112,6 +113,18 @@ func over_water() -> void:
 	is_true(far._lapping._wanted > 0.4 and far._lapping._wanted > far._waves._wanted, "water around someone far out: %.2f, and %.2f of the beach" % [far._lapping._wanted, far._waves._wanted])
 	for spot: Vector3 in [above(18, 63), above(30, -40), above(-31, -14), above(57, 106, 30.0)]:
 		is_true(listen(spot, 5.0)._lapping._wanted < 0.02, "but not at %s: %.2f" % [spot, listen(spot, 5.0)._lapping._wanted])
+
+# A camp is heard before anyone gets to it, and from its tents. Close to the fire it's as loud as it was, and the home screen has as much.
+func fire() -> void:
+	var at := func(away: float, changes := {}) -> float:
+		var ears := above(0, away, 0.0)
+		ears.y = Here.land.terrain_height(0, 0)
+		return listen(ears, 3.0, changes)._fire._wanted
+	is_near(at.call(2.0), 1.0, "all of the fire next to it", 0.001)
+	var tent := Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"tent")[0] as Prop
+	is_true(listen(above(tent.x, tent.z), 3.0, { roof = &"tent" })._fire._wanted > 0.1, "it's heard in a tent")
+	is_true(at.call(16.0) > 0.12 and at.call(27.0) == 0.0, "and on the way to the camp")
+	for away: float in [3.0, 8.0, 12.0]: is_near(at.call(away, { is_home = true }), Sounds.fading(away, 17.0) * 0.5, "on the home screen, %.0f m away" % away, 0.002)
 
 # --- Everyone hears the same
 

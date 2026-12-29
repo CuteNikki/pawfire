@@ -135,7 +135,7 @@ func around() -> void:
 	is_true(middle._leaves._wanted > 0.1 and middle._waves._wanted < 0.05, "leaves in the middle, and no waves")
 	is_true(middle._fire._wanted > 0.1, "the fire")
 	var home: Ambience = here.call(-10, 0, 1, { is_home = true })
-	is_near(home._fire._wanted, middle._fire._wanted * Ambience.HOME_FIRE, "and less of it on the home screen", 0.001)
+	is_true(home._fire._wanted < middle._fire._wanted * Ambience.HOME_FIRE, "and less of it on the home screen")
 	home.is_home = false
 	for i in 20: home.update(0.1)
 	is_near(home._fire._wanted, middle._fire._wanted, "which comes back at a camp", 0.001)

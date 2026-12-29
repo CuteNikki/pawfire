@@ -28,7 +28,7 @@ var bee: Variant = null
 
 # From how far away they can be heard, in metres
 const REACH := {
-	&"fire": 17.0, &"sizzle": 11.0, &"sea": 34.0, &"river": 17.0, &"leaves": 34.0, &"bird": 42.0, &"gull": 75.0, &"owl": 75.0,
+	&"fire": 26.0, &"sizzle": 11.0, &"sea": 34.0, &"river": 17.0, &"leaves": 34.0, &"bird": 42.0, &"gull": 75.0, &"owl": 75.0,
 	&"crickets": 26.0, &"grasshopper": 16.0, &"bee": 4.5,
 }
 # Up to how far above the ground there are leaves, and owls in them, in metres
@@ -54,7 +54,8 @@ const SONGS := 32.0
 # When they sing the most, as hours that it begins, is at its most, and is over again, and how much is left of it for the rest of the day
 const DAWN: Array[float] = [4.5, 5.0, 6.5, 7.5]
 const AFTER_DAWN := 0.5
-# How much of the fire is left on the home screen, and how long it takes to get all of it back at a camp, in seconds
+# How far the fire is heard on the home screen, in metres, how much of it is left there, and how long it takes to get all of it back at a camp, in seconds
+const HOME_REACH := 17.0
 const HOME_FIRE := 0.5
 const FIRE_COMES := 1.5
 # In heavy rain, a drop hits the fire every so many seconds
@@ -275,7 +276,9 @@ func _flow(seconds: float) -> void:
 	_river.set_volume(_stream * _outside(&"river"), _bank_at)
 
 func _burn(ears: Vector3) -> void:
-	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) * _fire_share * _outside(&"fire") if _burns else 0.0, _flames)
+	# All of it once all of the sound is back
+	var reach := remap(_fire_share, HOME_FIRE, 1.0, HOME_REACH, REACH[&"fire"])
+	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), reach) * _fire_share * _outside(&"fire") if _burns else 0.0, _flames)
 	if not _burns: return
 	_hiss()
 	var drops := floori(SharedTime.exact / SIZZLES)
