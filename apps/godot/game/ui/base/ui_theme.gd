@@ -17,6 +17,8 @@ const ROUND := 100
 const TEXT := 14
 const TEXT_SMALL := 12
 const TEXT_LARGE := 16
+const TITLE := 24
+const TITLE_SMALL := 20
 
 static func make() -> Theme:
 	var theme := Theme.new()
@@ -75,7 +77,7 @@ static func _labels(theme: Theme) -> void:
 	_label(theme, &"Small", TEXT_SMALL, 400, &"muted-foreground")
 	_label(theme, &"SmallBold", TEXT_SMALL, 700, &"muted-foreground")
 	_label(theme, &"SmallInk", TEXT_SMALL, 700, &"foreground")
-	_label(theme, &"Title", 24, 400, &"foreground", &"display")
+	_label(theme, &"Title", TITLE, 400, &"foreground", &"display")
 	# To be read letter by letter
 	_label(theme, &"Code", 28, 600, &"foreground", &"display")
 	var spaced: FontVariation = UiFonts.of(&"display", 600).duplicate()
@@ -86,7 +88,7 @@ static func _labels(theme: Theme) -> void:
 	_label(theme, &"OnDanger", TEXT, 400, &"white")
 	_label(theme, &"OnDangerLarge", TEXT_LARGE, 700, &"white")
 	_label(theme, &"OnPrimary", TEXT, 500, &"primary-foreground")
-	_label(theme, &"OnPrimaryLarge", 20, 700, &"primary-foreground", &"display")
+	_label(theme, &"OnPrimaryLarge", TITLE_SMALL, 700, &"primary-foreground", &"display")
 	# Those of what's seen on top of the world are as large as the player wants
 	var scaled := roundi(TEXT * Ui.text_scale)
 	_label(theme, &"OnTag", scaled, 700, &"tag-foreground")
