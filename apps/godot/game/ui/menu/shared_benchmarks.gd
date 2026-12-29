@@ -11,6 +11,7 @@ var _open := ""
 var _text := ""
 # What was done with that last
 var _done := ""
+var _is_deleting := false
 
 func mounted() -> void: _read()
 
@@ -24,6 +25,7 @@ func _look_into(id: String) -> void:
 	_open = "" if _open == id else id
 	_text = ""
 	_done = ""
+	_is_deleting = false
 	rerender()
 	if not _open: return
 	var text: String = await Ui.game.read_benchmark(id)
@@ -37,6 +39,10 @@ func _drop(id: String) -> void:
 	_open = ""
 	await _read()
 	has_failed = has_failed or not worked
+	rerender()
+
+func _set_deleting(on: bool) -> void:
+	_is_deleting = on
 	rerender()
 
 func _copy() -> void:
@@ -81,9 +87,9 @@ func _row(one: Dictionary) -> Dictionary:
 		], 12),
 		H.column([
 			findings(one.start).map(func(line: String) -> Dictionary: return H.text(line.trim_prefix("- "))),
-			People.buttons([
+			People.sure("Delete it for all developers?", "Delete", _drop.bind(one.id), _set_deleting.bind(false)) if _is_deleting else People.buttons([
 				People.small("Copy", _copy, { &"is_off": _text == "" }), People.small("Save", _save.bind(one.at), { &"is_off": _text == "" }),
-				People.small("Delete", _drop.bind(one.id)),
+				People.small("Delete", _set_deleting.bind(true)),
 			]),
 			H.text(_done, &"Muted") if _done else null,
 		], 8) if is_open else null,
