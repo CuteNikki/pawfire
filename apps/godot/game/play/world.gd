@@ -494,11 +494,14 @@ func _correct(event: Dictionary) -> void:
 	Sounds.listen(player.body.place(), orbit.yaw)
 	noises.arrive(player.body.place(), ground_below(player.body.place()))
 
-# Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next.
+# Whoever played hears that it's over, and whoever wins is happy about it, unless the other one just left. Once, and not again for whatever
+# they want next.
 func _celebrate(event: Dictionary) -> void:
 	var ended: Variant = event.state.ended
-	if not ended or ended.how != "played" or ended.winner == null or event.state.seats[int(ended.winner)] != session.you: return
-	if scene.boards.has_ended(int(event.table)): return
+	if not ended or scene.boards.has_ended(int(event.table)) or not session.you in event.state.seats: return
+	var has_won: bool = ended.winner != null and event.state.seats[int(ended.winner)] == session.you
+	Sounds.play(&"won" if has_won else &"over")
+	if not has_won or ended.how != "played": return
 	if player.emote_now() == &"sit": player.act(&"cheer")
 
 # Back to the menu, or on the way to another camp

@@ -6,7 +6,7 @@ extends "res://tests/checks.gd"
 # what goes on, at its strongest. A voice is about -21 from close by, and nothing that goes on may get near it.
 const PLACES := {
 	"what the player has to notice": [-24.5, -22.0, [&"message", &"party_message", &"asked", &"friendly", &"special", &"splash", &"gurgle"]],
-	"messages that matter less": [-32.0, -25.5, [&"whisper", &"joined", &"left", &"sent"]],
+	"messages that matter less": [-32.0, -25.5, [&"whisper", &"joined", &"left", &"sent", &"won", &"over"]],
 	"a quiet warning": [-27.5, -25.5, [&"tired"]],
 	"menus": [-32.0, -27.0, [&"click", &"switch_on", &"switch_off", &"open", &"close", &"wrong", &"talk_on", &"talk_off"]],
 	"every button the mouse passes": [-40.0, -38.0, [&"tick"]],

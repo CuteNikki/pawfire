@@ -39,6 +39,9 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	friendly = { group = MESSAGES, level = 1.12 },
 	# The player can't swim for much longer
 	tired = { group = MESSAGES, level = 0.8 },
+	# A game on a board that the player played: they won, or not
+	won = { group = MESSAGES, level = 0.75 },
+	over = { group = MESSAGES, level = 0.5 },
 	# Feet and paws
 	grass = { group = WORLD, level = 0.34, varies = 0.14 },
 	dirt = { group = WORLD, level = 0.34, varies = 0.12 },
