@@ -9,6 +9,7 @@ var game := UiExample.new()
 func run() -> void:
 	Ui.game = game
 	game.fill("signed-in", "playing")
+	DirAccess.remove_absolute(Learned.FILE)
 	Learned.forget_all()
 	Learned.begin(true)
 	UiState.the.change({ &"party": {}, &"party_invites": [], &"neighbor": {}, &"offer": {}, &"snowball": &"" })
@@ -69,6 +70,7 @@ static func _is_behind(one: Control, other: Control) -> bool: return one.get_ind
 
 func _hint(wide: Vector2i) -> void:
 	UiState.the.change({ &"chat": [game.say_line(1, HAZEL, "", "one two"), game.say_line(2, HAZEL, "", "three four five six"), game.say_line(3, HAZEL, "", "seven, and so much more that it takes all the room that there is for it")] })
+	DirAccess.remove_absolute(Learned.FILE)
 	Learned.forget_all()
 	Learned.begin(true)
 	var row: HintRow = ui.hud.find_children("*", "HintRow", true, false)[0]
