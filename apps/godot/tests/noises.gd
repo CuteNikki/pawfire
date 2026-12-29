@@ -66,6 +66,8 @@ func feet() -> void:
 	is_equal(await since(), ["snow_comes 1.00"], "a snowball flies right past")
 	noises.comes(Vector3(0, 9, 0), Vector3(-3, 9, 0), 0.0)
 	is_equal(await since(), [], "and one far above")
+	noises.piece(near, &"put")
+	is_equal(await since(), ["wood 1.00"], "a piece is put down as loud as a step")
 	noises.snow(Vector3(27, 0, 0), &"breaks")
 	is_equal(await since(), ["snow_breaks 0.18"], "a snowball as far away as they land")
 
