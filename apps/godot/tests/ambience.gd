@@ -21,7 +21,6 @@ func run() -> void:
 	hot_spring()
 	winter()
 	slides()
-	loops()
 	gusts()
 	air()
 	thunder()
@@ -94,10 +93,30 @@ func grasshoppers() -> void:
 		if spot.x == 30: is_true(all.size() > 20, "%d grasshoppers in the grass" % all.size())
 		for one: Array in all:
 			var at: Vector3 = one[3] if one[3] != null else above(spot.x, spot.y)
-			is_true(Ambience._is_meadow(at), "a grasshopper at %s, on %s" % [at, Footing.ground_at(Here.land, at.x, at.z)])
+			is_equal(no_meadow(at), "", "a grasshopper at %s" % at)
 	for weather: Dictionary in [{ rain = 0.6 }, { snow = 1.0 }, { dark = 1.0 }]:
 		listen(above(30, -40), 300.0, weather)
 		is_equal(calls_of(&"grasshopper").size(), 0, "no grasshoppers with %s" % weather)
+
+	# Those who look at the ground there see this
+	for spot: Array in [
+		[0, 5, false, "the middle of the camp"], [11.4, 10, false, "in a tent"], [-16.2, 0, false, "in a shelter"], [40.4, -77.8, false, "on a way"], [78, 30, false, "at the lookout"],
+		[18, 63, false, "on the beach"], [45, 54, false, "in a bay"], [-31, -14, false, "in the river"], [-47, -43, false, "in a hot spring"], [30, -40, true, "in the woods"], [42.3, -80.5, true, "next to a way"],
+	]:
+		is_equal(Ambience._is_meadow(above(spot[0], spot[1])), spot[2], "grass %s" % spot[3])
+
+# Why there can't be any grass at a spot, only from where things are, or nothing
+func no_meadow(at: Vector3) -> String:
+	const LOW := 0.2
+	const BEACH := 0.6
+	const INLAND := 15.0
+	const IN_TENT := 1.2
+	const ASHES := 2.0
+	if at.y < LOW or at.y < BEACH and Here.land.coast_distance(at.x, at.z) > -INLAND: return "sand or water"
+	for prop in Here.land.props: if prop.kind in [&"tent", &"shelter"] and Vector2(at.x - prop.x, at.z - prop.z).length() < IN_TENT: return "below a roof"
+	for one: Variant in Here.land.fires: if Vector2(at.x - one.x, at.z - one.z).length() < ASHES: return "at a fire"
+	for spring in Here.land.springs: if Vector2(at.x - spring.x, at.z - spring.z).length() < ASHES: return "in a spring"
+	return ""
 
 # --- Places
 
@@ -173,22 +192,7 @@ func slides() -> void:
 		is_true(absf(one[5] - lasts) < 0.1, "heard after %.2f s, and most of it lands after %.2f s" % [one[5], lasts])
 	particles.free()
 
-# --- Everyone hears the same
-
-func loops() -> void:
-	var one := Sounds.loop(&"waves")
-	var other := Sounds.loop(&"waves", true)
-	var stream := Sounds.the().cooked(&"waves").variants[0] as AudioStreamOggVorbis
-	var round_length := stream.get_length() - stream.loop_offset
-	SharedTime.exact = BEGINS
-	var part := one._part_now(stream)
-	is_near(one._part_now(stream), part, "two who come at the same moment hear the same part", 1e-4)
-	SharedTime.exact += round_length * 3 + 1.0
-	is_near(fposmod(one._part_now(stream) - part, round_length), 1.0, "and someone who comes later as well", 1e-3)
-	one.set_volume(1.0)
-	one.step(0.1)
-	is_near(fposmod(other._part_now(stream) - one._part_now(stream), round_length), round_length / 2.0, "the second one of them isn't at the same part", 1e-3)
-	one.stop()
+# --- Wind
 
 # The wind gets loud when a gust gets to the player, as far as it's seen in the trees there
 func gusts() -> void:

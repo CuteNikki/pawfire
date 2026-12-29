@@ -147,7 +147,7 @@ const EASE := 2.5
 const SOMEWHERE := 20.0
 
 var _wind := Sounds.loop(&"wind")
-var _air := Sounds.loop(&"wind")
+var _air := Sounds.loop(&"wind", false, 0.5)
 var _gale := Sounds.loop(&"gale")
 var _blizzard := Sounds.loop(&"blizzard")
 var _leaves := Sounds.loop(&"leaves")
@@ -155,7 +155,7 @@ var _rain := Sounds.loop(&"rain")
 var _rain_in_tent := Sounds.loop(&"rain_in_tent")
 var _rain_on_tent := Sounds.loop(&"rain_on_tent")
 var _waves := Sounds.loop(&"waves", true)
-var _lapping := Sounds.loop(&"waves")
+var _lapping := Sounds.loop(&"waves", false, 0.5)
 var _surf := Sounds.loop(&"surf", true)
 var _river := Sounds.loop(&"river", true)
 var _bubbles := Sounds.loop(&"hot_spring", true)
