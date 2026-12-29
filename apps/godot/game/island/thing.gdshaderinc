@@ -348,7 +348,7 @@ vec3 laced(int style, vec2 uv) {
 void fragment() {
 	BEGIN;
 #ifdef CLEAR
-	if (does.y > 0.0) SEE_THROUGH(does.y, does.z);
+	if (does.y > 0.0) SEE_THROUGH(closest_at(does.y, does.z, FROM_EYES(stands_at)), does.z);
 #ifdef FESTIVE
 	if (gone > dots_at(FRAGCOORD.xy)) discard;
 #endif

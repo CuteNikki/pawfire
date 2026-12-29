@@ -179,7 +179,7 @@ void vertex() {
 
 void fragment() {
 #ifdef CLEAR
-	SEE_THROUGH(closest, 0.0);
+	SEE_THROUGH(closest_at(closest, 0.0, FROM_EYES((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)))), 0.0);
 	if (gone > dots_at(FRAGCOORD.xy)) discard;
 #endif
 	BEGIN;

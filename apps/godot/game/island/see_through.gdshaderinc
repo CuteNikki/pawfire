@@ -19,6 +19,14 @@ float hidden_at(vec3 seen_at, float closest, float wider) {
 	hidden = max(hidden, 1.0 - smoothstep(1.0 + wider * 5.0, 1.2 + wider * 5.0, length(seen_at) - behind));
 	return wider > 0.0 ? min(hidden * 2.0, 1.0) : hidden;
 }
+// What's above this, seen from the eyes, in metres, is nothing that players stand on, so it clears as close to them as anything else
+const vec2 STANDS_ON = vec2(-0.62, -0.5);
+// That's a post right in front of a face, for one. Again less for lines, which need to go first.
+const vec2 RISES = vec2(0.12, 0.05);
+float closest_at(float closest, float wider, float high) { return mix(closest, min(closest, wider > 0.0 ? RISES.y : RISES.x), smoothstep(STANDS_ON.x, STANDS_ON.y, high)); }
+// How high up a spot in the world is, seen from the eyes
+#define FROM_EYES(at) (at.y - (INV_VIEW_MATRIX * vec4(-sight, 1.0)).y)
+
 // With a soft edge of ever fewer dots
 float dots_at(vec2 at) { return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))); }
 #define SEE_THROUGH(closest, wider) if (!IN_SHADOW_PASS && hidden_at(-VERTEX, closest, wider) > dots_at(FRAGCOORD.xy)) discard
