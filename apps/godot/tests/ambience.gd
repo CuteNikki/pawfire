@@ -28,7 +28,8 @@ func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambie
 		SharedTime.exact += FRAME
 		# Much quicker than sounds may come after each other
 		Sounds.the()._playing = 0
-		Sounds.the()._last.clear()
+		Sounds.the()._others_at.clear()
+		Sounds.the()._own_at.clear()
 		Sounds.the()._often.clear()
 		ambience.update(FRAME)
 	return ambience
