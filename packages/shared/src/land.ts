@@ -136,7 +136,7 @@ export const WIDEST = Math.max(...Object.values(PLANS).map(({ half }) => half));
 /** How deep players can wade: up to their chin. Further out it goes down steeply. */
 export const WADE_DEPTH = 0.62;
 /** The shallows: down to here the beach just goes on, and then it levels off until it's almost `WADE_DEPTH` deep. */
-const SHALLOWS = { beach: 0.35, floor: 0.6 };
+export const SHALLOWS = { beach: 0.35, floor: 0.6 };
 /** Where they end, as how deep the beach would be there if it went on, and where the seabed is reached again. */
 const DROP = { from: 1.6, to: 2.4 };
 /** The seabed stops here. */

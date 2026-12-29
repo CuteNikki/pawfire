@@ -182,6 +182,36 @@ test('the beach goes on into shallows to wade in, slower with every step, and th
   expect(speed).toBeGreaterThan(WALK_SPEED * 0.5);
 });
 
+test('whoever is up to their chin in water gets ashore over its steep edge, however short a frame is', () => {
+  const ways = [
+    { x: 1, z: 0 },
+    { x: -1, z: 0 },
+    { x: 0, z: 1 },
+    { x: 0, z: -1 },
+  ];
+  for (const island of [land, new Land({ size: 'huge', seed: 153 }), new Land({ size: 'small', seed: 7 })]) {
+    let tried = 0;
+    for (let i = 0; tried < 60; i++) {
+      // Somewhere a little too deep to stand, with ground to stand on ahead
+      const way = ways[i % 4]!;
+      const across = ((i * 7.3) % (island.half * 2)) - island.half;
+      const at = (along: number) => ({ x: way.x * along || across, z: way.z * along || across });
+      let along = -island.half;
+      const height = () => island.terrainHeight(at(along).x, at(along).z);
+      while (along < 0 && height() < -0.645) along += 0.01;
+      if (along >= 0 || height() > -0.6 || island.deckAt(at(along).x, at(along).z)) continue;
+      const start = at(along);
+      if (island.near(start.x, start.z).length) continue;
+      tried++;
+      for (const rate of [30, 60, 144, 360]) {
+        const body: Body = { ...start, y: height(), ...STANDING };
+        for (let time = 0; time < 1; time += 1 / rate) step(island, body, { ...still, ...way }, 1 / rate);
+        expect(Math.hypot(body.x - start.x, body.z - start.z)).toBeGreaterThan(0.8);
+      }
+    }
+  }
+});
+
 test('a floatie carries its wearer from the beach or the dock to the end of the sea, and back', () => {
   const swim = (body: Body, input: Partial<MoveInput>, seconds: number) =>
     walk(body, { ...input, floats: true }, seconds, () => {

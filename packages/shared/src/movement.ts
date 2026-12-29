@@ -1,4 +1,4 @@
-import { WADE_DEPTH, type Land } from './land';
+import { SHALLOWS, WADE_DEPTH, type Land } from './land';
 import type { Prop } from './props';
 import { ceilingAt, hasRoom, HIGHEST_TOP, pushOut, STEP_HEIGHT, surfaceAt } from './surfaces';
 
@@ -154,7 +154,8 @@ function canEnter(land: Land, body: Body, x: number, z: number, floats: boolean)
   const step = body.grounded ? STEP_HEIGHT : PROP_STEP;
   const floor = land.floorHeight(x, z, body.y + step);
   if (!canStand(land, x, z, Math.max(body.y, floor), step, floats ? DUCK_DEPTH : 0)) return false;
-  const climb = floor - body.y;
+  // Water carries whoever is in it up the steep edge down there, however short a frame is
+  const climb = floor - Math.max(body.y, -SHALLOWS.floor);
   if (climb <= 0) return true;
   // The edge of planks is a step, anything else a slope
   if (climb <= step && land.deckAt(x, z)) return true;
