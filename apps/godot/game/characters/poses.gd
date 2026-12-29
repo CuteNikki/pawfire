@@ -613,7 +613,7 @@ static func arm_out(pose: Joints) -> void:
 	pose.left_arm_swing = minf(maxf(pose.left_arm_swing, -0.6), 0.5)
 
 
-## Lets its left arm hang, as it does by itself. For one that holds something: what the pose has it do isn't seen until it lets go, and then
+## Lets an arm hang, as it does by itself. For one that holds something: what the pose has it do isn't seen until it lets go, and then
 ## it would come out from behind the back or from wherever else it is. Changes the pose.
 static func rest_left_arm(pose: Joints) -> void:
 	pose.left_arm = HANGS
@@ -622,6 +622,15 @@ static func rest_left_arm(pose: Joints) -> void:
 	pose.left_elbow_way = 0.0
 	pose.left_reach = 0.0
 	pose.left_head = 0.0
+
+
+static func rest_right_arm(pose: Joints) -> void:
+	pose.right_arm = HANGS
+	pose.right_arm_swing = 0.0
+	pose.right_elbow = 0.0
+	pose.right_elbow_way = 0.0
+	pose.right_reach = 0.0
+	pose.right_head = 0.0
 
 
 ## How often its left paw has begun to pull through the water, and how often either of them has beaten it.

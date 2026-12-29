@@ -18,13 +18,11 @@ const PULLED_LEAN := 0.06
 
 func play(pose: Joints, free: bool) -> void:
 	if drawn < 1.0:
-		# Reaching behind its back, and swinging it to the front
-		var back := Poses.during(0.0, 0.6, drawn)
-		var ahead := Poses.during(0.45, 1.0, drawn)
-		pose.chest_twist += ahead * 0.16 - back * 0.42
-		pose.chest_lean += ahead * 0.12 - back * 0.06
-		pose.look_turn += back * 0.12
-		if free: pose.squash += ahead * 0.04 - back * 0.03
+		# A little along with it as it slides out
+		var ahead := Poses.during(0.3, 1.0, drawn)
+		pose.chest_twist += ahead * 0.1
+		pose.chest_lean += ahead * 0.08
+		if free: pose.squash += ahead * 0.03
 		return
 	pose.chest_lean += pulled * PULLED_CHEST
 	if free: pose.lean += pulled * PULLED_LEAN

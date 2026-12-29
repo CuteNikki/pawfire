@@ -41,15 +41,11 @@ const ARC_EMPTY := 0.5
 const ARC_LINE := 0.4
 # How long it takes to get the rod out and to put it away, and for a line that's still out to come back, in seconds
 const DRAW_OUT := 0.6
-const DRAW_AWAY := 0.5
+const DRAW_AWAY := 0.6
 const DRAW_LINE := 0.28
-# How someone holds the rod on their back, and halfway from there, for it to come around their head
-const ON_BACK := Vector3(-0.1, 0.0, -0.17)
-const ON_BACK_UP := 2.3
-const ON_BACK_OVER := 0.25
-const BESIDE := Vector3(-0.5, 0.16, -0.02)
-const BESIDE_UP := 1.7
-const BESIDE_OVER := 1.15
+# It grows out of the paw and slides out, and back again, as nobody reaches behind their back for it. The paw lets go of it once it's
+# only this far out, and goes down with what's left of it.
+const LETS_GO := 0.65
 # How long someone is proud of a new catch, in seconds
 const PROUD := 2.6
 # Seconds between two little nibbles, at least and at most
@@ -150,7 +146,7 @@ var _grip := GRIP_BOTH
 # How far it's bent right now, and how far its last two pieces have slid out, from 0 to 1
 var _bend := 0.0
 var _slid := Vector2.ONE
-# How far the rod is out, from 0 on its owner's back to 1 in their paws
+# How far the rod is out, from 0 for not at all to 1 for all of it
 var _drawn := 0.0
 # Seconds since its owner let go of a line that was still out, or below 0
 var _returning := -1.0
@@ -431,7 +427,7 @@ func _rod_at() -> Vector3:
 	return Vector3(0.62 + sin(time * 1.2) * 0.03, 0.1, 0.03)
 
 
-# The rod in its owner's paws, or on the way there from their back
+# The rod in its owner's paws
 func _hold_rod(seconds: float) -> void:
 	# The other paw may have a lantern in it
 	var one := _animal.has_lamp or phase == &"carry" or phase == &"toss" or (phase == &"pull" and time > SECONDS.pull / 2.0)
@@ -441,19 +437,19 @@ func _hold_rod(seconds: float) -> void:
 		var ease := 1.0 if starts else 1.0 - exp(-(12.0 if phase == &"pull" or one else 30.0) * seconds)
 		_grip = _grip.lerp(GRIP_ONE if one else GRIP_BOTH, ease)
 		_held = _held.lerp(_rod_at(), ease)
-	# Around its owner's head, in a curve that passes beside it
-	var part := Poses.smooth(0.12, 0.75, _drawn)
-	var at := ON_BACK.lerp(BESIDE, part).lerp(BESIDE.lerp(_grip, part), part)
-	var up := lerpf(lerpf(ON_BACK_UP, BESIDE_UP, part), lerpf(BESIDE_UP, _held.x, part), part)
-	var over := lerpf(lerpf(ON_BACK_OVER, BESIDE_OVER, part), lerpf(BESIDE_OVER, _held.y, part), part)
+	var at := _grip
 	var both := not one and _drawn > 0.8 and phase != &""
 	# Above a swim ring, if there's one around its owner
-	var lift := Vector3.UP * (maxf(_animal.over_ring(LEFT_ON_ROD), _animal.over_ring(RIGHT_ON_ROD)) if both else _animal.over_ring(at)) * part
+	var lift := Vector3.UP * (maxf(_animal.over_ring(LEFT_ON_ROD), _animal.over_ring(RIGHT_ON_ROD)) if both else _animal.over_ring(at))
 	at += lift
 	# It whips past where it's going to be
-	var whip := Poses.during(0.6, 1.0, _drawn)
-	var turn := Basis(Vector3.BACK, over) * Basis(Vector3.RIGHT, -up + whip * 0.3 + _pulled * PULLED_UP)
-	_rod.global_transform = _animal.chest_place() * Transform3D(turn, at)
+	var whip := Poses.during(0.6, 1.0, _drawn) if phase else 0.0
+	var turn := Basis(Vector3.BACK, _held.y) * Basis(Vector3.RIGHT, -_held.x + whip * 0.3 + _pulled * PULLED_UP)
+	var size := maxf(Poses.smooth(0.05, 0.6, _drawn), 0.01)
+	# In the paw, wherever that is on its way up or down
+	var place := _animal.chest_place() * Transform3D(turn * size, at)
+	place.origin = place.origin.lerp(_animal.paw_spot(false), 1.0 - Poses.smooth(LETS_GO, 1.0, _drawn))
+	_rod.global_transform = place
 	_bend = _held.z + _pulled * PULLED_BEND - whip * 0.16
 	_slid = Vector2(Poses.smooth(0.47, 0.67, _drawn), Poses.smooth(0.64, 0.84, _drawn))
 	if _rod.visible:
@@ -466,7 +462,7 @@ func _hold_rod(seconds: float) -> void:
 	_doing.caught = caught
 	_doing.has_left = both
 	_doing.left = LEFT_ON_ROD + lift
-	_doing.has_right = true
+	_doing.has_right = phase != &"" or _drawn > LETS_GO
 	_doing.right = RIGHT_ON_ROD + lift if both else at
 	_animal.fishing = _doing
 
