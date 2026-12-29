@@ -15,6 +15,8 @@ ORIGINALS = {
     'ear spring': 'https://archive.org/download/nps-yell-sounds-earspring/01-Ear-Spring.mp3',
     'spring': 'https://archive.org/download/aporee_59512_68326/ZombieSpringSource.flac',
 }
+# The rain that Pawfire has
+RAIN = Path(__file__).parents[3] / 'pawfire/apps/game/src/sound/recordings/rain.ogg'
 # All of what goes on, as in mastering.ts
 LOUDNESS = -21
 # How much more there is at both ends, where formats aren't exact, and how long the end goes over into the beginning, in seconds
@@ -22,8 +24,7 @@ PADDING = .1
 OVERLAP = 1
 
 
-def load(folder: Path, name: str, begins: float, lasts: float) -> np.ndarray:
-    file = folder / unquote(ORIGINALS[name].rsplit('/', 1)[1])
+def load(file: Path, begins: float, lasts: float) -> np.ndarray:
     out = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(begins), '-t', str(lasts), '-i', file, '-ac', '2', '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True)
     return np.frombuffer(out.stdout, np.float32).reshape(-1, 2).astype(float)
 
@@ -65,12 +66,14 @@ def finish(name: str, x: np.ndarray) -> None:
 
 
 def main() -> None:
-    folder = Path(sys.argv[1])
+    files = {name: Path(sys.argv[1]) / unquote(url.rsplit('/', 1)[1]) for name, url in ORIGINALS.items()}
     # Water that bubbles up in a real hot spring, without the wind far below it, and a spring that trickles out of a hill
-    bubbles = toned(load(folder, 'ear spring', .8, 14.4), (20, -24), (60, -12), (130, -3), (250, 0), (3000, 0), (6000, -5), (16000, -10))
-    trickles = toned(load(folder, 'spring', 30, 14.4), (20, -30), (150, -12), (400, 0), (2500, 0), (5000, -5), (16000, -10))
+    bubbles = toned(load(files['ear spring'], .8, 14.4), (20, -24), (60, -12), (130, -3), (250, 0), (3000, 0), (6000, -5), (16000, -10))
+    trickles = toned(load(files['spring'], 30, 14.4), (20, -30), (150, -12), (400, 0), (2500, 0), (5000, -5), (16000, -10))
     trickles *= 10 ** ((loudness(bubbles) - 6 - loudness(trickles)) / 20)
     finish('hot_spring', around(bubbles + trickles[:len(bubbles)]))
+    # The rain as someone hears it who has cloth all around them: that takes away the more, the higher it is
+    finish('rain_in_tent', around(toned(load(RAIN, .5, 15), (20, 0), (350, 0), (700, -5), (1400, -12), (2800, -20), (5600, -30), (16000, -45))))
 
 
 if __name__ == '__main__':

@@ -93,11 +93,12 @@ const FAINT := 0.6
 # How much of what's outside is left in a tent, all of it together about 5 dB less. Cloth takes the most away from what's high, so it gets
 # duller as well.
 const IN_TENT := {
-	&"wind": 0.65, &"gale": 0.55, &"blizzard": 0.5, &"leaves": 0.4, &"rain": 0.4, &"sea": 0.55, &"river": 0.55, &"fire": 0.8, &"crickets": 0.55,
+	&"wind": 0.65, &"gale": 0.55, &"blizzard": 0.5, &"leaves": 0.4, &"rain": 0.15, &"sea": 0.55, &"river": 0.55, &"fire": 0.8, &"crickets": 0.55,
 	&"bird": 0.55, &"gull": 0.55, &"owl": 0.65, &"thunder": 0.6, &"strike": 0.5,
 }
-# How loud the rain is on its cloth, and how much of the rain is left below any other roof, which is open to all sides
-const ON_CLOTH := 0.4
+# How loud the rain is that comes through the cloth, and that's on it, and how much of the rain is left below any other roof, which is open to all sides
+const THROUGH_CLOTH := 0.46
+const ON_CLOTH := 0.3
 const IN_SHELTER := 0.8
 # How far sound gets, in metres per second: a rocket is seen before it's heard
 const SOUND := 343.0
@@ -151,6 +152,7 @@ var _gale := Sounds.loop(&"gale")
 var _blizzard := Sounds.loop(&"blizzard")
 var _leaves := Sounds.loop(&"leaves")
 var _rain := Sounds.loop(&"rain")
+var _rain_in_tent := Sounds.loop(&"rain_in_tent")
 var _rain_on_tent := Sounds.loop(&"rain_on_tent")
 var _waves := Sounds.loop(&"waves", true)
 var _lapping := Sounds.loop(&"waves")
@@ -287,6 +289,7 @@ func _blow(seconds: float, ears: Vector3) -> void:
 	_wind.set_volume((maxf(breeze, WINTER_BREEZE) if nature == "winter" else breeze) * gust * _outside(&"wind"))
 	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust * _outside(&"leaves"))
 	_rain.set_volume(rain * _outside(&"rain") * lerpf(1.0, IN_SHELTER, _sheltered))
+	_rain_in_tent.set_volume(rain * _tented * THROUGH_CLOTH)
 	_rain_on_tent.set_volume(rain * _tented * ON_CLOTH)
 
 # The air around whoever flies, up and down as well
@@ -477,4 +480,4 @@ func _calls(kind: StringName, many: float) -> PawRandom:
 	return random if random.next() < many else null
 
 func stop() -> void:
-	for one: SoundLoop in [_wind, _air, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _lapping, _surf, _river, _bubbles, _crickets, _bee, _fire]: one.stop()
+	for one: SoundLoop in [_wind, _air, _gale, _blizzard, _leaves, _rain, _rain_in_tent, _rain_on_tent, _waves, _lapping, _surf, _river, _bubbles, _crickets, _bee, _fire]: one.stop()

@@ -96,6 +96,7 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	blizzard = { group = NATURE, level = 0.25, loops = true },
 	leaves = { group = NATURE, level = 0.22, loops = true },
 	rain = { group = NATURE, level = 0.42, loops = true },
+	rain_in_tent = { group = NATURE, level = 0.42, loops = true },
 	rain_on_tent = { group = NATURE, level = 0.38, loops = true },
 	waves = { group = NATURE, level = 0.18, loops = true },
 	surf = { group = NATURE, level = 0.35, loops = true },
@@ -128,7 +129,7 @@ const ALL: Dictionary[StringName, Dictionary] = {
 # Sounds that players can turn off by themselves, whatever their group's volume is. Those in two of them go with either one.
 const KINDS: Dictionary[StringName, Array] = {
 	&"wind": [&"wind", &"gale", &"blizzard", &"leaves"],
-	&"rain": [&"rain", &"rain_on_tent", &"sizzle", &"hiss"],
+	&"rain": [&"rain", &"rain_in_tent", &"rain_on_tent", &"sizzle", &"hiss"],
 	&"thunder": [&"strike", &"thunder"],
 	&"waves": [&"waves", &"surf"],
 	&"river": [&"river", &"hot_spring"],
