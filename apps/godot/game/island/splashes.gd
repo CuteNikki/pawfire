@@ -86,6 +86,8 @@ var drops := MultiMeshInstance3D.new()
 var time := 0.0
 var ends := 0.0
 var flying: Array[Drop] = []
+# Whether there are any drops in the air or bubbles in the water
+var are_flying := false
 var next_ring := 0
 var next_drop := 0
 # Parts of a drop that are still to leave someone's fur
@@ -166,6 +168,7 @@ func _forget_rings() -> void:
 func _new_drop() -> Drop:
 	if randf() >= share: return null
 	next_drop += 1
+	are_flying = true
 	return flying[next_drop % DROPS]
 
 func _throw(at: Vector3, speed: Vector3, size: float) -> void:
@@ -378,6 +381,7 @@ func update(seconds: float) -> void:
 	if rings.visible: (rings.material_override as ShaderMaterial).set_shader_parameter("time", time)
 	elif ends > 0: _forget_rings()
 	else: time = 0
+	if not are_flying: return
 	var shown := 0
 	for drop in flying:
 		if drop.size <= 0: continue
@@ -403,3 +407,4 @@ func update(seconds: float) -> void:
 		shown += 1
 	drops.multimesh.visible_instance_count = shown
 	drops.visible = shown > 0
+	are_flying = drops.visible
