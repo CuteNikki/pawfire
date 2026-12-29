@@ -66,11 +66,17 @@ const DEEP := 0.45
 const SHAKES := { &"feet": [0.4, 1.45], &"belly": [0.7, 1.12], &"all": [1.0, 0.95] }
 const SHAKING := 0.15
 # A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second. It rings with every
-# second or third step, or after so many seconds without any, and sooner on someone who shakes themselves. On someone who only stands
-# there it's softer.
+# second step, or with every one if those are hops or that slow, and not again for so many seconds, as paws that small run too fast for
+# it. For that it may swing slower too. Where there are no steps, like after a fall, it rings as it swings, but seldom, and sooner on
+# someone who just stopped or shakes themselves. On someone who only stands there it's softer.
 const BELL_FROM := 3.0
 const BELL_LOUDEST := 15.0
+const BELL_FROM_STEPS := 0.6
 const BELL_STEPS := 2
+const BELL_SLOW := 0.6
+const BELL_HURRIES := 0.3
+# How much of its swing a step no longer knows about after a second
+const BELL_CALMS := 2.5
 const BELL_APART := 1.2
 const BELL_RESTS := 0.5
 const BELL_SHAKEN := 0.13
@@ -276,16 +282,21 @@ static func rings(now: Audible, last: Audible, seconds: float) -> float:
 	last._rang_for += seconds
 	var rose := last._rises
 	last._rises = now.bell > last.bell
+	last._swung = maxf(last._swung * maxf(0.0, 1.0 - seconds * BELL_CALMS), now.bell)
 	# Not for a foot, which is far away from it
 	if now.bell > 0.0 and now.shaking > SHAKING and now.soaked != &"feet":
 		if last._rang_for < BELL_SHAKEN: return 0.0
 		last._rang_for = 0.0
 		return now.shaking
-	if last._rises or not rose or last.bell < BELL_FROM or (last._rang_for < BELL_APART and now.steps - last._rang_at < last._rings_after): return 0.0
+	# Not at its fastest while they walk: that's a bit sooner or later every time
+	var is_due := now.steps != last.steps and last._rang_for >= BELL_HURRIES and (now.hops or last._rang_for > BELL_SLOW or now.steps - last._rang_at >= BELL_STEPS)
+	if not is_due and (last._rises or not rose or last._rang_for < (BELL_HURRIES if last._rang_with_step and now.speed <= DRIFTING else BELL_APART)): return 0.0
+	var swung := last._swung if is_due else last.bell
+	if swung < (BELL_FROM_STEPS if is_due else BELL_FROM): return 0.0
 	last._rang_for = 0.0
 	last._rang_at = now.steps
-	last._rings_after = BELL_STEPS + (last._rings_after + 1) % 2
-	return minf(1.0, last.bell / BELL_LOUDEST) ** 1.5 * (1.0 if now.speed > DRIFTING else BELL_RESTS)
+	last._rang_with_step = is_due
+	return minf(1.0, swung / BELL_LOUDEST) ** 1.5 * (1.0 if now.speed > DRIFTING else BELL_RESTS)
 
 # Goes under, and `beats` the water in this moment
 func _sink(now: Audible, last: Audible, beats: bool) -> void:

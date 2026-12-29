@@ -442,6 +442,7 @@ func hear_all(ears: Vector3) -> void:
 	_heard = changes
 	now.speed = pose.speed
 	now.steps = animal.steps()
+	now.hops = not animal.step_side()
 	now.emote = animal.emote
 	now.shaking = animal.shaking()
 	var soaked := animal.soaked()

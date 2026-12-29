@@ -8,8 +8,9 @@ var is_same := false
 # Their feet, how fast they are over the ground in m/s, and the top of their head
 var at := Vector3.ZERO
 var speed := 0.0
-# How many steps they made so far
+# How many steps they made so far, and whether the last one was with both feet at once
 var steps := 0
+var hops := false
 var head := Vector3.ZERO
 # What they do, or nothing
 var emote := &""
@@ -58,14 +59,15 @@ var stick_is_wet := false
 var snow := &""
 var snow_time := 0.0
 
-# Only for `Noises`: how many seconds nothing changed, whether the bell's swing gets faster, how long ago and at which step it rang, and
-# after how many it does again, how long until the next bubbles come up, what plays the water of a bite, how high up they were, whether
-# they fell, and how long they've been doing what they do
+# Only for `Noises`: how many seconds nothing changed, whether the bell's swing gets faster, and how fast it got lately, how long ago
+# and at which step it rang, and whether because of that, how long until the next bubbles come up, what plays the water of a bite, how
+# high up they were, whether they fell, and how long they've been doing what they do
 var _owed := 0.0
 var _rises := false
 var _rang_for := INF
 var _rang_at := 0
-var _rings_after := 0
+var _rang_with_step := false
+var _swung := 0.0
 var _gurgles := 0.0
 var _bite: Node = null
 var _was_at := 0.0
@@ -74,6 +76,7 @@ var _emotes_for := INF
 
 # Takes everything that a change can be heard of
 func copy(from: Audible) -> void:
+	steps = from.steps
 	emote = from.emote
 	shaking = from.shaking
 	flies = from.flies
