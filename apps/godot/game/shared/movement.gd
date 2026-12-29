@@ -80,8 +80,8 @@ static func step(land: Land, body: Body, intent: Intent, seconds: float, things:
 		z = body.z
 
 	# At the end of the sea they go along its edge, evenly
-	if land.is_too_far(x, z) and not land.is_too_far(body.x, body.z):
-		var on := land.within_reach(x, z)
+	var on := land.within_reach(x, z)
+	if on and not land.is_too_far(body.x, body.z):
 		x = on.x
 		z = on.z
 

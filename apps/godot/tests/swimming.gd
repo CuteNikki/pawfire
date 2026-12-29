@@ -18,6 +18,9 @@ func run() -> void:
 	_jumps()
 	_soaks()
 
+# How far they stay from where the camp believes nobody, who only hears of millimetres
+const ROOM := 0.005
+
 # Whoever swims against the end of the sea at an angle goes along it like on rails: they neither stop every other frame nor zigzag
 func _goes_along_the_buoys() -> void:
 	for island in ISLANDS:
@@ -44,7 +47,7 @@ func _goes_along_the_buoys() -> void:
 				if last.distance_to(Vector2(body.x, body.z)) < 0.005: stops += 1
 		is_true(widest < 0.01, "%s: along the buoys they're moved in or out by up to %.1f cm a frame" % [island, widest * 100.0])
 		is_true(not stops, "%s: along the buoys they stop in %d frames" % [island, stops])
-		is_true(furthest <= Land.SEA_REACH, "%s: they get %.3f m out" % [island, furthest])
+		is_true(furthest <= Land.SEA_REACH - ROOM, "%s: they get %.3f m out" % [island, furthest])
 
 func _stays_up() -> void:
 	var land := Land.new(Land.HUB_SIZE, Land.HUB_SEED)

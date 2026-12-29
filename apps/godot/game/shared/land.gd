@@ -28,8 +28,8 @@ const SNOW := { from = 0.23, reach = 0.12 }
 const SEABED := -4.0
 ## Nobody gets further out from the island than this, in metres, whose bays all count as a part of it.
 const SEA_REACH := 40.0
-## Whoever goes along the edge of that stays so far within it, in metres.
-const JUST_WITHIN := 0.001
+## Whoever goes along the edge of that stays so far within it, in metres: where they are is sent with less precision.
+const JUST_WITHIN := 0.01
 ## How wide the squares are that an island is made of, in metres. The ground is drawn in the same ones.
 const CELL := 0.5
 ## How wide the squares are that ways are looked for in, and land is counted in, in metres.
@@ -310,9 +310,9 @@ func is_too_far(x: float, z: float) -> bool:
 	return _outline.is_beyond(x, z, SEA_REACH)
 
 
-## The closest spot to one that is, just within reach.
+## Where someone goes on who would get right to that edge or beyond it: the closest spot just within it. Everyone else goes where they want.
 func within_reach(x: float, z: float) -> Point:
-	return _outline.brought_in(x, z, SEA_REACH - JUST_WITHIN)
+	return _outline.brought_in(x, z, SEA_REACH - JUST_WITHIN) if _outline.is_beyond(x, z, SEA_REACH - JUST_WITHIN) else null
 
 
 ## Metres to the edge of the closest way, below 0 on it.
