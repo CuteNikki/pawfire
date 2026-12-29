@@ -13,6 +13,8 @@ const NEAR := { usual = 7.0, crowded = 4.0 }
 const QUICK := 1.0 / 75
 const FAR := { usual = 22.0, crowded = 16.0 }
 const SLOW := 1.0 / 32
+# With frames that take this long, everything there is moves in each of them
+const SLOWEST := 1.0 / 20
 # Whoever only breathes or looks around hardly changes from one frame to the next. They wait until something on them has moved by this many
 # pixels of the picture, but no longer than that many seconds: up close, and beyond NEAR and FAR.
 const STEP := 0.8
@@ -110,7 +112,9 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	var every := BESIDE if is_beside else UNSEEN
 	if is_seen: every = SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0)
 	if not has_moved: every = maxf(every, _patience * _calm_for(distance, is_seen, CALM_FAR if seems > FAR[room] else (CALM_NEAR if seems > NEAR[room] else CALM)))
-	rests = _owed < every and not _pending
+	# Those far away leave out at least every second frame, also where frames take longer than that
+	var is_too_soon: bool = _owed < every or (seems > FAR[room] and _owed == seconds and seconds < SLOWEST)
+	rests = is_too_soon and not _pending
 	if rests:
 		if has_moved:
 			place(to)
