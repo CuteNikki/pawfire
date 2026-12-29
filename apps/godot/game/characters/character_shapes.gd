@@ -4,9 +4,10 @@ extends RefCounted
 ## is made of the same ones: each part on its own would be another thing to draw, for the picture and for every shadow.
 
 const FOLDER := "res://made/characters/"
+## Of meshes that nobody uses, those with this many corners in all are kept: as many as there are in 48 of the finest. Whoever turns the
+## camera in a full camp needs about 90 other ones, again and again.
+const KEPT := 432_000
 ## No more than one is put together within so many ms, as each takes a moment.
-## How many meshes that nobody uses are kept.
-const KEPT := 48
 const EVERY := 12
 ## Four numbers with half the bits.
 const OWN_BYTES := 8
@@ -28,6 +29,8 @@ static var _parts: Dictionary[String, CharacterPart] = {}
 ## Those that are made, and how many use them.
 static var _made: Dictionary[String, ArrayMesh] = {}
 static var _unused: Array[String] = []
+## How many corners those have.
+static var _unused_corners := 0
 # Whose turn it is, and who is the closest of those who asked in this frame
 static var _frame := -1
 static var _next := ""
@@ -144,7 +147,9 @@ static func take(key: String, now := false, away := 0.0) -> ArrayMesh:
 		_made[key] = _join(key)
 		_last_at = Time.get_ticks_msec()
 	_users[key] = _users.get(key, 0) + 1
-	_unused.erase(key)
+	if key in _unused:
+		_unused.erase(key)
+		_unused_corners -= _made[key].surface_get_array_len(0)
 	return _made[key]
 
 
@@ -169,7 +174,11 @@ static func release(key: String) -> void:
 	if _users[key] > 0: return
 	_users.erase(key)
 	_unused.append(key)
-	if _unused.size() > KEPT: _made.erase(_unused.pop_front())
+	_unused_corners += _made[key].surface_get_array_len(0)
+	while _unused_corners > KEPT:
+		var last: String = _unused.pop_front()
+		_unused_corners -= _made[last].surface_get_array_len(0)
+		_made.erase(last)
 
 
 static func _part(name: String) -> CharacterPart:
