@@ -62,6 +62,9 @@ const SIZZLES := 0.28
 # The island is in squares this wide, in metres, for each kind that calls around the player, wherever that is. One of the nine squares
 # around them has its turn, for everyone who is close to it, so what's too far away to be heard doesn't take the turn of what's close.
 const SQUARES := { &"bird": 18.0, &"gull": 34.0, &"grasshopper": 8.0 }
+# Grasshoppers stop as soon as it's less dry than this, from 0 to 1, and stay this far away from tents, in metres
+const DRY := 0.9
+const NEXT_TO_TENT := 0.5
 # How likely another bird answers, and after how long, in seconds
 const ANSWERS := 0.4
 const ANSWER_AFTER := 1.6
@@ -371,7 +374,7 @@ func _live(ears: Vector3) -> void:
 		var volume := random.between(0.4, 1.0)
 		var turn := random.next() * TAU
 		Sounds.play_from(&"owl", ears + Vector3(sin(turn), 0.0, cos(turn)) * SOMEWHERE, volume * _treetops * _outside(&"owl"))
-	random = _calls(&"grasshopper", GRASSHOPPERS[nature] * day * dry)
+	random = _calls(&"grasshopper", GRASSHOPPERS[nature] * day if dry > DRY else 0.0)
 	if random:
 		var square := _square_around(&"grasshopper", ears, random)
 		var lives := Flock.chances_of(["grasshopper", _called[&"grasshopper"], square.x, square.y])
@@ -379,8 +382,7 @@ func _live(ears: Vector3) -> void:
 		var place := Vector3((square.x + lives.next()) * wide, 0.0, 0.0)
 		place.z = (square.y + lives.next()) * wide
 		place.y = Here.land.terrain_height(place.x, place.z)
-		# They live in the grass
-		if place.y > 1.0: Sounds.play_at(&"grasshopper", place, REACH[&"grasshopper"])
+		if _is_meadow(place): Sounds.play_at(&"grasshopper", place, REACH[&"grasshopper"])
 
 # How much of all that there can be birds sing at this time of day. At night most sleep, and don't count as birds that are there.
 func _songs() -> float: return lerpf(AFTER_DAWN, 1.0, smoothstep(DAWN[0], DAWN[1], hour) * (1.0 - smoothstep(DAWN[2], DAWN[3], hour)))
@@ -388,6 +390,10 @@ func _songs() -> float: return lerpf(AFTER_DAWN, 1.0, smoothstep(DAWN[0], DAWN[1
 # One of the squares around the player, the same one for everyone who is close to it
 static func _square_around(kind: StringName, ears: Vector3, random: PawRandom) -> Vector2i:
 	return Vector2i(_square(ears.x / SQUARES[kind], int(random.next() * 3)), _square(ears.z / SQUARES[kind], int(random.next() * 3)))
+
+# Whether there's grass at a spot, instead of sand, the ground of a camp, a tent or another roof
+static func _is_meadow(place: Vector3) -> bool:
+	return Footing.ground_at(Here.land, place.x, place.z) == &"grass" and not Surfaces.is_under_roof(Here.land, place.x, place.z, NEXT_TO_TENT)
 
 static func _square(at: float, one: int) -> int:
 	var first := floori(at) - 1

@@ -15,6 +15,7 @@ func run() -> void:
 	Here.move_to(&"huge", 153)
 	await process_frame
 	birds()
+	grasshoppers()
 	over_water()
 	loops()
 	gusts()
@@ -79,6 +80,19 @@ func birds() -> void:
 	is_true(close > 0.6 and close < 3.0, "%.1f gulls in a minute" % close)
 	listen(above(-60, -40), 600.0, { gulls = gulls })
 	is_equal(calls_of(&"gull").size(), 0, "and none where there are none")
+
+func grasshoppers() -> void:
+	# The middle of the camp with its tents, the edge of the woods and the beach
+	for spot: Vector2 in [Vector2(0, 5), Vector2(11.4, 10), Vector2(30, -40), Vector2(18, 63)]:
+		listen(above(spot.x, spot.y), 600.0)
+		var all := calls_of(&"grasshopper")
+		if spot.x == 30: is_true(all.size() > 20, "%d grasshoppers in the grass" % all.size())
+		for one: Array in all:
+			var at: Vector3 = one[3] if one[3] != null else above(spot.x, spot.y)
+			is_true(Ambience._is_meadow(at), "a grasshopper at %s, on %s" % [at, Footing.ground_at(Here.land, at.x, at.z)])
+	for weather: Dictionary in [{ rain = 0.6 }, { snow = 1.0 }, { dark = 1.0 }]:
+		listen(above(30, -40), 300.0, weather)
+		is_equal(calls_of(&"grasshopper").size(), 0, "no grasshoppers with %s" % weather)
 
 # --- Places
 
