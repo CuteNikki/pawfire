@@ -143,6 +143,8 @@ const AT_ONCE_GENTLY = 2;
 /** How long to wait after each way that one is drawn with while someone plays, in ms, about one for each picture, and who has to. */
 const WARMS_EVERY = 16;
 const IS_APPLE = navigator.vendor.startsWith('Apple');
+/** For how long to wait for the graphics card at most, in ms. */
+const RESTS = 2000;
 /** How often to look whether they are done, in ms. */
 const LOOKS = 4;
 /** What it looked like the last time, which is where this begins before the game knows what it is now. */
@@ -391,6 +393,20 @@ class Compiler {
       if (this.warmer.warmFor(program, draws[i]!, this.ways[draws[i]!]!, look.samples) && !(await next())) return false;
     }
     return true;
+  }
+
+  /**
+   * Until the graphics card is done with all it was given so far. Whatever it's given next waits behind that, also the next picture, so what
+   * takes it long may only come one at a time once there are any.
+   */
+  async rest() {
+    const { gl } = this;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) return;
+    gl.flush();
+    const until = performance.now() + RESTS;
+    while (performance.now() < until && !gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) await pause(LOOKS);
+    gl.deleteSync(sync);
   }
 
   /** Until the driver works on fewer than that. */
@@ -749,6 +765,7 @@ async function prepare(look: Look, how: How) {
     }
     await all.compiler.wait();
     const isWanted = async () => {
+      if (how !== 'first') await all.compiler.rest();
       if (how === 'gently' && (look.phone || IS_APPLE)) await pause(WARMS_EVERY);
       else if (performance.now() >= until) {
         await pause();

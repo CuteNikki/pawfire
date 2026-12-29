@@ -115,8 +115,6 @@ var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
 # Who has a butterfly on their head, or null
 var _host: Visitor
-# Whether it's only made to look like night for a picture that nobody sees
-var _tries_night := false
 var _points_at_board := false
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
@@ -891,7 +889,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	scene.creatures.season = String(nature)
 	scene.creatures.flowers = scene.nature.growing.shared_flowers
 	_creatures_owed += seconds
-	if _creatures_owed >= QUITE_OFTEN and not _tries_night:
+	if _creatures_owed >= QUITE_OFTEN:
 		scene.creatures.update(_creatures_owed, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
 		_creatures_owed = 0.0
 		_seat_guest(scene.creatures.guest_on())
@@ -925,33 +923,9 @@ func _follow_camp(seconds: float) -> void:
 	Avatar.hour = camp_now.hour
 	Avatar.nature = StringName(camp_now.nature)
 
-# Draws the island as it is at night, once in every direction, which nobody gets to see: the real picture comes right after each. Graphics
-# drivers only finish what's drawn in the light of fires and lamps when that's there for the first time, and the game would stop for all of
-# it at nightfall.
-func try_night() -> void:
-	const WAYS := 4
-	const WIDE := 100.0
-	for i in WAYS:
-		# Before anything else is done in a frame, as all of that puts everything back where it belongs
-		await get_tree().process_frame
-		if not scene or not orbit.camera.is_inside_tree(): return
-		var camera := orbit.camera
-		var before := [camera.global_transform, camera.fov]
-		# The light goes to where it should be at once, there and back
-		heaven.daylight.started = false
-		_tries_night = true
-		camera.rotate(Vector3.UP, TAU * i / WAYS)
-		camera.fov = WIDE
-		_show_world(0.0, view.eyes())
-		RenderingServer.force_draw(false)
-		_tries_night = false
-		heaven.daylight.started = false
-		camera.global_transform = before[0]
-		camera.fov = before[1]
-
 func _follow_sky() -> void:
 	var own := {}
-	var hour: float = Settings.HOURS[&"night" if _tries_night else Settings.of(&"time")]
+	var hour: float = Settings.HOURS[Settings.of(&"time")]
 	if hour >= 0: own.hour = hour
 	elif view.is_posing(): own.hour = MenuView.HOUR
 	for part: String in ["weather", "season", "aurora"]:
