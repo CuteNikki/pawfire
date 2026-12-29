@@ -343,7 +343,7 @@ static func _mixed_dance() -> int: return Protocol.DANCE_MOVES.size() + randi() 
 func emote(picked: StringName, move := "") -> void:
 	# On a bench there's only room to sit
 	if not is_playing or (table.sits and Animal.is_lasting(picked)): return
-	if is_swimming() and (picked == &"sit" or Animal.is_lying(picked)): return
+	if (is_swimming() or flight) and (picked == &"sit" or Animal.is_lying(picked)): return
 	var now := emote_now()
 	var dance := me.animal.dance()
 	var is_same := picked == now and (not move or (dance != null and dance.seed_ == Protocol.DANCE_MOVES.find(move)))
@@ -1033,6 +1033,8 @@ func _soar(seconds: float) -> void:
 	body.rise = 0.0
 	if way.x or way.z: yaw += angle_difference(yaw, atan2(way.x, way.z)) * (1 - exp(-10 * seconds))
 	if way: me.animal.stop_looping()
+	# There's nothing up there to sit or lie on
+	if emote_now() == &"sit" or Animal.is_lying(emote_now()): stop_emote()
 	_low = 0
 	speed = Vector2(_drift.x, _drift.z).length()
 	leave_plans()

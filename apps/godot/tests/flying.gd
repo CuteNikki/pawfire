@@ -49,6 +49,7 @@ func run() -> void:
 	far_out()
 	Ui.game = UiGame.new()
 	world.player.is_playing = true
+	nothing_to_sit_on()
 	from_a_bench()
 	world.free()
 	session.free()
@@ -180,6 +181,31 @@ func is_smooth(what: String, does: Callable) -> void:
 		speed = now
 	print("  %s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])
 	is_true(sudden < SUDDEN and fastest < FASTEST, "%s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])
+
+# Whoever sits or lies gets up as they take off, and can't do it up there, but dance
+func nothing_to_sit_on() -> void:
+	var fire := Here.land.fires[0]
+	var player := world.player
+	answer(false, false)
+	for what: StringName in [&"sit", &"lie", &"sleep"]:
+		player.move_to(Pose.at(Vector3(fire.x + 5, Here.land.floor_height(fire.x + 5, fire.z + 5), fire.z + 5), 0.0))
+		player.emote(what)
+		walk(3.0)
+		is_equal(player.emote_now(), what, "%s on the ground" % what)
+		press()
+		answer(false, true)
+		line.all.clear()
+		walk(0.5)
+		is_equal([player.emote_now(), line.all.count("emote")], [&"", 1], "not in the air, and tells everyone")
+		player.emote(what)
+		walk(0.5)
+		is_equal(player.emote_now(), &"", "nor from there")
+		player.emote(&"dance")
+		walk(0.5)
+		is_equal(player.emote_now(), &"dance", "but dances")
+		press()
+		walk(FALLS / 4)
+		answer(false, false)
 
 # Whoever flies off in the middle of a game gets up, or the other one would wait for them
 func from_a_bench() -> void:
