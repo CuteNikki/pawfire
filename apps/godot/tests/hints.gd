@@ -75,6 +75,16 @@ func _at(size: Vector2) -> void:
 		await process_frame
 	var words := Rect2(tag.position + tag.box.position, tag.box.size)
 	is_true(words.size.x > 50 and not _pill().intersects(words), "%s: what they say isn't covered" % called)
+	# A wheel right on top of them
+	AboveWorld.wheel = Rect2(size / 2 - Vector2(150, 150), Vector2(300, 300))
+	above.place(tag, Vector3(0, 0.1, -AWAY))
+	for i in 60:
+		above.update(camera)
+		await process_frame
+	words = Rect2(tag.position + tag.box.position, tag.box.size)
+	# On a phone held sideways there isn't quite the room for both
+	if size.y > 400: is_true(not words.intersects(AboveWorld.wheel) and Rect2(Vector2.ZERO, size).encloses(words), "%s: above a wheel, to be read" % called)
+	AboveWorld.wheel = Rect2()
 	above.take_out(tag)
 	above.own = null
 	above.hide_label(AboveWorld.offer_slot)

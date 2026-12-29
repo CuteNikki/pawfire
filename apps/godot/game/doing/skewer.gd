@@ -66,6 +66,11 @@ const ABOVE_GROUND := 0.04
 const TIP := 0.015
 # Which way the stick points while it's only held: up, away from its owner's face
 static var HELD := Vector3(-0.3, 0.76, 0.58).normalized()
+# The same for whoever has someone right beside them, who would have the food in their face: further out, over to the other side, and back
+# over the shoulder. How quickly it turns there, and which spots of the stick have to have room, in metres from the paw.
+static var HELD_WAYS: Array[Vector3] = [HELD, Vector3(-0.57, 0.82, 0.1).normalized(), Vector3(0.22, 0.77, 0.6).normalized(), Vector3(-0.45, 0.71, -0.54).normalized()]
+const HELD_TURNS := 6.0
+const HELD_SPOTS: Array[float] = [0.45, 0.62, 0.78]
 # From when to when it grows on the way out, and until when nothing is left of how they held the last one
 const GROWS_FROM := 0.05
 const COMES_WHOLE := 0.7
@@ -132,6 +137,10 @@ var is_crisp: bool:
 var charred: bool:
 	get: return _burned > 0.0
 
+# Whether it's on its way out of someone's face, or back
+var makes_room: bool:
+	get: return phase == &"hold" and _held.distance_squared_to(HELD_WAYS[_room.way]) > 0.0001
+
 var _animal: Animal
 var _doing := Snacking.new()
 var _stick: MeshInstance3D
@@ -147,6 +156,9 @@ var _aim := HELD
 var _slid := 0.0
 # How far what's left of the food has gone up to the tip, in metres
 var _up := 0.0
+# Which way it points while it's only held, on its way to one of `HELD_WAYS`
+var _held := HELD
+var _room := RoomBeside.new()
 # Where the paw is on it, in the world
 var _place := Transform3D.IDENTITY
 # Who they hand it to, or who hands it to them
@@ -429,6 +441,10 @@ func _hold(seconds: float) -> void:
 		target = BOTH_WAY if is_close else (chest.basis.inverse() * Vector3.UP).normalized()
 	elif now == &"roast": spot = GRIP_ROAST
 	elif now == &"eat": spot = _eating_grip(chest)
+	else:
+		_room.look(seconds, _animal, _people, HELD_WAYS.size(), _spots_with)
+		_held = _held.lerp(HELD_WAYS[_room.way], 1.0 - exp(-HELD_TURNS * seconds)).normalized()
+		target = _held
 	_grip = _grip.lerp(spot, ease)
 	if now == &"roast":
 		var feet := _animal.global_position
@@ -453,6 +469,14 @@ func _hold(seconds: float) -> void:
 	if now == &"eat": _slid = minf(_slid, _room_below(chest))
 	_show(chest)
 	_tell(now)
+
+
+# Where the food would be with one of `HELD_WAYS`, in the world
+func _spots_with(way: int) -> PackedVector3Array:
+	var chest := _animal.chest_place()
+	var spots := PackedVector3Array()
+	for far in HELD_SPOTS: spots.append(chest * (GRIP_HOLD + Vector3.UP * _animal.over_ring(GRIP_HOLD) + HELD_WAYS[way] * far))
+	return spots
 
 
 # Where the paw is for what's left to eat: how far from the mouth it has to be to hold only the stick

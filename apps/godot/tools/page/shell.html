@@ -267,6 +267,34 @@
     </div>
     <p id="problem" role="alert" hidden></p>
     <noscript><p>Pawfire needs JavaScript.</p></noscript>
+    <script>
+      // The game counts fingers from 0 on, as Chrome does, but Safari has a new number for every touch. So each of them gets the lowest
+      // one that's free, for as long as it's there, and that's what anyone sees who asks for it.
+      const theirs = Object.getOwnPropertyDescriptor(window.Touch?.prototype ?? {}, 'identifier')?.get;
+      if (theirs) {
+        const fingers = new Map();
+        const count = ({ touches, changedTouches }) => {
+          const there = new Set([...touches].map((touch) => theirs.call(touch)));
+          for (const id of fingers.keys()) if (!there.has(id)) fingers.delete(id);
+          for (const touch of changedTouches) {
+            const id = theirs.call(touch);
+            const taken = new Set(fingers.values());
+            let next = 0;
+            while (taken.has(next)) next++;
+            if (!fingers.has(id)) fingers.set(id, next);
+          }
+        };
+        addEventListener('touchstart', count, { capture: true, passive: true });
+        Object.defineProperty(Touch.prototype, 'identifier', {
+          configurable: true,
+          enumerable: true,
+          get() {
+            const id = theirs.call(this);
+            return fingers.get(id) ?? id;
+          },
+        });
+      }
+    </script>
     <script src="$GODOT_URL"></script>
     <script>
       const GODOT_CONFIG = $GODOT_CONFIG;

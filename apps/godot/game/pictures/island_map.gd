@@ -100,6 +100,8 @@ func sharpen(on: bool) -> void:
 
 # The season is another one, which the shaders see by themselves
 func draw_again() -> void: render_target_update_mode = UPDATE_ONCE
+# It's about to be, which is only drawn while the map is seen
+func turn_along() -> void: render_target_update_mode = UPDATE_WHEN_VISIBLE
 
 # So many numbers in a row, from one edge to the other
 func _count(apart: float) -> int: return ceili(land.half * 2 / apart) + 1

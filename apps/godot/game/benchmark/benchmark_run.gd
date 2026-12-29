@@ -34,6 +34,11 @@ const OTHER_STEPS := 8
 # The first scene once more in other ways, for finding out why some devices get slower: while another thread never rests, and after
 # nothing was drawn for so many seconds
 const BUSY := "Camp by day, with a second thread kept busy"
+# And low quality once more, as it is and with more to do for the graphics card: with too little, some run so slowly that low quality isn't
+# faster than high
+const LOW := "Low quality, once more"
+const LOW_BUSY := "Low quality, with the graphics card kept busy"
+const LOW_TAKES := { settles = 3.0, lasts = 5.0 }
 const RESTED := "Camp by day, after a rest"
 const RESTS := "Resting"
 const REST := 8.0
@@ -132,7 +137,7 @@ func _play_all(chosen: Dictionary) -> void:
 	steps = scenes.size() + (2 if only else Settings.QUALITIES.size() + OTHER_STEPS)
 	var last := BenchmarkScenes.first(BenchmarkScenes.FIRST + BenchmarkScenes.AGAIN)
 	_coming.assign(["Getting ready", STANDS_STILL] + scenes.map(func(scene: BenchmarkScene) -> String: return scene.name))
-	if not only: _coming.append_array([BenchmarkScenes.for_quality().name] + Settings.QUALITIES.keys().map(func(quality: StringName) -> String: return QUALITY_STEP + quality) + [last.name, BUSY, RESTS, RESTED, BenchmarkScenes.for_costs().name])
+	if not only: _coming.append_array([BenchmarkScenes.for_quality().name] + Settings.QUALITIES.keys().map(func(quality: StringName) -> String: return QUALITY_STEP + quality) + _low_steps() + [last.name, BUSY, RESTS, RESTED, BenchmarkScenes.for_costs().name])
 	if not _begin("Getting ready"): return
 	await actor.arrive(0)
 	actor.woods = actor.find_woods()
@@ -291,9 +296,18 @@ func _try_qualities(chosen: Dictionary) -> void:
 		var change := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.QUALITIES[quality])
 		var result := await _play(BenchmarkScene.new(String(quality), { sky = scene.sky, begin = change, go = scene.go, settles = QUALITY.settles, lasts = QUALITY.lasts }))
 		if result: report.qualities.append(result)
+	for step in _low_steps():
+		if not _begin(step): return
+		pulse.keep_card_busy(step == LOW_BUSY)
+		var turn_low := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.QUALITIES[&"low"])
+		var result := await _play(BenchmarkScene.new(step, { sky = scene.sky, begin = turn_low, go = scene.go, settles = LOW_TAKES.settles, lasts = LOW_TAKES.lasts }))
+		if result: report.trials.append(result)
+	pulse.keep_card_busy(false)
 	var own := {}
 	for part in Settings.GRAPHICS: own[part] = chosen[part]
 	actor.change(own)
+
+func _low_steps() -> Array[String]: return [LOW, LOW_BUSY] if Ui.is_coarse and pulse.can_keep_card_busy() else [] as Array[String]
 
 # Leaves out one thing after the other, a few times, as devices get slower while they get hot
 func _find_costs() -> void:

@@ -37,6 +37,11 @@ const TURNS_FADE := 1.0
 # How high it stays above whatever is below it, in metres, and above the sea
 const ABOVE_FLOOR := 0.45
 const ABOVE_SEA := 0.1
+# And how high above the ground it looks at the player, for a rise in it not to hide them. It looks for one at some of so many steps on
+# the way there: right in front of them there's none, and the camera would have to be far up to see past it.
+const PAST_RISES := 0.4
+const RISES_STEPS := 8
+const RISES_FIRST := 3
 const NEAR := 0.1
 # What's closer to it than this isn't drawn, in metres. Depth gets coarser with the distance, and the further away `near` is, the
 # finer it stays: from high up in the air, docks and logs flickered with what lies right below them. So it's one of these: the last
@@ -93,6 +98,7 @@ var _shifted := Vector2.ZERO
 var _goes := Vector3.ZERO
 var _gone := 0.0
 var _turned := Vector2.ZERO
+var _heights := PackedFloat32Array()
 
 func _init() -> void:
 	camera.near = NEAR
@@ -242,10 +248,17 @@ func follow(target: Vector3, seconds: float, in_air := false) -> void:
 	var at := _around(_focus, _yaw, _pitch, _distance)
 	if Here.land:
 		var below := maxf(Here.land.floor_height(at.x, at.z, _focus.y), 0.0)
-		at.y = maxf(at.y, maxf(below + ABOVE_FLOOR, ABOVE_SEA))
+		at.y = _over_rises(maxf(at.y, maxf(below + ABOVE_FLOOR, ABOVE_SEA)), at)
 		_see_from(NEAR if gets_closer else minf((at.y - below) * NEAR_OF_HEIGHT, at.distance_to(_focus) * NEAR_OF_DISTANCE))
 	camera.look_at_from_position(at, _focus)
 	camera.rotate_object_local(Vector3.RIGHT, tilted - _pitch)
+
+# How high up it sees the player from `at` past the ground between them, or `high` if that's enough
+func _over_rises(high: float, at: Vector3) -> float:
+	_heights.clear()
+	Here.land.add_heights(_heights, _focus, at, RISES_STEPS, RISES_FIRST, RISES_STEPS - 1)
+	for i in _heights.size(): high = maxf(high, _focus.y + (_heights[i] + PAST_RISES - _focus.y) * RISES_STEPS / (i + RISES_FIRST))
+	return high
 
 # Has `near` at no more than `most`, see `NEARS`
 func _see_from(most: float) -> void:

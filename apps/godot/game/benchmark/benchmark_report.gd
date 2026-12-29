@@ -323,7 +323,7 @@ static func text(report: Dictionary) -> String:
 		"", "Times in ms. At first: the worst frame right after getting there. Drawing: until the graphics card was told. Flat: a frame drawn without waiting for the screen, until the graphics card is done. Steps: what goes on over several frames, and what the benchmark itself changes.",
 		_table([HEAD + (["scene"] as Array[String])] + report.scenes.map(_row)),
 		["", _table([HEAD + (["quality"] as Array[String])] + report.qualities.map(_row))] if report.qualities else null,
-		["", _table([HEAD + (["the first scene once more"] as Array[String])] + report.trials.map(_row))] if report.get("trials") else null,
+		["", _table([HEAD + (["once more in other ways"] as Array[String])] + report.trials.map(_row))] if report.get("trials") else null,
 	]
 	var slowest := worst(report)
 	if slowest: lines.append_array(["", "The longest frames of the whole run:", _table(slowest.map(func(one: Dictionary) -> Array:

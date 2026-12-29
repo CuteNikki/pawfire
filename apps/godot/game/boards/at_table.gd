@@ -25,9 +25,9 @@ const TURNS := 14.0
 # How long the camera takes to lean over the board, in seconds, from where on the player's own body is in its way, and from where
 # on the board has the mouse and the fingers for itself
 const LEAN := { seconds = 0.9, inside = 0.55, points = 0.5 }
-# How long it stays on the board once a game is over, in seconds: long enough to see how, and short enough for whoever won to
-# still be cheering
-const SEES_END := 0.6
+# How long it stays on the board once a game is over, in seconds: long enough to see how, if that was on the board
+const SEES_END := 2.5
+const SEES_NOTHING := 0.6
 # The room at the bottom of the screen for what's going on, in pixels of the interface. The picture moves up by half of that while
 # `wants_panel`.
 const PANEL := 100.0
@@ -275,9 +275,9 @@ func _see_end(seconds: float) -> void:
 		_over_for = 0.0
 		_is_lifted = false
 		return
-	if not _was_on or _is_lifted or not wants_panel or _shown.get("other") == null: return
+	if not _was_on or _is_lifted or not wants_panel or not _shown.get("outcome") or _shown.other == null: return
 	_over_for += seconds
-	if _over_for < SEES_END: return
+	if _over_for < (SEES_END if _shown.outcome.how == "played" else SEES_NOTHING): return
 	_is_lifted = true
 	var view := boards.views[_seated.table]
 	lifted.emit(TableRules.seat_at(view.root.origin, view.table.rotation, TableRules.other_seat(_seated.seat)).place)

@@ -23,7 +23,6 @@ var bridge: SessionBridge
 var ui: GameUi
 var grading := Grading.new()
 var _curtain := LoadingScreen.new()
-var _shader_rounds := 0
 
 # When the program ends, after everything in it
 func _exit_tree() -> void: AboveWorld.free_slots()
@@ -31,6 +30,7 @@ func _exit_tree() -> void: AboveWorld.free_slots()
 func _ready() -> void:
 	name = "Main"
 	RenderingServer.set_default_clear_color(LoadingScreen.SKY)
+	get_window().window_input.connect(Fingers.count)
 	add_child(session)
 	Later.arrives(Later.THINGS)
 	world = World.new(session)
@@ -95,10 +95,7 @@ func _ready() -> void:
 # while someone looks at the menu. Whoever asks last takes over what's left.
 func _finish_shaders(is_waiting: bool) -> void:
 	if not OS.has_feature("web"): return
-	_shader_rounds += 1
-	var mine := _shader_rounds
 	await BrowserPage.prepare_shaders(world.season_seen(), is_waiting)
-	if mine == _shader_rounds: await world.try_night()
 
 func _add_layer(at: int, parts: Array) -> void:
 	var layer := CanvasLayer.new()

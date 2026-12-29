@@ -131,6 +131,8 @@ const COLORS = /^(layout\(.*\) )?out /m;
 const ANY = '_';
 /** For how long to work on them before the page gets its turn, in ms. */
 const WORKS = 8;
+/** The same while someone plays, as the game needs most of that time for its next picture. */
+const WORKS_GENTLY = 3;
 /**
  * How many the driver works on at a time. That many keep all of its threads busy, and with everything at once the page would have to wait
  * for all of them with whatever it asks the graphics card next, also for the engine to go on loading.
@@ -141,6 +143,8 @@ const AT_ONCE_GENTLY = 2;
 /** How long to wait after each way that one is drawn with while someone plays, in ms, about one for each picture, and who has to. */
 const WARMS_EVERY = 16;
 const IS_APPLE = navigator.vendor.startsWith('Apple');
+/** For how long to wait for the graphics card at most, in ms. */
+const RESTS = 2000;
 /** How often to look whether they are done, in ms. */
 const LOOKS = 4;
 /** What it looked like the last time, which is where this begins before the game knows what it is now. */
@@ -191,6 +195,8 @@ class Compiler {
   readonly made = new Set<string>();
   /** Those that were begun, whether the game has them by now or not. */
   private readonly begun = new Set<string>();
+  /** The recorded ones that are among either of these: to put their texts together again only to find that out takes long for all of them. */
+  private readonly known = new Set<Program>();
   /** Those the driver isn't done with yet. */
   private readonly going = new Set<WebGLProgram>();
   private readonly own;
@@ -314,6 +320,8 @@ class Compiler {
 
   /** False if that's done already. */
   begin(recorded: Program) {
+    if (this.known.has(recorded)) return false;
+    this.known.add(recorded);
     const { vertex, fragment, places, hands } = recorded;
     const [above, below] = [this.textOf(vertex), this.textOf(fragment)];
     const key = keyOf(above, below, places, hands);
@@ -385,6 +393,20 @@ class Compiler {
       if (this.warmer.warmFor(program, draws[i]!, this.ways[draws[i]!]!, look.samples) && !(await next())) return false;
     }
     return true;
+  }
+
+  /**
+   * Until the graphics card is done with all it was given so far. Whatever it's given next waits behind that, also the next picture, so what
+   * takes it long may only come one at a time once there are any.
+   */
+  async rest() {
+    const { gl } = this;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) return;
+    gl.flush();
+    const until = performance.now() + RESTS;
+    while (performance.now() < until && !gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) await pause(LOOKS);
+    gl.deleteSync(sync);
   }
 
   /** Until the driver works on fewer than that. */
@@ -724,7 +746,8 @@ async function prepare(look: Look, how: How) {
     const all = await recorded;
     if (!all) return;
     const from = performance.now();
-    let until = from + WORKS;
+    const works = how === 'gently' ? WORKS_GENTLY : WORKS;
+    let until = from + works;
     const mostNeeded = all.programs.filter(({ first }) => first === 'always');
     const next = look.dark ? all.programs.filter(({ first }) => first === 'dark') : [];
     const taken = (how === 'first' ? [...mostNeeded, ...next] : all.programs).filter((program) => isFor(look, program));
@@ -733,20 +756,20 @@ async function prepare(look: Look, how: How) {
     const count = () => (window.pawfireShaders.part = done++ / (taken.length * 2));
     for (const program of taken) {
       count();
-      if (!all.compiler.begin(program)) continue;
-      await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : AT_ONCE);
+      if (all.compiler.begin(program)) await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : AT_ONCE);
       // Whatever was asked for since then takes these too
       if (mine !== round) return;
       if (performance.now() < until) continue;
       await pause();
-      until = performance.now() + WORKS;
+      until = performance.now() + works;
     }
     await all.compiler.wait();
     const isWanted = async () => {
+      if (how !== 'first') await all.compiler.rest();
       if (how === 'gently' && (look.phone || IS_APPLE)) await pause(WARMS_EVERY);
       else if (performance.now() >= until) {
         await pause();
-        until = performance.now() + WORKS;
+        until = performance.now() + works;
       }
       return mine === round;
     };

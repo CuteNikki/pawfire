@@ -13,6 +13,9 @@ var sounds := { ada = [], bee = [] }
 const ADAS_WALK := 9
 const ADAS_LOW := 2
 
+# A lost connection is waited for by the server, for 20 seconds
+const LEAVES_WITHIN := 5.0
+
 func run() -> void:
 	for argument in OS.get_cmdline_user_args(): if argument.begins_with("--spots="): spots = JSON.parse_string(argument.trim_prefix("--spots="))
 	ada = new_player("ada")
@@ -219,6 +222,14 @@ func play_a_game() -> void:
 	await until(func() -> bool: return ada.tables[at].state.game == "chess" and ada.tables[at].match != null and ada.tables[at].match.moves.is_empty(), "another game")
 	ada.give_up()
 	await until(func() -> bool: return bee.play_of().outcome.get("how") == "gaveUp", "gives up")
+	bee.want_game("checkers")
+	ada.want_game("checkers")
+	await until(func() -> bool: return bee.tables[at].state.game == "checkers" and bee.play_of().outcome.is_empty(), "one more")
+	ada.leave()
+	await until(func() -> bool: return bee.play_of().outcome.get("how") == "left", "whoever goes back to the menu doesn't keep the other one waiting", LEAVES_WITHIN)
+	ada.join()
+	await until(func() -> bool: return ada.phase == "playing" and bee.players.has(ada.you), "comes again")
+	is_equal(ada.tables[at].state.seats.count(null), 1, "and isn't in the way of themselves")
 	ada.get_up()
 	bee.get_up()
 	await until(func() -> bool: return bee.tables[at].state.seats == [null, null], "they get up")

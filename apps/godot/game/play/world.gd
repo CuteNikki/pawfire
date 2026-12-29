@@ -120,8 +120,6 @@ var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
 # Who has a butterfly on their head, or null
 var _host: Visitor
-# Whether it's only made to look like night for a picture that nobody sees
-var _tries_night := false
 var _points_at_board := false
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
@@ -156,7 +154,9 @@ func _init(its_session: Session) -> void:
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
-	table.lifted.connect(func(friend: Vector3) -> void: aside.see_across(player, friend, _things()))
+	table.lifted.connect(func(friend: Vector3) -> void:
+		aside.see_across(player, friend, _things())
+		_cheer())
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)
@@ -405,6 +405,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"table":
 			var ends := scene.boards.end_for(session.you, int(event.table), event.state)
 			scene.boards.set_table(int(event.table), session.tables[int(event.table)])
+			if not event.state.ended: _is_winner = false
 			if ends: scene.boards.once_landed(int(event.table), _celebrate.bind(ends, event.state.ended.how))
 			table.check(int(event.table), player.body.place())
 		"played":
@@ -489,10 +490,10 @@ func _be_welcomed(event: Dictionary) -> void:
 	if not was_playing:
 		orbit.pitch = MenuView.PLAY_PITCH
 		orbit.distance = MenuView.PLAY_DISTANCE
-		orbit.yaw = player.yaw + PI
+		orbit.yaw = ViewAside.on_arrival(orbit, player.eyes(), player.yaw + PI, _things())
 		orbit.carry(here - before, player.yaw - before_yaw)
 	elif here.distance_to(before) > Player.LEAP:
-		orbit.yaw = player.yaw + PI
+		orbit.yaw = ViewAside.on_arrival(orbit, player.eyes(), player.yaw + PI, _things())
 		orbit.snap(player.eyes())
 	HeldMouse.start()
 	# A press from before joining doesn't count
@@ -525,10 +526,17 @@ func _correct(event: Dictionary) -> void:
 	Sounds.listen(player.body.place(), orbit.yaw)
 	noises.arrive(player.body.place(), ground_below(player.body.place()))
 
-# Whoever played hears that it's over, see `Boards.end_for`, and whoever won it with a move is happy about it
+# Whoever played hears that it's over, see `Boards.end_for`. Whoever won it with a move is happy about it, once, and not again for
+# whatever they want next. That's when both have seen how it ended and look at each other, or right away for those who look around.
 func _celebrate(ends: StringName, how: String) -> void:
 	Sounds.play(ends)
-	if ends == &"won" and how == "played" and player.emote_now() == &"sit": player.act(&"cheer")
+	_is_winner = ends == &"won" and how == "played"
+	if not table.wants_panel: _cheer()
+var _is_winner := false
+
+func _cheer() -> void:
+	if _is_winner and player.emote_now() == &"sit": player.act(&"cheer")
+	_is_winner = false
 
 # Back to the menu, or on the way to another camp
 func stop() -> void:
@@ -759,7 +767,7 @@ func _process(delta: float) -> void:
 	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
 	view.update(seconds)
 	var eyes := view.eyes()
-	if not view.is_posing() or not player.is_playing: aside.update(player, _things)
+	if not view.is_posing() or not player.is_playing: aside.update(player, _things, _heads)
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
 	FrameReport.mark(&"camera")
@@ -897,6 +905,9 @@ func _place_labels() -> void:
 	above.friend_head = _head_of(friend) if friend and friend.visible else Vector3.INF
 	above.update(orbit.camera)
 
+# Those of all others who are there
+func _heads() -> PackedVector3Array: return PackedVector3Array(others.values().filter(func(one: RemoteAvatar) -> bool: return one.visible).map(_head_of))
+
 static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE
 
 # Not where the player sees bare trees
@@ -930,7 +941,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	scene.creatures.season = String(nature)
 	scene.creatures.flowers = scene.nature.growing.shared_flowers
 	_creatures_owed += seconds
-	if _creatures_owed >= QUITE_OFTEN and not _tries_night:
+	if _creatures_owed >= QUITE_OFTEN:
 		scene.creatures.update(_creatures_owed, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
 		_creatures_owed = 0.0
 		_seat_guest(scene.creatures.guest_on())
@@ -964,33 +975,9 @@ func _follow_camp(seconds: float) -> void:
 	Avatar.hour = camp_now.hour
 	Avatar.nature = StringName(camp_now.nature)
 
-# Draws the island as it is at night, once in every direction, which nobody gets to see: the real picture comes right after each. Graphics
-# drivers only finish what's drawn in the light of fires and lamps when that's there for the first time, and the game would stop for all of
-# it at nightfall.
-func try_night() -> void:
-	const WAYS := 4
-	const WIDE := 100.0
-	for i in WAYS:
-		# Before anything else is done in a frame, as all of that puts everything back where it belongs
-		await get_tree().process_frame
-		if not scene or not orbit.camera.is_inside_tree(): return
-		var camera := orbit.camera
-		var before := [camera.global_transform, camera.fov]
-		# The light goes to where it should be at once, there and back
-		heaven.daylight.started = false
-		_tries_night = true
-		camera.rotate(Vector3.UP, TAU * i / WAYS)
-		camera.fov = WIDE
-		_show_world(0.0, view.eyes())
-		RenderingServer.force_draw(false)
-		_tries_night = false
-		heaven.daylight.started = false
-		camera.global_transform = before[0]
-		camera.fov = before[1]
-
 func _follow_sky() -> void:
 	var own := {}
-	var hour: float = Settings.HOURS[&"night" if _tries_night else Settings.of(&"time")]
+	var hour: float = Settings.HOURS[Settings.of(&"time")]
 	if hour >= 0: own.hour = hour
 	elif view.is_posing(): own.hour = MenuView.HOUR
 	for part: String in ["weather", "season", "aurora"]:

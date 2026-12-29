@@ -193,6 +193,8 @@ var voices: VoiceCalls
 var connection: Connection
 # To the camp the player is on their way to, while they are still at another one
 var next: Connection
+# Whether that's the same camp once more, where they keep their seat
+var _stays := false
 # Whom they follow there
 var following := {}
 # While the player is in the menu
@@ -301,6 +303,7 @@ func join(to := target) -> void:
 func move_to_camp(to: Dictionary, stays := false) -> void:
 	if next: next.close()
 	following = {}
+	_stays = stays
 	update({ is_moving = true, error = "" })
 	next = connect_to(to, stays)
 
@@ -333,6 +336,7 @@ func clear_camp() -> void:
 	for part: StringName in [&"players", &"tables", &"lit"]: changed.emit(part)
 
 func disconnect_all() -> void:
+	_leave_table()
 	voice_left.emit(&"near")
 	voice_left.emit(&"party")
 	if connection: connection.close()
@@ -342,6 +346,9 @@ func disconnect_all() -> void:
 	waiting.clear()
 	if _wait: _wait.end()
 	if is_moving: update({ is_moving = false })
+
+# Whoever leaves on purpose says so to those they play with, who would wait for 20 seconds otherwise, as for someone who lost the connection
+func _leave_table() -> void: if connection and tables.any(func(table: Dictionary) -> bool: return you in table.state.seats): get_up()
 
 func is_in_menu() -> bool: return phase == "menu" or phase == "joining"
 
@@ -429,6 +436,7 @@ func is_here(about: Dictionary) -> bool: return island.size == about.island and 
 # The other camp has let the player in, so they leave this one
 func arrive() -> void:
 	voice_left.emit(&"near")
+	if not _stays: _leave_table()
 	if connection: connection.close()
 	connection = next
 	next = null

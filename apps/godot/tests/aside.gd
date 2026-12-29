@@ -13,6 +13,10 @@ func run() -> void:
 	_leaves_it_to_the_player(orbit)
 	_follows(orbit, _finds_a_side(orbit, land))
 	_at_every_fire(orbit)
+	_from_docks(orbit)
+	_where_they_begin(orbit)
+	_past_a_friend(orbit)
+	_over_a_rise(orbit)
 	orbit.queue_free()
 
 func _stay(orbit: OrbitCamera, seconds: float) -> void: for i in roundi(seconds / STEP): orbit.follow(EYES, STEP)
@@ -147,6 +151,80 @@ func _at_every_fire(orbit: OrbitCamera) -> void:
 				if not is_fine: is_true(false, "the camera is in something at (%.0f, %.0f), from %d degrees" % [fire.x, fire.z, i * 15])
 			is_equal(goes, 24, "%d wide, goes aside at the fire at (%.0f, %.0f) from every side" % [size.x, fire.x, fire.z])
 
+# All around the fire of everyone's camp, where the server lets people begin, who look at it
+func _where_they_begin(orbit: OrbitCamera) -> void:
+	var land := Here.land
+	var none: Array[Prop] = []
+	var turned := 0
+	orbit.pitch = MenuView.PLAY_PITCH
+	orbit.distance = MenuView.PLAY_DISTANCE
+	for i in 72:
+		for out: float in [5.0, 8.0, 11.1]:
+			var way := i * TAU / 72
+			var eyes := Vector3(sin(way) * out, land.floor_height(sin(way) * out, cos(way) * out), cos(way) * out) + EYES
+			if land.is_blocked(eyes.x, eyes.z) or not ViewAside._has_room(eyes + Vector3(0, 0.3, 0.4), eyes, none, none): continue
+			var yaw := ViewAside.on_arrival(orbit, eyes, way, none)
+			turned += int(yaw != way)
+			if not ViewAside._has_room(orbit.place_at(eyes, yaw), eyes, none, none): is_true(false, "something in the way for whoever begins at %s" % eyes)
+	is_true(turned > 0 and turned < 50, "straight from behind for nearly everyone, but for %d" % turned)
+	var tent := Vector3(-8.7, land.floor_height(-8.7, 6.9), 6.9) + EYES
+	var behind := atan2(tent.x, tent.z)
+	is_true(ViewAside.on_arrival(orbit, tent, behind, none) != behind, "past the tent that was all over the first picture")
+
+# From all over every dock: whatever the bobber is thrown past, no post is in front of it then
+func _from_docks(orbit: OrbitCamera) -> void:
+	var land := Here.land
+	var none: Array[Prop] = []
+	root.size = Vector2i(1280, 720)
+	var goes := 0
+	var hidden := 0
+	for deck in land.decks:
+		if deck.kind != &"dock": continue
+		for along: float in [2.5, 4.0, 5.5, 7.0, 8.5, deck.length - 0.6]:
+			for across: float in [-1.2, 0.0, 1.2]:
+				for off: float in [-PI / 2, -1.1, -0.7, -0.3, 0.0, 0.3, 0.7, 1.1, PI / 2]:
+					var at := deck.beside(deck.rotation, along, across)
+					var eyes := Vector3(at.x, deck.top, at.z) + EYES
+					var way := deck.rotation + off
+					var spot := Vector3(at.x + sin(way) * 5.0, 0.0, at.z + cos(way) * 5.0)
+					orbit.yaw = way + PI
+					orbit.pitch = MenuView.PLAY_PITCH
+					orbit.distance = MenuView.PLAY_DISTANCE
+					var to: Variant = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none)
+					if to == null: continue
+					goes += 1
+					var from := orbit.place_at(eyes, to.x, to.y, to.z)
+					# Finely, along the whole way
+					for post in ViewAside._posts_around(eyes):
+						for i in 200:
+							var there := from.lerp(spot, i / 200.0)
+							if there.y < post.y and Vector2(there.x - post.x, there.z - post.z).length() < Deck.POSTS.radius:
+								hidden += 1
+								break
+	is_true(goes > 100, "goes aside on docks: %d times" % goes)
+	is_equal(hidden, 0, "no post is in front of the bobber")
+
+# Roasting next to each other: to the other side, or over their head
+func _past_a_friend(orbit: OrbitCamera) -> void:
+	var none: Array[Prop] = []
+	for fire: Point in Here.land.fires.slice(0, 2):
+		for i in 12:
+			var way := i * TAU / 12
+			var x := fire.x + sin(way) * Player.COOK_AT
+			var z := fire.z + cos(way) * Player.COOK_AT
+			var eyes := Vector3(x, Here.land.floor_height(x, z), z) + EYES
+			for side: float in [-0.6, 0.6]:
+				var head := Vector3(fire.x + sin(way + side) * Player.COOK_AT, eyes.y, fire.z + cos(way + side) * Player.COOK_AT)
+				orbit.yaw = way
+				orbit.pitch = MenuView.PLAY_PITCH
+				orbit.distance = MenuView.PLAY_DISTANCE
+				var spot := ViewAside.over_fire(fire, eyes.y - EYES.y)
+				var to: Variant = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none, true, PackedVector3Array([head]))
+				is_true(to != null, "goes aside with a friend there, too")
+				if to == null: continue
+				var from := orbit.place_at(eyes, to.x, to.y, to.z)
+				if Geometry3D.get_closest_point_to_segment(head, from, spot).distance_to(head) < 0.4: is_true(false, "a friend's head is in front of the fire, from %d degrees" % (i * 30))
+
 # Once, and not again close to where the player turned it themselves. How high up and how far away it was comes back.
 func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 	root.size = Vector2i(1280, 720)
@@ -154,7 +232,7 @@ func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 	var none: Array[Prop] = []
 	var go := func(doing: StringName, at: Vector3, seconds: float) -> void:
 		for i in roundi(seconds / STEP):
-			aside.follow(orbit, doing, at, func() -> Vector3: return at + Vector3(0, -0.4, -1.5), func() -> Array[Prop]: return none)
+			aside.follow(orbit, doing, at, func() -> Vector3: return at + Vector3(0, -0.4, -1.5), func() -> Array[Prop]: return none, func() -> PackedVector3Array: return PackedVector3Array())
 			orbit.follow(at, STEP)
 	orbit.yaw = 0.0
 	orbit.pitch = MenuView.PLAY_PITCH
@@ -195,3 +273,37 @@ func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 		is_near(orbit.distance, was if zooms else MenuView.PLAY_DISTANCE, "as far away as the player had it", 0.001)
 		is_near(orbit.pitch, MenuView.PLAY_PITCH, "and as high up", 0.001)
 		is_near(orbit.yaw, 0.8, "but still from that side", 0.001)
+
+# Whoever turns around somewhere on the island, near and far, is never behind the ground, and the camera goes up for that softly
+func _over_a_rise(orbit: OrbitCamera) -> void:
+	var land := Here.land
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	var hidden := 0
+	var rises := 0
+	var fastest := 0.0
+	orbit.pitch = 0.05
+	for i in 150:
+		var at := Vector3(random.randf_range(-45, 45), 0, random.randf_range(-45, 45))
+		at.y = land.terrain_height(at.x, at.z)
+		if at.y < 0: continue
+		orbit.distance = OrbitCamera.FURTHEST if i % 2 else MenuView.PLAY_DISTANCE
+		orbit.yaw = 0.0
+		orbit.snap(at + EYES)
+		orbit.follow(at + EYES, STEP)
+		var before := orbit.camera.position
+		for turn in 120:
+			orbit.yaw += TAU / 120
+			orbit.snap(at + EYES)
+			orbit.follow(at + EYES, STEP)
+			var from := orbit.camera.position
+			fastest = maxf(fastest, absf(from.y - before.y) / before.distance_to(from))
+			before = from
+			rises += int(from.y > orbit.place_at(at + EYES, orbit.yaw).y + 0.01)
+			for part: float in [0.4, 0.5, 0.6, 0.7, 0.8, 0.9]:
+				var past := (at + EYES).lerp(from, part)
+				if land.terrain_height(past.x, past.z) > past.y:
+					hidden += 1
+					break
+	is_equal(hidden, 0, "nobody is behind a rise in the ground")
+	is_true(rises > 0 and fastest < 1.5, "the camera goes up for %d, no steeper than %.2f" % [rises, fastest])

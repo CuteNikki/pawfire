@@ -177,7 +177,7 @@ func _update_tag(_seconds: float) -> void: pass
 # How many seconds it takes until anything on them has moved by enough to be seen from there, in metres, and `most` for those who are seen
 func _calm_for(distance: float, is_seen: bool, most: float) -> float:
 	var moves := animal.moves
-	var is_at_it := angler.phase or not (skewer.phase in STILL_THERE and thrower.phase in STILL_THERE)
+	var is_at_it := angler.phase or skewer.makes_room or not (skewer.phase in STILL_THERE and thrower.phase in STILL_THERE)
 	if is_at_it or lamp.on: moves = maxf(moves, SWINGS)
 	if not is_seen and (is_at_it or moves == INF): return 0.0
 	if is_away: return CALM_AWAY
