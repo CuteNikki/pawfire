@@ -17,23 +17,28 @@ const EAR_AT := Vector3(0.25, 0.4, 0)
 var plain: Array[MultiMeshInstance3D] = [_make(true, Animal.IS_ONE), _make(false, Animal.IS_ONE)]
 # Of those with a light in their paw, which would shine on nothing but the inside of these
 var lit: Array[MultiMeshInstance3D] = [_make(true, Animal.HAS_LIGHT), _make(false, Animal.HAS_LIGHT)]
+# How many of both kinds there were the last time, which nobody knows at first
+var _before: Array[int] = [-1, -1]
 
 
 func update(avatars: Array, player: Vector3) -> void:
-	var counts := [0, 0]
+	var counts: Array[int] = [0, 0]
 	var boxes: Array[AABB] = [AABB(player, Vector3.ZERO), AABB(player, Vector3.ZERO)]
 	for one: Avatar in avatars:
 		var animal := one.animal
+		if not animal.is_far or not one.visible: continue
 		var at := animal.position
 		var kind := int(animal.has_lamp)
-		var count: int = counts[kind]
-		if not animal.is_far or not one.visible or count == MOST or at.distance_to(player) > REACH: continue
+		var count := counts[kind]
+		if count == MOST or at.distance_to(player) > REACH: continue
 		var copies := lit if kind else plain
 		copies[0].multimesh.set_instance_transform(count, animal.head_place())
 		copies[1].multimesh.set_instance_transform(count, animal.hips_place())
 		boxes[kind] = boxes[kind].expand(at) if count else AABB(at, Vector3.ZERO)
 		counts[kind] = count + 1
 	for kind in 2:
+		if counts[kind] == 0 and _before[kind] == 0: continue
+		_before[kind] = counts[kind]
 		for node in lit if kind else plain:
 			node.visible = counts[kind] > 0
 			node.multimesh.visible_instance_count = counts[kind]

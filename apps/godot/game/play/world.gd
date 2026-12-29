@@ -112,6 +112,8 @@ var _animals: Array[Animal] = []
 var _moved: Array[Avatar] = []
 var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
+# Who has a butterfly on their head, or null
+var _host: Visitor
 # Whether it's only made to look like night for a picture that nobody sees
 var _tries_night := false
 var _points_at_board := false
@@ -862,7 +864,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	if _creatures_owed >= QUITE_OFTEN and not _tries_night:
 		scene.creatures.update(_creatures_owed, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
 		_creatures_owed = 0.0
-		for id in _visitor_of: if everyone.has(id): everyone[id].animal.has_guest = scene.creatures.sits_on(_visitor_of[id])
+		_seat_guest(scene.creatures.guest_on())
 	FrameReport.mark(&"creatures")
 	var splashes := scene.nature.splashes
 	for one: Avatar in everyone.values():
@@ -875,6 +877,13 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	lamps.dark = heaven.dark
 	lamps.update(seconds, eyes)
 	FrameReport.mark(&"lamps")
+
+# Whoever has a butterfly on their head holds it still
+func _seat_guest(host: Visitor) -> void:
+	if host == _host: return
+	if _host and everyone.has(_host.id): everyone[_host.id].animal.has_guest = false
+	if host and everyone.has(host.id): everyone[host.id].animal.has_guest = true
+	_host = host
 
 # What it's like at the camp, whatever the player picked for their own eyes, for characters to do the same on every screen
 func _follow_camp(seconds: float) -> void:
