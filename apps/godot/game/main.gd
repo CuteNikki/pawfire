@@ -13,6 +13,7 @@ const SHADERS_PART := 0.9
 # What the loading screen says that it's doing
 const SHADERS := "Preparing shaders"
 const ISLAND := "Making the island"
+const CAMP := "Putting up the camp"
 
 var session := Session.new()
 var world: World
@@ -67,8 +68,9 @@ func _ready() -> void:
 		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(progress * shaders, LoadingScreen.with_share(SHADERS, progress)))
 		await tour.run(self)
 	var tell := func(progress: float) -> void:
-		_curtain.tell(lerpf(shaders, 1.0, progress), LoadingScreen.with_share(ISLAND, progress))
-		BrowserPage.show_progress(progress, LoadingScreen.with_share(ISLAND, progress))
+		var doing := LoadingScreen.with_share(ISLAND if progress < IslandScene.SCENERY else CAMP, progress)
+		_curtain.tell(lerpf(shaders, 1.0, progress), doing)
+		BrowserPage.show_progress(progress, doing)
 	world.traveled.connect(tell)
 	session.start()
 	# What the menu shows, until the player goes somewhere else

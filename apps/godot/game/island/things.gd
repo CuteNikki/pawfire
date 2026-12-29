@@ -22,6 +22,9 @@ extends Node3D
 # - `shows_animals`: whether bats fly around at Halloween.
 
 const WORKS := 10.0
+# How far it is once everything is put together, and once it has shadows too, from 0 to 1
+const JOINED := 0.4
+const CAST := 0.8
 # Things this close to a fire, or to the middle of a place, are drawn along with it, and all others in squares this wide, in metres
 const TOGETHER := 18.0
 const SQUARE := 36.0
@@ -88,7 +91,8 @@ var shows_animals := true:
 		decorations.shows_animals = value
 
 
-func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORKS) -> void:
+# `tell` hears how far it is, from 0 to 1
+func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORKS, tell := func(_part: float) -> void: pass) -> void:
 	land = its_land
 	lamps = its_lamps
 	shelf = ThingShelf.open("island")
@@ -100,7 +104,9 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	var by_fires: Dictionary[String, ThingJoiner] = {}
 	var stones := ThingJoiner.new()
 	var counts := {}
-	for prop in land.props:
+	for at_prop in land.props.size():
+		var prop := land.props[at_prop]
+		tell.call(JOINED * at_prop / land.props.size())
 		if not SINGLE.has(prop.kind) and not LOW.has(prop.kind) and prop.kind != &"stone": continue
 		var number: int = counts.get(prop.kind, 0)
 		counts[prop.kind] = number + 1
@@ -140,6 +146,7 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		if pause.is_due(): await pause.over()
 	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
 	var table_casts: Array[MeshInstance3D] = []
+	tell.call(JOINED)
 	for key in casts:
 		var cast := _cast(casts[key])
 		if key.begins_with("table "): table_casts.append(cast)
@@ -148,6 +155,7 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	for key in by_fires:
 		_cast(by_fires[key]).layers = Lamps.CASTS
 		if pause.is_due(): await pause.over()
+	tell.call(CAST)
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)

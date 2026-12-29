@@ -24,8 +24,8 @@ const BACK: Array[Color] = [Color(0.996, 0.971, 0.928), Color("#2b2030")]
 const FIRST := "user://first-paw.png"
 # How quickly the light follows. Nothing is drawn while a shader is prepared or a piece of the island made, so it goes on after that as
 # if no more time than this had passed, in seconds, rather than jump.
-const RISES := 3.0
-const JUMPS := 1.0 / 30
+const RISES := 6.0
+const JUMPS := 0.08
 
 # Whether it says that it takes longer
 var is_first := false
