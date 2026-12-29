@@ -39,7 +39,8 @@ func run_in_background(step: Callable) -> void:
 # game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts). Until the menu is there that's only what
 # the menu shows, without what only fires and lamps in the dark take if `is_dark` isn't, and later on everything, a few at a time unless
 # someone waits for it.
-static func prepare_shaders(season: String, is_waiting := false, is_dark := true) -> void:
+# `tell` hears how far that is, from 0 to 1.
+static func prepare_shaders(season: String, is_waiting := false, is_dark := true, tell := Callable()) -> void:
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	if not shaders: return
@@ -47,14 +48,16 @@ static func prepare_shaders(season: String, is_waiting := false, is_dark := true
 	var until := Time.get_ticks_msec() + SHADERS
 	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, how, SAMPLES[Settings.of(&"smoothing")])
 	preparing += 1
-	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
+	while shaders.areComing and Time.get_ticks_msec() < until:
+		if tell.is_valid(): tell.call(float(shaders.part))
+		await Engine.get_main_loop().process_frame
 	preparing -= 1
 
-# How far the game is, from 0 to 1, for the page's loading screen
-static func show_progress(part: float) -> void:
+# What the game is doing and how far that is, from 0 to 1, for the page's loading screen
+static func show_progress(part: float, doing: String) -> void:
 	if not OS.has_feature("web"): return
 	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
-	if window.pawfireProgress: window.pawfireProgress(part)
+	if window.pawfireProgress: window.pawfireProgress(part, doing)
 
 # Where one of the files next to the page is, as they are named after what's in them: tools/publish.ts
 static func address_of(file: String) -> String:
