@@ -9,6 +9,7 @@ func run() -> void:
 	what_it_depends_on()
 	takes()
 	helps()
+	names()
 	await everything(known)
 
 func files(known: ShaderKinds) -> void:
@@ -58,6 +59,23 @@ func helps() -> void:
 	is_true(ShaderHelpers._folder_in(home).begins_with(home + "/"), "a helper has a user folder of its own")
 	is_equal(ShaderHelpers._folder_in(home).get_file(), OS.get_user_data_dir().get_file(), "which is called like the player's")
 	gallery.free()
+
+# With Vulkan, a name of something inside a function that's also one of a uniform means that instead, and it can't be drawn
+func names() -> void:
+	var types := "(?:float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D)"
+	var outer := RegEx.create_from_string("\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+(\\w+)")
+	var inner := RegEx.create_from_string("\\b%s\\s+(\\w+)\\s*[=;]" % types)
+	var varying := RegEx.create_from_string("\\bvarying [^;]*;")
+	var comments := RegEx.create_from_string("//[^\\n]*")
+	var clashes := PackedStringArray()
+	for path in ShaderKinds.shaders("spatial") + ShaderKinds.shaders("canvas_item") + ShaderKinds.shaders("particles"):
+		var texts := PackedStringArray()
+		ShaderTour._read(path, texts, {})
+		var text := comments.sub("\n".join(texts), "", true)
+		var outside := outer.search_all(text).map(func(found: RegExMatch) -> String: return found.get_string(1))
+		var inside := inner.search_all(varying.sub(outer.sub(text, "", true), "", true)).map(func(found: RegExMatch) -> String: return found.get_string(1))
+		for name: String in outside: if name in inside: clashes.append("%s: %s" % [path.get_file(), name])
+	is_equal(clashes, PackedStringArray(), "nothing inside a function is called like a uniform")
 
 # Whatever stands around in the game is in the list, in every season
 func everything(known: ShaderKinds) -> void:
