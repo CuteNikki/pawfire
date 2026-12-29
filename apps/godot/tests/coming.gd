@@ -2,16 +2,15 @@ extends "res://tests/checks.gd"
 # Whether others grow when they come and shrink when they leave, around where they stand
 
 const FRAME := 1.0 / 60
-const AT := Vector3(12, 0, -7)
+const SPOT := Vector2(12, -7)
+
+var _at := Vector3.ZERO
 
 func run() -> void:
-	var look := Looks.random_look(PawRandom.new(7).next)
-	var pose := { x = AT.x, y = AT.y, z = AT.z, yaw = 0.0, speed = 0.0, grounded = true, low = 0 }
-	var one := RemoteAvatar.new({
-		id = "ben", name = "Ben", look = look, pose = pose, floatie = false, light = false, fishing = null, carries = null, snack = null,
-		snowball = false, emote = null,
-	}, RemoteMotion.new(Pose.from(pose), "ben", look.species))
-	root.add_child(one)
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	_at = Vector3(SPOT.x, Here.land.terrain_height(SPOT.x, SPOT.y), SPOT.y)
+	_moves_all_the_time()
+	var one := _somebody()
 	one.come()
 	is_true(_big(one) < 0.05, "nothing is there from one frame to the next")
 	var last := _big(one)
@@ -19,7 +18,7 @@ func run() -> void:
 	var began := Time.get_ticks_msec()
 	while _big(one) < 1.0 and Time.get_ticks_msec() - began < 2000:
 		await process_frame
-		most = maxf(most, one.to_global(one.at()).distance_to(AT))
+		most = maxf(most, one.to_global(one.at()).distance_to(_at))
 		is_true(_big(one) >= last, "they only grow")
 		last = _big(one)
 	is_near(_big(one), 1.0, "all of them is there", 0.0001)
@@ -30,5 +29,53 @@ func run() -> void:
 	is_true(_big(one) < 0.9, "they get smaller")
 	await create_timer(RemoteAvatar.LEAVES).timeout
 	is_true(not is_instance_valid(one), "and are gone")
+
+func _somebody() -> RemoteAvatar:
+	var look := Looks.random_look(PawRandom.new(7).next)
+	var pose := { x = _at.x, y = _at.y, z = _at.z, yaw = 0.0, speed = 0.0, grounded = true, low = 0 }
+	var one := RemoteAvatar.new({
+		id = "ben", name = "Ben", look = look, pose = pose, floatie = false, light = false, fishing = null, carries = null, snack = null,
+		snowball = false, emote = null,
+	}, RemoteMotion.new(Pose.from(pose), "ben", look.species))
+	root.add_child(one)
+	return one
+
+# Whoever only stands there may wait for a moment until they move again, but not whoever dances, sits down or only just comes
+func _moves_all_the_time() -> void:
+	const SECONDS := 2.0
+	# In the game that's when they begin, as they wait until they are there
+	const FIRST := 0.1
+	var one := _somebody()
+	var all := roundi(SECONDS / FRAME)
+	_shown(one, SECONDS, true)
+	is_true(_shown(one, SECONDS, true) < all, "nobody who stands there needs every frame")
+	one.come()
+	is_equal(_shown(one, RemoteAvatar.COMES, true), roundi(RemoteAvatar.COMES / FRAME), "someone who comes moves in every frame")
+	one._grows.kill()
+	one.scale = Vector3.ONE
+	for number in 8:
+		one.act_out(&"dance", Choreography.new(number, 0))
+		_shown(one, FIRST, true)
+		is_equal(_shown(one, SECONDS, true), all, "dance %d moves in every frame" % number)
+	for lasting: StringName in [&"sit", &"lie", &"sleep"]:
+		one.animal.stop_looping()
+		_shown(one, SECONDS, true)
+		one.act_out(lasting)
+		_shown(one, FIRST, true)
+		var gets_down := Noises.TOUCHES[lasting] - FIRST
+		is_equal(_shown(one, gets_down, true), roundi(gets_down / FRAME), "%s: every frame until they touch the ground" % lasting)
+	one.free()
+
+var _clock := ServerClock.new()
+var _now := 0.0
+
+# In how many frames of that many seconds they moved, 5 metres away
+func _shown(one: RemoteAvatar, seconds: float, is_seen: bool) -> int:
+	const AWAY := 5.0
+	var before := one.changes
+	for i in roundi(seconds / FRAME):
+		_now += FRAME * 1000.0
+		one.show_at(_clock, _now, FRAME, 0.0, AWAY, AWAY, is_seen, true, false)
+	return one.changes - before
 
 static func _big(one: RemoteAvatar) -> float: return one.scale.x

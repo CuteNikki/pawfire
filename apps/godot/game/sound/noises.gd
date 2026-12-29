@@ -260,7 +260,9 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 # Whoever sits or lies down gets to the ground a moment later, and has to get up again. Their steps are enough for those who walk away.
 func _settle(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	if now.emote != last.emote:
+		# Whatever they did before went on until now, however long nobody asked
 		last._emotes_for = 0.0
+		seconds = 0.0
 		if not now.emote and TOUCHES.has(last.emote) and now.speed <= DRIFTING: Sounds.play_at(&"clothes", now.at, STEPS, GETS_UP)
 	if not TOUCHES.has(now.emote) or now.afloat: return
 	var touches := TOUCHES[now.emote]

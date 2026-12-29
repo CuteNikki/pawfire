@@ -146,7 +146,8 @@ func doing() -> void:
 	is_equal(await tell.call({ sinking = 2.5 }), ["gurgle 1.00"], "bubbles")
 	is_equal(await tell.call({ sinking = -1.0, pats = 1, pats_how = &"stroke" }), ["stroke 1.00"], "a pat")
 	noises.ground_at = func(_at: Vector3) -> StringName: return &"wood"
-	is_equal(await tell.call({ emote = &"sit", speed = 0.0 }, 0.3), ["clothes 0.50"], "sits down")
+	is_equal(await tell.call({ emote = &"sit", speed = 0.0 }, 0.9), ["clothes 0.50"], "sits down, after nobody looked for a while")
+	is_equal(await tell.call({}, 0.3), [], "not there yet")
 	is_equal(await tell.call({}, 0.3), ["wood 0.27"], "on planks")
 	is_equal(await tell.call({}, 0.3), [], "and that's it")
 	is_equal(await tell.call({ emote = &"" }), ["clothes 0.40"], "gets up")

@@ -1609,7 +1609,7 @@ func _feel_moves(state: State, seconds: float) -> void:
 	_right_paw_before = right_paw
 	_left_foot_before = left_foot
 	_right_foot_before = right_foot
-	if not seconds or not state.grounded or state.sinking or _change or _landing.is_on() or is_touch(emote) or is_patted() or snow.is_there or shaking() > 0.0 or is_burning():
+	if not seconds or not state.grounded or state.sinking or _change or _landing.is_on() or is_touch(emote) or _uses_feet() or is_patted() or snow.is_there or shaking() > 0.0 or is_burning():
 		moves = INF
 		return
 	moves = maxf(sqrt(most) / seconds, maxf(_tail.swings() * TAIL_REACHES, _ears.swings() * EARS_REACH))
@@ -1627,6 +1627,10 @@ func _touches(foot: Transform3D, was_down: bool) -> bool:
 	var level := GAP + LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
 	var high := minf((_hips * (foot * LegJoints.HEEL)).y, (_hips * (foot * LegJoints.TOES)).y) - level
 	return high < (STAMPS_FROM if was_down else STAMPS_BELOW)
+
+
+## Whether its feet are heard, or will be soon: when it dances or hops.
+func _uses_feet() -> bool: return emote == &"dance" or _stamping.is_going
 
 
 ## The dance or the hug, while it's at it.

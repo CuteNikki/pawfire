@@ -9,6 +9,8 @@ var side := 0
 ## Whether each foot is on the ground.
 var left_down := true
 var right_down := true
+## Whether a foot was up at all since it last stood there.
+var is_going := false
 
 
 func update(is_left_down: bool, is_right_down: bool) -> void:
@@ -16,6 +18,7 @@ func update(is_left_down: bool, is_right_down: bool) -> void:
 	var right := is_right_down and not right_down
 	left_down = is_left_down
 	right_down = is_right_down
+	if not is_left_down or not is_right_down: is_going = true
 	if not left and not right: return
 	count += 1
 	side = int(left) - int(right)
@@ -25,3 +28,4 @@ func update(is_left_down: bool, is_right_down: bool) -> void:
 func stand() -> void:
 	left_down = true
 	right_down = true
+	is_going = false
