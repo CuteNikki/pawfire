@@ -240,7 +240,7 @@ func look(seconds: float, is_posing: bool, camera: Camera3D) -> void:
 	if is_on or _leaning > 0:
 		_leaning = clampf(_leaning + (1 if is_on else -1) * seconds / LEAN.seconds, 0, 1)
 		if _seated and boards.views[_seated.table].play:
-			_view = boards.views[_seated.table].view_from(_seated.seat, camera, 1 - PANEL / camera.get_viewport().get_visible_rect().size.y)
+			_view = boards.views[_seated.table].view_from(_seated.seat, camera, 1 - (PANEL + Ui.safe.y + Ui.safe.w) / camera.get_viewport().get_visible_rect().size.y)
 		var part := BoardView.smoother(_leaning)
 		var before := camera.global_transform
 		var turned := before.basis.get_rotation_quaternion().slerp(_view.basis.get_rotation_quaternion(), part)

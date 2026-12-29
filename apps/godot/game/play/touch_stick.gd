@@ -58,7 +58,7 @@ func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size"
 func _corner() -> Vector2:
 	var half := WIDTH * _size_now() / 2.0
 	var x := Ui.safe.x + ASIDE + half if Settings.of(&"walk_side") == &"left" else size.x - Ui.safe.z - ASIDE - half
-	return Vector2(x, size.y - ABOVE - half)
+	return Vector2(x, size.y - Ui.safe.w - ABOVE - half)
 
 # Has to hear of fingers before the camera, which gets those this one leaves. Returns whether it was for this.
 func input(event: InputEvent) -> bool:

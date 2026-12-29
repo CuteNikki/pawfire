@@ -167,17 +167,17 @@ func _sheet(which: StringName) -> Array:
 	# The sign at the top lies behind it
 	var lost: Variant = H.text(Hud.LOST, &"Problem") if UiState.the.phase == &"reconnecting" else null
 	var content := H.column([_heading(which) if which != &"list" else null, lost, _page(which)], _gap(which))
-	if _is_home(): return [_frame(which, content, { &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) } if which == &"character" and Ui.is_narrow() else {}, &"MenuPage" if Ui.is_small() and which != &"character" else &"MenuHome")]
+	if _is_home(): return [_frame(which, content, { &"most": Vector2(4096, Ui.room().y * CHARACTER_HIGH) } if which == &"character" and Ui.is_narrow() else {}, &"MenuPage" if Ui.is_small() and which != &"character" else &"MenuHome")]
 	if which == &"character":
 		var narrow := Ui.is_narrow()
-		return [_frame(which, content, { &"edges": Ui.safe + Vector4(GAP if narrow else GAP * 2, GAP, GAP, GAP), &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) if narrow else Vector2(minf(WIDTHS[which], Ui.size.x * 0.54), CHARACTER_TALL), &"is_tall": true })]
+		return [_frame(which, content, { &"edges": Ui.safe + Vector4(GAP if narrow else GAP * 2, GAP, GAP, GAP), &"most": Vector2(4096, Ui.room().y * CHARACTER_HIGH) if narrow else Vector2(minf(WIDTHS[which], Ui.size.x * 0.54), CHARACTER_TALL), &"is_tall": true })]
 	const EDGE := 16.0
 	const PHONE := 640.0
 	var side := 8.0 if Ui.size.x < PHONE and which != &"list" else EDGE
 	var width: float = WIDTHS.get(which, USUAL_WIDTH)
 	if which == &"list" and Ui.is_low(): width = 576
 	# All of the map is in sight
-	if which == &"map": width = minf(width, Ui.size.y - 64)
+	if which == &"map": width = minf(width, Ui.room().y - 64)
 	return [
 		H.keyed(&"shade", H.of(ColorRect, { &"color": Color(0, 0, 0, SHADE) }, null, { &"gui_input": _close_beside })),
 		H.keyed(&"sheet", H.of(UiSheet, { &"edges": Ui.safe + Vector4(side, EDGE, side, EDGE), &"most": Vector2(width, MOST_TALL if _is_tall(which) and which != &"settings" else 4096), &"is_tall": _is_tall(which) }, H.panel(&"Menu" if which == &"list" else &"MenuPage", content), { &"covers": _behind.cover })),
@@ -235,7 +235,7 @@ func join(target: Dictionary) -> void:
 func _make_room(rect: Rect2) -> void:
 	if not _is_home() and page != &"character": return
 	const FULL_WIDTH := 0.6
-	var logo := 60.0 if page == &"" and Ui.is_narrow() else 0.0
+	var logo := Ui.safe.y + (60.0 if page == &"" and Ui.is_narrow() else 0.0)
 	if rect.size.x < Ui.size.x * FULL_WIDTH: Ui.game.set_menu_size(rect.end.x, 0, 0)
 	else: Ui.game.set_menu_size(0, Ui.size.y - rect.position.y, logo)
 
