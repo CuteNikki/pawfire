@@ -26,6 +26,10 @@ const HOLLOW := 0.78
 const LEAVES_WATER := 0.8
 # Someone slower than this in the water isn't getting anywhere
 const DRIFTING := 0.4
+# When someone who sits or lies down touches the ground, in seconds after they began, and how loud that and getting up again are
+const TOUCHES: Dictionary[StringName, float] = { &"sit": 0.5, &"lie": 0.88, &"lieBack": 0.47, &"sleep": 0.67 }
+const TOUCHES_AT := 0.9
+const GETS_UP := 0.4
 # How loud feet are that dance or hop on the spot, next to someone who tiptoes: a single one, and both at once
 const STAMPS := 1.0
 const STAMPS_BOTH := 1.4
@@ -71,6 +75,9 @@ const SNOW_SOUNDS := {
 }
 # A piece is put down on a board, on another one, or falls into its place
 const PIECES := { &"put": [1.0, 2.1], &"takes": [1.4, 1.7], &"falls": [1.1, 2.6] }
+
+# What's below someone's feet, as `Feet` has it, for those who sit down there
+var ground_at := func(_at: Vector3) -> StringName: return &"grass"
 
 # What everyone close by was doing a moment ago, by their ids
 var _before: Dictionary[String, Audible] = {}
@@ -218,8 +225,21 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	if now.light != last.light: Sounds.play_at(now.light if now.light else &"out", now.at, USUAL)
 	if now.emote and now.emote != last.emote and now.emote != &"pat":
 		Sounds.play_at(&"clothes", now.at, STEPS, 1.0 if now.emote == &"hug" else 0.5)
+	_settle(now, last, seconds, is_me)
 	if now.pats != last.pats and now.pats > 0: Sounds.play_at(now.pats_how, now.head, STEPS)
 	_sink(now, last, pulls)
+
+# Whoever sits or lies down gets to the ground a moment later, and has to get up again. Their steps are enough for those who walk away.
+func _settle(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
+	if now.emote != last.emote:
+		last._emotes_for = 0.0
+		if not now.emote and TOUCHES.has(last.emote) and now.speed <= DRIFTING: Sounds.play_at(&"clothes", now.at, STEPS, GETS_UP)
+	if not TOUCHES.has(now.emote) or now.afloat: return
+	var touches := TOUCHES[now.emote]
+	if last._emotes_for < touches and last._emotes_for + seconds >= touches:
+		var ground: StringName = ground_at.call(now.at)
+		step(now.at, 0.0, ground, ground == &"", is_me, false, TOUCHES_AT)
+	last._emotes_for += seconds
 
 # The ball in a bell hits it whenever that's at its fastest. Returns how loud, or 0 when it doesn't.
 static func rings(now: Audible, last: Audible, seconds: float) -> float:
