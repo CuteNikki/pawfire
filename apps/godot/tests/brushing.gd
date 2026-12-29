@@ -45,10 +45,11 @@ func _flies_through() -> void:
 		var through := _treetops(tree, 0.65 * high, FAST)
 		is_true(through >= 1 and through <= 4, "%s: %d rustles on the way through" % [kind, through])
 		is_equal(_treetops(tree, high + 1.0, FAST), 0, "%s: above it" % kind)
-		is_equal(_treetops(tree, 0.65 * high, FAST, true), 0, "%s: someone who stands on something there" % kind)
+		is_equal(_treetops(tree, 0.65 * high, FAST, &"stands"), 0, "%s: someone who stands on something there" % kind)
+		for up: float in [0.3, 0.8, 1.3]: is_equal(_treetops(tree, up, RUNNING, &"jumps"), 0, "%s: someone who runs and jumps past it, %.1f m up" % [kind, up])
 
 # How often it rustles for someone who gets over 8 metres past a tree
-func _treetops(tree: Prop, high: float, speed: float, stands := false) -> int:
+func _treetops(tree: Prop, high: float, speed: float, how := &"flies") -> int:
 	const FAR := 4.0
 	var others := Here.land.props
 	Here.land.props = [tree] as Array[Prop]
@@ -58,10 +59,11 @@ func _treetops(tree: Prop, high: float, speed: float, stands := false) -> int:
 	var count := [0]
 	feet.brushed.connect(func(_id: Variant, _pose: Pose, _amount: float) -> void: count[0] += 1)
 	var pose := Pose.new()
-	pose.grounded = stands
+	pose.grounded = how == &"stands"
+	pose.flies = how == &"flies"
 	pose.speed = speed
 	var last := Feet.Seen.new()
-	last.grounded = stands
+	last.grounded = pose.grounded
 	last.brushed_at = Vector3(tree.x, tree.y + high, tree.z - FAR)
 	for i in roundi(2 * FAR / speed * OFTEN):
 		feet.time += 1.0 / OFTEN

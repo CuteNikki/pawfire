@@ -141,7 +141,8 @@ func brush(id: Variant, pose: Pose, at: Vector3, last: Seen) -> void:
 			var color: Variant = Plants.leaf_color(plant.colors, randf(), plant.at.x, plant.at.z) if plant.kind == &"leaf" else plant.colors.pick_random()
 			if color is String: color = SeasonLook.linear(color)
 			particles.flake(plant.kind, from, color, Particles.along(pose.yaw, pose.speed))
-	if not pose.grounded:
+	# A jump next to a pine gets as high as its lowest branches as well
+	if pose.flies:
 		var tree := _treetop_at(at + Vector3.UP * MIDDLE)
 		if tree:
 			var trunk := Vector3(tree.x, tree.y, tree.z)
