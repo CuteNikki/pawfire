@@ -98,6 +98,9 @@ func _push(by: Vector2) -> void:
 	pushed = _knob / reach if _knob.length() / reach >= STILL else Vector2.ZERO
 	queue_redraw()
 
+# Until a finger takes hold of it anew
+func let_go() -> void: if _finger >= 0: _let_go()
+
 func _let_go() -> void:
 	_finger = -1
 	_middle = _corner()

@@ -94,6 +94,9 @@ static func _safe_edges(window: Window, density: float) -> Vector4:
 	var area := DisplayServer.get_display_safe_area()
 	return Vector4(area.position.x, area.position.y, window.size.x - area.end.x, window.size.y - area.end.y) / density
 
+# Whether what's open wants all keys for itself, those for walking as well
+func has_keys() -> bool: return false
+
 func set_device(device: StringName) -> void:
 	if Ui.device == device: return
 	Ui.device = device

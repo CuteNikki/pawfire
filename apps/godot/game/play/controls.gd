@@ -48,15 +48,19 @@ func _press_button(event: InputEventJoypadButton) -> bool:
 		_: return false
 	return true
 
-# A key let go of in another window is never heard of here
+# A key let go of in another window is never heard of here, nor is a thumb lifted off the stick
 func let_go() -> void:
+	_let_go_of_keys()
+	stick.let_go()
+
+func _let_go_of_keys() -> void:
 	_held.clear()
 	_sinks = false
 
 # Nor is one let go of in a text field. On some keyboards, the slash that starts a command needs Shift.
 func type() -> void:
 	if _is_held(&"run"): _toggle()
-	let_go()
+	_let_go_of_keys()
 
 static func _way_of(code: int) -> StringName:
 	if code in ARROWS: return ARROWS[code]

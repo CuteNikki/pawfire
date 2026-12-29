@@ -60,6 +60,9 @@ func layer() -> Control:
 func is_covered() -> bool:
 	return menu.page != &"" or not UiState.the.asking.is_empty() or hud.has_wheel() or chat.is_open
 
+# Whoever has a wheel open can still walk
+func has_keys() -> bool: return menu.page != &"" or not UiState.the.asking.is_empty()
+
 # Whether the player looks at their character
 func is_dressing() -> bool: return not UiState.the.asking and not UiPopover.opened and (menu.page == &"character" or UiState.the.is_in_menu())
 
