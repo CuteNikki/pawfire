@@ -19,11 +19,26 @@ func run() -> void:
 		await _layers(wide)
 		ui.queue_free()
 		await process_frame
+	await _turned()
 	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
 		await _start(wide, &"keys")
 		await _hint(wide)
 		ui.queue_free()
 		await process_frame
+
+# The wheel stays on the screen as a whole when a phone is turned while it's open
+func _turned() -> void:
+	await _start(Vector2i(390, 844), &"touch")
+	ui.hud.open_wheel(&"emotes")
+	root.size = Vector2i(844, 390)
+	await _settle()
+	var wheel := ui.hud.wheel()
+	is_true(Rect2(0, 0, 844, 390).encloses(Rect2(wheel._center, Vector2.ZERO).grow(Wheel.RIM)), "the wheel on a phone that is turned: %s" % wheel._center)
+	wheel.close()
+	await _settle()
+	is_true(not AboveWorld.wheel, "nothing is in the way of words anymore")
+	ui.queue_free()
+	await process_frame
 
 func _start(wide: Vector2i, device: StringName) -> void:
 	root.min_size = Vector2i(200, 200)
