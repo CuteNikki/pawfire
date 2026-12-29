@@ -244,6 +244,11 @@ func _focus_soon() -> void:
 	if page == &"" and not _is_home(): return
 	await get_tree().process_frame
 	if not is_inside_tree(): return
+	# A page that begins with something to type into has seen to it itself
+	var has_it := get_viewport().gui_get_focus_owner()
+	if has_it is LineEdit and is_ancestor_of(has_it) and has_it.is_visible_in_tree():
+		_left = &""
+		return
 	var from := find_button(self, _left) if _left else null
 	if from == null: from = find_button(self)
 	if from and Ui.device != &"touch": from.grab_focus(Ui.device != &"pad")
