@@ -82,6 +82,9 @@ static func view(type: Script, props := {}, set_on := {}) -> Dictionary: return 
 
 # --- Making them
 
+# What is still to be made of a page that's made bit by bit, last one first: see UiKept. Null while everything is made at once.
+static var later: Variant = null
+
 static func _gather(children: Variant, path: String, into: Array[Array]) -> void:
 	if children == null: return
 	if children is Array:
@@ -109,12 +112,26 @@ static func fill(parent: Node, children: Variant) -> void:
 		if is_new: parent.add_child(node)
 		if is_new and node is PanelContainer: UiScroll.let_through(node)
 		if node.get_index() != i: parent.move_child(node, i)
-		if not node is UiView: fill(node, element.children)
+		if is_new and node is UiButton:
+			# All of it at once, as it looks through what's in it by the end of the frame
+			var others: Variant = later
+			later = null
+			fill(node, element.children)
+			later = others
+		elif is_new and later != null:
+			if element.on.has(&"made"): later.append(_tell.bind(node, element.on[&"made"]))
+			if element.children and not node is UiView: later.append(fill_later.bind(node, element.children))
+			continue
+		elif not node is UiView: fill(node, element.children)
 		if is_new and element.on.has(&"made"): element.on[&"made"].call(node)
 	for node: Node in before.values():
 		parent.remove_child(node)
 		node.queue_free()
 	parent.set_meta(&"made", made)
+
+# It may be gone by then
+static func fill_later(node: Variant, children: Variant) -> void: if is_instance_valid(node): fill(node, children)
+static func _tell(node: Variant, tell: Callable) -> void: if is_instance_valid(node): tell.call(node)
 
 static func _set_on(node: Node, element: Dictionary, is_new: bool) -> void:
 	var last: Dictionary = {} if is_new else node.get_meta(&"set", {})

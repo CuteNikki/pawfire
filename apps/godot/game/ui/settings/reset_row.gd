@@ -5,6 +5,8 @@ extends UiView
 
 var _before: Variant = null
 
+func put_away() -> void: _before = null
+
 static func of_page(page: StringName, name: String) -> Dictionary:
 	return H.view(ResetRow, {
 		&"page": name, &"values": Settings.page_of(page, Settings.the.values), &"is_usual": Settings.is_usual(page),

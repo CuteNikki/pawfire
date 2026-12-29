@@ -49,7 +49,6 @@ var is_introducing := false
 var is_map_only := false
 # Which page they were on, to go on from its entry
 var _left := &""
-var _was_shown := &"none"
 
 func mounted() -> void:
 	watch(&"phase", &"account", &"target", &"camps", &"error", &"is_unsupported", &"my_name", &"look", &"friends", &"party", &"party_invites", &"catches", &"person", &"players", &"camp", &"reports", &"is_moving", &"has_sign_in_failed")
@@ -61,10 +60,10 @@ func mounted() -> void:
 func _is_home() -> bool: return UiState.the.is_in_menu()
 
 # Those who can't change anything there only see a few words
-func _is_tall() -> bool:
+static func _is_tall(which: StringName) -> bool:
 	var state := UiState.the
-	if page == &"camp": return state.camp.get("mayChange", false) or state.camp_rank() != ""
-	return page in TALL and not (page in [&"new-camp", &"own-camp"] and state.is_guest())
+	if which == &"camp": return state.camp.get("mayChange", false) or state.camp_rank() != ""
+	return which in TALL and not (which in [&"new-camp", &"own-camp"] and state.is_guest())
 
 # Whoever arrives at a camp wants to see that, and whoever leaves it gets to the first page
 var _was_home := true
@@ -108,10 +107,23 @@ func _input(event: InputEvent) -> void:
 
 # --- What's on them
 
+# These two stay once they were made, and are made before anyone opens them, as they are the ones that are opened the most and the
+# ones with the most in them: see UiKept
+const KEPT: Array[StringName] = [&"list", &"settings"]
+
 func render() -> Variant:
-	if page == &"" and not _is_home(): return null
-	_focus_soon.call_deferred()
-	return [_logo() if page == &"" and Ui.is_narrow() else null, _home() if page == &"" else null, _sheet() if page != &"" else null]
+	var is_home := _is_home()
+	var key := func(which: StringName) -> String: return "%s at home" % which if is_home else String(which)
+	var pages := { &"shown": key.call(page) if page or is_home else null, &"page": _all_of(page), &"keeps": [], &"ahead": {} }
+	for which in KEPT:
+		if is_home and which == &"list": which = &""
+		pages.keeps.append(key.call(which))
+		pages.ahead[pages.keeps[-1]] = _all_of.bind(which)
+	return H.of(UiKept, { &"pages": pages }, null, { &"turned": func(_key: Variant) -> void: _focus_soon() })
+
+func _all_of(which: StringName) -> Array:
+	if which != &"": return _sheet(which)
+	return [_logo() if Ui.is_narrow() else null, _home()] if _is_home() else []
 
 # There's no room for it in the menu on a phone
 func _logo() -> Dictionary:
@@ -120,66 +132,66 @@ func _logo() -> Dictionary:
 	})))
 
 # The menu that the game opens with is as high as what's in it, but for pages that change a lot
-func _frame(key: Variant, inner: Dictionary, set_on := {}, kind := &"MenuHome") -> Dictionary:
+func _frame(which: StringName, inner: Dictionary, set_on := {}, kind := &"MenuHome") -> Dictionary:
 	var narrow := Ui.is_narrow()
 	var side := maxf(Ui.size.x * ASIDE, Ui.safe.x)
 	var edges := Ui.safe + Vector4(GAP, GAP, GAP, GAP) if narrow else Vector4(side, GAP, GAP, GAP)
 	# On a phone on its side, the character keeps the other half
 	if Ui.is_flat(): side = maxf(GAP, Ui.safe.x)
 	var most := Vector2(4096, 4096) if narrow else Vector2(minf(HOME.x, Ui.size.x * 0.54), HOME.y) if Ui.is_flat() else HOME
-	return H.keyed(key, H.of(UiSheet, {
-		&"edges": edges, &"most": most, &"place": Vector2(0, 1 if narrow else 0.5), &"is_tall": not narrow and (_is_tall() or page == &"character"),
+	return H.keyed(&"sheet", H.of(UiSheet, {
+		&"edges": edges, &"most": most, &"place": Vector2(0, 1 if narrow else 0.5), &"is_tall": not narrow and (_is_tall(which) or which == &"character"),
 	}.merged(set_on, true), H.panel(kind, inner), { &"placed": _make_room }))
 
 func _home() -> Dictionary:
-	return _frame(&"home", H.column([
+	return _frame(&"", H.column([
 		H.of(TextureRect, { &"texture": UiIcon.logo(&"logo-dark" if Ui.is_dark else &"logo"), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 36 if Ui.is_small() else 48 if Ui.is_short() else 64) }) if not Ui.is_narrow() else null,
 		UiScroll.beside_bar(H.view(HomeList, { &"open": show_page, &"join": join }, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })),
-	], _gap()), {} if Ui.is_narrow() or Ui.is_flat() else { &"most": Vector2(HOME.x, HOME_LIST) })
+	], _gap(&"")), {} if Ui.is_narrow() or Ui.is_flat() else { &"most": Vector2(HOME.x, HOME_LIST) })
 
 # Between the title and what's below it
-func _gap() -> int:
+func _gap(which: StringName) -> int:
 	if _is_home(): return 16 if Ui.is_small() or Ui.is_short() else 20
-	return 16 if page == &"character" else 12 if Ui.is_small() and page == &"list" else 20
+	return 16 if which == &"character" else 12 if Ui.is_small() and which == &"list" else 20
 
-func _sheet() -> Array:
+func _sheet(which: StringName) -> Array:
 	# The sign at the top lies behind it
 	var lost: Variant = H.text(Hud.LOST, &"Problem") if UiState.the.phase == &"reconnecting" else null
-	var content := H.column([_heading() if page != &"list" else null, lost, _page()], _gap())
-	if _is_home(): return [_frame(page, content, { &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) } if page == &"character" and Ui.is_narrow() else {}, &"MenuPage" if Ui.is_small() and page != &"character" else &"MenuHome")]
-	if page == &"character":
+	var content := H.column([_heading(which) if which != &"list" else null, lost, _page(which)], _gap(which))
+	if _is_home(): return [_frame(which, content, { &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) } if which == &"character" and Ui.is_narrow() else {}, &"MenuPage" if Ui.is_small() and which != &"character" else &"MenuHome")]
+	if which == &"character":
 		var narrow := Ui.is_narrow()
-		return [_frame(page, content, { &"edges": Ui.safe + Vector4(GAP if narrow else GAP * 2, GAP, GAP, GAP), &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) if narrow else Vector2(minf(WIDTHS[page], Ui.size.x * 0.54), CHARACTER_TALL), &"is_tall": true })]
+		return [_frame(which, content, { &"edges": Ui.safe + Vector4(GAP if narrow else GAP * 2, GAP, GAP, GAP), &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) if narrow else Vector2(minf(WIDTHS[which], Ui.size.x * 0.54), CHARACTER_TALL), &"is_tall": true })]
 	const EDGE := 16.0
 	const PHONE := 640.0
-	var side := 8.0 if Ui.size.x < PHONE and page != &"list" else EDGE
-	var width: float = WIDTHS.get(page, USUAL_WIDTH)
-	if page == &"list" and Ui.is_low(): width = 576
+	var side := 8.0 if Ui.size.x < PHONE and which != &"list" else EDGE
+	var width: float = WIDTHS.get(which, USUAL_WIDTH)
+	if which == &"list" and Ui.is_low(): width = 576
 	# All of the map is in sight
-	if page == &"map": width = minf(width, Ui.size.y - 64)
+	if which == &"map": width = minf(width, Ui.size.y - 64)
 	return [
 		H.keyed(&"shade", H.of(ColorRect, { &"color": Color(0, 0, 0, SHADE) }, null, { &"gui_input": _close_beside })),
-		H.keyed(page, H.of(UiSheet, { &"edges": Ui.safe + Vector4(side, EDGE, side, EDGE), &"most": Vector2(width, MOST_TALL if _is_tall() and page != &"settings" else 4096), &"is_tall": _is_tall() }, H.panel(&"Menu" if page == &"list" else &"MenuPage", content))),
+		H.keyed(&"sheet", H.of(UiSheet, { &"edges": Ui.safe + Vector4(side, EDGE, side, EDGE), &"most": Vector2(width, MOST_TALL if _is_tall(which) and which != &"settings" else 4096), &"is_tall": _is_tall(which) }, H.panel(&"Menu" if which == &"list" else &"MenuPage", content))),
 	]
 
 func _close_beside(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close()
 
-func _heading() -> Dictionary:
-	var title: String = TITLES.get(page, "")
+func _heading(which: StringName) -> Dictionary:
+	var title: String = TITLES.get(which, "")
 	var here: String = UiState.the.about().get("name", "")
-	if page == &"camp": title = here if here else "Camp"
-	if page == &"camps": title = "Camps" if _is_home() else "Other camps"
+	if which == &"camp": title = here if here else "Camp"
+	if which == &"camps": title = "Camps" if _is_home() else "Other camps"
 	# The icons of both buttons are where what's below begins and ends
 	const PAST := -6
 	return H.row([
 		H.room(Vector4(PAST, 0, 0, 0), H.button("", &"BackButton", back, { &"icon": &"arrow-left", &"tooltip_text": "Back", &"least": Vector2(32, 32), &"accessibility_name": "Back" }), { &"size_flags_vertical": H.MIDDLE }),
-		UiSnug.of(H.label(title, &"Title", { &"size_flags_horizontal": H.FILL }), H.room(Vector4(26, 0, 0, 0), H.view(CollectionCount)) if page == &"catches" else null),
+		UiSnug.of(H.label(title, &"Title", { &"size_flags_horizontal": H.FILL }), H.room(Vector4(26, 0, 0, 0), H.view(CollectionCount)) if which == &"catches" else null),
 		H.room(Vector4(0, 0, PAST, 0), H.button("", &"IconButton", close, { &"icon": &"x", &"tooltip_text": "Close", &"least": Vector2(32, 32), &"accessibility_name": "Close" }), { &"size_flags_vertical": H.MIDDLE }) if not _is_home() else null,
 	], 8, { &"custom_minimum_size": Vector2(0, 36) })
 
-func _page() -> Variant:
+func _page(which: StringName) -> Variant:
 	var fills := { &"size_flags_vertical": H.FILL }
-	match page:
+	match which:
 		&"list": return H.view(GameList, { &"open": show_page, &"close": close }, fills)
 		&"character": return H.view(CharacterPage, { &"is_home": _is_home(), &"is_introducing": is_introducing, &"join": func() -> void: Ui.game.join(UiState.the.target) }, fills)
 		&"camps": return H.view(CampList, { &"join": join, &"make": show_page.bind(&"new-camp") if not _is_home() else Callable() }, fills)
@@ -220,8 +232,7 @@ func _make_room(rect: Rect2) -> void:
 
 # Whoever has no mouse goes on from the first thing on a page, or from the entry that led to the one they were on
 func _focus_soon() -> void:
-	if _was_shown == page: return
-	_was_shown = page
+	if page == &"" and not _is_home(): return
 	await get_tree().process_frame
 	if not is_inside_tree(): return
 	var from := find_button(self, _left) if _left else null
@@ -231,6 +242,7 @@ func _focus_soon() -> void:
 
 # The first one, or the one with this mark
 static func find_button(node: Node, mark := &"") -> UiButton:
+	if node is CanvasItem and not node.visible: return null
 	if node is UiButton and not node.disabled and (node.mark == mark or not mark and node.accessibility_name not in ["Back", "Close"]): return node
 	for child in node.get_children():
 		var found := find_button(child, mark)

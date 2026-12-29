@@ -31,11 +31,16 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
-func _enter_tree() -> void:
+func _enter_tree() -> void: if is_visible_in_tree(): _appear()
+
+func _appear() -> void:
 	if Ui.is_calm: return
 	const APPEARS := 0.12
 	modulate.a = 0
-	create_tween().tween_property(self, ^"modulate:a", 1.0, APPEARS)
+	if _fade: _fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(self, ^"modulate:a", 1.0, APPEARS)
+var _fade: Tween
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_SORT_CHILDREN: _sort()
@@ -43,6 +48,7 @@ func _notification(what: int) -> void:
 		# Something else may have been in its place meanwhile
 		_placed = Rect2()
 		queue_sort()
+		_appear()
 
 func _sort() -> void:
 	var from := Vector2(edges.x, edges.y)

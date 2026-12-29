@@ -15,10 +15,16 @@ static func bar(names: Array, picked: String, on_pick: Callable, are_short := fa
 	), 0))
 
 # `panels` are [name, what's in it, a gap of its own] each, the last of which may be missing. A single one needs no tabs, and `are_short` is for names that always fit.
-static func of(panels: Array, picked: String, on_pick: Callable, gap := 16, are_short := false) -> Dictionary:
+# With `makes`, which returns what's in the one with a name, all of them stay once they were seen, and are made before that: see UiKept.
+static func of(panels: Array, picked: String, on_pick: Callable, gap := 16, are_short := false, makes := Callable()) -> Dictionary:
 	var shown: Array = panels[0]
 	for one: Array in panels: if one[0] == picked: shown = one
+	var pages := { &"shown": shown[0], &"page": UiScroll.around(shown[1], shown[2] if shown.size() > 2 else gap) }
+	if makes.is_valid():
+		pages.keeps = panels.map(func(one: Array) -> String: return one[0])
+		pages.ahead = {}
+		for name: String in pages.keeps: pages.ahead[name] = func() -> Dictionary: return UiScroll.around(makes.call(name), gap)
 	return H.column([
 		bar(panels.map(func(one: Array) -> String: return one[0]), shown[0], on_pick, are_short) if panels.size() > 1 else null,
-		H.keyed(shown[0], UiScroll.around(shown[1], shown[2] if shown.size() > 2 else gap)),
+		H.of(UiKept, { &"pages": pages, &"size_flags_vertical": H.FILL }),
 	], 16, { &"size_flags_vertical": H.FILL })

@@ -2,7 +2,9 @@ class_name SettingsPage
 extends UiView
 # All the settings there are, the same before joining and while playing. Each tab has a class of its own that says what's on it.
 
-var _tab := "Graphics"
+const FIRST := "Graphics"
+
+var _tab := FIRST
 
 func mounted() -> void:
 	watch(&"privacy", &"phase", &"account", &"has_pad", &"players")
@@ -13,19 +15,23 @@ func open(tab: String) -> void:
 	_tab = tab
 	rerender()
 
+# The next time it opens with the first one again
+func put_away() -> void: _tab = FIRST
+
 func render() -> Variant:
-	var names := ["Graphics", "View", "Audio", "Privacy", "Controls"]
+	var names := [FIRST, "View", "Audio", "Privacy", "Controls"]
 	# Guests have nothing to do with anyone for longer than they play
 	if not UiState.the.privacy: names.erase("Privacy")
 	if not _tab in names: _tab = names[0]
-	var content: Array
-	match _tab:
-		"Graphics": content = GraphicsSettings.rows()
-		"View": content = ViewSettings.rows()
-		"Audio": content = AudioSettings.rows()
-		"Privacy": content = [H.view(PrivacySettings)]
-		"Controls": content = ControlsSettings.rows()
-	return Tabs.of(names.map(func(name: String) -> Array: return [name, content if name == _tab else null]), _tab, open, 24)
+	return Tabs.of(names.map(func(name: String) -> Array: return [name, _content(name) if name == _tab else null]), _tab, open, 24, false, _content)
+
+static func _content(tab: String) -> Array:
+	match tab:
+		"View": return ViewSettings.rows()
+		"Audio": return AudioSettings.rows()
+		"Privacy": return [H.view(PrivacySettings)]
+		"Controls": return ControlsSettings.rows()
+	return GraphicsSettings.rows()
 
 # --- For all of them
 
