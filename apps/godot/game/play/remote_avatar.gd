@@ -94,6 +94,9 @@ func leave() -> void:
 # Around where they stand, with all that they hold
 func _be_as_big_as(share: float) -> void: transform = Transform3D(Basis.from_scale(Vector3.ONE * share), at() * (1.0 - share))
 
+# Their name is above them, as high as they are by now
+func label_spot() -> Vector3: return transform * super()
+
 static func dance_of(dance: Variant) -> Choreography: return Choreography.new(int(dance.seed), dance.since) if dance else null
 
 # Emotes wait as long as positions do, or a player would sit down before they arrive

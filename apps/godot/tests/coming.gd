@@ -11,19 +11,24 @@ func run() -> void:
 	_at = Vector3(SPOT.x, Here.land.terrain_height(SPOT.x, SPOT.y), SPOT.y)
 	_moves_all_the_time()
 	var one := _somebody()
+	var tag := one.label_spot().y - _at.y
 	one.come()
 	is_true(_big(one) < 0.05, "nothing is there from one frame to the next")
 	var last := _big(one)
 	var most := 0.0
+	var highest := 0.0
 	var began := Time.get_ticks_msec()
 	while _big(one) < 1.0 and Time.get_ticks_msec() - began < 2000:
 		await process_frame
 		most = maxf(most, one.to_global(one.at()).distance_to(_at))
 		is_true(_big(one) >= last, "they only grow")
+		highest = maxf(highest, absf(one.label_spot().y - _at.y - tag * _big(one)))
 		last = _big(one)
 	is_near(_big(one), 1.0, "all of them is there", 0.0001)
 	is_true(one.transform.is_equal_approx(Transform3D.IDENTITY), "and right where they are")
 	is_true(most < 0.001, "with their feet where they were, off by %.4f m" % most)
+	is_true(highest < 0.01, "their name stays right above them, off by %.4f m" % highest)
+	is_near(one.label_spot().y - _at.y, tag, "and ends where it was", 0.0001)
 	one.leave()
 	await create_timer(RemoteAvatar.LEAVES * 0.8).timeout
 	is_true(_big(one) < 0.9, "they get smaller")
