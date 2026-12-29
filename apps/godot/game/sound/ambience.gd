@@ -33,6 +33,9 @@ const REACH := {
 }
 # Up to how far above the ground there are leaves, and owls in them, in metres
 const TREETOPS := 6.0
+# How far inland, in metres, trees begin, and there are as many as anywhere
+const NO_TREES := -5.0
+const ALL_TREES := 5.0
 # On calm days the wind is only just there, and it gets louder quicker than it gets stronger
 const BREEZE := 0.04
 const BREEZE_POWER := 2.5
@@ -166,11 +169,15 @@ func update(seconds: float) -> void:
 func _look(ears: Vector3) -> void:
 	var land := Here.land
 	var ground := maxf(0.0, land.terrain_height(ears.x, ears.z))
-	var out := maxf(0.0, land.out_at_sea(ears.x, ears.z))
+	# In a bay as well as further out
+	var coast := land.coast_distance(ears.x, ears.z)
+	var out := maxf(0.0, maxf(coast, land.out_at_sea(ears.x, ears.z)))
 	# All over the island, up to so many metres above the ground, for someone in the air or out at sea
 	var from_land := func(reach: float, tall: float) -> float:
 		return Sounds.fading(Vector2(out, maxf(0.0, ears.y - ground - tall)).length(), reach)
-	_trees = (0.35 + 0.65 * land.woods(ears.x, ears.z)) * from_land.call(REACH[&"leaves"], TREETOPS)
+	# The woods would go on over the sea
+	var woods := land.woods(ears.x, ears.z) * smoothstep(NO_TREES, ALL_TREES, -coast)
+	_trees = (0.35 + 0.65 * woods) * from_land.call(REACH[&"leaves"], TREETOPS)
 	_treetops = from_land.call(REACH[&"owl"], TREETOPS)
 	_meadow = from_land.call(REACH[&"crickets"], 0.0)
 	_look_for_sea(ears)

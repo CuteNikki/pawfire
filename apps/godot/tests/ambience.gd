@@ -15,6 +15,7 @@ func run() -> void:
 	Here.move_to(&"huge", 153)
 	await process_frame
 	birds()
+	over_water()
 
 # What someone hears at a spot for so many seconds
 func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambience:
@@ -74,3 +75,16 @@ func birds() -> void:
 	is_true(close > 0.6 and close < 3.0, "%.1f gulls in a minute" % close)
 	listen(above(-60, -40), 600.0, { gulls = gulls })
 	is_equal(calls_of(&"gull").size(), 0, "and none where there are none")
+
+# --- Places
+
+func over_water() -> void:
+	# At the end of a dock, in a bay where `Land.woods` says that it's all trees
+	var dock := above(45, 54, 5.0)
+	is_true(Here.land.woods(dock.x, dock.z) > 0.9, "there could be woods at the dock")
+	var night := { dark = 1.0 }
+	var there := listen(dock, 1.0, night)
+	var beach := listen(above(18, 63), 1.0, night)
+	var woods := listen(above(11.4, 6), 1.0, night)
+	is_true(there._leaves._wanted < beach._leaves._wanted and beach._leaves._wanted < woods._leaves._wanted * 0.6, "leaves over the water %.2f, at the beach %.2f, in the woods %.2f" % [there._leaves._wanted, beach._leaves._wanted, woods._leaves._wanted])
+	is_true(there._crickets._wanted < beach._crickets._wanted * 0.6, "crickets over the water %.2f, at the beach %.2f" % [there._crickets._wanted, beach._crickets._wanted])
