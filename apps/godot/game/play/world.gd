@@ -720,7 +720,7 @@ func _process(delta: float) -> void:
 	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
 	view.update(seconds)
 	var eyes := view.eyes()
-	if not view.is_posing() or not player.is_playing: aside.update(player, _things)
+	if not view.is_posing() or not player.is_playing: aside.update(player, _things, _heads)
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
 	FrameReport.mark(&"camera")
@@ -857,6 +857,9 @@ func _place_labels() -> void:
 	var friend: RemoteAvatar = others.get(player.neighbor.get("id", "")) if is_seen else null
 	above.friend_head = _head_of(friend) if friend and friend.visible else Vector3.INF
 	above.update(orbit.camera)
+
+# Those of all others who are there
+func _heads() -> PackedVector3Array: return PackedVector3Array(others.values().filter(func(one: RemoteAvatar) -> bool: return one.visible).map(_head_of))
 
 static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE
 

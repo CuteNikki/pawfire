@@ -13,6 +13,8 @@ func run() -> void:
 	_leaves_it_to_the_player(orbit)
 	_follows(orbit, _finds_a_side(orbit, land))
 	_at_every_fire(orbit)
+	_from_docks(orbit)
+	_past_a_friend(orbit)
 	orbit.queue_free()
 
 func _stay(orbit: OrbitCamera, seconds: float) -> void: for i in roundi(seconds / STEP): orbit.follow(EYES, STEP)
@@ -147,6 +149,60 @@ func _at_every_fire(orbit: OrbitCamera) -> void:
 				if not is_fine: is_true(false, "the camera is in something at (%.0f, %.0f), from %d degrees" % [fire.x, fire.z, i * 15])
 			is_equal(goes, 24, "%d wide, goes aside at the fire at (%.0f, %.0f) from every side" % [size.x, fire.x, fire.z])
 
+# From all over every dock: whatever the bobber is thrown past, no post is in front of it then
+func _from_docks(orbit: OrbitCamera) -> void:
+	var land := Here.land
+	var none: Array[Prop] = []
+	root.size = Vector2i(1280, 720)
+	var goes := 0
+	var hidden := 0
+	for deck in land.decks:
+		if deck.kind != &"dock": continue
+		for along: float in [2.5, 4.0, 5.5, 7.0, 8.5, deck.length - 0.6]:
+			for across: float in [-1.2, 0.0, 1.2]:
+				for off: float in [-PI / 2, -1.1, -0.7, -0.3, 0.0, 0.3, 0.7, 1.1, PI / 2]:
+					var at := deck.beside(deck.rotation, along, across)
+					var eyes := Vector3(at.x, deck.top, at.z) + EYES
+					var way := deck.rotation + off
+					var spot := Vector3(at.x + sin(way) * 5.0, 0.0, at.z + cos(way) * 5.0)
+					orbit.yaw = way + PI
+					orbit.pitch = MenuView.PLAY_PITCH
+					orbit.distance = MenuView.PLAY_DISTANCE
+					var to: Variant = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none)
+					if to == null: continue
+					goes += 1
+					var from := orbit.place_at(eyes, to.x, to.y, to.z)
+					# Finely, along the whole way
+					for post in ViewAside._posts_around(eyes):
+						for i in 200:
+							var there := from.lerp(spot, i / 200.0)
+							if there.y < post.y and Vector2(there.x - post.x, there.z - post.z).length() < Deck.POSTS.radius:
+								hidden += 1
+								break
+	is_true(goes > 100, "goes aside on docks: %d times" % goes)
+	is_equal(hidden, 0, "no post is in front of the bobber")
+
+# Roasting next to each other: to the other side, or over their head
+func _past_a_friend(orbit: OrbitCamera) -> void:
+	var none: Array[Prop] = []
+	for fire: Point in Here.land.fires.slice(0, 2):
+		for i in 12:
+			var way := i * TAU / 12
+			var x := fire.x + sin(way) * Player.COOK_AT
+			var z := fire.z + cos(way) * Player.COOK_AT
+			var eyes := Vector3(x, Here.land.floor_height(x, z), z) + EYES
+			for side: float in [-0.6, 0.6]:
+				var head := Vector3(fire.x + sin(way + side) * Player.COOK_AT, eyes.y, fire.z + cos(way + side) * Player.COOK_AT)
+				orbit.yaw = way
+				orbit.pitch = MenuView.PLAY_PITCH
+				orbit.distance = MenuView.PLAY_DISTANCE
+				var spot := ViewAside.over_fire(fire, eyes.y - EYES.y)
+				var to: Variant = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none, true, PackedVector3Array([head]))
+				is_true(to != null, "goes aside with a friend there, too")
+				if to == null: continue
+				var from := orbit.place_at(eyes, to.x, to.y, to.z)
+				if Geometry3D.get_closest_point_to_segment(head, from, spot).distance_to(head) < 0.4: is_true(false, "a friend's head is in front of the fire, from %d degrees" % (i * 30))
+
 # Once, and not again close to where the player turned it themselves. How high up and how far away it was comes back.
 func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 	root.size = Vector2i(1280, 720)
@@ -154,7 +210,7 @@ func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 	var none: Array[Prop] = []
 	var go := func(doing: StringName, at: Vector3, seconds: float) -> void:
 		for i in roundi(seconds / STEP):
-			aside.follow(orbit, doing, at, func() -> Vector3: return at + Vector3(0, -0.4, -1.5), func() -> Array[Prop]: return none)
+			aside.follow(orbit, doing, at, func() -> Vector3: return at + Vector3(0, -0.4, -1.5), func() -> Array[Prop]: return none, func() -> PackedVector3Array: return PackedVector3Array())
 			orbit.follow(at, STEP)
 	orbit.yaw = 0.0
 	orbit.pitch = MenuView.PLAY_PITCH
