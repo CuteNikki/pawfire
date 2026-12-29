@@ -31,6 +31,8 @@ var own: NameTag
 var neighbor: NameTag
 # Where the player's own head turns, or nowhere while there's none to be seen
 var head := Vector3.INF
+# The same for whoever is close enough to do something with
+var friend_head := Vector3.INF
 # How far the player's words are moved up, in pixels
 var _up := 0.0
 
@@ -123,12 +125,12 @@ func _make_room(seconds: float) -> void:
 static func _across(camera: Camera3D, at: Vector3, metres: float) -> float:
 	return camera.unproject_position(at).distance_to(camera.unproject_position(at + camera.global_basis.y * metres))
 
-# What's to press is never cut off by the edge of the screen, and never in front of what it's about, the player's own head, what they
-# say, or the name of whoever is close by
+# What's to press is never cut off by the edge of the screen, and never in front of what it's about, the head of the player or of whoever
+# is close by, that one's name, or what the player says
 func _arrange_slots(camera: Camera3D) -> void:
 	if not neighbor_slot.visible and not offer_slot.visible: return
 	var taken: Array[Rect2] = []
-	if head != Vector3.INF and not camera.is_position_behind(head): taken.append(_around(camera.unproject_position(head), _across(camera, head, HEAD)))
+	for one: Vector3 in [head, friend_head]: if one != Vector3.INF and not camera.is_position_behind(one): taken.append(_around(camera.unproject_position(one), _across(camera, one, HEAD)))
 	if own and own.visible and own.has_bubbles(): taken.append(Rect2(own.position + own.box.position, own.box.size))
 	for slot in [neighbor_slot, offer_slot]:
 		var inner: Control = slot.get_child(0) if slot.get_child_count() > 0 else null

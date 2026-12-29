@@ -42,6 +42,13 @@ func _at(size: Vector2) -> void:
 		is_true(not _pill().intersects(_around(above.head, AboveWorld.HEAD).grow(-1)), "%s, %s: not in front of the face" % [called, one[0]])
 		if one[0] != "behind the head": is_true(not _pill().intersects(_around(one[1], one[2]).grow(-1)), "%s, %s: not in front of what it's about" % [called, one[0]])
 		is_true(Rect2(Vector2.ZERO, size).encloses(_pill()), "%s, %s: all on the screen" % [called, one[0]])
+	# Food over the fire, with a friend right behind it
+	above.friend_head = Vector3(0.75, -0.3, -AWAY + 0.2)
+	above.hide_label(AboveWorld.offer_slot)
+	_show(Vector3(0.45, -0.1, -AWAY), 0.15)
+	is_true(not _pill().intersects(_around(above.friend_head, AboveWorld.HEAD).grow(-1)), "%s: not in front of a friend's face" % called)
+	is_true(not _pill().intersects(_around(above.head, AboveWorld.HEAD).grow(-1)), "%s: nor the own one with a friend there" % called)
+	above.friend_head = Vector3.INF
 	# Said above the head, which goes over whatever is above it
 	var tag := NameTag.new("")
 	above.add(tag)

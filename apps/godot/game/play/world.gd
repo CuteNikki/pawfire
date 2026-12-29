@@ -830,8 +830,12 @@ func _place_labels() -> void:
 	else: above.hide_label(me.tag)
 	# Only what there is to press has to stay off it
 	var is_seen: bool = me.animal.visible and player.is_playing and (player.offer or player.neighbor)
-	above.head = me.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE if is_seen else Vector3.INF
+	above.head = _head_of(me) if is_seen else Vector3.INF
+	var friend: RemoteAvatar = others.get(player.neighbor.get("id", "")) if is_seen else null
+	above.friend_head = _head_of(friend) if friend and friend.visible else Vector3.INF
 	above.update(orbit.camera)
+
+static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE
 
 # Not where the player sees bare trees
 func _drop_leaf(tree: Prop, at: Vector3, nature: StringName, moment: float) -> void:
