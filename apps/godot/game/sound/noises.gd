@@ -16,6 +16,8 @@ const TORCH := 7.0
 const OWN := 0.75
 # How loud a bush is that rustles by itself, next to someone who runs through a whole one
 const STIRS := 0.6
+# And the branches of a tree that a snowball hit
+const SHAKEN := 0.7
 # Someone runs this fast, in m/s
 const RUNNING := 6.4
 # From this fast on, steps in puddles are those of someone who runs
@@ -190,6 +192,9 @@ func snow(at: Vector3, what: StringName, is_me := false) -> void:
 
 # A snowball that fell into a fire: any of the recordings, the same one for everyone
 func hiss(at: Vector3) -> void: Sounds.play_take(&"hiss_in_snow", roundi((at.x + at.z) * 100.0), 0.0, at, SNOWBALL)
+
+# The branches of a tree that a snowball hit, which the snow slides off then: the same recording for everyone as well
+func shake_tree(at: Vector3) -> void: Sounds.play_take(&"rustle", roundi((at.x + at.z) * 100.0), 0.0, at, SPLASH, SHAKEN)
 
 # Someone else's snowball comes `from` somewhere, and is `closest` in a moment. The first `skip` seconds of it are over.
 func comes(closest: Vector3, from: Vector3, skip: float) -> void:

@@ -22,8 +22,27 @@ func run() -> void:
 	Here.move_to(&"huge", 153)
 	everything()
 	each()
+	snowballs()
 	main.queue_free()
 	for i in 3: await process_frame
+
+# Branches rustle when a snowball gets into them, with the same recording for everyone, but not the ground or a rock
+func snowballs() -> void:
+	var heard: Array = []
+	Sounds.the().played.connect(func(name: StringName, volume: float, _pitch: float, _place: Variant) -> void: heard.append([name, volume > 0.1, Sounds.the()._last[name]]))
+	var hits := func(at: Vector3, on: StringName) -> Array:
+		heard.clear()
+		Sounds.the()._others_at.clear()
+		Sounds.listen(at + Vector3(3, 0, 0), 0.0)
+		world._land_snowball(at, on, Vector3.ZERO)
+		return heard.filter(func(one: Array) -> bool: return one[0] == &"rustle")
+	var pine: Prop = Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"pine")[0]
+	var there := Vector3(pine.x + 1.0, pine.y + 2.0, pine.z)
+	var first: Array = hits.call(there, &"branches")
+	is_equal([first.size(), first and first[0][1]], [1, true], "a pine rustles")
+	for i in 3: is_equal(hits.call(there, &"branches"), first, "and the same each time")
+	var rock: Prop = Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"rock")[0]
+	is_equal(hits.call(Vector3(rock.x, rock.y + 0.5, rock.z), &"solid"), [], "a rock doesn't")
 
 # Whatever is wrong is right again after it has listened
 func everything() -> void:

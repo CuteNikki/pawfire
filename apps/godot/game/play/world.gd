@@ -587,7 +587,9 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 	noises.snow(at, &"breaks")
 	heaven.flying.burst(at, 1.0, way)
 	var tree := _tree_at(at, on)
-	if tree: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+	if not tree: return
+	heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+	noises.shake_tree(at)
 
 # The one whose branches or trunk a snowball hit there, or null
 func _tree_at(at: Vector3, on: StringName) -> Prop:
