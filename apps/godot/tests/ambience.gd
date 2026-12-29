@@ -20,6 +20,7 @@ func run() -> void:
 	fire()
 	hot_spring()
 	winter()
+	calm_days()
 	slides()
 	gusts()
 	air()
@@ -204,6 +205,16 @@ func winter() -> void:
 			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears) - Ambience.USUAL_GUST))
 			var loud := -21.2 + linear_to_db(ambience._wind._wanted / gust * SoundRecipes.ALL[&"wind"].level)
 			is_true(loud > -45.0 and loud < -41.5, "the wind at %s in winter is at %.1f" % [spot, loud])
+
+# Nor is a calm day silent, up on the hill or in a tent, and it isn't windy either
+func calm_days() -> void:
+	for spot: Array in [["the woods", 30, -40, &"", -46.5, -43.5], ["the lookout", 78, 30, &"", -44.5, -41.5], ["a tent", 11.4, 10, &"tent", -50.0, -46.0]]:
+		for weather: Dictionary in [{}, { wind = 0.05 }, { nature = "fall" }, { dark = 1.0 }, { nature = "spring", wind = 0.3 }]:
+			var ears := above(spot[1], spot[2])
+			var ambience := listen(ears, 3.0, weather.merged({ roof = spot[3] }))
+			var gust := db_to_linear(Ambience.GUSTS * (ambience._gust_at(ears) - Ambience.USUAL_GUST))
+			var loud := -21.2 + linear_to_db(ambience._wind._wanted / gust * SoundRecipes.ALL[&"wind"].level)
+			is_true(loud > spot[4] and loud < spot[5], "the wind of %s with %s is at %.1f" % [spot[0], weather, loud])
 
 func slides() -> void:
 	# How long grains really take from there, on their way through the air

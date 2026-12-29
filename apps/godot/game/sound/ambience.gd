@@ -52,8 +52,13 @@ const ALL_TREES := 5.0
 # On calm days the wind is only just there, and it gets louder quicker than it gets stronger
 const BREEZE := 0.04
 const BREEZE_POWER := 2.5
-# In winter there's never less of it than this, or there would be nothing at all to hear in the snow, away from the water and the fires
+# There's never less of it than this in the first three seasons, more of it up on a hill, where hardly anything else is heard, and in winter. Or
+# there would be nothing at all to hear away from the water and the fires, above all in the snow.
+const LEAST_BREEZE := 0.095
+const HILL_BREEZE := 0.12
 const WINTER_BREEZE := 0.12
+# How high up that is, in metres
+const HILL := Vector2(3.0, 6.5)
 # How many of them there are in each season, from 0 to 1
 const CRICKETS := { "spring": 0.6, "summer": 1.0, "fall": 0.5, "winter": 0.0 }
 const BIRDS := { "spring": 1.0, "summer": 0.8, "fall": 0.5, "winter": 0.25 }
@@ -212,6 +217,7 @@ var _fire_share := 1.0
 var _was_at := Vector3.INF
 var _speed := 0.0
 var _height := 0.0
+var _hill := 0.0
 # Whether any fire burns at all. Without one, `_flames` is where the last one went out.
 var _burns := false
 # Which gust is around the player, and how strong the one before it and that one are, from 0 to 1
@@ -249,6 +255,7 @@ func _look(ears: Vector3) -> void:
 	var land := Here.land
 	var ground := maxf(0.0, land.terrain_height(ears.x, ears.z))
 	_height = ears.y - ground
+	_hill = smoothstep(HILL.x, HILL.y, ground)
 	# In a bay as well as further out
 	var coast := land.coast_distance(ears.x, ears.z)
 	var out := maxf(0.0, maxf(coast, land.out_at_sea(ears.x, ears.z)))
@@ -311,7 +318,8 @@ func _blow(seconds: float, ears: Vector3) -> void:
 	_gale.set_volume(rough * gust * _outside(&"gale"))
 	_blizzard.set_volume(rough * snow * gust * _outside(&"blizzard"))
 	var breeze := (1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned
-	_wind.set_volume((maxf(breeze, WINTER_BREEZE) if nature == "winter" else breeze) * gust * _outside(&"wind"))
+	var least := WINTER_BREEZE if nature == "winter" else lerpf(LEAST_BREEZE, HILL_BREEZE, _hill) * drowned
+	_wind.set_volume(maxf(breeze, least) * gust * _outside(&"wind"))
 	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust * _outside(&"leaves"))
 	_rain.set_volume(rain * _outside(&"rain") * lerpf(1.0, IN_SHELTER, _sheltered))
 	_rain_in_tent.set_volume(rain * _tented * THROUGH_CLOTH)
