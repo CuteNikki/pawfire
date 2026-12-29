@@ -42,3 +42,8 @@ func interface() -> void:
 	await after.call([&"click"])
 	InterfaceSounds.play(&"close")
 	is_equal(heard, [&"click"], "a menu that closes after its click")
+	await after.call([&"tick"])
+	for i in 2:
+		await create_timer(0.03).timeout
+		InterfaceSounds.play(&"tick")
+	is_equal(heard, [&"tick"], "the mouse crosses a whole menu in a moment")
