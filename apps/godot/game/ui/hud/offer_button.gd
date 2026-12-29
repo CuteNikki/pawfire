@@ -8,9 +8,41 @@ const LABELS := {
 	&"takeOffBurning": "It burns!", &"eat": "Eat it",
 }
 
+# What there is to do in so many places, or for so long, that it would be on the screen for good. Those who have done it a few
+# times only see it for a moment, in seconds: the key still does it. Fingers have nothing but this to tap.
+const EVERYWHERE: Array[StringName] = [&"cast", &"letGo", &"throwBack"]
+const MOMENT := 4.0
+
+var _seen := &""
+var _is_over := false
+var _moment := Timer.new()
+
 func mounted() -> void:
 	super()
 	watch(&"offer", &"players")
+	_moment.one_shot = true
+	_moment.timeout.connect(func() -> void:
+		_is_over = true
+		rerender())
+	add_child(_moment, false, INTERNAL_MODE_BACK)
+
+# Does it, or opens the wheel for it with `open`
+static func take(open: Callable) -> void:
+	if wheel():
+		open.call()
+		return
+	var kind: StringName = UiState.the.offer.get("kind", &"")
+	if kind in EVERYWHERE: Learned.note(kind)
+	Ui.game.take_offer()
+
+func _is_brief(kind: StringName) -> bool: return kind in EVERYWHERE and Ui.device != &"touch" and Learned.knows(kind)
+
+func _follow_offer(kind: StringName) -> void:
+	if kind == _seen: return
+	_seen = kind
+	_is_over = false
+	if _is_brief(kind) and _moment.is_inside_tree(): _moment.start(MOMENT)
+	else: _moment.stop()
 
 # Which wheel there is for it, if it's not only one thing to do
 static func wheel() -> StringName:
@@ -26,7 +58,6 @@ static func _play(seat: Dictionary) -> String:
 
 func render() -> Variant:
 	var offer := UiState.the.offer
-	if not offer: return null
-	return pill(KeyCap.action(&"offer", &"west", &"KeyCapRound"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], func() -> void:
-		if wheel(): props.open.call(wheel())
-		else: Ui.game.take_offer())
+	_follow_offer(offer.get("kind", &""))
+	if not offer or (_is_over and _is_brief(offer.kind)): return null
+	return pill(KeyCap.action(&"offer", &"west", &"KeyCapRound"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], take.bind(func() -> void: props.open.call(wheel())))

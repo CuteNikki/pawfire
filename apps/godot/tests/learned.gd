@@ -22,6 +22,7 @@ func run() -> void:
 	await _first_minutes()
 	await _knows_already()
 	await _snowballs()
+	await _everywhere()
 	_keeps_it()
 	ui.queue_free()
 	_start_anew(true)
@@ -97,9 +98,35 @@ func _snowballs() -> void:
 	is_equal(_row()._shown(), &"", "and then they know")
 	UiState.the.change({ &"snowball": &"" })
 
+func _everywhere() -> void:
+	# The world has it otherwise
+	var slot := AboveWorld.offer_slot
+	root.add_child(slot)
+	var button := ui.hud._offer
+	for i in Learned.ENOUGH + 1:
+		UiState.the.change({ &"offer": { kind = &"cast" } })
+		await _settle()
+		is_true(button.get_child_count() > 0 and not button.find_children("*", "UiButton", true, false).is_empty(), "where to fish, time %d" % (i + 1))
+		is_equal(not button._moment.is_stopped(), i == Learned.ENOUGH, "for a moment only once they have done it often: time %d" % (i + 1))
+		OfferButton.take(func() -> void: pass)
+		if i == Learned.ENOUGH: break
+		UiState.the.change({ &"offer": {} })
+		await _settle()
+	button._moment.timeout.emit()
+	await _settle()
+	is_true(button.find_children("*", "UiButton", true, false).is_empty(), "gone, while it can still be done")
+	ui.set_device(&"touch")
+	await _settle()
+	is_true(not button.find_children("*", "UiButton", true, false).is_empty(), "fingers always have it")
+	ui.set_device(&"keys")
+	UiState.the.change({ &"offer": { kind = &"kindle" } })
+	await _settle()
+	is_true(button._moment.is_stopped(), "a fire says so every time")
+	root.remove_child(slot)
+
 func _keeps_it() -> void:
 	Learned.forget_all()
-	is_true(Learned.knows(&"throw"), "still known the next time")
+	is_true(Learned.knows(&"cast") and Learned.knows(&"throw"), "still known the next time")
 	Learned.begin(true)
 	is_true(not Learned.is_new(), "nobody is new twice")
 	# Whoever has thrown one before there was this list

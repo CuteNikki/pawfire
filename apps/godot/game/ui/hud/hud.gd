@@ -137,8 +137,7 @@ func act(action: StringName, is_down: bool) -> bool:
 			elif _table: _table.give_up()
 		&"offer":
 			if state.board: Ui.game.next_at_table()
-			elif OfferButton.wheel(): open_wheel(OfferButton.wheel(), action)
-			else: Ui.game.take_offer()
+			else: OfferButton.take(func() -> void: open_wheel(OfferButton.wheel(), action))
 		&"accept": return NeighborButton.accept()
 		&"light": Ui.game.set_light(not state.light)
 		&"chat": props.ui.chat.open()
