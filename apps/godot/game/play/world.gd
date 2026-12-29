@@ -560,11 +560,14 @@ static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
 	return (at.y < -Footing.AWASH and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
+# What the snow lies on that someone feels there, or nothing without any
+static func _beneath(at: Vector3, ground: StringName) -> StringName: return Footing.felt_below(Here.land, at, 0.0, null) if ground == &"snow" else &""
+
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
 	var one: Avatar = everyone.get(id)
 	var is_me: bool = id == session.you
-	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
+	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0, _beneath(at, ground))
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
 func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
@@ -573,7 +576,7 @@ func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose.place())
-	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you)
+	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you, _beneath(pose.place(), ground))
 	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * minf(1.0, strength))
 
 # --- Bushes

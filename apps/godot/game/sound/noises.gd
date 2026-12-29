@@ -67,6 +67,8 @@ var _torch := Sounds.loop(&"fire", true)
 
 # And how loud those are of someone who sneaks or crawls
 const SNEAKS := 0.45
+# How loud planks are beneath the snow on them, next to steps on dry ones
+const BENEATH := 0.45
 # How much louder and lower a landing from high up gets than the hardest one after a jump
 const FALL_LOUDER := 0.8
 const FALL_LOWER := 0.15
@@ -74,13 +76,15 @@ const FALL_LOWER := 0.15
 # How loud someone is for how fast they are
 static func effort(speed: float) -> float: return 0.4 + 0.6 * minf(1.0, speed / RUNNING)
 
-# A foot comes down, harder the faster they are. Those `in_water` wade, unless they swim. `extra` is for those who come down on both.
-func step(at: Vector3, speed: float, ground: StringName, in_water: bool, is_me: bool, afloat := false, extra := 1.0) -> void:
+# A foot comes down, harder the faster they are. Those `in_water` wade, unless they swim. `extra` is for those who come down on both, and
+# `beneath` what the snow lies on.
+func step(at: Vector3, speed: float, ground: StringName, in_water: bool, is_me: bool, afloat := false, extra := 1.0, beneath := &"") -> void:
 	if in_water:
 		if not afloat: Sounds.play_at(&"wade", at, USUAL, effort(speed))
 		return
 	var volume := effort(speed) * extra * (OWN if is_me else 1.0)
 	Sounds.play_at(_of(ground, speed), at, STEPS, volume, HOLLOW if ground == &"hull" else 1.0)
+	if beneath == &"wood" or beneath == &"hull": Sounds.play_at(&"wood", at, STEPS, volume * BENEATH, HOLLOW if beneath == &"hull" else 1.0)
 
 static func _of(ground: StringName, speed: float) -> StringName:
 	match ground:
@@ -97,14 +101,14 @@ func jump(at: Vector3, in_water: bool, is_me: bool) -> void:
 	else: Sounds.play_at(&"jump", at, STEPS, OWN if is_me else 1.0)
 
 # Back on the ground, up to 1 for the hardest landing after a jump, and up to 2 for one from high up. Water has a splash of its own.
-func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool) -> void:
+func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool, beneath := &"") -> void:
 	if in_water: return
 	var falls := maxf(0.0, strength - 1.0)
 	strength -= falls
 	Sounds.play_at(&"landing", at, USUAL, 0.25 + 0.75 * strength + FALL_LOUDER * falls, 1.15 - 0.3 * strength - FALL_LOWER * falls)
 	# The splash of both feet has all there is to hear of a step
 	if ground == &"puddle": Sounds.play_at(&"puddle", at, USUAL, 0.6 + 0.4 * strength)
-	else: step(at, speed, ground, false, is_me, false, 1.2)
+	else: step(at, speed, ground, false, is_me, false, 1.2, beneath)
 
 # Plants that someone walks through, up to 1 for the loudest
 func brush(at: Vector3, speed: float, amount: float) -> void:
