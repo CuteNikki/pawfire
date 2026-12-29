@@ -14,6 +14,9 @@ const SPREAD := 0.24
 const BOW := 10
 # How many points to both sides of one tell which way the trail goes there, for round corners
 const ROUND := 4
+# How many of the newest points are evened out a little with each new one: whoever swims along the edge of the sea goes there in small steps
+# to the side, which would be jagged lines
+const EVEN := 5
 
 # Where each point is, and for each how old it is, how strong, and how far along the trail, in metres
 var places := PackedVector2Array()
@@ -42,9 +45,14 @@ func follow(at: Vector2, moving: bool, seconds: float) -> void:
 	if far > 0: way = (at - places[-1]) / far
 	alongs.append((alongs[-1] if alongs else 0.0) + far)
 	places.append(at)
+	_even()
 	ages.append(0)
 	strengths.append(strength)
 	if places.size() > POINTS: _forget(1)
+
+# Each gets closer to the middle between those next to it, but for the first and the last
+func _even() -> void:
+	for i in range(maxi(1, places.size() - 1 - EVEN), places.size() - 1): places[i] = (places[i - 1] + places[i] * 2 + places[i + 1]) / 4
 
 func _forget(count: int) -> void:
 	places = places.slice(count)
