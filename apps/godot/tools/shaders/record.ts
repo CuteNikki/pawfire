@@ -1,6 +1,7 @@
 // bun tools/play.ts tools/shaders/record.ts --release --cold: writes down all shaders the game has the browser compile, into
 // made/shaders.bin, for tools/shaders/page.ts to do that earlier. Again whenever shaders or Godot's version change: what's outdated in
 // there does no harm, but takes time for nothing. tools/shaders/check.ts says when that's so. With --to=build/other.bin, it only tries.
+import { BENCHMARKS, runBenchmark } from './benchmark';
 import { RECORDING, sourceOf } from './check';
 import { kindOf } from './kind';
 import { isNeverDrawn } from './never';
@@ -172,19 +173,59 @@ interface Use {
   phone: Set<boolean>;
   /** How it's drawn with, and in which kinds of tours: see kind.ts. */
   draws: Map<string, number>;
+  /** Whether only the benchmarks came by it. */
+  isPlayed?: true;
 }
 
 export default async ({ open, sleep, bots }: any) => {
   // What it's recorded from, even if someone changes a shader before this is done
   const from = await sourceOf();
   const found = new Map<string, Heard & Use>();
+  const played = new Map<string, Heard & Use>();
   bots(12);
-  const waiting = [...TOURS.entries()];
+  // The benchmarks first, as they take longest
+  const waiting = [...BENCHMARKS.map((one) => () => play(one)), ...[...TOURS.entries()].map((one) => () => record(...one))];
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
-      for (let next = waiting.shift(); next; next = waiting.shift()) await record(...next);
+      for (let next = waiting.shift(); next; next = waiting.shift()) await next();
     }),
   );
+  // What only they came by may be needed at any time, as they don't say when that was. What the tours know as well is known better.
+  for (const [key, { draws, ...one }] of played) {
+    const known = found.get(key);
+    if (!known) found.set(key, { ...one, draws });
+    else for (const [how, kinds] of draws) known.draws.set(how, (known.draws.get(how) ?? 0) | kinds);
+  }
+  console.log(`the benchmarks take ${played.size}, ${[...played.keys()].filter((key) => found.get(key)?.isPlayed).length} of them only seen there`);
+  async function play({ isPhone, settings }: (typeof BENCHMARKS)[number]) {
+    const page = await open(isPhone ? 'phone' : 'computer', { init: LISTEN, args: ['--puppet', `--settings=${JSON.stringify(settings)}`], ...(isPhone && PHONE) });
+    await runBenchmark(page, sleep);
+    const heard = await hearAll(page);
+    for (const one of heard.filter(({ vertex }) => !isNeverDrawn(vertex))) {
+      const key = JSON.stringify(one);
+      const all = played.get(key) ?? { ...one, isPlayed: true, first: new Set(), seasons: new Set(), shadows: new Set([true, false]), scaled: new Set([true, false]), phone: new Set(), draws: new Map() };
+      all.phone.add(isPhone);
+      played.set(key, all);
+    }
+    // It goes through every quality, so which size a picture had isn't known either
+    await noteDraws(page, heard, played, kindOf(true, isPhone) | kindOf(false, isPhone));
+    await page.context().close();
+  }
+  /** A few at a time, as all of them are longer than what can be said at once. */
+  async function hearAll(page: any) {
+    const heard: Heard[] = [];
+    const count: number = await page.evaluate('recorded.length');
+    while (heard.length < count) heard.push(...(await page.evaluate(`recorded.slice(${heard.length}, ${heard.length + 20})`)));
+    return heard;
+  }
+  async function noteDraws(page: any, heard: Heard[], all: Map<string, Heard & Use>, kinds: number) {
+    for (const one of (await page.evaluate('[...drawn]')) as string[]) {
+      const split = one.indexOf('|');
+      const draws = all.get(JSON.stringify(heard[Number(one.slice(0, split))]))?.draws;
+      const how = one.slice(split + 1);
+      draws?.set(how, (draws.get(how) ?? 0) | kinds);
+    }
+  }
   async function record(i: number, { isPhone, looks: tour }: (typeof TOURS)[number]) {
     const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, smoothing: '4', ...tour[0] })}`];
     const page = await open(`tour ${i}`, { init: LISTEN, args, ...(isPhone && PHONE) });
@@ -237,10 +278,7 @@ export default async ({ open, sleep, bots }: any) => {
       await sleep(SETTLES);
       await note(tour[0]!, false, true);
     }
-    // A few at a time, as all of them are longer than what can be said at once
-    const heard: Heard[] = [];
-    const count: number = await page.evaluate('recorded.length');
-    while (heard.length < count) heard.push(...(await page.evaluate(`recorded.slice(${heard.length}, ${heard.length + 20})`)));
+    const heard = await hearAll(page);
     for (const { season, shadows, resolution, time, isMenu, used } of uses)
       for (const one of used.map((at) => heard[at]!).filter(({ vertex }) => !isNeverDrawn(vertex))) {
         const key = JSON.stringify(one);
@@ -260,15 +298,9 @@ export default async ({ open, sleep, bots }: any) => {
         all.phone.add(isPhone);
         found.set(key, all);
       }
-    const kind = kindOf(tour[0]!.resolution === SCALED, isPhone);
-    for (const one of (await page.evaluate('[...drawn]')) as string[]) {
-      const split = one.indexOf('|');
-      const draws = found.get(JSON.stringify(heard[Number(one.slice(0, split))]))?.draws;
-      const how = one.slice(split + 1);
-      draws?.set(how, (draws.get(how) ?? 0) | kind);
-    }
+    await noteDraws(page, heard, found, kindOf(tour[0]!.resolution === SCALED, isPhone));
     await page.context().close();
-    console.log(`${count} shaders, ${found.size} different ones by now`);
+    console.log(`${heard.length} shaders, ${found.size} different ones by now`);
   }
   // The same lines are in nearly all of them
   const lines: string[] = [];
@@ -291,7 +323,7 @@ export default async ({ open, sleep, bots }: any) => {
   const isForAll = (seasons: Set<string>) => !seasons.size || seasons.has(USUAL);
   const ways = [...new Set([...found.values()].flatMap(({ draws }) => [...draws.keys()]))];
   const wayOf = new Map(ways.map((way, i) => [way, i]));
-  const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, draws, ...others }) => ({
+  const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, draws, isPlayed: __, ...others }) => ({
     ...others,
     ...(draws.size && { draws: [...draws].flatMap(([way, kinds]) => [wayOf.get(way)!, kinds]) }),
     vertex: parts(others.vertex),
