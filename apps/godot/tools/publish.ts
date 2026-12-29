@@ -18,6 +18,35 @@ const SHADERS = 'shaders.js';
 const PAGE = 'index.html';
 /** Which build it is, as in the game itself: see export.sh. */
 const NUMBER = process.env.PAWFIRE_BUILD?.split(' ')[0] ?? '?';
+/**
+ * What only a server that everyone knows has: the picture in link previews, which needs a whole address, PUBLIC_URL=https://..., and where
+ * the terms and the privacy policy are, on its website, SITE_URL=https://...
+ */
+function linksOf({ PUBLIC_URL, SITE_URL } = process.env) {
+  const property = (name: string, content: string) => `<meta property="${name}" content="${content}" />`;
+  const [title, words] = ['Pawfire', 'A cozy little island for you and your friends, right in your browser.'];
+  return [
+    ...(PUBLIC_URL
+      ? [
+          property('og:title', title),
+          property('og:description', words),
+          property('og:type', 'website'),
+          property('og:url', new URL('/', PUBLIC_URL).href),
+          property('og:image', new URL('/share.jpg', PUBLIC_URL).href),
+          property('og:image:width', '1200'),
+          property('og:image:height', '630'),
+          property('og:image:alt', 'The Pawfire logo under northern lights'),
+          '<meta name="twitter:card" content="summary_large_image" />',
+        ]
+      : []),
+    ...(SITE_URL
+      ? [
+          `<link rel="terms-of-service" href="${new URL('/terms', SITE_URL).href}" />`,
+          `<link rel="privacy-policy" href="${new URL('/privacy', SITE_URL).href}" />`,
+        ]
+      : []),
+  ];
+}
 /** A compressed copy has to be this much smaller, or it isn't worth unpacking. */
 const WORTH = 0.97;
 const COPIES = [
@@ -105,6 +134,7 @@ function prepare(folder: string, to: string) {
     .replace(/GODOT_CONFIG = (\{.*\});/, (_, config) => `GODOT_CONFIG = ${JSON.stringify({ ...JSON.parse(config), executable: path, mainPack: pack, fileSizes: sizes })};`)
     .replace('<p id="build" aria-hidden="true"></p>', `<p id="build" aria-hidden="true">Build ${NUMBER}</p>`)
     .replace(`<script src="${ENGINE}.js">`, `<script src="${path}.js">`)
+    .replace('</head>', () => [...linksOf().map((one) => `  ${one}\n  `), '</head>'].join(''))
     // Both begin at once, and the page's own script only asks for them later
     .replace(
       `<script src="${SHADERS}" async></script>`,
