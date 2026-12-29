@@ -12,6 +12,7 @@ func run() -> void:
 	_glides(orbit)
 	_leaves_it_to_the_player(orbit)
 	_finds_a_side(orbit, land)
+	_sees_over_the_stones(orbit, land)
 	orbit.queue_free()
 
 func _stay(orbit: OrbitCamera, seconds: float) -> void: for i in roundi(seconds / STEP): orbit.follow(EYES, STEP)
@@ -95,3 +96,17 @@ func _finds_a_side(orbit: OrbitCamera, land: Land) -> void:
 	is_true(narrow == null or narrow < ViewAside.MOST / 2, "not as far on a phone: %s" % narrow)
 	is_true(narrow == null or ViewAside._across(orbit, 4, narrow) <= ViewAside.IN_PICTURE, "still in the picture")
 	root.size = size
+
+# The stones around a fire aren't in the way of what is held over it, wherever someone stands
+func _sees_over_the_stones(orbit: OrbitCamera, land: Land) -> void:
+	var none: Array[Prop] = []
+	var fire: Point = land.fires[0]
+	for i in 24:
+		var way := i * TAU / 24
+		var x := fire.x + sin(way) * Player.COOK_AT
+		var z := fire.z + cos(way) * Player.COOK_AT
+		var height := land.floor_height(x, z)
+		var eyes := Vector3(x, height, z) + EYES
+		orbit.yaw = way
+		if not ViewAside.ON_THE_WAY.all(func(part: float) -> bool: return ViewAside._has_room(orbit, eyes, way + ViewAside.MOST * part, none)): continue
+		is_true(ViewAside.found(orbit, eyes, ViewAside.over_fire(fire, height), ViewAside.MOST, none) != null, "goes aside at a fire, from %d degrees" % (i * 15))

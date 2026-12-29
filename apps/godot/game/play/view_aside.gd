@@ -16,6 +16,8 @@ const STEP := 0.05
 const IN_PICTURE := 0.7
 # For so far around it, whoever turned the camera while they did it is left alone the next time, in metres
 const KEEPS := 4.0
+# About how high above the feet they hold a stick over the flames, clear of the stones around them, in metres
+const OVER_FIRE := 0.5
 # How finely it looks for something in the way, in metres, and how far above the ground it stays for that
 const LOOKS_EVERY := 0.25
 const ABOVE_GROUND := 0.2
@@ -60,7 +62,9 @@ static func _doing_now(player: Player) -> StringName:
 static func _spot(player: Player, doing: StringName) -> Variant:
 	if doing == &"fish": return player.me.angler.spot
 	var fire := Here.land.fire_near(player.body.x, player.body.z)
-	return Vector3(fire.x, player.body.y, fire.z) if fire else null
+	return over_fire(fire, player.body.y) if fire else null
+
+static func over_fire(fire: Point, floor_height: float) -> Vector3: return Vector3(fire.x, floor_height + OVER_FIRE, fire.z)
 
 static func found(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float, others: Array[Prop]) -> Variant:
 	var to := Vector2(spot.x - eyes.x, spot.z - eyes.z)
