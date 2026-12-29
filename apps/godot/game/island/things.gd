@@ -30,6 +30,9 @@ const LIGHT_ABOVE := 1.0
 const FLAMES_ABOVE := 0.14
 # How long a fire takes to burn after someone lit it, and to go out, in seconds
 const CATCHES := 2.2
+# A first small flame is there right with the sound of it, in seconds, and how high that is as a share of the last ones
+const FIRST_FLAME_IN := 0.16
+const FIRST_FLAME := 0.4
 const GOES_OUT := 6.0
 # How much lower flames burn in heavy rain and in heavy snow, as a share of their height
 const LOWER_IN_RAIN := 0.34
@@ -184,6 +187,12 @@ func update(seconds: float, camera: Camera3D, eyes: Vector3, dark: float) -> voi
 
 
 func glow_of(fire: int) -> float: return fires[fire].glow
+# How much of its usual size the flames of a fire have that burns so much
+static func flames_of(glow: float) -> float: return smoothstep(0.0, FIRST_FLAME_IN / CATCHES, glow) * lerpf(FIRST_FLAME, 1.0, glow)
+# The same for the one closest to a spot that burns, which crackles as much
+func flames_near(at: Vector3) -> float:
+	var fire := Here.burning_near(at.x, at.z)
+	return flames_of(fires[land.fires.find(fire)].glow) if fire else 0.0
 func flames_at(fire: int) -> Vector3: return fires[fire].at
 func set_fineness(pixels: float) -> void:
 	paints.set_fineness(pixels)
@@ -279,7 +288,7 @@ func _show_fire(i: int) -> void:
 	var fire := fires[i]
 	paints.set_burning(i, fire.glow)
 	var foot := fire.at + Vector3.DOWN * (LIGHT_ABOVE - FLAMES_ABOVE)
-	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow * (1.0 - _ducked(i)), 0.0001)), foot))
+	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(flames_of(fire.glow) * (1.0 - _ducked(i)), 0.0001)), foot))
 
 
 # A snowball ended at a spot. Returns the number of the fire it fell into, which hisses and steams, or -1 if there's none that burns.
