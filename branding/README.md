@@ -28,9 +28,9 @@ bun make.ts
 
 `bun loading.ts` films the paw from the game's own loading screen, which needs `ffmpeg` and Chrome.
 
-The website's pictures come from the game. With `bun run dev` running, this takes them again (the number is a free port,
-the rest are the scenes; `ffmpeg` is needed for the films):
+The website's films and pictures come from the game, which plays them on a desktop that nobody sees. In `apps/godot`, this takes
+some of them again, or `all` of them (`ffmpeg` and KDE's `kwin` are needed; the scenes are in `tools/film/film.ts`):
 
 ```sh
-bun scenes.ts 3403 hero-summer-day-wide hero-winter-night-tall fishing dancing
+bun tools/film/film.ts hero-summer-day-wide fishing dancing phone animals
 ```
