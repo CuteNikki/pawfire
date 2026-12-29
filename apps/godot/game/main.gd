@@ -61,6 +61,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
 	# The island is made while the browser still compiles what it takes to draw it, so nothing of it may be drawn that early
 	get_viewport().disable_3d = OS.has_feature("web") or ShaderTour.is_due()
+	Pipelines.prepare(self)
 	# That takes much longer than the island
 	var shaders := SHADERS_PART if ShaderTour.is_due() else 0.0
 	if shaders:

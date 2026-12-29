@@ -2,12 +2,15 @@ extends "res://tests/checks.gd"
 # What programs prepare at the first start: godot --headless --path . --script tests/shaders.gd
 
 const OTHERS := 20
+# From which bit on a mesh says which version of Godot it's from
+const VERSION := 35
 
 func run() -> void:
 	var known := ShaderKinds.read()
 	files(known)
 	what_it_depends_on()
 	takes()
+	pipelines(known)
 	helps()
 	names()
 	await everything(known)
@@ -25,6 +28,15 @@ func what_it_depends_on() -> void:
 	ShaderTour._read("res://game/island/thing_clear.gdshader", texts, read)
 	is_true(read.has("res://game/light.gdshaderinc") and texts.size() == read.size() and "" not in texts, "what a shader includes counts too")
 	is_equal(ShaderTour._shaders(), ShaderTour._shaders(), "the same shaders are the same")
+
+# With Vulkan, one of each kind of mesh is made at every start, of exactly what the real one is made of
+func pipelines(known: ShaderKinds) -> void:
+	is_equal(known.all.filter(func(kind: ShaderKinds.Kind) -> bool: return not kind.makes).map(func(kind: ShaderKinds.Kind) -> String: return kind.shader), [], "kinds without anything that's drawn like that")
+	var all: Array = known.all.reduce(func(sum: Array, kind: ShaderKinds.Kind) -> Array: return sum + kind.makes, [])
+	is_equal(all.filter(func(make: Array) -> bool: return _plain(ShaderKinds._make_of(Pipelines.mesh_of(make[0], make[1]), 0)) != _plain(make)), [], "each can be made anew")
+
+# Without how its corners are counted, and which version of Godot it's from, which are above and among the rest
+static func _plain(make: Array) -> Array: return [make[0], make[1] & ~Mesh.ARRAY_FORMAT_INDEX & (1 << VERSION) - 1]
 
 func takes() -> void:
 	var gallery := ShaderGallery.new()
@@ -102,4 +114,5 @@ func everything(known: ShaderKinds) -> void:
 static func _is_new(kind: ShaderKinds.Kind, known: ShaderKinds) -> bool:
 	if not known.has(kind.shader, kind.is_many): return true
 	var before := known._of(kind.shader, kind.is_many)
+	if kind.makes.any(func(make: Array) -> bool: return make not in before.makes): return true
 	return kind.is_seen and not before.is_seen or kind.casts and not before.casts or kind.is_lit_by_lamps() and not before.is_lit_by_lamps()

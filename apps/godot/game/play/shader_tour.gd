@@ -2,7 +2,7 @@ class_name ShaderTour
 extends RefCounted
 # Has the graphics driver compile all of the game's shaders behind the loading screen of the program, as the game would stop for each of
 # them at the moment it's first drawn. The driver's work is kept after that (user://shader_cache), so it's only for the first start,
-# after shaders have changed, or with another graphics card or driver. Browsers have tools/shaders/page.ts instead.
+# after shaders have changed, or with another graphics card or driver. Browsers have tools/shaders/page.ts instead, and Vulkan `Pipelines`.
 
 signal progressed(part: float)
 
@@ -50,7 +50,7 @@ var _from := 0
 
 static func is_due() -> bool:
 	if ALWAYS in OS.get_cmdline_user_args(): return true
-	if OS.has_feature("web") or OS.has_feature("editor") or DisplayServer.get_name() == "headless": return false
+	if OS.has_feature("web") or OS.has_feature("editor") or DisplayServer.get_name() == "headless" or Pipelines.are_needed(): return false
 	if _due < 0: _due = int(_done_before() != PackedStringArray([_driver(), _shaders()]))
 	return _due == 1
 
