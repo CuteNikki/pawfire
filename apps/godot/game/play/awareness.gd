@@ -72,9 +72,9 @@ class Mind:
 	# How far ahead of the clock it is with looking around, as a share of `LOOKS`, and how often it did by now
 	var ahead := 0.0
 	var looked := -1
-	# What `Avatar.changes` was when they last thought of anything, and how many seconds ago that was
+	# What `Avatar.changes` was when they last thought of anything, and when that was
 	var changes := -1
-	var owed := 0.0
+	var thought := 0.0
 	# What they look at, and for how much longer. It only starts once they noticed.
 	var key := ""
 	var sight := &""
@@ -107,8 +107,11 @@ var _minds: Dictionary[String, Mind] = {}
 # What there is to see about everyone, and how many things that were by now
 var _sights: Dictionary[String, StringName] = {}
 var _counts: Dictionary[String, int] = {}
-# Everyone in the same order, to go through quickly: who they are, where, and what there is to see about them
+# Everyone in the same order, to go through quickly: who they are, what `Avatar.changes` was when they were last looked at, where they
+# are, and what there is to see about them
+var _avatars: Array = []
 var _ids: Array[String] = []
+var _changes := PackedInt64Array()
 var _places := PackedVector2Array()
 var _heights := PackedFloat32Array()
 var _seen: Array[StringName] = []
@@ -165,40 +168,55 @@ func update(seconds: float, now: float, people: Dictionary, boards: Callable) ->
 	_now = now / 1000.0
 	if _sights.size() > people.size() or not people.has_all(_ids): _forget_gone(people)
 	if _offers: _offers = _offers.filter(func(one: Dictionary) -> bool: return _time < one.until and people.has(one.from) and people[one.from].skewer.phase == &"hold")
-	_ids.clear()
-	_places.clear()
-	_heights.clear()
-	_seen.clear()
-	for id: String in people:
-		var one: Avatar = people[id]
-		var mind: Mind = _minds.get(id)
-		# Nothing about whoever didn't move is different
-		var sight := _sights[id] if mind and mind.changes == one.changes else sight_of(one)
+	var avatars := people.values()
+	# The player's own only has an id once they are at a camp
+	if avatars != _avatars or people.keys() != _ids: _get_to_know(people, avatars, seconds)
+	# Most of them only stand around. Nothing about whoever didn't move is different, and they only look somewhere else when they
+	# move the next time.
+	var moved: Array[int] = []
+	for i in _avatars.size():
+		var one: Avatar = _avatars[i]
+		var changes := one.changes
+		if changes == _changes[i]: continue
+		_changes[i] = changes
+		moved.append(i)
+		var id := _ids[i]
+		var sight := sight_of(one)
 		if not id in _sights: _counts[id] = 0
 		elif _sights[id] != sight: _counts[id] += 1
 		_sights[id] = sight
-		_ids.append(id)
 		var at := one.at()
-		_places.append(Vector2(at.x, at.z))
-		_heights.append(at.y)
-		_seen.append(sight)
+		_places[i] = Vector2(at.x, at.z)
+		_heights[i] = at.y
+		_seen[i] = sight
 	_looked += seconds
 	if _looked >= LOOKS:
 		_looked = 0.0
 		happenings.update(_now, people)
-	for id: String in people:
-		var one: Avatar = people[id]
-		var mind: Mind = _minds.get(id)
-		if not mind:
-			mind = Mind.new()
-			mind.ahead = Rounds.chance_of([id, "looks"])
-			_minds[id] = mind
-		mind.owed += seconds
-		# They only look somewhere else when they move the next time
-		if mind.changes == one.changes: continue
-		mind.changes = one.changes
-		one.animal.notice = null if (one is RemoteAvatar and one.is_away) or one.pose.dozes else _think(id, one, people, mind.owed, boards)
-		mind.owed = 0.0
+	for i in moved:
+		var id := _ids[i]
+		var one: Avatar = _avatars[i]
+		var mind := _minds[id]
+		if mind.changes == _changes[i]: continue
+		mind.changes = _changes[i]
+		one.animal.notice = null if (one is RemoteAvatar and one.is_away) or one.pose.dozes else _think(id, one, people, _time - mind.thought, boards)
+		mind.thought = _time
+
+# Someone came or went: everyone is looked at again
+func _get_to_know(people: Dictionary, avatars: Array, seconds: float) -> void:
+	_avatars = avatars
+	_ids.assign(people.keys())
+	_changes.resize(_ids.size())
+	_changes.fill(-1)
+	_places.resize(_ids.size())
+	_heights.resize(_ids.size())
+	_seen.resize(_ids.size())
+	for id in _ids:
+		if id in _minds: continue
+		var mind := Mind.new()
+		mind.ahead = Rounds.chance_of([id, "looks"])
+		mind.thought = _time - seconds
+		_minds[id] = mind
 
 func _forget_gone(people: Dictionary) -> void:
 	for id: String in _sights.keys():
