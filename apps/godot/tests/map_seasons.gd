@@ -44,7 +44,7 @@ func _again(land: Land) -> void:
 	is_equal(map.render_target_update_mode, SubViewport.UPDATE_DISABLED, "in the same season it stays")
 	SeasonLook.now = Vector4(0, 0.4, 0, 0.6)
 	maps._process(0)
-	is_equal(map.render_target_update_mode, SubViewport.UPDATE_DISABLED, "while a season comes it stays")
+	is_equal(map.render_target_update_mode, SubViewport.UPDATE_WHEN_VISIBLE, "while a season comes it turns along if it's seen")
 	SeasonLook.now = Vector4(0, 0, 0, 1)
 	maps._process(0)
 	is_equal(map.render_target_update_mode, SubViewport.UPDATE_ONCE, "it's drawn again in winter")

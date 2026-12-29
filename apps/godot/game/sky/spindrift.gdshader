@@ -4,6 +4,7 @@ render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, de
 #include "res://game/sky/falling.gdshaderinc"
 #include "res://game/sky/wind.gdshaderinc"
 #include "res://game/island/ground.gdshaderinc"
+#include "res://game/noise.gdshaderinc"
 
 global uniform float air_time;
 global uniform float haze_near;
@@ -40,21 +41,10 @@ void vertex() {
 	tone = unlit(screen(mix(daylight, vec3(1.0), 0.14)));
 }
 
-float hash(vec2 p) {
-	vec3 at = fract(p.xyx * 0.1031);
-	at += dot(at, at.yzx + 33.33);
-	return fract((at.x + at.y) * at.z);
-}
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
-}
 
 void fragment() {
 	// Drawn out along the wind, and torn into strands towards its top
-	float strands = noise(vec2(spot.x * 1.6 + beat, spot.y * 7.0 + beat)) * 0.65 + noise(vec2(spot.x * 4.0 + beat, spot.y * 17.0)) * 0.35;
+	float strands = noise_at(vec2(spot.x * 1.6 + beat, spot.y * 7.0 + beat)) * 0.65 + noise_at(vec2(spot.x * 4.0 + beat, spot.y * 17.0)) * 0.35;
 	float ends = 1.0 - spot.x * spot.x;
 	float high = smoothstep(0.0, 0.12, spot.y) * (1.0 - spot.y);
 	ALBEDO = tone;

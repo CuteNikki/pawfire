@@ -9,6 +9,9 @@ const int CURTAINS = 4;
 // how bright it is
 const vec4 CURTAIN[4] = { vec4(-640.0, 112.0, 210.0, 0.0), vec4(-270.0, 104.0, 165.0, 4.7), vec4(-60.0, 118.0, 150.0, 9.1), vec4(190.0, 122.0, 170.0, 14.3) };
 const float CURTAIN_LIGHT[4] = { 0.8, 0.85, 0.6, 0.5 };
+// A mirror shows nothing of them this close to the way they run, and all of it from there on, as a share of the way ahead: their folds are
+// too narrow from there, and would be single lines
+const vec2 ALONG = vec2(0.11, 0.28);
 
 // Whole numbers, as fractions get rounded differently on both sides of a cell, which shows as a hard line
 float aurora_hash(int n) {
@@ -55,7 +58,9 @@ vec3 aurora_curtain(float x, float up, float seed, float blur) {
 }
 // For what has the aurora in a mirror: its light from the way that looks, by where it meets each curtain
 vec3 aurora_from(vec3 look) {
+	float faces = smoothstep(ALONG.x, ALONG.y, abs(look.z) / length(look.xz));
 	vec3 light = vec3(0.0);
+	if (faces <= 0.0) return light;
 	for (int i = 0; i < CURTAINS; i++) {
 		vec4 curtain = CURTAIN[i];
 		if (look.z * curtain.x <= 0.0) continue;
@@ -63,5 +68,5 @@ vec3 aurora_from(vec3 look) {
 		away = max(0.0, (curtain.x + aurora_fold(away * look.x, curtain.w)) / look.z);
 		light += aurora_curtain(away * look.x, (away * look.y - curtain.y) / curtain.z, curtain.w, 8.0) * CURTAIN_LIGHT[i];
 	}
-	return light * aurora_strength;
+	return light * faces * aurora_strength;
 }
