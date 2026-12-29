@@ -1319,8 +1319,11 @@ func _find_seat() -> Dictionary:
 
 # Plays that at the table close by, or next at the one where they sit
 func play_game(game: String) -> void:
-	if table.sits: table.want(game)
-	elif offer.get("seat"): _sit_down(offer.seat, game)
+	if table.sits:
+		table.want(game)
+		return
+	var seat := _find_seat()
+	if seat: _sit_down(seat, game)
 
 # Walks to a seat and sits down there
 func _sit_down(free: Dictionary, game: String) -> void:
@@ -1365,8 +1368,10 @@ func _find_meal() -> Dictionary:
 # Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. One of `Cooking.FOODS`, or "catch".
 func cook(food: String) -> void:
 	if not is_playing: return
-	if not offer.get("kind") in [&"cook", &"cookCatch"]:
-		me.warn("My paws are full" if is_busy() else "The fire has to burn first" if offer.get("kind") == &"kindle" else "I have to be closer to a fire", WARNS)
+	# Whatever else is offered right now, like to sit down
+	var meal: StringName = _find_meal().get("kind", &"") if not table.sits else &""
+	if not meal in [&"cook", &"cookCatch"]:
+		me.warn("My paws are full" if is_busy() else "The fire has to burn first" if meal == &"kindle" else "I have to be closer to a fire", WARNS)
 		return
 	var fire := Here.land.fire_near(body.x, body.z)
 	var way := atan2(body.x - fire.x, body.z - fire.z)
