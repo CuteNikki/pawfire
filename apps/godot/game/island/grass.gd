@@ -13,8 +13,9 @@ const MANY := 26000.0
 const LAND := 5000.0
 # How far into a camp it grows where the ground isn't bare, in metres
 const GRASS_FROM := -2.0
-# How many different numbers of tufts squares can have, by how far away they are
-const LEVELS := 5
+# How many different numbers of tufts squares can have, by how far away they are. Those that aren't needed cost the graphics card
+# as much as the others until it finds that out.
+const LEVELS := 10
 # How far the camera goes before it's worked out again which have how many, in metres
 const MOVES := 1.5
 const RANDOM := 77
@@ -31,6 +32,8 @@ class Square:
 var material := ShaderMaterial.new()
 var squares: Array[Square] = []
 var levels: Array[MultiMesh] = []
+# Up to which share each tuft is there, from the first that's always there to the last one
+var needs := PackedFloat32Array()
 var looked_from := Vector3.INF
 var amount := 1.0
 
@@ -59,6 +62,7 @@ func make(maps: GroundMaps, shapes: NatureShapes, pause: Pause) -> void:
 	for i in count: numbers.append(random.next())
 	# The last ones are gone first in the distance
 	numbers.sort()
+	needs = numbers
 	for i in count:
 		var c := cos(random.next() * TAU)
 		var s := sqrt(1 - c * c) * (1 if random.next() < 0.5 else -1)
@@ -72,17 +76,15 @@ func make(maps: GroundMaps, shapes: NatureShapes, pause: Pause) -> void:
 		copies.transform_format = MultiMesh.TRANSFORM_3D
 		copies.use_custom_data = true
 		copies.mesh = shapes.meshes[&"grass"]
-		copies.instance_count = _count_at(level, count)
+		copies.instance_count = needs.bsearch((level + 1.0) / LEVELS)
 		copies.buffer = tufts.slice(0, copies.instance_count * 16)
 		copies.custom_aabb = AABB(Vector3(-SQUARE / 2, -100, -SQUARE / 2), Vector3(SQUARE, 200, SQUARE))
 		levels.append(copies)
+	_share_out()
 	_lay(maps)
 	# Even if the camera stays where it is
 	looked_from = Vector3.INF
 	if pause.is_due(): await pause.over()
-
-# With all of them at the last level
-func _count_at(level: int, count: int) -> int: return ceili(count * (level + 1.0) / LEVELS)
 
 # How likely it is that a tuft grows at a spot
 func _grows(land: Land, x: float, z: float) -> float:
@@ -124,7 +126,11 @@ func _lay(maps: GroundMaps) -> void:
 func set_amount(share: float) -> void:
 	amount = share
 	material.set_shader_parameter("share", share)
+	_share_out()
 	looked_from = Vector3.INF
+
+# The shader leaves out all past `amount`, so the last level ends there
+func _share_out() -> void: for level in levels.size(): levels[level].visible_instance_count = needs.bsearch(amount * (level + 1) / LEVELS)
 
 func look(camera: Vector3) -> void:
 	if looked_from.distance_to(camera) < MOVES: return
@@ -132,7 +138,7 @@ func look(camera: Vector3) -> void:
 	for square in squares:
 		var away := square.middle.distance_to(camera) - square.reach - MOVES
 		var share := minf(amount, (1 - away / FAR) / (1 - THINS))
-		var level := mini(ceili(share * LEVELS), LEVELS) - 1
+		var level := mini(ceili(share / amount * LEVELS), LEVELS) - 1
 		if level == square.level: continue
 		square.level = level
 		square.node.visible = level >= 0
