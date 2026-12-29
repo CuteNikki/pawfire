@@ -13,6 +13,9 @@ const FURTHER := 0.5
 const IS_AHEAD := 0.8
 # How long that takes, in seconds
 const FADES := 0.22
+# What isn't all there needs the material that knows about it. The camera may be this much further away by then than from what has
+# that anyway, see `GivingWay`, in metres.
+const AROUND := 2.0
 # Only what's in the same square as the camera is asked about, this wide, in metres
 const SQUARE := 6.0
 

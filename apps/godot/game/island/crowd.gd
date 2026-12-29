@@ -83,7 +83,7 @@ func finish(giving_way: GivingWay = null) -> void:
 			square.drawn.append(shadow)
 		if look.clear and giving_way:
 			for one in square.drawn:
-				if one.material_override == look.whole and not one.has_meta("shadow"): giving_way.add(one, middle, around + reach * SWAYS, look.whole, look.clear)
+				if one.material_override == look.whole and not one.has_meta("shadow"): giving_way.add(one, middle, around + reach * SWAYS + (OutOfBranches.AROUND if look.crown else 0.0), look.whole, look.clear)
 		if look.crown and giving_way: _make_way(square, giving_way.branches)
 		square.buffer = PackedFloat32Array()
 
