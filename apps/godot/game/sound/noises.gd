@@ -2,7 +2,7 @@ class_name Noises
 extends RefCounted
 # What everyone sounds like, from where they are (noises.ts). What happens in one moment is told by calling its function, and
 # `update` hears the rest from what everyone does. Feet are `at`, a Vector3, and `ground` is what `Footing.felt_at` says: 'grass',
-# 'dirt', 'sand', 'wetSand', 'snow', 'wood', 'stone', 'puddle', or nothing on cloth.
+# 'dirt', 'sand', 'wetSand', 'snow', 'cloth', 'wood', 'hull', 'mushroom', 'stone', 'puddle', or nothing in the water.
 
 # From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, of a snowball that
 # lands, which is up to 27 metres from whoever threw it, of one that flies past, and of a torch
@@ -20,6 +20,8 @@ const STIRS := 0.6
 const RUNNING := 6.4
 # From this fast on, steps in puddles are those of someone who runs
 const HARD := 5.0
+# The hull of a boat is hollow, and lower than planks on the ground
+const HOLLOW := 0.78
 # Someone slower than this in the water isn't getting anywhere
 const DRIFTING := 0.4
 # A little stick falls to the ground, or into a puddle, where it's a lot lighter than a foot: how loud and how high
@@ -71,12 +73,14 @@ func step(at: Vector3, speed: float, ground: StringName, in_water: bool, is_me: 
 		if not afloat: Sounds.play_at(&"wade", at, USUAL, effort(speed))
 		return
 	var volume := effort(speed) * extra * (OWN if is_me else 1.0)
-	Sounds.play_at(_of(ground, speed), at, STEPS, volume)
+	Sounds.play_at(_of(ground, speed), at, STEPS, volume, HOLLOW if ground == &"hull" else 1.0)
 
 static func _of(ground: StringName, speed: float) -> StringName:
 	match ground:
-		&"": return &"tent_floor"
-		&"wetSand": return &"wet_sand"
+		&"cloth", &"mushroom": return &"tent_floor"
+		&"hull": return &"wood"
+		# At the edge of the water someone may be neither in it nor on the beach
+		&"wetSand", &"": return &"wet_sand"
 		&"puddle": return &"splat_hard" if speed >= HARD else &"splat"
 	return ground
 

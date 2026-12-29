@@ -40,7 +40,7 @@ func feet() -> void:
 	is_equal(await since(), ["grass 1.00"], "someone runs by")
 	noises.step(near, 0.0, &"wetSand", false, true)
 	is_equal(await since(), ["wet_sand 0.30"], "the player tiptoes")
-	noises.step(near, 6.4, &"", false, false)
+	noises.step(near, 6.4, &"cloth", false, false)
 	is_equal(await since(), ["tent_floor 1.00"], "on cloth")
 	noises.step(near, 6.4, &"puddle", false, false)
 	is_equal(await since(), ["splat_hard 1.00"], "running through a puddle")

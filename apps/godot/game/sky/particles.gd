@@ -31,10 +31,10 @@ const TEARS := 2.0
 const PUFF_LASTS := Vector2(0.4, 0.65)
 
 # The dust each kind of ground gives off, and grains. Wet sand has no dust.
-const DUST := { &"snow": "#eef4ff", &"grass": "#c5d894", &"dirt": "#dfb98f", &"sand": "#f7e8c0", &"wood": "#e3cba6", &"stone": "#c9ccd0" }
+const DUST := { &"snow": "#eef4ff", &"grass": "#c5d894", &"dirt": "#dfb98f", &"sand": "#f7e8c0", &"wood": "#e3cba6", &"hull": "#e3cba6", &"stone": "#c9ccd0" }
 const GRAINS := { &"snow": "#f7faff", &"dirt": "#a87a4c", &"sand": "#e2c583", &"wetSand": "#b89a66" }
 # How much dust a step makes at a run, in puffs, and how many grains and blades it throws up. Whoever walks makes less.
-const STEP_DUST := { &"snow": 3.0, &"dirt": 4.0, &"sand": 4.0, &"wood": 1.6, &"stone": 1.6 }
+const STEP_DUST := { &"snow": 3.0, &"dirt": 4.0, &"sand": 4.0, &"wood": 1.6, &"hull": 1.6, &"stone": 1.6 }
 const STEP_BITS := { &"snow": 4.0, &"grass": 5.0, &"dirt": 1.0, &"sand": 3.0, &"wetSand": 4.0 }
 # How fast someone runs, in m/s
 const RUN := 6.4

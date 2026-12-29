@@ -558,8 +558,7 @@ func ground_below(at: Vector3) -> StringName:
 
 static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
-	const IN_WATER := 0.05
-	return (at.y < -IN_WATER and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
+	return (at.y < -Footing.AWASH and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
