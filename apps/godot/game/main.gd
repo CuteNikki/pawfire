@@ -120,7 +120,10 @@ func _follow_setting(setting: StringName) -> void:
 		&"brightness", &"colors": grading.follow()
 		&"display", &"monitor": WindowMode.follow(get_window())
 		&"frames", &"frames_away", &"vsync": FrameLimit.follow(not get_window().has_focus())
-		&"smoothing": get_viewport().msaa_3d = Settings.SMOOTHINGS[Settings.of(&"smoothing")]
+		&"smoothing":
+			# Some graphics cards finish every shader anew for that
+			if world.scene and get_viewport().msaa_3d != Settings.SMOOTHINGS[Settings.of(&"smoothing")]: await BrowserPage.prepare_shaders(world.season_seen())
+			get_viewport().msaa_3d = Settings.SMOOTHINGS[Settings.of(&"smoothing")]
 		&"speakers_id":
 			var speakers: String = Settings.of(&"speakers_id")
 			# While they are unplugged, it's whatever the device uses

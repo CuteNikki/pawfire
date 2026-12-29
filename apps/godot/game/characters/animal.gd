@@ -426,7 +426,7 @@ const CROWDED := 0.6
 ## The level that whoever just came has, until there was time for a finer shape: it's quick to make.
 const ARRIVES := 3
 ## The shape a shadow is made of: nobody can tell from it how fine its owner is, also by a fire that throws it far, but it's drawn once
-## more for every side of every light.
+## more for every side of every light. It's drawn by itself also where its owner has the same one, whose drawn line would be in there too.
 const SHADOWS_FILE := 2
 ## From how many metres away on it's not even that, but the simple one all of them have together: usually, and in a crowd.
 const FAR := 16.0
@@ -518,6 +518,7 @@ var has_lamp := false:
 		if value == has_lamp: return
 		has_lamp = value
 		for one: MeshInstance3D in [_mesh, _caster]: one.layers = HAS_LIGHT if value else IS_ONE
+		Lamps.Near.is_due = true
 ## Whether it's so far away that `FarShadows` has its shadow.
 var is_far := false
 var has_floatie := false:
@@ -1105,7 +1106,7 @@ static func _level_at(away: float) -> int:
 func _want_shapes() -> void:
 	var file := LEVELS_FILE[_level]
 	_wanted_key = CharacterShapes.key_of(look, file)
-	_wanted_caster = "" if is_far or file == SHADOWS_FILE else CharacterShapes.key_of(look, SHADOWS_FILE)
+	_wanted_caster = "" if is_far else CharacterShapes.key_of(look, SHADOWS_FILE)
 
 
 ## Until there's time to make the right one, it keeps the shape it has.
