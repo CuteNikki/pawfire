@@ -31,6 +31,7 @@ func _exit_tree() -> void: AboveWorld.free_slots()
 func _ready() -> void:
 	name = "Main"
 	RenderingServer.set_default_clear_color(LoadingScreen.SKY)
+	get_window().window_input.connect(Fingers.count)
 	add_child(session)
 	Later.arrives(Later.THINGS)
 	world = World.new(session)
