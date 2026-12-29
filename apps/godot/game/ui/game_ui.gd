@@ -28,6 +28,7 @@ func _ready() -> void:
 	add_child(PhoneFields.new())
 	add_child(UiLetters.new())
 	changed.connect(place_chat)
+	chat.opened.connect(func(_on: bool) -> void: place_chat())
 	UiState.the.changed.connect(_follow_state)
 
 func _exit_tree() -> void:
@@ -80,12 +81,15 @@ func place_chat() -> void:
 	const EDGE := 16.0
 	const ROW := 64.0
 	const PARTY := 72.0
+	# Wide enough for both next to each other
+	const BESIDE_HINT := 1000.0
 	var small := 12.0
 	if UiState.the.is_in_menu():
 		chat.props = { &"edges": Ui.safe + Vector4(EDGE, ROW, EDGE, EDGE), &"place": Vector2(1, 0 if Ui.is_narrow() else 1) }
 	elif Ui.device == &"touch":
 		chat.props = { &"edges": Ui.safe + Vector4(small, ROW + hud.above_chat(), PARTY if UiState.the.party_others() else small, small), &"place": Vector2.ZERO }
-	else: chat.props = { &"edges": Vector4(EDGE, ROW, EDGE, EDGE), &"place": Vector2(0, 1) }
+	# In a narrow window it's above the hint, or it would be in front of it
+	else: chat.props = { &"edges": Vector4(EDGE, ROW, EDGE, EDGE if chat.is_open or Ui.size.x > BESIDE_HINT else maxf(EDGE, hud.below_chat())), &"place": Vector2(0, 1) }
 	if not chat.is_inside_tree(): return
 	# On phones it's in front of that menu
 	var last: Control = menu if not UiState.the.is_in_menu() else chat

@@ -16,6 +16,10 @@ func run() -> void:
 		await _start(wide, &"touch")
 		await _invitation(wide)
 		ui.queue_free()
+	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
+		await _start(wide, &"keys")
+		await _hint(wide)
+		ui.queue_free()
 
 func _start(wide: Vector2i, device: StringName) -> void:
 	root.min_size = Vector2i(200, 200)
@@ -41,6 +45,17 @@ func _invitation(wide: Vector2i) -> void:
 	UiState.the.change({ &"party_invites": [] })
 	await _settle()
 	is_true(_lines()[0].position.y < before, "%d: the chat takes its place again" % wide.x)
+
+func _hint(wide: Vector2i) -> void:
+	UiState.the.change({ &"chat": [game.say_line(1, HAZEL, "", "one two"), game.say_line(2, HAZEL, "", "three four five six"), game.say_line(3, HAZEL, "", "seven, and so much more that it takes all the room that there is for it")] })
+	Learned.forget_all()
+	Learned.begin(true)
+	var row: HintRow = ui.hud.find_children("*", "HintRow", true, false)[0]
+	for i in 12: row.step(HintRow.TICK)
+	await _settle()
+	var hints := row.find_children("*", "PanelContainer", true, false)
+	is_true(not hints.is_empty(), "%d: a hint" % wide.x)
+	if hints: _is_free(_rect(hints[0]), "%d: the hint" % wide.x)
 
 func _lines() -> Array: return ui.chat.find_children("*", "RichTextLabel", true, false).map(_rect)
 static func _rect(one: Control) -> Rect2: return one.get_global_rect()

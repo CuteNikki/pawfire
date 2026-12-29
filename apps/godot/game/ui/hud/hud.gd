@@ -14,8 +14,8 @@ const TICK := 0.5
 # How far above the edge of the screen hints are
 const HINTS := 80.0
 
-# How high what's at the top left is, and in the middle there, each with the gap next to it
-var _high: Dictionary[StringName, float] = { &"left": 0.0, &"middle": 0.0 }
+# How high what's at the top left is, in the middle there, and the hint at the bottom, each with the gap next to it
+var _high: Dictionary[StringName, float] = { &"left": 0.0, &"middle": 0.0, &"hint": 0.0 }
 var _wheel: Wheel
 var _wheel_name := &""
 var _wheel_about := {}
@@ -335,11 +335,11 @@ func render() -> Variant:
 			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
-		_free(_edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END),
+		H.made(_free(_edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END), _measure.bind(&"hint")),
 		_free(_edges(0, 16), [H.made(H.view(TablePanel, { &"open": open_wheel }, { &"visible": not is_quiet }), func(table: TablePanel) -> void: _table = table)], H.MIDDLE, Control.SIZE_SHRINK_END) if state.board else null,
 	]
 
-# The chat goes below what's there on phones
+# The chat goes below what's there on phones, and above a hint in a narrow window
 func _measure(room: Control, what: StringName) -> void:
 	var inner := room.get_child(0) as Control
 	var tell := func() -> void:
@@ -350,3 +350,4 @@ func _measure(room: Control, what: StringName) -> void:
 	tell.call()
 
 func above_chat() -> float: return maxf(_high.left, _high.middle)
+func below_chat() -> float: return HINTS + _high.hint if _high.hint else 0.0
