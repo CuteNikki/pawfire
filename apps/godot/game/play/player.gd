@@ -110,6 +110,9 @@ const LEAPS_IN_WATER := 0.72
 const COOK_OFFERED := 3.0
 const COOK_AT := 1.5
 const ELBOW_ROOM := 0.6
+# The same for those who sit on a log or a bench that faces it, and to light it, which the camp only lets them do close by, in metres
+const COOK_SEATED := Seats.FIRE + 0.5
+const KINDLES_SEATED := Cooking.KINDLE_REACH - 0.1
 # How many spots around the fire there are from the closest one on, and how far apart they are, in radians
 const BESIDE_FIRE := 13
 const BESIDE_TURN := 0.45
@@ -1358,12 +1361,22 @@ func _find_meal() -> Dictionary:
 	var land := Here.land
 	var fire := land.fire_near(body.x, body.z)
 	var is_occupied: bool = skewer.phase or me.angler.is_fishing or _errand or _seat or is_out_of_depth()
-	if Exact.hypot(body.x - fire.x, body.z - fire.z) > COOK_OFFERED or not body.grounded or is_occupied or is_touching(): return {}
+	var far := Exact.hypot(body.x - fire.x, body.z - fire.z)
+	if far > COOK_SEATED or not body.grounded or is_occupied or is_touching(): return {}
 	var burns := Here.burns_near(body.x, body.z)
+	var reach := COOK_OFFERED if not _sits_at(fire) else (COOK_SEATED if burns else KINDLES_SEATED)
+	if far > reach: return {}
 	if burns and Movement.is_in_fire(land, body.place()): return {}
 	var caught: Dictionary = me.angler.caught if me.angler.carried else {}
 	if me.angler.phase and not (caught and Cooking.is_edible(caught)): return {}
 	return { kind = (&"cookCatch" if caught else &"cook") if burns else &"kindle", spot = Vector3(fire.x, body.y + ABOVE_FIRE, fire.z) }
+
+# Whether they sit on a log or a bench that faces that fire, which can be further away than it's offered otherwise
+func _sits_at(fire: Point) -> bool:
+	var there := Vector2(fire.x - body.x, fire.z - body.z)
+	if emote_now() != &"sit" or there.dot(Vector2(sin(yaw), cos(yaw))) <= 0.0: return false
+	Surfaces.ground_at(Here.land, body.x, body.z, body.y, Movement.PROP_STEP)
+	return Surfaces.under != null and Surfaces.under.kind in Seats.KINDS
 
 # Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. One of `Cooking.FOODS`, or "catch".
 func cook(food: String) -> void:

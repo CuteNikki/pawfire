@@ -5,6 +5,8 @@ extends RefCounted
 ##
 ##   seats.find(land, things, body, animal, others)     # { x, y, z, yaw }, or empty
 
+## What has some of them.
+const KINDS: Array[StringName] = [&"log", &"oldTree", &"shelter"]
 ## How far away from its middle line someone can be for that, in metres.
 const REACH := 1.2
 ## How far apart those who sit next to each other are, how much of it is left at its ends, and how far along it is looked at, in metres.
@@ -134,7 +136,7 @@ static func _closest(land: Land, at: Vector2, height: float) -> Bench:
 	var best: Bench = null
 	var least := REACH
 	for prop in land.near(at.x, at.y):
-		if prop.kind not in [&"log", &"oldTree", &"shelter"]: continue
+		if prop.kind not in KINDS: continue
 		if Vector2(prop.x, prop.z).distance_to(at) > Surfaces.reach_of(prop) + REACH: continue
 		for line in _lines(land, prop, at):
 			var far := line.spot(line.along(at)).distance_to(at)

@@ -12,6 +12,7 @@ class Listener extends Connection:
 
 const FRAME := 1.0 / 60
 const TAKES := 4.0
+const ISLANDS: Array[String] = ["huge:153", "small:7", "medium:9", "large:33"]
 # How far from the fire they stand, beside a log, in metres
 const BESIDE := 2.2
 
@@ -29,6 +30,7 @@ func run() -> void:
 	# A wide hat doesn't fit between the bench of a hut and its wall
 	world.me.animal.set_look(Looks.random_look(PawRandom.new(4).next).merged({ hat = "none" }, true))
 	await _beside_a_log()
+	for island in ISLANDS: await _from_every_seat(StringName(island.get_slice(":", 0)), int(island.get_slice(":", 1)))
 	world.free()
 	session.free()
 
@@ -71,3 +73,38 @@ func _beside_a_log() -> void:
 		_stand(from.normalized() * BESIDE, Vector2.ZERO)
 		is_equal(world.player.offer.get("kind"), &"sit", "beside a log they're offered to sit")
 		is_true(_cooks(func() -> void: world.player.cook("marshmallow")) < Cooking.COOK_REACH, "someone can cook while they're offered to sit")
+
+# F sits down, and F again cooks, from every log that faces a fire
+func _from_every_seat(size: StringName, land_seed: int) -> void:
+	var land := await _settle(size, land_seed)
+	var seats := 0
+	var problems: Array[String] = []
+	for prop in land.props:
+		var fire := land.fire_near(prop.x, prop.z)
+		var from := Vector2(prop.x - fire.x, prop.z - fire.z)
+		if prop.kind not in Seats.KINDS or from.length() > Seats.FIRE: continue
+		for side: float in [-0.6, 0.6]:
+			var middle := Vector2(prop.x, prop.z) + from.orthogonal().normalized() * side
+			_stand(middle + from.normalized(), Vector2(fire.x, fire.z))
+			if world.player.offer.get("kind") != &"sit": continue
+			world.player.take_offer()
+			_walk(func() -> bool: return world.player.emote_now() == &"sit")
+			for i in 60: world.player.find_offer()
+			var far := Exact.hypot(world.player.body.x - fire.x, world.player.body.z - fire.z)
+			if Vector2(fire.x - world.player.body.x, fire.z - world.player.body.z).dot(Vector2(sin(world.player.yaw), cos(world.player.yaw))) <= 0.0: continue
+			seats += 1
+			var what := "from %s, %.1f m from the fire" % [world.player.body.place(), far]
+			# One that's out is only offered to be lit from where the camp believes that
+			Here.set_lit(land.fires.find(fire), false)
+			world.player.find_offer()
+			var lights: bool = world.player.offer.get("kind") == &"kindle"
+			if lights != (far <= Player.KINDLES_SEATED) and not Here.burns_near(fire.x, fire.z): problems.append(what + ", out, they're offered %s" % world.player.offer)
+			Here.set_lit(land.fires.find(fire), true)
+			world.player.find_offer()
+			if world.player.offer.get("kind") != &"cook": problems.append(what + ", they're offered %s" % world.player.offer)
+			else:
+				var at := _cooks(func() -> void: world.player.cook("corn"))
+				if at >= Cooking.COOK_REACH: problems.append(what + ", they only get to %.1f m" % at)
+	print("  %s:%d: %d seats at a fire" % [size, land_seed, seats])
+	is_true(seats > 0, "there are seats at a fire")
+	for problem in problems: is_true(false, problem)
