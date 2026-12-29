@@ -26,6 +26,8 @@ const PLACES := {
 	"wind at its strongest": [-25.0, -23.0, [&"wind"]],
 	"what's always there": [-40.0, -35.5, [&"fire", &"waves", &"river", &"crickets", &"bee"]],
 	"animals far away": [-36.5, -23.0, [&"grasshopper", &"bird", &"gull", &"owl"]],
+	"fireworks, for how far away they are": [-32.0, -24.0, [&"firework", &"firework_big"]],
+	"what else there is of fireworks": [-41.0, -31.0, [&"firework_crackle", &"firework_rises"]],
 	"lightning": [-19.0, -14.0, [&"strike", &"thunder"]],
 }
 # Variants of one sound are at most this far apart, in decibels, and those that are different on purpose

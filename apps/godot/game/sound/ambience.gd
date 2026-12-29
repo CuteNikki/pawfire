@@ -13,6 +13,8 @@ var wind := 0.15
 var nature := "summer"
 # The last lightning, as `Weather.lightning_at` has it, or nothing without a storm
 var lightning := {}
+# While there are any, or null
+var fireworks: Fireworks
 # Whether the player is in a tent or has another roof above them
 var has_roof := false
 # Whether it's the home screen, where the fire is only there behind the music
@@ -58,6 +60,22 @@ const THUNDER_FIRST := 0.15
 const THUNDER_LAST := 6.0
 const MISSED := 1.0
 const FAINT := 0.6
+# How far sound gets, in metres per second: a rocket is seen before it's heard
+const SOUND := 343.0
+# From how far away fireworks can be heard, in metres, and how much of them is left in a tent
+const FIREWORKS := 420.0
+const FIREWORKS_IN_TENT := 0.55
+# What's left of those behind the player, who hears best what they see
+const BEHIND_THEM := 0.3
+const HEARD_BEHIND := 0.35
+# How likely someone hears one go up, and what's left of all of them on the home screen, behind the music
+const RISES := 0.3
+const CRACKLES_HEARD := 0.6
+const HOME_FIREWORKS := 0.35
+# The crackling ones fall apart at this part of their life, and big golden ones crackle more quietly on their way down
+const CRACKLES_AT := 0.42
+const WILLOW_CRACKLES_AT := 0.3
+const WILLOW_CRACKLES := 0.55
 # Wind gets rough from here on, up to where it's a storm, and then waves break
 const ROUGH := 0.3
 # How much of the breeze and of the usual waves is left in one
@@ -115,6 +133,8 @@ var _flows_on: Land
 # The last lightning that was seen, and the thunder that's on its way, with the seconds until it's there
 var _struck: Variant = null
 var _coming: Array[Dictionary] = []
+# Until when all of the fireworks were heard, in seconds of `SharedTime`
+var _celebrated := 0.0
 
 func update(seconds: float) -> void:
 	if Here.land == null: return
@@ -128,6 +148,7 @@ func update(seconds: float) -> void:
 	_fire_share = move_toward(_fire_share, HOME_FIRE if is_home else 1.0, seconds * (1.0 - HOME_FIRE) / FIRE_COMES)
 	_burn(ears)
 	_thunder(seconds, ears)
+	_celebrate(ears)
 	_live(ears)
 
 func _look(ears: Vector3) -> void:
@@ -234,6 +255,35 @@ func _thunder(seconds: float, ears: Vector3) -> void:
 		var is_close: bool = one.far < Weather.STRIKES.close
 		var place := ears + Vector3(sin(one.turn), 0.0, cos(one.turn)) * SOMEWHERE
 		Sounds.play_from(&"strike" if is_close else &"thunder", place, 1.0 if is_close else 1.0 - (1.0 - FAINT) * one.far)
+
+# Everything of a rocket is heard as much later than it's seen as it's far away
+func _celebrate(ears: Vector3) -> void:
+	var from := _celebrated
+	var sees := Basis(Vector3.UP, Sounds.the().ears.rotation.y) * Vector3.FORWARD
+	_celebrated = SharedTime.exact
+	# Whoever just came hears those from now on
+	if not is_instance_valid(fireworks) or not fireworks.visible or absf(_celebrated - from) > LATE: return
+	for one in fireworks.rockets:
+		var away := ears.distance_to(one.spot)
+		var volume := Sounds.fading(away, FIREWORKS) * lerpf(1.0, FIREWORKS_IN_TENT, _tented) * (HOME_FIREWORKS if is_home else 1.0)
+		var ahead := smoothstep(-0.4, 0.6, (one.spot - ears).normalized().dot(sees))
+		# Not all of those that nobody looks at, or they become a barrage
+		if one.any > lerpf(HEARD_BEHIND, 1.0, ahead): continue
+		volume *= lerpf(BEHIND_THEM, 1.0, ahead)
+		var burst := one.at / 1000.0 + Fireworks.RISE
+		if one.any < RISES: _hear(&"firework_rises", one, ears, from, burst - Fireworks.RISE, volume)
+		_hear(&"firework_big" if one.is_big else &"firework", one, ears, from, burst, volume)
+		# Those of a whole row would be a barrage again
+		if one.any > CRACKLES_HEARD: continue
+		if one.kind == Fireworks.CRACKLE: _hear(&"firework_crackle", one, ears, from, burst + one.glow * CRACKLES_AT, volume)
+		elif one.kind == Fireworks.WILLOW: _hear(&"firework_crackle", one, ears, from, burst + one.glow * WILLOW_CRACKLES_AT, volume * WILLOW_CRACKLES)
+
+func _hear(name: StringName, one: Fireworks.Rocket, ears: Vector3, from: float, at: float, volume: float) -> void:
+	var way := one.spot - ears
+	var comes := at + way.length() / SOUND
+	if comes <= from or comes > _celebrated: return
+	# The same one on every screen
+	Sounds.play_take(name, floori(one.any * 997.0), one.any * 2.0 - 1.0, ears + way.normalized() * SOMEWHERE, INF, volume)
 
 func _live(ears: Vector3) -> void:
 	# Whoever doesn't see them doesn't want to hear them either

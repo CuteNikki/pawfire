@@ -4,7 +4,7 @@ class_name AudioSettings
 const PERCENT := { "least": 0, "most": 100, "step": 5 }
 # Those with sounds that can be turned off one by one
 const NATURE := { &"wind": "Wind", &"waves": "Waves", &"river": "River", &"rain": "Rain", &"thunder": "Thunder", &"birds": "Birds", &"insects": "Insects" }
-const WORLD := { &"steps": "Steps", &"bell": "Collar bells", &"plants": "Plants", &"water": "Splashing", &"fishing": "Fishing", &"fire": "Fire", &"hugs": "Cuddles", &"eating": "Eating" }
+const WORLD := { &"steps": "Steps", &"bell": "Collar bells", &"plants": "Plants", &"water": "Splashing", &"fishing": "Fishing", &"fire": "Fire", &"fireworks": "Fireworks", &"hugs": "Cuddles", &"eating": "Eating" }
 
 static func _volume(label: String, name: StringName, more := {}) -> Dictionary: return SettingsPage.slide(label, name, PERCENT, "%", "", more)
 
