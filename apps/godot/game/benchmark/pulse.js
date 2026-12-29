@@ -81,7 +81,9 @@
   let frames = 0;
   let waited = 0;
   let asked = 0;
+  let more = null;
   function frame(meant) {
+    more?.();
     frames++;
     waited += Math.max(0, performance.now() - meant);
     asked = requestAnimationFrame(frame);
@@ -191,6 +193,12 @@
     work();
     while (rounds < CARD_MOST && 1 / rate(4, work) < CARD_LEAST) rounds *= 2;
   }
+  // The same amount again with every picture, without waiting for it: some chips run slowly when they have little to do
+  const keep = () => {
+    chip.uniform1i(chip.getUniformLocation(chip.getParameter(chip.CURRENT_PROGRAM), 'rounds'), rounds);
+    chip.drawArrays(chip.TRIANGLES, 0, 3);
+    chip.flush();
+  };
   // Until the browser has made all of this as fast as it can, it would seem to get faster
   speed(60);
 
@@ -215,6 +223,8 @@
     },
     picture: () => (draw ? 1 / rate(12, draw) : 0),
     keepBusy: (on) => worker?.postMessage(on),
+    canKeepCardBusy: () => Boolean(chip),
+    keepCardBusy: (on) => (more = on && chip ? keep : null),
     leaveOutDraws(on) {
       if (on && !left) {
         left = DRAWS.map((name) => [name, Object.getOwnPropertyDescriptor(gl, name)]);
@@ -258,6 +268,7 @@
     },
     stop() {
       this.leaveOutDraws(false);
+      more = null;
       cancelAnimationFrame(asked);
       worker?.terminate();
       presses?.disconnect();

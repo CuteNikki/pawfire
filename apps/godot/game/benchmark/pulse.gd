@@ -102,6 +102,10 @@ func keep_busy(on: bool) -> void:
 	_is_busy = on
 	if _page: _page.keepBusy(on)
 
+# The same for the graphics card, with a little more for it to do in every frame, which only pages can
+func can_keep_card_busy() -> bool: return _page != null and bool(_page.canKeepCardBusy())
+func keep_card_busy(on: bool) -> void: if _page: _page.keepCardBusy(on)
+
 # How long a small picture that's always the same takes, in ms, or 0 if nobody can say
 func picture() -> float: return float(_page.picture()) if _page else 0.0
 
