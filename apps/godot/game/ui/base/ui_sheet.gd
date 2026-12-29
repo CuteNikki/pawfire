@@ -51,6 +51,8 @@ func _notification(what: int) -> void:
 		_appear()
 
 func _sort() -> void:
+	# Its place is only for others to know while it's there
+	if not is_visible_in_tree(): return
 	var from := Vector2(edges.x, edges.y)
 	var free := size - from - Vector2(edges.z, edges.w)
 	for child in get_children():
