@@ -345,8 +345,8 @@ func look_after_the_game() -> void:
 	await pick_a_game_moderator()
 	is_equal(await dev.moderation.take_measure({ player = bee.you }, "Bee", { measure = "game", reason = "other", note = "a test", hours = Moderation.BAN_HOURS[0] }), true, "banned")
 	await until(func() -> bool: return bee.phase == "menu", "and gone")
-	# Until when and why comes together with the end of the connection, which Godot never lets anyone hear
-	is_equal(bee.error, Session.ERRORS.banned, "and hears that")
+	# Until when and why comes together with the end of the connection, which Godot hardly ever lets anyone hear
+	is_true(bee.error == Session.ERRORS.banned or bee.error.begins_with("You can't play until"), "and hears that: got %s" % bee.error)
 
 # Bee helps with Ada's camp, and with nothing else
 func have_help_with_a_camp() -> void:

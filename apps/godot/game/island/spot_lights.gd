@@ -24,9 +24,17 @@ const PUFFS := 26
 const STEAM_DRIFTS := 5.0
 # One every so many metres, further out than anyone gets
 const BUOYS_APART := 8.5
+# From how many metres away on they're all simpler ones, and after how many the camera is somewhere else
+const SIMPLE_FROM := 25.0
+const MOVES := 1.0
 
 var lights := FairyLights.new()
 var tables: Array[Lamps.Glow] = []
+var _buoys: MultiMesh
+var _buoys_at: Array[Point] = []
+var _near_buoy: Mesh
+var _far_buoy: Mesh
+var _looked_from := Vector3.INF
 
 
 func make(land: Land, lamps: Lamps, pause: Pause) -> void:
@@ -57,8 +65,12 @@ func make(land: Land, lamps: Lamps, pause: Pause) -> void:
 	if pause.is_due(): await pause.over()
 
 
-func update(_seconds: float, _eyes: Vector3, dark: float) -> void:
+func update(_seconds: float, eyes: Vector3, dark: float) -> void:
 	for light in tables: light.glow = dark * TABLE_BRIGHT
+	if not _buoys or _looked_from.distance_to(eyes) < MOVES: return
+	_looked_from = eyes
+	var shape := _near_buoy if _buoys_at.any(func(at: Point) -> bool: return eyes.distance_to(Vector3(at.x, 0, at.z)) < SIMPLE_FROM) else _far_buoy
+	if _buoys.mesh != shape: _buoys.mesh = shape
 
 
 # The wind swings the lanterns of the old tree
@@ -142,7 +154,13 @@ func _make_buoys(shelf: ThingShelf, spots: Array[Point]) -> void:
 	for i in spots.size():
 		var turn := i * 1.7
 		numbers.append_array([cos(turn), 0.0, sin(turn), spots[i].x, 0.0, 1.0, 0.0, 0.0, -sin(turn), 0.0, cos(turn), spots[i].z, turn, 0.0, 0.0, 0.0])
-	_copies(shelf.shape("buoy near").mesh(), numbers, _material("buoy", 0))
+	_buoys_at = spots
+	_near_buoy = shelf.shape("buoy near").mesh()
+	_far_buoy = shelf.shape("buoy far").mesh()
+	var node := _copies(_far_buoy, numbers, _material("buoy", 0))
+	# All around the island, so they'd be drawn again for each fire and lamp, wherever that is
+	node.layers = Lamps.ONE_ROUND
+	_buoys = node.multimesh
 
 
 # Many of the same, with four numbers of their own for each

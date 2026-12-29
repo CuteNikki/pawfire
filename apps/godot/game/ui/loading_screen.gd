@@ -15,8 +15,8 @@ const WORDS_SIZE := 16
 # The ink of those words and what's behind them, light and dark: those of tools/page/shell.html
 const INK: Array[Color] = [Color("#4a3527"), Color("#f6e9dc")]
 const BACK: Array[Color] = [Color(0.996, 0.971, 0.928), Color("#2b2030")]
-# What Godot's own first picture goes by the next time, as it's there before any script: project.godot names this file
-const LOOK := "user://first_picture.cfg"
+# The paw that Godot begins with the next time
+const FIRST := "user://first-paw.png"
 # How quickly the light follows
 const RISES := 6.0
 
@@ -34,11 +34,10 @@ static func _is_dark() -> bool:
 
 # Has the program begin the next time as it looks now
 static func keep_look(is_dark: bool) -> void:
-	if OS.has_feature("web") or DisplayServer.get_name() == "headless": return
-	var file := ConfigFile.new()
-	file.set_value("application", "boot_splash/bg_color", BACK[int(is_dark)])
-	file.set_value("application", "boot_splash/image", PAW[int(is_dark)].resource_path)
-	if FileAccess.get_file_as_string(LOOK).strip_edges() != file.encode_to_text().strip_edges(): file.save(LOOK)
+	if not ProgramStart.is_program(): return
+	# The exported game only has the picture of project.godot as a file that Godot can read that early
+	PAW[int(is_dark)].get_image().save_png(FIRST)
+	ProgramStart.keep({ "application/boot_splash/bg_color": BACK[int(is_dark)], "application/boot_splash/image": FIRST })
 
 func _init() -> void:
 	# Nobody can press what they can't see yet

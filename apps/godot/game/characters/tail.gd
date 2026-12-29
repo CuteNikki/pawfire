@@ -151,6 +151,10 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 	size = Vector3(1.0 + pose.tail_puff * 0.7, 1.0 + pose.tail_puff * 0.25, 1.0 + pose.tail_puff * 0.25)
 
 
+## How fast its end turns, in radians a second.
+func swings() -> float: return _bending.length() + _swinging.length()
+
+
 ## The same bends, but none of them so far that the tail would lead into the swim ring above it.
 func _below_a_ring(bents: Vector4) -> Vector4:
 	# How far up all parts before this one are bent already

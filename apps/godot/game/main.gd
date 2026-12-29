@@ -105,8 +105,12 @@ func _add_layer(at: int, parts: Array) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_WINDOW_FOCUS_IN: FrameLimit.follow(false)
-		NOTIFICATION_WM_WINDOW_FOCUS_OUT: FrameLimit.follow(true)
-		NOTIFICATION_EXIT_TREE: WindowMode.keep()
+		NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			FrameLimit.follow(true)
+			Settings.keep_now()
+		NOTIFICATION_EXIT_TREE:
+			WindowMode.keep()
+			Settings.keep_now()
 
 # Wherever the player is, even while they type
 func _input(event: InputEvent) -> void: if WindowMode.input(event): get_viewport().set_input_as_handled()
@@ -116,7 +120,10 @@ func _follow_setting(setting: StringName) -> void:
 		&"brightness", &"colors": grading.follow()
 		&"display", &"monitor": WindowMode.follow(get_window())
 		&"frames", &"frames_away", &"vsync": FrameLimit.follow(not get_window().has_focus())
-		&"smoothing": get_viewport().msaa_3d = Settings.SMOOTHINGS[Settings.of(&"smoothing")]
+		&"smoothing":
+			# Some graphics cards finish every shader anew for that
+			if world.scene and get_viewport().msaa_3d != Settings.SMOOTHINGS[Settings.of(&"smoothing")]: await BrowserPage.prepare_shaders(world.season_seen())
+			get_viewport().msaa_3d = Settings.SMOOTHINGS[Settings.of(&"smoothing")]
 		&"speakers_id":
 			var speakers: String = Settings.of(&"speakers_id")
 			# While they are unplugged, it's whatever the device uses

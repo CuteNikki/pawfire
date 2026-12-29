@@ -2,6 +2,7 @@
 // made/shaders.bin, for tools/shaders/page.ts to do that earlier. Again whenever shaders or Godot's version change: what's outdated in
 // there does no harm, but takes time for nothing. tools/shaders/check.ts says when that's so. With --to=build/other.bin, it only tries.
 import { RECORDING, sourceOf } from './check';
+import { kindOf } from './kind';
 import { isNeverDrawn } from './never';
 
 const [NOON, NIGHT] = [{ time: 'noon' }, { time: 'night' }];
@@ -48,7 +49,13 @@ const SETTLES = 1300;
 /** Where everything is looked at, as most players are there and most lamps are: around the fire. */
 const FIRE = [3, 3] as const;
 /** Where to go as well, for what's only seen there: one for each look, so there's an odd number of them for days and nights to take turns. */
-const PLACES = [[-26, 60], [36, -88], [60, -6], [9, 7], [0, -9]] as const;
+const PLACES = [
+  [-26, 60],
+  [36, -88],
+  [60, -6],
+  [9, 7],
+  [0, -9],
+] as const;
 const DOES = ['wave', 'dance', 'sit', 'love', 'cry', 'sleep'];
 /** How long it takes at most until one of everything was drawn, in seconds. */
 const GALLERY = 120;
@@ -82,6 +89,65 @@ const LISTEN = `(() => {
   // Which of them are drawn with, since that was last emptied
   window.used = new Set();
   hear('useProgram', (program) => { if (program) used.add(of(program).at); });
+  // How each of them is drawn with: where its corners come from, what it's drawn into and how it's mixed with what's there. Some graphics cards
+  // only finish a program for all of that together.
+  window.drawn = new Set();
+  const gl = WebGL2RenderingContext;
+  let [program, target, unit, buffer, mask, blend] = [null, null, 0, null, 15, [gl.ONE, gl.ZERO, gl.ONE, gl.ZERO, gl.FUNC_ADD]];
+  const [on, textures, kinds, targets, shapes] = [new Set(), new Map(), new WeakMap(), new WeakMap(), new WeakMap()];
+  const nothing = {};
+  let shape = nothing;
+  const aboutIt = (all, thing, make) => { if (!all.has(thing)) all.set(thing, make()); return all.get(thing); };
+  const shapeNow = () => aboutIt(shapes, shape, () => ({ round: 0, places: [] }));
+  const placeAt = (at) => { const its = shapeNow(); its.round++; return (its.places[at] ??= { isOn: false, divisor: 0, how: null }); };
+  const wholeOf = (kind) => (kind >= gl.TEXTURE_CUBE_MAP_POSITIVE_X && kind <= gl.TEXTURE_CUBE_MAP_NEGATIVE_Z ? gl.TEXTURE_CUBE_MAP : kind);
+  const setKind = (kind, format) => { const texture = textures.get(unit + ' ' + wholeOf(kind)); if (texture) kinds.set(texture, [format, 0]); };
+  hear('useProgram', (next) => { program = next; });
+  hear('enable', (what) => on.add(what));
+  hear('disable', (what) => on.delete(what));
+  hear('blendFuncSeparate', (...all) => { blend = [...all, blend[4]]; });
+  hear('blendEquation', (how) => { blend = [...blend.slice(0, 4), how]; });
+  hear('colorMask', (...all) => { mask = all.reduce((sum, is, i) => sum + (is ? 1 << i : 0), 0); });
+  hear('activeTexture', (next) => { unit = next; });
+  hear('bindTexture', (kind, texture) => { textures.set(unit + ' ' + kind, texture); });
+  hear('texStorage2D', (kind, _, format) => setKind(kind, format));
+  hear('texStorage3D', (kind, _, format) => setKind(kind, format));
+  hear('texImage2D', (kind, level, format) => { if (!level) setKind(kind, format); });
+  hear('texImage3D', (kind, level, format) => { if (!level) setKind(kind, format); });
+  hear('bindRenderbuffer', (_, next) => { buffer = next; });
+  hear('renderbufferStorage', (_, format) => { kinds.set(buffer, [format, 0]); });
+  hear('renderbufferStorageMultisample', (_, samples, format) => { kinds.set(buffer, [format, samples]); });
+  hear('bindFramebuffer', (kind, next) => { if (kind !== gl.READ_FRAMEBUFFER) target = next; });
+  const attach = (at, thing) => { const its = aboutIt(targets, target, () => ({ parts: new Map(), hasColors: true })); if (thing) its.parts.set(at, thing); else its.parts.delete(at); };
+  hear('framebufferTexture2D', (kind, at, _, texture) => { if (kind !== gl.READ_FRAMEBUFFER && target) attach(at, texture); });
+  hear('framebufferTextureLayer', (kind, at, texture) => { if (kind !== gl.READ_FRAMEBUFFER && target) attach(at, texture); });
+  hear('framebufferRenderbuffer', (kind, at, _, its) => { if (kind !== gl.READ_FRAMEBUFFER && target) attach(at, its); });
+  hear('drawBuffers', (which) => { if (target) aboutIt(targets, target, () => ({ parts: new Map(), hasColors: true })).hasColors = which[0] !== gl.NONE; });
+  hear('bindVertexArray', (next) => { shape = next ?? nothing; });
+  hear('enableVertexAttribArray', (at) => { placeAt(at).isOn = true; });
+  hear('disableVertexAttribArray', (at) => { placeAt(at).isOn = false; });
+  hear('vertexAttribDivisor', (at, divisor) => { placeAt(at).divisor = divisor; });
+  hear('vertexAttribPointer', (at, size, kind, isShare, stride) => { placeAt(at).how = [size, kind, isShare ? 1 : 0, 0, stride]; });
+  hear('vertexAttribIPointer', (at, size, kind, stride) => { placeAt(at).how = [size, kind, 0, 1, stride]; });
+  const placesFor = (gl) => {
+    const its = of(program);
+    its.takes ??= Array.from({ length: gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES) }, (_, i) => gl.getActiveAttrib(program, i))
+      .flatMap(({ name, type }) => { const at = gl.getAttribLocation(program, name); return at < 0 ? [] : Array.from({ length: type === gl.FLOAT_MAT4 ? 4 : type === gl.FLOAT_MAT3 ? 3 : 1 }, (_, i) => at + i); }).sort((a, b) => a - b);
+    const { round, places } = shapeNow();
+    const known = aboutIt((its.shapes ??= new WeakMap()), shape, () => ({ round: -1, says: [] }));
+    if (known.round !== round) Object.assign(known, { round, says: its.takes.filter((at) => places[at]?.isOn && places[at].how).map((at) => [at, ...places[at].how, places[at].divisor]) });
+    return known.says;
+  };
+  // Not what's drawn onto the page itself, as nobody could do that beforehand without it being seen
+  const note = function (kind) {
+    if (!program || !target || kind < gl.TRIANGLES || on.has(gl.RASTERIZER_DISCARD) || of(program).hands) return;
+    const { parts, hasColors } = targets.get(target) ?? { parts: new Map(), hasColors: false };
+    const color = hasColors ? kinds.get(parts.get(gl.COLOR_ATTACHMENT0)) : null;
+    const depths = [...parts].filter(([at]) => at !== gl.COLOR_ATTACHMENT0).map(([at, thing]) => [at, kinds.get(thing)?.[0] ?? 0]).sort((a, b) => a[0] - b[0]);
+    const samples = color?.[1] ?? kinds.get([...parts.values()][0])?.[1] ?? 0;
+    drawn.add(of(program).at + '|' + JSON.stringify([placesFor(this), [color?.[0] ?? 0, depths, samples], on.has(gl.BLEND) ? blend : 0, mask, on.has(gl.SAMPLE_ALPHA_TO_COVERAGE) ? 1 : 0]));
+  };
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) hear(name, note);
 })()`;
 
 interface Heard {
@@ -99,6 +165,8 @@ interface Use {
   shadows: Set<boolean>;
   scaled: Set<boolean>;
   phone: Set<boolean>;
+  /** How it's drawn with, and in which kinds of tours: see kind.ts. */
+  draws: Map<string, number>;
 }
 
 export default async ({ open, sleep, bots }: any) => {
@@ -113,7 +181,7 @@ export default async ({ open, sleep, bots }: any) => {
     }),
   );
   async function record(i: number, { isPhone, looks: tour }: (typeof TOURS)[number]) {
-    const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, ...tour[0] })}`];
+    const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, smoothing: '4', ...tour[0] })}`];
     const page = await open(`tour ${i}`, { init: LISTEN, args, ...(isPhone && PHONE) });
     const tell = (what: object) => page.evaluate((text: string) => (window as any).puppet(text), JSON.stringify(what));
     const uses: { season: string | null; shadows: string; resolution: string; time: string; isMenu: boolean; used: number[] }[] = [];
@@ -155,7 +223,8 @@ export default async ({ open, sleep, bots }: any) => {
     await sleep(3000);
     await note(tour[0]!, false, true);
     for (const [at, settings] of tour.entries()) {
-      for (const [x, z] of [FIRE, PLACES[at % PLACES.length]!]) await look(settings, false, { me: { x, z }, emote: DOES[at % DOES.length] });
+      for (const [x, z] of [FIRE, PLACES[at % PLACES.length]!])
+        await look(settings, false, { me: { x, z }, emote: DOES[at % DOES.length], do: `world.set_light(${settings.time !== NOON.time})` });
     }
     // A few at a time, as all of them are longer than what can be said at once
     const heard: Heard[] = [];
@@ -171,6 +240,7 @@ export default async ({ open, sleep, bots }: any) => {
           shadows: new Set(),
           scaled: new Set(),
           phone: new Set(),
+          draws: new Map(),
         };
         if (isMenu) all.first.add(time);
         if (season) all.seasons.add(season);
@@ -179,6 +249,13 @@ export default async ({ open, sleep, bots }: any) => {
         all.phone.add(isPhone);
         found.set(key, all);
       }
+    const kind = kindOf(tour[0]!.resolution === SCALED, isPhone);
+    for (const one of (await page.evaluate('[...drawn]')) as string[]) {
+      const split = one.indexOf('|');
+      const draws = found.get(JSON.stringify(heard[Number(one.slice(0, split))]))?.draws;
+      const how = one.slice(split + 1);
+      draws?.set(how, (draws.get(how) ?? 0) | kind);
+    }
     await page.context().close();
     console.log(`${count} shaders, ${found.size} different ones by now`);
   }
@@ -201,8 +278,11 @@ export default async ({ open, sleep, bots }: any) => {
   const seasonsOf = new Map<string, Set<string>>();
   for (const one of found.values()) seasonsOf.set(withoutLight(one), one.seasons.union(seasonsOf.get(withoutLight(one)) ?? new Set()));
   const isForAll = (seasons: Set<string>) => !seasons.size || seasons.has(USUAL);
-  const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, ...others }) => ({
+  const ways = [...new Set([...found.values()].flatMap(({ draws }) => [...draws.keys()]))];
+  const wayOf = new Map(ways.map((way, i) => [way, i]));
+  const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, draws, ...others }) => ({
     ...others,
+    ...(draws.size && { draws: [...draws].flatMap(([way, kinds]) => [wayOf.get(way)!, kinds]) }),
     vertex: parts(others.vertex),
     fragment: parts(others.fragment),
     ...(first.size && { first: first.has(NOON.time) ? 'always' : 'dark' }),
@@ -211,7 +291,9 @@ export default async ({ open, sleep, bots }: any) => {
     ...(scaled.size === 1 && { scaled: [...scaled][0] }),
     ...(phone.size === 1 && { phone: [...phone][0] }),
   }));
-  const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ from, lines, programs })), { level: 9 });
+  const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ from, lines, ways: ways.map((way) => JSON.parse(way) as unknown), programs })), {
+    level: 9,
+  });
   await Bun.write(process.argv.find((one) => one.startsWith(TO))?.slice(TO.length) ?? RECORDING, packed);
   const count = (season: string, shadows: boolean, isScaled: boolean, isPhone: boolean, first: string[] = []) =>
     programs.filter(
@@ -224,7 +306,9 @@ export default async ({ open, sleep, bots }: any) => {
     ).length;
   const first = (...times: string[]) => count(USUAL, true, false, false, times);
   console.log(`the menu takes ${first('always')} by day and ${first('always', 'dark')} at night, of ${count(USUAL, true, false, false)}`);
-  console.log(`${programs.length} shaders, ${lines.length} lines, ${packed.length} bytes`);
+  console.log(
+    `${programs.length} shaders, ${lines.length} lines, ${packed.length} bytes, drawn with in ${ways.length} ways, ${programs.reduce((sum, { draws = [] }) => sum + draws.length / 2, 0)} together`,
+  );
   const kinds = [
     ['full size', false, false],
     ['scaled', true, false],

@@ -26,6 +26,7 @@ const COSTS := { frames = 6, least = 2, before = 3, rounds = 4, budget = 25000.0
 const TRAIL := "user://benchmark"
 const PLAYER := "player"
 const OTHER_STEPS := 5
+const STANDS_STILL := "The game standing still"
 # What a step with one of the qualities is called, before its name
 const QUALITY_STEP := "Quality: "
 # For trying something out over and over, only the scenes with these words in their names: -- "--scenes=99 others,Blizzard"
@@ -43,11 +44,22 @@ var computer := Computer.new()
 var name := "Getting ready"
 var step := 0
 var steps := 1
+# The same as whoever looks on is told: the next one already from when the one before is covered, as nobody sees anything of that anymore
+var told_name := name
+var told_step := 0
+# What comes after this
+var _coming: Array[String] = []
 # Goes up with whatever gets done, also within a step
 var beats := 0
 # Whether nobody should see what goes on: from the end of a scene until the next one is as it stays
 var is_covered := true:
 	set(on):
+		if on and not is_covered and _coming:
+			told_name = _coming[0]
+			told_step = step + 1
+		elif not on:
+			told_name = name
+			told_step = step
 		is_covered = on
 		covered.emit()
 # See BenchmarkReport
@@ -101,10 +113,13 @@ func _play_all(chosen: Dictionary) -> void:
 	var only := _wanted_words()
 	if only: scenes = scenes.filter(func(scene: BenchmarkScene) -> bool: return Array(only).any(func(words: String) -> bool: return words in scene.name))
 	steps = scenes.size() + (2 if only else Settings.QUALITIES.size() + OTHER_STEPS)
+	var last := BenchmarkScenes.first(BenchmarkScenes.FIRST + BenchmarkScenes.AGAIN)
+	_coming.assign(["Getting ready", STANDS_STILL] + scenes.map(func(scene: BenchmarkScene) -> String: return scene.name))
+	if not only: _coming.append_array([BenchmarkScenes.for_quality().name] + Settings.QUALITIES.keys().map(func(quality: StringName) -> String: return QUALITY_STEP + quality) + [last.name, BenchmarkScenes.for_costs().name])
 	if not _begin("Getting ready"): return
 	await actor.arrive(0)
 	actor.woods = actor.find_woods()
-	if not _begin("The game standing still"): return
+	if not _begin(STANDS_STILL): return
 	await _look_at_nothing()
 	for scene in scenes:
 		if not _begin(scene.name): return
@@ -112,7 +127,6 @@ func _play_all(chosen: Dictionary) -> void:
 		if result: report.scenes.append(result)
 	if only: return
 	await _try_qualities(chosen)
-	var last := BenchmarkScenes.first(BenchmarkScenes.FIRST + BenchmarkScenes.AGAIN)
 	if not _begin(last.name): return
 	await actor.arrive(0)
 	var again := await _play(last)
@@ -128,6 +142,9 @@ func _begin(what: String) -> bool:
 	if why: return false
 	name = what
 	step += 1
+	told_name = name
+	told_step = step
+	_coming.pop_front()
 	beats += 1
 	probe.trace.scene = what
 	progressed.emit()
@@ -212,6 +229,7 @@ func _try_qualities(chosen: Dictionary) -> void:
 	actor.set_sky(scene.sky)
 	await scene.begin.call(actor)
 	await _settle(scene, ServerClock.here())
+	is_covered = true
 	for quality: StringName in Settings.QUALITIES:
 		if not _begin(QUALITY_STEP + quality): return
 		# Everyone is there already, so it's only about the change

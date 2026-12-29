@@ -74,6 +74,10 @@ func _init(known: Dictionary) -> void:
 	if _around: _from = known.from
 
 
+## How fast the hem goes, in m/s.
+func swings() -> float: return _speed.length()
+
+
 ## `turning` is in radians a second, `rising` in m/s, `stride` where it is in its steps, in radians, and `hips` where those are.
 func update(pose: Joints, speed: float, turning: float, rising: float, stride: float, is_sinking: bool, seconds: float, hips := Transform3D(Basis.IDENTITY, Animal.HIPS_AT)) -> void:
 	# Whoever sits or lies there has it lying around them

@@ -7,10 +7,30 @@ const AWAY := 14.0
 # How many seconds may pass until someone moves their limbs again: out of the picture, and by how far away they are, in metres on a usual
 # screen, usually and in a crowd. Where they are is always up to date. A screen that shows 60 frames a second never leaves one out up to FAR.
 const UNSEEN := 1.0 / 8
+# And right next to it, where their shadow may still be in there
+const BESIDE := 1.0 / 16
 const NEAR := { usual = 7.0, crowded = 4.0 }
 const QUICK := 1.0 / 75
 const FAR := { usual = 22.0, crowded = 16.0 }
 const SLOW := 1.0 / 32
+# With frames that take this long, everything there is moves in each of them
+const SLOWEST := 1.0 / 20
+# Whoever only breathes or looks around hardly changes from one frame to the next. They wait until something on them has moved by this many
+# pixels of the picture, but no longer than that many seconds: up close, and beyond NEAR and FAR.
+const STEP := 0.8
+const CALM := 1.0 / 28
+const CALM_NEAR := 1.0 / 18
+const CALM_FAR := 1.0 / 12
+# Out of the picture it's only about their shadow, which is softer than they are, and from AWAY on there's not even that
+const CALM_UNSEEN := 1.0 / 3
+const CALM_AWAY := 1.0
+const SOFTER := 3.0
+# How fast a lantern or a fish on a hook seems to swing, in m/s
+const SWINGS := 0.15
+# What they do with a stick or a snowball that needs no care
+const STILL_THERE: Array[StringName] = [&"", &"hold"]
+# By how much those times differ, for not all of them to do it in the same frame
+const APART := 0.2
 # What they do is seen this much later than where they are, in ms
 const EMOTES_WAIT := 50.0
 # For how long after they began something they can still be on their way there, in seconds
@@ -33,6 +53,8 @@ var rests := false
 var holding_owed := 0.0
 # Seconds that passed since they last moved a limb. They begin anywhere, for not all of them to do so in the same frame.
 var _owed := randf() * SLOW
+var _tag_owed := 0.0
+var _patience := randf_range(1.0 - APART, 1.0 + APART)
 # Whether what they hold has no shadow, as they are too far away for that, and when to look for something new among it
 var _is_bare := false
 var _looks_at := 0.0
@@ -97,22 +119,33 @@ func _cast_held(now: float) -> void:
 				one.cast_shadow = ON
 				one.remove_from_group(BARE)
 
-# `distance` is how far away the camera is, `away` the player, and `is_seen` whether they're in the picture. `now` is this device's
-# clock. Returns whether what's above them can be seen.
-func show_at(clock: ServerClock, now: float, seconds: float, view: float, distance: float, away: float, is_seen: bool, is_crowded: bool) -> bool:
+# `distance` is how far away the camera is, `away` the player, and `is_seen` whether they're in the picture, and `is_beside` whether
+# at least their shadow may be. `now` is this device's clock. Returns whether what's above them can be seen.
+func show_at(clock: ServerClock, now: float, seconds: float, view: float, distance: float, away: float, is_seen: bool, is_beside: bool, is_crowded: bool) -> bool:
 	var to := motion.at(clock.playback_time(now))
 	animal.set_distance(distance, is_crowded)
 	if animal.is_far != _is_bare or (_is_bare and now >= _looks_at): _cast_held(now)
-	is_away = not is_seen and distance > AWAY
+	is_away = not is_beside and distance > AWAY
 	var has_label := fade_label(away, is_crowded)
 	_owed += seconds
-	# From far away nobody sees every little move, but where they are matters
+	# From further away nobody sees every little move, but where they are matters
 	var room := &"crowded" if is_crowded else &"usual"
 	var seems := distance * Animal.smaller()
-	var every := UNSEEN if not is_seen else (SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0))
-	rests = _owed < every and not _pending
+	looks_less = seems > NEAR[room]
+	var has_moved := to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw
+	var every := BESIDE if is_beside else UNSEEN
+	if is_seen: every = SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0)
+	if not has_moved: every = maxf(every, _patience * _calm_for(distance, is_seen, CALM_FAR if seems > FAR[room] else (CALM_NEAR if seems > NEAR[room] else CALM)))
+	# Those far away leave out at least every second frame, also where frames take longer than that
+	var is_too_soon: bool = _owed < every or (seems > FAR[room] and _owed == seconds and seconds < SLOWEST)
+	rests = is_too_soon and not _pending
+	# The dots of whoever writes jump up and down, however calm they are
+	_tag_owed = _tag_owed + seconds if tag.has_bubbles() else 0.0
+	if _tag_owed > 0.0 and _tag_owed >= (SLOW if seems > NEAR[room] else 0.0):
+		tag.update(_tag_owed)
+		_tag_owed = 0.0
 	if rests:
-		if to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw:
+		if has_moved:
 			place(to)
 			rests = false
 		return has_label
@@ -126,3 +159,17 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 		_pending = {}
 	update(to, passed, clock.time(now), view, motion.moment, motion.outing)
 	return has_label
+
+# Only `show_at` does, see there
+func _update_tag(_seconds: float) -> void: pass
+
+# How many seconds it takes until anything on them has moved by enough to be seen from there, in metres, and `most` for those who are seen
+func _calm_for(distance: float, is_seen: bool, most: float) -> float:
+	var moves := animal.moves
+	var is_at_it := angler.phase or not (skewer.phase in STILL_THERE and thrower.phase in STILL_THERE)
+	if is_at_it or lamp.on: moves = maxf(moves, SWINGS)
+	if not is_seen and (is_at_it or moves == INF): return 0.0
+	if is_away: return CALM_AWAY
+	if not moves: return most
+	var until := STEP * distance * Animal.pixel / minf(1.0, Animal.fineness) / moves
+	return minf(until, most) if is_seen else minf(until * SOFTER, CALM_UNSEEN)
