@@ -173,8 +173,8 @@ interface Use {
   phone: Set<boolean>;
   /** How it's drawn with, and in which kinds of tours: see kind.ts. */
   draws: Map<string, number>;
-  /** Whether only the benchmarks came by it. */
-  isPlayed?: true;
+  /** Whether only the benchmarks came by it, or only the gallery with one of everything next to all kinds of lamps. */
+  rare?: 'played' | 'seldom';
 }
 
 export default async ({ open, sleep, bots }: any) => {
@@ -196,14 +196,14 @@ export default async ({ open, sleep, bots }: any) => {
     if (!known) found.set(key, { ...one, draws });
     else for (const [how, kinds] of draws) known.draws.set(how, (known.draws.get(how) ?? 0) | kinds);
   }
-  console.log(`the benchmarks take ${played.size}, ${[...played.keys()].filter((key) => found.get(key)?.isPlayed).length} of them only seen there`);
+  console.log(`the benchmarks take ${played.size}, ${[...played.keys()].filter((key) => found.get(key)?.rare === 'played').length} of them only seen there`);
   async function play({ isPhone, settings }: (typeof BENCHMARKS)[number]) {
     const page = await open(isPhone ? 'phone' : 'computer', { init: LISTEN, args: ['--puppet', `--settings=${JSON.stringify(settings)}`], ...(isPhone && PHONE) });
     await runBenchmark(page, sleep);
     const heard = await hearAll(page);
     for (const one of heard.filter(({ vertex }) => !isNeverDrawn(vertex))) {
       const key = JSON.stringify(one);
-      const all = played.get(key) ?? { ...one, isPlayed: true, first: new Set(), seasons: new Set(), shadows: new Set([true, false]), scaled: new Set([true, false]), phone: new Set(), draws: new Map() };
+      const all = played.get(key) ?? { ...one, rare: 'played', first: new Set(), seasons: new Set(), shadows: new Set([true, false]), scaled: new Set([true, false]), phone: new Set(), draws: new Map() };
       all.phone.add(isPhone);
       played.set(key, all);
     }
@@ -230,14 +230,14 @@ export default async ({ open, sleep, bots }: any) => {
     const args = ['--puppet', `--settings=${JSON.stringify({ auto_quality: false, smoothing: '4', ...tour[0] })}`];
     const page = await open(`tour ${i}`, { init: LISTEN, args, ...(isPhone && PHONE) });
     const tell = (what: object) => page.evaluate((text: string) => (window as any).puppet(text), JSON.stringify(what));
-    const uses: { season: string | null; shadows: string; resolution: string; time: string; isMenu: boolean; used: number[] }[] = [];
+    const uses: { season: string | null; shadows: string; resolution: string; time: string; isMenu: boolean; isGallery: boolean; used: number[] }[] = [];
     // Godot also makes some that it never draws with, which takes as long
     let known = 0;
     // Whatever comes with an island is made once, so that it was spring by then has nothing to do with it
-    const note = async ({ season, shadows, resolution, time }: (typeof tour)[number], isMenu: boolean, isNew = false) => {
+    const note = async ({ season, shadows, resolution, time }: (typeof tour)[number], isMenu: boolean, isNew = false, isGallery = false) => {
       const { used, count }: { used: number[]; count: number } = await page.evaluate('({ used: [...used], count: recorded.length })');
       const made = Array.from({ length: count - known }, (_, i) => known + i);
-      uses.push({ season: isNew ? null : season, shadows, resolution, time, isMenu, used: [...new Set([...used, ...made])] });
+      uses.push({ season: isNew ? null : season, shadows, resolution, time, isMenu, isGallery, used: [...new Set([...used, ...made])] });
       known = count;
     };
     await page.until(/^ARRIVED/, 120);
@@ -263,7 +263,8 @@ export default async ({ open, sleep, bots }: any) => {
       await page.evaluate('used.clear()');
       await tell({ gallery: [shadows !== 'off', settings.resolution === SCALED] });
       await page.until(/^GALLERY is done/, GALLERY);
-      await note(settings, false, true);
+      await note(settings, false, true, true);
+      await page.evaluate('used.clear()');
     }
     await tell({ join: `Tour ${i}` });
     await sleep(3000);
@@ -279,11 +280,12 @@ export default async ({ open, sleep, bots }: any) => {
       await note(tour[0]!, false, true);
     }
     const heard = await hearAll(page);
-    for (const { season, shadows, resolution, time, isMenu, used } of uses)
+    for (const { season, shadows, resolution, time, isMenu, isGallery, used } of uses)
       for (const one of used.map((at) => heard[at]!).filter(({ vertex }) => !isNeverDrawn(vertex))) {
         const key = JSON.stringify(one);
-        const all = found.get(key) ?? {
+        const all: Heard & Use = found.get(key) ?? {
           ...one,
+          rare: 'seldom',
           first: new Set(),
           seasons: new Set(),
           shadows: new Set(),
@@ -291,6 +293,7 @@ export default async ({ open, sleep, bots }: any) => {
           phone: new Set(),
           draws: new Map(),
         };
+        if (!isGallery) delete all.rare;
         if (isMenu) all.first.add(time);
         if (season) all.seasons.add(season);
         all.shadows.add(shadows !== 'off');
@@ -323,11 +326,12 @@ export default async ({ open, sleep, bots }: any) => {
   const isForAll = (seasons: Set<string>) => !seasons.size || seasons.has(USUAL);
   const ways = [...new Set([...found.values()].flatMap(({ draws }) => [...draws.keys()]))];
   const wayOf = new Map(ways.map((way, i) => [way, i]));
-  const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, draws, isPlayed: __, ...others }) => ({
+  const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, draws, rare, ...others }) => ({
     ...others,
     ...(draws.size && { draws: [...draws].flatMap(([way, kinds]) => [wayOf.get(way)!, kinds]) }),
     vertex: parts(others.vertex),
     fragment: parts(others.fragment),
+    ...(rare && { rare }),
     ...(first.size && { first: first.has(NOON.time) ? 'always' : 'dark' }),
     ...(!isForAll(seasonsOf.get(withoutLight(others))!) && { seasons: [...seasonsOf.get(withoutLight(others))!] }),
     ...(shadows.size === 1 && { shadows: [...shadows][0] }),

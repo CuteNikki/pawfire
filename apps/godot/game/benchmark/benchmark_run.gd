@@ -140,6 +140,7 @@ func _play_all(chosen: Dictionary) -> void:
 	if not _begin("Getting ready"): return
 	await actor.arrive(0)
 	actor.woods = actor.find_woods()
+	BrowserPage.prepare_shaders(world.season_seen(), &"all")
 	var from := ServerClock.here()
 	while BrowserPage.preparing and ServerClock.here() - from < SHADERS * 1000 and not why: await _go(BenchmarkScene.new("", {}), 0, LOOKS)
 	if not _begin(STANDS_STILL): return

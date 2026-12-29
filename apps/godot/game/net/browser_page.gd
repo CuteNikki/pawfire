@@ -11,6 +11,10 @@ const SHADERS := 15_000
 
 # How many wait for shaders right now
 static var preparing := 0
+# Whether nobody sees anything of the game yet, so all shaders may be made at once
+static var is_covered := true
+# Whether the benchmark is open, which draws what nobody comes by otherwise
+static var is_benchmark := false
 
 var window: JavaScriptObject
 # The browser forgets those that nobody holds on to
@@ -37,16 +41,17 @@ func run_in_background(step: Callable) -> void:
 
 # Has the page compile what it takes to draw an island in a season with these settings, and waits for it: without that, the
 # game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts). Until the menu is there that's only what
-# the menu shows, without what only fires and lamps in the dark take if `is_dark` isn't, and later on everything, a few at a time unless
-# someone waits for it.
+# the menu shows, without what only fires and lamps in the dark take if `is_dark` isn't, and later on what most come by, a few at a time
+# unless someone waits for it, or with "all" even what's seldom needed. Phones always make everything, as that holds nothing up there.
 # `tell` hears how far that is, from 0 to 1.
-static func prepare_shaders(season: String, is_waiting := false, is_dark := true, tell := Callable()) -> void:
+static func prepare_shaders(season: String, how := &"gently", is_dark := true, tell := Callable()) -> void:
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	if not shaders: return
-	var how := "first" if not FrameReport.arrived_after else "all" if is_waiting else "gently"
+	if not FrameReport.arrived_after: how = &"first"
+	elif is_covered and how == &"gently": how = &"all"
 	var until := Time.get_ticks_msec() + SHADERS
-	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, how, SAMPLES[Settings.of(&"smoothing")])
+	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, String(how), SAMPLES[Settings.of(&"smoothing")], is_benchmark)
 	preparing += 1
 	while shaders.areComing and Time.get_ticks_msec() < until:
 		if tell.is_valid(): tell.call(float(shaders.part))
@@ -59,6 +64,9 @@ static func makes_shaders() -> bool:
 	if not _shaders: _shaders = JavaScriptBridge.get_interface("window").pawfireShaders
 	return _shaders != null and _shaders.areComing
 static var _shaders: JavaScriptObject
+
+# Whether pictures may stop for as long as shaders are made, as on most computers
+static func stops_for_shaders() -> bool: return makes_shaders() and bool(_shaders.stops)
 
 # Whether the finished picture is only drawn into and then shown, so phones can draw it right onto the page (tools/shaders/repeats.ts)
 static func show_only(is_true: bool) -> void:
@@ -89,6 +97,12 @@ static func show_wait() -> void:
 	if not OS.has_feature("web"): return
 	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
 	if window.pawfireWaits: window.pawfireWaits(Settings.of(&"less_motion"))
+
+# The player doesn't have to do anything anymore, but the loading screen still has something to say
+static func show_rest() -> void:
+	if not OS.has_feature("web"): return
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	if window.pawfireGoesOn: window.pawfireGoesOn()
 
 # Godot only turns the sound on for keys, the mouse and fingers. Returns whether a controller was enough for this browser.
 static func wake_sounds() -> bool:

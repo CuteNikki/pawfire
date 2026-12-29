@@ -323,8 +323,13 @@
       const GROWS = 0.1;
       const BEAT = 2000;
       const LIGHT_RISES = 600;
-      // By the browser itself, as the game is still busy with shaders then and would hold it up
-      function pulse() {
+      // How often to look whether shaders are still being made, in ms
+      const SHADERS_LOOK = 100;
+      // By the browser itself, as the game would hold it up
+      async function pulse() {
+        // Only once nothing holds it up anymore
+        while (window.pawfireShaders?.stops && window.pawfireShaders.areComing) await new Promise((resolve) => setTimeout(resolve, SHADERS_LOOK));
+        if (!loading.classList.contains('waits')) return;
         const paw = loading.querySelector('div');
         paw.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + GROWS})` }], { delay: LIGHT_RISES, duration: BEAT / 2, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
       }
@@ -335,6 +340,8 @@
         if (!isStill) pulse();
         loading.ariaLabel = start.textContent;
       };
+      // The player has pressed something, but there's still something to do: BrowserPage.show_rest
+      window.pawfireGoesOn = () => loading.classList.remove('waits');
       // Whether a controller's button lets the page make sounds, as in Chrome. Godot turns them on with any key, also one that's none.
       window.pawfireWakes = () => {
         if (!navigator.userActivation?.hasBeenActive) return false;

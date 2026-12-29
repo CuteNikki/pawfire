@@ -45,6 +45,8 @@ interface Program {
   phone?: boolean;
   /** Pairs of which of the `ways` it's drawn with, and in which kinds of pictures: kind.ts. */
   draws?: number[];
+  /** Whether few ever come by it, as it takes a lamp in an odd place, or nobody but who runs the benchmark. */
+  rare?: 'seldom' | 'played';
 }
 /** What the island looks like, as far as it takes other shaders. */
 interface Look {
@@ -56,9 +58,15 @@ interface Look {
   dark: boolean;
   /** How many colors each pixel has, for smooth edges. */
   samples: number;
+  /** Whether the benchmark is open, which draws what nobody comes by otherwise. */
+  played?: boolean;
 }
-/** Only what the menu shows, as fast as possible, or everything: a few at a time while someone looks at the game, or as fast as possible. */
-type How = 'first' | 'gently' | 'all';
+/**
+ * As fast as possible, only what the menu shows, what most come by, or everything, or else a few at a time while someone looks at the game.
+ * Drivers of computers may draw nothing for as long as they make one. So nobody should see anything move by then, and what's only seldom
+ * needed is left for later there. Phones make them on the side.
+ */
+type How = 'first' | 'usual' | 'all' | 'gently';
 type Place = [at: number, name: string];
 type Hands = [names: string[], mode: number];
 
@@ -80,9 +88,11 @@ declare global {
      */
     pawfireShaders: {
       areComing: boolean;
+      /** Whether pictures may stop for as long as one is made. */
+      stops: boolean;
       /** How far those that are coming are, from 0 to 1, for the loading screen. */
       part: number;
-      prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How, samples: number): void;
+      prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How, samples: number, played: boolean): void;
       made(): number;
       /** Whether the game does nothing with its finished picture but show it. */
       onlyShows(isTrue: boolean): void;
@@ -692,8 +702,9 @@ let recorded: Promise<{ compiler: Compiler; programs: Program[] } | null> = Prom
 let round = 0;
 window.pawfireShaders = {
   areComing: false,
+  stops: false,
   part: 0,
-  prepare: (season, shadows, scaled, phone, dark, how, samples) => void prepare({ season, shadows, scaled, phone, dark, samples }, how),
+  prepare: (season, shadows, scaled, phone, dark, how, samples, played) => void prepare({ season, shadows, scaled, phone, dark, samples, played }, how),
   made: () => 0,
   onlyShows: (isTrue) => void (finishedPicture.isOnlyShown = isTrue),
   about: () => ({ count: 0, took: 0, longest: 0, unknown: 0 }),
@@ -702,6 +713,7 @@ window.pawfireShaders = {
 
 /** What someone holds in their hands, before the game says it. */
 const isPhone = () => matchMedia('(pointer: coarse)').matches;
+window.pawfireShaders.stops = !IS_APPLE && !isPhone();
 /** How many colors a pixel has with the settings most play with. */
 const USUAL_SAMPLES = 4;
 const FILE = 'shaders.bin';
@@ -748,11 +760,22 @@ async function load() {
   return { compiler, programs };
 }
 
-const isFor = ({ season, shadows, scaled, phone }: Look, program: Program) =>
+const isFor = ({ season, shadows, scaled, phone, played }: Look, program: Program) =>
+  (program.rare !== 'played' || !!played) &&
   (program.seasons?.includes(season) ?? true) &&
   (program.shadows ?? shadows) === shadows &&
   (program.scaled ?? scaled) === scaled &&
   (program.phone ?? phone) === phone;
+
+/** Those to make, in groups: what's needed soonest is done with everything before the others begin. */
+function choose(programs: Program[], look: Look, how: How) {
+  const inTime = (time: Program['first']) => programs.filter(({ first }) => first === time);
+  const [usual, seldom] = [false, true].map((isRare) => inTime(undefined).filter(({ rare }) => !!rare === isRare));
+  const menu = [...inTime('always'), ...(how !== 'first' || look.dark ? inTime('dark') : [])];
+  const groups = how === 'first' ? [menu] : isPhoneLike(look) ? [[...menu, ...usual!, ...seldom!]] : [[...menu, ...usual!], how === 'all' || look.played ? seldom! : []];
+  return groups.map((group) => group.filter((program) => isFor(look, program)));
+}
+const isPhoneLike = ({ phone }: Look) => phone || IS_APPLE;
 
 /** The game waits for as long as they are coming. */
 async function prepare(look: Look, how: How) {
@@ -765,34 +788,39 @@ async function prepare(look: Look, how: How) {
     const from = performance.now();
     const works = how === 'gently' ? WORKS_GENTLY : WORKS;
     let until = from + works;
-    const mostNeeded = all.programs.filter(({ first }) => first === 'always');
-    const next = look.dark ? all.programs.filter(({ first }) => first === 'dark') : [];
-    const taken = (how === 'first' ? [...mostNeeded, ...next] : all.programs).filter((program) => isFor(look, program));
+    const isPhone = isPhoneLike(look);
+    const groups = choose(all.programs, look, how);
+    const count = groups.flat().length;
     // Each has two turns
     let done = 0;
-    const count = () => (window.pawfireShaders.part = done++ / (taken.length * 2));
-    for (const program of taken) {
-      count();
+    const tell = () => (window.pawfireShaders.part = done++ / (count * 2));
+    const make = async (program: Program) => {
+      tell();
       if (all.compiler.begin(program)) await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : AT_ONCE);
       // Whatever was asked for since then takes these too
-      if (mine !== round) return;
-      if (performance.now() < until) continue;
+      if (mine !== round || performance.now() < until) return;
       await pause();
       until = performance.now() + works;
-    }
-    await all.compiler.wait();
+    };
     const isWanted = async () => {
-      if (how !== 'first') await all.compiler.rest(look.phone || IS_APPLE);
-      if (how === 'gently' && (look.phone || IS_APPLE)) await pause(WARMS_EVERY);
+      if (how !== 'first') await all.compiler.rest(isPhone);
+      if (how === 'gently' && isPhone) await pause(WARMS_EVERY);
       else if (performance.now() >= until) {
         await pause();
         until = performance.now() + works;
       }
       return mine === round;
     };
-    for (const program of taken) {
-      count();
-      if (!(await all.compiler.warm(program, look, isWanted))) return;
+    for (const group of groups) {
+      for (const program of group) {
+        await make(program);
+        if (mine !== round) return;
+      }
+      await all.compiler.wait();
+      for (const program of group) {
+        tell();
+        if (!(await all.compiler.warm(program, look, isWanted))) return;
+      }
     }
     all.compiler.about.took += performance.now() - from;
     performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}: ${how}`);
@@ -820,4 +848,7 @@ function last(): Look {
 }
 
 recorded = load().catch(() => null);
-void prepare(last(), 'first');
+// What comes after that while the game is still being loaded, until it asks for some by itself
+void prepare(last(), 'first').then(() => {
+  if (round === 1 && window.pawfireShaders.stops) void prepare(last(), 'usual');
+});

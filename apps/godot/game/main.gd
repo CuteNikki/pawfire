@@ -80,25 +80,29 @@ func _ready() -> void:
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
 	world.traveled.disconnect(tell)
-	await BrowserPage.prepare_shaders(world.season_seen(), false, world.heaven.dark > Lamps.DUSK.x, func(progress: float) -> void:
+	await BrowserPage.prepare_shaders(world.season_seen(), &"first", world.heaven.dark > Lamps.DUSK.x, func(progress: float) -> void:
 		BrowserPage.show_progress(lerpf(ISLAND_PART, 1.0, progress), LoadingScreen.with_share(SHADERS, progress)))
 	get_viewport().disable_3d = false
 	# The first pictures take the longest
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
-	_finish_shaders(true)
+	# Everything that the menu doesn't show yet, while nothing moves before the first press
+	_finish_shaders(&"all")
 	await FirstPress.come(self)
-	if BrowserPage.preparing: _finish_shaders(false)
+	if FirstPress.is_needed() and BrowserPage.stops_for_shaders():
+		BrowserPage.show_rest()
+		await _finish_shaders(&"usual")
+	BrowserPage.is_covered = false
+	if BrowserPage.preparing: _finish_shaders(&"gently")
 	BrowserPage.show_game()
 	_curtain.leave()
 	music.begin()
 
-# Everything that the menu doesn't show yet: as fast as it goes while nothing moves before the first press, and a few at a time
-# while someone looks at the menu. Whoever asks last takes over what's left.
-func _finish_shaders(is_waiting: bool) -> void:
-	if not OS.has_feature("web"): return
-	await BrowserPage.prepare_shaders(world.season_seen(), is_waiting)
+# Whoever asks last takes over what's left
+func _finish_shaders(how: StringName) -> void:
+	await BrowserPage.prepare_shaders(world.season_seen(), how, true, func(progress: float) -> void:
+		BrowserPage.show_progress(1.0, LoadingScreen.with_share(SHADERS, progress)))
 
 func _add_layer(at: int, parts: Array) -> void:
 	var layer := CanvasLayer.new()

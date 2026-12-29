@@ -41,6 +41,7 @@ static func open(its_world: World) -> void:
 
 func _enter_tree() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	BrowserPage.is_benchmark = true
 	var ui: GameUi = Ui.root
 	if not world.session.is_in_menu(): world.session.leave()
 	ui.menu.close()
@@ -54,6 +55,7 @@ func _enter_tree() -> void:
 
 func close() -> void:
 	if state == &"running" or state == &"ending": return
+	BrowserPage.is_benchmark = false
 	(Ui.root as GameUi).instead = null
 	HeldMouse.give_back(self)
 	page.queue_free()
