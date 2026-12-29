@@ -12,6 +12,7 @@ func run() -> void:
 	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact]))
 	Here.move_to(&"huge", 153)
 	await process_frame
+	grasshoppers()
 	over_water()
 	thunder()
 	roofs()
@@ -35,6 +36,21 @@ func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambie
 func above(x: float, z: float, up := 1.0) -> Vector3: return Vector3(x, maxf(0.0, Here.land.terrain_height(x, z)) + up, z)
 
 func calls_of(kind: StringName, least := 0.0) -> Array: return heard.filter(func(one: Array) -> bool: return one[0] == kind and one[1] >= least)
+
+# --- Animals
+
+func grasshoppers() -> void:
+	# The middle of the camp with its tents, the edge of the woods and the beach
+	for spot: Vector2 in [Vector2(0, 5), Vector2(11.4, 10), Vector2(30, -40), Vector2(18, 63)]:
+		listen(above(spot.x, spot.y), 600.0)
+		var all := calls_of(&"grasshopper")
+		if spot.x == 30: is_true(all.size() > 20, "%d grasshoppers in the grass" % all.size())
+		for one: Array in all:
+			var at: Vector3 = one[3] if one[3] != null else above(spot.x, spot.y)
+			is_true(Ambience._is_meadow(at), "a grasshopper at %s, on %s" % [at, Footing.ground_at(Here.land, at.x, at.z)])
+	for weather: Dictionary in [{ rain = 0.6 }, { snow = 1.0 }, { dark = 1.0 }]:
+		listen(above(30, -40), 300.0, weather)
+		is_equal(calls_of(&"grasshopper").size(), 0, "no grasshoppers with %s" % weather)
 
 # --- Places
 

@@ -54,6 +54,9 @@ const FIRE_COMES := 1.5
 const SIZZLES := 0.28
 # How wide the squares are in each of which a grasshopper lives, in metres
 const MEADOW := 8.0
+# Grasshoppers stop as soon as it's less dry than this, from 0 to 1, and stay this far away from tents, in metres
+const DRY := 0.9
+const NEXT_TO_TENT := 0.5
 # How likely another bird answers, and after how long, in seconds
 const ANSWERS := 0.4
 const ANSWER_AFTER := 1.6
@@ -331,7 +334,7 @@ func _live(ears: Vector3) -> void:
 		var volume := random.between(0.4, 1.0)
 		var turn := random.next() * TAU
 		Sounds.play_from(&"owl", ears + Vector3(sin(turn), 0.0, cos(turn)) * SOMEWHERE, volume * _treetops * _outside(&"owl"))
-	random = _calls(&"grasshopper", GRASSHOPPERS[nature] * day * dry)
+	random = _calls(&"grasshopper", GRASSHOPPERS[nature] * day if dry > DRY else 0.0)
 	if random:
 		# The one in some square around the player, the same one for everyone who is close to it
 		var column := _square(ears.x, int(random.next() * 3))
@@ -340,8 +343,11 @@ func _live(ears: Vector3) -> void:
 		var place := Vector3((column + lives.next()) * MEADOW, 0.0, 0.0)
 		place.z = (row + lives.next()) * MEADOW
 		place.y = Here.land.terrain_height(place.x, place.z)
-		# They live in the grass
-		if place.y > 1.0: Sounds.play_at(&"grasshopper", place, REACH[&"grasshopper"])
+		if _is_meadow(place): Sounds.play_at(&"grasshopper", place, REACH[&"grasshopper"])
+
+# Whether there's grass at a spot, instead of sand, the ground of a camp, a tent or another roof
+static func _is_meadow(place: Vector3) -> bool:
+	return Footing.ground_at(Here.land, place.x, place.z) == &"grass" and not Surfaces.is_under_roof(Here.land, place.x, place.z, NEXT_TO_TENT)
 
 static func _square(at: float, one: int) -> int:
 	var first := floori(at / MEADOW) - 1
