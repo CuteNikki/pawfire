@@ -29,10 +29,13 @@ const TOURS: { isPhone: boolean; looks: { season: string; shadows: string; resol
   { isPhone: false, looks: through('simple', SCALED) },
   { isPhone: false, looks: through('off', SCALED) },
   { isPhone: false, looks: skies('simple', SCALED) },
-  // Their pixels are so fine that they never draw as many as there are
   { isPhone: true, looks: through('simple', SCALED) },
   { isPhone: true, looks: through('off', SCALED) },
   { isPhone: true, looks: skies('simple', SCALED) },
+  // What they draw with high quality
+  { isPhone: true, looks: through('fine', FULL) },
+  { isPhone: true, looks: through('off', FULL) },
+  { isPhone: true, looks: skies('fine', FULL) },
 ];
 /** So many pages at a time. */
 const AT_ONCE = 3;
