@@ -105,8 +105,12 @@ func _add_layer(at: int, parts: Array) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_WINDOW_FOCUS_IN: FrameLimit.follow(false)
-		NOTIFICATION_WM_WINDOW_FOCUS_OUT: FrameLimit.follow(true)
-		NOTIFICATION_EXIT_TREE: WindowMode.keep()
+		NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			FrameLimit.follow(true)
+			Settings.keep_now()
+		NOTIFICATION_EXIT_TREE:
+			WindowMode.keep()
+			Settings.keep_now()
 
 # Wherever the player is, even while they type
 func _input(event: InputEvent) -> void: if WindowMode.input(event): get_viewport().set_input_as_handled()
