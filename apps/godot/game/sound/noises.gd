@@ -26,6 +26,9 @@ const HOLLOW := 0.78
 const LEAVES_WATER := 0.8
 # Someone slower than this in the water isn't getting anywhere
 const DRIFTING := 0.4
+# How loud feet are that dance or hop on the spot, next to someone who tiptoes: a single one, and both at once
+const STAMPS := 1.0
+const STAMPS_BOTH := 1.4
 # A little stick falls to the ground, or into a puddle, where it's a lot lighter than a foot: how loud and how high
 const STICK_DRY := [0.4, 1.9]
 const STICK_WET := [0.12, 1.9]
@@ -96,6 +99,10 @@ func step(at: Vector3, speed: float, ground: StringName, in_water: bool, is_me: 
 	var volume := effort(speed) * extra * (OWN if is_me else 1.0)
 	Sounds.play_at(_of(ground, speed), at, STEPS, volume, HOLLOW if ground == &"hull" else 1.0)
 	if beneath == &"wood" or beneath == &"hull": Sounds.play_at(&"wood", at, STEPS, volume * BENEATH, HOLLOW if beneath == &"hull" else 1.0)
+
+# The same for one of someone who dances or hops on the spot, or `both`
+func stamp(at: Vector3, both: bool, ground: StringName, in_water: bool, is_me: bool, beneath := &"") -> void:
+	step(at, 0.0, ground, in_water, is_me, false, STAMPS_BOTH if both else STAMPS, beneath)
 
 static func _of(ground: StringName, speed: float) -> StringName:
 	match ground:

@@ -614,6 +614,10 @@ var _blinks: Rounds
 var _open_from := 0.0
 var _open_until := 0.0
 var _feet := Gait.new()
+## The same for feet that dance and hop on the spot, which are off the ground from so far up on and back on it below the other, in metres.
+var _stamping := Gait.new()
+const STAMPS_FROM := 0.03
+const STAMPS_BELOW := 0.018
 ## How it keeps above deep water without a swim ring.
 var swimming := Swimming.new()
 var _swims := false
@@ -1326,6 +1330,9 @@ func swims() -> bool: return _swims
 func steps() -> int: return _feet.count
 ## Which foot took the last one: 1 for the left, -1 for the right, 0 for both at once.
 func step_side() -> int: return _feet.side
+## The same for whoever dances or hops on the spot.
+func stamps() -> int: return _stamping.count
+func stamp_side() -> int: return _stamping.side
 ## Where the sole of a foot is in the world: 1 for the left one, -1 for the right one, and 0 for halfway between them.
 func foot_at(side: int) -> Vector3:
 	if not side: return (foot_at(1) + foot_at(-1)) / 2.0
@@ -1535,6 +1542,7 @@ func update(state: State, seconds: float) -> void:
 	_has_moved = true
 	_keep_length(true)
 	_keep_length(false)
+	_stamp(state)
 	var rests := maxf(pose.rest, _fours * FOURS_SHADOW) if state.is_on_ground else 0.0
 	if rests > 0.01 or ContactShadow.under_everyone or _shadow.visible: _shadow.show_for(rests, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
 	# Of those far away, tails and ears don't move with every single frame
@@ -1549,6 +1557,18 @@ func update(state: State, seconds: float) -> void:
 	if not _is_plain: _open_folds(state.grounded and not state.floating, seconds)
 	_show_bones()
 	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
+
+
+## Hears its feet come down from how high they are, whatever it does with them. Those who sit and lie only move them.
+func _stamp(state: State) -> void:
+	if not emote or emote == &"sit" or is_lying(emote) or not state.grounded or state.speed > 0.1 or state.floating: _stamping.stand()
+	else: _stamping.update(_touches(_left_leg * _left_foot, _stamping.left_down), _touches(_right_leg * _right_foot, _stamping.right_down))
+
+
+func _touches(foot: Transform3D, was_down: bool) -> bool:
+	var level := GAP + LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+	var high := minf((_hips * (foot * LegJoints.HEEL)).y, (_hips * (foot * LegJoints.TOES)).y) - level
+	return high < (STAMPS_FROM if was_down else STAMPS_BELOW)
 
 
 ## The dance or the hug, while it's at it.

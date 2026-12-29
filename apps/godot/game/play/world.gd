@@ -573,6 +573,12 @@ func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.sneaks(is_me) if pose.low else 1.0, _beneath(at, ground))
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
+# A foot of someone who dances or hops on the spot, or both. What it's on is as high as they are.
+func _stamp(id: String, foot: Vector3, both: bool, at: Vector3) -> void:
+	foot.y = at.y
+	var ground := ground_below(foot)
+	noises.stamp(foot, both, ground, _is_in_water(foot), id == session.you, _beneath(foot, ground))
+
 func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 	noises.jump(from, _is_in_water(from), id == session.you)
 	if scene.nature.puddles.is_in(pose.x, pose.z): scene.nature.splashes.puddle(pose.place(), PUDDLE_JUMP)
@@ -911,7 +917,7 @@ func _follow_sky() -> void:
 func _find_walkers(seconds: float) -> void:
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO })
+		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, stamps = 0 })
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
 		var steps := one.animal.steps()
@@ -919,6 +925,9 @@ func _find_walkers(seconds: float) -> void:
 			walker.steps = steps
 			walker.side = one.animal.step_side()
 			walker.foot = one.animal.foot_at(walker.side)
+		if one.animal.stamps() != walker.stamps:
+			walker.stamps = one.animal.stamps()
+			_stamp(id, one.animal.foot_at(one.animal.stamp_side()), one.animal.stamp_side() == 0, one.pose.place())
 		walker.wide = 0.42 if one.is_afloat() else Splashes.WIDE
 		if not _visitor_of.has(id):
 			_visitor_of[id] = Visitor.new()

@@ -6,15 +6,22 @@ extends RefCounted
 var count := 0
 ## Which foot the last one was: 1 for the left, -1 for the right, and 0 for both.
 var side := 0
-var _left_down := true
-var _right_down := true
+## Whether each foot is on the ground.
+var left_down := true
+var right_down := true
 
 
-func update(left_down: bool, right_down: bool) -> void:
-	var left := left_down and not _left_down
-	var right := right_down and not _right_down
-	_left_down = left_down
-	_right_down = right_down
+func update(is_left_down: bool, is_right_down: bool) -> void:
+	var left := is_left_down and not left_down
+	var right := is_right_down and not right_down
+	left_down = is_left_down
+	right_down = is_right_down
 	if not left and not right: return
 	count += 1
 	side = int(left) - int(right)
+
+
+## Has both on the ground without a step.
+func stand() -> void:
+	left_down = true
+	right_down = true
