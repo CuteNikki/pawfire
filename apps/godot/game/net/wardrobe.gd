@@ -2,6 +2,9 @@ class_name Wardrobe
 extends RefCounted
 # How the player changes their character, from store.ts. It's sent and saved by itself a moment later.
 
+# What's said about the first one of its kind
+const FIRST := "Your first!"
+
 var session: Session
 # The fur the player had as each animal, and the colors of each hat and piece of clothing, to find them like that again
 var coats := Looks.SPECIES_COATS.duplicate()
@@ -64,6 +67,6 @@ func drop(look: Dictionary) -> void:
 func count_catch(caught: Dictionary) -> String:
 	var before: Dictionary = session.catches.get(Collection.find_of(caught), {})
 	session.update({ catches = Collection.add_catch(session.catches, caught, session.storage.read_counter(), CampTime.calendar()) })
-	if not before: return "Your first!"
+	if not before: return FIRST
 	if caught.size > before.biggest: return "Your biggest!"
 	return "Your smallest!" if caught.size < before.smallest else ""

@@ -246,7 +246,7 @@ func _fish(now: Audible, last: Audible, is_me: bool) -> void:
 		&"reel": Sounds.play_at(&"reel", now.at, USUAL)
 		&"toss": Sounds.play_at(&"whip", now.at, USUAL, 0.6)
 		# Whoever has it for longer already carries it from the start
-		&"carry": if last.fishing == &"pull": Sounds.play_at(&"special" if is_me and now.is_new else &"caught", now.at, STEPS, 1.0 if is_me else 0.6)
+		&"carry": if last.fishing == &"pull": Sounds.play_at(&"special" if now.is_special else &"caught", now.at, STEPS, 1.0 if is_me else 0.6)
 		&"": if last.fishing == &"reel" and is_me: Sounds.play(&"missed")
 
 func _cook(now: Audible, last: Audible, is_me: bool) -> void:

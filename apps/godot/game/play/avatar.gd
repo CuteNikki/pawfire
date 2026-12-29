@@ -430,7 +430,7 @@ func hear_all() -> void:
 	now.fishing_time = angler.time
 	now.bobber = angler.spot
 	now.nibbles = angler.nibbles
-	now.is_new = news != ""
+	now.is_special = not angler.caught.is_empty() and Fish.is_special(angler.caught, news == Wardrobe.FIRST)
 	now.meal = skewer.phase
 	now.stage = skewer.stage
 	now.is_crisp = skewer.is_crisp

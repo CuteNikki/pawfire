@@ -32,12 +32,12 @@ var strokes := 0
 # For how long they've been going under, in seconds, or below 0 if they don't
 var sinking := -1.0
 # Fishing: 'cast', 'wait', 'bite', 'reel', 'pull', 'carry', 'toss' or nothing, for how long, where the bobber is, how often something
-# nibbled, and whether they never caught such a one before
+# nibbled, and whether what they caught is something special: a new kind, a rare one or a huge one
 var fishing := &""
 var fishing_time := 0.0
 var bobber := Vector3.ZERO
 var nibbles := 0
-var is_new := false
+var is_special := false
 # Food on a stick: 'get', 'hold', 'roast', ... or nothing, how it is by now ('golden', 'burning', ...), and how many bites they took,
 # chewed and sticks they dropped
 var meal := &""
