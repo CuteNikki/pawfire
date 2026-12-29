@@ -9,10 +9,13 @@ const BEYOND := 1.2
 const LEAST := 0.1
 # Before anything else
 const FIRST := -128
+# How often to look for a menu while there's none, in seconds
+const LOOKS := 0.1
 
 var _camera: Camera3D
 var _sheet := QuadMesh.new()
 var _paint := ShaderMaterial.new()
+var _owed := 0.0
 
 func _init(camera: Camera3D) -> void:
 	_camera = camera
@@ -24,7 +27,11 @@ func _init(camera: Camera3D) -> void:
 	visible = false
 
 # After the camera is where it belongs
-func update() -> void:
+func update(seconds: float) -> void:
+	# It may come a little later than a menu, but has to be gone together with it
+	_owed += seconds
+	if not visible and _owed < LOOKS: return
+	_owed = 0.0
 	var rect := _covered()
 	var size := get_viewport().get_visible_rect().size
 	visible = rect.get_area() > size.x * size.y * LEAST

@@ -686,7 +686,7 @@ func _process(delta: float) -> void:
 	var eyes := view.eyes()
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
-	shield.update()
+	shield.update(seconds)
 	FrameReport.mark(&"camera")
 	_place_labels()
 	FrameReport.mark(&"labels")
