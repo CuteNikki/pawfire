@@ -30,8 +30,8 @@ const PLANE_BOTTOM := 5
 const SNOW_PLOP := 0.25
 # How close to the ground of a puddle one has to end to fall into it, in metres
 const SNOW_ON_GROUND := 0.2
-const OFF_BRANCHES := 2.2
-const BELOW_BRANCHES := 0.5
+# How far from its trunk, next to what's in the way there, a snowball still hit a tree, in metres
+const BY_TRUNK := 0.3
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
 const PAD_TURNS := 2.9
 const PAD_TILTS := 1.9
@@ -57,6 +57,7 @@ var session: Session
 var above := AboveWorld.new()
 var stick := TouchStick.new()
 var orbit := OrbitCamera.new()
+var aside := ViewAside.new()
 var controls: Controls
 var me: Avatar
 var table: AtTable
@@ -143,6 +144,7 @@ func _init(its_session: Session) -> void:
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
+	table.lifted.connect(func(friend: Vector3) -> void: aside.see_across(player, friend, _things()))
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)
@@ -153,7 +155,7 @@ func _init(its_session: Session) -> void:
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
-	heaven.feet.brushed.connect(func(_id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount))
+	heaven.feet.brushed.connect(func(id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount, id == session.you))
 	heaven.feet.ground_at = ground_below
 
 func _ready() -> void:
@@ -330,14 +332,16 @@ func _wet_rod(angler: Angler) -> void:
 	angler.rippled.connect(func(at: Vector3, wide: float) -> void: scene.nature.splashes.ring(at.x, at.z, wide))
 	angler.sprayed.connect(func(at: Vector3, count: int, speed: float) -> void: scene.nature.splashes.spray(at, count, speed))
 
-func _remove_other(id: String) -> void:
+# `at_once` is for when all of them are gone, as the player is somewhere else
+func _remove_other(id: String, at_once := false) -> void:
 	_waiting = _waiting.filter(func(one: Dictionary) -> bool: return one.id != id)
 	var other: RemoteAvatar = others.get(id)
 	if not other: return
 	if other.tag.slot: above.hide_label(AboveWorld.neighbor_slot)
 	above.take_out(other.tag)
 	lamps.remove(other.lamp.light)
-	other.queue_free()
+	if at_once: other.queue_free()
+	else: other.leave()
 	others.erase(id)
 	everyone.erase(id)
 	_animals = []
@@ -353,7 +357,7 @@ func _forget(id: String) -> void:
 func _clear_others() -> void:
 	_waiting.clear()
 	_soon.clear()
-	for id: String in others.keys(): _remove_other(id)
+	for id: String in others.keys(): _remove_other(id, true)
 
 # Adds those who were here before the player, as many as there's time for, and at least one
 func _add_waiting() -> void:
@@ -378,6 +382,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"welcome": _be_welcomed(event)
 		"joined":
 			_add_other(event.player)
+			if others.has(event.player.id): others[event.player.id].come()
 			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
@@ -561,7 +566,21 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 	if scene.things.douse(at) >= 0: noises.hiss(at)
 	noises.snow(at, &"breaks")
 	heaven.flying.burst(at, 1.0, way)
-	if on == &"branches": heaven.flying.burst(at - Vector3(0, BELOW_BRANCHES, 0), OFF_BRANCHES)
+	var tree := _tree_at(at, on)
+	if tree: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+
+# The one whose branches or trunk a snowball hit there, or null
+func _tree_at(at: Vector3, on: StringName) -> Prop:
+	var closest: Prop = null
+	var least := INF
+	for props: Array[Prop] in [Here.land.near(at.x, at.z), _things()]:
+		for prop in props:
+			if not Particles.is_shaky(prop.kind): continue
+			var away := Vector2(at.x - prop.x, at.z - prop.z).length()
+			if away >= least or on == &"solid" and away > prop.radius + BY_TRUNK: continue
+			least = away
+			closest = prop
+	return closest
 
 # --- Feet
 
@@ -571,8 +590,7 @@ func ground_below(at: Vector3) -> StringName:
 
 static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
-	const IN_WATER := 0.05
-	return (at.y < -IN_WATER and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
+	return (at.y < -Footing.AWASH and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
@@ -580,8 +598,8 @@ func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
-func _jump(id: Variant, pose: Pose) -> void:
-	noises.jump(pose.place(), id == session.you)
+func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
+	noises.jump(from, _is_in_water(from), id == session.you)
 	if scene.nature.puddles.is_in(pose.x, pose.z): scene.nature.splashes.puddle(pose.place(), PUDDLE_JUMP)
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
@@ -625,6 +643,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and HeldMouse.is_held() and me.thrower.is_ready:
 		player.snowball()
 		return
+	# While the menu is open, its keys aren't for playing as well. That they are let go of is always heard.
+	if event is InputEventKey and event.pressed and Ui.root.has_keys(): return
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if event is InputEventKey and event.pressed and not event.echo and Keys.code_of(event) == Keys.of(&"snowball") and player.is_playing: player.snowball()
 		elif controls.input(event): get_viewport().set_input_as_handled()
@@ -654,6 +674,8 @@ func _process(delta: float) -> void:
 	var now := ServerClock.here()
 	SharedTime.follow(session.now(), seconds)
 	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.type()
+	# Nor does anyone run on who had a key held when they opened it
+	elif Ui.root and Ui.root.has_keys(): controls.let_go()
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")
 	_look(seconds)
@@ -680,15 +702,16 @@ func _process(delta: float) -> void:
 	# What's there is shown where it is in every picture
 	_finding_owed += seconds
 	if player.neighbor or player.offer or _finding_owed >= FINDS:
-		_finding_owed = 0.0
 		player.find_neighbor()
-		player.find_offer()
+		player.find_offer(_finding_owed)
+		_finding_owed = 0.0
 	player.find_snow(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
 	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
 	view.update(seconds)
 	var eyes := view.eyes()
+	if not view.is_posing() or not player.is_playing: aside.update(player, _things)
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
 	FrameReport.mark(&"camera")
@@ -825,7 +848,14 @@ func _place_labels() -> void:
 	me.tag.strength = swimming.left() if player.is_playing and player.sinking < 0 and (me.animal.swims() or swimming.time > 0.0) else -1.0
 	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0 or me.tag.strength >= 0: above.place(me.tag, me.label_spot())
 	else: above.hide_label(me.tag)
+	# Only what there is to press has to stay off it
+	var is_seen: bool = me.animal.visible and player.is_playing and (player.offer or player.neighbor)
+	above.head = _head_of(me) if is_seen else Vector3.INF
+	var friend: RemoteAvatar = others.get(player.neighbor.get("id", "")) if is_seen else null
+	above.friend_head = _head_of(friend) if friend and friend.visible else Vector3.INF
 	above.update(orbit.camera)
+
+static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE
 
 # Not where the player sees bare trees
 func _drop_leaf(tree: Prop, at: Vector3, nature: StringName, moment: float) -> void:
@@ -983,7 +1013,8 @@ func _listen(seconds: float) -> void:
 	ambience.lightning = heaven.lightning if weather.is_stormy() else {}
 	ambience.fireworks = heaven.fireworks
 	ambience.is_home = not player.is_playing
-	ambience.has_roof = Surfaces.has_roof_above(Here.land, me.at())
+	ambience.flames = scene.things.flames_near(me.at())
+	ambience.roof = Surfaces.roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()
 	ambience.gulls = scene.creatures.gulls()

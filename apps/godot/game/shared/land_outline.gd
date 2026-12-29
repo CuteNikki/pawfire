@@ -66,6 +66,26 @@ func distance_to(x: float, z: float) -> float:
 	return 0.0 if is_inside else sqrt(least)
 
 
+## Where someone goes on along the edge who would get further out than that: the closest spot that isn't.
+func brought_in(x: float, z: float, out: float) -> Point:
+	var least := INF
+	var near_x := 0.0
+	var near_z := 0.0
+	for k in range(0, _sides.size(), SIDE):
+		var dx := _sides[k + 2] - _sides[k]
+		var dz := _sides[k + 3] - _sides[k + 1]
+		var length := _sides[k + 4]
+		var part := clampf(((x - _sides[k]) * dx + (z - _sides[k + 1]) * dz) / (length * length), 0, 1)
+		var on_x := _sides[k] + dx * part
+		var on_z := _sides[k + 1] + dz * part
+		var far := Exact.hypot(x - on_x, z - on_z)
+		if far >= least: continue
+		least = far
+		near_x = on_x
+		near_z = on_z
+	return Point.new(near_x + (x - near_x) * out / least, near_z + (z - near_z) * out / least)
+
+
 ## Whether a spot is further out than that.
 func is_beyond(x: float, z: float, out: float) -> bool:
 	var sure := _inner + out

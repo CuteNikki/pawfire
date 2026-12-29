@@ -29,6 +29,13 @@ const FADES := 0.85
 const BIAS := -0.3
 const NORMAL_BIAS := 0.6
 
+# Clouds spread the light of the sun, so shadows fade with how much of the sky they cover, from here to there, until this much of them is
+# left. That keeps what stands on the ground from floating. Where nothing was in the way of the sun, nothing changes.
+const CLOUDED := Vector2(0.1, 0.95)
+const CLOUDED_LEFT := 0.45
+# In steps this small, which nobody sees
+const FADE_STEP := 0.004
+
 const MODE := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 var reach := REACH
@@ -59,6 +66,11 @@ func set_kind(shadows: String, distance: String) -> void:
 	RenderingServer.directional_shadow_atlas_set_size(PIXELS[shadows], true)
 	# The same for every setting, only softer on a computer than on a phone: each quality takes shaders of its own
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if Settings.is_phone() else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+
+# `overcast` is how much of the sky is covered, from 0 to 1
+func fade(overcast: float) -> void:
+	var left := snappedf(lerpf(1.0, CLOUDED_LEFT, smoothstep(CLOUDED.x, CLOUDED.y, overcast)), FADE_STEP)
+	if shadow_opacity != left: shadow_opacity = left
 
 # `way` is that to the sun, and `player` who they are around
 func follow(way: Vector3, player: Vector3, camera: Camera3D) -> void:

@@ -9,7 +9,7 @@ const HEAD := 0.06
 
 func run() -> void:
 	for lies: bool in [false, true]:
-		for by: float in [0.1, -0.5, 1.2, PI / 2.0, -2.2, PI - 0.01]: for frame: float in [1.0 / 30, FRAME, 1.0 / 144]: _gets_there(lies, by, frame)
+		for by: float in [Scoots.WORTH + 0.0005, 0.1, -0.5, 1.2, PI / 2.0, -2.2, PI - 0.01]: for frame: float in [1.0 / 30, FRAME, 1.0 / 144]: _gets_there(lies, by, frame)
 	is_near(Scoots.push(0.1), 0.0, "breathing is no push")
 	is_near(Scoots.push(-Scoots.FASTEST), 1.0, "either way")
 	for does: StringName in [&"sit", &"lie", &"lieLeft", &"lieBack", &"lieRight"]: for by: float in [PI, -PI / 2.0]: _looks_right(does, by)

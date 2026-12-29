@@ -1505,7 +1505,9 @@ func update(state: State, seconds: float) -> void:
 	var target := _pose(state, seconds)
 	var steps := _gait.is_valid() and not state.floating
 	var stands := state.grounded and not state.floating
-	_feet.update(not stands or target.left_down, not stands or target.right_down)
+	# Whoever comes out of the water sets a foot down at once. One that treads on the spot while it shakes itself is no step.
+	var stays := not state.floating and (not stands or (state.speed <= 0.1 and shaking() > 0.0))
+	_feet.update(stays or (stands and target.left_down), stays or (stands and target.right_down))
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
@@ -1912,6 +1914,10 @@ func _pose(state: State, seconds: float) -> Joints:
 	var next := _change.update(to, seconds)
 	# Feet that walk stay where they step, whatever the rest of it does
 	if walking and _change.adapts and not state.floating and not _change.is_about_water: next.copy_legs(to)
+	# Their beat goes on in any case, and each step is heard
+	if walking:
+		next.left_down = to.left_down
+		next.right_down = to.right_down
 	if _change.progress >= 1.0: _change = null
 	_catch_itself(next, does, walking, 1.0 - is_wet, state.ground, seconds)
 	if _head_room < INF and not does: _keep_head_back(next, _head_room)

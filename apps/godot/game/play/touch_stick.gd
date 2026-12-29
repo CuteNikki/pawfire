@@ -53,7 +53,10 @@ func look_again() -> void:
 	visible = not visible
 	_let_go()
 
-func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size")]
+# How much room it takes at the bottom of the screen while it waits, in pixels
+static func room() -> float: return ABOVE + WIDTH * _size_now() + LINE * 4.0
+
+static func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size")]
 
 func _corner() -> Vector2:
 	var half := WIDTH * _size_now() / 2.0
@@ -94,6 +97,9 @@ func _push(by: Vector2) -> void:
 	_knob = by.limit_length(reach)
 	pushed = _knob / reach if _knob.length() / reach >= STILL else Vector2.ZERO
 	queue_redraw()
+
+# Until a finger takes hold of it anew
+func let_go() -> void: if _finger >= 0: _let_go()
 
 func _let_go() -> void:
 	_finger = -1

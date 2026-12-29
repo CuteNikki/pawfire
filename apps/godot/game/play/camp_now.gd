@@ -53,10 +53,10 @@ func follow(sky: Dictionary, now: float, seconds: float) -> bool:
 		for ago in range(WeatherNow.SETTLED_AFTER, 0, -1): _change(Weather.weather_at(sky.weather, season, now - ago * 1000.0), 1.0)
 	_change(weather, 0.0 if is_inf(_owed) else _owed)
 	_owed = 0.0
-	var shown := 0.0
-	if sky.weather.auroras == "always": shown = 1.0
-	elif sky.weather.auroras != "never" and CampTime.has_aurora(sky.time, now): shown = 1.0 - weather_now.overcast
-	aurora = smoothstep(AURORAS.x, AURORAS.y, dark) * shown
+	var kind := "none"
+	if sky.weather.auroras == "always": kind = "always"
+	elif sky.weather.auroras != "never" and CampTime.has_aurora(sky.time, now): kind = "clear"
+	aurora = smoothstep(AURORAS.x, AURORAS.y, dark) * Aurora.seen_in(kind, weather_now.overcast, weather_now.haze)
 	return true
 
 

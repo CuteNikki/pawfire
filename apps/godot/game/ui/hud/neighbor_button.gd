@@ -10,8 +10,14 @@ static func _is_blocked() -> bool: return Ui.game.relation_to(UiState.the.neighb
 static func treat() -> String: return "" if _is_blocked() else str(UiState.the.neighbor.get("treat", ""))
 static func waits() -> bool: return UiState.the.neighbor.get("open", false) and not _is_blocked()
 
+# Which of these it is, and whose, or ""
+static func asks() -> String:
+	var id := str(UiState.the.neighbor.get("id", ""))
+	return "treat " + id if treat() else "hug " + id if waits() else ""
+
 # Takes what they hold out, or hugs them. Returns whether they wait for one of these.
 static func accept() -> bool:
+	if asks() and not KeyTurns.accept.counts(): return true
 	if treat(): Ui.game.accept_food()
 	elif waits(): Ui.game.touch("hug")
 	else: return false

@@ -12,6 +12,8 @@ const WET_SAND := 0.12
 const RAGGED_DIRT := 1.6
 const RAGGED_SAND := 0.6
 const RAGGED_WET := 0.15
+# How far below the sea the ground still only is wet, before anyone there stands in the water, in metres
+const AWASH := 0.05
 # Someone this far above the ground stands on something else, in metres
 const ABOVE := 0.12
 # A fire keeps the ground around it free of snow, this far out in metres
@@ -36,34 +38,36 @@ static func _ragged(x: float, z: float) -> float:
 # whoever asks, by `is_on_ground`.
 static func ground_at(land: Land, x: float, z: float) -> StringName:
 	var height := land.terrain_height(x, z)
-	if height < 0 or land.in_spring(x, height, z) > 0: return &""
+	if height < -AWASH or land.in_spring(x, height, z) > 0: return &""
 	var wavers := _ragged(x, z)
 	if height + wavers * RAGGED_WET < WET_SAND: return &"wetSand"
 	if height + wavers * RAGGED_SAND < sand_line(land, x, z): return &"sand"
 	return &"dirt" if land.bare_distance(x, z) + wavers * RAGGED_DIRT < 0 else &"grass"
 
-# What someone with their feet at `at` stands on: that of the ground, 'wood', 'stone', 'snow', 'puddle', or nothing on cloth
+# What someone with their feet at `at` stands on: that of the ground, 'cloth', 'wood', a 'mushroom', 'stone', 'snow', 'puddle', or nothing in the water
 static func felt_below(land: Land, at: Vector3, snow_cover: float, puddles: Puddles, snow_blown := 0.0) -> StringName:
 	var on: StringName
 	var prop := Surfaces.surface_at(land, at.x, at.z, at.y, ABOVE).prop
 	# The step of a shelter is hardly higher than the ground
 	if is_on_ground(land, at) and not (prop and prop.kind == &"shelter"):
-		on = &"" if Surfaces.is_under_tent(land, at.x, at.z) else ground_at(land, at.x, at.z)
+		on = &"cloth" if Surfaces.is_under_tent(land, at.x, at.z) else ground_at(land, at.x, at.z)
 	else:
 		if prop: on = PropKinds.KINDS[prop.kind].floor
 		elif land.floor_height(at.x, at.z, at.y + ABOVE) > land.terrain_height(at.x, at.z): on = &"wood"
-		if on == &"cloth": on = &""
+		# Next to something nobody gets onto, or with a foot over a slope
+		if not on: on = ground_at(land, at.x, at.z)
 		# Snow never gets to all of a shelter but its roof
 		if prop and prop.kind == &"shelter":
 			var roof := Surfaces.top_of(prop, at.x, at.z)
 			if roof == -INF or at.y < roof - ABOVE: return on
+			on = Shelters.ROOF_FLOORS.get(Shelters.NAMES[prop.shape], on)
 	return felt_at(land, at.x, at.z, on, snow_cover, puddles, snow_blown)
 
 # The same, but `on` is what someone stands on there, on snow once enough of it lies there, in a blizzard also on the ways, and in puddles
 # after it poured
 static func felt_at(land: Land, x: float, z: float, on: StringName, snow_cover: float, puddles: Puddles, snow_blown := 0.0) -> StringName:
 	if on == &"dirt" and puddles and puddles.is_in(x, z): return &"puddle"
-	if snow_cover < DEEP or not on or on == &"wetSand" or on == &"dirt" and snow_blown < DEEP: return on
+	if snow_cover < DEEP or not on or on == &"cloth" or on == &"wetSand" or on == &"dirt" and snow_blown < DEEP: return on
 	# It flies up from rocks and logs as well, where it's too thin for prints
 	var fire := Here.burning_near(x, z)
 	return on if sqrt((x - fire.x) ** 2 + (z - fire.z) ** 2) < MELTED else &"snow"

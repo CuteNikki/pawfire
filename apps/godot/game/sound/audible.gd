@@ -53,11 +53,12 @@ var snow := &""
 var snow_time := 0.0
 
 # Only for `Noises`: how many seconds nothing changed, whether the bell's swing gets faster, and how long until it rings again and until the
-# next bubbles come up
+# next bubbles come up, and what plays the water of a bite
 var _owed := 0.0
 var _rises := false
 var _silent := 0.0
 var _gurgles := 0.0
+var _bite: Node = null
 
 # Takes everything that a change can be heard of
 func copy(from: Audible) -> void:

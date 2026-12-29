@@ -10,7 +10,7 @@ extends Node3D
 #   heaven.weather = "storm"                    # one of `WeatherNow.CONDITIONS`
 #   heaven.lightning = { ago = 120.0, turn = 1.0, far = 0.2, shape = 7 }   # the last one, or empty: `Weather.lightning_at`
 #   heaven.season = "winter"                    # or a holiday, such as "pride", which has a rainbow
-#   heaven.aurora = "clear"                     # "none", only where the sky is "clear", or "always"
+#   heaven.aurora = "clear"                     # "none", in "clear" nights, or "always": see `Aurora.seen_in`
 #   heaven.now = clock.now()                    # the server's clock in ms, for what everyone sees at the same time
 #   SharedTime.follow(clock.now(), seconds)     # and for everything that moves by itself
 #   heaven.update(seconds, eyes, camera)        # where the player looks at, whom the shadows are around, and the Camera3D
@@ -151,7 +151,10 @@ static func make_triangle() -> ArrayMesh:
 
 func has_shadows() -> bool: return sun.shadow_enabled
 
-func set_shadows(shadows: String, distance := "usual") -> void: sun.set_kind(shadows, distance)
+func set_shadows(shadows: String, distance := "usual") -> void:
+	sun.set_kind(shadows, distance)
+	# Whoever moves has none of their own then
+	ContactShadow.under_everyone = shadows == "off" or shadows == "static"
 
 # What a camp's sky is like at a moment on the server's clock, the same for everyone. `own` has what the player picked for
 # themselves in the settings, if anything: an hour, a weather, a season, and "on" or "off" for the aurora.
@@ -199,10 +202,9 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	var has_colors := _owed >= COLORS_EVERY or daylight.behind > BEHIND or weathers.flash != _flash or absf(weathers.haze - _haze) > HAZIER
 	if has_colors: daylight.update(hour, _owed, weathers.overcast, weathers.gloom, weathers.flash)
 	sun.follow(daylight.source, player, camera)
+	sun.fade(weathers.overcast)
 	# Not before the last of the sunset is gone
-	var shown := 0.0
-	if aurora == "always": shown = 1.0
-	elif aurora == "clear": shown = 1.0 - weathers.overcast
+	var shown := Aurora.seen_in(aurora, weathers.overcast, weathers.haze)
 	var strength := curtains.strength
 	curtains.update(smoothstep(0.7, 1.0, dark) * shown, seconds)
 	if has_colors or curtains.strength != strength: set_light()
