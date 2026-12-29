@@ -17,8 +17,8 @@ const DROPS_FROM := Vector2(1.0, 1.5)
 const AURORA_SEEN := 0.3
 const FIREWORKS_SEEN := 0.4
 # It takes a rocket so many turns to be seen, and there's one in one of those before that
-const ROCKETS_AFTER := 2
-const ROCKETS_BACK := 6
+const ROCKETS_AFTER := 4
+const ROCKETS_BACK := 8
 # What animals do
 const ANIMALS: Array[StringName] = [&"bird", &"butterfly"]
 
@@ -129,8 +129,9 @@ func _find_rocket(one: Avatar, at: float) -> Happenings.Sight:
 	if has_roof(one): return null
 	var turn := floori(at * 1000.0 / Fireworks.EVERY) - ROCKETS_AFTER
 	for back in ROCKETS_BACK:
-		var rocket := Fireworks.rocket_of(turn - back)
-		if rocket: return Happenings.Sight.new(rocket.spot)
+		var rockets := Fireworks.rockets_of(turn - back)
+		if not rockets: continue
+		return Happenings.Sight.new(rockets[floori(Rounds.chance_of([one.animal.who(), "rocket", turn]) * rockets.size())].spot)
 	return null
 
 

@@ -13,7 +13,7 @@ const SEASONS: Array[StringName] = [
 # Sounds that players can turn off by themselves, whatever their group's volume is
 const SOUND_KINDS: Array[StringName] = [
 	&"wind", &"rain", &"thunder", &"waves", &"river", &"birds", &"insects", &"steps", &"bell", &"plants", &"water", &"fishing",
-	&"fire", &"hugs", &"eating",
+	&"fire", &"fireworks", &"hugs", &"eating",
 ]
 
 const QUALITIES: Dictionary[StringName, Dictionary] = {

@@ -110,6 +110,11 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	# quieter there as soon as it's too much.
 	strike = { group = NATURE, level = 0.84, varies = 0.06 },
 	thunder = { group = NATURE, level = 0.89, varies = 0.1 },
+	# Fireworks, from as far away as they are
+	firework = { group = WORLD, level = 0.72, varies = 0.12 },
+	firework_big = { group = WORLD, level = 0.76, varies = 0.08 },
+	firework_crackle = { group = WORLD, level = 0.36, varies = 0.12 },
+	firework_rises = { group = WORLD, level = 0.17, varies = 0.18 },
 	# Snowballs
 	snow_scoop = { group = WORLD, level = 0.25, varies = 0.08 },
 	snow_press = { group = WORLD, level = 0.21, varies = 0.08 },
@@ -140,6 +145,7 @@ const KINDS: Dictionary[StringName, Array] = {
 	],
 	&"fishing": [&"whip", &"bobber", &"nibble", &"bite", &"reel", &"caught", &"special", &"missed"],
 	&"fire": [&"fire", &"flare", &"torch", &"lantern", &"out", &"sizzle", &"hiss", &"hiss_in_snow"],
+	&"fireworks": [&"firework", &"firework_big", &"firework_crackle", &"firework_rises"],
 	&"hugs": [&"clothes", &"pat", &"stroke"],
 	&"eating": [&"munch", &"crunch", &"chew"],
 }
