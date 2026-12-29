@@ -97,6 +97,19 @@ func _dances() -> void:
 			is_true(stamps > 0 or lifted < 0.03, "%s: nothing is heard of feet that get up to %.1f cm" % [one.title, lifted * 100.0])
 			is_equal(one.animal.steps(), 0, "%s: steps of someone who walks" % one.title)
 			one.animal.free()
+	# Nothing of that is worked out for those who are too far away to be heard, who can wait in between like all the others there
+	var far := EveryWay.new({}).does(&"dance", 0)
+	far.animal.is_heard = false
+	var most := 0.0
+	for i in OFTEN * LASTS:
+		_go(far)
+		if i > SETTLED: most = maxf(most, far.animal.moves)
+	is_equal(far.animal.stamps(), 0, "nothing is heard of a dance far away")
+	is_true(most > 0.0 and most < INF, "how fast it moves is known: %.1f m/s" % most)
+	far.animal.is_heard = true
+	for i in OFTEN * LASTS: _go(far)
+	is_true(far.animal.stamps() > 2, "it's heard from the moment someone comes closer: %d" % far.animal.stamps())
+	far.animal.free()
 	for named: StringName in [&"idle", &"sit", &"lie", &"sleep"]:
 		var one := EveryWay.new({}).does(named, 0)
 		for i in OFTEN * LASTS: _go(one)

@@ -45,11 +45,14 @@ func _somebody() -> RemoteAvatar:
 	root.add_child(one)
 	return one
 
-# Whoever only stands there may wait for a moment until they move again, but not whoever dances, sits down or only just comes
+# Whoever only stands there may wait for a moment until they move again, whoever dances only as long as nobody sees or hears that, and not
+# whoever sits down or only just comes
 func _moves_all_the_time() -> void:
 	const SECONDS := 2.0
 	# In the game that's when they begin, as they wait until they are there
 	const FIRST := 0.1
+	# What `RemoteAvatar.IN_TIME` is for the most patient of them
+	const IN_A_SECOND := 24
 	var one := _somebody()
 	var all := roundi(SECONDS / FRAME)
 	_shown(one, SECONDS, true)
@@ -61,7 +64,7 @@ func _moves_all_the_time() -> void:
 	for number in 8:
 		one.act_out(&"dance", Choreography.new(number, 0))
 		_shown(one, FIRST, true)
-		is_equal(_shown(one, SECONDS, true), all, "dance %d moves in every frame" % number)
+		is_true(_shown(one, SECONDS, true) >= SECONDS * IN_A_SECOND, "dance %d is in time" % number)
 	for lasting: StringName in [&"sit", &"lie", &"sleep"]:
 		one.animal.stop_looping()
 		_shown(one, SECONDS, true)

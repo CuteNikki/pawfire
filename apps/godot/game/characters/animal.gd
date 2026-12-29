@@ -631,6 +631,8 @@ var _feet := Gait.new()
 var _stamping := Gait.new()
 const STAMPS_FROM := 0.03
 const STAMPS_BELOW := 0.018
+## Whether anyone is close enough to hear them, or it isn't worked out.
+var is_heard := true
 ## How it keeps above deep water without a swim ring.
 var swimming := Swimming.new()
 var _swims := false
@@ -1621,7 +1623,7 @@ func _feel_moves(state: State, seconds: float) -> void:
 	_right_paw_before = right_paw
 	_left_foot_before = left_foot
 	_right_foot_before = right_foot
-	if not seconds or not state.grounded or state.sinking or _change or _landing.is_on() or is_touch(emote) or _uses_feet() or is_patted() or snow.is_there or shaking() > 0.0 or is_burning():
+	if not seconds or not state.grounded or state.sinking or _change or _landing.is_on() or is_touch(emote) or is_patted() or snow.is_there or shaking() > 0.0 or is_burning():
 		moves = INF
 		return
 	moves = maxf(sqrt(most) / seconds, maxf(_tail.swings() * TAIL_REACHES, _ears.swings() * EARS_REACH))
@@ -1631,18 +1633,19 @@ func _feel_moves(state: State, seconds: float) -> void:
 
 ## Hears its feet come down from how high they are, whatever it does with them. Those who sit and lie only move them.
 func _stamp(state: State) -> void:
-	if not emote or emote == &"sit" or is_lying(emote) or not state.grounded or state.speed > 0.1 or state.floating: _stamping.stand()
+	if not is_heard or not emote or emote == &"sit" or is_lying(emote) or not state.grounded or state.speed > 0.1 or state.floating: _stamping.stand()
 	else: _stamping.update(_touches(_left_leg * _left_foot, _stamping.left_down), _touches(_right_leg * _right_foot, _stamping.right_down))
 
 
+## How high the soles are above what it stands on, by which feet are down.
+static var _soles_at: float = GAP + LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
 func _touches(foot: Transform3D, was_down: bool) -> bool:
-	var level := GAP + LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
-	var high := minf((_hips * (foot * LegJoints.HEEL)).y, (_hips * (foot * LegJoints.TOES)).y) - level
+	var high := minf((_hips * (foot * LegJoints.HEEL)).y, (_hips * (foot * LegJoints.TOES)).y) - _soles_at
 	return high < (STAMPS_FROM if was_down else STAMPS_BELOW)
 
 
-## Whether its feet are heard, or will be soon: when it dances or hops.
-func _uses_feet() -> bool: return emote == &"dance" or _stamping.is_going
+## Whether its feet are heard, or will be soon: when it dances or hops. They have to come down in time, however slowly it moves.
+func uses_feet() -> bool: return is_heard and (emote == &"dance" or _stamping.is_going)
 
 
 ## The dance or the hug, while it's at it.

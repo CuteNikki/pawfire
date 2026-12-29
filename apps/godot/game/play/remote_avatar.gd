@@ -25,6 +25,8 @@ const CALM_FAR := 1.0 / 12
 const CALM_UNSEEN := 1.0 / 3
 const CALM_AWAY := 1.0
 const SOFTER := 3.0
+# Nor longer than this while a foot of theirs may come down, or it would be heard too late
+const IN_TIME := 1.0 / 30
 # How fast a lantern or a fish on a hook seems to swing, in m/s
 const SWINGS := 0.15
 # What they do with a stick or a snowball that needs no care
@@ -127,6 +129,7 @@ func _cast_held(now: float) -> void:
 func show_at(time: float, now: float, seconds: float, view: float, distance: float, away: float, is_seen: bool, is_beside: bool, is_crowded: bool) -> bool:
 	var to := motion.at(time - ServerClock.PLAYBACK_DELAY)
 	animal.set_distance(distance, is_crowded)
+	animal.is_heard = away <= Noises.STEPS
 	if animal.is_far != _is_bare or (_is_bare and now >= _looks_at): _cast_held(now)
 	is_away = not is_beside and distance > AWAY
 	var has_bubbles := tag.has_bubbles()
@@ -179,7 +182,9 @@ func _calm_for(distance: float, is_seen: bool, most: float) -> float:
 	var moves := animal.moves
 	var is_at_it := angler.phase or skewer.makes_room or not (skewer.phase in STILL_THERE and thrower.phase in STILL_THERE)
 	if is_at_it or lamp.on: moves = maxf(moves, SWINGS)
-	if not is_seen and (is_at_it or moves == INF): return 0.0
+	var uses_feet := animal.uses_feet()
+	if not is_seen and (is_at_it or uses_feet or moves == INF): return 0.0
+	if uses_feet: most = minf(most, IN_TIME)
 	if is_away: return CALM_AWAY
 	if not moves: return most
 	var until := STEP * distance * Animal.pixel / minf(1.0, Animal.fineness) / moves
