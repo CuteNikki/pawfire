@@ -33,11 +33,11 @@ func _shadows() -> void:
 	is_near(_heaven.sun.shadow_opacity, 1.0, "shadows in clear weather")
 	for weather in CLOSED:
 		is_true(_turn(weather) < JUMP, "shadows fade without a jump in " + weather)
-		is_true(_heaven.sun.shadow_opacity > 0.0 and _heaven.sun.shadow_opacity < 0.4, "shadows in %s are faint, but not gone: %s" % [weather, _heaven.sun.shadow_opacity])
+		is_true(_heaven.sun.shadow_opacity > 0.0 and _heaven.sun.shadow_opacity < 0.5, "shadows in %s are faint, but not gone: %s" % [weather, _heaven.sun.shadow_opacity])
 		is_true(_turn("clear") < JUMP, "shadows come back without a jump after " + weather)
 		is_near(_heaven.sun.shadow_opacity, 1.0, "shadows after " + weather, 0.02)
 	_turn("cloudy")
-	is_true(_heaven.sun.shadow_opacity > 0.4 and _heaven.sun.shadow_opacity < 0.9, "shadows between clouds: %s" % _heaven.sun.shadow_opacity)
+	is_true(_heaven.sun.shadow_opacity > 0.5 and _heaven.sun.shadow_opacity < 0.9, "shadows between clouds: %s" % _heaven.sun.shadow_opacity)
 
 func _auroras() -> void:
 	_hour = NIGHT

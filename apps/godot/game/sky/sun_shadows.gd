@@ -32,7 +32,7 @@ const NORMAL_BIAS := 0.6
 # Clouds spread the light of the sun, so shadows fade with how much of the sky they cover, from here to there, until this much of them is
 # left. That keeps what stands on the ground from floating. Where nothing was in the way of the sun, nothing changes.
 const CLOUDED := Vector2(0.1, 0.95)
-const CLOUDED_LEFT := 0.25
+const CLOUDED_LEFT := 0.45
 # In steps this small, which nobody sees
 const FADE_STEP := 0.004
 
