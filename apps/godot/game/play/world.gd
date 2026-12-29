@@ -10,8 +10,6 @@ const OFTEN := 1.0 / 75
 const QUITE_OFTEN := 1.0 / 125
 # And whether there's anything or anyone to do something with, while there isn't yet
 const FINDS := 1.0 / 15
-# And what everyone does that can be heard: a sound that comes a frame later doesn't seem late
-const HEARS := 1.0 / 32
 # A frame never counts for more than this, so a pause doesn't end in a leap
 const LONGEST_FRAME := 0.05
 # How many ms of a frame there are for making the characters of those who are here already
@@ -107,7 +105,7 @@ var shield: Shield
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
 var _finding_owed := FINDS
-var _hearing_owed := HEARS
+var _hearing_owed := OFTEN
 # Seconds since small animals last moved
 var _creatures_owed := 0.0
 
@@ -950,7 +948,7 @@ func _find_walkers(seconds: float) -> void:
 func _listen(seconds: float) -> void:
 	Sounds.listen(me.at(), orbit.yaw)
 	_hearing_owed += seconds
-	if _hearing_owed < HEARS: return
+	if _hearing_owed < OFTEN: return
 	seconds = _hearing_owed
 	_hearing_owed = 0.0
 	for id: String in everyone:
