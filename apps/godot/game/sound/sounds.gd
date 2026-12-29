@@ -70,8 +70,10 @@ static var _the: Sounds
 var settings := USUAL.duplicate()
 var ears := AudioListener3D.new()
 var _cooked: Dictionary[StringName, Cooked] = {}
-# Which variant of each came last, and when
-var _last: Dictionary[StringName, Vector2i] = {}
+# Which variant of each came last, and when, in ms: those from around the player, and their own, which nobody else gets in the way of
+var _last: Dictionary[StringName, int] = {}
+var _others_at: Dictionary[StringName, int] = {}
+var _own_at: Dictionary[StringName, int] = {}
 var _free: Array[AudioStreamPlayer] = []
 var _free_around: Array[AudioStreamPlayer3D] = []
 var _playing := 0
@@ -217,11 +219,13 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 		_soon.append({ at = now + after * 1000.0, name = name, volume = volume, pitch = pitch, place = place })
 		return
 	var one := cooked(name)
-	var last: Vector2i = _last.get(name, Vector2i(-1, -APART))
-	if one == null or _playing >= MOST or now - last.y < APART: return
+	var is_own := place == null
+	var before := _own_at if is_own else _others_at
+	if one == null or (_playing >= MOST and not is_own) or now - before.get(name, -APART) < APART: return
 	var count := one.variants.size()
-	var variant := (last.x + 1 + randi() % maxi(1, count - 1)) % count if take < 0 else take % count
-	_last[name] = Vector2i(variant, now)
+	var variant: int = (_last.get(name, -1) + 1 + randi() % maxi(1, count - 1)) % count if take < 0 else take % count
+	_last[name] = variant
+	before[name] = now
 	var recipe := SoundRecipes.ALL[name]
 	var varies: float = recipe.get(&"varies", 0.0)
 	var player := _player(place)
