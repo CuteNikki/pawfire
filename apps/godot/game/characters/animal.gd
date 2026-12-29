@@ -209,6 +209,12 @@ const RAISED_FROM := 0.1
 const PASS_TRIES := 5
 ## How long tails and ears of those far away stay as they are, in seconds.
 const FAR_SWINGS := 1.0 / 45.0
+## For how fast it moves: a spot on its head that goes along with every turn of it, how far the end of a tail and the tips of ears are from
+## where they turn, in metres, and how fast hearts, Zs and a mouth that talks seem to go, in m/s.
+const FACE_AT := Vector3(0.12, 0.2, 0.2)
+const TAIL_REACHES := 0.25
+const EARS_REACH := 0.12
+const FLOATS_UP := 0.35
 ## By how much an arm can turn before it's worked out again how it hangs, in radians: up close, and from far away.
 const SAME := 0.003
 const SAME_FAR := 0.045
@@ -1415,6 +1421,15 @@ func surface_of_head(way: Vector3) -> Vector3: return head_place() * CharacterSh
 
 # Every frame
 
+## How fast the part of it that moved most just did so, in m/s, apart from where it stands: hardly at all for whoever only breathes.
+## Infinite for whatever has to go on in every frame.
+var moves := INF
+var _face_before := Vector3.ZERO
+var _left_paw_before := Vector3.ZERO
+var _right_paw_before := Vector3.ZERO
+var _left_foot_before := Vector3.ZERO
+var _right_foot_before := Vector3.ZERO
+
 func update(state: State, seconds: float) -> void:
 	_time = _time + seconds if state.moment < 0.0 else state.moment / 1000.0 + (_seed % AHEAD)
 	emote_seconds += seconds
@@ -1547,6 +1562,29 @@ func update(state: State, seconds: float) -> void:
 	if not _is_plain: _open_folds(state.grounded and not state.floating, seconds)
 	_show_bones()
 	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
+	_feel_moves(state, seconds)
+
+
+## Finds out how fast it moves, from where its paws, its feet and its head were the last time, and how fast what hangs from it swings.
+func _feel_moves(state: State, seconds: float) -> void:
+	var face := _head * FACE_AT
+	var left_paw := _chest * _left_hangs.paw
+	var right_paw := _chest * _right_hangs.paw
+	var left_foot := _hips * (_left_leg * LegJoints.SOLE)
+	var right_foot := _hips * (_right_leg * LegJoints.SOLE)
+	var most := maxf(maxf(face.distance_squared_to(_face_before), maxf(left_paw.distance_squared_to(_left_paw_before), right_paw.distance_squared_to(_right_paw_before))),
+		maxf(left_foot.distance_squared_to(_left_foot_before), right_foot.distance_squared_to(_right_foot_before)))
+	_face_before = face
+	_left_paw_before = left_paw
+	_right_paw_before = right_paw
+	_left_foot_before = left_foot
+	_right_foot_before = right_foot
+	if not seconds or not state.grounded or state.sinking or _change or _landing.is_on() or is_touch(emote) or is_patted() or snow.is_there or shaking() > 0.0 or is_burning():
+		moves = INF
+		return
+	moves = maxf(sqrt(most) / seconds, maxf(_tail.swings() * TAIL_REACHES, _ears.swings() * EARS_REACH))
+	if _cloth: moves = maxf(moves, _cloth.swings())
+	if _talking > 0.0 or (_hearts and _hearts.is_on()) or (_snores and _snores.is_on()): moves = maxf(moves, FLOATS_UP)
 
 
 ## The dance or the hug, while it's at it.

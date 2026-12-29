@@ -14,8 +14,16 @@ const LONGEST_FRAME := 0.05
 const ARRIVALS := 4.0
 # How long someone who joins waits for what only camps need, in seconds
 const WAITS := 6.0
-# How big a ball around someone is, for them and their shadow to be in the picture, in metres
+# How big a ball around the middle of someone is, for them and their shadow to be in the picture, and for them alone with whatever they hold,
+# in metres, and how high up that middle is
 const AROUND := 3.0
+const BODY := 1.5
+const MIDDLE := Vector3(0.0, 0.5, 0.0)
+# Where `Camera3D.get_frustum` has those of its sides
+const PLANE_LEFT := 2
+const PLANE_TOP := 3
+const PLANE_RIGHT := 4
+const PLANE_BOTTOM := 5
 # How big a snowball is for the water, where 1 is a character, how much snow falls out of a tree that one hits, and how far below
 const SNOW_PLOP := 0.25
 # How close to the ground of a puddle one has to end to fall into it, in metres
@@ -95,7 +103,6 @@ var _walkers := {}
 var _audible := {}
 var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
-var _others_in_view: Array[Plane] = []
 # Whether it's only made to look like night for a picture that nobody sees
 var _tries_night := false
 var _points_at_board := false
@@ -736,18 +743,21 @@ func _show_others(now: float, seconds: float) -> void:
 	Animal.pixel = Animal.usual_pixel * 1080.0 / maxf(1.0, above.size.y) * tan(deg_to_rad(camera.fov / 2)) / tan(deg_to_rad(25.0))
 	# However many there are, the player's own is always one of the first to look at
 	me.animal.set_distance(player.eyes().distance_to(from), false)
-	_others_in_view = camera.get_frustum()
+	# Whoever is behind the camera is outside of one of its sides as well
+	var sides := camera.get_frustum()
+	var left := sides[PLANE_LEFT]
+	var right := sides[PLANE_RIGHT]
+	var top := sides[PLANE_TOP]
+	var bottom := sides[PLANE_BOTTOM]
+	var here := me.at()
 	var names: StringName = Settings.of(&"names")
 	for id in others:
 		var other := others[id]
 		var at := other.at()
-		var is_seen := true
-		for plane in _others_in_view:
-			if plane.distance_to(at) <= AROUND: continue
-			is_seen = false
-			break
+		var middle := at + MIDDLE
+		var outside := maxf(maxf(left.distance_to(middle), right.distance_to(middle)), maxf(top.distance_to(middle), bottom.distance_to(middle)))
 		other.tag.is_nameless = names == &"nobody" or (names == &"friends" and not session.friend_calls.is_close(id))
-		var has_label := other.show_at(session.clock, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(me.at()), is_seen, crowded)
+		var has_label := other.show_at(session.clock, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
 		if has_label or other.tag.slot: above.place(other.tag, other.label_spot())
 		else: above.hide_label(other.tag)
 		# While the player's character poses, nobody stands in front of the camera
