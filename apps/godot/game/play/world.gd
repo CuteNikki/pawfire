@@ -22,6 +22,11 @@ const SNOW_PLOP := 0.25
 const SNOW_ON_GROUND := 0.2
 const OFF_BRANCHES := 2.2
 const BELOW_BRANCHES := 0.5
+# The same for snow that slides off a tree by itself, how wide next to a snowball, and how loud it lands, up to how many metres away
+const SLIDES := 1.4
+const SLIDES_WIDE := 2.5
+const SLIDES_LOUD := 0.5
+const SLIDES_HEARD := 24.0
 # How fast a controller turns, tilts and zooms the camera when pushed all the way
 const PAD_TURNS := 2.9
 const PAD_TILTS := 1.9
@@ -186,6 +191,8 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
 	next.nature.stirs.shook.connect(_stir)
+	next.nature.slides.slid.connect(_let_snow_go)
+	next.nature.slides.landed.connect(_land_snow)
 	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
@@ -249,6 +256,7 @@ func _show_animals() -> void:
 	scene.things.shows_animals = are_shown
 	# Nor does anything move in the bushes
 	scene.nature.stirs.are_out = player.is_playing
+	scene.nature.slides.are_out = player.is_playing
 
 func _follow_session(what: StringName) -> void:
 	match what:
@@ -586,6 +594,15 @@ func _stir(stir: Stirs.Stir, shake: Stirs.Shake) -> void:
 	if shake != stir.shakes[-1] or not stir.has_bird or camp_now.dark > Flock.BEDTIME.x: return
 	var bird := scene.creatures.flush(stir, shake.from)
 	if bird: causes.stir(stir, shake.from, bird)
+
+# --- Snow in the trees
+
+# Some of it slides off a pine, and falls into the snow below
+func _let_snow_go(at: Vector3) -> void: if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.burst(at, SLIDES, Vector3.ZERO, SLIDES_WIDE)
+
+func _land_snow(at: Vector3, take: int, higher: float) -> void:
+	Sounds.play_take(&"snow_hits", take, higher, at, SLIDES_HEARD, SLIDES_LOUD)
+	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.burst(at, SLIDES, Vector3.ZERO, SLIDES_WIDE)
 
 # --- Every frame
 

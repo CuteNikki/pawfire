@@ -279,11 +279,11 @@ func thump(at: Vector3, ground: StringName, strength: float) -> void:
 	var out := func() -> Vector3: return Vector3(1, 0, 0).rotated(Vector3.UP, randf() * TAU) * randf_range(0.4, 1.2) * (0.6 + strength)
 	bits(at, ground, roughly(2 + strength * 9), 1 + strength * 1.5, out)
 
-# A snowball breaks apart, or snow falls off something: up to 1 for the most of it, going on `way` a little
-func burst(at: Vector3, much: float, way := Vector3.ZERO) -> void:
+# A snowball breaks apart, or snow falls off something: up to 1 for the most of it, going on `way` a little, `wide` times as wide as a snowball
+func burst(at: Vector3, much: float, way := Vector3.ZERO, wide := 1.0) -> void:
 	var out := func(speed: float, up: float) -> Vector3: return Vector3(randf_range(-1, 1), randf_range(0.1, 1) * up, randf_range(-1, 1)) * speed + way * randf_range(0, 0.16)
-	var spread := func() -> Vector3: return at + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.08
-	for i in roughly(7 * much): puff(spread.call(), SeasonLook.linear(DUST[&"snow"]), 0.12, out.call(1.3, 0.7))
+	var spread := func() -> Vector3: return at + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.08 * wide
+	for i in roughly(7 * much): puff(spread.call(), SeasonLook.linear(DUST[&"snow"]), 0.12 * wide, out.call(1.3, 0.7))
 	for i in roughly(18 * much): flake(&"grain", spread.call(), SeasonLook.linear(GRAINS[&"snow"]), out.call(1.7, 1.5))
 
 # Leaves on the ground fly up again around someone's feet. Whether there were any.

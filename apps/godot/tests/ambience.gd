@@ -19,6 +19,7 @@ func run() -> void:
 	over_water()
 	fire()
 	hot_spring()
+	slides()
 	loops()
 	gusts()
 	air()
@@ -133,6 +134,34 @@ func hot_spring() -> void:
 	var loud: Array[float] = []
 	for away: float in [0.0, 2.5, 6.0, 10.0, 14.0]: loud.append(listen(above(spring.x + away, spring.z, 0.3), 5.0)._bubbles._wanted)
 	is_true(loud[0] > 0.99 and loud[1] > 0.8 and loud[2] > 0.3 and loud[3] > 0.05 and loud[4] < 0.004, "a hot spring gets quieter over some steps: %s" % [loud])
+
+func slides() -> void:
+	var pines: Array[Prop] = Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"pine")
+	var told: Array[Array] = [[], []]
+	for screen in 2:
+		var slides := Slides.new()
+		slides.settle(Here.land.props)
+		var from := [Vector3.ZERO]
+		slides.slid.connect(func(at: Vector3) -> void: from[0] = at)
+		slides.landed.connect(func(at: Vector3, take: int, higher: float) -> void: told[screen].append([from[0], at, take, higher]))
+		for snow_cover: float in [0.0, 1.0]:
+			SharedTime.exact = BEGINS
+			while SharedTime.exact < BEGINS + 600.0:
+				SharedTime.exact += [FRAME, 0.013][screen]
+				slides.update(above(30 + screen, -40), snow_cover)
+			if snow_cover == 0.0: is_equal(told[screen].size(), 0, "no snow falls where none is")
+	is_equal(told[0], told[1], "both see the same snow fall")
+	is_true(told[0].size() > 10 and told[0].size() < 40, "%d times in 10 minutes" % told[0].size())
+	for one: Array in told[0]:
+		var from: Vector3 = one[0]
+		is_true(from.y > one[1].y + 0.4, "it falls")
+		is_true(pines.any(func(pine: Prop) -> bool: return Vector2(pine.x - from.x, pine.z - from.z).length() < 2.1 * pine.scale and from.y > pine.y and from.y < pine.y + 5.0 * pine.scale), "out of a pine: %s" % from)
+	# Nobody sees what is inside of the branches
+	var faces: PackedVector3Array = load(Nature.SHAPES).meshes["pine"].get_faces()
+	for edge in Slides.EDGES:
+		var wide := 0.0
+		for at in faces: if absf(at.y - edge.y) < 0.2: wide = maxf(wide, Vector2(at.x, at.z).length())
+		is_true(absf(edge.x - wide) < 0.1, "branches end %.2f m out at a height of %.1f m, where snow falls %.2f m out" % [wide, edge.y, edge.x])
 
 # --- Everyone hears the same
 

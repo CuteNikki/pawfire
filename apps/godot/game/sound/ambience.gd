@@ -436,13 +436,13 @@ func _songs() -> float: return lerpf(AFTER_DAWN, 1.0, smoothstep(DAWN[0], DAWN[1
 
 # One of the squares around the player, the same one for everyone who is close to it
 static func _square_around(kind: StringName, ears: Vector3, random: PawRandom) -> Vector2i:
-	return Vector2i(_square(ears.x / SQUARES[kind], int(random.next() * 3)), _square(ears.z / SQUARES[kind], int(random.next() * 3)))
+	return Vector2i(square_near(ears.x / SQUARES[kind], int(random.next() * 3)), square_near(ears.z / SQUARES[kind], int(random.next() * 3)))
 
 # Whether there's grass at a spot, instead of sand, the ground of a camp, a tent or another roof
 static func _is_meadow(place: Vector3) -> bool:
 	return Footing.ground_at(Here.land, place.x, place.z) == &"grass" and not Surfaces.is_under_roof(Here.land, place.x, place.z, NEXT_TO_TENT)
 
-static func _square(at: float, one: int) -> int:
+static func square_near(at: float, one: int) -> int:
 	var first := floori(at) - 1
 	return first + posmod(one - first, 3)
 
