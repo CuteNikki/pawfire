@@ -270,12 +270,14 @@ func set_light() -> void:
 	var air := light.amounts[Daylight.AIR] * (1.0 + strength * AURORA_BRIGHTER) + flash * LIT_AIR
 	tell("sun_light", vector(light.colors[Daylight.SUN], light.amounts[Daylight.SUNLIGHT] / PI))
 	tell("sun_way", daylight.source)
-	tell("air_above", vector(above, air / PI))
+	# What bursts above the island lights it up for a moment
+	var burst := vector(fireworks.light) if fireworks else Vector3.ZERO
+	tell("air_above", vector(above, air / PI) + burst)
 	tell("air_below", vector(light.colors[Daylight.BELOW], air / PI))
 	tell("haze_color", vector(light.colors[Daylight.HORIZON].lerp(Daylight.flash_color, flash * LIT_HAZE)))
 	tell("dark", dark)
 	tell("daylight", vector(daylight.tint))
-	tell("mirror", vector(daylight.mirror))
+	tell("mirror", vector(daylight.mirror) + burst)
 	tell("overcast", weather_now.overcast)
 	tell("aurora_time", SharedTime.slow())
 	tell("aurora_strength", strength)
