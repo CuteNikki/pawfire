@@ -299,6 +299,18 @@
         });
       }
     </script>
+    <script>
+      // Godot keeps every key from the browser, so nobody could reload the page. What the game has no use for goes to the browser alone: all
+      // that's pressed together with Ctrl or Cmd, but for what changes a text, and F1 to F12. F11 is only the game's own in its programs.
+      const FOR_TEXT = new Set([...'acvxyz', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end', 'backspace', 'delete', 'insert', 'enter']);
+      const isForBrowser = ({ key, ctrlKey, metaKey, altKey }) => {
+        if (/^F\d+$/.test(key)) return true;
+        // Ctrl and Alt together are AltGr on Windows, which writes letters such as @
+        return (ctrlKey || metaKey) && !altKey && !['Control', 'Meta', 'Shift'].includes(key) && !FOR_TEXT.has(key.toLowerCase());
+      };
+      // Only when it goes down: the game has to hear of every key that's let go of, or it would still be held for it
+      addEventListener('keydown', (event) => event.target.id === 'canvas' && isForBrowser(event) && event.stopImmediatePropagation(), true);
+    </script>
     <script src="$GODOT_URL"></script>
     <script>
       const GODOT_CONFIG = $GODOT_CONFIG;
