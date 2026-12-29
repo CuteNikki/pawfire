@@ -65,6 +65,8 @@ class Seen:
 	extends RefCounted
 	var at := Vector3.ZERO
 	var is_wet := false
+	# Whether there was neither water nor a puddle around them
+	var is_dry := false
 	var next := 0.0
 	var steps := 0
 	# Whether they were on their way up, or down, so fast that the water notices
@@ -277,6 +279,8 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 		elif last.at.distance_squared_to(at) > APART * APART:
 			last.at = at
 			_leave_wake(id)
+		# Whoever just stands there on dry ground gets no wetter
+		elif last.is_dry and last.at == at and last.steps == steps and (not puddles or puddles.level <= 0): continue
 		# Most of them are nowhere near any
 		var ground := land.terrain_height(at.x, at.z)
 		var warm := land.in_spring(at.x, at.y, at.z)
@@ -311,10 +315,12 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 			else: _leave_wake(id)
 		else:
 			_leave_wake(id)
-			if puddles and puddles.level > 0: _stir_puddle(last, at, speed, who.foot if steps != last.steps else Vector3.INF, seconds)
+			last.is_dry = not puddles or puddles.level <= 0
+			if not last.is_dry: _stir_puddle(last, at, speed, who.foot if steps != last.steps else Vector3.INF, seconds)
 		last.at = at
 		last.steps = steps
 		last.is_wet = wet
+		if wet: last.is_dry = false
 		last.leaps = up > HARD
 		last.falls = up < -HARD
 

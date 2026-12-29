@@ -841,6 +841,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	FrameReport.mark(&"creatures")
 	var splashes := scene.nature.splashes
 	for one: Avatar in everyone.values():
+		if one is RemoteAvatar and one.is_away: continue
 		one.skewer.stir(splashes)
 		var animal := one.animal
 		if animal.sinking() > 0: splashes.struggle(one.at(), animal.sinking(), seconds)
@@ -905,6 +906,11 @@ func _follow_sky() -> void:
 func _find_walkers(seconds: float) -> void:
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
+		# Whoever didn't move at all is as they were
+		if one is RemoteAvatar and one.rests and _visitor_of.has(id):
+			_visitor_of[id].still += seconds
+			_visitor_of[id].is_shown = one.visible
+			continue
 		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO })
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
@@ -936,7 +942,9 @@ func _listen(seconds: float) -> void:
 	_hearing_owed = 0.0
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		one.hear_all()
+		# Nobody hears anything of those who are further away
+		if one.pose.place().distance_squared_to(me.at()) > Noises.SPLASH * Noises.SPLASH: one.audible.at = one.pose.place()
+		else: one.hear_all()
 		if voice:
 			var heard: Hearing.Heard = voice.heard.get(id)
 			one.show_voice(heard.level if heard else -1.0, heard != null and heard.talks, heard != null and heard.is_silenced)

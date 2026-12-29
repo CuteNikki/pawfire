@@ -61,6 +61,9 @@ func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) 
 	for id: Variant in walkers:
 		var pose: Pose = walkers[id].pose
 		var at := pose.place()
+		if Vector2(at.x - eyes.x, at.z - eyes.z).length_squared() >= NEAR * NEAR:
+			seen.erase(id)
+			continue
 		var last: Seen = seen.get(id)
 		if not last:
 			last = Seen.new()
@@ -71,7 +74,7 @@ func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) 
 			seen[id] = last
 			continue
 		var falls := (last.y - at.y) / seconds
-		if Vector2(at.x - eyes.x, at.z - eyes.z).length_squared() < NEAR * NEAR: walk(id, pose, at, last, falls, walkers[id])
+		walk(id, pose, at, last, falls, walkers[id])
 		last.y = at.y
 		last.falls = falls
 		last.grounded = pose.grounded
