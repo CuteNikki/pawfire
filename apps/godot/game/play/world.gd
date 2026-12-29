@@ -105,6 +105,8 @@ var _walkers := {}
 var _audible := {}
 # Those of everyone, made anew when someone comes or leaves
 var _animals: Array[Animal] = []
+# The player, and those others who don't only stand around in this frame
+var _moved: Array[Avatar] = []
 var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
 # Whether it's only made to look like night for a picture that nobody sees
@@ -341,6 +343,7 @@ func _remove_other(id: String) -> void:
 	others.erase(id)
 	everyone.erase(id)
 	_animals = []
+	_moved.erase(other)
 	_forget(id)
 
 func _forget(id: String) -> void:
@@ -763,18 +766,24 @@ func _show_others(now: float, seconds: float) -> void:
 	var names: StringName = Settings.of(&"names")
 	var hides_all := names == &"nobody"
 	var hides_most := names == &"friends"
+	var time := session.clock.time(now)
+	var is_dressing := view.is_dressing()
+	_moved = [me]
 	for id in others:
 		var other := others[id]
 		var at := other.at()
 		var middle := at + MIDDLE
 		var outside := maxf(maxf(left.distance_to(middle), right.distance_to(middle)), maxf(top.distance_to(middle), bottom.distance_to(middle)))
 		var is_nameless: bool = hides_all or (hides_most and not session.friend_calls.is_close(id))
-		if other.tag.is_nameless != is_nameless: other.tag.is_nameless = is_nameless
-		var has_label := other.show_at(session.clock, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
-		if has_label or other.tag.slot: above.place(other.tag, other.label_spot())
-		else: above.hide_label(other.tag)
+		var tag := other.tag
+		if tag.is_nameless != is_nameless: tag.is_nameless = is_nameless
+		var has_label := other.show_at(time, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
+		if has_label or tag.slot: above.place(tag, other.label_spot())
+		else: above.hide_label(tag)
+		if not other.rests: _moved.append(other)
 		# While the player's character poses, nobody stands in front of the camera
-		other.visible = not other.is_away and (not view.is_dressing() or not _is_in_the_way(at, from))
+		var is_shown := not other.is_away and (not is_dressing or not _is_in_the_way(at, from))
+		if other.visible != is_shown: other.visible = is_shown
 
 func _is_in_the_way(at: Vector3, from: Vector3) -> bool:
 	var eyes := player.eyes()
@@ -788,21 +797,7 @@ func _use_paws(seconds: float) -> void:
 	if _animals.size() != everyone.size():
 		_animals = []
 		for one: Avatar in everyone.values(): _animals.append(one.animal)
-	for one: Avatar in everyone.values():
-		var passed := seconds
-		if one is RemoteAvatar:
-			# What they hold only moves along with them
-			one.holding_owed += seconds
-			if one.rests: continue
-			passed = one.holding_owed
-			one.holding_owed = 0.0
-			one.lamp.reach(passed, one.has_no_paws())
-		var has_no_paws := one.has_no_paws()
-		one.thrower.update(passed, has_no_paws)
-		if one.angler.is_fishing and (one.pose.speed > 0.1 or not one.pose.grounded): one.angler.stop()
-		one.angler.update(passed, has_no_paws)
-		one.skewer.update(passed, time, has_no_paws or one.angler.phase != &"", _animals)
-		one.lamp.update(passed)
+	for one in _moved: one.use_paws(seconds, time, _animals)
 	snowballs.update(seconds, session.you, everyone)
 	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.aimed(), _things())
 	else: snowballs.preview({})

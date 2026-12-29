@@ -120,6 +120,11 @@ var _is_in_fire := false
 # How many times they moved, or what they do went on, by now: whoever looks at everyone in each frame can leave out those who didn't
 var changes := 0
 var _faces := 0.0
+var _name_shown := 1.0
+# How much taller their hat makes them, in metres, and where their name is, with what `changes` was then
+var _taller := 0.0
+var _label_at := Vector3.ZERO
+var _labeled := -1
 var _heard := -1
 # What they were last seen to do that has a word above their head
 var _acts := &""
@@ -131,6 +136,7 @@ func _init(look: Dictionary, its_name := "", level := 0) -> void:
 	skewer = Skewer.new(animal)
 	thrower = Thrower.new(animal)
 	lamp = Lamp.new(animal, look)
+	_measure()
 	for part: Node in [animal, angler, skewer, thrower, lamp]: add_child(part)
 	tag = NameTag.new(its_name)
 	angler.showed.connect(_show_catch)
@@ -141,6 +147,7 @@ func _show_catch(caught: Dictionary) -> void:
 func set_look(look: Dictionary) -> void:
 	animal.set_look(look)
 	lamp.set_look(look)
+	_measure()
 
 func at() -> Vector3: return animal.position
 
@@ -162,10 +169,18 @@ func _burn() -> void:
 	_tail_fire.queue_free()
 	_tail_fire = null
 
-func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
+func _measure() -> void:
+	_taller = CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
+	_labeled = -1
+
+func taller() -> float: return _taller
 func label_spot() -> Vector3:
-	var spot := animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows() - animal.ducks(), 0)
-	return spot + animal.basis.z * animal.ducks() * AHEAD_OF_FEET if animal.ducks() else spot
+	if _labeled == changes: return _label_at
+	_labeled = changes
+	var ducks := animal.ducks()
+	_label_at = animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + _taller + animal.grows() - ducks, 0)
+	if ducks: _label_at += animal.basis.z * ducks * AHEAD_OF_FEET
+	return _label_at
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")
@@ -223,12 +238,15 @@ func _put(to: Pose) -> void:
 		animal.rotation.y = to.yaw
 
 # Hides the names of those who are `away` metres from the player, and what they say from even further
-func fade_label(away: float, is_crowded: bool) -> bool:
+func fade_label(away: float, is_crowded: bool, has_bubbles: bool) -> bool:
 	var names: Array = NAMES_CROWDED if is_crowded and not talks else NAMES
 	# Whoever can be heard has a name
 	var until: float = maxf(names[0], hears_until) if talks else names[0]
-	tag.name_shown = roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
-	return tag.name_shown > 0 or (tag.has_bubbles() and away < BUBBLES_END)
+	var shown := roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
+	if shown != _name_shown:
+		_name_shown = shown
+		tag.name_shown = shown
+	return shown > 0 or (has_bubbles and away < BUBBLES_END)
 
 # Which way is up from what they are on, seen from them
 func _find_slope(to: Pose) -> void:
@@ -431,6 +449,15 @@ func _is_sheltered(spot: Vector3) -> bool:
 
 # Whether they have no paw left to hold something
 func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
+
+# What they do with them after they moved. `time` is the server's clock, and `people` everyone whose food they could look at.
+func use_paws(seconds: float, time: float, people: Array[Animal]) -> void:
+	var has_none := has_no_paws()
+	thrower.update(seconds, has_none)
+	if angler.is_fishing and (pose.speed > STILL or not pose.grounded): angler.stop()
+	angler.update(seconds, has_none)
+	skewer.update(seconds, time, has_none or angler.phase != &"", people)
+	lamp.update(seconds)
 
 # What can be heard of them right now, for `Noises`, and from where. Too far away, that's nothing.
 func hear_all(ears: Vector3) -> void:
