@@ -57,7 +57,7 @@ const PIECES := { &"put": [0.4, 2.1], &"takes": [0.6, 1.7], &"falls": [0.45, 2.6
 
 # What everyone close by was doing a moment ago, by their ids
 var _before: Dictionary[String, Audible] = {}
-var _torch := Sounds.loop(&"fire", true)
+var _torch := Sounds.loop(&"fire", true, 0.5)
 
 # And how loud those are of someone who sneaks or crawls
 const SNEAKS := 0.45

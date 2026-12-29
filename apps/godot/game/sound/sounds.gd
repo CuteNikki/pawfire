@@ -120,8 +120,9 @@ static func play_take(name: StringName, take: int, higher: float, place: Vector3
 # The same from a direction, wherever that is, without the first `skip` seconds of it
 static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0, skip := 0.0) -> void: the()._play(name, volume, pitch, 0.0, place, skip)
 
-# A sound that goes on, silent until it gets a volume. One that comes from somewhere is `placed`.
-static func loop(name: StringName, placed := false) -> SoundLoop: return SoundLoop.new(the(), name, placed)
+# A sound that goes on, silent until it gets a volume. One that comes from somewhere is `placed`. The second one of the same sound has to be
+# `behind` the first, as a share of all of it, or both are heard as one with an echo.
+static func loop(name: StringName, placed := false, behind := 0.0) -> SoundLoop: return SoundLoop.new(the(), name, placed, behind)
 
 # Where the player hears from: their head, turned as the camera is, 0 for looking along -z
 static func listen(at: Vector3, yaw: float) -> void:
