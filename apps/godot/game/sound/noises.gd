@@ -22,6 +22,8 @@ const RUNNING := 6.4
 const HARD := 5.0
 # The hull of a boat is hollow, and lower than planks on the ground
 const HOLLOW := 0.78
+# How loud someone is who jumps up out of the water, next to a step in there
+const LEAVES_WATER := 0.8
 # Someone slower than this in the water isn't getting anywhere
 const DRIFTING := 0.4
 # A little stick falls to the ground, or into a puddle, where it's a lot lighter than a foot: how loud and how high
@@ -84,7 +86,10 @@ static func _of(ground: StringName, speed: float) -> StringName:
 		&"puddle": return &"splat_hard" if speed >= HARD else &"splat"
 	return ground
 
-func jump(at: Vector3, is_me: bool) -> void: Sounds.play_at(&"jump", at, STEPS, OWN if is_me else 1.0)
+# Out of the water it's what comes along and drips off them
+func jump(at: Vector3, in_water: bool, is_me: bool) -> void:
+	if in_water: Sounds.play_at(&"wade", at, USUAL, LEAVES_WATER)
+	else: Sounds.play_at(&"jump", at, STEPS, OWN if is_me else 1.0)
 
 # Back on the ground, up to 1 for the hardest landing. Water has a splash of its own.
 func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool) -> void:

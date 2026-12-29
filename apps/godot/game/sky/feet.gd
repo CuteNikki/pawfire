@@ -11,7 +11,8 @@ extends RefCounted
 
 # A foot, or both, came down there
 signal stepped(id: Variant, pose: Pose, at: Vector3)
-signal jumped(id: Variant, pose: Pose)
+# From where they stood, or swam
+signal jumped(id: Variant, pose: Pose, from: Vector3)
 # Up to 1 for the hardest landing
 signal landed(id: Variant, pose: Pose, strength: float)
 # Someone gets through plants or leaves, which are up to 1 loud
@@ -86,8 +87,9 @@ func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker
 			landed.emit(id, pose, minf(1, hard))
 			if footprints: footprints.leave_both(at, pose.yaw, ground_at.call(at), time)
 	elif not pose.grounded and last.grounded and falls < 0:
-		particles.thump(Vector3(at.x, last.y, at.z), ground_at.call(at), 0)
-		jumped.emit(id, pose)
+		var from := Vector3(at.x, last.y, at.z)
+		particles.thump(from, ground_at.call(at), 0)
+		jumped.emit(id, pose, from)
 	if Vector2(at.x - last.brushed_at.x, at.z - last.brushed_at.z).length_squared() > BRUSH * BRUSH:
 		brush(id, pose, at)
 		if pose.grounded: particles.step(at, pose.yaw, pose.speed, ground_at.call(at), TRAIL, dry)
