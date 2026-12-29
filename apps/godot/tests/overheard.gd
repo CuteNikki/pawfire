@@ -1,0 +1,67 @@
+extends "res://tests/checks.gd"
+# What the real world makes of what the server says and of what feet do on the real first island: which sounds are heard, and when
+
+const ANN := "ann"
+const BEN := "ben"
+
+var session: Session
+var world: World
+var heard: Array[StringName] = []
+
+func run() -> void:
+	session = Session.new(Storage.new("user://test-overheard"), "http://127.0.0.1:1")
+	root.add_child(session)
+	world = World.new(session)
+	root.add_child(world)
+	await world.travel(Land.HUB_SIZE, Land.HUB_SEED)
+	session.you = ANN
+	Sounds.the().played.connect(func(name: StringName, _volume: float, _pitch: float, _place: Variant) -> void: heard.append(name))
+	await jumps()
+	await someone_comes()
+	world.free()
+	session.free()
+
+# What was heard since the last time. The same sound has to wait for a moment until it's heard again.
+func since() -> Array[StringName]:
+	var all := heard.duplicate()
+	heard.clear()
+	await create_timer(0.04).timeout
+	return all
+
+func say(event: Dictionary) -> void:
+	session.apply(event, 0.0)
+	session.heard.emit(event, 0.0)
+
+func pose_at(at: Vector3) -> Dictionary: return { x = at.x, y = at.y, z = at.z, yaw = 0.0, speed = 0.0, grounded = true, low = 0 }
+
+# Out of the water it's the water that is heard, also when they have left it by the time they are seen to jump
+func jumps() -> void:
+	var land := Here.land
+	var fire := Vector3(land.fires[0].x + 3, 0, land.fires[0].z)
+	fire.y = land.terrain_height(fire.x, fire.z)
+	var water := fire
+	while land.terrain_height(water.x, water.z) > -0.3: water.x += 0.5
+	water.y = -0.3
+	for one: Array in [[fire, &"jump"], [water, &"wade"]]:
+		world.player.body.x = one[0].x
+		world.player.body.z = one[0].z
+		Sounds.listen(one[0], 0.0)
+		await since()
+		var pose := Pose.new()
+		pose.x = one[0].x
+		pose.y = one[0].y + 0.4
+		pose.z = one[0].z
+		world.heaven.feet.jumped.emit(ANN, pose, one[0])
+		is_equal(await since(), [one[1]], "a jump from %.1f m" % one[0].y)
+
+# Those who come grow
+func someone_comes() -> void:
+	var at := world.player.body.place() + Vector3(2, 0, 0)
+	say({ type = "joined", player = {
+		id = BEN, number = 1, name = "Ben", look = Looks.random_look(PawRandom.new(7).next), pose = pose_at(at), floatie = false, light = false,
+		fishing = null, carries = null, snack = null, snowball = false, emote = null, afk = false,
+	} })
+	var ben: RemoteAvatar = world.others[BEN]
+	is_true(ben.scale.x < 0.1, "someone who comes begins small")
+	await create_timer(RemoteAvatar.COMES + 0.2).timeout
+	is_near(ben.scale.x, 1.0, "and grows", 0.0001)
