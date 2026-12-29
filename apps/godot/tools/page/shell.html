@@ -334,8 +334,8 @@
         loading.addEventListener('transitionend', ({ target }) => target === loading && loading.remove());
         loading.classList.add('done');
       };
-      // How much of the light is for what's loaded, and the rest for the island
-      const LOADED = 0.6;
+      // How much of the light is for what's loaded, and the rest for the island and the shaders
+      const LOADED = 0.5;
       let part = 0;
       function rise(to) {
         part = Math.max(part, to);
