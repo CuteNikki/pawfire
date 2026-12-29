@@ -6,10 +6,12 @@ extends "res://tests/checks.gd"
 # what goes on, at its strongest. A voice is about -21 from close by, and nothing that goes on may get near it.
 const PLACES := {
 	"what the player has to notice": [-24.5, -22.0, [&"message", &"party_message", &"asked", &"friendly", &"special", &"splash", &"gurgle"]],
-	"messages that matter less": [-32.0, -25.5, [&"whisper", &"joined", &"left", &"sent"]],
+	"messages that matter less": [-32.0, -25.5, [&"whisper", &"joined", &"left", &"sent", &"won", &"over"]],
+	"a quiet warning": [-27.5, -25.5, [&"tired"]],
 	"menus": [-32.0, -27.0, [&"click", &"switch_on", &"switch_off", &"open", &"close", &"wrong", &"talk_on", &"talk_off"]],
 	"every button the mouse passes": [-40.0, -38.0, [&"tick"]],
 	"steps": [-34.5, -33.0, [&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone"]],
+	"fallen leaves beneath a step": [-37.0, -34.5, [&"litter"]],
 	"steps in water": [-30.5, -28.0, [&"wade", &"swim"]],
 	"steps in puddles, through the rain": [-26.0, -24.0, [&"splat", &"splat_hard"]],
 	"jumps": [-37.5, -31.0, [&"jump", &"landing"]],
@@ -17,6 +19,8 @@ const PLACES := {
 	"what paws do": [-37.0, -30.5, [
 		&"rustle", &"bell", &"munch", &"crunch", &"chew", &"clothes", &"pat", &"stroke", &"wings", &"floatie", &"floatie_off", &"lantern", &"out",
 	]],
+	"food that fries, bit by bit": [-42.0, -39.0, [&"sear"]],
+	"food that is golden": [-32.0, -29.0, [&"just_right"]],
 	"fishing": [-34.0, -28.0, [&"bobber", &"nibble", &"bite", &"whip", &"reel", &"missed"]],
 	"something was caught": [-27.0, -26.0, [&"caught"]],
 	"fire that begins": [-29.5, -27.0, [&"flare", &"torch", &"sizzle"]],

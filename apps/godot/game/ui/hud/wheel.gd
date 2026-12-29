@@ -94,6 +94,8 @@ func _show(group: Dictionary) -> void:
 	_aim = Vector2.ZERO
 	_opened_at = Time.get_ticks_msec()
 	_settled_at = _opened_at + SETTLE
+	# Also for a key. The click of a mouse is only heard once.
+	Ui.sound(&"click")
 	_pop()
 	queue_redraw()
 

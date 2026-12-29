@@ -5,7 +5,7 @@ extends RefCounted
 const NAMES: Array[StringName] = [&'hut', &'long', &'round', &'mushroom', &'boat']
 
 ## What's underfoot on top of those with a roof that isn't made of planks.
-const ROOF_FLOORS: Dictionary[StringName, StringName] = { &'mushroom': &'mushroom' }
+const ROOF_FLOORS: Dictionary[StringName, StringName] = { &'mushroom': &'mushroom', &'boat': &'hull' }
 
 ## How high the planks are, and the step before them. Heights are counted from the highest ground below.
 const PLANKS_FLOOR := 0.13

@@ -1175,6 +1175,7 @@ func walk(seconds: float) -> void:
 		if me.animal.swimming.is_tired() and not _was_warned:
 			_was_warned = true
 			me.warn("You're getting tired, swim back!", TIRED_SECONDS)
+			Sounds.play(&"tired")
 	else:
 		_swam = false
 		# Whoever goes back in while still tired is told again

@@ -44,7 +44,8 @@ static func ground_at(land: Land, x: float, z: float) -> StringName:
 	if height + wavers * RAGGED_SAND < sand_line(land, x, z): return &"sand"
 	return &"dirt" if land.bare_distance(x, z) + wavers * RAGGED_DIRT < 0 else &"grass"
 
-# What someone with their feet at `at` stands on: that of the ground, 'cloth', 'wood', a 'mushroom', 'stone', 'snow', 'puddle', or nothing in the water
+# What someone with their feet at `at` stands on: that of the ground, 'cloth', 'wood', the 'hull' of a boat, a 'mushroom', 'stone', 'snow',
+# 'puddle', or nothing in the water
 static func felt_below(land: Land, at: Vector3, snow_cover: float, puddles: Puddles, snow_blown := 0.0) -> StringName:
 	var on: StringName
 	var prop := Surfaces.surface_at(land, at.x, at.z, at.y, ABOVE).prop

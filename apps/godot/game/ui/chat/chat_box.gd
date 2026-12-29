@@ -55,17 +55,20 @@ func open(text := "") -> void:
 		Ui.lend_cursor(self)
 		ChatTalk.pick_reader()
 		opened.emit(true)
+		Ui.sound(&"open")
 	H.fill(self, render())
 	_field.grab_focus()
 	_field.caret_column = _text.length()
 
-func close() -> void:
+# What someone sends has a sound of its own
+func close(is_sent := false) -> void:
 	if not is_open: return
 	is_open = false
 	# It's gone with the next frame, unless someone opens the chat again before that
 	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
 	opened.emit(false)
+	if not is_sent: Ui.sound(&"close")
 	rerender()
 
 func _exit_tree() -> void:
@@ -73,7 +76,7 @@ func _exit_tree() -> void:
 	Ui.game.write(false, "")
 
 # Back to the game, which has the same keys. The menu doesn't need them, but phones do need the room.
-func _done() -> void: if not UiState.the.is_in_menu() or Ui.device == &"touch": close()
+func _done(is_sent: bool) -> void: if not UiState.the.is_in_menu() or Ui.device == &"touch": close(is_sent)
 
 func _input(event: InputEvent) -> void:
 	if is_open and event is InputEventMouseButton and event.pressed and is_instance_valid(_panel) and not _panel.get_global_rect().has_point(event.position): close()
@@ -95,11 +98,12 @@ func _type(text: String) -> void:
 	rerender()
 
 func _write(next: Dictionary) -> void:
+	var is_sent := _text.strip_edges() != ""
 	_type(next.text)
 	if is_open and is_instance_valid(_field):
 		_field.shown = next.text
 		_field.caret_column = next.get("at", next.text.length())
-	if next.closes: _done()
+	if next.closes: _done(is_sent)
 
 func _typed() -> String: return _text.left(_field.caret_column) if is_instance_valid(_field) else _text
 

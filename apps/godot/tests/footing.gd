@@ -36,7 +36,7 @@ func _walk(land: Land) -> void:
 
 # What's underfoot on top of each thing
 func _tops() -> void:
-	const FEELS := { &"mushroom": &"mushroom" }
+	const FEELS := { &"mushroom": &"mushroom", &"boat": &"hull" }
 	var seen := {}
 	for island: Array in [[&"huge", 153], [&"medium", 5], [&"large", 8]]:
 		Here.move_to(island[0], island[1])
@@ -46,5 +46,5 @@ func _tops() -> void:
 			var top := Surfaces.top_of(prop, prop.x + 0.5, prop.z)
 			seen[kind] = true
 			is_equal(Footing.felt_below(Here.land, Vector3(prop.x + 0.5, top, prop.z), 0.0, null), FEELS.get(kind, &"wood"), "on top of the %s" % kind)
-	is_true(seen.has(&"mushroom"), "one is there: %s" % [seen.keys()])
+	is_true(seen.has(&"mushroom") and seen.has(&"boat"), "both are there: %s" % [seen.keys()])
 	is_equal(Noises._of(&"cloth", 1.0), &"tent_floor", "cloth sounds like cloth")

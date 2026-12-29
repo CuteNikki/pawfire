@@ -58,6 +58,21 @@ func played(at: int, table: Dictionary) -> void: set_table(at, table)
 # Whether the game there was over already, as far as `set_table` has heard
 func has_ended(at: int) -> bool: return at < views.size() and views[at].is_known() and views[at].state.ended != null
 
+# What someone hears of a game that ends there with the next `set_table`: &"won", &"over", or nothing if they don't play or got up
+# themselves. Whoever stays when the other one gets up hasn't won much, and whoever was too slow has lost their seat by then.
+func end_for(who: String, at: int, state: Dictionary) -> StringName:
+	if not state.ended or at >= views.size() or has_ended(at): return &""
+	var seat := views[at].seat_of(who)
+	if seat < 0: return &""
+	var has_won: bool = state.ended.winner != null and int(state.ended.winner) == seat
+	if state.ended.how == "left": return &"over" if has_won else &""
+	return &"won" if has_won else &"over"
+
+# Calls it once the piece of the last move there is on the board, which may be right now
+func once_landed(at: int, run: Callable) -> void:
+	if views[at].is_landing(): views[at].landed.connect(run, CONNECT_ONE_SHOT)
+	else: run.call()
+
 # Where someone sits: { table, seat }, or empty
 func seat_of(id: String) -> Dictionary:
 	if not id: return {}

@@ -99,8 +99,9 @@ var nature := &"summer"
 var loose: Dictionary[int, PackedInt32Array] = {}
 var materials: Array[ShaderMaterial] = []
 var _is_made := false
-# Whether there are fallen leaves, or will be soon
+# Whether there are fallen leaves, or will be soon, and those that are shown, by squares of a metre
 var _has_fallen := false
+var _leaves: Dictionary[Vector2i, PackedVector3Array] = {}
 
 # `pause` lets a frame pass every now and then
 func make(its_land: Land, its_shapes: NatureShapes, its_pause: Pause, its_giving_way: GivingWay) -> void:
@@ -594,7 +595,8 @@ func _fallen() -> void:
 		var size := random.between(0.7, 1.3)
 		var color: Color = SeasonLook.drawn(golden if tree.kind == &"birch" else leaves, tree.x, tree.z) if tree else leaves[floori(random.next() * leaves.size())]
 		color *= random.between(0.82, 1.08)
-		kind.crowd.add(x, y + up, z, turn, size, color))
+		kind.crowd.add(x, y + up, z, turn, size, color)
+		kind.tops.append(Vector3(x, y + up, z)))
 
 # The shared ones of another season than the one that's shown
 func flowers_in(its_nature: StringName) -> PackedVector3Array:
@@ -627,6 +629,7 @@ func _let_fall() -> void:
 func _collect() -> void:
 	if not _is_made: return
 	loose.clear()
+	_leaves.clear()
 	var blooming := PackedVector3Array()
 	var always := PackedVector3Array()
 	for number in kinds.size():
@@ -634,6 +637,7 @@ func _collect() -> void:
 		kind.crowd.set_share(amount)
 		var size: float = SIZES[kind.name][SeasonLook.NATURES.find(nature)] if SIZES.has(kind.name) else 1.0
 		kind.crowd.visible = size > 0
+		if size > 0 and kind.name == &"fallen": _sort_leaves(kind.tops.slice(0, roundi(kind.tops.size() * amount)))
 		if size == 0 or not kind.loose: continue
 		var shown := roundi(kind.tops.size() * amount)
 		for i in shown:
@@ -647,6 +651,21 @@ func _collect() -> void:
 	# Without any flowers the bees sleep, and need to know where
 	if blooming: flowers = blooming
 	if always: shared_flowers = always
+
+func _sort_leaves(tops: PackedVector3Array) -> void:
+	for top in tops:
+		var square := Vector2i(floori(top.x), floori(top.z))
+		if not _leaves.has(square): _leaves[square] = PackedVector3Array()
+		_leaves[square].append(top)
+
+# How many fallen leaves lie within so many metres of a spot on the ground
+func leaves_near(at: Vector3, reach: float) -> int:
+	if not _leaves: return 0
+	var found := 0
+	for x in range(floori(at.x - reach), floori(at.x + reach) + 1):
+		for z in range(floori(at.z - reach), floori(at.z + reach) + 1):
+			for leaf: Vector3 in _leaves.get(Vector2i(x, z), PackedVector3Array()): if leaf.distance_squared_to(at) < reach * reach: found += 1
+	return found
 
 # All of the bushes. The same whatever the settings are.
 func bushes() -> Array[Prop]: return _first_bushes(1.0)

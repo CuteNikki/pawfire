@@ -19,6 +19,12 @@ const KINDLE_REACH := 3.5
 const OFFER_TIME := 30000.0
 const STAGE_WORDS := { raw = "raw", warm = "warm", golden = "golden", dark = "dark", burning = "burnt" }
 
+# From when on it fries, how quickly there's more of that the browner it gets, and how uneven it is, from 0 to 1
+const FRIES_FROM := 0.1
+const FRIES := 18.0
+const FRIES_UNEVENLY := 0.35
+const FRIES_WAVES := 2.4
+
 # Nobody eats a boot, or their Blåhaj
 static func is_edible(caught: Dictionary) -> bool: return caught.kind in EDIBLE
 
@@ -27,6 +33,11 @@ static func doneness(snack: Dictionary, now: float) -> float:
 	var seconds: float = SECONDS[snack.food if snack.food is String else "fish"]
 	var until: float = now if snack.taken == null else float(snack.taken)
 	return maxf(0, until - snack.since) / 1000 / seconds
+
+# How many bits of it have fried by then. They come one by one, more and more of them, and never as regular as a clock.
+static func fried_at(done: float) -> int:
+	var all := FRIES * maxf(0.0, minf(done, STAGE_STARTS.burning) - FRIES_FROM) ** 2
+	return floori(all + FRIES_UNEVENLY * sin(all * FRIES_WAVES))
 
 static func stage_at(done: float) -> String:
 	for i in range(STAGES.size() - 1, 0, -1): if done >= STAGE_STARTS[STAGES[i]]: return STAGES[i]

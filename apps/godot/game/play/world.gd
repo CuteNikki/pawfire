@@ -46,6 +46,8 @@ const ROLL_SECONDS := 5.0
 const MISSED_SECONDS := 2.0
 # What others do is seen this much later than where they are, in ms
 const OTHERS_WAIT := 50.0
+# From how far away a paw moves fallen leaves, in metres
+const AROUND_PAW := 0.4
 # How much of a puddle flies up from a step, a jump and a landing
 const PUDDLE_JUMP := 0.3
 
@@ -155,6 +157,7 @@ func _init(its_session: Session) -> void:
 	heaven.feet.landed.connect(_come_down)
 	heaven.feet.brushed.connect(func(id: Variant, pose: Pose, amount: float) -> void: noises.brush(pose.place(), pose.speed, amount, id == session.you))
 	heaven.feet.ground_at = ground_below
+	noises.ground_at = ground_below
 
 func _ready() -> void:
 	orbit.camera.make_current()
@@ -384,8 +387,9 @@ func _hear(event: Dictionary, now: float) -> void:
 			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
-			_celebrate(event)
+			var ends := scene.boards.end_for(session.you, int(event.table), event.state)
 			scene.boards.set_table(int(event.table), session.tables[int(event.table)])
+			if ends: scene.boards.once_landed(int(event.table), _celebrate.bind(ends, event.state.ended.how))
 			table.check(int(event.table), player.body.place())
 		"played":
 			scene.boards.played(int(event.table), session.tables[int(event.table)])
@@ -498,15 +502,16 @@ func _correct(event: Dictionary) -> void:
 	table.forget()
 	# Unless the server still has them at a table
 	table.check(-1, player.body.place())
+	if not is_far: return
 	# Nobody wants to watch the whole way there
-	if is_far: orbit.snap(player.eyes())
+	orbit.snap(player.eyes())
+	Sounds.listen(player.body.place(), orbit.yaw)
+	noises.arrive(player.body.place(), ground_below(player.body.place()))
 
-# Whoever wins is happy about it, unless the other one just left. Once, and not again for whatever they want next.
-func _celebrate(event: Dictionary) -> void:
-	var ended: Variant = event.state.ended
-	if not ended or ended.how != "played" or ended.winner == null or event.state.seats[int(ended.winner)] != session.you: return
-	if scene.boards.has_ended(int(event.table)): return
-	if player.emote_now() == &"sit": player.act(&"cheer")
+# Whoever played hears that it's over, see `Boards.end_for`, and whoever won it with a move is happy about it
+func _celebrate(ends: StringName, how: String) -> void:
+	Sounds.play(ends)
+	if ends == &"won" and how == "played" and player.emote_now() == &"sit": player.act(&"cheer")
 
 # Back to the menu, or on the way to another camp
 func stop() -> void:
@@ -590,11 +595,26 @@ static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge
 	return (at.y < -Footing.AWASH and Here.land.terrain_height(at.x, at.z) < 0) or Here.land.in_spring(at.x, at.y, at.z) > 0
 
+# What the snow lies on that someone feels there, or nothing without any
+static func _beneath(at: Vector3, ground: StringName) -> StringName: return Footing.felt_below(Here.land, at, 0.0, null) if ground == &"snow" else &""
+
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
 	var one: Avatar = everyone.get(id)
-	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
+	var is_me: bool = id == session.you
+	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.sneaks(is_me) if pose.low else 1.0, _beneath(at, ground))
+	_litter(at, ground, pose.speed, is_me, Noises.sneaks(is_me) if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
+
+# The fallen leaves around a paw, unless they are in a puddle or beneath snow
+func _litter(at: Vector3, ground: StringName, speed: float, is_me: bool, extra := 1.0) -> void:
+	if ground == &"grass" or ground == &"dirt": noises.litter(at, speed, scene.nature.growing.leaves_near(at, AROUND_PAW), heaven.feet.dry, is_me, extra)
+
+# A foot of someone who dances or hops on the spot, or both. What it's on is as high as they are.
+func _stamp(id: String, foot: Vector3, both: bool, at: Vector3) -> void:
+	foot.y = at.y
+	var ground := ground_below(foot)
+	noises.stamp(foot, both, ground, _is_in_water(foot), id == session.you, _beneath(foot, ground))
 
 func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 	noises.jump(from, _is_in_water(from), id == session.you)
@@ -602,8 +622,9 @@ func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose.place())
-	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you)
-	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * strength)
+	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you, _beneath(pose.place(), ground))
+	_litter(pose.place(), ground, pose.speed, id == session.you)
+	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * minf(1.0, strength))
 
 # --- Bushes
 
@@ -950,7 +971,7 @@ func _follow_sky() -> void:
 func _find_walkers(seconds: float) -> void:
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
-		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, changes = -1, rests = false })
+		var walker: Dictionary = _walkers.get_or_add(id, { at = Vector3.ZERO, speed = 0.0, pose = one.pose, steps = 0, side = 0, foot = Vector3.ZERO, stamps = 0, changes = -1, rests = false })
 		walker.rests = walker.changes == one.changes
 		if walker.rests:
 			_visitor_of[id].still += seconds
@@ -964,6 +985,9 @@ func _find_walkers(seconds: float) -> void:
 			walker.steps = steps
 			walker.side = one.animal.step_side()
 			walker.foot = one.animal.foot_at(walker.side)
+		if one.animal.stamps() != walker.stamps:
+			walker.stamps = one.animal.stamps()
+			_stamp(id, one.animal.foot_at(one.animal.stamp_side()), one.animal.stamp_side() == 0, one.pose.place())
 		walker.wide = 0.42 if one.is_afloat() else Splashes.WIDE
 		if not _visitor_of.has(id):
 			_visitor_of[id] = Visitor.new()

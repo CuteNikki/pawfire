@@ -18,6 +18,8 @@ func run() -> void:
 	_stops()
 	_comes_ashore()
 	_shakes_dry()
+	_falls()
+	_dances()
 
 func _walks(named: StringName, style: int, speed: float) -> void:
 	var one := EveryWay.new({}).does(named, style)
@@ -56,6 +58,50 @@ func _walks(named: StringName, style: int, speed: float) -> void:
 		for time in touched[foot]: if time > LATE and time < LASTS - LATE: is_true(_has(told[foot], time), "%s: a foot comes down without a step at %.2f" % [title, time])
 		for time in told[foot]: if time > LATE and time < LASTS - LATE: is_true(_has(touched[foot], time), "%s: a step without a foot at %.2f" % [title, time])
 	animal.free()
+
+# Whoever falls from high up lands harder than after a jump, which stays as it is
+func _falls() -> void:
+	var particles := Particles.new()
+	var feet := Feet.new(particles)
+	var hard := [0.0]
+	feet.landed.connect(func(_id: Variant, _pose: Pose, strength: float) -> void: hard[0] = strength)
+	var pose := Pose.new()
+	pose.grounded = true
+	var from := func(speed: float) -> float:
+		var last := Feet.Seen.new()
+		last.grounded = false
+		feet.walk(1, pose, Vector3.ZERO, last, speed, { steps = 0 })
+		return hard[0]
+	is_near(from.call(Movement.JUMP_SPEED), 0.7, "a jump", 0.01)
+	is_near(from.call(Feet.HARDEST), 1.0, "from a rock", 0.01)
+	is_near(from.call(30.0), 2.0, "from the sky", 0.01)
+	particles.free()
+
+# Feet that dance and hop are heard whenever they come down, and nobody who only stands, sits or lies there is
+func _dances() -> void:
+	for named: StringName in [&"dance", &"cheer"]:
+		for style in EveryWay.styles(named):
+			var one := EveryWay.new({}).does(named, style)
+			var level := Animal.GAP + Animal.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+			var stamps := 0
+			var highest := 0.0
+			var lifted := 0.0
+			for i in int(one.lasts * OFTEN):
+				_go(one)
+				lifted = maxf(lifted, maxf(_high(one.animal, true), _high(one.animal, false)) - level)
+				if one.animal.stamps() == stamps: continue
+				stamps = one.animal.stamps()
+				var side := one.animal.stamp_side()
+				highest = maxf(highest, maxf(_high(one.animal, true) if side >= 0 else 0.0, _high(one.animal, false) if side <= 0 else 0.0) - level)
+			is_true(highest < DOWN * 2.0, "%s: a foot is heard %.1f cm above the ground" % [one.title, highest * 100.0])
+			is_true(stamps > 0 or lifted < 0.03, "%s: nothing is heard of feet that get up to %.1f cm" % [one.title, lifted * 100.0])
+			is_equal(one.animal.steps(), 0, "%s: steps of someone who walks" % one.title)
+			one.animal.free()
+	for named: StringName in [&"idle", &"sit", &"lie", &"sleep"]:
+		var one := EveryWay.new({}).does(named, 0)
+		for i in OFTEN * LASTS: _go(one)
+		is_equal(one.animal.stamps(), 0, "%s: nothing is heard" % named)
+		one.animal.free()
 
 # Heels come down first, and toes leave last
 static func _high(animal: Animal, is_left: bool) -> float:

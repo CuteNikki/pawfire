@@ -441,10 +441,13 @@ func hear_all(ears: Vector3) -> void:
 	if now.at.distance_squared_to(ears) > Noises.SPLASH * Noises.SPLASH: return
 	_heard = changes
 	now.speed = pose.speed
+	now.steps = animal.steps()
+	now.hops = not animal.step_side()
 	now.emote = animal.emote
 	now.shaking = animal.shaking()
 	var soaked := animal.soaked()
 	if soaked: now.soaked = soaked
+	now.flies = pose.flies
 	now.burning = animal.is_burning()
 	now.floatie = animal.has_floatie
 	now.afloat = _state.floating
@@ -460,9 +463,11 @@ func hear_all(ears: Vector3) -> void:
 	now.fishing_time = angler.time
 	now.bobber = angler.spot
 	now.nibbles = angler.nibbles
-	now.is_new = news != ""
+	now.is_special = not angler.caught.is_empty() and Fish.is_special(angler.caught, news == Wardrobe.FIRST)
 	now.meal = skewer.phase
 	now.stage = skewer.stage
+	now.food_at = skewer.at
+	now.fried = skewer.fried
 	now.is_crisp = skewer.is_crisp
 	now.charred = skewer.charred
 	now.bites = skewer.bites

@@ -79,10 +79,26 @@ func run() -> void:
 		for i in 3:
 			Sounds.play_at(&"dirt", place, REACH)
 			sounds.played.connect(count)
-			Sounds.play_at(&"dirt", here, REACH, 1.0, 1.0, 0.0, true)
+			Sounds.play_at(&"dirt", here, REACH, 1.0, 1.0, 0.0, 0.0, true)
 			sounds.played.disconnect(count)
 			await wait(0.1)
 		is_equal(steps[0], 3, "every step of the player's own is heard with someone %.1f m away" % place.distance_to(here))
+
+	# When many dance the same, it's the closest one's step that is heard, in whatever order they come, and only that one
+	Sounds.listen(Vector3.ZERO, 0.0)
+	await wait(2.0)
+	for order: String in ["the closest last", "the closest first", "mixed"]:
+		var away := range(1, 41).map(func(i: int) -> float: return Sounds.CLOSE + i * 0.25)
+		if order == "the closest last": away.reverse()
+		elif order == "mixed": away.shuffle()
+		sounds._often.clear()
+		for far: float in away: Sounds.play_at(&"dirt", Vector3(far, 0, 0), REACH)
+		var playing := sounds.get_children().filter(func(it: Node) -> bool: return it is AudioStreamPlayer3D and it.playing)
+		is_equal(playing.map(func(it: Node) -> float: return it.position.x), [Sounds.CLOSE + 0.25], "40 at once, %s" % order)
+		is_near(playing[0].volume_linear, SoundRecipes.ALL[&"dirt"].level * Sounds.fading(Sounds.CLOSE + 0.25, REACH), "and as loud as if they were alone", 0.001)
+		is_equal(sounds._playing, 1, "one plays")
+		await wait(1.0)
+		is_equal(sounds._playing, 0, "and ends")
 
 	# From places: the camera looks along -z, so +x is on the right
 	Sounds.listen(Vector3(10, 1, 10), 0.0)

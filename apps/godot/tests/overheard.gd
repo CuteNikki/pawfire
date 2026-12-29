@@ -3,6 +3,7 @@ extends "res://tests/checks.gd"
 
 const ANN := "ann"
 const BEN := "ben"
+const FRAME := 1.0 / 60
 
 var session: Session
 var world: World
@@ -17,7 +18,9 @@ func run() -> void:
 	session.you = ANN
 	Sounds.the().played.connect(func(name: StringName, _volume: float, _pitch: float, _place: Variant) -> void: heard.append(name))
 	await jumps()
+	await arrives()
 	await someone_comes()
+	await a_game_ends()
 	world.free()
 	session.free()
 
@@ -54,6 +57,20 @@ func jumps() -> void:
 		world.heaven.feet.jumped.emit(ANN, pose, one[0])
 		is_equal(await since(), [one[1]], "a jump from %.1f m" % one[0].y)
 
+# Put somewhere else far away
+func arrives() -> void:
+	var fire := Here.land.fires[0]
+	var there := Vector3(fire.x - 3, 0, fire.z)
+	there.y = Here.land.terrain_height(there.x, there.z)
+	world.player.body.x = there.x + 30
+	world.player.body.z = there.z
+	await since()
+	say({ type = "correct", pose = pose_at(there) })
+	var all := await since()
+	is_true(&"clothes" in all and all.size() == 2, "their clothes and their paws are heard: %s" % [all])
+	say({ type = "correct", pose = pose_at(there + Vector3(0.5, 0, 0)) })
+	is_equal(await since(), [], "but not for a small step aside")
+
 # Those who come grow
 func someone_comes() -> void:
 	var at := world.player.body.place() + Vector3(2, 0, 0)
@@ -65,3 +82,25 @@ func someone_comes() -> void:
 	is_true(ben.scale.x < 0.1, "someone who comes begins small")
 	await create_timer(RemoteAvatar.COMES + 0.2).timeout
 	is_near(ben.scale.x, 1.0, "and grows", 0.0001)
+
+# The last piece is put down before it's over
+func a_game_ends() -> void:
+	var boards := world.scene.boards
+	is_true(boards.views.size() > 0, "there are tables")
+	var state := TableRules.empty_table("ticTacToe").merged({ seats = [ANN, BEN], moves = [0, 3, 1, 4].map(func(to: int) -> Dictionary: return { from = null, to = to }) }, true)
+	for one: Array in [["played", 0, &"won"], ["played", 1, &"over"], ["left", 0, &"over"], ["slow", 1, &"over"]]:
+		say({ type = "table", table = 0, state = state.merged({ moves = null }, true) })
+		say({ type = "table", table = 0, state = state })
+		var camera := Camera3D.new()
+		root.add_child(camera)
+		camera.position = boards.views[0].middle() + Vector3(0, 2, 2)
+		for i in 120: boards.update(FRAME, camera)
+		await since()
+		if one[0] == "played": say({ type = "played", table = 0, move = { from = null, to = 2 }, until = 0 })
+		var now: Dictionary = session.tables[0].state
+		var seats: Array = [ANN, null] if one[0] == "left" else ([null, BEN] if one[0] == "slow" else [ANN, BEN])
+		say({ type = "table", table = 0, state = now.merged({ seats = seats, ended = { winner = one[1], how = one[0] } }, true) })
+		if one[0] == "played": is_true(not one[2] in heard, "%s: nothing while the last piece is in the air" % one[2])
+		for i in 60: boards.update(FRAME, camera)
+		is_equal(await since(), [&"wood", one[2]] if one[0] == "played" else [one[2]], "%s, %d wins" % [one[0], one[1]])
+		camera.free()

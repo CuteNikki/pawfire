@@ -5,6 +5,8 @@ extends RefCounted
 
 # A piece was put down there, in the world: &"put", &"takes" for one that takes another, or &"falls" in a rack
 signal piece_moved(at: Vector3, how: StringName)
+# The piece of the last move is where it goes, whether anyone could see it or not
+signal landed
 
 # How much of a table there is to see: nothing on it, simple pieces, or all of it
 enum { NOTHING, COARSE, FINE }
@@ -86,6 +88,8 @@ var _gone: Array[Piece] = []
 var _known := -1
 var _cells := ""
 var _takes := false
+# The piece of the last move, until it's there
+var _comes: Piece = null
 # For how long another board has been there
 var _changed := INF
 var _time := 0.0
@@ -147,6 +151,7 @@ func _change(to: String) -> void:
 	_own.clear()
 	_gone.clear()
 	_moving.clear()
+	_land()
 	game = to
 	_known = -1
 	_cells = ""
@@ -157,8 +162,17 @@ func _show_top() -> void:
 	_top.mesh = _pieces.shapes.shape(game, "board", _level == FINE)
 	_shadow.visible = stands()
 
+# Whether the piece of the last move is still on its way, for someone who can see it
+func is_landing() -> bool: return _comes != null and _level != NOTHING
+
+func _land() -> void:
+	if not _comes: return
+	_comes = null
+	landed.emit()
+
 # Puts all pieces where they are now, with the same ones going there from where they were. Without a move, all are new.
 func _lay(move: Dictionary) -> void:
+	_land()
 	marked = play.rules.marked(play.position) if play else ([] as Array[int])
 	# Those that haven't found their place yet, by the cell they were on
 	var free: Dictionary[int, Piece] = {}
@@ -191,6 +205,7 @@ func _lay(move: Dictionary) -> void:
 		else:
 			is_new = true
 			_own.append(_new_piece(letter, cell, not move))
+		if move and int(move.to) == cell: _comes = _own[-1]
 	for piece: Piece in free.values():
 		piece.time = 0
 		_gone.append(piece)
@@ -245,6 +260,7 @@ func set_level(level: int) -> void:
 		_hide(piece)
 		_show_piece(piece)
 		_put(piece)
+	if _level == NOTHING: _land()
 	_show_top()
 	has_new_marks = true
 
@@ -338,11 +354,13 @@ func _move(piece: Piece, seconds: float) -> bool:
 		piece.speed = 0
 		_tell(spot, _takes)
 		_takes = false
+		if piece == _comes: _land()
 	if piece.above > 0 or piece.speed != 0:
 		piece.speed += FALLS.gravity * seconds
 		piece.above -= piece.speed * seconds
 		if piece.above <= 0:
 			if piece.speed > HEARD: _tell(spot, false)
+			if piece == _comes: _land()
 			piece.speed *= -FALLS.bounces
 			piece.above = 0
 			if absf(piece.speed) < STILL: piece.speed = 0

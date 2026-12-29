@@ -26,6 +26,13 @@ const CAST_REACH := 6.0
 const FISH_DEPTH := 0.4
 # How long there is to reel in once something bites, in ms
 const BITE_TIME := 1400.0
+# From where on a fish is a huge one, between the smallest and the biggest of its kind: about one in fifteen
+const HUGE := 0.9
+
+# Whether it's worth more joy than others: the first one of its kind, a rare one, or one as long as its kind hardly ever gets. No boot is.
+static func is_special(caught: Dictionary, is_first := false) -> bool:
+	var info: Dictionary = CATCH_INFO[caught.kind]
+	return info.rare or (caught.kind != "boot" and (is_first or caught.size >= lerpf(info.size[0], info.size[1], HUGE)))
 
 # Whether someone can catch something at a spot: in the water, and not under planks
 static func has_fish(land: Land, x: float, z: float) -> bool: return land.terrain_height(x, z) < -FISH_DEPTH and land.deck_at(x, z) == null
