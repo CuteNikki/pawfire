@@ -135,7 +135,7 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	var has_moved := to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw
 	var every := BESIDE if is_beside else UNSEEN
 	if is_seen: every = SLOW if seems > FAR[room] else (QUICK if seems > NEAR[room] else 0.0)
-	if not has_moved: every = maxf(every, _patience * _calm_for(distance, is_seen, CALM_FAR if seems > FAR[room] else (CALM_NEAR if seems > NEAR[room] else CALM)))
+	if not has_moved and not (_grows and _grows.is_running()): every = maxf(every, _patience * _calm_for(distance, is_seen, CALM_FAR if seems > FAR[room] else (CALM_NEAR if seems > NEAR[room] else CALM)))
 	# Those far away leave out at least every second frame, also where frames take longer than that
 	var is_too_soon: bool = _owed < every or (seems > FAR[room] and _owed == seconds and seconds < SLOWEST)
 	rests = is_too_soon and not _pending
