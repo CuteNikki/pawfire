@@ -67,6 +67,9 @@ var _torch := Sounds.loop(&"fire", true)
 
 # And how loud those are of someone who sneaks or crawls
 const SNEAKS := 0.45
+# How much louder and lower a landing from high up gets than the hardest one after a jump
+const FALL_LOUDER := 0.8
+const FALL_LOWER := 0.15
 
 # How loud someone is for how fast they are
 static func effort(speed: float) -> float: return 0.4 + 0.6 * minf(1.0, speed / RUNNING)
@@ -93,10 +96,12 @@ func jump(at: Vector3, in_water: bool, is_me: bool) -> void:
 	if in_water: Sounds.play_at(&"wade", at, USUAL, LEAVES_WATER)
 	else: Sounds.play_at(&"jump", at, STEPS, OWN if is_me else 1.0)
 
-# Back on the ground, up to 1 for the hardest landing. Water has a splash of its own.
+# Back on the ground, up to 1 for the hardest landing after a jump, and up to 2 for one from high up. Water has a splash of its own.
 func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool) -> void:
 	if in_water: return
-	Sounds.play_at(&"landing", at, USUAL, 0.25 + 0.75 * strength, 1.15 - 0.3 * strength)
+	var falls := maxf(0.0, strength - 1.0)
+	strength -= falls
+	Sounds.play_at(&"landing", at, USUAL, 0.25 + 0.75 * strength + FALL_LOUDER * falls, 1.15 - 0.3 * strength - FALL_LOWER * falls)
 	# The splash of both feet has all there is to hear of a step
 	if ground == &"puddle": Sounds.play_at(&"puddle", at, USUAL, 0.6 + 0.4 * strength)
 	else: step(at, speed, ground, false, is_me, false, 1.2)

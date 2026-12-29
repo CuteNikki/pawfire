@@ -13,16 +13,18 @@ extends RefCounted
 signal stepped(id: Variant, pose: Pose, at: Vector3)
 # From where they stood, or swam
 signal jumped(id: Variant, pose: Pose, from: Vector3)
-# Up to 1 for the hardest landing
+# Up to 1 for a landing after a jump, and up to 2 for one from high up
 signal landed(id: Variant, pose: Pose, strength: float)
 # Someone gets through plants or leaves, which are up to 1 loud
 signal brushed(id: Variant, pose: Pose, amount: float)
 
 # Nobody sees what's under the feet of those who are further away than this, in metres
 const NEAR := 26.0
-# Someone who comes down slower than this just steps down, and a landing is at its hardest at the other, in m/s
+# Someone who comes down slower than this just steps down, and a landing looks its hardest at the second, in m/s. Whoever falls from high
+# up sounds harder than that until the last.
 const LANDS_FROM := 1.6
 const HARDEST := 9.0
+const FROM_HIGH := 20.0
 # How far from their feet someone touches flowers and bushes, in metres, and how far they get until they do again
 const TOUCH := 0.3
 const BRUSH := 0.35
@@ -90,10 +92,11 @@ func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) 
 func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker: Dictionary) -> void:
 	if pose.grounded and not last.grounded:
 		# The frame it lands in is shorter than the others
-		var hard := (maxf(last.falls, falls) - LANDS_FROM) / (HARDEST - LANDS_FROM)
+		var speed := maxf(last.falls, falls)
+		var hard := (speed - LANDS_FROM) / (HARDEST - LANDS_FROM)
 		if hard > 0:
 			particles.thump(at, ground_at.call(at), minf(1, hard))
-			landed.emit(id, pose, minf(1, hard))
+			landed.emit(id, pose, minf(1, hard) + smoothstep(HARDEST, FROM_HIGH, speed))
 			if footprints: footprints.leave_both(at, pose.yaw, ground_at.call(at), time)
 	elif not pose.grounded and last.grounded and falls < 0:
 		var from := Vector3(at.x, last.y, at.z)

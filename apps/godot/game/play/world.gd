@@ -563,7 +563,8 @@ static func _is_in_water(at: Vector3) -> bool:
 func _step(id: Variant, pose: Pose, at: Vector3) -> void:
 	var ground := ground_below(at)
 	var one: Avatar = everyone.get(id)
-	noises.step(at, pose.speed, ground, _is_in_water(at), id == session.you, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
+	var is_me: bool = id == session.you
+	noises.step(at, pose.speed, ground, _is_in_water(at), is_me, one != null and one.is_afloat(), Noises.SNEAKS if pose.low else 1.0)
 	if ground == &"puddle": scene.nature.splashes.puddle(at, minf(0.35, pose.speed / 18))
 
 func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
@@ -573,7 +574,7 @@ func _jump(id: Variant, pose: Pose, from: Vector3) -> void:
 func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 	var ground := ground_below(pose.place())
 	noises.land(pose.place(), pose.speed, strength, ground, _is_in_water(pose.place()), id == session.you)
-	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * strength)
+	if ground == &"puddle": scene.nature.splashes.puddle(pose.place(), 0.7 + 0.3 * minf(1.0, strength))
 
 # --- Bushes
 
