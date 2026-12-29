@@ -17,6 +17,7 @@ func run() -> void:
 	birds()
 	over_water()
 	loops()
+	gusts()
 
 # What someone hears at a spot for so many seconds
 func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambience:
@@ -112,3 +113,19 @@ func loops() -> void:
 	one.step(0.1)
 	is_near(fposmod(other._part_now(stream) - one._part_now(stream), round_length), round_length / 2.0, "the second one of them isn't at the same part", 1e-3)
 	one.stop()
+
+# The wind gets loud when a gust gets to the player, as far as it's seen in the trees there
+func gusts() -> void:
+	for weather: Array in [[0.15, 1.5, 3.5], [1.0, 4.5, 8.0]]:
+		var at := above(30, -40)
+		var ambience := listen(at, 1.0, { wind = weather[0] })
+		var all: Array[Vector2] = []
+		for i in 1200:
+			SharedTime.exact += FRAME * 2
+			ambience.update(FRAME * 2)
+			var loud := ambience._leaves._wanted + ambience._wind._wanted
+			all.append(Vector2(Wind.gust_at(at), linear_to_db(loud)))
+		all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		for i in range(1, all.size()): if all[i].y < all[i - 1].y - 0.01: return is_true(false, "a stronger gust is louder")
+		var by := all[all.size() * 9 / 10].y - all[all.size() / 10].y
+		is_true(by > weather[1] and by < weather[2], "gusts are %.1f dB louder than lulls with a wind of %.2f" % [by, weather[0]])

@@ -91,6 +91,11 @@ const WILLOW_CRACKLES_AT := 0.3
 const WILLOW_CRACKLES := 0.55
 # Wind gets rough from here on, up to where it's a storm, and then waves break
 const ROUGH := 0.3
+# How much louder a gust that gets here is than a lull, in decibels, on a calm day and in a storm: the same gusts that bend the trees. The
+# wind is as loud as it should be when there's this much of one, from 0 to 1.
+const GUSTS := 4.0
+const STORM_GUSTS := 10.0
+const USUAL_GUST := 0.6
 # How much of the breeze and of the usual waves is left in one
 const LEFT_BREEZE := 0.2
 const LEFT_WAVES := 0.35
@@ -167,7 +172,7 @@ func update(seconds: float) -> void:
 	if _next_look <= 0.0:
 		_next_look = LOOKS
 		_look(ears)
-	_blow(seconds)
+	_blow(seconds, ears)
 	_flow(seconds)
 	_fire_share = move_toward(_fire_share, HOME_FIRE if is_home else 1.0, seconds * (1.0 - HOME_FIRE) / FIRE_COMES)
 	_burn(ears)
@@ -223,7 +228,7 @@ func _look_for_river(ears: Vector3) -> void:
 		_bank = loud
 		_bank_at = at
 
-func _blow(seconds: float) -> void:
+func _blow(seconds: float, ears: Vector3) -> void:
 	# Snow swallows a lot of it
 	var clear := 1.0 - 0.4 * snow
 	# Nor is there much to hear of it in the rain, unless it's a storm
@@ -232,10 +237,11 @@ func _blow(seconds: float) -> void:
 	_tented += (float(has_roof) - _tented) * (1.0 - exp(-6.0 * seconds))
 	# Cloth keeps some of it out
 	var outside := 1.0 - 0.4 * _tented
-	_gale.set_volume(rough * outside)
-	_blizzard.set_volume(rough * snow * outside)
-	_wind.set_volume((1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned)
-	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned)
+	var gust := db_to_linear(lerpf(GUSTS, STORM_GUSTS, rough) * (Wind.gust_at(ears) - USUAL_GUST))
+	_gale.set_volume(rough * outside * gust)
+	_blizzard.set_volume(rough * snow * outside * gust)
+	_wind.set_volume((1.0 - (1.0 - LEFT_BREEZE) * rough) * (BREEZE + (1.0 - BREEZE) * wind ** BREEZE_POWER) * clear * drowned * gust)
+	_leaves.set_volume(LEAVES[nature] * (0.3 + 0.7 * wind) * _trees * clear * drowned * gust)
 	_rain.set_volume(rain * (1.0 - 0.7 * _tented))
 	_rain_on_tent.set_volume(rain * _tented)
 

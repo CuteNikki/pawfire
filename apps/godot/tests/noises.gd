@@ -153,7 +153,7 @@ func around() -> void:
 	var out: Ambience = here.call(95, 0, 1, night)
 	is_true(out._crickets._wanted == 0.0 and out._leaves._wanted == 0.0 and out._waves._wanted > 0.0, "only waves far out")
 	var storm: Ambience = here.call(41, 0, 1, { rain = 1.0, wind = 1.0 })
-	is_true(storm._rain._wanted == 1.0 and storm._gale._wanted == 1.0 and storm._surf._wanted > storm._waves._wanted and storm._blizzard._wanted == 0.0, "a storm")
+	is_true(storm._rain._wanted == 1.0 and absf(linear_to_db(storm._gale._wanted)) < Ambience.STORM_GUSTS and storm._surf._wanted > storm._waves._wanted and storm._blizzard._wanted == 0.0, "a storm")
 	var tent: Ambience = here.call(5, 0, 1, { rain = 1.0, has_roof = true })
 	is_near(tent._rain._wanted, 0.3, "rain outside of a tent", 0.001)
 	is_near(tent._rain_on_tent._wanted, 1.0, "and on it", 0.001)
