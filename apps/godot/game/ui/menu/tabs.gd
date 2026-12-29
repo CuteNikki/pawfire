@@ -7,8 +7,8 @@ const SHORTER := { "Time and weather": "Weather" }
 static func bar(names: Array, picked: String, on_pick: Callable, are_short := false) -> Dictionary:
 	# Five of them don't fit on a phone otherwise
 	var is_tight := not are_short and Ui.size.x < 640
-	# Nor does a long name next to others, anywhere
-	var by_length := is_tight or names.any(func(name: String) -> bool: return name in SHORTER)
+	# Nor does a long name next to others, or five of them if one is longer, anywhere
+	var by_length := is_tight or names.size() > 4 or names.any(func(name: String) -> bool: return name in SHORTER)
 	return H.panel(&"Track", H.row(names.map(func(name: String) -> Dictionary:
 		var words: String = SHORTER.get(name, name) if is_tight else name
 		return H.button(words, StringName(("Tab" if name != picked else "TabOn") + ("Small" if is_tight else "")), on_pick.bind(name), { &"least": Vector2(0, 28), &"size_flags_horizontal": H.FILL, &"size_flags_stretch_ratio": words.length() + 2.0 if by_length else 1.0 })
