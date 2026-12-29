@@ -340,8 +340,6 @@
         if (!isStill) pulse();
         loading.ariaLabel = start.textContent;
       };
-      // The player has pressed something, but there's still something to do: BrowserPage.show_rest
-      window.pawfireGoesOn = () => loading.classList.remove('waits');
       // Whether a controller's button lets the page make sounds, as in Chrome. Godot turns them on with any key, also one that's none.
       window.pawfireWakes = () => {
         if (!navigator.userActivation?.hasBeenActive) return false;

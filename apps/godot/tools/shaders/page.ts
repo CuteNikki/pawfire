@@ -62,9 +62,9 @@ interface Look {
   played?: boolean;
 }
 /**
- * As fast as possible, only what the menu shows, what most come by, or everything, or else a few at a time while someone looks at the game.
- * Drivers of computers may draw nothing for as long as they make one. So nobody should see anything move by then, and what's only seldom
- * needed is left for later there. Phones make them on the side.
+ * As fast as possible, only what the menu shows or what most come by, or everything, or else a few at a time while someone looks at the game.
+ * Drivers of computers may draw nothing for as long as they make one. So nothing should move by then, and what's only seldom needed isn't
+ * made there while someone plays. Phones make them on the side.
  */
 type How = 'first' | 'usual' | 'all' | 'gently';
 type Place = [at: number, name: string];
@@ -153,6 +153,8 @@ const WORKS_GENTLY = 3;
  * for all of them with whatever it asks the graphics card next, also for the engine to go on loading.
  */
 const AT_ONCE = 16;
+/** The same for what's seldom needed, as whoever presses start by then has to wait for those that were begun. */
+const AT_ONCE_SELDOM = 4;
 /** The same while someone plays, as pictures wait for all of them. */
 const AT_ONCE_GENTLY = 2;
 /** How long to wait after each way that one is drawn with while someone plays, in ms, about one for each picture, and who has to. */
@@ -160,6 +162,8 @@ const WARMS_EVERY = 16;
 const IS_APPLE = navigator.vendor.startsWith('Apple');
 /** For how long to wait for the graphics card at most, in ms. */
 const RESTS = 2000;
+/** After how many of the ways they are drawn with to wait for the graphics card, while nobody plays yet. */
+const DRAWS_AT_ONCE = 16;
 /** How often to look whether they are done, in ms. */
 const LOOKS = 4;
 /** What it looked like the last time, which is where this begins before the game knows what it is now. */
@@ -772,15 +776,16 @@ function choose(programs: Program[], look: Look, how: How) {
   const inTime = (time: Program['first']) => programs.filter(({ first }) => first === time);
   const [usual, seldom] = [false, true].map((isRare) => inTime(undefined).filter(({ rare }) => !!rare === isRare));
   const menu = [...inTime('always'), ...(how !== 'first' || look.dark ? inTime('dark') : [])];
-  const groups = how === 'first' ? [menu] : isPhoneLike(look) ? [[...menu, ...usual!, ...seldom!]] : [[...menu, ...usual!], how === 'all' || look.played ? seldom! : []];
+  const isAll = how === 'all' || !!look.played || (how === 'gently' && isPhoneLike(look));
+  const groups = how === 'first' ? [menu] : [[...menu, ...usual!], isAll ? seldom! : []];
   return groups.map((group) => group.filter((program) => isFor(look, program)));
 }
 const isPhoneLike = ({ phone }: Look) => phone || IS_APPLE;
 
-/** The game waits for as long as they are coming. */
-async function prepare(look: Look, how: How) {
+/** The game waits for as long as they are coming, but not for what's only made `ahead` of being asked for. */
+async function prepare(look: Look, how: How, isAhead = false) {
   const mine = ++round;
-  window.pawfireShaders.areComing = true;
+  window.pawfireShaders.areComing = !isAhead;
   try {
     localStorage.setItem(LAST, JSON.stringify(look));
     const all = await recorded;
@@ -796,14 +801,15 @@ async function prepare(look: Look, how: How) {
     const tell = () => (window.pawfireShaders.part = done++ / (count * 2));
     const make = async (program: Program) => {
       tell();
-      if (all.compiler.begin(program)) await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : AT_ONCE);
+      if (all.compiler.begin(program)) await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : program.rare ? AT_ONCE_SELDOM : AT_ONCE);
       // Whatever was asked for since then takes these too
       if (mine !== round || performance.now() < until) return;
       await pause();
       until = performance.now() + works;
     };
+    let drawn = 0;
     const isWanted = async () => {
-      if (how !== 'first') await all.compiler.rest(isPhone);
+      if (++drawn % (how === 'gently' ? 1 : DRAWS_AT_ONCE) === 0) await all.compiler.rest(isPhone);
       if (how === 'gently' && isPhone) await pause(WARMS_EVERY);
       else if (performance.now() >= until) {
         await pause();
@@ -827,7 +833,11 @@ async function prepare(look: Look, how: How) {
   } catch {
     // Then the game makes them by itself
   } finally {
-    if (mine === round) window.pawfireShaders.areComing = false;
+    if (mine === round) {
+      window.pawfireShaders.areComing = false;
+      // That comes next, once the island is there
+      if (how === 'first') void prepare(look, 'usual', true);
+    }
   }
 }
 
@@ -848,7 +858,4 @@ function last(): Look {
 }
 
 recorded = load().catch(() => null);
-// What comes after that while the game is still being loaded, until it asks for some by itself
-void prepare(last(), 'first').then(() => {
-  if (round === 1 && window.pawfireShaders.stops) void prepare(last(), 'usual');
-});
+void prepare(last(), 'first');

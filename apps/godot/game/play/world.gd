@@ -180,7 +180,7 @@ func _ready() -> void:
 
 func is_ready() -> bool: return scene != null
 
-# What only camps need, which the menu doesn't wait for. If it still isn't there after a while, it appears once it is.
+# What only camps need. The loading screen waits for it already, but not forever: it appears once it's there then.
 func get_ready() -> void:
 	await Later.arrives(Later.THINGS, WAITS)
 	await BrowserPage.prepare_shaders(season_seen(), &"usual")
