@@ -25,7 +25,7 @@ const PLACES := {
 	"weather": [-37.0, -28.0, [&"rain", &"rain_on_tent", &"gale", &"blizzard", &"surf", &"leaves"]],
 	"wind at its strongest": [-25.0, -23.0, [&"wind"]],
 	"what's always there": [-40.0, -35.5, [&"fire", &"waves", &"river", &"crickets", &"bee"]],
-	"animals far away": [-36.5, -23.0, [&"grasshopper", &"bird", &"gull", &"owl"]],
+	"animals far away": [-37.0, -23.0, [&"grasshopper", &"bird", &"gull", &"owl"]],
 	"fireworks, for how far away they are": [-32.0, -24.0, [&"firework", &"firework_big"]],
 	"what else there is of fireworks": [-41.0, -31.0, [&"firework_crackle", &"firework_rises"]],
 	"lightning": [-19.0, -14.0, [&"strike", &"thunder"]],
