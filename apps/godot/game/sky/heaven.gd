@@ -186,6 +186,7 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	var weathers := weather_now
 	daylight.update(hour, seconds, weathers.overcast, weathers.gloom, weathers.flash)
 	sun.follow(daylight.source, player, camera)
+	sun.fade(weathers.overcast)
 	# Not before the last of the sunset is gone
 	var shown := Aurora.seen_in(aurora, weathers.overcast, weathers.haze)
 	curtains.update(smoothstep(0.7, 1.0, dark) * shown, seconds)
