@@ -4,7 +4,7 @@ extends UiView
 # Props: benchmark: Benchmark
 
 const ABOUT: Array[String] = [
-	"This plays the game by itself for about four minutes: by day and at night, in all kinds of weather, and with up to 99 other players who write, dance and swim. Then you see how well it ran, and what slowed it down.",
+	"This plays the game by itself for about five minutes: by day and at night, in all kinds of weather, and with up to 99 other players who write, dance and swim. Then you see how well it ran, and what slowed it down.",
 	"There will be lightning, and the picture changes a lot.",
 ]
 const IN_BROWSER := "Keep this tab open meanwhile, and close whatever else is busy. Plug in a laptop or a phone."
@@ -66,6 +66,7 @@ func _before() -> Array:
 	return [
 		H.label("Benchmark", &"Title"),
 		UiScroll.around([
+			H.text(Build.title(), &"Muted"),
 			H.text(ABOUT[0]), H.text(IN_BROWSER if OS.has_feature("web") else IN_PROGRAM), H.text(ABOUT[1]),
 			H.text("The result stays on your device, unless you share it.", &"Muted"),
 		], 12),
@@ -122,6 +123,7 @@ func _result() -> Array:
 			_worst(report),
 			Rows.group("Scenes", rows.call(report.scenes), { &"about": H.text("With how long the slowest frames took over time. Those that stand out are cut off if they are too long.", &"Muted") }) if report.scenes else null,
 			Rows.group("Each quality, at Christmas", rows.call(report.qualities, BenchmarkRun.QUALITY_STEP, BenchmarkReport.TITLES)) if report.qualities else null,
+			H.text(report.machine.build, &"Muted"),
 			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings%s." % (", and how much of your graphics card other programs used, without their names" if BenchmarkReport.others_of(report) else ""), &"Muted"),
 		], 16),
 		H.text(_done, &"Muted") if _done and _done != "copied" else null,
