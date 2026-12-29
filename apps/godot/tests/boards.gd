@@ -43,6 +43,8 @@ func run() -> void:
 	is_in_front()
 	sits_down()
 	how_it_ends()
+	who_hears_the_end()
+	heard_once_it_lands()
 	boards.free()
 	session.free()
 	camera.free()
@@ -365,6 +367,45 @@ func touch(at: Vector2, is_down: bool) -> InputEventScreenTouch:
 	event.position = at
 	event.pressed = is_down
 	return event
+
+# Through the state the server sends. Whoever left or was too slow isn't in it anymore.
+func who_hears_the_end() -> void:
+	for one: Array in [
+		[0, "played", [ANN, BEN], &"won", &"over"], [null, "played", [ANN, BEN], &"over", &"over"], [1, "gaveUp", [ANN, BEN], &"over", &"won"],
+		[0, "left", [ANN, null], &"over", &""], [1, "slow", [null, BEN], &"over", &"won"],
+	]:
+		sit_at("ticTacToe")
+		var state: Dictionary = session.tables[2].state.merged({ seats = one[2], ended = { winner = one[0], how = one[1] } }, true)
+		is_equal([boards.end_for(ANN, 2, state), boards.end_for(BEN, 2, state), boards.end_for("cleo", 2, state)], [one[3], one[4], &""], "%s, %s: Ann, Ben and someone who watches" % [one[0], one[1]])
+		is_equal(boards.end_for(ANN, 2, session.tables[2].state), &"", "not before that")
+		session.set_table(2, state)
+		boards.set_table(2, session.tables[2])
+		is_equal([boards.end_for(ANN, 2, state), boards.end_for(BEN, 2, state)], [&"", &""], "and only once")
+
+# The last piece lands first, wherever the camera is, and whether it goes there from another cell, is put there or falls
+func heard_once_it_lands() -> void:
+	for one: Array in [["ticTacToe", { from = null, to = 2 }], ["connectFour", { from = null, to = 0 }], ["chess", move(12, 28)]]:
+		sit_at(one[0])
+		settle(2)
+		heard.clear()
+		play(one[1])
+		boards.once_landed(2, func() -> void: heard.append(&"over"))
+		is_equal(heard, [], "%s: not while it's in the air" % one[0])
+		settle(2)
+		is_equal([heard.find(&"over"), heard.count(&"over")], [1, 1], "%s: right after it's there: %s" % [one[0], heard])
+		boards.once_landed(2, func() -> void: heard.append(&"now"))
+		is_equal(heard.back(), &"now", "%s: at once without anything on its way" % one[0])
+	sit_at("chess")
+	settle(2)
+	play(move(12, 28))
+	heard.clear()
+	boards.once_landed(2, func() -> void: heard.append(&"over"))
+	camera.position = Vector3(0, 60, 0)
+	boards.update(STEP, camera)
+	is_equal(heard, [&"over"], "nobody waits for a piece they can't see")
+	play(move(52, 36))
+	boards.once_landed(2, func() -> void: heard.append(&"now"))
+	is_equal(heard, [&"over", &"now"], "nor for one they never saw")
 
 func how_it_ends() -> void:
 	var line := [0, 3, 1, 4].map(func(to: int) -> Dictionary: return { from = null, to = to })

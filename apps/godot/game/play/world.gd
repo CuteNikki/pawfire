@@ -387,8 +387,9 @@ func _hear(event: Dictionary, now: float) -> void:
 			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
-			_celebrate(event)
+			var ends := scene.boards.end_for(session.you, int(event.table), event.state)
 			scene.boards.set_table(int(event.table), session.tables[int(event.table)])
+			if ends: scene.boards.once_landed(int(event.table), _celebrate.bind(ends, event.state.ended.how))
 			table.check(int(event.table), player.body.place())
 		"played":
 			scene.boards.played(int(event.table), session.tables[int(event.table)])
@@ -507,15 +508,10 @@ func _correct(event: Dictionary) -> void:
 	Sounds.listen(player.body.place(), orbit.yaw)
 	noises.arrive(player.body.place(), ground_below(player.body.place()))
 
-# Whoever played hears that it's over, and whoever wins is happy about it, unless the other one just left. Once, and not again for whatever
-# they want next.
-func _celebrate(event: Dictionary) -> void:
-	var ended: Variant = event.state.ended
-	if not ended or scene.boards.has_ended(int(event.table)) or not session.you in event.state.seats: return
-	var has_won: bool = ended.winner != null and event.state.seats[int(ended.winner)] == session.you
-	Sounds.play(&"won" if has_won else &"over")
-	if not has_won or ended.how != "played": return
-	if player.emote_now() == &"sit": player.act(&"cheer")
+# Whoever played hears that it's over, see `Boards.end_for`, and whoever won it with a move is happy about it
+func _celebrate(ends: StringName, how: String) -> void:
+	Sounds.play(ends)
+	if ends == &"won" and how == "played" and player.emote_now() == &"sit": player.act(&"cheer")
 
 # Back to the menu, or on the way to another camp
 func stop() -> void:
