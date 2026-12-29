@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled, fog_disabled;
 // Buoys, which bob on the waves, each in its own time: `Buoys` of Pawfire
+#define ONE_ROUND
 #include "res://game/light.gdshaderinc"
 global uniform float air_time;
 
