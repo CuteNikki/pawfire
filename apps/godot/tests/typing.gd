@@ -293,6 +293,8 @@ func _nobody_reacts() -> void:
 		for i in 300:
 			var now := BEGINS + i / 30.0
 			if i == 5: awareness.happenings.happen(&"lightning", "lightning 1", now, func(_one: Avatar) -> Variant: return Vector3(20, 5, 0), people)
+			# They only think of anything when they move
+			for one: Avatar in people.values(): one.changes += 1
 			awareness.update(1.0 / 30, now * 1000.0, people, func(_id: String) -> Variant: return null)
 			for one: Avatar in people.values(): if one.animal.notice: count += 1
 		is_equal(count > 0, not types, "%s react to lightning" % ("those who type" if types else "the others"))

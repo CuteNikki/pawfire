@@ -6,6 +6,11 @@ extends MultiMeshInstance3D
 
 # It looks at some of them in each frame: which are close to the camera, and who is close to them. This long until it did for all.
 const ROUNDS := 8
+# How often those out of the picture do something, and those that are slow, from `smooth_to` metres on, in seconds. Around the camera
+# all of them always do, up to so many metres.
+const UNSEEN := 1.0 / 12
+const SLOWLY := 1.0 / 32
+const AROUND_EYE := 2.5
 # How much closer than they can be seen they start to move, and up to where someone is close to them, in metres: more than either
 # gets in a round
 const EARLY := 5.0
@@ -36,6 +41,8 @@ var near: Array[Critter] = []
 # From how far away they can be seen, and how much room there has to be between their middle and someone, in metres
 var seen := EVERYWHERE
 var room := 0.0
+# From this far away on nobody sees that they don't move in each frame, as slow as they are, in metres
+var smooth_to := INF
 var _next := 0
 
 # What one of them does in so many seconds, and whether it moved
@@ -55,6 +62,8 @@ func _init(kind: String, its_creatures: Creatures, its_seen: float, its_room: fl
 	multimesh.use_colors = true
 	multimesh.use_custom_data = true
 	multimesh.mesh = Creatures.shape(kind)
+	# Or it's worked out again whenever one of them moves
+	multimesh.custom_aabb = custom_aabb
 	visible = false
 
 # Everything about one animal is up to this, so it's the same on every screen, whatever else there is
@@ -88,8 +97,14 @@ func _begin(critter: Critter) -> void:
 	critter.home = critter.trip.places[0]
 	critter.strays = false
 	critter.climbs_for = -1
+	var places := AABB(critter.home, Vector3.ZERO)
+	for place in critter.trip.places: places = places.expand(place)
+	critter.middle = _on_map(places.get_center())
+	critter.reach = _on_map(places.size).length() / 2
 	critter.trip.follow(SharedTime.exact)
 	put(critter)
+
+static func _on_map(at: Vector3) -> Vector2: return Vector2(at.x, at.z)
 
 # Puts one where it would be by now if nobody was in its way
 func put(critter: Critter) -> void:
@@ -99,6 +114,7 @@ func put(critter: Critter) -> void:
 	critter.speed = Vector3.ZERO
 	critter.heading = trip.heading
 	critter.is_resting = false
+	critter.is_put = true
 
 # Has one go where it should be at this time, or wait where it comes from while someone is there. Returns whether it waits.
 func head(critter: Critter, is_scared := false) -> bool:
@@ -115,27 +131,45 @@ func update(seconds: float, eye: Vector3, tired: float) -> void:
 	_look_around(eye, tired)
 	var are_out := false
 	for critter in near:
+		# Fast asleep
+		if critter.awake == 0 and tired >= critter.bedtime and not critter.next_trip:
+			critter.owed = 0
+			continue
+		critter.owed += seconds
+		if critter.owed < _waits(critter, eye) and not critter.is_put:
+			are_out = are_out or critter.awake > 0
+			continue
+		var passed := critter.owed
+		critter.owed = 0
+		critter.is_put = false
 		critter.trip.follow(SharedTime.exact)
-		var awake := move_toward(critter.awake, float(tired < critter.bedtime and not critter.next_trip), seconds / LEAVES)
+		var awake := move_toward(critter.awake, float(tired < critter.bedtime and not critter.next_trip), passed / LEAVES)
 		var changes := awake != critter.awake
 		critter.awake = awake
 		are_out = are_out or awake > 0
 		if awake == 0 and critter.next_trip: _begin(critter)
 		if critter.around: critter.strays = true
 		elif critter.strays and (critter.is_resting or critter.at.distance_squared_to(critter.trip.stop) < BACK * BACK): critter.strays = false
-		if (awake > 0 and move(critter, seconds)) or changes: _place(critter)
+		if (awake > 0 and move(critter, passed)) or changes: _place(critter)
 	multimesh.visible_instance_count = near.size()
 	visible = are_out
+
+# How long one can do nothing without anyone seeing it, in seconds
+func _waits(critter: Critter, eye: Vector3) -> float:
+	var to := critter.at - eye
+	var away := to.length_squared()
+	var ahead := to.dot(creatures.eye_way)
+	if away > AROUND_EYE * AROUND_EYE and (ahead < 0 or ahead * ahead < away * creatures.eye_sees): return UNSEEN
+	return SLOWLY if away > smooth_to * smooth_to else 0.0
 
 func _look_around(eye: Vector3, tired: float) -> void:
 	var reach := (seen + EARLY) * (seen + EARLY)
 	for i in ceili(critters.size() / float(ROUNDS)):
 		_next = (_next + 1) % critters.size()
 		var critter := critters[_next]
-		if critter.slot < 0:
-			critter.trip.follow(SharedTime.exact)
-			put(critter)
-		if critter.at.distance_squared_to(eye) > reach:
+		var is_close := critter.slot >= 0 or _comes_close(critter, eye)
+		if is_close and critter.slot < 0: put(critter)
+		if not is_close or critter.at.distance_squared_to(eye) > reach:
 			if critter.slot >= 0: _leave(critter)
 			if critter.next_trip: _begin(critter)
 			critter.is_new = false
@@ -148,6 +182,14 @@ func _look_around(eye: Vector3, tired: float) -> void:
 		critter.around.clear()
 		for visitor in creatures.people:
 			if visitor.at.distance_squared_to(critter.at) < CLOSE * CLOSE: critter.around.append(visitor)
+
+# Whether one that isn't among those that move could be close enough by now. Where it would be then is only worked out if it is.
+func _comes_close(critter: Critter, eye: Vector3) -> bool:
+	var spot := _on_map(eye)
+	if critter.middle.distance_to(spot) > seen + EARLY + critter.reach: return false
+	critter.trip.follow(SharedTime.exact)
+	critter.at = critter.trip.from.lerp(critter.trip.stop, critter.trip.done())
+	return _on_map(critter.at).distance_to(spot) <= seen + EARLY
 
 # Looks at all of them at once, for when the camera is somewhere else all of a sudden. If the time is, too, all of them are put where
 # they should be.

@@ -143,7 +143,8 @@ static func place_on(trip: Trip, time: float) -> Vector3:
 func scared(people: Dictionary, now: float) -> Array[Flight]:
 	var found: Array[Flight] = []
 	if not are_shown() or not _creatures.is_made: return found
-	var walkers := people.values().filter(func(one: Avatar) -> bool: return one.pose.speed > STILL)
+	var walkers := PackedVector2Array()
+	for one: Avatar in people.values(): if one.pose.speed > STILL: walkers.append(Vector2(one.pose.x, one.pose.z))
 	if walkers.is_empty(): return found
 	for critter in _creatures.all_birds.critters:
 		if _camp.dark >= critter.bedtime: continue
@@ -151,8 +152,7 @@ func scared(people: Dictionary, now: float) -> Array[Flight]:
 		trip.follow(now)
 		if _left.get(critter.number, -1) == trip.count or trip.done() < 1.0: continue
 		var stop := trip.stop
-		var is_close := func(one: Avatar) -> bool: return Vector2(one.pose.x - stop.x, one.pose.z - stop.z).length_squared() < Birds.SCARED * Birds.SCARED
-		if not walkers.any(is_close): continue
+		if not _is_close(walkers, Vector2(stop.x, stop.z)): continue
 		_left[critter.number] = trip.count
 		var one := Flight.new()
 		one.critter = critter
@@ -163,6 +163,11 @@ func scared(people: Dictionary, now: float) -> Array[Flight]:
 		one.way = Vector3(to.x - stop.x, 0, to.z - stop.z).normalized()
 		found.append(one)
 	return found
+
+
+static func _is_close(walkers: PackedVector2Array, stop: Vector2) -> bool:
+	for at in walkers: if at.distance_squared_to(stop) < Birds.SCARED * Birds.SCARED: return true
+	return false
 
 
 # Whether the player sees the animals

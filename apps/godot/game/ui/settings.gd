@@ -6,6 +6,8 @@ extends RefCounted
 signal changed(name: StringName)
 
 const FILE := "user://settings.json"
+# How long after a change they are written there, in seconds
+const KEEPS_AFTER := 0.3
 const WEATHERS: Array[StringName] = [&"clear", &"cloudy", &"rain", &"storm", &"fog", &"snow", &"blizzard"]
 const SEASONS: Array[StringName] = [
 	&"spring", &"summer", &"fall", &"winter", &"valentines", &"easter", &"pride", &"halloween", &"christmas", &"newyear",
@@ -214,6 +216,8 @@ func _init() -> void:
 
 static func of(name: StringName) -> Variant: return the.values[name]
 
+static var _is_kept_soon := false
+
 # Without `keeps` it's only for now, and gone the next time
 static func change(changes: Dictionary, keeps := true) -> void:
 	var news: Array[StringName] = []
@@ -222,10 +226,22 @@ static func change(changes: Dictionary, keeps := true) -> void:
 		the.values[name] = changes[name]
 		news.append(name)
 	if not news: return
-	if keeps: _keep()
+	if keeps: _keep_soon()
 	for name in news: the.changed.emit(name)
 
+# A slider that's moved changes them many times a second
+static func _keep_soon() -> void:
+	if _is_kept_soon: return
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree: return _keep()
+	_is_kept_soon = true
+	tree.create_timer(KEEPS_AFTER, true, false, true).timeout.connect(keep_now)
+
+# Before the program ends, or nobody may come back to it
+static func keep_now() -> void: if _is_kept_soon: _keep()
+
 static func _keep() -> void:
+	_is_kept_soon = false
 	var file := FileAccess.open(FILE, FileAccess.WRITE)
 	# Without a place to keep them, they are only for this time
 	if file: file.store_string(JSON.stringify(the.values))

@@ -1,7 +1,7 @@
 class_name NameTag
 extends Control
 # What floats above someone's head: their name, their microphone, and what they say (labels.ts, bubbles.ts, microphone.ts). It's
-# drawn anew only when it changes, or while its dots move. Its place is the middle of its lower edge.
+# drawn anew only when it changes. Its place is the middle of its lower edge.
 
 # How many messages of someone there are at once. The oldest makes room for a new one.
 const MOST := 4
@@ -159,7 +159,7 @@ func show_voice(loud: float, silenced := false) -> void:
 func update(seconds: float) -> void:
 	if is_typing and not Ui.is_calm:
 		_typed_for += seconds
-		queue_redraw()
+		if is_visible_in_tree(): _move_dots()
 	if _remark != null:
 		_remark.left -= seconds
 		if _remark.left <= 0: hush()
@@ -206,8 +206,16 @@ func _shape_name() -> void:
 	if _name_line.get_size().x > most: _name_line.width = most
 	_name_size = (_name_line.get_size() + Vector2(room, 0)).ceil() + NAME_PAD * 2
 
+# The same few again and again, but for names that fade out
+static var _boxes := {}
+const MOST_BOXES := 64
+
 static func _box(color: Color, corner: int, has_shadow: bool) -> StyleBoxFlat:
+	var key := [color, corner, has_shadow]
+	if _boxes.has(key): return _boxes[key]
+	if _boxes.size() >= MOST_BOXES: _boxes.clear()
 	var box := StyleBoxFlat.new()
+	_boxes[key] = box
 	box.bg_color = color
 	box.set_corner_radius_all(corner)
 	if has_shadow:
@@ -217,6 +225,7 @@ static func _box(color: Color, corner: int, has_shadow: bool) -> StyleBoxFlat:
 	return box
 
 func _draw() -> void:
+	for dot in _dots: RenderingServer.canvas_item_set_visible(dot, is_typing)
 	var bottom := 0.0
 	box = Rect2()
 	if slot:
@@ -277,13 +286,42 @@ func _draw_dots(bottom: float) -> float:
 	draw_style_box(_box(Ui.color(&"card"), CORNER, true), Rect2(at, Vector2(wide, DOTS_HIGH * grown)))
 	_takes(wide, at.y)
 	for i in DOTS:
+		if _dots.size() == i:
+			_dots.append(RenderingServer.canvas_item_create())
+			RenderingServer.canvas_item_set_parent(_dots[i], get_canvas_item())
+		RenderingServer.canvas_item_clear(_dots[i])
+		var side := DOT * grown + 2.0 / Ui.density
+		RenderingServer.canvas_item_add_texture_rect(_dots[i], Rect2(-Vector2.ONE * side / 2.0, Vector2.ONE * side), _round(roundi(side * Ui.density)).get_rid(), false, Ui.color(&"card-foreground"))
+		_dots_at[i] = at + Vector2(DOTS_PAD + DOT / 2.0 + i * (DOT + GAP), DOTS_HIGH / 2.0) * grown
+	_move_dots()
+	return at.y
+
+# Each dot is an item of its own, so nothing has to be drawn anew for it to move
+var _dots: Array[RID] = []
+var _dots_at := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+
+# A white dot with soft edges, on a picture this wide, in pixels. All three are drawn at once with it.
+static var _round_one: ImageTexture
+static func _round(side: int) -> ImageTexture:
+	if _round_one and _round_one.get_width() == side: return _round_one
+	var picture := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	var middle := Vector2.ONE * (side - 1) / 2.0
+	for y in side: for x in side: picture.set_pixel(x, y, Color(1, 1, 1, clampf(side / 2.0 - Vector2(x, y).distance_to(middle), 0.0, 1.0)))
+	_round_one = ImageTexture.create_from_image(picture)
+	return _round_one
+
+func _move_dots() -> void:
+	for i in _dots.size():
 		var up := 0.0
 		if not Ui.is_calm:
 			var done := fposmod(_typed_for - i * DOT_LATER, DOT_ROUND) / DOT_MOVES if _typed_for > i * DOT_LATER else 0.0
 			if done < 1.0: up = (1.0 - cos(done * TAU)) / 2.0
-		var middle := at + Vector2(DOTS_PAD + DOT / 2.0 + i * (DOT + GAP), DOTS_HIGH / 2.0 - DOT_RISE * up) * grown
-		draw_circle(middle, DOT / 2.0 * grown, Ui.color(&"card-foreground", 1.0 if Ui.is_calm else lerpf(DOT_PALE, 1.0, up)), true, -1.0, true)
-	return at.y
+		RenderingServer.canvas_item_set_transform(_dots[i], Transform2D(0.0, _dots_at[i] + Vector2(0, -DOT_RISE * up * Ui.text_scale)))
+		RenderingServer.canvas_item_set_modulate(_dots[i], Color(1, 1, 1, 1.0 if Ui.is_calm else lerpf(DOT_PALE, 1.0, up)))
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE: return
+	for dot in _dots: RenderingServer.free_rid(dot)
 
 func _draw_meter(middle: Vector2, wide: float) -> void:
 	draw_circle(middle, wide / 2.0, Ui.color(&"tag", 0.75), true, -1.0, true)

@@ -235,5 +235,6 @@ func update(seconds: float, visitors: Dictionary, camera: Camera3D, eyes: Vector
 	sea.follow(from)
 	sea.set_wind(weather_now.wind)
 	puddles.update(weather_now.puddles, weather_now.snow_cover)
+	splashes.view = camera.global_transform
 	splashes.follow(visitors, seconds)
 	splashes.update(seconds)

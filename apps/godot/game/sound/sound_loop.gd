@@ -7,6 +7,8 @@ extends RefCounted
 const KEPT := 3.0
 # Placed ones are recorded for both ears, and Godot has both a bit quieter for what's in the middle
 const WIDE := sqrt(2.0)
+# Nobody hears that something is louder or quieter by such a share of it
+const UNHEARD := 0.01
 
 var _sounds: Sounds
 var _name: StringName
@@ -14,6 +16,7 @@ var _is_placed: bool
 var _player: Node
 var _wanted := 0.0
 var _volume := 0.0
+var _told := 0.0
 var _place := Vector3.ZERO
 var _silent := 0.0
 
@@ -41,8 +44,11 @@ func step(seconds: float) -> void:
 		stop()
 		return
 	_volume = lerpf(_volume, wanted, 1.0 - exp(-seconds / Sounds.EASE))
-	_player.volume_linear = _volume * SoundRecipes.ALL[_name].level * (WIDE if _is_placed else 1.0)
-	if _is_placed: _player.position = _place
+	# The browser is told about each of these, and most of them stay as they are for long
+	if absf(_volume - _told) > _told * UNHEARD or (_volume == 0.0) != (_told == 0.0):
+		_told = _volume
+		_player.volume_linear = _volume * SoundRecipes.ALL[_name].level * (WIDE if _is_placed else 1.0)
+	if _is_placed and _place != _player.position: _player.position = _place
 
 func _start() -> void:
 	var one := _sounds.cooked(_name) if _sounds._is_awake else null
@@ -55,6 +61,7 @@ func _start() -> void:
 	_player.bus = SoundRecipes.ALL[_name].group
 	_player.volume_linear = 0.0
 	_volume = 0.0
+	_told = 0.0
 	if _is_placed: _player.position = _place
 	_player.play(_part_now(_player.stream))
 

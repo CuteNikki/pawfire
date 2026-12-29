@@ -5,6 +5,9 @@ extends UiButton
 const LINE := 2.0
 const PICKED_LINE := 3.0
 static var _paint: ShaderMaterial
+# For all that's only colors, and what stands for a picture there
+static var _colors: ShaderMaterial
+static var _nothing: ImageTexture
 
 var paint := Color.TRANSPARENT:
 	set(next):
@@ -35,15 +38,32 @@ func _draw() -> void:
 	# The line is around it, in the gap to the next one
 	var reach := minf(size.x, size.y) / 2
 	var line := PICKED_LINE if is_picked else LINE
-	draw_circle(middle, reach + line / 2, Ui.color(&"primary") if is_picked else Ui.color(&"ring" if is_hovered() else &"input"), false, line, true)
+	var around := Ui.color(&"primary") if is_picked else Ui.color(&"ring" if is_hovered() else &"input")
 	var inner := reach - LINE
-	if paint == Color.TRANSPARENT and not look:
-		_draw_empty(middle, inner)
+	if not look:
+		material = _color_paint()
+		_draw_color(middle, reach + line, around, 6 if is_picked else 4)
+		if paint == Color.TRANSPARENT: _draw_empty(middle, inner)
+		else: _draw_color(middle, inner, paint, 2)
 		return
-	draw_circle(middle, inner, Ui.color(&"accent") if look else paint, true, -1, true)
-	if not look: return
+	if material == _colors: material = null
+	draw_circle(middle, reach + line / 2, around, false, line, true)
+	draw_circle(middle, inner, Ui.color(&"accent"), true, -1, true)
 	var picture := Ui.game.picture_of(look, queue_redraw)
 	if picture: draw_round(self, picture, middle, inner)
+
+static func _color_paint() -> ShaderMaterial:
+	if not _colors:
+		_colors = ShaderMaterial.new()
+		_colors.shader = preload("res://game/ui/base/round.gdshader")
+		_nothing = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_L8))
+	_colors.set_shader_parameter(&"lines", Vector2(LINE, PICKED_LINE) * Ui.density)
+	return _colors
+
+# A circle, or a ring that ends there: see `round.gdshader`
+func _draw_color(middle: Vector2, reach: float, color: Color, kind: int) -> void:
+	var side := Vector2.ONE * (reach + 1.0 / Ui.density)
+	draw_texture_rect_region(_nothing, Rect2(middle - side, side * 2), Rect2(kind, 0, 1, 1), color, false, false)
 
 # For one without either
 func _draw_empty(_middle: Vector2, _reach: float) -> void: pass

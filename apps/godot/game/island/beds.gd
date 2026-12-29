@@ -34,10 +34,11 @@ func add(one: Bed) -> void:
 		widest = maxf(widest, one.heaps[i + 2])
 
 # Picks places for beds that fit, apart from each other and from the `taken` ones, to which it adds them
-static func made(random: Lots, land: Land, count: int, least: float, most: float, fits: Callable, taken: Array[Bed] = []) -> Beds:
+static func made(pause: Pause, random: Lots, land: Land, count: int, least: float, most: float, fits: Callable, taken: Array[Bed] = []) -> Beds:
 	var beds := Beds.new(random)
 	for attempt in count * 200:
 		if beds.all.size() >= count: break
+		if attempt % 16 == 0 and pause.is_due(): await pause.over()
 		var spot := land.anywhere(random.next)
 		var radius := random.between(least, most)
 		if not fits.call(spot.x, land.terrain_height(spot.x, spot.z), spot.z): continue

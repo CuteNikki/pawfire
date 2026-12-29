@@ -74,8 +74,9 @@ func _work_out(column: int, row: int) -> float:
 	return minf(way, camp) - (apart * apart * MEETS) / 4
 
 
-## Works out one row of the picture's squares of `LandCoast.BLOCK`, where the ground is higher than `above`.
-func paint_row(row: int, heights: PackedFloat32Array, above: float) -> void:
+## Works out one row of the picture's squares of `LandCoast.BLOCK`, where the ground is higher than `above`. Only from one of them up to another
+## one, if those are there.
+func paint_row(row: int, heights: PackedFloat32Array, above: float, begins := 0, ends := -1) -> void:
 	if picture.is_empty():
 		picture_side = (side - 1) / EVERY + 1
 		picture.resize(picture_side * picture_side)
@@ -83,7 +84,7 @@ func paint_row(row: int, heights: PackedFloat32Array, above: float) -> void:
 	var cells := LandCoast.BLOCK_CELLS
 	var blocks := paths._blocks
 	var z := (row + 0.5) * LandCoast.BLOCK - half
-	for block_column in blocks:
+	for block_column in range(begins, ends if ends >= 0 else blocks):
 		var x := (block_column + 0.5) * LandCoast.BLOCK - half
 		var is_by_camp := _is_by_camp(x, z)
 		if not is_by_camp and paths.low(row * blocks + block_column) >= SEEN_WAY: continue

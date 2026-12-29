@@ -70,7 +70,7 @@ var flames: MultiMesh
 # How much of each there is, from 0 to 1 (`WeatherNow`)
 var rain := 0.0
 var snow := 0.0
-var logs: Dictionary[Prop, int] = {}
+var logs: Dictionary[Prop, ThingTop] = {}
 var table_lights: Array[Lamps.Glow] = []
 var is_made := false
 var _flames_paint: ShaderMaterial
@@ -94,7 +94,10 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	shelf = ThingShelf.open("island")
 	var pause := Pause.new(milliseconds)
 	var groups: Dictionary[String, ThingJoiner] = {}
+	# Shadows of all of them together are for the sun. Fires and lamps only get to some, and look six ways for that, so they have the tall things
+	# one by one.
 	var casts: Dictionary[String, ThingJoiner] = {}
+	var by_fires: Dictionary[String, ThingJoiner] = {}
 	var stones := ThingJoiner.new()
 	var counts := {}
 	for prop in land.props:
@@ -108,12 +111,16 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		var cast_key := "table %d" % number if prop.kind == &"table" else key
 		if not casts.has(cast_key): casts[cast_key] = ThingJoiner.new()
 		casts[cast_key].add_shadow(shape, at)
+		if prop.kind != &"table":
+			var fire_key := "%s %d" % [prop.kind, number] if SINGLE.has(prop.kind) else key
+			if not by_fires.has(fire_key): by_fires[fire_key] = ThingJoiner.new()
+			by_fires[fire_key].add_shadow(shape, at)
 		if SINGLE.has(prop.kind): _stand(shape, at, paints.tents if prop.kind == &"tent" else paints.signs if prop.kind == &"sign" else paints.things)
 		elif prop.kind == &"stone": stones.add(shape, at)
 		else:
 			if not groups.has(key): groups[key] = ThingJoiner.new()
 			groups[key].add(shape, at, number if prop.kind == &"campfire" else -1)
-			if prop.kind == &"log": logs[prop] = number
+			if prop.kind == &"log": logs[prop] = ThingTop.new(shape)
 			if prop.kind == &"campfire": _add_fire(prop, number)
 		if pause.is_due(): await pause.over()
 	for i in land.decks.size():
@@ -128,13 +135,19 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		decks.append(deck)
 		deck_ways.append(way)
 		if pause.is_due(): await pause.over()
-	for key in groups: _draw(groups[key].shape().mesh(), paints.things.whole)
-	if pause.is_due(): await pause.over()
+	for key in groups:
+		_draw(groups[key].shape().mesh(), paints.things.whole)
+		if pause.is_due(): await pause.over()
 	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
 	var table_casts: Array[MeshInstance3D] = []
 	for key in casts:
 		var cast := _cast(casts[key])
 		if key.begins_with("table "): table_casts.append(cast)
+		elif not key.begins_with("deck "): cast.layers = Crowd.SUN_ONLY
+		if pause.is_due(): await pause.over()
+	for key in by_fires:
+		_cast(by_fires[key]).layers = Lamps.CASTS
+		if pause.is_due(): await pause.over()
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)
@@ -180,14 +193,8 @@ func shape(name: String) -> ThingShape: return shelf.shape(name)
 
 func log_top(prop: Prop, x: float, z: float) -> float:
 	if not logs.has(prop): return NAN
-	var found := shelf.shape("log %d" % (logs[prop] % 36))
-	var at := place_of(prop)
-	var from := at.affine_inverse() * Vector3(x, prop.y + 2, z)
-	var best := NAN
-	for i in range(0, found.cast_index.size(), 3):
-		var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, found.cast_places[found.cast_index[i]], found.cast_places[found.cast_index[i + 1]], found.cast_places[found.cast_index[i + 2]])
-		if hit != null and (is_nan(best) or hit.y > best): best = hit.y
-	return best if is_nan(best) else prop.y + best * prop.scale
+	var from := place_of(prop).affine_inverse() * Vector3(x, prop.y + 2, z)
+	return prop.y + logs[prop].at(from.x, from.y, from.z) * prop.scale
 
 
 static func place_of(prop: Prop) -> Transform3D:
