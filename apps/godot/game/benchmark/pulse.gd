@@ -5,6 +5,7 @@ extends Node
 # while the benchmark runs. `latest` has:
 #   main, other: how fast the game's own thread is, and another one, in millions of steps a second. Pages and programs count differently.
 #   copy: how fast the other one copies memory, in GB a second
+#   card: how fast the graphics card counts, in thousand million steps a second. Pages only.
 #   asks: how long an answer from where the pictures are made takes, behind: how long until all that was asked for before is drawn
 #   waits: how much later than the browser meant to a picture is begun, late: how much later its clock comes to the other thread, all in ms
 #   pressure: what the browser says of the processor, battery: how full it is, from 0 to 1. Whatever nobody can say is left out.
@@ -14,7 +15,7 @@ const PAGE := "res://game/benchmark/pulse.js"
 const EVERY := 1000
 const LONG := 3000
 const STEPS := 2000
-const BOTH: Array[String] = ["main", "other"]
+const BOTH: Array[String] = ["main", "other", "card"]
 
 var latest := {}
 var probe: FrameProbe
@@ -58,12 +59,17 @@ func look() -> void:
 	if _page:
 		_hear(JSON.parse_string(str(_page.news())))
 		# One each time, to be done sooner
-		if _turn % 2: latest.main = float(_page.main())
-		else: latest.merge(JSON.parse_string(str(_page.asks())), true)
+		match _turn % 3:
+			0: latest.main = float(_page.main())
+			1: _set_card(float(_page.card()))
+			_: latest.merge(JSON.parse_string(str(_page.asks())), true)
 		return
 	latest.main = _speed(LONG)
 	if _other and WorkerThreadPool.is_task_completed(_other): _join()
 	if not _other: _other = WorkerThreadPool.add_task(_work)
+
+# Only those that can do it at all
+func _set_card(speed: float) -> void: if speed: latest.card = speed
 
 func _hear(news: Dictionary) -> void:
 	for what: String in news.events: events.append({ at = probe.trace.time(), scene = probe.trace.scene, what = what })
@@ -113,7 +119,7 @@ static func average(points: Array) -> Dictionary:
 		numbers.erase("pressure")
 		return numbers))
 
-# How much less there was of something at the worst than at the best, for each of both threads: { main, other }, from 0 to 1. Single
+# How much less there was of something at the worst than at the best, for both threads and the graphics card: { main, other, card }, from 0 to 1. Single
 # seconds don't count, as anything may have come in between.
 static func drops(points: Array) -> Dictionary:
 	var found := {}

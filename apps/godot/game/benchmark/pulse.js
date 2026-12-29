@@ -158,6 +158,39 @@
     };
     draw();
   }
+
+  // And one that is almost only arithmetic for the graphics card, all in a single call: how fast its chip runs, which phones turn
+  // down without a word. As much of it as takes this one at least so long, in ms, but never more than a slow one can bear.
+  const CARD_LEAST = 3;
+  const CARD_MOST = 1 << 15;
+  let rounds = 16;
+  let work = null;
+  const sum = document.createElement('canvas');
+  sum.width = sum.height = 256;
+  const chip = sum.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+  if (chip) {
+    const program = chip.createProgram();
+    for (const [kind, text] of [
+      [chip.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0, 1); }'],
+      [chip.FRAGMENT_SHADER, 'precision highp float; uniform int rounds; out vec4 c; void main() { vec4 a = gl_FragCoord.xyxy * 0.001; for (int i = 0; i < rounds; i++) a = a * a.yzwx * 0.5 + 0.3; c = a; }'],
+    ]) {
+      const shader = chip.createShader(kind);
+      chip.shaderSource(shader, `#version 300 es\n${text}`);
+      chip.compileShader(shader);
+      chip.attachShader(program, shader);
+    }
+    chip.linkProgram(program);
+    chip.useProgram(program);
+    const told = chip.getUniformLocation(program, 'rounds');
+    const pixel = new Uint8Array(4);
+    work = () => {
+      chip.uniform1i(told, rounds);
+      chip.drawArrays(chip.TRIANGLES, 0, 3);
+      chip.readPixels(0, 0, 1, 1, chip.RGBA, chip.UNSIGNED_BYTE, pixel);
+    };
+    work();
+    while (rounds < CARD_MOST && 1 / rate(4, work) < CARD_LEAST) rounds *= 2;
+  }
   // Until the browser has made all of this as fast as it can, it would seem to get faster
   speed(60);
 
@@ -173,6 +206,12 @@
       gl.finish();
       const until = performance.now();
       return JSON.stringify({ asks: 1 / rate(3, () => gl.getError()), behind: until - behind });
+    },
+    // In thousand million rounds a second, once the game's own pictures are out of the way
+    card() {
+      if (!work) return 0;
+      gl.finish();
+      return (rate(8, work) * rounds * sum.width * sum.height) / 1e6;
     },
     picture: () => (draw ? 1 / rate(12, draw) : 0),
     keepBusy: (on) => worker?.postMessage(on),
@@ -223,7 +262,7 @@
       worker?.terminate();
       presses?.disconnect();
       for (const stop of stops) stop();
-      own?.getExtension('WEBGL_lose_context')?.loseContext();
+      for (const one of [own, chip]) one?.getExtension('WEBGL_lose_context')?.loseContext();
       delete window.pawfirePulse;
     },
   };

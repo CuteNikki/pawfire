@@ -45,7 +45,7 @@ func _draw() -> void:
 	var time := "" if not bars else Numbers._ms(trace.tried) if is_trying else "Slowest %s" % Numbers._ms(BenchmarkTrace.most(bars))
 	if time: _say(time, HORIZONTAL_ALIGNMENT_RIGHT, small, UiTheme.TEXT_SMALL, &"muted-foreground")
 	var room_left := size.x - (small.get_string_size(time, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + APART if time else 0.0)
-	_say("Without %s" % trace.tries if is_trying else "%s FPS" % (str(roundi(fps)) if fps else "-"), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.of(&"sans", 700, true), UiTheme.TEXT, &"foreground", room_left)
+	_say(("With %s" if trace.tries in LeaveOut.MORE else "Without %s") % trace.tries if is_trying else "%s FPS" % (str(roundi(fps)) if fps else "-"), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.of(&"sans", 700, true), UiTheme.TEXT, &"foreground", room_left)
 	if size.x >= WIDE and not is_trying: _say("   ".join(_heats()), HORIZONTAL_ALIGNMENT_CENTER, small, UiTheme.TEXT_SMALL, &"muted-foreground")
 	costs.times += 1
 	costs.spent += Time.get_ticks_usec() - from

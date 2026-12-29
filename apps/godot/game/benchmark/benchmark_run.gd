@@ -11,6 +11,11 @@ signal covered
 const QUALITY := { settles = 1.5, lasts = 3.0 }
 # How long the program is looked at with nothing to do, in seconds
 const EMPTY := 2.0
+# Phones show fewer frames than that while the browser is still busy with something else, so then it looks again, a few times
+const USUAL_REFRESH := 1000.0 / 55
+const TRIES := 4
+# How long it waits for the last shaders at most before it begins, in seconds: as long as they are made, everything is slower
+const SHADERS := 60.0
 # For how long to wait for everyone to be there and all plants to be up, at most, in seconds
 const ARRIVES := 12.0
 # How often it looks whether they are, in seconds
@@ -131,6 +136,8 @@ func _play_all(chosen: Dictionary) -> void:
 	if not _begin("Getting ready"): return
 	await actor.arrive(0)
 	actor.woods = actor.find_woods()
+	var from := ServerClock.here()
+	while BrowserPage.preparing and ServerClock.here() - from < SHADERS * 1000 and not why: await _go(BenchmarkScene.new("", {}), 0, LOOKS)
 	if not _begin(STANDS_STILL): return
 	await _look_at_nothing()
 	for scene in scenes:
@@ -192,15 +199,19 @@ func _put_aside(on: bool) -> void:
 # How long frames take that have nothing in them, which is up to the screen
 func _look_at_nothing() -> void:
 	_put_aside(true)
-	await _go(BenchmarkScene.new("", {}), 0, LOOKS)
-	probe.trace.forget()
-	probe.record()
-	await _go(BenchmarkScene.new("", {}), 0, EMPTY)
-	var frames := probe.read()
+	for time in TRIES:
+		await _go(BenchmarkScene.new("", {}), 0, LOOKS)
+		probe.trace.forget()
+		probe.record()
+		await _go(BenchmarkScene.new("", {}), 0, EMPTY)
+		var frames := probe.read()
+		if not frames: break
+		var refresh := FrameSums.refresh_of(frames.map(func(frame: Dictionary) -> float: return frame.gap))
+		if not time or refresh < report.refresh:
+			report.refresh = refresh
+			report.empty = FrameSums.of(frames, refresh)
+		if refresh < USUAL_REFRESH or why: break
 	_put_aside(false)
-	if not frames: return
-	report.refresh = FrameSums.refresh_of(frames.map(func(frame: Dictionary) -> float: return frame.gap))
-	report.empty = FrameSums.of(frames, report.refresh)
 
 func _play(scene: BenchmarkScene) -> Dictionary:
 	var found := await _play_once(scene)

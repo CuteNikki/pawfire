@@ -50,6 +50,7 @@ const LINE_SECONDS := 5
 const OVER_TIME := 20
 # How much slower a thread may get, from 0 to 1, until that's no accident
 const THREAD_SLOWER := 0.35
+const CARD_SLOWER := 0.4
 const TITLES := { "low": "Low", "medium": "Medium", "high": "High" }
 
 static var _software := RegEx.create_from_string("(?i)swiftshader|llvmpipe|softpipe|basic render|software")
@@ -96,6 +97,7 @@ static func findings(report: Dictionary, names_others := true) -> Array[String]:
 	_find_others(report, found, names_others)
 	_compare_ends(scenes, found)
 	_compare_threads(report, found)
+	_find_slow_card(report, found)
 	return found
 
 # Whether it was only the thread that the game runs in, or all of the device
@@ -104,6 +106,16 @@ static func _compare_threads(report: Dictionary, found: Array[String]) -> void:
 	if drops.get("main", 0.0) < THREAD_SLOWER or not drops.has("other"): return
 	var also := "Another thread slowed down too, by %d%%, so it's the whole device." if drops.other >= THREAD_SLOWER else "Another thread only slowed down by %d%%, so it isn't the whole device."
 	found.append("The game's thread was up to %d%% slower at times. %s" % [roundi(drops.main * 100), also % roundi(drops.other * 100)])
+
+# Phones turn the graphics card down for a while, whatever the game draws
+static func _find_slow_card(report: Dictionary, found: Array[String]) -> void:
+	var points: Array = report.get("trace", [])
+	var less: float = Pulse.drops(points).get("card", 0.0)
+	if less < CARD_SLOWER: return
+	var line := Array(BenchmarkTrace.line(points, ["pulse", "card"])).filter(func(speed: float) -> bool: return not is_nan(speed))
+	var half: float = line.max() * (1.0 - CARD_SLOWER)
+	var slow := line.filter(func(speed: float) -> bool: return speed < half).size()
+	found.append("Your graphics card ran up to %d%% slower for %d%% of the time, whatever the game drew. Phones turn it down to save power or to stay cool." % [roundi(less * 100), roundi(100.0 * slow / line.size())])
 
 # Which programs besides the game used the graphics card, and how much of it on average
 static func others_of(report: Dictionary) -> Dictionary:
@@ -219,7 +231,7 @@ const DIGITS := { "worst": 1, "copy": 1, "asks": 2, "behind": 1, "waits": 1, "la
 static func _describe_pulse(scene: Dictionary) -> Variant:
 	var now: Dictionary = scene.get("pulse", {})
 	var says := {
-		"main": "game's thread %.0f", "other": "another thread %.0f", "copy": "copying memory %.1f GB/s", "asks": "an answer from the graphics process %.2f ms", "behind": "it's behind by %.1f ms",
+		"main": "game's thread %.0f", "other": "another thread %.0f", "card": "graphics card %.0f", "copy": "copying memory %.1f GB/s", "asks": "an answer from the graphics process %.2f ms", "behind": "it's behind by %.1f ms",
 		"waits": "pictures begin %.1f ms late", "late": "the other thread's clock %.1f ms late", "battery": "battery %.2f",
 	}
 	var parts := says.keys().filter(func(part: String) -> bool: return now.has(part)).map(func(part: String) -> String: return says[part] % now[part])
@@ -230,7 +242,7 @@ static func _describe_pulse(scene: Dictionary) -> Variant:
 static func _describe_trace(points: Array) -> Array[String]:
 	var ways := {
 		"FPS": ["fps"], "worst": ["worst"], "GPU %": ["computer", "card", "busy"], "GPU °C": ["computer", "card", "heat"], "MHz": ["computer", "card", "clock"], "W": ["computer", "card", "power"],
-		"main": ["pulse", "main"], "other": ["pulse", "other"], "copy": ["pulse", "copy"], "asks": ["pulse", "asks"], "behind": ["pulse", "behind"], "waits": ["pulse", "waits"], "late": ["pulse", "late"],
+		"main": ["pulse", "main"], "other": ["pulse", "other"], "card": ["pulse", "card"], "copy": ["pulse", "copy"], "asks": ["pulse", "asks"], "behind": ["pulse", "behind"], "waits": ["pulse", "waits"], "late": ["pulse", "late"],
 		"CPU %": ["computer", "all"], "CPU °C": ["computer", "heat"], "RAM": ["computer", "memory"], "VRAM": ["memory"],
 	}
 	if BenchmarkTrace.is_known(BenchmarkTrace.line(points, ["computer", "own", "memory"])): ways["VRAM"] = ["computer", "own", "memory"]
@@ -318,16 +330,18 @@ static func text(report: Dictionary) -> String:
 		var why: String = { &"other": "not the game's", &"drawing": "drawing %s" % _ms(hitch.drawing), &"game": "scripts %s: %s" % [_ms(hitch.scripts), _parts(hitch.most, 1)] }[cause_of(hitch)]
 		return [_ms(hitch.gap), "%s, %s%s" % [one.what, why, _brings(hitch)]]))])
 	if report.get("trace"): lines.append_array(["", "How the whole run went, in up to %d seconds of a scene at a time, and until when:" % LINE_SECONDS, _describe_trace(report.trace),
-		"main and other: how many million steps a second the game's thread and another one do, copy: how many GB a second the other one copies, asks: how long an answer from the graphics process takes, behind: until it has drawn everything, waits: how late pictures begin, late: the other thread's clock"
+		"main and other: how many million steps a second the game's thread and another one do, card: how many thousand million the graphics card does, copy: how many GB a second the other one copies, asks: how long an answer from the graphics process takes, behind: until it has drawn everything, waits: how late pictures begin, late: the other thread's clock"
 			if BenchmarkTrace.is_known(BenchmarkTrace.line(report.trace, ["pulse", "main"])) else null])
 	if report.get("events"): lines.append_array(["", "What else happened meanwhile:", report.events.map(func(one: Dictionary) -> String: return "%.0f s, %s: %s" % [one.at, one.scene, one.what])])
 	var live: Dictionary = report.get("live", {})
 	if live.get("times"): lines.append("showing this meanwhile took %.2f ms, %d times" % [live.spent / 1000.0 / live.times, live.times])
 	if report.costs:
-		var costs: Array = report.costs.duplicate()
+		var is_more := func(cost: Dictionary) -> bool: return cost.name in LeaveOut.MORE
+		var costs: Array = report.costs.filter(func(cost: Dictionary) -> bool: return not is_more.call(cost))
 		costs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.saves > b.saves)
 		lines.append_array(["", "What drawing a frame saves without, in ms, and how far apart the tries were:"])
 		lines.append(_table([["saves", "apart", "part"]] + costs.map(func(cost: Dictionary) -> Array: return ["%.2f" % cost.saves, "%.2f" % cost.apart, cost.name])))
+		lines.append_array(report.costs.filter(is_more).map(func(cost: Dictionary) -> String: return "%s take %.2f ms longer, and the tries were %.2f apart" % [cost.name, -cost.saves, cost.apart]))
 	var is_kept := fps_of(report.refresh) < KEPT * maxf(MOST_HERTZ, machine.get("hertz", 0.0))
 	lines.append(report.scenes.map(_describe.bind(is_kept)))
 	for scene: Dictionary in report.qualities: lines.append(_describe(scene.merged({ name = "Quality: " + scene.name }, true), is_kept))
