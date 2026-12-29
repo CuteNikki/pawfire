@@ -15,7 +15,10 @@ extends Node3D
 
 # How long it takes to get a stick out and to put it away, in seconds
 const DRAW_OUT := 0.55
-const DRAW_AWAY := 0.4
+const DRAW_AWAY := 0.55
+# It grows in the paw and shrinks there, as nobody reaches behind their back for it. The paw lets go of it once it's only this far out,
+# and goes down with what's left of it.
+const LETS_GO := 0.65
 # From the paw to the tip, how much of it sticks out behind the paw, and how thick it is, in metres
 const STICK := 0.8
 const BEHIND := 0.13
@@ -63,12 +66,9 @@ const ABOVE_GROUND := 0.04
 const TIP := 0.015
 # Which way the stick points while it's only held: up, away from its owner's face
 static var HELD := Vector3(-0.3, 0.76, 0.58).normalized()
-# How a stick comes out from behind its owner's back: it points backwards there, then off to the side, and never up through their
-# head. It's small on the way, or it would hit whoever sits there, and nothing is left of how they held the last one.
-static var FROM_BACK := Vector3(-0.35, 0.05, -0.93).normalized()
-const PAST_SIDE := Vector3(-1.5, 0.05, 0.1)
-const COMES_SMALL := 0.35
-const COMES_WHOLE := 0.85
+# From when to when it grows on the way out, and until when nothing is left of how they held the last one
+const GROWS_FROM := 0.05
+const COMES_WHOLE := 0.7
 const COMES_ANEW := 0.2
 # Where food is best over the fire: this far from its middle and this high above the ground, in metres
 const FIRE_AWAY := 0.2
@@ -134,7 +134,7 @@ var _morsel: Morsel
 var _flames: Flames
 var _snack := {}
 var _dropped: Array[DroppedStick] = []
-# How far it's out, from 0 on its owner's back to 1 in front of them
+# How far it's out, from 0 for not at all to 1 for all of it
 var _drawn := 0.0
 var _grip := GRIP_HOLD
 # Which way it points, seen from the chest, and how much of it is behind the paw
@@ -406,7 +406,7 @@ func _free_way() -> Vector3:
 
 func _hold(seconds: float) -> void:
 	# Wherever it was the last time, it starts anew
-	var ease := 1.0 if _drawn < COMES_ANEW else 1.0 - exp(-13.0 * seconds)
+	var ease := 1.0 if _drawn < COMES_ANEW and phase else 1.0 - exp(-13.0 * seconds)
 	var chest := _animal.chest_place()
 	var now := phase if phase else &"hold"
 	if now == &"eat" and time > LOWERED and not _toss: _toss = _free_way()
@@ -458,17 +458,16 @@ func _eating_grip(chest: Transform3D) -> Vector3:
 	return EATS_SHORT.lerp(EATS_LONG, clampf(wanted / (mouth.distance_to(EATS_LONG) - near), 0.0, 1.0))
 
 
-# Puts it into the paw, or on the way there from its owner's back
+# Puts it into the paw, wherever that is on its way up or down
 func _show(chest: Transform3D) -> void:
-	var part := Poses.smooth(0.1, 0.9, _drawn)
-	var paw := Angler.ON_BACK.lerp(Angler.BESIDE, part).lerp(Angler.BESIDE.lerp(_grip, part), part)
+	var paw := _grip
 	# Above a swim ring, if there's one around its owner
-	paw.y += _animal.over_ring(paw) * part
-	var way := FROM_BACK.lerp(PAST_SIDE, part).lerp(PAST_SIDE.lerp(_aim, part), part).normalized()
-	var turn := Basis(Quaternion(Vector3.BACK, way))
-	var size := lerpf(COMES_SMALL, 1.0, Poses.smooth(0.0, COMES_WHOLE, _drawn))
+	paw.y += _animal.over_ring(paw)
+	var turn := Basis(Quaternion(Vector3.BACK, _aim))
+	var size := maxf(Poses.smooth(GROWS_FROM, COMES_WHOLE, _drawn), 0.01)
 	_place = chest * Transform3D(turn * size, paw)
-	_stick.global_transform = _place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -_slid * part))
+	_place.origin = _place.origin.lerp(_animal.paw_spot(false), 1.0 - Poses.smooth(LETS_GO, 1.0, _drawn))
+	_stick.global_transform = _place * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -_slid))
 	if _morsel:
 		var eaten := bites
 		_morsel.bitten(eaten)
@@ -476,7 +475,7 @@ func _show(chest: Transform3D) -> void:
 		_morsel.put_at(from)
 		at = _stick.global_transform * Vector3(0.0, 0.0, from + _morsel.length * Morsel.left_after(eaten) / 2.0)
 	# Both paws hold it to give it to someone, the left one below the right one
-	_doing.has_right = true
+	_doing.has_right = phase != &"" or _drawn > LETS_GO
 	_doing.right = paw
 	_doing.has_left = phase == &"give" and not _animal.has_lamp
 	_doing.left = paw - turn.z * HANDS_APART
