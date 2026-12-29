@@ -160,7 +160,10 @@ func around() -> void:
 	var bee: Ambience = here.call(5, 0, 1, { bee = Vector3(6, 3, 0) })
 	is_near(bee._bee._wanted, 1.0, "a bee", 0.001)
 	heard.clear()
-	here.call(5, 0, 1, { birds = PackedVector3Array([Vector3(8, 6, 0)]), gulls = PackedVector3Array([Vector3(8, 9, 0)]) })
+	# One wherever it may be the turn of
+	var birds := PackedVector3Array()
+	for x in range(-27, 28, 9): for z in range(-27, 28, 9): birds.append(Vector3(5 + x, 6, z))
+	here.call(5, 0, 1, { hour = 5.5, birds = birds })
 	is_true(heard.any(func(one: String) -> bool: return one.begins_with("bird")), "birds by day: %s" % [heard])
 	var from := Time.get_ticks_usec()
 	for i in 100: tent.update(0.016)

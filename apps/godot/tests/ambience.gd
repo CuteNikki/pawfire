@@ -1,0 +1,76 @@
+extends "res://tests/checks.gd"
+# godot --headless --audio-driver Dummy --path . --script tests/ambience.gd: what places, weather and animals sound like around the player
+
+const BEGINS := 1790000000.0
+const FRAME := 0.05
+# What's quieter than this next to how loud it gets isn't heard over the wind
+const HEARD := 0.1
+
+# What was played, as [name, volume, pitch, place, when]
+var heard: Array[Array] = []
+
+func run() -> void:
+	root.add_child(Camera3D.new())
+	Sounds.the().played.connect(func(name: StringName, volume: float, pitch: float, place: Variant) -> void: heard.append([name, volume, pitch, place, SharedTime.exact]))
+	Here.move_to(&"huge", 153)
+	await process_frame
+	birds()
+
+# What someone hears at a spot for so many seconds
+func listen(at: Vector3, seconds: float, changes := {}, from := BEGINS) -> Ambience:
+	var ambience := Ambience.new()
+	for name: String in changes: ambience.set(name, changes[name])
+	Sounds.listen(at, 0.0)
+	heard.clear()
+	SharedTime.exact = from
+	while SharedTime.exact < from + seconds:
+		SharedTime.exact += FRAME
+		# Much quicker than sounds may come after each other
+		Sounds.the()._playing = 0
+		Sounds.the()._last.clear()
+		Sounds.the()._often.clear()
+		ambience.update(FRAME)
+	return ambience
+
+func above(x: float, z: float, up := 1.0) -> Vector3: return Vector3(x, maxf(0.0, Here.land.terrain_height(x, z)) + up, z)
+
+func calls_of(kind: StringName, least := 0.0) -> Array: return heard.filter(func(one: Array) -> bool: return one[0] == kind and one[1] >= least)
+
+# --- Animals
+
+func birds() -> void:
+	var here := above(30, -40)
+	# In about every other square, as on the island
+	var all := PackedVector3Array()
+	for x in range(-96, 97, 24): for z in range(-96, 97, 24): all.append(Vector3(x + fposmod(z * 7.0, 11.0), 6.0, z + fposmod(x * 5.0, 13.0)))
+	var often := func(changes: Dictionary, at := here) -> float:
+		listen(at, 600.0, { birds = all }.merged(changes))
+		return calls_of(&"bird", HEARD).size() / 10.0
+	var day: float = often.call({ nature = "summer" })
+	is_true(day > 5.0 and day < 9.0, "%.1f birds are heard in a minute in summer" % day)
+	for spot: Vector2 in [Vector2(-30, 40), Vector2(0, 5), Vector2(64, -6)]:
+		var there: float = often.call({ nature = "summer" }, above(spot.x, spot.y))
+		is_true(there > 4.0 and there < 10.0, "and %.1f at %s" % [there, spot])
+	var spring: float = often.call({ nature = "spring", hour = 11.0 })
+	var dawn: float = often.call({ nature = "spring", hour = 5.5 })
+	is_true(dawn > spring * 1.6 and dawn < spring * 2.4, "%.1f at dawn, and %.1f later" % [dawn, spring])
+	var fall: float = often.call({ nature = "fall" })
+	is_true(fall > day * 0.4 and fall < day * 0.8, "%.1f in fall" % fall)
+	is_equal(often.call({ animals = false }), 0.0, "none for those who want no animals")
+
+	# Two friends some steps apart hear the same ones, with the same song, at the same moment
+	var told: Array[Array] = []
+	for at: Vector3 in [here, here + Vector3(5, 0, 3)]:
+		listen(at, 300.0, { birds = all })
+		told.append(calls_of(&"bird", 0.3).map(func(one: Array) -> Array: return [snappedf(one[4], 0.01), one[3], snappedf(one[2], 0.001)]))
+	var same := told[0].filter(func(one: Array) -> bool: return one in told[1])
+	is_true(told[0].size() > 5 and same.size() >= told[0].size() * 0.8, "%d of %d are heard by both" % [same.size(), told[0].size()])
+
+	# Gulls all circle at one end of the island, and nobody at the other end waits for their turn in vain
+	var gulls := PackedVector3Array()
+	for i in 9: gulls.append(Vector3(80 + i, 14, 30 - i * 2))
+	listen(above(78, 30), 600.0, { gulls = gulls })
+	var close := calls_of(&"gull", HEARD).size() / 10.0
+	is_true(close > 0.6 and close < 3.0, "%.1f gulls in a minute" % close)
+	listen(above(-60, -40), 600.0, { gulls = gulls })
+	is_equal(calls_of(&"gull").size(), 0, "and none where there are none")

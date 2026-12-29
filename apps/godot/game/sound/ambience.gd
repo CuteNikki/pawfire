@@ -3,8 +3,9 @@ extends RefCounted
 # What the island sounds like around the player: wind and rain, the sea, the fire, and its animals (ambience.ts). Change what's
 # below whenever it changes, and call `update` every frame after `Sounds.listen`. The island is `Here.land`.
 
-# From 0 by day to 1 at night
+# From 0 by day to 1 at night, and the time of day, up to 24
 var dark := 0.0
+var hour := 12.0
 # How much of each there is, from 0 to 1 (`WeatherNow`)
 var rain := 0.0
 var snow := 0.0
@@ -42,18 +43,27 @@ const GRASSHOPPERS := { "spring": 0.3, "summer": 1.0, "fall": 0.4, "winter": 0.0
 const LEAVES := { "spring": 0.8, "summer": 1.0, "fall": 1.0, "winter": 0.25 }
 # One of a kind calls once in so many seconds, when there are as many as there can be: at some moment that is up to the time. Whoever
 # comes later than `LATE`, in seconds, has missed it.
-const EVERY := { &"bird": 5.2, &"gull": 24.0, &"owl": 52.0, &"grasshopper": 6.0 }
+const EVERY := { &"bird": 60.0 / SONGS, &"gull": 7.0, &"owl": 52.0, &"grasshopper": 6.0 }
 const LATE := 0.5
+# How many birds sing around the player in a minute while the sun comes up, if there are some everywhere. This is the one number to change
+# for more or fewer of them. With as many as there are, about 13 are heard then, and 6 later in the day.
+const SONGS := 32.0
+# When they sing the most, as hours that it begins, is at its most, and is over again, and how much is left of it for the rest of the day
+const DAWN: Array[float] = [4.5, 5.0, 6.5, 7.5]
+const AFTER_DAWN := 0.5
 # How much of the fire is left on the home screen, and how long it takes to get all of it back at a camp, in seconds
 const HOME_FIRE := 0.5
 const FIRE_COMES := 1.5
 # In heavy rain, a drop hits the fire every so many seconds
 const SIZZLES := 0.28
-# How wide the squares are in each of which a grasshopper lives, in metres
-const MEADOW := 8.0
+# The island is in squares this wide, in metres, for each kind that calls around the player, wherever that is. One of the nine squares
+# around them has its turn, for everyone who is close to it, so what's too far away to be heard doesn't take the turn of what's close.
+const SQUARES := { &"bird": 18.0, &"gull": 34.0, &"grasshopper": 8.0 }
 # How likely another bird answers, and after how long, in seconds
 const ANSWERS := 0.4
 const ANSWER_AFTER := 1.6
+# More than there are recordings of any of them, to pick one with
+const TAKES := 1000
 # Thunder comes this long after its lightning, in seconds, for the closest and the furthest, and whoever comes after `MISSED` hasn't
 # seen it. Off the beach, the strike itself is heard, and only its rumbling from further away, down to `FAINT`.
 const THUNDER_FIRST := 0.15
@@ -109,6 +119,8 @@ var _bee := Sounds.loop(&"bee", true)
 var _fire := Sounds.loop(&"fire", true)
 # The last call of each kind that was due
 var _called: Dictionary[StringName, int] = {}
+# The bird that answers in a moment, or nothing
+var _answer := {}
 var _drops := 0
 var _hissed := 0
 var _next_look := 0.0
@@ -293,12 +305,22 @@ func _live(ears: Vector3) -> void:
 	_crickets.set_volume(out * CRICKETS[nature] * maxf(0.0, dark * 2.0 - 1.0) * dry * _meadow)
 	if bee is Vector3 and animals: _bee.set_volume(Sounds.fading(ears.distance_to(bee), REACH[&"bee"]), bee)
 	else: _bee.set_volume(0.0)
-	var random := _calls(&"bird", BIRDS[nature] * day * (0.15 + 0.85 * dry))
-	if random and birds:
-		_sing(random, 0.0)
-		if random.next() < ANSWERS: _sing(random, ANSWER_AFTER * (0.6 + random.next()))
+	var random := _calls(&"bird", BIRDS[nature] * out * _songs() * (0.15 + 0.85 * dry))
+	if random:
+		var first := _one_around(&"bird", birds, ears, random)
+		if first >= 0:
+			var take := int(random.next() * TAKES)
+			_sing(birds[first], take, random)
+			# Someone else close by, with the next song, not from the other end of the island
+			if random.next() < ANSWERS:
+				_answer = { at = SharedTime.exact + ANSWER_AFTER * (0.6 + random.next()), place = birds[_one_beside(birds, first, random)], take = take + 1, chances = random }
+	if _answer and SharedTime.exact >= _answer.at:
+		if SharedTime.exact < _answer.at + LATE: _sing(_answer.place, _answer.take, _answer.chances)
+		_answer = {}
 	random = _calls(&"gull", day * (0.3 + 0.7 * dry))
-	if random and gulls: Sounds.play_at(&"gull", gulls[int(random.next() * gulls.size())], REACH[&"gull"])
+	if random:
+		var gull := _one_around(&"gull", gulls, ears, random)
+		if gull >= 0: Sounds.play_at(&"gull", gulls[gull], REACH[&"gull"])
 	# Somewhere in the woods, wherever that is
 	random = _calls(&"owl", out * dry if dark > 0.7 else 0.0)
 	if random:
@@ -307,22 +329,41 @@ func _live(ears: Vector3) -> void:
 		Sounds.play_from(&"owl", ears + Vector3(sin(turn), 0.0, cos(turn)) * SOMEWHERE, volume * _treetops)
 	random = _calls(&"grasshopper", GRASSHOPPERS[nature] * day * dry)
 	if random:
-		# The one in some square around the player, the same one for everyone who is close to it
-		var column := _square(ears.x, int(random.next() * 3))
-		var row := _square(ears.z, int(random.next() * 3))
-		var lives := Flock.chances_of(["grasshopper", _called[&"grasshopper"], column, row])
-		var place := Vector3((column + lives.next()) * MEADOW, 0.0, 0.0)
-		place.z = (row + lives.next()) * MEADOW
+		var square := _square_around(&"grasshopper", ears, random)
+		var lives := Flock.chances_of(["grasshopper", _called[&"grasshopper"], square.x, square.y])
+		var wide: float = SQUARES[&"grasshopper"]
+		var place := Vector3((square.x + lives.next()) * wide, 0.0, 0.0)
+		place.z = (square.y + lives.next()) * wide
 		place.y = Here.land.terrain_height(place.x, place.z)
 		# They live in the grass
 		if place.y > 1.0: Sounds.play_at(&"grasshopper", place, REACH[&"grasshopper"])
 
+# How much of all that there can be birds sing at this time of day. At night most sleep, and don't count as birds that are there.
+func _songs() -> float: return lerpf(AFTER_DAWN, 1.0, smoothstep(DAWN[0], DAWN[1], hour) * (1.0 - smoothstep(DAWN[2], DAWN[3], hour)))
+
+# One of the squares around the player, the same one for everyone who is close to it
+static func _square_around(kind: StringName, ears: Vector3, random: PawRandom) -> Vector2i:
+	return Vector2i(_square(ears.x / SQUARES[kind], int(random.next() * 3)), _square(ears.z / SQUARES[kind], int(random.next() * 3)))
+
 static func _square(at: float, one: int) -> int:
-	var first := floori(at / MEADOW) - 1
+	var first := floori(at) - 1
 	return first + posmod(one - first, 3)
 
-# One of the birds that are there, close by or in the distance
-func _sing(random: PawRandom, after: float) -> void: Sounds.play_at(&"bird", birds[int(random.next() * birds.size())], REACH[&"bird"], 1.0, 1.0, after)
+# Which one of those that are there calls: any in the square whose turn it is, or -1 if that has none
+static func _one_around(kind: StringName, all: PackedVector3Array, ears: Vector3, random: PawRandom) -> int:
+	var square := _square_around(kind, ears, random)
+	var there: Array[int] = []
+	for i in all.size():
+		if floori(all[i].x / SQUARES[kind]) == square.x and floori(all[i].z / SQUARES[kind]) == square.y: there.append(i)
+	return there[int(random.next() * there.size())] if there else -1
+
+# Any other that's close to one of them, or the same one again
+static func _one_beside(all: PackedVector3Array, one: int, random: PawRandom) -> int:
+	var there: Array[int] = []
+	for i in all.size(): if i != one and all[i].distance_to(all[one]) < SQUARES[&"bird"]: there.append(i)
+	return there[int(random.next() * there.size())] if there else one
+
+func _sing(place: Vector3, take: int, random: PawRandom) -> void: Sounds.play_take(&"bird", take, random.next() * 2.0 - 1.0, place, REACH[&"bird"])
 
 # Whether one of a kind calls now, as often as there are `many` of it, from 0 to 1. When it does, and everything about it, is up to
 # the time, so that everyone hears the same: it comes with the chances for that.

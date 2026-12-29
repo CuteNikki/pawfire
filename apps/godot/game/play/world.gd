@@ -944,6 +944,7 @@ func _listen(seconds: float) -> void:
 	noises.update(seconds, _audible, session.you)
 	var weather := heaven.weather_now
 	ambience.dark = heaven.dark
+	ambience.hour = heaven.hour
 	ambience.rain = weather.rain
 	ambience.snow = weather.snow
 	ambience.wind = weather.wind
