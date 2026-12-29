@@ -196,7 +196,8 @@ test('whoever swims against the end of the sea at an angle goes along it, withou
         const last = { ...body };
         step(island, body, input, FRAME);
         const now = island.outAtSea(body.x, body.z);
-        expect(now).toBeLessThanOrEqual(SEA_REACH);
+        // Further out than that, a rounded spot could be one that the server doesn't believe
+        expect(now).toBeLessThan(SEA_REACH - 0.005);
         if (frame < 120 || !island.isTooFar(last.x + input.x * 0.1, last.z + input.z * 0.1)) continue;
         expect(Math.abs(now - island.outAtSea(last.x, last.z))).toBeLessThan(0.002);
         expect(Math.hypot(body.x - last.x, body.z - last.z)).toBeGreaterThan(0.005);

@@ -101,7 +101,7 @@ export function step(land: Land, body: Body, input: MoveInput, seconds: number, 
     [x, z] = [body.x, body.z];
 
   // At the end of the sea they go along its edge, evenly
-  if (land.isTooFar(x, z) && !land.isTooFar(body.x, body.z)) ({ x, z } = land.withinReach(x, z));
+  if (!land.isTooFar(body.x, body.z)) ({ x, z } = land.withinReach(x, z));
 
   // Blocked ahead, a player slides along whichever axis is still free
   const floats = input.floats ?? false;
