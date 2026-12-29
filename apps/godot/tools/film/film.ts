@@ -1,0 +1,570 @@
+// bun tools/film/film.ts <scene...>: films the game for the website, or `all` for everything there is. PICTURES=/some/folder/ puts it somewhere
+// else to try something. It needs a graphics card, ffmpeg and kwin (tools/hidden.sh), and nobody sees or hears anything of it. The
+// game itself is in film.gd, which is told what to do here.
+import { mkdirSync, rmSync } from 'node:fs';
+import {
+  beside,
+  CAMPFIRE,
+  EVERYONES_CAMP,
+  Land,
+  landOf,
+  type Emote,
+  type Food,
+  type LandSeed,
+  type Point,
+} from '../../../../packages/shared/src';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const OUT = process.env.PICTURES ?? new URL('../../../web/public/pictures/', import.meta.url).pathname;
+const DRAFTS = `${ROOT}build/film`;
+const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
+const { atan2, cos, PI, sin, tan } = Math;
+const FPS = 30;
+/** How many pictures the end of a film takes to turn into its beginning, and how many everyone has to get back to where they were. */
+const SEAM = 12;
+const GLIDES = 30;
+/** An island with room around the fire, and woods behind it. */
+const SEED = 42;
+/** Closer than this to where planks end counts as next to them, in metres. */
+const EDGE = 0.01;
+
+/** Where a scene takes place: everything in it is placed as if it looked along +z from there. */
+interface Stage extends Point {
+  rotation: number;
+}
+/** An island, and where things are on it. */
+function openIsland(island: LandSeed | null = { size: 'medium', seed: SEED }) {
+  const land = new Land(island ?? landOf(EVERYONES_CAMP));
+  const fire: Stage = { ...CAMPFIRE, rotation: land.heading };
+  const planks = land.decks.find(({ kind }) => kind === 'dock')!;
+  const dock: Stage = { ...beside(planks, planks.rotation, planks.length - EDGE), rotation: planks.rotation };
+  return { land, fire, dock, about: island ? { island: island.size, seed: island.seed } : {} };
+}
+
+interface Pose extends Point {
+  yaw: number;
+}
+type Guest = Pose & { look: string; name?: string; emote?: Emote; dance?: number; light?: boolean };
+/** Something on a stick, by how many seconds it has been over the fire, and whether it still is. */
+interface Snack {
+  food: Food;
+  age: number;
+  isOver: boolean;
+}
+/** What one of the guests does at a moment of a film, in seconds: a few steps, or what the server would tell of them. */
+type Cue = { at: number; who: number } & (
+  | { from: Pose; to: Pose; seconds: number }
+  | { event: { type: string; snack?: Snack | null; to?: number; other?: number; [more: string]: unknown } }
+);
+type Spot = [x: number, y: number, z: number];
+interface Film {
+  size: [width: number, height: number];
+  /** How wide it is for the website, if that's less. */
+  width?: number;
+  island: Record<string, unknown>;
+  sky: { hour: number; season: string; weather?: string; aurora?: boolean };
+  guests: Guest[];
+  view: Record<string, unknown>;
+  me: Point;
+  before?: Cue[];
+  /** How long everything settles before it begins, in seconds. */
+  waits?: number;
+  /** How long it is, or 0 for a picture. */
+  seconds: number;
+  /** Instead of SEAM. */
+  seam?: number;
+  /** Begins when the server's clock is at a multiple of this, in seconds, as dances do. */
+  beat?: number;
+  cues?: Cue[];
+  /** Whose food stays as it is, so that it looks the same in the end, and for how many seconds it has been over the fire. */
+  still?: Record<number, number>;
+  /** Seen as whoever plays on a phone sees it, with everything on the screen, and what they look like. */
+  plays?: string;
+  /** Pictures of the first guest in each of these looks instead, cut out. */
+  cutouts?: string[];
+}
+
+const pose = (stage: Stage, x: number, z: number, yaw: number): Pose => ({
+  ...beside(stage, stage.rotation, z, x),
+  yaw: yaw + stage.rotation,
+});
+const facing = (x: number, z: number, to: Point) => atan2(to.x - x, to.z - z);
+/** From where a scene is seen. Heights are above the floor where the stage is. */
+function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number } = {}) {
+  const spot = ([x, y, z]: Spot): Spot => {
+    const at = beside(stage, stage.rotation, z, x);
+    return [at.x, y, at.z];
+  };
+  return { floor: [stage.x, stage.z], from: spot(from), to: spot(to), ...more };
+}
+const emote = (at: number, who: number, name: Emote | null, to?: number): Cue => ({
+  at,
+  who,
+  event: { type: 'emote', emote: name, ...(to !== undefined && { to }) },
+});
+
+/** The names of the characters to start with, for each animal. */
+const PRESETS: Record<string, string[]> = {};
+let species = '';
+for (const line of (await Bun.file(`${ROOT}made/ui/presets.gd`).text()).split('\n')) {
+  species = /^\t(\w+) = \[/.exec(line)?.[1] ?? species;
+  const name = /^\t\t\{ name = "(.*?)"/.exec(line)?.[1];
+  if (name) (PRESETS[species] ??= []).push(name);
+}
+
+/** How long a move of a dance goes on, in seconds, and which ones there are by their numbers: dances.gd. */
+const PHRASE = 8 / 2.1;
+const DANCES = [18, 3, 7, 1];
+
+/** What the website's first screen looks like in each season, on light pages and on dark ones. */
+const OPENINGS = {
+  spring: { day: { hour: 9.5 }, night: { hour: 20.7 } },
+  summer: { day: { hour: 18.8 }, night: { hour: 23 } },
+  fall: { day: { hour: 17.8 }, night: { hour: 20.25 } },
+  winter: { day: { hour: 8 }, night: { hour: 23, aurora: true } },
+};
+/** The same place on a wide screen and on a phone. */
+const FRAMES = {
+  wide: { size: [2560, 1600], from: [0, 0.75, 6.7], to: [0, 2.38, 0], more: { fov: 46 } },
+  tall: { size: [1080, 2160], from: [0, 0.95, 6.9], to: [0, 3.1, 0], more: { fov: 72, near: 2.2 } },
+} satisfies Record<string, { size: [number, number]; from: Spot; to: Spot; more: object }>;
+const FRIENDS = ['dog/Golden', 'otter/River otter', 'raccoon/Raccoon', 'bunny/Cottontail', 'redPanda/Red panda', 'cat/Rose'];
+/** Everyone at the fire, with room in the sky for the headline. */
+function opening(season: keyof typeof OPENINGS, time: 'day' | 'night', frame: keyof typeof FRAMES): Film {
+  const { fire, about } = openIsland();
+  const { size, from, to, more } = FRAMES[frame];
+  const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
+  const guests = FRIENDS.map((look, i): Guest => {
+    const turn = PI + seats[i]!;
+    return { look, emote: 'sit', ...pose(fire, sin(turn) * 2.05, cos(turn) * 2.05, turn + PI - seats[i]! * 0.42) };
+  });
+  return {
+    size: size as [number, number],
+    island: about,
+    sky: { season, ...OPENINGS[season][time] },
+    guests,
+    me: beside(fire, fire.rotation, 9, 0),
+    view: viewOf(fire, from as Spot, to as Spot, more),
+    waits: 6.5,
+    seconds: 8,
+  };
+}
+
+/** How islands are flown around: for how many seconds each, how many pictures one takes to turn into the next, and from where. */
+const FLIGHT = { seconds: 3.5, seam: 15, from: -0.15, by: 0.3, up: 1, fov: 48 };
+/** How much of the picture's width each one takes, larger ones more of it, and from where it's seen, for it to lie across. */
+const ISLANDS: { island: LandSeed; share: number; turn: number }[] = [
+  { island: { size: 'small', seed: 3 }, share: 0.5, turn: 0 },
+  { island: { size: 'medium', seed: 5 }, share: 0.66, turn: 0 },
+  { island: { size: 'large', seed: 7 }, share: 0.8, turn: PI / 2 },
+  { island: { size: 'huge', seed: 153 }, share: 0.9, turn: 0 },
+];
+/** The middle of an island with everything around it, and how far it reaches from there, in metres. */
+function extentOf(land: Land) {
+  const dry: Point[] = [];
+  for (let x = -land.half; x < land.half; x += 3)
+    for (let z = -land.half; z < land.half; z += 3) if (land.terrainHeight(x, z) > 0) dry.push({ x, z });
+  const middle = (of: (spot: Point) => number) => (Math.max(...dry.map(of)) + Math.min(...dry.map(of))) / 2;
+  const at = { x: middle(({ x }) => x), z: middle(({ z }) => z) };
+  return { ...at, reach: Math.max(...dry.map(({ x, z }) => Math.hypot(x - at.x, z - at.z))) };
+}
+const SEASONS = Object.keys(OPENINGS) as (keyof typeof OPENINGS)[];
+
+const SCENES: Record<string, () => Film> = {
+  /** The website's first screen: `hero-spring-day-wide` */
+  ...Object.fromEntries(
+    SEASONS.flatMap((season) =>
+      (['day', 'night'] as const).flatMap((time) =>
+        (['wide', 'tall'] as const).map((frame) => [`hero-${season}-${time}-${frame}`, () => opening(season, time, frame)]),
+      ),
+    ),
+  ),
+  fishing() {
+    const { dock, about } = openIsland();
+    const z = -0.35;
+    const guests = ['axolotl/Snorkeler', 'cat/Fisher', 'mouse/Cheese'].map(
+      (look, i): Guest => ({ look, ...pose(dock, -1.05 + i * 1.05, z, (i - 1) * 0.12), ...(i === 2 && { emote: 'sit' as const }) }),
+    );
+    const caught = { kind: 'perch', size: 28, style: 7 };
+    const line = beside(dock, dock.rotation, z + 4, -0.9);
+    return {
+      size: [2160, 1216],
+      island: about,
+      sky: { season: 'summer', hour: 19.17 },
+      guests,
+      me: beside(dock, dock.rotation, -14, 0),
+      view: viewOf(dock, [-3, 0.8, z + 4.5], [0.45, 0.66, z], { fov: 37 }),
+      before: [
+        { at: 0, who: 0, event: { type: 'fishing', at: line } },
+        { at: 0, who: 1, event: { type: 'fishing', at: beside(dock, dock.rotation, z + 4.4, 1.4) } },
+      ],
+      waits: 5.2,
+      seconds: 11,
+      // Throws it back, for the film to start over
+      cues: [
+        { at: 2, who: 0, event: { type: 'bite' } },
+        { at: 2.7, who: 0, event: { type: 'catch', catch: caught } },
+        { at: 6.6, who: 0, event: { type: 'release', at: beside(dock, dock.rotation, z + 3.2, -0.8) } },
+        { at: 8, who: 0, event: { type: 'fishing', at: line } },
+      ],
+    };
+  },
+  dancing() {
+    const { fire, about } = openIsland();
+    const looks = ['fox/Red fox', 'sheep/Cloud', 'monkey/Hula', 'bear/Panda', 'deer/Fawn'];
+    const allDance = (at: number, dance: number) =>
+      looks.map((_, who): Cue => ({ at, who, event: { type: 'emote', emote: 'dance', dance } }));
+    return {
+      size: [2160, 1216],
+      island: about,
+      sky: { season: 'spring', hour: 10.5 },
+      guests: looks.map((look, i) => ({ look, ...pose(fire, -1.9 + i * 0.95, 5.6 - Math.abs(i - 2) * 0.3, 0) })),
+      me: beside(fire, fire.rotation, 14, 0),
+      view: viewOf(fire, [0.5, 0.95, 9.4], [0, 0.72, 5], { fov: 40 }),
+      // Four moves, a phrase each, and the last one is on already when the first one begins
+      before: allDance(0, DANCES.at(-1)!),
+      cues: DANCES.flatMap((dance, i) => allDance(i * PHRASE, dance)),
+      waits: 5,
+      seconds: DANCES.length * PHRASE,
+      beat: PHRASE,
+    };
+  },
+  /** They hug, take a step back, and one gets a pat on the head. */
+  hug() {
+    const { fire, about } = openIsland();
+    const [x, z] = [3.4, 4.4];
+    // Half towards each other, and half towards the camera
+    const apart = [pose(fire, x - 0.44, z, 0.55), pose(fire, x + 0.44, z, -0.6)] as const;
+    // Where a paw gets to the side of a head best (`SIDE` and `stands` in pats.gd)
+    const patting = [pose(fire, x - 0.44, z, 0.9), pose(fire, x + 0.44, z, 1.3 - PI / 2)] as const;
+    // The rest of the way they step in by themselves, and their heads turn to the camera
+    const facing = [pose(fire, x - 0.44, z, PI / 2), pose(fire, x + 0.44, z, -PI / 2)] as const;
+    const both = (at: number, seconds: number, from: typeof apart, to: typeof apart) =>
+      ([0, 1] as const).map((who): Cue => ({ at, who, from: from[who], to: to[who], seconds }));
+    return {
+      size: [1800, 1012],
+      island: about,
+      sky: { season: 'fall', hour: 15.5 },
+      guests: [
+        { look: 'bunny/Lilac', ...apart[0] },
+        { look: 'bear/Teddy', ...apart[1] },
+      ],
+      me: beside(fire, fire.rotation, z + 3, x + 0.5),
+      view: viewOf(fire, [x + 0.5, 0.85, z + 3], [x, 0.62, z], { fov: 34 }),
+      waits: 1.5,
+      seconds: 10.6,
+      cues: [
+        ...both(1.1, 0.4, apart, facing),
+        ...[0, 1].map((who): Cue => ({ at: 1.45, who, event: { type: 'emote', emote: 'hug', to: 1 - who, dance: 2 } })),
+        ...both(5.75, 0.4, facing, patting),
+        emote(6.5, 0, 'pat', 1),
+        ...both(9.5, 0.35, patting, apart),
+      ],
+    };
+  },
+  cooking() {
+    const { fire, about } = openIsland(null);
+    // Those who hand something over sit closer together, where both of their faces can be seen past the fire
+    const cooks: [look: string, food: Food | null, turn: number, age: number][] = [
+      ['raccoon/Camper', 'marshmallow', -1.6, 0],
+      ['redPanda/Red panda', null, -2.2, 0],
+      ['cat/Calico', 'sausage', 2.6, 13],
+      ['bunny/Cottontail', 'corn', 1.75, 14],
+    ];
+    // The next one is as far in the end as this one is now
+    const [seconds, next] = [13, 6.4];
+    const age = seconds - next;
+    const golden = { food: 'marshmallow', age: age + 1.6, isOver: false } as const;
+    const snack = (at: number, who: number, how: string, snack: Snack | null, other?: number): Cue => ({
+      at,
+      who,
+      event: { type: 'snack', how, snack, ...(other !== undefined && { other }) },
+    });
+    return {
+      size: [2160, 1216],
+      island: about,
+      sky: { season: 'fall', hour: 18.5 },
+      guests: cooks.map(([look, , turn]) => ({ look, emote: 'sit', ...pose(fire, sin(turn) * 1.9, cos(turn) * 1.9, turn + PI) })),
+      me: beside(fire, fire.rotation, 5, 2.5),
+      view: viewOf(fire, [1.28, 1.9, 2.5], [-1.1, 0.5, -0.65]),
+      before: cooks.flatMap(([, food, , age], who) => (food ? [snack(0, who, 'cook', { food, age, isOver: true })] : [])),
+      waits: 2.3,
+      seconds,
+      still: Object.fromEntries(cooks.flatMap(([, , , age], i) => (age ? [[i, age]] : []))),
+      cues: [
+        snack(0, 0, 'cook', { ...golden, age, isOver: true }),
+        snack(1.6, 0, 'take', golden),
+        snack(2.7, 0, 'give', null, 1),
+        snack(2.7, 1, 'get', golden, 0),
+        snack(4.3, 1, 'eat', null),
+        snack(next, 0, 'cook', { ...golden, age: 0, isOver: true }),
+      ],
+    };
+  },
+  christmas() {
+    const { fire, land, about } = openIsland();
+    // Wherever this island has room for it, seen from the fire
+    const { x, z } = land.winter.tree;
+    const tree: Stage = { x, z, rotation: atan2(fire.x - x, fire.z - z) };
+    const camera = { x: 0.2, z: 5.4 };
+    const spots = [
+      ["deer/Santa's helper", -1.35, 1.75],
+      ['redPanda/Cookie', -0.45, 2.15],
+      ['sheep/Snowed in', 1.25, 1.8],
+    ] as const;
+    return {
+      size: [1440, 1440],
+      island: about,
+      sky: { season: 'christmas', weather: 'snow', hour: 21 },
+      guests: spots.map(([look, dx, dz], i) => ({ look, light: i === 0, ...pose(tree, dx, dz, facing(dx, dz, camera)) })),
+      me: beside(tree, tree.rotation, camera.z, camera.x),
+      view: viewOf(tree, [camera.x, 1.3, camera.z], [0, 1.55, 0], { fov: 52 }),
+      waits: 3.5,
+      seconds: 9,
+      cues: [emote(1.6, 2, 'wave'), emote(3.4, 1, 'cheer'), emote(5.6, 0, 'wave')],
+    };
+  },
+  /** Two on the dock, looking at the northern lights. */
+  dock() {
+    const { dock, about } = openIsland();
+    const z = -0.3;
+    return {
+      size: [2560, 1024],
+      island: about,
+      sky: { season: 'summer', hour: 23, aurora: true },
+      guests: [
+        { look: 'fox/Red fox', emote: 'sit', ...pose(dock, -0.42, z, 0.12) },
+        { look: 'cat/Rose', emote: 'sit', light: true, ...pose(dock, 0.42, z, -0.12) },
+      ],
+      me: beside(dock, dock.rotation, z - 5, 0),
+      view: viewOf(dock, [0, 1.05, z - 4.6], [0, 1.35, z], { fov: 36 }),
+      waits: 5.5,
+      seconds: 8,
+      // The sea under northern lights moves a lot, but softly
+      seam: 50,
+    };
+  },
+  /** What it looks like on a phone. */
+  phone() {
+    const { fire, about } = openIsland();
+    const me = pose(fire, 0.1, 4.4, PI);
+    return {
+      size: [2220, 1080],
+      island: about,
+      sky: { season: 'summer', hour: 18.6 },
+      guests: [
+        { look: 'cat/Calico', name: 'Mochi', ...pose(fire, -0.7, 2.6, 0.3) },
+        { look: 'raccoon/Camper', name: 'Biscuit', ...pose(fire, 1.25, 2.3, -0.3) },
+      ],
+      me,
+      plays: 'fox/Little Red',
+      settings: { interface_size: '300' },
+      view: viewOf(fire, [0, 0, 0], [0, 0, 0]),
+      before: [
+        { at: 4, who: 1, event: { type: 'emote', emote: 'wave' } },
+        { at: 4, who: 0, event: { type: 'chat', text: 'come sit with us!' } },
+      ],
+      waits: 0.8,
+      seconds: 0,
+    };
+  },
+  /** Many of them around the fire of the big island. */
+  crowd() {
+    const { land, fire, about } = openIsland(null);
+    const kinds = [...new Set(Object.keys(PRESETS))];
+    const ring = (radius: number, from: number, count: number, emoteOf: (i: number) => Emote) =>
+      Array.from({ length: count }, (_, i) => ({ radius, turn: from + (2 * (PI - from) * i) / (count - 1), emote: emoteOf(i) }));
+    const spots = [
+      ...ring(3.3, 1.2, 9, () => 'sit'),
+      ...ring(5.2, 1.5, 13, (i) => (i % 3 ? 'dance' : 'cheer')),
+      ...ring(7.6, 1.9, 11, (i) => (i % 2 ? 'wave' : 'dance')),
+    ]
+      .map(({ radius, turn, emote }) => ({ ...pose(fire, sin(turn) * radius, cos(turn) * radius, turn + PI), emote }))
+      .filter((at) => !land.isBlocked(at.x, at.z));
+    const guests = spots.map(({ emote, ...at }, i): Guest => {
+      const kind = kinds[(i * 5) % kinds.length]!;
+      const names = PRESETS[kind]!;
+      return { look: `${kind}/${names[(i * 7 + Math.floor(i / kinds.length)) % names.length]}`, ...at, ...(emote === 'sit' && { emote }) };
+    });
+    return {
+      size: [3200, 1600],
+      island: about,
+      sky: { season: 'summer', hour: 18.5 },
+      guests,
+      me: beside(fire, fire.rotation, 9.5, 0),
+      view: viewOf(fire, [0, 2.3, 9.5], [0, 1.5, 0], { fov: 37 }),
+      waits: 1.2,
+      before: spots.flatMap(({ emote: does }, who): Cue[] =>
+        does === 'sit' ? [] : [{ at: 0, who, event: { type: 'emote', emote: does, ...(does === 'dance' && { dance: 22 }) } }],
+      ),
+      seconds: 0,
+    };
+  },
+};
+/** Each island from high above, which are put together afterwards. */
+for (const [i, { island, share, turn }] of ISLANDS.entries())
+  SCENES[`island-${i}`] = () => {
+    const { land, about } = openIsland(island);
+    const { x, z, reach } = extentOf(land);
+    const [width, height] = [1440, 1080];
+    const away = reach / (tan((FLIGHT.fov / 360) * PI) * (width / height)) / share;
+    return {
+      size: [width, height],
+      island: about,
+      sky: { season: 'summer', hour: 10.5 },
+      guests: [],
+      me: { x, z },
+      view: { around: [x, z], away, far: away, turn: turn + FLIGHT.from, by: FLIGHT.by / FLIGHT.seconds, up: FLIGHT.up, fov: FLIGHT.fov },
+      waits: 2.5,
+      seconds: FLIGHT.seconds,
+      seam: FLIGHT.seam,
+    };
+  };
+
+/** Which of the characters to start with there are pictures of, for each animal. */
+const SHOWN = [0, 12, 14, 17];
+/** Every animal in some of its outfits, cut out. */
+SCENES.animals = () => {
+  const { fire, about } = openIsland();
+  // Facing the sun, whichever way the camp looks, and seen a little from the side
+  const at = { ...beside(fire, fire.rotation, 9, 0), yaw: 0 };
+  const camera = beside(at, 0.32, 3.6);
+  return {
+    size: [1080, 1260],
+    island: about,
+    sky: { season: 'summer', hour: 10.5 },
+    guests: [{ look: 'cat/Rose', ...at }],
+    me: camera,
+    view: { floor: [at.x, at.z], from: [camera.x, 0.86, camera.z], to: [at.x, 0.76, at.z], fov: 26 },
+    seconds: 0,
+    cutouts: Object.entries(PRESETS).flatMap(([kind, names]) => SHOWN.map((i) => `${kind}/${names[i]}`)),
+  };
+};
+/** Works out how see-through each pixel is from a picture before black and one before white. */
+async function cutOut(file: string, { size: [width, height], cutouts = [] }: Film) {
+  mkdirSync(`${OUT}animals`, { recursive: true });
+  const all = await Bun.file(file).bytes();
+  const length = width * height * 3;
+  for (const [i, look] of cutouts.entries()) {
+    const [black, white] = [0, 1].map((k) => all.subarray((i * 2 + k) * length, (i * 2 + k + 1) * length)) as [Uint8Array, Uint8Array];
+    const picture = new Uint8Array(width * height * 4);
+    for (let from = 0, to = 0; from < length; from += 3, to += 4) {
+      const seen = 255 - Math.max(0, white[from + 1]! - black[from + 1]!);
+      for (let k = 0; k < 3; k++) picture[to + k] = seen ? Math.min(255, (black[from + k]! * 255) / seen) : 0;
+      picture[to + 3] = seen;
+    }
+    const raw = `${DRAFTS}/cutout.rgba`;
+    await Bun.write(raw, picture);
+    const input = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-i', raw];
+    await convert(...input, '-quality', '92', `${OUT}animals/${look.split('/')[0]}-${i % SHOWN.length}.webp`);
+  }
+}
+
+/** Runs ffmpeg, and says what went wrong if something did. */
+async function convert(...args: string[]) {
+  // One of its encoders talks a lot otherwise
+  const run = Bun.spawn(['ffmpeg', '-y', '-loglevel', 'error', ...args], { env: { ...process.env, SVT_LOG: '1' }, stderr: 'pipe', stdout: 'pipe' });
+  const [said, out] = await Promise.all([new Response(run.stderr).text(), new Response(run.stdout).bytes()]);
+  if (said) console.log(said);
+  return out;
+}
+/** What it takes for flat colors and thin lines to stay clean. */
+const toWebp = (input: string[], name: string, width: number) =>
+  convert(...input, '-vf', `scale=${width}:-2:flags=lanczos`, '-frames:v', '1', '-quality', '92', `${OUT}${name}.webp`);
+
+/** Half the size for browsers that can read it, and one that all of them can. What `input` calls `film` is what they show. */
+async function encode(name: string, input: string[]) {
+  const colors = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv'];
+  const picture = ['-map', '[film]', ...colors, '-movflags', '+faststart', '-an'];
+  await convert(...input, ...picture, '-c:v', 'libsvtav1', '-crf', '33', '-preset', '4', `${OUT}${name}.av1.mp4`);
+  await convert(...input, ...picture, '-c:v', 'libx264', '-crf', '22', '-preset', 'slow', `${OUT}${name}.mp4`);
+}
+/** Colors the way every browser expects them in a film. */
+const looks = (width: number) => `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`;
+
+/** Has the game play a scene, and returns what it has filmed. */
+async function shoot(name: string, film: Film) {
+  mkdirSync(DRAFTS, { recursive: true });
+  const { seconds, seam = SEAM, sky, waits = 1 } = film;
+  const begins = seconds && film.guests.length ? -(GLIDES + seam) : 0;
+  const [width, height] = film.size;
+  const file = `${DRAFTS}/${name}.${seconds ? 'mkv' : 'png'}`;
+  const raw = ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${width}x${height}`, '-framerate', String(FPS), '-i', '-'];
+  const told = {
+    ...film,
+    sky: { weather: 'clear', ...sky },
+    waits,
+    fps: FPS,
+    loop: seconds || 1,
+    glides: GLIDES,
+    begins,
+    // Islands fade into each other instead
+    ends: seconds ? Math.round(seconds * FPS) + (begins ? 0 : seam) : 1,
+    cues: film.cues?.toSorted((a, b) => a.at - b.at),
+    ...(seconds
+      ? { ffmpeg: ['-y', '-loglevel', 'error', ...raw, '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', file] }
+      : { picture: file }),
+  };
+  await Bun.write(`${DRAFTS}/${name}.json`, JSON.stringify(told));
+  rmSync(file, { force: true });
+  const own = `${DRAFTS}/${name}-user`;
+  const run = Bun.spawn(
+    [`${ROOT}tools/hidden.sh`, GODOT, '--display-driver', 'wayland', '--audio-driver', 'Dummy', '--path', '.', '--fixed-fps', '60'].concat([
+      '--resolution',
+      `${width}x${height}`,
+      '--script',
+      'tools/film/film.gd',
+    ]),
+    { cwd: ROOT, env: { ...process.env, FILM: `${DRAFTS}/${name}.json`, XDG_DATA_HOME: own, HIDDEN_SIZE: `${width} ${height}` }, stdout: 'pipe', stderr: 'pipe' },
+  );
+  const said = await new Response(run.stdout).text();
+  const wrong = said.split('\n').filter((line) => /ERROR|Never came|^SIZE/.test(line));
+  if (wrong.length) console.log(name, wrong.slice(0, 12).join('\n'));
+  if (!(await Bun.file(file).exists())) throw new Error(`Nothing was filmed of ${name}:\n${said.slice(-3000)}`);
+  return file;
+}
+async function make(name: string) {
+  const film = SCENES[name]!();
+  const file = await shoot(name, film);
+  const width = film.width ?? film.size[0];
+  if (film.cutouts) return cutOut(file, film);
+  if (!film.seconds) return toWebp(['-i', file], name, width);
+  if (name.startsWith('island-')) return;
+  const seam = film.seam ?? SEAM;
+  const start = GLIDES + seam;
+  const end = start + Math.round(film.seconds * FPS);
+  const seamless = [
+    `${looks(width)},split[a][b]`,
+    `[a]trim=start_frame=${start}:end_frame=${end},setpts=PTS-STARTPTS[rest]`,
+    `[b]trim=start_frame=${start - seam}:end_frame=${start},setpts=PTS-STARTPTS[first]`,
+    `[rest][first]xfade=duration=${seam / FPS}:offset=${(end - start - seam) / FPS},format=yuv420p[film]`,
+  ];
+  await encode(name, ['-i', file, '-filter_complex', seamless.join(';')]);
+  // What's there before it plays is where it begins
+  await toWebp(['-ss', String(start / FPS), '-i', file], name, width);
+  console.log(name, `${((end - start) / FPS).toFixed(1)} s`);
+}
+/** Each fades into the next one, and the last one into the first. */
+async function joinIslands() {
+  const [count, seam, last] = [FLIGHT.seconds * FPS, FLIGHT.seam, ISLANDS.length - 1];
+  const total = ISLANDS.length * count;
+  const fade = (offset: number) => `xfade=duration=${seam / FPS}:offset=${offset / FPS}`;
+  const seamless = [
+    ...ISLANDS.map((_, k) => `[${k}]${looks(1440)},trim=end_frame=${count + seam},setpts=PTS-STARTPTS[p${k}]`),
+    ...ISLANDS.slice(1).map((_, k) => `[${k ? `f${k}` : 'p0'}][p${k + 1}]${fade((k + 1) * count)}[f${k + 1}]`),
+    `[f${last}]split[a][b]`,
+    `[a]trim=start_frame=${seam}:end_frame=${total + seam},setpts=PTS-STARTPTS[rest]`,
+    `[b]trim=start_frame=0:end_frame=${seam},setpts=PTS-STARTPTS[first]`,
+    `[rest][first]${fade(total - seam)},format=yuv420p[film]`,
+  ];
+  await encode('islands', [...ISLANDS.flatMap((_, k) => ['-i', `${DRAFTS}/island-${k}.mkv`]), '-filter_complex', seamless.join(';')]);
+  await toWebp(['-ss', String(seam / FPS), '-i', `${DRAFTS}/island-0.mkv`], 'islands', 1440);
+  console.log('islands', `${(total / FPS).toFixed(1)} s`);
+}
+
+mkdirSync(OUT, { recursive: true });
+const wanted = process.argv.slice(2).flatMap((one) => (one === 'all' ? [...Object.keys(SCENES).filter((name) => !name.startsWith('island-')), 'islands'] : one));
+const isIslands = wanted.some((one) => one.startsWith('island'));
+const scenes = wanted.flatMap((one) => (one === 'islands' ? ISLANDS.map((_, k) => `island-${k}`) : one));
+for (const name of scenes) await make(name);
+if (isIslands) await joinIslands();

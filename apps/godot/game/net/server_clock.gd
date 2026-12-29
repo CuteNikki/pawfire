@@ -9,9 +9,11 @@ const GIVES := 0.05
 
 var offset := 0.0
 var is_set := false
+# What the clock below says while tools/film films the game, as it waits for every picture then
+static var film := NAN
 
 # This device's clock: ms since the game began
-static func here() -> float: return Time.get_ticks_usec() / 1000.0
+static func here() -> float: return Time.get_ticks_usec() / 1000.0 if is_nan(film) else film
 
 # When a message sent at `server_time` arrives
 func sync(server_time: float, now: float) -> void:
