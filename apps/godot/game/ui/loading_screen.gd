@@ -26,15 +26,17 @@ const FIRST := "user://first-paw.png"
 # if no more time than this had passed, in seconds, rather than jump.
 const RISES := 3.0
 const JUMPS := 1.0 / 30
+# How far it is once the game itself is loaded, which start.gd does
+const LOADED := 0.35
 
 # Whether it says that it takes longer
 var is_first := false
 var doing := "Starting the game"
-# How far it is, from 0 to 1
-var part := 0.0
-var has_paw := not OS.has_feature("web") or ShaderTour.is_due()
+# How far it is, from 0 to 1, and the light on its way there. The game's own screen goes on where that of start.gd was.
+static var part := 0.0
+static var _light := 0.0
+var has_paw := not OS.has_feature("web")
 var _build := Build.read()
-var _light := 0.0
 var _look := int(_is_dark())
 
 static func _is_dark() -> bool:
@@ -51,6 +53,7 @@ static func keep_look(is_dark: bool) -> void:
 func _init() -> void:
 	# Nobody can press what they can't see yet
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	color = BACK[_look] if has_paw else SKY
 	set_process(has_paw)
 

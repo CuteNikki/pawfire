@@ -64,10 +64,10 @@ func _ready() -> void:
 	if shaders:
 		_curtain.is_first = true
 		var tour := ShaderTour.new()
-		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(progress * shaders, LoadingScreen.with_share(SHADERS, progress)))
+		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(lerpf(LoadingScreen.LOADED, shaders, progress), LoadingScreen.with_share(SHADERS, progress)))
 		await tour.run(self)
 	var tell := func(progress: float) -> void:
-		_curtain.tell(lerpf(shaders, 1.0, progress), LoadingScreen.with_share(ISLAND, progress))
+		_curtain.tell(lerpf(maxf(LoadingScreen.LOADED, shaders), 1.0, progress), LoadingScreen.with_share(ISLAND, progress))
 		BrowserPage.show_progress(progress, LoadingScreen.with_share(ISLAND, progress))
 	world.traveled.connect(tell)
 	session.start()
