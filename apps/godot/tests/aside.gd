@@ -1,0 +1,197 @@
+extends "res://tests/checks.gd"
+# The camera that goes aside while someone cooks or fishes: only once, softly, never against the player, and never into a tree
+
+const STEP := 1.0 / 60
+const EYES := Vector3(0, 0.9, 0)
+
+func run() -> void:
+	var land := Land.new(&"small", 7)
+	Here.settle(land)
+	var orbit := OrbitCamera.new()
+	root.add_child(orbit)
+	_glides(orbit)
+	_leaves_it_to_the_player(orbit)
+	_follows(orbit, _finds_a_side(orbit, land))
+	_at_every_fire(orbit)
+	orbit.queue_free()
+
+func _stay(orbit: OrbitCamera, seconds: float) -> void: for i in roundi(seconds / STEP): orbit.follow(EYES, STEP)
+
+func _glides(orbit: OrbitCamera) -> void:
+	orbit.yaw = 1.0
+	orbit.snap(EYES)
+	orbit.glide_to(1.8)
+	var fastest := 0.0
+	for i in 150:
+		var before := orbit._yaw
+		orbit.follow(EYES, STEP)
+		fastest = maxf(fastest, absf(orbit._yaw - before) / STEP)
+	is_near(orbit.yaw, 1.8, "gets there", 0.001)
+	is_true(fastest < 0.9, "softly: %.2f radians a second" % fastest)
+
+func _leaves_it_to_the_player(orbit: OrbitCamera) -> void:
+	orbit.yaw = 1.0
+	orbit.snap(EYES)
+	orbit.forget_turns()
+	orbit.glide_to(1.8)
+	_stay(orbit, 0.3)
+	# A pixel or two back and forth, in every frame of a second
+	for i in 60:
+		orbit.turn(0.006 if i % 2 else -0.0055)
+		orbit.tilt(0.004 if i % 3 else -0.008)
+		orbit.follow(EYES, STEP)
+	is_true(orbit._goes.x != 0.0 and not orbit.was_turned, "a hand that rests on the mouse doesn't stop it")
+	orbit.turn(-0.2)
+	var there := orbit.yaw
+	_stay(orbit, 2.0)
+	is_equal(orbit.yaw, there, "one that turns it does")
+	is_true(orbit.was_turned, "and it's known")
+	orbit.forget_turns()
+	orbit.glide_to(1.8)
+	orbit.tilt(0.1)
+	is_equal(orbit._goes, Vector3.ZERO, "up and down as well")
+
+# Returns where there's room all around
+func _finds_a_side(orbit: OrbitCamera, land: Land) -> Vector3:
+	# Somewhere with room all around, on a meadow
+	var eyes := Vector3.INF
+	var none: Array[Prop] = []
+	for x in range(-60, 60, 3):
+		for z in range(-60, 60, 3):
+			var at := Vector3(x, land.floor_height(x, z) + 0.9, z)
+			if land.terrain_height(x, z) < 0.3: continue
+			var down := at + Vector3.DOWN * 0.9
+			if range(60).all(func(i: int) -> bool: return ViewAside._has_room(orbit.place_at(at, i * TAU / 60), at, none, none) and ViewAside._sees(orbit.place_at(at, i * TAU / 60), down, none, none)):
+				eyes = at
+				break
+		if eyes != Vector3.INF: break
+	is_true(eyes != Vector3.INF, "there's a meadow")
+	var fire := eyes + Vector3(0, -0.9, -0.9)
+	orbit.yaw = 0.0
+	is_near(_yaw_of(ViewAside.found(orbit, eyes, fire, ViewAside.MOST, none)), ViewAside.MOST, "goes aside from straight behind", 0.001)
+	orbit.yaw = -0.2
+	is_near(_yaw_of(ViewAside.found(orbit, eyes, fire, ViewAside.MOST, none)), -ViewAside.MOST, "to the side it's on", 0.001)
+	for off: float in [1.0, -1.4, 3.0]:
+		orbit.yaw = off
+		is_equal(ViewAside.found(orbit, eyes, fire, ViewAside.MOST, none), null, "stays where it sees it already")
+	# A pine where the camera would go
+	orbit.yaw = 0.1
+	var camera := orbit.place_at(eyes, ViewAside.MOST)
+	var pine := land.place(&"pine", Point.new(camera.x, camera.z), 0.4)
+	is_near(_yaw_of(ViewAside.found(orbit, eyes, fire, ViewAside.MOST, [pine] as Array[Prop])), -ViewAside.MOST, "to the other one, away from a tree", 0.001)
+	var other := orbit.place_at(eyes, -ViewAside.MOST)
+	var second := land.place(&"pine", Point.new(other.x, other.z), 0.4)
+	var past: Variant = ViewAside.found(orbit, eyes, fire, ViewAside.MOST, [pine, second] as Array[Prop])
+	is_true(past != null and absf(past.x) < ViewAside.MOST, "or not as far, between both: %s" % past)
+	if past != null: for one in [pine, second]: is_true(not ViewAside._is_in(one, orbit.place_at(eyes, past.x, past.y, past.z)), "in neither of them")
+	# Nor into a tent, also not through its open side, whichever way that is
+	orbit.yaw = 0.0
+	for i in 24:
+		var tents: Array[Prop] = []
+		for side: float in [-1.0, 1.0]:
+			for angle: float in [0.35, 0.95]:
+				var at := orbit.place_at(eyes, side * angle)
+				tents.append(land.place(&"tent", Point.new(at.x, at.z), 1.0, i * TAU / 24))
+		var to: Variant = ViewAside.found(orbit, eyes, fire, ViewAside.MOST, tents)
+		if to != null: for one in tents: if ViewAside._is_in(one, orbit.place_at(eyes, to.x, to.y, to.z)): is_true(false, "in a tent that is turned by %d degrees" % (i * 15))
+		is_true(ViewAside._is_in(tents[0], Vector3(tents[0].x, tents[0].y + 1.0, tents[0].z)), "that's in a tent")
+		is_true(not ViewAside._has_room(Vector3(tents[0].x, tents[0].y + 1.0, tents[0].z), eyes, tents, none), "where there's no room for the camera")
+	is_true(ViewAside._has_room(eyes + Vector3(0, 0.3, 0.4), eyes, [land.place(&"tent", Point.new(eyes.x, eyes.z), 1.0)] as Array[Prop], none), "but for those who are in it themselves")
+	orbit.yaw = 0.1
+	# One that is only in front of the bobber
+	var spot := eyes + Vector3(0, -1, -4)
+	var first: Vector3 = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none)
+	var between := orbit.place_at(eyes, first.x).lerp(spot, 0.7)
+	var third := land.place(&"pine", Point.new(between.x, between.z), 0.4)
+	var clear: Variant = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, [third] as Array[Prop])
+	is_true(clear != null and clear.x < 0, "not to where a tree hides the bobber")
+	# The bobber stays in a narrow picture
+	var size := root.size
+	root.size = Vector2i(390, 844)
+	orbit.yaw = 0.0
+	var narrow: Variant = ViewAside.found(orbit, eyes, eyes + Vector3(0, -1, -4), ViewAside.MOST, none)
+	is_true(narrow != null and narrow.x < ViewAside.MOST / 2, "not as far on a phone: %s" % narrow)
+	is_true(narrow != null and ViewAside._across(orbit, 4, narrow.x, narrow.z) <= ViewAside.IN_PICTURE, "still in the picture")
+	root.size = size
+	return eyes
+
+static func _yaw_of(to: Variant) -> float: return to.x if to != null else INF
+
+# At every fire of everyone's camp and from nearly everywhere, though there are trees and tents around: over the stones, and never
+# into the ground or a tent
+func _at_every_fire(orbit: OrbitCamera) -> void:
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	var land := Here.land
+	var none: Array[Prop] = []
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(390, 844)]:
+		root.size = size
+		for fire in land.fires:
+			var goes := 0
+			for i in 24:
+				var way := i * TAU / 24
+				var x := fire.x + sin(way) * Player.COOK_AT
+				var z := fire.z + cos(way) * Player.COOK_AT
+				var height := land.floor_height(x, z)
+				var eyes := Vector3(x, height, z) + EYES
+				orbit.yaw = way
+				orbit.pitch = MenuView.PLAY_PITCH
+				orbit.distance = MenuView.PLAY_DISTANCE
+				var to: Variant = ViewAside.found(orbit, eyes, ViewAside.over_fire(fire, height), ViewAside.MOST, none)
+				if to == null: continue
+				goes += 1
+				var at := orbit.place_at(eyes, to.x, to.y, to.z)
+				var is_fine := at.y > land.terrain_height(at.x, at.z) + 0.1 and at.y > 0.1
+				for prop in land.near(at.x, at.z):
+					if not ViewAside._is_in(prop, at): continue
+					is_fine = is_fine and Nature.TREES.has(prop.kind) and OutOfBranches.of_tree(prop).distance_to_go(at, at.direction_to(eyes)) <= 0.0
+				if not is_fine: is_true(false, "the camera is in something at (%.0f, %.0f), from %d degrees" % [fire.x, fire.z, i * 15])
+			is_equal(goes, 24, "%d wide, goes aside at the fire at (%.0f, %.0f) from every side" % [size.x, fire.x, fire.z])
+
+# Once, and not again close to where the player turned it themselves. How high up and how far away it was comes back.
+func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
+	root.size = Vector2i(1280, 720)
+	var aside := ViewAside.new()
+	var none: Array[Prop] = []
+	var go := func(doing: StringName, at: Vector3, seconds: float) -> void:
+		for i in roundi(seconds / STEP):
+			aside.follow(orbit, doing, at, func() -> Vector3: return at + Vector3(0, -0.4, -1.5), func() -> Array[Prop]: return none)
+			orbit.follow(at, STEP)
+	orbit.yaw = 0.0
+	orbit.pitch = MenuView.PLAY_PITCH
+	orbit.distance = MenuView.PLAY_DISTANCE
+	go.call(&"roast", eyes, 2.5)
+	is_true(absf(orbit.yaw) > 0.5, "aside while they roast")
+	go.call(&"", eyes, 1.0)
+	orbit.yaw = 0.0
+	go.call(&"roast", eyes, 0.5)
+	orbit.turn(0.3)
+	var there := orbit.yaw
+	go.call(&"roast", eyes, 2.0)
+	is_equal(orbit.yaw, there, "stays where the player turns it")
+	go.call(&"", eyes, 1.0)
+	orbit.yaw = 0.0
+	go.call(&"roast", eyes + Vector3(1, 0, 0), 2.0)
+	is_equal(orbit.yaw, 0.0, "and isn't turned again right there")
+	go.call(&"", eyes, 1.0)
+	orbit.is_steady = true
+	aside._kept_at = Vector3.INF
+	go.call(&"roast", eyes, 2.0)
+	is_equal(orbit.yaw, 0.0, "nor for those who want less motion")
+	orbit.is_steady = false
+	go.call(&"", eyes, 1.0)
+	# Somewhere it has to come closer for it
+	for zooms: bool in [false, true]:
+		orbit.distance = MenuView.PLAY_DISTANCE
+		orbit.pitch = MenuView.PLAY_PITCH
+		orbit.yaw = 0.0
+		go.call(&"roast", eyes, 0.1)
+		orbit.glide_to(0.8, 0.6, 3.0)
+		aside._before = Vector2(MenuView.PLAY_PITCH, MenuView.PLAY_DISTANCE)
+		go.call(&"roast", eyes, 2.0)
+		is_near(orbit.distance, 3.0, "closer", 0.001)
+		if zooms: orbit.zoom(0.9)
+		var was := orbit.distance
+		go.call(&"", eyes, 2.0)
+		is_near(orbit.distance, was if zooms else MenuView.PLAY_DISTANCE, "as far away as the player had it", 0.001)
+		is_near(orbit.pitch, MenuView.PLAY_PITCH, "and as high up", 0.001)
+		is_near(orbit.yaw, 0.8, "but still from that side", 0.001)

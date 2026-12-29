@@ -118,7 +118,7 @@ const BESIDE_FIRE := 13
 const BESIDE_TURN := 0.45
 # How high above the ground at the fire that's offered, above the food what there is to do with it, and above a table, in metres
 const ABOVE_FIRE := 1.15
-const ABOVE_FOOD := 0.3
+const ABOVE_FOOD := 0.15
 const ABOVE_TABLE := 0.95
 const ABOVE_TABLE_STANDS := 1.45
 # How far ahead there may be fish, in metres, the best distance first
@@ -128,11 +128,18 @@ const AROUND: Array[float] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, P
 # The highest above the sea that someone can throw something back from, and how high above the water that's offered, in metres
 const THROWS_FROM := 4.0
 const ABOVE_WATER := 0.3
+# How far around its middle something can still be seen next to what there is to do with it, in metres, whose upper end is where
+# that is offered: usually, and for something larger
+const SEEN := 0.3
+const MEALS: Array[StringName] = [&"eat", &"takeOff", &"takeOffDone", &"takeOffBurning"]
+const SEEN_LARGE := { &"sit": ABOVE_SEAT, &"takeFloatie": 0.55, &"returnFloatie": 0.55, &"kindle": 0.5, &"cook": 0.5, &"cookCatch": 0.5, &"play": 0.4 }
 # How long it says why something doesn't work, in seconds
 const WARNS := 2.0
 const NO_SEAT := 2.5
-# How close to the rack of floaties someone can reach it, how high above it that's offered, and how much higher or lower they can be
-const RACK_REACH := 1.7
+# How close to the rack of floaties someone can reach it, also from beside it, and how close it comes before the water around it. How
+# high above it that's offered, and how much higher or lower they can be.
+const RACK_REACH := 2.6
+const RACK_FIRST := 1.7
 const RACK_TOP := 1.55
 const RACK_HIGH := 1.6
 # How high above a log or a bench it's offered to sit there, and above the water of a hot spring, in metres
@@ -1292,19 +1299,18 @@ func find_offer(seconds := INF) -> void:
 	var kind := &""
 	var spot := Vector3.ZERO
 	var land := Here.land
-	if is_playing and sinking < 0:
-		for rack: Prop in land.racks:
-			if Exact.hypot(body.x - rack.x, body.z - rack.z) >= RACK_REACH or absf(body.y - rack.y) >= RACK_HIGH: continue
-			kind = &"returnFloatie" if me.animal.has_floatie else &"takeFloatie"
-			spot = Vector3(rack.x, rack.y + RACK_TOP, rack.z)
-			break
+	var rack := _find_rack()
+	var for_rack := &"returnFloatie" if me.animal.has_floatie else &"takeFloatie"
+	if rack and Exact.hypot(body.x - rack.x, body.z - rack.z) < RACK_FIRST:
+		kind = for_rack
+		spot = Vector3(rack.x, rack.y + RACK_TOP, rack.z)
 	var angler := me.angler
 	if angler.is_fishing:
 		kind = &"hooked" if angler.phase == &"bite" else (&"reel" if angler.phase == &"wait" else &"")
 		spot = Vector3(angler.spot.x, ABOVE_WATER, angler.spot.z)
 	elif angler.carried and _find_water() != null:
 		kind = &"throwBack" if angler.caught.get("kind") == "boot" else &"letGo"
-		spot = angler.carried.global_position
+		spot = angler.carried.global_position + Vector3(0, Prize.length_of(angler.caught) / 2, 0)
 	elif not kind:
 		var fish: Variant = _find_fish()
 		if fish != null:
@@ -1316,6 +1322,9 @@ func find_offer(seconds := INF) -> void:
 		if meal:
 			kind = meal.kind
 			spot = meal.spot
+	if not kind and rack and not angler.phase and not me.skewer.phase:
+		kind = for_rack
+		spot = Vector3(rack.x, rack.y + RACK_TOP, rack.z)
 	if not kind:
 		seat = _find_seat()
 		if seat:
@@ -1329,7 +1338,9 @@ func find_offer(seconds := INF) -> void:
 		kind = &"sit"
 		spot = Vector3(_free_seat.x, _free_seat.y + ABOVE_SEAT, _free_seat.z)
 	if not _is_settled(kind, seconds): return
-	if kind: world.above.place(AboveWorld.offer_slot, spot)
+	if kind:
+		var reach: float = Prize.length_of(angler.caught) / 2 if kind == &"letGo" or kind == &"throwBack" else (ABOVE_FOOD if kind in MEALS else SEEN_LARGE.get(kind, SEEN))
+		world.above.place_beside(AboveWorld.offer_slot, spot - Vector3(0, reach, 0), reach)
 	var next := {}
 	if kind: next = { kind = kind, seat = seat } if seat else { kind = kind }
 	if next == offer: return
@@ -1337,6 +1348,13 @@ func find_offer(seconds := INF) -> void:
 	if kind == &"hooked": Ui.game.buzz()
 	offer = next
 	UiState.the.change({ &"offer": next })
+
+# The floaties close by, or null
+func _find_rack() -> Prop:
+	if not is_playing or sinking >= 0: return null
+	for rack: Prop in Here.land.racks:
+		if Exact.hypot(body.x - rack.x, body.z - rack.z) < RACK_REACH and absf(body.y - rack.y) < RACK_HIGH: return rack
+	return null
 
 # Whether it's time to offer something else. What depends on a few steps, or on a place that is still looked for, only changes once it has been
 # something else for a moment, or it would flicker.

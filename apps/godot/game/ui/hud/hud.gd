@@ -5,14 +5,17 @@ extends UiView
 
 # What the number keys do without the wheel, from 1 on
 const QUICK := ["wave", "cheer", "laugh", "dance", "sit", "lie"]
-const LEARNED := "user://threw-snowball"
 const TALKS := {
 	&"near": { label = "Talk", action = &"talk", on = &"mic", off = &"mic-off" }, &"party": { label = "Talk to your party", action = &"party", on = &"headset", off = &"headset" },
 }
 const ROW := 36.0
 const LOST := "Connection lost, reconnecting..."
 const TICK := 0.5
+# How far above the edge of the screen hints are
+const HINTS := 80.0
 
+# How high what's in the middle at the top is, and the hint at the bottom, each with the gap next to it. The rest is in `TopLeft`.
+var _high: Dictionary[StringName, float] = { &"middle": 0.0, &"hint": 0.0 }
 var _wheel: Wheel
 var _wheel_name := &""
 var _wheel_about := {}
@@ -22,13 +25,14 @@ var _players: UiPopover
 var _is_players_held := false
 # Which camp they are at, which is null for everyone's camp and in the menu
 var _camp_code: Variant = null
-var _has_learned := FileAccess.file_exists(LEARNED) or OldSettings.has_thrown()
-var _held_snow := false
 var _offer := OfferButton.new()
 var _neighbor := NeighborButton.new()
+var _party_offer: PartyOffer
 var _page := BrowserPage.new()
 
 func mounted() -> void:
+	# Nobody has a name before they have played
+	Learned.begin(UiState.the.called() == "")
 	watch(&"phase", &"players", &"camp", &"friends", &"party", &"party_invites", &"channels", &"light", &"board", &"snowball", &"ghost", &"is_photo")
 	watch_screen()
 	watch_settings(&"keys", &"show_keys", &"performance", &"voice", &"walk_side", &"touch_size", &"touch_visibility")
@@ -46,18 +50,13 @@ func _exit_tree() -> void:
 func _process(_seconds: float) -> void: Frames.note()
 
 func _hear(name: StringName) -> void:
-	if name == &"snowball":
-		var is_held := UiState.the.snowball == &"held"
-		if _held_snow and not is_held and not _has_learned:
-			_has_learned = true
-			var file := FileAccess.open(LEARNED, FileAccess.WRITE)
-			if file: file.close()
-		_held_snow = is_held
 	# Whoever it was about walked off, or the game has begun
 	if _wheel and not _is_available(_wheel_name): _wheel.close()
 	elif _wheel and _wheel_name == &"interact" and name in [&"neighbor", &"friends", &"party", &"muted", &"players", &"channels"]: _wheel.change(_entries())
 	if name == &"phase" and not is_playing(): close_all()
 	if name == &"camp": _follow_camp()
+	if name == &"offer": KeyTurns.offer.follow(OfferButton.asks())
+	if name in [&"neighbor", &"friends", &"party", &"party_invites"]: _follow_accept()
 
 # Another camp starts with nothing open, but for the chat, where they may be writing
 func _follow_camp() -> void:
@@ -67,6 +66,11 @@ func _follow_camp() -> void:
 	if not is_playing(): return
 	close_all()
 	props.ui.menu.close()
+
+# Whose the key is that takes food, hugs and joins parties
+func _follow_accept() -> void:
+	var asks := NeighborButton.asks()
+	KeyTurns.accept.follow(asks if asks or not is_instance_valid(_party_offer) else _party_offer.asks())
 
 static func is_playing() -> bool: return not UiState.the.is_in_menu()
 func has_wheel() -> bool: return _wheel != null
@@ -98,6 +102,7 @@ func _entries() -> Array:
 func open_wheel(name: StringName, action := &"") -> void:
 	if _wheel: _wheel.close()
 	if not _is_available(name): return
+	if name == &"emotes": Learned.master(&"emotes")
 	var neighbor := UiState.the.neighbor
 	_wheel_name = name
 	_wheel_about = { id = neighbor.id, name = neighbor.name, gives = neighbor.get("hungry", false), dances = neighbor.get("dances", false) } if name == &"interact" else {}
@@ -142,9 +147,8 @@ func act(action: StringName, is_down: bool) -> bool:
 			elif _table: _table.give_up()
 		&"offer":
 			if state.board: Ui.game.next_at_table()
-			elif OfferButton.wheel(): open_wheel(OfferButton.wheel(), action)
-			else: Ui.game.take_offer()
-		&"accept": return NeighborButton.accept()
+			else: OfferButton.take(func() -> void: open_wheel(OfferButton.wheel(), action))
+		&"accept": return NeighborButton.accept() or (is_instance_valid(_party_offer) and _party_offer.accept())
 		&"light": Ui.game.set_light(not state.light)
 		&"chat": props.ui.chat.open()
 		&"map": props.ui.menu.open_map()
@@ -300,13 +304,6 @@ func _thumbs() -> Array:
 		down,
 	], Control.SIZE_SHRINK_END if is_right else Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_END)]
 
-func _snow_hint(is_quiet: bool) -> Variant:
-	# Phones have a button for it
-	if _has_learned or Ui.device == &"touch" or not UiState.the.snowball or is_quiet: return null
-	return H.panel(&"Hint", H.row([
-		KeyCap.key("Right" if Ui.device == &"pad" else Keys.name_for(&"snowball"), &"KeyCapRound"), H.label("Throw it" if UiState.the.snowball == &"held" else "Make a snowball", &"Bold"),
-	]), { &"size_flags_horizontal": H.MIDDLE })
-
 func render() -> Variant:
 	if not is_playing(): return null
 	var state := UiState.the
@@ -329,11 +326,25 @@ func render() -> Variant:
 			H.row(_talk_button(&"party"), 0, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }) if is_touch and _has_talk(&"party") else null,
 			H.view(PartyList, {}, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
 		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"modulate": Color(1, 1, 1, 0.0 if is_typing or is_behind else 1.0) }),
-		placed(below, [
+		H.made(placed(below, [
 			ghost() if not is_touch else null,
 			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
-		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN),
+			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
+		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
-		placed(edges(0, 80), [_snow_hint(is_quiet)], H.MIDDLE, Control.SIZE_SHRINK_END),
+		H.made(placed(edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END), _measure.bind(&"hint")),
 		placed(edges(0, 16), [H.made(H.view(TablePanel, { &"open": open_wheel }, { &"visible": not is_quiet }), func(table: TablePanel) -> void: _table = table)], H.MIDDLE, Control.SIZE_SHRINK_END) if state.board else null,
 	]
+
+# The chat goes below what's there on phones, and above a hint in a narrow window
+func _measure(room: Control, what: StringName) -> void:
+	var inner := room.get_child(0) as Control
+	var tell := func() -> void:
+		var high := inner.get_combined_minimum_size().y
+		_high[what] = high + 8 if high else 0.0
+		props.ui.place_chat()
+	inner.minimum_size_changed.connect(tell)
+	tell.call()
+
+func above_chat() -> float: return _high.middle
+func below_chat() -> float: return HINTS + _high.hint if _high.hint else 0.0

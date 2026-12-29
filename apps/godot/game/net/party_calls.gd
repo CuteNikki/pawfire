@@ -115,8 +115,10 @@ func call_all() -> bool:
 # Tells in the chat what happened
 func hear(news: Dictionary) -> void:
 	var in_menu := session.is_in_menu()
+	# There's something to press for it on the screen, but for those who are in a party already
+	var answer := ". Answer under Party" if in_menu else ". Answer in the list of players" if session.party else ""
 	var lines := {
-		invited = "{name} invites you to their party. Answer " + ("under Party" if in_menu else "in the list of players"),
+		invited = "{name} invites you to their party" + answer,
 		joined = "{name} joined the party",
 		left = "{name} left the party",
 		declined = "{name} doesn't want to join the party right now",

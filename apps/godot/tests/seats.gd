@@ -152,7 +152,10 @@ func _clash(land: Land, prop: Prop, sits_after: float, is_full: bool) -> void:
 	player.move_to(Pose.at(Vector3(prop.x - from.x, prop.y, prop.z - from.y), 0.0))
 	world.me.place(player.pose())
 	player._seats = Seats.new()
-	player.find_offer()
+	# It only looks for so long at once, which isn't enough on a busy computer
+	for i in FRAMES:
+		player.find_offer()
+		if player._free_seat: break
 	var seat := player._free_seat.duplicate()
 	player.take_offer()
 	if is_full: _joins("c", _beside(land, prop, seat)).animal.play(&"sit", null, "", 0)

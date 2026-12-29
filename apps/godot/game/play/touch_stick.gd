@@ -53,7 +53,10 @@ func look_again() -> void:
 	visible = not visible
 	_let_go()
 
-func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size")]
+# How much room it takes at the bottom of the screen while it waits, in pixels
+static func room() -> float: return ABOVE + WIDTH * _size_now() + LINE * 4.0
+
+static func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size")]
 
 func _corner() -> Vector2:
 	var half := WIDTH * _size_now() / 2.0

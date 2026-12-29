@@ -86,7 +86,7 @@ static func few(shape: ThingShape, error: float) -> ArrayMesh:
 	return simple.mesh()
 
 
-static func grin(made: Node3D, props: Array[Prop], shelf: ThingShelf) -> void:
+static func grin(made: Node3D, props: Array[Prop], shelf: ThingShelf) -> MeshInstance3D:
 	for prop in props:
 		if prop.kind != &"grinningTree": continue
 		var paint := _material("grin")
@@ -97,6 +97,8 @@ static func grin(made: Node3D, props: Array[Prop], shelf: ThingShelf) -> void:
 		node.transform = Things.place_of(prop)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		made.add_child(node)
+		return node
+	return null
 
 
 # Light on the ground ahead of every pumpkin
