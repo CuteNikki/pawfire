@@ -73,4 +73,5 @@ static func rows() -> Array:
 			_switch("Animals", &"animals", "Birds, butterflies and other small ones. Players are always there."),
 		]),
 		ResetRow.of_page(&"graphics", "Graphics"),
+		SettingsPage.note(Build.title()),
 	]

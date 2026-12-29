@@ -16,6 +16,8 @@ const PACK = `${ENGINE}.pck`;
 const NAMED = ['things.pck', 'sounds.pck', 'shaders.bin', 'voices.js'];
 const SHADERS = 'shaders.js';
 const PAGE = 'index.html';
+/** Which build it is, as in the game itself: see export.sh. */
+const NUMBER = process.env.PAWFIRE_BUILD?.split(' ')[0] ?? '?';
 /** A compressed copy has to be this much smaller, or it isn't worth unpacking. */
 const WORTH = 0.97;
 const COPIES = [
@@ -101,6 +103,7 @@ function prepare(folder: string, to: string) {
   const page = join(folder, PAGE);
   const replaced = readFileSync(page, 'utf8')
     .replace(/GODOT_CONFIG = (\{.*\});/, (_, config) => `GODOT_CONFIG = ${JSON.stringify({ ...JSON.parse(config), executable: path, mainPack: pack, fileSizes: sizes })};`)
+    .replace('<p id="build" aria-hidden="true"></p>', `<p id="build" aria-hidden="true">Build ${NUMBER}</p>`)
     .replace(`<script src="${ENGINE}.js">`, `<script src="${path}.js">`)
     // Both begin at once, and the page's own script only asks for them later
     .replace(
@@ -110,7 +113,7 @@ function prepare(folder: string, to: string) {
     <link rel="preload" href="${pack}" as="fetch" crossorigin />
     <script src="${shaders}" async></script>`,
     );
-  for (const part of [pack, `${path}.js`, shaders, 'pawfireFiles = ']) if (!replaced.includes(part)) throw new Error(`The page doesn't have ${part}`);
+  for (const part of [pack, `${path}.js`, shaders, 'pawfireFiles = ', `Build ${NUMBER}`]) if (!replaced.includes(part)) throw new Error(`The page doesn't have ${part}`);
   writeFileSync(page, replaced);
   compress(folder, PAGE);
   return [...files];
