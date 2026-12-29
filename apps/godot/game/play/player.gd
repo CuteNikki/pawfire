@@ -128,8 +128,10 @@ const SEEN_LARGE := { &"takeFloatie": 0.55, &"returnFloatie": 0.55, &"kindle": 0
 # How long it says why something doesn't work, in seconds
 const WARNS := 2.0
 const NO_SEAT := 2.5
-# How close to the rack of floaties someone can reach it, how high above it that's offered, and how much higher or lower they can be
-const RACK_REACH := 1.7
+# How close to the rack of floaties someone can reach it, also from beside it, and how close it comes before the water around it. How
+# high above it that's offered, and how much higher or lower they can be.
+const RACK_REACH := 2.6
+const RACK_FIRST := 1.7
 const RACK_TOP := 1.55
 const RACK_HIGH := 1.6
 # How often it looks for snow within reach, in seconds
@@ -1225,12 +1227,11 @@ func find_offer() -> void:
 	var kind := &""
 	var spot := Vector3.ZERO
 	var land := Here.land
-	if is_playing and sinking < 0:
-		for rack: Prop in land.racks:
-			if Exact.hypot(body.x - rack.x, body.z - rack.z) >= RACK_REACH or absf(body.y - rack.y) >= RACK_HIGH: continue
-			kind = &"returnFloatie" if me.animal.has_floatie else &"takeFloatie"
-			spot = Vector3(rack.x, rack.y + RACK_TOP, rack.z)
-			break
+	var rack := _find_rack()
+	var for_rack := &"returnFloatie" if me.animal.has_floatie else &"takeFloatie"
+	if rack and Exact.hypot(body.x - rack.x, body.z - rack.z) < RACK_FIRST:
+		kind = for_rack
+		spot = Vector3(rack.x, rack.y + RACK_TOP, rack.z)
 	var angler := me.angler
 	if angler.is_fishing:
 		kind = &"hooked" if angler.phase == &"bite" else (&"reel" if angler.phase == &"wait" else &"")
@@ -1249,6 +1250,9 @@ func find_offer() -> void:
 		if meal:
 			kind = meal.kind
 			spot = meal.spot
+	if not kind and rack and not angler.phase and not me.skewer.phase:
+		kind = for_rack
+		spot = Vector3(rack.x, rack.y + RACK_TOP, rack.z)
 	if not kind:
 		seat = _find_seat()
 		if seat:
@@ -1266,6 +1270,13 @@ func find_offer() -> void:
 	if kind == &"hooked": Ui.game.buzz()
 	offer = next
 	UiState.the.change({ &"offer": next })
+
+# The floaties close by, or null
+func _find_rack() -> Prop:
+	if not is_playing or sinking >= 0: return null
+	for rack: Prop in Here.land.racks:
+		if Exact.hypot(body.x - rack.x, body.z - rack.z) < RACK_REACH and absf(body.y - rack.y) < RACK_HIGH: return rack
+	return null
 
 # A free seat to play at, for those who have nothing else to do
 func _find_seat() -> Dictionary:
