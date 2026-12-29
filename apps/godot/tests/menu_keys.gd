@@ -22,6 +22,7 @@ func run() -> void:
 	UiState.the.change({ &"phase": &"playing" })
 	_press_all("without a menu", true)
 	_lets_go_of_the_stick()
+	_wakes_up()
 	ui.show_page(&"list")
 	_press_all("with the menu open", false)
 	ui.menu.close()
@@ -85,3 +86,18 @@ func _lets_go_of_the_stick() -> void:
 	world.controls.let_go()
 	Ui.device = device
 	stick.look_again()
+
+# Whoever dozes off while they are away is back with the shortest tap, not only once they walk
+func _wakes_up() -> void:
+	var player := world.player
+	session.you = "me"
+	session.players = { me = { id = "me", name = "Hazel", emote = null, fishing = null, carries = null, snack = null } }
+	player.set_away(true)
+	# They may look for room to lie down first
+	for i in 120: if player.emote_now() != &"sleep": player.walk(1.0 / 60)
+	is_equal([player.emote_now(), session.myself().get("afk", false)], [&"sleep", true], "dozes off while away")
+	_key(&"forward", true)
+	player.walk(1.0 / 60)
+	_key(&"forward", false)
+	player.walk(1.0 / 60)
+	is_equal([player.emote_now(), session.myself().get("afk", false)], [&"", false], "a short tap wakes up")

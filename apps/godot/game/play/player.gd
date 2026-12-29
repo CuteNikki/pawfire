@@ -339,6 +339,8 @@ func emote(picked: StringName, move := "") -> void:
 func set_away(on: bool) -> void:
 	if not is_playing or session.myself().get("afk", false) == on: return
 	if on and not is_busy() and not table.sits and not Animal.is_lasting(emote_now()): emote(&"sleep")
+	# A tap that's too short to walk says as well that they are back
+	if not on and emote_now() == &"sleep": stop_emote()
 	session.set_afk(on)
 	me.tag.is_afk = on
 	Ui.game.add_line("", "You're away now, until you move" if on else "Welcome back")
