@@ -24,9 +24,12 @@ mkdir -p "build/programs/linux-$version" "build/programs/windows-$version"
 # much longer. They come out of materials, which are only made for that.
 "$GODOT" --headless --path . --script tools/shaders/baked.gd 2>&1 | grep -iE "error|fail"
 program() {
+  # Godot would leave out all it has translated for another system, or before one of them changed
+  rm -rf .godot/exported
   if command -v kwin_wayland > /dev/null; then tools/hidden.sh "$GODOT" --display-driver wayland --audio-driver Dummy --path . --export-release "$1" "$2"
   else "$GODOT" --headless --path . --export-release "$1" "$2"; fi 2>&1 | grep -iE "error|fail"
-  grep -qaF SceneForwardMobileShaderRD/ "$2" || echo "$2 has no shaders for Vulkan"
+  shaders=$(grep -aoE "SceneForwardMobileShaderRD/[0-9a-f]+/[0-9a-f]+\.vulkan" "$2" | sort -u | wc -l)
+  [ "$shaders" -ge "$(ls made/baked | wc -l)" ] || echo "$2 only has $shaders shaders for Vulkan"
 }
 program Linux "build/programs/linux-$version/pawfire-test.x86_64"
 program Windows "build/programs/windows-$version/pawfire-test.exe"
