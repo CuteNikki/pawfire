@@ -660,9 +660,11 @@ func _stir(stir: Stirs.Stir, shake: Stirs.Shake) -> void:
 
 # Some of it slides off a pine, and falls into the snow below
 func _let_snow_go(tree: Prop, at: Vector3) -> void:
-	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover)
+	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.shake_tree(tree, at, heaven.weather_now.snow_cover, true)
 
-func _land_snow(at: Vector3, take: int, higher: float) -> void: Sounds.play_take(&"snow_hits", take, higher, at, SLIDES_HEARD, SLIDES_LOUD)
+func _land_snow(at: Vector3, take: int, higher: float) -> void:
+	if at.distance_to(player.eyes()) < Particles.FALLING: heaven.flying.land_snow(at)
+	Sounds.play_take(&"snow_hits", take, higher, at, SLIDES_HEARD, SLIDES_LOUD)
 
 # --- Every frame
 
