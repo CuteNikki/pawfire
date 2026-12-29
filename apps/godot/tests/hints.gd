@@ -16,6 +16,7 @@ func run() -> void:
 	root.add_child(above)
 	AboveWorld.offer_slot.add_child(pill)
 	for size: Vector2 in [Vector2(1280, 720), Vector2(390, 844), Vector2(320, 568), Vector2(667, 375)]: await _at(size)
+	await _says_above_all()
 	pill.queue_free()
 	AboveWorld.offer_slot.remove_child(pill)
 	above.queue_free()
@@ -64,6 +65,28 @@ func _at(size: Vector2) -> void:
 	above.own = null
 	above.hide_label(AboveWorld.offer_slot)
 	_goes_over()
+
+# Once a friend wants a hug there's one more thing to press, below what they said before that
+func _says_above_all() -> void:
+	const TWO_PILLS := 76.0
+	var tag := NameTag.new("Birch")
+	var name_pill := Control.new()
+	name_pill.size = PILL
+	AboveWorld.neighbor_slot.add_child(name_pill)
+	above.add(tag)
+	above.place(tag, Vector3(0, 0, -AWAY))
+	above.neighbor = tag
+	tag.slot = AboveWorld.neighbor_slot
+	tag.tell("Wanna hug?", 5.0)
+	for high: float in [PILL.y, TWO_PILLS, PILL.y]:
+		name_pill.size.y = high
+		for i in 3:
+			above.update(camera)
+			await process_frame
+		is_true(absf(tag.box.size.y - high - NameTag.GAP - tag._remark.size.y) < 1, "what they say is right above %.0f pixels to press" % high)
+	above.take_out(tag)
+	AboveWorld.neighbor_slot.remove_child(name_pill)
+	name_pill.free()
 
 # It changes sides without a leap, and doesn't go back and forth
 func _goes_over() -> void:

@@ -117,6 +117,7 @@ func update(camera: Camera3D) -> void:
 func _make_room(seconds: float) -> void:
 	const RISES := 12.0
 	var up := 0.0
+	if neighbor: neighbor.follow_slot()
 	if own and own.visible and neighbor and neighbor.visible and own.has_bubbles():
 		var mine := Rect2(own.position + own.box.position, own.box.size)
 		var theirs := Rect2(neighbor.position + neighbor.box.position, neighbor.box.size)
