@@ -75,6 +75,14 @@ uniform vec4 tint_counts = vec4(1.0);
 
 varying vec3 own;
 varying float cap;
+// Where snow lies: by where a corner is without any wind, or its edge would crawl over a branch that sways
+#if defined(SWAY) && (defined(SNOWY) || defined(SNOW_ROUNDED) || defined(SNOW_CAPPED))
+#define SNOW_SWAYS
+varying vec3 rests_at;
+#define SNOW_AT rests_at
+#else
+#define SNOW_AT stands_at
+#endif
 
 vec2 push_of(vec3 root, float reach) {
 	vec2 give = vec2(0.0);
@@ -156,6 +164,9 @@ vec3 moved(vec3 corner, vec3 back, mat4 matrix, vec3 eye) {
 void vertex() {
 	own = CUSTOM0.rgb * COLOR.rgb;
 	cap = CUSTOM0.a;
+#ifdef SNOW_SWAYS
+	rests_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
 #ifdef SEASONAL
 	own = in_season(own, MODEL_MATRIX[3].xyz);
 #endif
@@ -192,13 +203,13 @@ void fragment() {
 	if (snow_cover > 0.0) {
 		float faces = dot(NORMAL, VIEW_MATRIX[1].xyz);
 #ifdef SNOWY
-		paint = snowy(paint, faces, stands_at, steep);
+		paint = snowy(paint, faces, SNOW_AT, steep);
 #endif
 #ifdef SNOW_ROUNDED
-		paint = snow_rounded(paint, stands_at, cap, steep);
+		paint = snow_rounded(paint, SNOW_AT, cap, steep);
 #endif
 #ifdef SNOW_CAPPED
-		paint = snow_capped(paint, faces, stands_at, cap);
+		paint = snow_capped(paint, faces, SNOW_AT, cap);
 #endif
 #ifdef FROSTED
 		paint = frosted(paint, frost);

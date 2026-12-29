@@ -179,12 +179,24 @@ mat3 turned(vec3 by) {
 const vec3 TIED = vec3(0.0, 0.3, 0.0);
 #endif
 
+// Snow stays where it lies on what swings, see game/island/plant.gdshaderinc
+#if defined(FESTIVE) || defined(LOOSE)
+#define SNOW_SWAYS
+varying vec3 rests_at;
+#define SNOW_AT rests_at
+#else
+#define SNOW_AT stands_at
+#endif
+
 // Where a corner is after the wind, and how wide the line there is. Of what stands closer than a pixel, nothing is left.
 void vertex() {
 	kind = int(CUSTOM0.a + 0.5);
 	inked = 1.0;
 	does = KINDS[kind];
 	tint = CUSTOM0.rgb;
+#ifdef SNOW_SWAYS
+	rests_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
 #ifdef CLOTH
 	spot = UV;
 	vec3 blown = vec3(0.0);
@@ -383,9 +395,9 @@ void fragment() {
 #endif
 		if (snow_cover > 0.0) {
 			float faces = dot(normalize(NORMAL), VIEW_MATRIX[1].xyz);
-			if (does.x >= 0.0) paint = snowy(paint, faces, stands_at, does.x);
+			if (does.x >= 0.0) paint = snowy(paint, faces, SNOW_AT, does.x);
 #ifdef FESTIVE
-			if (kind == CAPPED) paint = snow_capped(paint, faces, stands_at, spot.x);
+			if (kind == CAPPED) paint = snow_capped(paint, faces, SNOW_AT, spot.x);
 #endif
 		}
 #ifdef CLOTH
