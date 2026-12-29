@@ -33,6 +33,9 @@ const SEES_END := 0.6
 const PANEL := 100.0
 # How far a direction has to be held for the next cell, and how long until the one after that, in seconds
 const STEER := { pushed = 0.5, first = 0.32, next = 0.13 }
+# How loud it is for the player if they can't do anything where they pick, and how soon again, in ms
+const REFUSED := 0.5
+const REFUSED_APART := 500
 
 var boards: Boards
 var session: Session
@@ -79,6 +82,8 @@ var _shown := {}
 var _is_told := false
 # Where a finger or a button of the mouse went down
 var _pressed := -1
+# When the last sound was that they can't do anything there, in ms
+var _refused_at := -REFUSED_APART
 
 func _init(its_session: Session) -> void: session = its_session
 
@@ -219,6 +224,10 @@ static func _step(value: float, other: float) -> int: return signi(roundi(signf(
 
 func _pick(with_keys: bool) -> void:
 	_send(choice.pick(with_keys))
+	var now := Time.get_ticks_msec()
+	if not choice.is_refused or now - _refused_at < REFUSED_APART: return
+	_refused_at = now
+	Sounds.play(&"wrong", REFUSED)
 
 func _send(move: Dictionary) -> void:
 	_is_told = false

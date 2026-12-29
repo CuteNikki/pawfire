@@ -403,7 +403,8 @@ func cell_at(from: Vector3, way: Vector3) -> int:
 	if stands():
 		# Anywhere above or below it means that column
 		for move in play.options: if int(move.to) % rules.columns == column: return move.to
-		return -1
+		# A full one, where nothing goes
+		return column
 	var row := floori(rules.rows / 2.0 - hit.z / size)
 	return -1 if row < 0 or row >= rules.rows else row * rules.columns + column
 
