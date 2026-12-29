@@ -406,9 +406,10 @@ class Compiler {
    * Until the graphics card is done with all it was given so far. Whatever it's given next waits behind that, also the next picture, so what
    * takes it long may only come one at a time once there are any.
    */
-  async rest() {
+  async rest(isPhone: boolean) {
     const { gl } = this;
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    // The game's own way to ask only counts pictures, for phones that stop to answer. With hundreds to wait for, that takes far too long.
+    const sync = (isPhone ? gl.fenceSync : WebGL.prototype.fenceSync).call(gl, gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!sync) return;
     gl.flush();
     const until = performance.now() + RESTS;
@@ -781,7 +782,7 @@ async function prepare(look: Look, how: How) {
     }
     await all.compiler.wait();
     const isWanted = async () => {
-      if (how !== 'first') await all.compiler.rest();
+      if (how !== 'first') await all.compiler.rest(look.phone || IS_APPLE);
       if (how === 'gently' && (look.phone || IS_APPLE)) await pause(WARMS_EVERY);
       else if (performance.now() >= until) {
         await pause();
