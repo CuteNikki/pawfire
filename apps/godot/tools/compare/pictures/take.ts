@@ -3,7 +3,7 @@
 // build/compare/<name>.png: Pawfire, Godot, and where they differ, eight times as much. See moment.ts for all there is to set.
 // --no-export takes what was exported last.
 import { mkdirSync } from 'node:fs';
-import { chromium } from '../../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium } from '../../../../../branding/src/node_modules/playwright-core';
 import { USUAL, type Moment } from './moment';
 
 const ROOT = `${import.meta.dir}/../../..`;

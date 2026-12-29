@@ -25,10 +25,10 @@ import { resolve } from 'node:path';
 import { exportGame } from './export';
 import { cast, compareCast, numbersOf, type Person } from './cast';
 import { complete, LOOK } from './shot/spec';
-import { chromium, type Page } from '../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium, type Page } from '../../../branding/src/node_modules/playwright-core';
 
 const ROOT = resolve(`${import.meta.dir}/..`);
-const PAWFIRE = `${ROOT}/../pawfire`;
+const PAWFIRE = `${ROOT}/../..`;
 const OUT = `${ROOT}/build/pair-web`;
 const SHOTS = `${ROOT}/build/shots`;
 const [steps] = process.argv.slice(2);
@@ -239,8 +239,8 @@ function compareWords(name: string, left: Word[], right: Word[]) {
 }
 
 try {
-  const first = await serve(`${PAWFIRE}/../pawfire-godot/build/reference`);
-  const second = together ? first : await serve(`${PAWFIRE}/../pawfire-godot/build/reference`);
+  const first = await serve(`${ROOT}/build/reference`);
+  const second = together ? first : await serve(`${ROOT}/build/reference`);
   const [theirs, mine] = await Promise.all([openTheirs(first), openMine(second)]);
   const pages = [theirs, mine];
   const each = async (act: (page: Page) => Promise<unknown>) => void (await Promise.all(pages.map(act)));

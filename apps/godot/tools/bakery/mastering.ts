@@ -5,8 +5,8 @@
 //   - What was made by code is without any room, and gets a clearing between trees around it. Messages and menus don't, as they
 //     aren't out there.
 //   - All are equally loud, and so are the variants of each. `level` in `SoundRecipes` alone says how loud it is in the game.
-import { createRandom } from '../../../pawfire/packages/shared/src';
-import type { Samples } from '../../../pawfire/apps/game/src/sound/dsp';
+import { createRandom } from '../../../../packages/shared/src';
+import type { Samples } from '../../../../apps/game/src/sound/dsp';
 
 /** How loud files are, in LUFS: the loudest 0.4 seconds of those that are heard once, and all of those that go on. Those that are
  *  louder than any others are stored that way, as a volume can't go up to that. */

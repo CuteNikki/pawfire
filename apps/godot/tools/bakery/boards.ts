@@ -2,7 +2,7 @@
 // build/bake/boards.json, which tools/bakery/boards.gd turns into made/boards/boards.res.
 import { mkdirSync } from 'node:fs';
 
-const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${PAWFIRE}/apps/game/src/game`;
 const OUT = `${import.meta.dir}/../../build/bake`;
 mkdirSync(OUT, { recursive: true });

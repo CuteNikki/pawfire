@@ -1,10 +1,10 @@
 // bun tools/bakery/signs.ts: writes the names that signs have on them, and their arrow, into one picture, in a browser. It's the
 // share of ink of every pixel. tools/bakery/things.gd puts it into made/things/signs.res, along with how long each name is.
-import { chromium } from '../../../pawfire/branding/src/node_modules/playwright-core';
-import { GOAL_NAMES } from '../../../pawfire/packages/shared/src/index.ts';
+import { chromium } from '../../../../branding/src/node_modules/playwright-core';
+import { GOAL_NAMES } from '../../../../packages/shared/src/index.ts';
 
 const OUT = `${import.meta.dir}/../../build/bake/things`;
-const FONT = `${import.meta.dir}/../../../pawfire/apps/game/node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2`;
+const FONT = `${import.meta.dir}/../../../../apps/game/node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2`;
 const names = [...new Set(Object.values(GOAL_NAMES))] as string[];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage();

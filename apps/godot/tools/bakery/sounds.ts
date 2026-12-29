@@ -5,15 +5,15 @@
 // after Pawfire's recipes or recordings changed: the same sounds come out as long as they didn't.
 import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { createRandom } from '../../../pawfire/packages/shared/src';
-import { goAround, RATE, type Samples } from '../../../pawfire/apps/game/src/sound/dsp';
-import { cook, filesOf, recipeOf, SOUND_NAMES, type SoundName } from '../../../pawfire/apps/game/src/sound/recipes';
+import { createRandom } from '../../../../packages/shared/src';
+import { goAround, RATE, type Samples } from '../../../../apps/game/src/sound/dsp';
+import { cook, filesOf, recipeOf, SOUND_NAMES, type SoundName } from '../../../../apps/game/src/sound/recipes';
 import { master } from './mastering';
-import { PADDING } from '../../../pawfire/apps/game/src/sound/recordings';
+import { PADDING } from '../../../../apps/game/src/sound/recordings';
 
 const ROOT = `${import.meta.dir}/../..`;
 const OUT = `${ROOT}/build/sounds`;
-const RECORDINGS = `${ROOT}/../pawfire/apps/game/src/sound/recordings`;
+const RECORDINGS = `${ROOT}/../../apps/game/src/sound/recordings`;
 /** Those that Pawfire has another one of, by the same names. */
 const OWN = `${import.meta.dir}/recordings`;
 /** Those that Pawfire has none of. They are as loud as their level in `SoundRecipes` needs them already. */

@@ -2,7 +2,7 @@
 // Saves build/shots/<name>-pawfire.png. Needs build/reference: see tools/shot/README.md.
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { chromium } from '../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium } from '../../../../branding/src/node_modules/playwright-core';
 import { complete, PAWFIRE, read, ROOT } from './spec';
 
 mkdirSync(`${ROOT}/build/shots`, { recursive: true });
@@ -12,7 +12,7 @@ await free.stop(true);
 // In an empty folder, or it would read the settings for developing, with accounts and a database
 const server = Bun.spawn(['bun', `${PAWFIRE}/apps/server/src/index.ts`], {
   cwd: mkdtempSync(`${tmpdir()}/pawfire-shot-`),
-  env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1', GAME_FILES: `${ROOT}/../pawfire-godot/build/reference` },
+  env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1', GAME_FILES: `${ROOT}/build/reference` },
   stdout: 'ignore',
   stderr: 'inherit',
 });

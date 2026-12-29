@@ -9,10 +9,10 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { bots } from './bots';
 import { exportGame } from './export';
-import { chromium, type Page } from '../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium, type Page } from '../../../branding/src/node_modules/playwright-core';
 
 const ROOT = resolve(import.meta.dir, '..');
-const PAWFIRE = resolve(ROOT, '../pawfire');
+const PAWFIRE = resolve(ROOT, '../..');
 const OUT = `${ROOT}/build/play-web`;
 const steps = process.argv.slice(2).find((one) => !one.startsWith('--'));
 mkdirSync(`${ROOT}/build/shots`, { recursive: true });

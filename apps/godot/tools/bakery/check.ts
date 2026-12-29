@@ -1,6 +1,6 @@
 // Can Pawfire's own code build animals and islands without a browser, and how long does it take?
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
-const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${PAWFIRE}/apps/game/src/game`;
 const three = await import(`${PAWFIRE}/apps/game/node_modules/three`);
 const { randomLook, createRandom, SPECIES, landOf, EVERYONES_CAMP } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);

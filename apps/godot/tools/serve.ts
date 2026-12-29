@@ -13,12 +13,12 @@ import {
   landOf,
   randomLook,
   SEND_RATE,
-} from '../../pawfire/packages/shared/src';
+} from '../../../packages/shared/src';
 import { DEVELOPERS, openDatabase, openDiscord, ways } from './accounts';
 import { openGame } from './files';
 
 const HERE = `${import.meta.dir}/../build`;
-const PAWFIRE = `${import.meta.dir}/../../pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../..`;
 const CERTIFICATE = `${PAWFIRE}/apps/game/node_modules/.phone`;
 const SHIFT = Number(process.env.SHIFT ?? 0);
 const AGAIN = SHIFT ? `-${SHIFT}` : '';

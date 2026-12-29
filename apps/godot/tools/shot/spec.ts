@@ -25,7 +25,7 @@ export const LOOK = {
   species: 'cat', coat: 'ginger', pattern: 'tabby', mark: 'cinnamon', eyes: 'leaf', otherEye: 'leaf', eyeShape: 'round', lashes: 'none', brows: 'none', nose: 'coral', mouth: 'cat', beans: 'coral', cheeks: 'blush', blush: 'pink', whiskers: 'short', neck: 'none', neckColor: 'cherry', neckPattern: 'plain', neckMark: 'chalk', hat: 'none', hatColor: 'pumpkin', hatPattern: 'plain', hatMark: 'chalk', glasses: 'none', glassesColor: 'coal', face: 'none', faceColor: 'lagoon', back: 'none', backColor: 'pine', backPattern: 'plain', backMark: 'sun', clothes: 'none', clothesColor: 'lagoon', clothesPattern: 'stripes', clothesMark: 'chalk', floatie: 'cherry', light: 'lantern', lightColor: 'cherry',
 };
 export const ROOT = `${import.meta.dir}/../..`;
-export const PAWFIRE = `${ROOT}/../pawfire`;
+export const PAWFIRE = `${ROOT}/../..`;
 const { EVERYONES_CAMP, Land, landOf } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 let land: { floorHeight(x: number, z: number): number } | null = null;
 

@@ -1,7 +1,7 @@
 // bun tools/voice/check.ts [--no-export]: real voices over a LiveKit server of its own, between the program (ada, who sings a tone),
 // and two browsers nobody hears (ben and mia, whose browser beeps). Checks who hears whom, how loud, and on which side.
 import { mkdirSync } from 'node:fs';
-import { AccessToken, TrackSource } from '../../../pawfire/apps/server/node_modules/livekit-server-sdk';
+import { AccessToken, TrackSource } from '../../../../apps/server/node_modules/livekit-server-sdk';
 import { exportGame, GODOT, heard as heardOn, launch, open, ROOT, serve } from '../sound/web';
 import { buildVoices } from './build';
 

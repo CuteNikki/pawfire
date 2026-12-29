@@ -1,7 +1,7 @@
 // bun tools/compare/creatures.ts: where Pawfire's own code has the animals of the hub go, for tests/creatures.gd to compare with
-import { Creatures } from '../../../pawfire/apps/game/src/game/creatures';
-import { land } from '../../../pawfire/apps/game/src/game/here';
-import { onGround } from '../../../pawfire/apps/game/src/game/scatter';
+import { Creatures } from '../../../../apps/game/src/game/creatures';
+import { land } from '../../../../apps/game/src/game/here';
+import { onGround } from '../../../../apps/game/src/game/scatter';
 import { write } from './write';
 
 const TIMES = [0, 100, 5000.5, 123456.7];

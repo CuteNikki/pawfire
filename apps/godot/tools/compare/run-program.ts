@@ -4,7 +4,7 @@
 // there, into build/shots/sign-in.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { chromium } from '../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium } from '../../../../branding/src/node_modules/playwright-core';
 import { ROOT } from './write';
 
 const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;

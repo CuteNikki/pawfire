@@ -2,7 +2,7 @@
 // fewer and fewer triangles for further away. Writes raw/nature.json and raw/nature.bin, for nature.gd to turn into made/nature.res.
 import { mkdirSync } from 'node:fs';
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
-export const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
+export const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${PAWFIRE}/apps/game/src/game`;
 const three = `${PAWFIRE}/apps/game/node_modules/three`;
 const THREE = await import(three);

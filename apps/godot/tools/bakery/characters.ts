@@ -7,7 +7,7 @@ Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => 
 Reflect.set(globalThis, 'longerLegs', 0.025);
 /** And monkeys have a tail with a round curl at its end. */
 Reflect.set(globalThis, 'curledTails', true);
-const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../../..`;
 const GAME = `${PAWFIRE}/apps/game/src/game`;
 const OUT = `${import.meta.dir}/../../raw/characters`;
 mkdirSync(OUT, { recursive: true });

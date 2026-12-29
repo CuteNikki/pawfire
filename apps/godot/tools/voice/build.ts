@@ -1,6 +1,6 @@
 // bun tools/voice/build.ts <folder>: makes voices.js, which the page loads for those who use the voice chat. LiveKit's library is
 // the one that Pawfire has.
-const PAWFIRE = `${import.meta.dir}/../../../pawfire/apps/game`;
+const PAWFIRE = `${import.meta.dir}/../../../../apps/game`;
 
 export async function buildVoices(folder: string) {
   const { outputs } = await Bun.build({

@@ -1,10 +1,10 @@
 // bun tools/compare/heaven.ts: what Pawfire's own code makes of the sky at all hours and in every kind of weather, for
 // tests/heaven.gd to compare with. Writes tests/expected/heaven.json.
-import * as THREE from '../../../pawfire/apps/game/node_modules/three';
-import { WEATHERS, type Weather } from '../../../pawfire/packages/shared/src/index';
-import { Daylight } from '../../../pawfire/apps/game/src/game/daylight';
-import { Sky } from '../../../pawfire/apps/game/src/game/sky';
-import { WeatherNow } from '../../../pawfire/apps/game/src/game/weather';
+import * as THREE from '../../../../apps/game/node_modules/three';
+import { WEATHERS, type Weather } from '../../../../packages/shared/src/index';
+import { Daylight } from '../../../../apps/game/src/game/daylight';
+import { Sky } from '../../../../apps/game/src/game/sky';
+import { WeatherNow } from '../../../../apps/game/src/game/weather';
 
 const PER_HOUR = 4;
 /** How high up the camera is, in metres. */

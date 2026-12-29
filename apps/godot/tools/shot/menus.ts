@@ -3,7 +3,7 @@
 // right Godot). How to get to a page of Pawfire is below, tests/scenes/ui.gd has those of Godot, with the same example data.
 import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { chromium, type Browser, type BrowserContext, type Page } from '../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium, type Browser, type BrowserContext, type Page } from '../../../../branding/src/node_modules/playwright-core';
 import { PAGES, prepare } from './menu-pages';
 
 const ROOT = `${import.meta.dir}/../..`;
@@ -32,9 +32,9 @@ async function pawfire(browser: Browser) {
   const port = free.port;
   await free.stop(true);
   // In an empty folder, or it would read the settings for developing, with accounts and a database
-  const server = Bun.spawn(['bun', `${ROOT}/../pawfire/apps/server/src/index.ts`], {
+  const server = Bun.spawn(['bun', `${ROOT}/../../apps/server/src/index.ts`], {
     cwd: mkdtempSync(`${tmpdir()}/pawfire-shot-`),
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1', GAME_FILES: `${ROOT}/../pawfire-godot/build/reference` },
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1', GAME_FILES: `${ROOT}/build/reference` },
     stdout: 'ignore',
     stderr: 'inherit',
   });

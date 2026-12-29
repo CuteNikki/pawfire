@@ -1,6 +1,7 @@
 // Loaded before Pawfire's server by run-accounts.ts: everything it would ask its database is answered from memory. Only the
 // stores are replaced. Their rules are written again here, simpler, so this says nothing about Pawfire's SQL.
-const source = `${process.env.PAWFIRE}/apps/server/src`;
+const ROOT = `${import.meta.dir}/../../../..`;
+const source = `${ROOT}/apps/server/src`;
 const { Accounts } = await import(`${source}/accounts/accounts.ts`);
 const { FriendStore } = await import(`${source}/friends/friend-store.ts`);
 const { CampStore } = await import(`${source}/camps/camp-store.ts`);
@@ -8,7 +9,7 @@ const { ModerationStore } = await import(`${source}/moderation/moderation-store.
 const { CampHistory } = await import(`${source}/camps/camp-history.ts`);
 const { BenchmarkStore } = await import(`${source}/benchmarks/benchmark-store.ts`);
 const { Doors } = await import(`${source}/moderation/kept-out.ts`);
-const { parsePrivacy, newCode, isBan, STAFF_ACTIONS } = await import(`${process.env.PAWFIRE}/packages/shared/src/index.ts`);
+const { parsePrivacy, newCode, isBan, STAFF_ACTIONS } = await import(`${ROOT}/packages/shared/src/index.ts`);
 
 const newId = () => Bun.randomUUIDv7();
 const accounts = new Map<string, any>();

@@ -1,5 +1,5 @@
 // Players that really connect: every third one walks around the fire, the others dance, sit or stand, and some say something
-import { createRandom, EVERYONES_CAMP, Land, landOf, randomLook, SEND_RATE } from '../../pawfire/packages/shared/src';
+import { createRandom, EVERYONES_CAMP, Land, landOf, randomLook, SEND_RATE } from '../../../packages/shared/src';
 
 const NAMES = ['Maple', 'Biscuit', 'Pebble', 'Clover', 'Mochi', 'Ember', 'Willow', 'Pumpkin', 'Hazel', 'Noodle'];
 const WORDS = ['Hi everyone!', 'Who wants a marshmallow?', 'Look at the lights over there', 'brb', 'haha'];

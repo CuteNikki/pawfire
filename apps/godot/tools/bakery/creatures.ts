@@ -2,7 +2,7 @@
 // tell. Writes raw/creatures.json and raw/creatures.bin, for creatures.gd to turn into made/creatures/creatures.res.
 import { mkdirSync } from 'node:fs';
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
-const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${PAWFIRE}/apps/game/src/game`;
 const { MeshoptSimplifier } = await import(`${PAWFIRE}/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 const { landOf, EVERYONES_CAMP } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);

@@ -18,7 +18,7 @@ const CLOTH_BENDS = 0.07;
 /** And around whoever wears it: a flat hem would be joined right across from one side to the other, and cut through the legs of someone who sits. */
 const HEM_BENDS = 0.1;
 const HEM_WIDE = 0.25;
-const { MeshoptSimplifier } = await import(`${import.meta.dir}/../../../pawfire/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const { MeshoptSimplifier } = await import(`${import.meta.dir}/../../../../apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;
 
 /** The triangles that have a corner that isn't hidden. */

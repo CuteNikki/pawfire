@@ -25,7 +25,7 @@ const origin = `http://127.0.0.1:${port}`;
 const server = Bun.spawn(['bun', '--preload', `${import.meta.dir}/in-memory-stores.ts`, `${PAWFIRE}/apps/server/src/index.ts`], {
   cwd: folder,
   env: {
-    PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1', PAWFIRE,
+    PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1',
     // Nothing is there, and nothing ever asks
     DATABASE_URL: 'postgres://nobody@127.0.0.1:1/nothing',
     DISCORD_CLIENT_ID: 'app', DISCORD_CLIENT_SECRET: 'secret', DISCORD_URL: discord.url.origin,

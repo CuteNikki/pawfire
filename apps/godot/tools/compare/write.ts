@@ -2,8 +2,8 @@
 import { mkdirSync } from 'node:fs';
 
 export const ROOT = new URL('../..', import.meta.url).pathname;
-export const PAWFIRE = process.env.PAWFIRE ?? `${process.env.HOME}/Code/pawfire`;
-export type Shared = typeof import('../../../pawfire/packages/shared/src/index');
+export const PAWFIRE = `${import.meta.dir}/../../../..`;
+export type Shared = typeof import('../../../../packages/shared/src/index');
 export const shared: Shared = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 
 export async function write(name: string, value: unknown) {

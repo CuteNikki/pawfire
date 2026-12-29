@@ -1,8 +1,8 @@
 // Settings as the first Pawfire keeps them, for tests/old_settings.gd
 import { PAWFIRE, write } from './write';
 
-const { parseSettings, DEFAULT_SETTINGS }: typeof import('../../../pawfire/apps/game/src/settings') = await import(`${PAWFIRE}/apps/game/src/settings.ts`);
-const { isFree, USUAL_KEYS }: typeof import('../../../pawfire/apps/game/src/keys') = await import(`${PAWFIRE}/apps/game/src/keys.ts`);
+const { parseSettings, DEFAULT_SETTINGS }: typeof import('../../../../apps/game/src/settings') = await import(`${PAWFIRE}/apps/game/src/settings.ts`);
+const { isFree, USUAL_KEYS }: typeof import('../../../../apps/game/src/keys') = await import(`${PAWFIRE}/apps/game/src/keys.ts`);
 
 const codes = [
   ...Array.from({ length: 26 }, (_, i) => `Key${String.fromCharCode(65 + i)}`),

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
-const PAWFIRE = process.env.PAWFIRE ?? `${process.env.HOME}/Code/pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../../..`;
 const { placeOf } = await import(`${PAWFIRE}/packages/shared/src/time.ts`);
 /** As long as it takes for all days of the week to come around again. */
 const [FROM, UNTIL] = [Date.UTC(2024, 0, 1), Date.UTC(2052, 0, 1)];

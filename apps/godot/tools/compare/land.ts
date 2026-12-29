@@ -1,14 +1,12 @@
 /**
  * Writes what Pawfire's own code says about some islands into `tests/expected`, for `tests/land.gd` to compare with:
- * `bun tools/compare/land.ts`. Pawfire is expected in `~/Code/pawfire`, or wherever PAWFIRE says. With `size:seed` pairs and
- * `--to=<folder>`, it's done for those islands and in that folder.
+ * `bun tools/compare/land.ts`. With `size:seed` pairs and `--to=<folder>`, it's done for those islands and in that folder.
  *
  * Every file is one line of JSON that says what's in it, and then numbers with all of their digits, gzipped.
  */
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const pawfire = process.env.PAWFIRE ?? join(homedir(), 'Code/pawfire');
+const pawfire = join(import.meta.dir, '../../../..');
 const shared = join(pawfire, 'packages/shared/src');
 const { Land } = await import(join(shared, 'land.ts'));
 const { Extras } = await import(join(shared, 'extras.ts'));

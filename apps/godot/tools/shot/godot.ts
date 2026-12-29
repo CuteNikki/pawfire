@@ -2,7 +2,7 @@
 // picture as tools/shot/pawfire.ts takes, of the Godot version. Saves build/shots/<name>-godot.png, and both next to each other
 // as <name>.png if the other one is there. --no-export takes what was exported last.
 import { existsSync, mkdirSync } from 'node:fs';
-import { chromium } from '../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium } from '../../../../branding/src/node_modules/playwright-core';
 import { complete, read, ROOT } from './spec';
 
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;

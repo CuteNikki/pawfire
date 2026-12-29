@@ -1,5 +1,5 @@
 // bun tools/shot/pixel.ts build/shots/name.png 640,600 200,100: the colors at these spots, to compare them in numbers
-import { chromium } from '../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium } from '../../../../branding/src/node_modules/playwright-core';
 const [path = '', ...spots] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage();

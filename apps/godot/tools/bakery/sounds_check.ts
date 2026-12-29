@@ -2,9 +2,9 @@
 // is, what's in it from low to high, and for those that go on whether their end fits their beginning. Ends with code 1 if one
 // of them is off.
 import { rm } from 'node:fs/promises';
-import { RATE } from '../../../pawfire/apps/game/src/sound/dsp';
-import { SOUND_NAMES } from '../../../pawfire/apps/game/src/sound/recipes';
-import { PADDING } from '../../../pawfire/apps/game/src/sound/recordings';
+import { RATE } from '../../../../apps/game/src/sound/dsp';
+import { SOUND_NAMES } from '../../../../apps/game/src/sound/recipes';
+import { PADDING } from '../../../../apps/game/src/sound/recordings';
 import { master } from './mastering';
 import { decode, snake, variantsOf, wavOf } from './sounds';
 

@@ -3,7 +3,7 @@
 // Pictures are drawn by pictures.ts, from what was drawn on the canvases here.
 import { mkdirSync, rmSync } from 'node:fs';
 
-const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${PAWFIRE}/apps/game/src/game`;
 const OUT = `${import.meta.dir}/../../build/bake/things`;
 rmSync(OUT, { recursive: true, force: true });

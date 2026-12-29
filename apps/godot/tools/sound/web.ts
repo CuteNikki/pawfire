@@ -1,6 +1,6 @@
 /** The Godot version in a browser nobody sees or hears, for looking at what it plays. */
 import { mkdirSync } from 'node:fs';
-import { chromium, type Page } from '../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium, type Page } from '../../../../branding/src/node_modules/playwright-core';
 
 export const ROOT = `${import.meta.dir}/../..`;
 export const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;

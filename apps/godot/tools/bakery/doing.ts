@@ -3,7 +3,7 @@
 // made/doing/*.res. Styles only differ in their colors, so each kind is one shape with numbers of colors, and a list of those.
 import { mkdirSync } from 'node:fs';
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
-const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
+const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${PAWFIRE}/apps/game/src/game`;
 const OUT = `${import.meta.dir}/../../raw/doing`;
 mkdirSync(OUT, { recursive: true });
