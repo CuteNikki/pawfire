@@ -470,7 +470,7 @@ func use_paws(seconds: float, time: float, people: Array[Animal], reaches := fal
 	if reaches: lamp.reach(seconds, has_none)
 	thrower.update(seconds, has_none)
 	if angler.is_fishing and (pose.speed > STILL or not pose.grounded): angler.stop()
-	angler.update(seconds, has_none)
+	angler.update(seconds, has_none, people)
 	skewer.update(seconds, time, has_none or angler.phase != &"", people)
 	lamp.update(seconds)
 

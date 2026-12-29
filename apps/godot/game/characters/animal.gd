@@ -270,6 +270,8 @@ const SINK_TRIES := 3
 ## gets with every metre up from there, in metres.
 const BODY_MIDDLE := Vector2(0.185, 0.165)
 const BODY_BELLY := Vector2(0.198, 0.176)
+# How far it goes out at most, for what isn't to touch it
+const BODY_WIDE := 0.22
 const BODY_FALLS := 0.1
 const BODY_NARROWS := 0.24
 ## How far the middle of a paw stays away from it, in metres: enough for its line to show if its arm only hangs there, and for all of
@@ -1435,6 +1437,14 @@ func pat_spot(from: Vector3) -> Vector3:
 
 ## Where its head ends in a direction from its middle, in the world.
 func surface_of_head(way: Vector3) -> Vector3: return head_place() * CharacterShapes.on_head(way, "none")
+
+
+## How far a spot in the world is from it, or below 0 inside: from its head with what it wears there, or from its body.
+func distance_to_spot(spot: Vector3) -> float:
+	var from := head_place().affine_inverse() * spot
+	var far := from.length()
+	if far < 0.001: return -1.0
+	return minf(far - CharacterShapes.on_head(from / far, _hat).length(), chest_place().origin.distance_to(spot) - BODY_WIDE)
 
 
 # Every frame

@@ -19,8 +19,9 @@ const ASIDE := 0.45
 const FOR_TWO := 0.65
 ## How far behind the edge they can sit, in metres: logs are round, so all of them may only have room a little further back.
 const BEHIND: Array[float] = [Edges.SEAT, 0.065, 0.08]
-## A fire this close to a log is what people look at there, in metres.
-const FIRE := 5.0
+## A fire this close to a log is what people look at there, in metres: also the outer ring of the largest camp, 6.6 m away. Logs that have
+## none are 30 m away from the next one.
+const FIRE := 10.0
 ## A place stays the same until someone is this much further along, in metres. Where there was none it looks again after so long, in ms.
 const STAYS := 0.3
 const AGAIN := 1000
