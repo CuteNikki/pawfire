@@ -17,13 +17,13 @@ static func parts(world: World) -> Array[Array]:
 	var far_away := heaven.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D)
 	var fires := things.get_children().filter(func(one: Node) -> bool: return one is MultiMeshInstance3D)
 	return [
-		["nothing, which shows how exact these are", _hide([])],
+		["nothing, to see how exact this is", _hide([])],
 		["other players", _hide(others)],
 		["your own character", _hide([world.me])],
-		["simple shadows of those further away", _hide([world.far_shadows])],
+		["simple shadows further away", _hide([world.far_shadows])],
 		["names and messages above heads", _hide([world.above])],
 		["the rest of the interface", _hide([Ui.root])],
-		["what the benchmark shows meanwhile", _hide(Ui.root.find_children("*", "LiveResults", true, false))],
+		["this display", _hide(Ui.root.find_children("*", "LiveResults", true, false))],
 		["all shadows", _without_shadows(world)],
 		["half of the pixels", _set_on(screen, &"scaling_3d_scale", screen.scaling_3d_scale * sqrt(0.5))],
 		["bushes, flowers and the like", _hide([nature.growing])],

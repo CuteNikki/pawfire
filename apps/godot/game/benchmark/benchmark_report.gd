@@ -136,7 +136,7 @@ static func _compare_ends(scenes: Array, found: Array[String]) -> void:
 	if scenes.size() < 2 or scenes[-1].name != scenes[0].name + BenchmarkScenes.AGAIN: return
 	var first: Dictionary = scenes[0]
 	var last: Dictionary = scenes[-1]
-	if last.arithmetic > first.arithmetic * SLOWER_ARITHMETIC and last.flat.all > first.flat.all * SLOWER_GAME: found.append("Your device got slower along the way, most likely as it got warm.")
+	if last.arithmetic > first.arithmetic * SLOWER_ARITHMETIC and last.flat.all > first.flat.all * SLOWER_GAME: found.append("Your device got slower along the way: the same arithmetic took %.1f times as long at the end. Phones do that when they are warm or charging, or to save power." % (last.arithmetic / first.arithmetic))
 	var more: float = last.played.memory - first.played.memory
 	if more > GROWN: found.append("The game needed %d MB more on the graphics card at the end." % roundi(more))
 
