@@ -114,7 +114,8 @@ static func _button(theme: Theme, name: StringName, back: Variant, hover: Varian
 	var radius: int = more.get(&"radius", RADIUS)
 	var room: Vector4 = more.get(&"room", sides(10 if Ui.is_small() else 16, 6))
 	var line: Variant = more.get(&"line")
-	var look := func(color: Variant) -> StyleBoxFlat:
+	var look := func(color: Variant) -> StyleBox:
+		if color == null and not line and not more.has(&"shadow"): return _nothing(room)
 		var style := box(_paint(color), radius, room)
 		if line: lined(style, _paint(line))
 		if more.has(&"shadow"): shaded(style, more.shadow, more.shadow / 3.0)
@@ -140,6 +141,15 @@ static func _button(theme: Theme, name: StringName, back: Variant, hover: Varian
 static func _paint(color: Variant) -> Color:
 	if color == null: return Color.TRANSPARENT
 	return Ui.color(color[0], color[1]) if color is Array else Ui.color(color)
+
+# Only the room: a box without a color would still be drawn, and between others at that, which then can't be drawn at once
+static func _nothing(room: Vector4) -> StyleBoxEmpty:
+	var style := StyleBoxEmpty.new()
+	style.content_margin_left = room.x
+	style.content_margin_top = room.y
+	style.content_margin_right = room.z
+	style.content_margin_bottom = room.w
+	return style
 
 # Around what the keys or the controller are at
 static func _ring(radius: int) -> StyleBoxFlat:
