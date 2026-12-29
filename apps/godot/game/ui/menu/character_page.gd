@@ -7,6 +7,7 @@ var _presets: UiButton
 # Whose classics there are to see: those of the animal the player is, until they look at another
 var _species := ""
 var _popover: UiPopover
+var _field: LineEdit
 
 func mounted() -> void:
 	watch(&"my_name", &"phase", &"target", &"error", &"is_unsupported", &"kept", &"look")
@@ -26,7 +27,9 @@ func _name_field() -> Dictionary:
 		H.of(UiField, { &"shown": UiState.the.my_name, &"placeholder_text": "Your name", &"max_length": Protocol.MAX_NAME_LENGTH, &"accessibility_name": "Name" }, null, {
 			&"typed": Ui.game.change_name, &"sent": _join,
 			# The keyboard of a phone would cover the rest
-			&"made": func(field: LineEdit) -> void: if props.is_introducing and Ui.device != &"touch": field.grab_focus.call_deferred(),
+			&"made": func(field: LineEdit) -> void:
+				_field = field
+				if props.is_introducing and Ui.device != &"touch": field.grab_focus.call_deferred(),
 		}),
 	])
 
@@ -73,7 +76,10 @@ func render() -> Variant:
 		H.made(tool.call("Presets", &"cat", _open_presets), func(button: UiButton) -> void: _presets = button),
 		tool.call("Surprise me", &"dices", func() -> void: Ui.game.change_look(Looks.random_look())),
 	]
-	var join: Variant = H.button("Joining..." if state.phase == &"joining" else "Join " + target, &"Primary", _join, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": not _can_join() }) if props.is_introducing else null
+	var join: Variant = null
+	# Without a name there's no going anywhere: the button says so, and goes to where to type one
+	if props.is_introducing: join = H.button("Enter a name to join", &"Soft", func() -> void: if is_instance_valid(_field): _field.edit(), { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL }) if not state.called() and state.phase == &"menu" \
+		else H.button("Joining..." if state.phase == &"joining" else "Join " + target, &"Primary", _join, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": not _can_join() })
 	return H.column([
 		_name_field() if props.is_home else null,
 		H.view(LookEditor, {}, { &"size_flags_vertical": H.FILL }),
