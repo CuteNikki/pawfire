@@ -9,6 +9,7 @@ extends Node
 #   cast: [{ ... }]     more characters: see cast.gd. What their joints do is in `window.told` then.
 #   gallery: [true, false]     draws one of everything there is, with or without shadows, scaled or not: see game/play/shader_tour.gd. Says so once done
 #   bare: true     without anything of the interface
+#   without: ["grass"]     leaves those parts of LeaveOut out, or what's in _more_to_leave_out(), until it's told which others
 #   join: "Ada"     goes to everyone's camp with that name
 #   turn: [yaw, pitch, distance]     has the camera go there by itself
 #   send: { type = "season", change = "winter" }     tells the server that, as the player
@@ -70,6 +71,7 @@ func _do(what: Dictionary) -> void:
 		world.orbit.held = held
 	if what.has("look"): world.session.update({ look = what.look })
 	if what.has("bare"): for one: CanvasLayer in get_tree().root.find_children("*", "CanvasLayer", true, false): one.visible = not what.bare
+	if what.has("without"): _leave_out(what.without)
 	if what.has("cast"):
 		_cast.show_all(what.cast)
 		JavaScriptBridge.get_interface("window").told = JSON.stringify(_cast.numbers())
@@ -263,3 +265,27 @@ func chat_state() -> Dictionary:
 		open = is_open, text = chat._text, caret = field.caret_column if field and field.has_focus() else null, held = HeldMouse.is_held(), options = ",".join(names),
 		fromEnd = roundi(lists[0]._room() - lists[0].scroll_vertical) if lists and not found else 0, high = chat._panel.size.y if is_open and is_instance_valid(chat._panel) else null,
 	}
+
+var _puts_back: Array[Callable] = []
+
+func _leave_out(names: Array) -> void:
+	for one in _puts_back: one.call()
+	_puts_back.clear()
+	for part: Array in LeaveOut.parts(world) + _more_to_leave_out(): if part[0] in names: _puts_back.append(part[1].call())
+
+# What isn't a thing in the world, or only a part of one
+func _more_to_leave_out() -> Array[Array]:
+	var screen := get_viewport()
+	var more: Array[Array] = [
+		["smoothing", LeaveOut._set_on(screen, &"msaa_3d", Viewport.MSAA_DISABLED)],
+		["half of the smoothing", LeaveOut._set_on(screen, &"msaa_3d", Viewport.MSAA_2X)],
+		["all of the interface", LeaveOut._all(get_tree().root.find_children("*", "CanvasLayer", true, false), &"visible", false)],
+		["finer shadows", func() -> Callable:
+			var size: int = ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size")
+			RenderingServer.directional_shadow_atlas_set_size(1024, true)
+			return func() -> void: RenderingServer.directional_shadow_atlas_set_size(size, true)],
+	]
+	var kinds := {}
+	for one: Node in world.scene.nature.get_children(): if one is Crowd: kinds.get_or_add(String(one.name).rstrip("0123456789"), []).append(one)
+	for kind: String in kinds: more.append(["only %s" % kind, LeaveOut._hide(kinds[kind])])
+	return more
