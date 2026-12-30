@@ -44,14 +44,14 @@ func _folds() -> void:
 	var animal := _make("none")
 	animal.pose.left_arm = 1.2
 	animal._apply()
-	is_true(animal._left_bend == Vector3.ZERO and animal._left_longer == 0.0, "an arm is straight by itself")
-	var upper := animal._left_turn * Vector3.DOWN
+	is_true(animal.left_arm.bend == Vector3.ZERO and animal.left_arm.longer == 0.0, "an arm is straight by itself")
+	var upper := animal.left_arm.turn * Vector3.DOWN
 	for way: float in [0.0, Poses.ELBOW_UP]:
 		animal.pose.left_elbow = 1.3
 		animal.pose.left_elbow_way = way
 		animal._apply()
 		var elbow := ArmSpots.elbow(animal, true)
-		is_true((elbow - animal._left_at).normalized().distance_to(upper) < NEAR, "the upper part stays where it is, folded to %.1f" % way)
+		is_true((elbow - animal.left_arm.at).normalized().distance_to(upper) < NEAR, "the upper part stays where it is, folded to %.1f" % way)
 		var lower := (ArmSpots.paw(animal, true) - elbow).normalized()
 		is_true(absf(lower.angle_to(upper) - 1.3) < NEAR, "how far it's folded to %.1f" % way)
 		var goes: Vector3 = { 0.0: Vector3.BACK, Poses.ELBOW_UP: Vector3.UP }[way]
@@ -72,7 +72,7 @@ func _never_hangs() -> void:
 			animal._apply()
 			most = maxf(most, ArmSpots.drops(animal, true))
 			least = minf(least, ArmSpots.out_of_chest(ArmSpots.paw(animal, true)))
-	is_true(most <= Animal.ELBOW_DROPS + DROPS_MORE, "no lower arm is more than %.2f steeper than the upper one" % most)
+	is_true(most <= Arm.ELBOW_DROPS + DROPS_MORE, "no lower arm is more than %.2f steeper than the upper one" % most)
 	is_true(least >= PAW_OUT, "no folded arm has its paw in the body: %.1f cm" % (least * 100.0))
 	animal.free()
 
@@ -141,7 +141,7 @@ func _stays_out(action: StringName, style: int, what: StringName, clothes: Strin
 			paw_head = minf(paw_head, ArmSpots.out_of_head(animal, now))
 			paw_chest = minf(paw_chest, ArmSpots.out_of_chest(now))
 			drops = maxf(drops, ArmSpots.drops(animal, is_left))
-			var folded := absf(animal.pose.left_elbow if is_left else animal.pose.right_elbow) >= Animal.FOLDED
+			var folded := absf(animal.pose.left_elbow if is_left else animal.pose.right_elbow) >= Arm.FOLDED
 			hips = minf(hips, ArmSpots.out_of_hips(animal, now) - (HIPS_OUT if folded else HANGS_OUT))
 			longest = maxf(longest, ArmSpots.length(animal, is_left))
 			if before.has(is_left): jump = maxf(jump, now.distance_to(before[is_left]))
@@ -152,7 +152,7 @@ func _stays_out(action: StringName, style: int, what: StringName, clothes: Strin
 	is_true(paw_head >= PAW_OUT, "%s: a paw is %.1f cm out of the head" % [what, paw_head * 100.0])
 	is_true(paw_chest >= PAW_OUT + padding, "%s with %s: a paw is %.1f cm out of the chest" % [what, clothes, (paw_chest - padding) * 100.0])
 	is_true(hips >= 0.0, "%s with %s: a paw is %.1f cm further out of the hips than it has to be" % [what, clothes, hips * 100.0])
-	is_true(drops <= Animal.ELBOW_DROPS + DROPS_MORE, "%s: a lower arm is %.2f steeper than the upper one" % [what, drops])
+	is_true(drops <= Arm.ELBOW_DROPS + DROPS_MORE, "%s: a lower arm is %.2f steeper than the upper one" % [what, drops])
 	is_true(jump <= JUMP, "%s: a paw jumps %.1f cm" % [what, jump * 100.0])
 	is_true(longest <= LONGEST, "%s: an arm is %.1f cm long" % [what, longest * 100.0])
 

@@ -212,7 +212,7 @@ func _look_at_ways(what: String, hat: String, clothes: String) -> void:
 			_go(animal, state, FRAME * 4.0)
 			for is_left: bool in [true, false]:
 				# Where that is, is up to what's in it
-				if (animal._left_holds if is_left else animal._right_holds) > 0.5: continue
+				if (animal.left_arm.holds if is_left else animal.right_arm.holds) > 0.5: continue
 				var paw := ArmSpots.paw(animal, is_left)
 				head = minf(head, ArmSpots.out_of_head(animal, paw, animal.trunk.hat))
 				chest = minf(chest, ArmSpots.out_of_chest(paw))

@@ -198,7 +198,7 @@ static func _shoulder(both: Array[Joints], is_left: bool, angle: float, sits: bo
 	var head := Trunk.head_of(both[0])
 	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
 	var chest := Transform3D(Basis(Vector3.UP, angle + PI), way * apart_) * Trunk.chest_of(both[1])
-	return head.affine_inverse() * chest * ((Animal.LEFT_SHOULDER if is_left else Animal.RIGHT_SHOULDER) + Vector3.UP * SHRUGS)
+	return head.affine_inverse() * chest * ((Arm.LEFT_SHOULDER if is_left else Arm.RIGHT_SHOULDER) + Vector3.UP * SHRUGS)
 
 
 ## As far up as a paw gets, which rests on the side of the head or under the brim, or else what's closest.

@@ -134,7 +134,7 @@ func _points() -> void:
 			animal.notice = _notice(at, i * FRAME, &"points")
 			animal.update(_state(&"idle", &""), FRAME)
 		var is_left := at.x > 0.0
-		var shoulder := animal.trunk.chest * (animal._left_at if is_left else animal._right_at)
+		var shoulder := animal.trunk.chest * (animal.left_arm.at if is_left else animal.right_arm.at)
 		var arm := (animal.trunk.chest * ArmSpots.paw(animal, is_left) - shoulder).normalized()
 		var off := arm.angle_to(at - shoulder)
 		is_true(off < POINTS_OFF, "pointing at %s is %.2f rad off" % [at, off])
