@@ -82,8 +82,14 @@ func called(id: String) -> String:
 		for one: Dictionary in session.friends.get(kind, []): if one.id == id: return one.name
 	return ""
 
+# As the other one hears it
+func _be_glad() -> void: session.sound_wanted.emit(&"friendly", 1.0)
+
 # These take the id of the friendship
-func accept(id: String) -> bool: return await change("PUT", "%s/%s" % [ADDRESS, id])
+func accept(id: String) -> bool:
+	var worked := await change("PUT", "%s/%s" % [ADDRESS, id])
+	if worked: _be_glad()
+	return worked
 # Ends it, says no, or takes asking back
 func drop(id: String) -> bool: return await change("DELETE", "%s/%s" % [ADDRESS, id])
 # To the camp the player is at
@@ -122,7 +128,9 @@ func ask(player: String, called: String) -> void:
 		return
 	match answer.result:
 		"asked": session.chat.add_about(who, "You asked {name} to be friends")
-		"friends": session.chat.add_about(who, "You and {name} are friends now")
+		"friends":
+			session.chat.add_about(who, "You and {name} are friends now")
+			_be_glad()
 		_:
 			var problems := {
 				already = "{name} is your friend already" if relation == "friend" else "{name} hasn't answered yet",

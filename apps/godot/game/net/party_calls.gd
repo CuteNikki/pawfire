@@ -70,6 +70,8 @@ func joined(who: Dictionary, answer: Dictionary) -> bool:
 	var result: String = answer.get("result", "")
 	if result == "joined":
 		session.chat.add_about(who, "You joined the party of {name}")
+		# As the others hear it
+		session.sound_wanted.emit(&"friendly", 1.0)
 		return true
 	if not result: return fail()
 	return fail("There is no room in that party anymore" if result == "full" else "{name} isn't in a party you can join", who)
