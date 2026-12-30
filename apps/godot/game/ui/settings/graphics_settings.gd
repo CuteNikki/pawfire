@@ -34,7 +34,7 @@ static func _screen() -> Dictionary:
 	var is_waiting: bool = Settings.of(&"vsync") != &"off"
 	var most := "On never shows more than the %d frames of your screen." % rate if rate > 0 else "On never shows more frames than your screen can."
 	return Rows.group("Screen", [
-		SettingsPage.pick("Display", &"display", { &"window": "Window", &"borderless": "Borderless", &"exclusive": "Fullscreen" }, "Borderless covers the screen, too, and is quicker to switch away from. F11 goes back and forth."),
+		SettingsPage.pick("Display", &"display", { &"window": "Window", &"borderless": "Borderless", &"exclusive": "Fullscreen" }, "Borderless covers the screen, too, and is quicker to switch away from. %s goes back and forth." % WindowMode.key_name()),
 		SettingsPage.pick("Monitor", &"monitor", screens, "Which one the game is on.") if WindowMode.can_pick_screen() else null,
 		SettingsPage.pick("VSync", &"vsync", { &"on": "On", &"adaptive": "Adaptive", &"off": "Off" }, most + " Off reacts quicker, but the picture can tear."),
 		_limit("VSync also limits it, so turn that off to go higher." if is_waiting else COOLER),

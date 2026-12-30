@@ -104,8 +104,12 @@ static func follow(window: Window) -> void:
 	await window.get_tree().create_timer(SETTLES).timeout
 	if window.mode == Window.MODE_WINDOWED: _place(window, size)
 
+static func key_name() -> String: return "Ctrl + Cmd + F" if OS.has_feature("macos") else "F11"
+
 static func _switches(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo: return false
+	# On a Mac, F11 is for the desktop, and this is what its own programs have
+	if OS.has_feature("macos") and event.keycode == KEY_F and event.ctrl_pressed and event.meta_pressed: return true
 	return event.keycode == KEY_F11 or (event.alt_pressed and event.keycode in [KEY_ENTER, KEY_KP_ENTER])
 
 # Returns whether it was one of the keys for it

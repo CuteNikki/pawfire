@@ -69,7 +69,7 @@ func render() -> Variant:
 		ControlsSettings.list([
 			["Mouse", "Look around"], ["Scroll", "Zoom"], ["Press the wheel", "Show your cursor"], ["Tap " + _walk_keys(), "Turn on the spot"], ["Hold or press %s again" % Keys.name_for(&"sink"), "Crawl"], ["1 to 6", "Quick emotes"], ["1 to 9", "Pick from an open wheel"], ["Right click", "Go back"],
 			["/", "Write a command"], ["Tab", "Fill in a name or command in the chat"], ["Backspace", "Write to everyone again"], ["Arrows, + and -", "Move and zoom the map"], ["Esc", "Menu, or go back"],
-		] + ([["F11", "Fullscreen on and off"]] if WindowMode.can_change() else [])),
+		] + ([[WindowMode.key_name(), "Fullscreen on and off"]] if WindowMode.can_change() else [])),
 	], {
 		# Room for as many lines as it takes, so nothing moves when it says something else
 		&"about": H.text(_news, &"Muted", { &"custom_minimum_size": Vector2(0, 20 if Rows.is_wide() else 40), &"vertical_alignment": VERTICAL_ALIGNMENT_TOP }),
