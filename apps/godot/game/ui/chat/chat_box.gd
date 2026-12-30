@@ -171,8 +171,12 @@ func _type(text: String) -> void:
 # to someone else.
 func _hear_typed(text: String) -> void:
 	_type(text)
+	_take_reader()
+
+# Whoever the line is for is picked as soon as that's clear
+func _take_reader() -> void:
 	ChatTalk.seen = _seen.values()
-	var next := ChatTalk.take_reader(text, _field.caret_column)
+	var next := ChatTalk.take_reader(_text, _field.caret_column)
 	if not next: return
 	_has_picked()
 	_write(next.merged({ closes = false }))
@@ -274,6 +278,8 @@ func _complete(picked: Dictionary) -> void:
 	_write(next)
 	_forget()
 	if picked.kind == "person": ChatTalk.meant = picked.someone
+	# There's nothing to pick after /partychat, nor mostly after /reply
+	if picked.kind == "command" and is_open: _take_reader()
 
 # With the arrows, and whether they had somewhere to go
 func _go(way: int, found: Array[Dictionary], at: int) -> bool:

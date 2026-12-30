@@ -56,6 +56,15 @@ func _picks() -> void:
 	await _letters("hi")
 	await _enter()
 	is_equal(_read(), [[], { b = "hi" }, {}, []], "and writes to them")
+	# Those that need no name
+	for way: Array in [["/pc", KEY_ENTER, "party"], ["/party", KEY_DOWN, "party"], ["/rep", KEY_TAB, "c"]]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p"), &"last_whisper": "c" })
+		await _letters(way[0])
+		_press(way[1])
+		if way[1] == KEY_DOWN: _press(KEY_ENTER)
+		await process_frame
+		is_equal(_now(), ["", way[2]], way[0] + " from the list")
 
 func _pastes() -> void:
 	await _types(chat, "/w @Bee  hello  you ")
