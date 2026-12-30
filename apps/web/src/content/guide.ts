@@ -38,17 +38,39 @@ export interface Mark {
   color: 'blue' | 'ember' | 'green' | 'quiet';
 }
 
-export interface ChatCommand {
-  /** Its name in the game, without the slash. */
-  name: string;
-  /** What to type. */
-  usage: string;
+/** Who can use a command, where it isn't everyone: the leader of a party, or whoever has a say at a camp. */
+export type CommandRank = 'leader' | 'owner' | 'team';
+
+export interface ChatWord {
+  /** What to type after the command. */
+  word: string;
+  /** What comes after it. */
+  needs?: string;
   about: string;
+  /** Other names for it. */
+  also?: readonly string[];
+  rank?: CommandRank;
+}
+
+export interface ChatCommand {
+  /** Its full name in the game, without the slash. */
+  name: string;
+  /** What comes after it. Those with words have it there. */
+  needs?: string;
+  about: string;
+  /** Other names for it, without the slash. */
+  also?: readonly string[];
+  /** Who can change what it's about. */
+  rank?: CommandRank;
+  words?: readonly ChatWord[];
+  /** Whether its words are commands of their own, such as /wave. */
+  isOptional?: boolean;
 }
 
 export interface CommandGroup {
   id: string;
   title: string;
+  text?: string;
   commands: readonly ChatCommand[];
 }
 
@@ -208,52 +230,241 @@ export const SECTIONS: readonly Section[] = [
   },
 ];
 
-/** The most useful ones for the chat. /help in the game shows all of them. */
+/** Every command that players have, the same as in the game. Those for whoever looks after the whole game are left out. */
 export const COMMAND_GROUPS: readonly CommandGroup[] = [
   {
     id: 'people',
     title: 'People',
     commands: [
-      { name: 'whisper', usage: '/w @name hi', about: 'Only they can read it.' },
-      { name: 'reply', usage: '/r hi', about: 'Answers the last whisper.' },
-      { name: 'friend', usage: '/friend add @name', about: 'Asks someone to be friends.' },
-      { name: 'party', usage: '/party invite @name', about: 'Asks someone into your party.' },
-      { name: 'partychat', usage: '/pc hi', about: 'Only your party can read it.' },
-      { name: 'volume', usage: '/volume @name 50', about: 'Makes their voice louder or quieter, from 0 to 200.' },
+      {
+        name: 'whisper',
+        needs: '@name message',
+        about: 'Only they can read it. Friends get it at any camp.',
+        also: ['w', 'msg', 'tell', 'dm', 'message'],
+      },
+      { name: 'reply', needs: 'message', about: 'Answers whoever whispered to you last.', also: ['r'] },
+      {
+        name: 'party',
+        about: 'Keeps you together, across camps.',
+        also: ['p'],
+        words: [
+          { word: 'create', about: 'Starts a party.' },
+          { word: 'invite', needs: '@name', about: 'Asks someone at your camp, or a friend anywhere.' },
+          { word: 'join', needs: '@name', about: 'Goes into their party.', also: ['accept'] },
+          { word: 'decline', needs: '@name', about: 'Says no to their invitation.' },
+          { word: 'leave', about: 'You go on without them.' },
+          { word: 'go', about: "Brings you to the camp where your party's leader is." },
+          { word: 'list', about: 'Shows who is in your party, and where they are.' },
+          { word: 'warp', about: 'Brings everyone to your camp.', rank: 'leader' },
+          { word: 'public', about: 'Anyone can join.', rank: 'leader' },
+          { word: 'private', about: 'Only those with an invitation can join.', rank: 'leader' },
+          { word: 'promote', needs: '@name', about: 'Makes them the leader.', rank: 'leader' },
+          { word: 'kick', needs: '@name', about: 'Takes them out of the party.', rank: 'leader' },
+          { word: 'disband', about: 'Ends the party for everyone.', rank: 'leader' },
+        ],
+      },
+      { name: 'partychat', needs: 'message', about: 'Only your party can read it.', also: ['pc'] },
+      {
+        name: 'friend',
+        about: 'Looks after your friends. Needs an account.',
+        also: ['friends'],
+        words: [
+          { word: 'add', needs: '@name', about: 'Asks someone at your camp to be friends.' },
+          { word: 'accept', needs: '@name', about: 'Says yes to someone who asks.' },
+          { word: 'decline', needs: '@name', about: 'Says no, without telling them.' },
+          { word: 'remove', needs: '@name', about: 'Ends the friendship.' },
+          { word: 'list', about: 'Shows who is online, and where they are.' },
+        ],
+      },
+      { name: 'players', about: 'Shows who is at the camp.' },
     ],
   },
   {
     id: 'fun',
     title: 'Fun',
     commands: [
-      { name: 'wave', usage: '/wave', about: 'Works with every emote, such as /laugh or /sleep.' },
-      { name: 'dance', usage: '/dance disco', about: 'Picks one of the dances.' },
-      { name: 'hug', usage: '/hug @name', about: 'Opens your arms for someone close by.' },
-      { name: 'me', usage: '/me looks at the stars', about: 'Tells everyone what you do.' },
-      { name: 'roll', usage: '/roll', about: 'Rolls a die for everyone to see.' },
-      { name: 'flip', usage: '/flip', about: 'Flips a coin.' },
-      { name: 'afk', usage: '/afk', about: "Shows that you're away, until you move." },
+      {
+        name: 'emote',
+        about: 'Shows how you feel. Each one is a command of its own, too.',
+        isOptional: true,
+        words: [
+          { word: 'wave', about: 'Says hello.' },
+          { word: 'bow', about: 'Very polite.' },
+          { word: 'yes', about: 'Nods.' },
+          { word: 'no', about: 'Shakes your head.' },
+          { word: 'shrug', about: 'Who knows.' },
+          { word: 'kiss', about: 'Blows a kiss.' },
+          { word: 'cheer', about: 'Hooray.' },
+          { word: 'laugh', about: 'That was funny.' },
+          { word: 'love', about: 'Your heart beats faster.' },
+          { word: 'shy', about: 'Hides a little.' },
+          { word: 'gasp', about: 'What a surprise.' },
+          { word: 'cry', about: 'So sad.' },
+          { word: 'grumpy', about: 'Not amused.' },
+          { word: 'sit', about: 'Takes a seat, or gets up.' },
+          { word: 'lie', about: 'Lies down, or rolls over.' },
+          { word: 'sleep', about: 'Good night, or good morning.' },
+          { word: 'stretch', about: 'Long and slow.' },
+        ],
+      },
+      {
+        name: 'dance',
+        about: 'Dances a mix, or one move.',
+        words: [
+          { word: 'sidestep', about: 'From side to side.' },
+          { word: 'groove', about: 'Nice and easy.' },
+          { word: 'kick', about: 'Legs up.', also: ['kicks'] },
+          { word: 'arms', about: 'Paws up.', also: ['paws'] },
+          { word: 'disco', about: 'Points at the stars.' },
+          { word: 'hips', about: 'Swings them.' },
+          { word: 'twist', about: 'Round and round.' },
+        ],
+      },
+      { name: 'hug', needs: '@name', about: 'Opens your arms for them, or hugs them back.' },
+      { name: 'pat', needs: '@name', about: 'Pats someone close by.' },
+      { name: 'me', needs: 'looks at the stars', about: 'Tells everyone at the camp what you do.' },
+      { name: 'afk', about: "Shows that you're away, until you move.", also: ['away'] },
+      { name: 'roll', about: 'Rolls a die, for everyone to see.', also: ['dice'] },
+      { name: 'flip', about: 'Flips a coin, for everyone to see.', also: ['coin'] },
+      { name: 'snowball', about: 'Makes a snowball, or throws it.' },
+      {
+        name: 'cook',
+        about: 'Cooks something at a fire that burns.',
+        words: [
+          { word: 'marshmallow', about: 'Sweet, and gone in no time.' },
+          { word: 'bread', about: 'Dough around a stick.' },
+          { word: 'sausage', about: 'Hearty.' },
+          { word: 'corn', about: 'Straight from the cob.' },
+          { word: 'mushroom', about: 'From the forest.' },
+        ],
+      },
+      {
+        name: 'light',
+        about: 'Takes out your lantern or torch, or puts it away.',
+        also: ['lantern', 'torch', 'lamp'],
+      },
+      { name: 'floatie', about: 'Puts on your floatie, or takes it off.' },
+      { name: 'photo', about: 'Hides everything for a picture.' },
     ],
   },
   {
     id: 'places',
-    title: 'Camps and places',
+    title: 'Getting around',
     commands: [
-      { name: 'invite', usage: '/invite', about: 'Copies the link to the camp you are at.' },
-      { name: 'camp', usage: '/camp CODE', about: 'Goes to the camp with that code.' },
-      { name: 'respawn', usage: '/respawn', about: 'Takes you back to the fire when you are stuck.' },
-      { name: 'time', usage: '/time night', about: 'Changes the time at your own camp.' },
-      { name: 'weather', usage: '/weather snow', about: 'Changes the weather at your own camp.' },
-      { name: 'season', usage: '/season winter', about: 'Changes the season at your own camp.' },
+      {
+        name: 'camp',
+        needs: 'code',
+        about: 'Goes to the camp with that code. Without one, it tells which camp this is.',
+      },
+      { name: 'invite', about: "Copies the link to the camp you're at." },
+      { name: 'map', about: 'Shows the island.' },
+      { name: 'respawn', about: "Takes you back to the fire when you're stuck.", also: ['stuck'] },
+      { name: 'help', about: 'Shows the commands in the chat.' },
+    ],
+  },
+  {
+    id: 'own-camp',
+    title: 'At your own camp',
+    text: 'To change something, you need a camp of your own, or to help at one. Typed alone, such as /time, they tell anyone how it is right now.',
+    commands: [
+      {
+        name: 'time',
+        about: 'Changes the time for everyone.',
+        rank: 'team',
+        words: [
+          { word: 'sunrise', about: 'Makes it 6:00.' },
+          { word: 'day', about: 'Makes it 12:00.' },
+          { word: 'sunset', about: 'Makes it 19:30.' },
+          { word: 'night', about: 'Makes it 23:00.' },
+          { word: '18:30', about: 'Any other time works, too.' },
+          { word: 'here', about: 'The real time where you are, for everyone.' },
+          { word: 'Berlin', about: 'The real time in a big city.' },
+          { word: 'stop', about: 'It stays what it is.' },
+          { word: 'go', about: 'It goes on.' },
+        ],
+      },
+      {
+        name: 'weather',
+        about: 'Changes the weather for everyone.',
+        rank: 'team',
+        words: [
+          { word: 'clear', about: 'Sun, or stars.' },
+          { word: 'cloudy', about: 'Mostly clouds.' },
+          { word: 'rain', about: 'Better get into a tent.' },
+          { word: 'storm', about: 'Rain and lightning.' },
+          { word: 'fog', about: "You can't see far." },
+          { word: 'snow', about: 'It settles on everything.' },
+          { word: 'blizzard', about: 'Snow, and a storm that howls.' },
+          { word: 'aurora', about: 'A clear night with northern lights.' },
+          { word: 'stop', about: 'It stays what it is.' },
+          { word: 'go', about: 'It comes and goes by itself.' },
+        ],
+      },
+      {
+        name: 'season',
+        about: 'Changes the season for everyone.',
+        rank: 'team',
+        words: [
+          { word: 'spring', about: 'Trees in blossom.' },
+          { word: 'summer', about: 'Green all over.' },
+          { word: 'fall', about: 'Orange trees, and fallen leaves.' },
+          { word: 'winter', about: 'Snow everywhere.' },
+          { word: 'valentines', about: 'Hearts and balloons.' },
+          { word: 'easter', about: 'A tree full of eggs, and more in the grass.' },
+          { word: 'pride', about: 'Rainbows everywhere.' },
+          { word: 'halloween', about: 'Pumpkins, bats and a few ghosts.' },
+          { word: 'christmas', about: 'Winter with lights and a tree.' },
+          { word: 'newyear', about: 'Christmas in gold, with fireworks at night.' },
+          { word: 'stop', about: 'It stays what it is.' },
+          { word: 'go', about: 'It changes by itself.' },
+        ],
+      },
+      {
+        name: 'gamerules',
+        about: 'Decides what changes by itself, and how fast.',
+        also: ['gamerule'],
+        rank: 'team',
+        words: [
+          { word: 'timeCycle', needs: 'off', about: 'Lets time go on by itself: on or off.' },
+          { word: 'dayMinutes', needs: '40', about: 'How many minutes a day takes, from 1 to 1440.' },
+          { word: 'weatherCycle', needs: 'off', about: 'Lets the weather change by itself: on or off.' },
+          { word: 'weatherMinutes', needs: '20', about: 'How many minutes weather lasts, from 1 to 1440.' },
+          { word: 'seasonCycle', needs: 'off', about: 'Lets the seasons change by themselves: on or off.' },
+          {
+            word: 'seasonDays',
+            needs: '7',
+            about: "How many of the camp's days a season has, from 1 to 100. With calendar, it's the same as outside.",
+          },
+          { word: 'auroras', needs: 'always', about: 'How often there are northern lights: rare, always or never.' },
+        ],
+      },
+      {
+        name: 'seed',
+        about: 'Puts the camp on another island. Each one has a number.',
+        rank: 'owner',
+        words: [
+          { word: 'new', about: 'Any new island.' },
+          { word: '123456', about: 'The island with that number.' },
+        ],
+      },
+      {
+        name: 'camp-moderator',
+        needs: '@name',
+        about: 'Makes them a moderator of this camp, or ends it.',
+        rank: 'owner',
+      },
     ],
   },
   {
     id: 'peace',
     title: 'Peace and quiet',
     commands: [
-      { name: 'mute', usage: '/mute @name', about: "You don't hear their voice anymore." },
-      { name: 'block', usage: '/block @name', about: 'Keeps them away from you. You need an account for it.' },
-      { name: 'report', usage: '/report @name', about: 'Tells the game moderators about them.' },
+      { name: 'mute', needs: '@name', about: "You don't hear their voice anymore." },
+      { name: 'unmute', needs: '@name', about: 'You hear them again.' },
+      { name: 'volume', needs: '@name 50', about: 'Makes their voice louder or quieter, from 0 to 200.' },
+      { name: 'block', needs: '@name', about: 'Keeps them away from you. You need an account for it.' },
+      { name: 'unblock', needs: 'name', about: 'Lets them come near you again.' },
+      { name: 'report', needs: '@name', about: 'Tells the game moderators about them.' },
     ],
   },
 ];
