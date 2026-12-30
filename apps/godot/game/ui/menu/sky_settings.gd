@@ -68,10 +68,10 @@ func render() -> Variant:
 	if not about_day: about_day = "Real time is the time in %s." % CampTime.place_of(time.zone) if time.zone else "Real time is the time where you live."
 	return [Rows.group("", [
 		Rows.slider_row("Time", hour, { least = 0, most = CampTime.HOURS - QUARTER, step = QUARTER }, CampTime.clock_time(hour), _pick_hour),
-		Rows.pick_row("A day takes", Commands.DAY_NAMES, DAYS, day, _pick_day, about_day),
+		Rows.pick_row("A day takes", RuleWords.DAY_NAMES, DAYS, day, _pick_day, about_day),
 		Rows.pick_row("Weather", ViewSettings.WEATHERS, Weather.WEATHERS, Weather.weather_at(sky.weather, sky.season.season, props.now.call()), func(picked: String) -> void: _change([{ type = "weather", change = picked }])),
-		Rows.pick_row("New weather every", Commands.SPELL_NAMES, SPELLS, spell, _pick_spell, _other(spell, SPELLS, Texts.of_number(rules.weatherMinutes) + " min")),
+		Rows.pick_row("New weather every", RuleWords.SPELL_NAMES, SPELLS, spell, _pick_spell, _other(spell, SPELLS, Texts.of_number(rules.weatherMinutes) + " min")),
 		Rows.pick_row("Season", ViewSettings.season_names(), Season.SEASONS, sky.season.season, func(picked: String) -> void: _change([{ type = "season", change = picked }])),
-		Rows.pick_row("New season every", Commands.YEAR_NAMES, YEARS, year, _pick_year, _other(year, YEARS, year + " days")),
+		Rows.pick_row("New season every", RuleWords.YEAR_NAMES, YEARS, year, _pick_year, _other(year, YEARS, year + " days")),
 		Rows.pick_row("Northern lights", { "rare": "Rare", "always": "Every night", "never": "Never" }, Weather.AURORAS, sky.weather.auroras, func(picked: String) -> void: _change([{ type = "rule", rule = "auroras", value = picked }])),
 	], { &"about": H.text(props.about, &"Muted") }), H.every(TICK, rerender)]

@@ -73,4 +73,4 @@ func keep_up(find: Callable) -> void:
 
 static func _is_same(one: Dictionary, other: Dictionary) -> bool:
 	if one.text != other.text or one.has("to") != other.has("to"): return false
-	return not one.has("to") or one.is_party == other.is_party and (not one.to and not other.to or Commands.same_person(one.to, other.to))
+	return not one.has("to") or one.is_party == other.is_party and (not one.to and not other.to or Circle.same_person(one.to, other.to))

@@ -208,7 +208,7 @@ func _suggested() -> Array[Dictionary]:
 	if at >= Suggestions.MOST: found[Suggestions.MOST - 1] = found[at]
 	return found.slice(0, Suggestions.MOST)
 
-func _is_choice(one: Dictionary) -> bool: return Commands.same_person(one.someone, _choice.someone) if one.has("someone") and _choice.has("someone") else one == _choice
+func _is_choice(one: Dictionary) -> bool: return Circle.same_person(one.someone, _choice.someone) if one.has("someone") and _choice.has("someone") else one == _choice
 
 # Which of them is highlighted. None if that one is gone, so that it's never suddenly somebody else, or if several have the
 # whole name that is typed and nobody was picked yet.
@@ -218,11 +218,11 @@ func _highlighted(found: Array[Dictionary]) -> int:
 		var typed := _name_typed(found)
 		var whole := found.filter(func(one: Dictionary) -> bool: return typed and one.has("someone") and one.someone.name.to_lower() == typed)
 		if typed and ChatTalk.meant.get("name", "").to_lower() == typed: _choice = { someone = ChatTalk.meant }
-		elif whole.size() > 1 and found[0].kind != "mention": _choice = { someone = { name = whole[0].someone.name } }
+		elif whole.size() > 1 and not found[0].has("is_mention"): _choice = { someone = { name = whole[0].someone.name } }
 		else: _choice = found[0]
 	var at := found.find_custom(_is_choice)
 	# In a message it's only a name to write
-	if at < 0 and found[0].kind == "mention":
+	if at < 0 and found[0].has("is_mention"):
 		_choice = found[0]
 		return 0
 	return at
@@ -259,14 +259,13 @@ func _submit() -> void:
 
 func _complete(picked: Dictionary) -> void:
 	_list = -1
-	var line := ChatTalk.line_of(picked)
 	var next := ChatTalk.complete(picked, _typed(), _text.substr(_typed().length()))
-	if line and not next.text:
-		_sent.add(ChatTalk.sent(line))
+	if next.has("sent"):
+		_sent.add(ChatTalk.sent(next.sent))
 		_end_walk()
 	_write(next)
 	_forget()
-	if picked.kind == "person": ChatTalk.meant = picked.someone
+	if picked.has("someone") and picked.has("line") and not picked.has("is_mention"): ChatTalk.meant = picked.someone
 
 # With the arrows, and whether they had somewhere to go
 func _go(way: int, found: Array[Dictionary], at: int) -> bool:
@@ -343,9 +342,9 @@ func _enter(one: Dictionary) -> bool:
 	# A name that's already there is ready to be sent
 	if one.get("whole", false): return false
 	# Nothing was picked yet, so it only asks
-	if not _has_moved and Commands.is_question(_text): return false
+	if not _has_moved and Commands.is_question(_text, ChatTalk.circle()): return false
 	# Nor is there more to say
-	if one.kind == "command" and Commands.is_whole(one.command, _text): return false
+	if Commands.is_whole(_text, ChatTalk.circle()): return false
 	_complete(one)
 	return true
 
