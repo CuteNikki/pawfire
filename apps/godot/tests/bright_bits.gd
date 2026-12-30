@@ -6,6 +6,8 @@ const GROUND := "res://game/island/settled.gdshaderinc"
 const BRIGHTEST := 1.03
 # Small things in the air that aren't lit like the rest
 const UNLIT: Array[String] = ["sky/rain", "sky/snow", "sky/spindrift", "sky/splash", "island/drop", "island/steam"]
+# Of these, the ones that are snow
+const SNOW: Array[String] = ["sky/snow", "sky/spindrift"]
 const LAMPLIGHT := "res://game/sky/lamplight.gdshaderinc"
 const LIGHT := "res://game/light.gdshaderinc"
 # Small things in the air that are lit like the rest
@@ -21,6 +23,7 @@ func run() -> void:
 	_snow()
 	_by_a_fire()
 	_close_to_a_flame()
+	_snow_stays_white()
 	_from_all_sides()
 
 # At night they'd be dark specks in front of a fire that only the ground knows about. Once for each corner is enough for them, and for
@@ -45,13 +48,26 @@ func _close_to_a_flame() -> void:
 		is_true(light.r > 0.5 and light.r <= most + 1e-5, "a flake %s m from a flame is lit, and not too much: %s" % [away, light.r])
 		is_near(light.g / light.r, fire.g / fire.r, "a flake %s m from a flame has its hue" % away, 1e-5)
 		is_true(light.g < 0.9, "a flake %s m from a flame isn't yellow: %s" % [away, light.g])
-	is_true(code.contains("return light / max(max(light.r, max(light.g, light.b)) / MOST, 1.0);"), "the shader keeps the hue of what it returns")
+	is_true(code.contains("vec3 at_most(vec3 light) { return light / max(max(light.r, max(light.g, light.b)) / MOST, 1.0); }"), "the shader keeps the hue of what it returns")
 
 func _firelight(code: String, away: float) -> Color:
 	var gone := maxf(away, _number(code, "CLOSEST"))
 	var left := maxf(1.0 - pow(gone / Lamps.FIRE_REACH, 4.0), 0.0)
 	var light := Color(Lamps.FIRE_COLOR).srgb_to_linear() * (Lamps.FIRE_BRIGHT + 2.0 * Lamps.FIRE_FLICKERS) * left * left * pow(gone, -Lamps.FIRE_FADES) * _number(code, "CATCHES")
 	return light
+
+# A blizzard was beige all over the picture, even far from the fire. The same sum as in the shader again.
+func _snow_stays_white() -> void:
+	for what in SNOW:
+		is_true(FileAccess.get_file_as_string("res://game/%s.gdshader" % what).contains("daylight + lamplight_in_snow(at)"), "%s gets less of the color of a fire" % what)
+	var code := FileAccess.get_file_as_string(LAMPLIGHT)
+	is_true(code.contains("mix(SNOW_TINT, 1.0, smoothstep(SNOW_GLOWS.x, SNOW_GLOWS.y, all.r))"), "the shader gives snow more color the closer it is to a flame")
+	var glows := RegEx.create_from_string("SNOW_GLOWS = vec2\\((.*?), (.*?)\\)").search(code)
+	var shares: Array[float] = []
+	for away: float in [0.5, 1.0, 3.0, 8.0]: shares.append(lerpf(_number(code, "SNOW_TINT"), 1.0, smoothstep(float(glows.get_string(1)), float(glows.get_string(2)), _firelight(code, away).r)))
+	is_near(shares[0], 1.0, "snow at a flame has all of its color", 0.05)
+	is_true(shares[1] < shares[0], "a metre away it has less: %s" % shares[1])
+	for i: int in [2, 3]: is_near(shares[i], 0.5, "further away it has half of it", 0.05)
 
 # Snow thrown up next to a lantern was dark, as the light came from behind it or from the side
 func _from_all_sides() -> void:
