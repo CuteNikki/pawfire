@@ -1,8 +1,8 @@
-import { SQL } from 'bun';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SQL } from 'bun';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
 import { CLOSE_AGAIN, randomLook, type CampListing, type ClientEvent, type ServerEvent } from '@campfire/shared';
 
@@ -56,6 +56,7 @@ describe.skipIf(!url)('the server', () => {
   beforeEach(async () => {
     await sql`DELETE FROM accounts`;
     await sql`DELETE FROM staff_actions`;
+    await sql`DELETE FROM reports`;
   });
   afterAll(async () => {
     server.kill();
@@ -124,6 +125,25 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(MOMENT);
     expect([early.get('ghost'), early.get('role'), early.get('reports')]).toEqual([[], [], []]);
     early.close();
+  });
+
+  test('a report has what got to others, whatever else was sent after that', async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    const she = await annas.join(null);
+    const player = await bens.join(null);
+    await Bun.sleep(MOMENT);
+    bens.does({ type: 'chat', text: 'something awful' });
+    bens.does({ type: 'chat', text: 'and more', to: she });
+    await until(() => annas.get('chat').length === 2);
+    // To nobody, and to everyone, but more than anyone may write
+    for (let i = 0; i < 20; i++) bens.does({ type: 'chat', text: `${i}`, to: 'nobody' });
+    for (let i = 0; i < 20; i++) bens.does({ type: 'chat', text: `everyone ${i}` });
+    await Bun.sleep(MOMENT);
+    expect((await ask(anna, 'POST', 'reports', { player, reason: 'insults', note: '' })).status).toBe(200);
+    const { reports } = (await ask(dev, 'GET', 'moderation')).body as { reports: { lines: string[] }[] };
+    expect(reports[0]?.lines).toEqual(annas.get('chat').map(({ text }) => text));
+    for (const { close } of [annas, bens]) close();
   });
 
   test('whoever deletes their account has nothing to say anymore, and neither have those they picked', async () => {

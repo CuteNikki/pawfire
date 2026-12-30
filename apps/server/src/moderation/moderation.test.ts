@@ -260,6 +260,23 @@ describe.skipIf(!url)('moderation', () => {
     expect(await store.measures()).toMatchObject([{ liftedBy: 'mod', isOn: false }, { liftedBy: 'mod' }]);
   });
 
+  test('nothing pushes what everyone could read out of a report, nor what was whispered to someone', async () => {
+    visit('mod');
+    visit('anna');
+    visit('ben');
+    moderation.hear('ben', 'you smell', 'anna');
+    moderation.hear('ben', 'all of you', null);
+    // To another account of his, and to more of them than anyone has
+    for (let i = 0; i < 30; i++) moderation.hear('ben', `${i}`, 'his other one');
+    const because = { reason: 'insults', note: '' } as const;
+    expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+    for (let i = 0; i < 500; i++) moderation.hear('ben', 'x', `nobody ${i}`);
+    for (let i = 0; i < 20; i++) moderation.hear('ben', `${i}`, 'anna');
+    expect(await moderation.report(people.mod, 'ben', because)).toBe('done');
+    const { reports } = await moderation.answer(visitorOf('dev'));
+    expect(reports.map(({ lines }) => lines)).toEqual([['you smell', 'all of you'], ['all of you']]);
+  });
+
   test('warnings and kicks are kept, and kicked players may come back', async () => {
     visit('mod');
     const ben = visit('ben');

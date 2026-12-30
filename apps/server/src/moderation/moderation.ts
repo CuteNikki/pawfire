@@ -45,19 +45,21 @@ export interface Presence extends Waiting {
 
 interface Line {
   text: string;
-  /** Whom it was whispered to, or null for everyone. */
-  to: string | null;
+  /** Which one of all it is, to put them in order. */
+  number: number;
 }
 interface Visit extends Presence {
-  /** What they wrote last, for a report to show it. */
-  lines: Line[];
+  /** What they wrote last to each of those they whispered to, and to everyone, which is null. For a report to show it. */
+  lines: Map<string | null, Line[]>;
 }
 
 const HOUR = 60 * 60_000;
 /** How often what's long over is deleted, in ms. */
 const CLEAN = HOUR;
-/** How much of what someone wrote a report has. */
+/** How much of what someone wrote a report has, of what everyone could read and of whispers. */
 const LINES = 12;
+/** With how many whispers of someone are remembered, which is more than anyone talks to. */
+const WHISPERED = 100;
 /** How long until someone can report the same person again, in ms. */
 const REPORTED = 10 * 60_000;
 /** How long to wait before asking the database again, after it wasn't there, in ms. */
@@ -98,6 +100,8 @@ export class Moderation {
   private passing: PassingBlocks;
   /** When someone was last reported, by who did and who it was. */
   private reported = new Map<string, number>();
+  /** How many lines there were. */
+  private said = 0;
   /** When to load the bans, or null once that's done. */
   private loadAt: number | null = 0;
   private cleanAt = 0;
@@ -275,7 +279,7 @@ export class Moderation {
 
   /** Someone came to a camp. */
   enter(presence: Presence) {
-    const visit = { ...presence, lines: [] };
+    const visit: Visit = { ...presence, lines: new Map() };
     this.visits.set(visit.player, visit);
     if (!this.check(visit) || !visit.visitor?.role) return;
     visit.camp.setRole(visit.player, visit.visitor.role);
@@ -348,10 +352,19 @@ export class Moderation {
     return true;
   }
 
-  /** Remembers what someone wrote, for a while. */
+  /**
+   * Remembers what someone wrote, for a while. Only for what got to others, and apart for each of them: with lines that nobody has read, or
+   * whispers to an account of their own, they could have something else forgotten that they are reported for.
+   */
   hear(player: string, text: string, to: string | null) {
-    const visit = this.visits.get(player);
-    if (visit) visit.lines = [...visit.lines, { text, to }].slice(-LINES);
+    const lines = this.visits.get(player)?.lines;
+    if (!lines) return;
+    const before = lines.get(to) ?? [];
+    // Whom they wrote to last is at the end
+    lines.delete(to);
+    lines.set(to, [...before, { text, number: ++this.said }].slice(-LINES));
+    const oldest = lines.keys().find((one) => one !== null);
+    if (lines.size > WHISPERED && oldest !== undefined) lines.delete(oldest);
   }
 
   /** What someone at a camp is to the whole game right now. */
@@ -528,7 +541,9 @@ export class Moderation {
     if (this.reported.has(pair)) return 'often';
     this.reported.set(pair, this.now());
     // Only what they could read themselves
-    const lines = other.lines.filter(({ to }) => to === null || to === me.player).map(({ text }) => text);
+    const lines = [...(other.lines.get(null) ?? []), ...(other.lines.get(me.player) ?? [])]
+      .toSorted((one, next) => one.number - next.number)
+      .map(({ text }) => text);
     try {
       const id = await this.store.addReport(whom, because, me.name, other.camp.about.name, lines);
       if (because.reason === 'voice') this.onVoiceReport(id, other, me);

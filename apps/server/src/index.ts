@@ -188,7 +188,11 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   const known: Person = { ...guest, visitor: waits ? await socket.data.visitor : null };
   const account = known.visitor?.id ?? null;
   const role = known.visitor?.role ?? null;
-  const send = (out: ServerEvent) => void socket.send(out.type === 'moves' ? packMoves(out) : textOf(out));
+  const send = (out: ServerEvent) => {
+    // What they write comes back to them when it gets to anyone
+    if (out.type === 'chat' && out.id === id) moderation?.hear(id, out.text, out.to ?? null);
+    socket.send(out.type === 'moves' ? packMoves(out) : textOf(out));
+  };
   if (moderation?.letsIn(known, send) === false) {
     socket.close(CLOSE_BANNED, 'They are banned');
     return;
@@ -403,7 +407,6 @@ const server = Bun.serve<SocketData>({
           if (moderation?.mayWrite(data.id) === false) return;
           if (typesTo !== null && friends?.hears(typesTo, data.id) === false) return;
         }
-        if (event.type === 'chat') moderation?.hear(data.id, event.text, event.to ?? null);
         data.camp?.handle(data.id, event);
         return;
       }

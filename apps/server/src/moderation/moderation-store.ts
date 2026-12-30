@@ -212,13 +212,7 @@ export class ModerationStore {
     });
   }
 
-  async addReport(
-    whom: Whom,
-    { reason, note }: Because,
-    by: string,
-    camp: string,
-    lines: string[],
-  ) {
+  async addReport(whom: Whom, { reason, note }: Because, by: string, camp: string, lines: string[]) {
     const { browser, name, look } = whom;
     const sql = await this.database.get();
     const id = Bun.randomUUIDv7();
