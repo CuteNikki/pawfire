@@ -12,7 +12,7 @@ const TRYING: Array[String] = ["--server=", "--scene="]
 # Tells the game which file it's from, and nothing if that's the program's own: ProgramStart
 const META := &"pack"
 const GOES: Array[StringName] = [&"ui_accept", &"ui_left", &"ui_right", &"ui_up", &"ui_down", &"ui_focus_next", &"ui_focus_prev"]
-const WEBSITE := "https://pawfire.xyz/#download"
+const WEBSITE := "https://pawfire.xyz/download"
 
 # As on the game's loading screen, so that one goes on where this ends: game/ui/loading_screen.gd
 const WORDS_AT := 0.86
