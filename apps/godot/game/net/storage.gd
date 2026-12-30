@@ -44,9 +44,7 @@ static func _anyone() -> Dictionary:
 # Null if there's nothing, or something that can't be read
 func read(key: String) -> Variant:
 	if unwritten.has(key): return unwritten[key]
-	var text := ""
-	if local: text = str(local.getItem(key))
-	elif FileAccess.file_exists(path_of(key)): text = FileAccess.get_file_as_string(path_of(key))
+	var text := str(local.getItem(key)) if local else WholeFile.read_text(path_of(key))
 	if text in ["", "null", "<null>"]: return null
 	var json := JSON.new()
 	return json.data if json.parse(text) == OK else null
@@ -63,7 +61,7 @@ func write(key: String, value: Variant) -> void:
 func erase(key: String) -> void:
 	unwritten.erase(key)
 	if local: local.removeItem(key)
-	elif FileAccess.file_exists(path_of(key)): DirAccess.remove_absolute(path_of(key))
+	else: WholeFile.erase(path_of(key))
 
 func path_of(key: String) -> String: return folder.path_join(key.get_slice(":", 1) + ".json")
 

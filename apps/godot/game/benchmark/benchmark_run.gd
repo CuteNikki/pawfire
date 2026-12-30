@@ -127,7 +127,7 @@ func _end() -> void:
 	actor.end()
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	world.get_viewport().disable_3d = false
-	if FileAccess.file_exists(TRAIL): DirAccess.remove_absolute(TRAIL)
+	WholeFile.erase(TRAIL)
 
 func _play_all(chosen: Dictionary) -> void:
 	var scenes := BenchmarkScenes.all()
@@ -378,9 +378,10 @@ func _leave_trail() -> void:
 # What there was before the program ended in the middle of it, or an empty one. Phones do that to pages that need too much memory.
 static func take_trail() -> Dictionary:
 	var last := _take_note()
-	if not FileAccess.file_exists(TRAIL): return {}
-	var found: Variant = bytes_to_var(FileAccess.get_file_as_bytes(TRAIL))
-	DirAccess.remove_absolute(TRAIL)
+	var bytes := WholeFile.read(TRAIL)
+	if not bytes: return {}
+	var found: Variant = bytes_to_var(bytes)
+	WholeFile.erase(TRAIL)
 	if not found is Dictionary or not found.has("scenes"): return {}
 	found.stopped.last = last
 	return found

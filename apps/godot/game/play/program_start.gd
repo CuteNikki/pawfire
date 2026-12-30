@@ -17,7 +17,7 @@ static func is_program() -> bool: return not (OS.has_feature("web") or OS.has_fe
 static func _file() -> ConfigFile:
 	if not _kept:
 		_kept = ConfigFile.new()
-		_kept.load(FILE)
+		_kept.parse(WholeFile.read_text(FILE))
 	return _kept
 
 # Named like the settings of project.godot. What isn't among them stays as it is.

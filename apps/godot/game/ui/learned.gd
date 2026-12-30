@@ -43,6 +43,7 @@ static func _keep(what: String, times: int) -> void:
 static func _read() -> void:
 	if _is_read: return
 	_is_read = true
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
+	var text := WholeFile.read_text(FILE)
+	var saved: Variant = JSON.parse_string(text) if text else null
 	if saved is Dictionary: for what: Variant in saved: if saved[what] is float: _times[str(what)] = int(saved[what])
 	if FileAccess.file_exists(THREW) or OldSettings.has_thrown(): _times["throw"] = ENOUGH

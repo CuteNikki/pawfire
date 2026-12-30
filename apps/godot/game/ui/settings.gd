@@ -231,7 +231,8 @@ static func _qualities() -> Dictionary[StringName, Dictionary]:
 	return all
 
 func _init() -> void:
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else OldSettings.find()
+	var text := WholeFile.read_text(FILE)
+	var saved: Variant = JSON.parse_string(text) if text else OldSettings.find()
 	values = read(saved)
 	# Only for this time: -- --settings={"season":"fall"}
 	for argument in OS.get_cmdline_user_args():

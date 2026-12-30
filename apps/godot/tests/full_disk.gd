@@ -14,6 +14,7 @@ func run() -> void:
 		await _fill_it()
 		return
 	_writes()
+	_finds_new()
 	var disk := ProjectSettings.globalize_path(DISK)
 	DirAccess.make_dir_recursive_absolute(disk)
 	if OS.execute("unshare", ["-rm", "true"]) != 0: print("No small disk here, so nothing was tried with a full one")
@@ -25,6 +26,11 @@ func run() -> void:
 
 func _text(path: String) -> String: return FileAccess.get_file_as_string(path)
 
+func _put(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
 func _writes() -> void:
 	var path := "user://whole-file"
 	is_true(WholeFile.write(path, "one".to_utf8_buffer()) and WholeFile.write(path, "two".to_utf8_buffer()), "a new one, and one in place of it")
@@ -33,7 +39,51 @@ func _writes() -> void:
 	DirAccess.make_dir_absolute(path + WholeFile.NEW)
 	is_equal([WholeFile.write(path, "three".to_utf8_buffer()), _text(path)], [false, "two"], "no place for the new one")
 	DirAccess.remove_absolute(path + WholeFile.NEW)
+	WholeFile.erase(path)
+
+# On Windows, the old file goes before the new one takes its place, so that one can be all there is
+func _finds_new() -> void:
+	var path := "user://whole-file"
+	var new := path + WholeFile.NEW
+	# Nothing can be moved to where a folder is
+	DirAccess.make_dir_absolute(path)
+	is_equal([WholeFile.write(path, "one".to_utf8_buffer()), _text(new)], [false, "one"], "the new one stays if it can't be moved and there's no other")
+	is_equal(WholeFile.read_text(path), "one", "it's read from there")
+	is_equal([WholeFile.write(path, "two".to_utf8_buffer()), _text(new)], [false, "one"], "and nothing is written over it")
 	DirAccess.remove_absolute(path)
+	is_equal([WholeFile.read_text(path), _text(path), FileAccess.file_exists(new)], ["one", "one", false], "once it can be moved, it is")
+	DirAccess.rename_absolute(path, new)
+	is_equal([WholeFile.write(path, "three".to_utf8_buffer()), _text(path)], [true, "three"], "writing goes on from there, too")
+	_put(new, "left behind")
+	is_equal(WholeFile.read_text(path), "three", "what's next to a file that's there doesn't count")
+	WholeFile.erase(path)
+	is_equal(WholeFile.read_text(path), "", "and doesn't come back when that one goes")
+
+	var folder := "user://test-only-new"
+	DirAccess.make_dir_absolute(folder)
+	var storage := Storage.new(folder)
+	_put(storage.path_of(Storage.GUEST) + WholeFile.NEW, JSON.stringify({ name = "Hazel" }))
+	is_equal(storage.read(Storage.GUEST), { name = "Hazel" }, "who they are")
+	_put(storage.path_of(Storage.ACCOUNT) + WholeFile.NEW, "{}")
+	storage.erase(Storage.ACCOUNT)
+	is_equal(storage.read(Storage.ACCOUNT), null, "nobody comes back who has signed out")
+	storage.erase(Storage.GUEST)
+	DirAccess.remove_absolute(folder)
+
+	for file: String in [Settings.FILE, Learned.FILE, BenchmarkRun.TRAIL]: WholeFile.erase(file)
+	_put(Settings.FILE + WholeFile.NEW, JSON.stringify({ microphone_id = "mine" }))
+	is_equal(Settings.new().values[&"microphone_id"], "mine", "settings")
+	WholeFile.erase(Settings.FILE)
+	_put(Learned.FILE + WholeFile.NEW, JSON.stringify({ walk = Learned.ENOUGH }))
+	Learned.forget_all()
+	is_equal(Learned.knows(&"walk"), true, "which hints are known")
+	WholeFile.erase(Learned.FILE)
+	Learned.forget_all()
+	var trail := FileAccess.open(BenchmarkRun.TRAIL + WholeFile.NEW, FileAccess.WRITE)
+	trail.store_buffer(var_to_bytes({ scenes = [], stopped = {} }))
+	trail.close()
+	is_equal(BenchmarkRun.take_trail().has("scenes"), true, "what a benchmark got to")
+	is_equal(BenchmarkRun.take_trail(), {}, "only once")
 
 func _fill_it() -> void:
 	var long := "x".repeat(LONG)
