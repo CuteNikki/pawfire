@@ -20,6 +20,7 @@ func run() -> void:
 		ui.queue_free()
 		await process_frame
 	await _turned()
+	await _row()
 	await _through()
 	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
 		await _start(wide, &"keys")
@@ -40,6 +41,28 @@ func _turned() -> void:
 	is_true(not AboveWorld.wheel, "nothing is in the way of words anymore")
 	ui.queue_free()
 	await process_frame
+
+# The buttons at the top are neither in front of a page nor of a wheel, nor do they look out from behind one
+func _row() -> void:
+	const SMALL: Array[Vector2i] = [Vector2i(568, 320), Vector2i(640, 360), Vector2i(844, 390), Vector2i(932, 430)]
+	for screen: Array in SMALL.map(func(wide: Vector2i) -> Array: return [wide, &"touch"]) + [[Vector2i(390, 844), &"touch"], [Vector2i(844, 390), &"keys"]]:
+		await _start(screen[0], screen[1])
+		var row: HudButton = ui.hud._players_button
+		for page: StringName in [&"list", &"character", &"camp", &"catches", &"settings", &"map"]:
+			ui.show_page(page)
+			await _settle()
+			is_true(not row.is_visible_in_tree(), "%s: the buttons are gone behind %s" % [screen, page])
+		ui.menu.close()
+		await _settle()
+		is_true(row.is_visible_in_tree(), "%s: and there again after that" % [screen])
+		ui.hud.open_wheel(&"emotes")
+		await _settle()
+		is_true(not row.is_visible_in_tree() or _rect(row).end.y < ui.hud.wheel()._center.y - Wheel.RIM, "%s: no wheel touches them" % [screen])
+		ui.hud.wheel().close()
+		await _settle()
+		is_true(row.is_visible_in_tree(), "%s: nor are they gone after one" % [screen])
+		ui.queue_free()
+		await process_frame
 
 # Hears of fingers as the world does, after the interface
 class Below extends Node:

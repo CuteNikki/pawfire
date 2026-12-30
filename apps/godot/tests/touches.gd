@@ -9,6 +9,10 @@ class Below extends Control:
 	var hear: Callable
 	func _unhandled_input(event: InputEvent) -> void: hear.call(event)
 
+# All of the interface, with a menu open
+class Covers extends UiRoot:
+	func has_keys() -> bool: return true
+
 func run() -> void:
 	var below := Below.new()
 	below.hear = func(event: InputEvent) -> void: if not stick.input(event): orbit.input(event)
@@ -92,6 +96,15 @@ func _play(fingers: Array, steps := 10) -> Dictionary:
 
 # What's in front of the world only has the fingers that came down on it
 func _under_others() -> void:
+	var menu := Covers.new()
+	root.add_child(menu)
+	await process_frame
+	await process_frame
+	is_true(not stick.visible, "no stick beside a menu")
+	menu.free()
+	await process_frame
+	await process_frame
+	is_true(stick.visible, "but after it")
 	var start := Vector2(120, 300)
 	var over := ColorRect.new()
 	over.position = start + Vector2(-60, -60)

@@ -68,8 +68,12 @@ func _init() -> void:
 
 func _follow_setting(name: StringName) -> void: if name in [&"walk_side", &"stick_place", &"touch_size", &"touch_visibility"]: _let_go()
 
-# Not in the picture while everything is hidden for a screenshot, where all fingers look around
-func _is_wanted() -> bool: return is_on and Ui.device == &"touch" and not UiState.the.is_photo
+# Not in the picture while everything is hidden for a screenshot, where all fingers look around, nor beside a menu, as the buttons for the
+# other thumb
+func _is_wanted() -> bool: return is_on and Ui.device == &"touch" and not UiState.the.is_photo and not (Ui.root and Ui.root.has_keys())
+
+# Menus come and go without a word to anyone out here
+func _process(_seconds: float) -> void: look_again()
 
 # After something has changed that decides whether it's there
 func look_again() -> void:
