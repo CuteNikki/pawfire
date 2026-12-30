@@ -9,13 +9,20 @@ signal sent
 # Whether a phone's keyboard stays open while something else is tapped
 var keeps_keyboard := false
 
+# What counts of something typed, such as a name without the spaces around it. It only gets into the field once they are done with it,
+# as the next letters would be somewhere else otherwise.
+var cleans := func(text: String) -> String: return text
+
 var shown := "":
 	set(next):
 		# Drawn again before the field has told about the newest letters, which would take them out
-		if next == shown: return
+		if next == shown or _is_typing(next): return
 		shown = next
 		# Whatever the player is typing comes back from the state the same
 		if text != next: text = next
+
+# Whether what's shown now can wait until they are done with the field
+func _is_typing(next: String) -> bool: return has_focus() and text != next and cleans.call(text) == next
 
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 36)
