@@ -107,6 +107,7 @@ func _brings() -> void:
 	is_true(not await updates.fetch(_host, version), "who doesn't want to wait doesn't have to")
 	server.share = 1.0
 	is_true(await updates.fetch(_host, version), "a right one arrives")
+	is_equal(_open_files(), [], "and nobody has it open anymore, as Windows couldn't have renamed it")
 	is_true(updates.loaded == _game.size(), "and it says how much of it is there")
 	var kept := updates.kept()
 	is_true(kept != null and kept.build == 101, "the next start finds it")
@@ -119,6 +120,16 @@ func _brings() -> void:
 	server.files[Updates.LIST] = "x".repeat(Updates.LIST_MOST + 1).to_utf8_buffer()
 	is_true(await updates.newest(_host) == null, "a list that never ends isn't read")
 	server.queue_free()
+
+# Which of the folder's files this process has open, as far as the system says
+static func _open_files() -> Array[String]:
+	const OPEN := "/proc/self/fd"
+	var folder := DirAccess.open(OPEN)
+	var all: Array[String] = []
+	if folder: for name in folder.get_files():
+		var path := folder.read_link(OPEN.path_join(name))
+		if FOLDER.get_file() in path: all.append(path)
+	return all
 
 # As if it had come just now
 func _put(updates: Updates, build: int) -> Updates.Version:

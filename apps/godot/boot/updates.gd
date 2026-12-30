@@ -144,7 +144,8 @@ func fetch(host: Node, version: Version) -> bool:
 		if is_stopped or since > STALLS or loaded > version.size:
 			asks.cancel_request()
 			break
-	asks.queue_free()
+	# At once, as it has the file open for so long, and on Windows nobody else can do anything with that one
+	asks.free()
 	is_there = is_there and done == [HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_OK] and await _is_right(host, part, version)
 	# If another one has just brought the same and reads from it, that's as good
 	if is_there: is_there = DirAccess.rename_absolute(part, path_of(version)) == OK or await _is_right(host, path_of(version), version)
@@ -165,6 +166,8 @@ func _is_right(host: Node, path: String, version: Version) -> bool:
 		if not piece: return false
 		context.update(piece)
 		await host.get_tree().process_frame
+	# For the same reason
+	file.close()
 	return context.finish().hex_encode() == version.hash
 
 # How many starts with it in a row haven't been to the menu, which sets that back to none: `ProgramStart`
