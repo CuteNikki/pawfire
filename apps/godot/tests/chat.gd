@@ -161,7 +161,25 @@ func refused() -> void:
 	chat._complete(chat._suggested()[1])
 	_press(KEY_ENTER)
 	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
+	await nothing_sent(chat)
 	ui.free()
+
+# Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
+func nothing_sent(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := state.friends
+	chat.open()
+	await _types(chat, "")
+	_press(KEY_ENTER)
+	state.change({ &"phase": &"menu", &"friends": { friends = [{ id = "f", name = "Moss", look = null, player = null, isOnline = true }] } })
+	chat.open()
+	state.change({ &"whisper_to": {} })
+	is_equal(chat._suggested().size(), 1, "whom to write to shows after an empty line at a camp")
+	await _types(chat, "")
+	chat._submit()
+	is_equal(chat._suggested().size(), 1, "and after one in the menu")
+	state.change({ &"phase": &"playing", &"friends": before })
+	await process_frame
 
 func _types(chat: ChatBox, text: String) -> void:
 	chat._type(text)
