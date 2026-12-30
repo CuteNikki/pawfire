@@ -37,15 +37,6 @@
   --meadow-near: #b4d28f;
   --meadow-shade: #94b86e;
 
-  /* The end of the day, from the page down to the night */
-  --dusk-1: #fdeedd;
-  --dusk-2: #f3cfb4;
-  --dusk-3: #e4b5aa;
-  --dusk-4: #c993a0;
-  --dusk-5: #7e689e;
-  --dusk-6: #4c4884;
-  --dusk-7: #2a3167;
-  --dusk-8: #17214c;
   --night: #0c193d;
   --night-deep: #0a1230;
   --night-foreground: #fff6ea;
@@ -87,15 +78,6 @@
   --meadow-far: #46604f;
   --meadow-near: #3a5245;
   --meadow-shade: #2c4038;
-
-  --dusk-1: #251c30;
-  --dusk-2: #2f2342;
-  --dusk-3: #3a2b55;
-  --dusk-4: #403363;
-  --dusk-5: #3a3568;
-  --dusk-6: #2c2f60;
-  --dusk-7: #1d2753;
-  --dusk-8: #131f47;
 }
 
 /* The water above it fades into the footer, without a line in between */

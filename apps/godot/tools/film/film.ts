@@ -64,6 +64,8 @@ interface Film {
   size: [width: number, height: number];
   /** How wide it is for the website, if that's less. */
   width?: number;
+  /** How much of it is left out at the top and at the bottom: the camera looks straight ahead for the water to be level, however much sky there is. */
+  trims?: [top: number, bottom: number];
   /** There's another one for phones, `-narrow`, which don't show more than this much of its width. */
   narrow?: { share: number; width: number };
   island: Record<string, unknown>;
@@ -493,7 +495,8 @@ const SCENES: Record<string, () => Film> = {
       yaw: dock.rotation + PI / 2 + turn,
     });
     return {
-      size: [2560, 1080],
+      size: [2560, 1486],
+      trims: [100, 140],
       island: about,
       sky: { season: 'summer', hour: 23, aurora: true, later: 170 },
       guests: [
@@ -501,7 +504,7 @@ const SCENES: Record<string, () => Film> = {
         { look: 'cat/Rose', emote: 'sit', light: true, ...seat(-2.12, -0.12) },
       ],
       me: beside(stage, stage.rotation, -8, 0),
-      view: viewOf(stage, [0, 0.55, -6.4], [0, 0.55, 0], { fov: 45.7, near: 3.2, glass: true, tide: 0.5 }),
+      view: viewOf(stage, [0, 0.55, -6.4], [0, 0.55, 0], { fov: 60.3, near: 3.2, glass: true, tide: 0.5 }),
       waits: 5.5,
       seconds: 8,
       // The sea under northern lights moves a lot, but softly
@@ -774,8 +777,8 @@ async function convert(...args: string[]) {
 }
 /** The other encoder makes films of a single picture, which servers don't shrink. */
 const WEBP = ['-c:v', 'libwebp', '-quality', '92'];
-const toWebp = (input: string[], name: string, width: number) =>
-  convert(...input, '-vf', `scale=${width}:-2:flags=lanczos`, '-frames:v', '1', ...WEBP, `${OUT}${name}.webp`);
+const toWebp = (input: string[], name: string, width: number, trimmed = '') =>
+  convert(...input, '-vf', `${trimmed}scale=${width}:-2:flags=lanczos`, '-frames:v', '1', ...WEBP, `${OUT}${name}.webp`);
 
 /** Half the size for browsers that can read it, and one that all of them can. What `input` calls `film` is what they show. */
 async function encode(name: string, input: string[]) {
@@ -791,10 +794,10 @@ const looks = (width: number) => `scale=${width}:-2:flags=lanczos:out_color_matr
  * Puts films together so that each turns into the next one, and the last one into the first. Of each there are `count` pictures and `seam`
  * more, from the one in `froms` on. ffmpeg's own `xfade` shows a picture twice as it begins, and ends too early, which looks like a stutter.
  */
-function seamless(froms: number[], count: number, seam: number, width: number) {
+function seamless(froms: number[], count: number, seam: number, width: number, trimmed = '') {
   const part = (from: number, to: number) => `trim=start_frame=${from}:end_frame=${to},setpts=PTS-STARTPTS`;
   const all = froms.flatMap((from, k) => [
-    `[${k}:v]${looks(width)},split=3[a${k}][b${k}][c${k}]`,
+    `[${k}:v]${trimmed}${looks(width)},split=3[a${k}][b${k}][c${k}]`,
     `[a${k}]${part(from, from + seam)}[first${k}]`,
     `[b${k}]${part(from + seam, from + count)}[body${k}]`,
     `[c${k}]${part(from + count, from + count + seam)}[last${k}]`,
@@ -868,7 +871,9 @@ async function make(name: string) {
   const seam = film.seam ?? SEAM;
   const start = GLIDES + seam;
   const end = start + Math.round(film.seconds * FPS);
-  const whole = seamless([start - seam], end - start, seam, width);
+  const [top, bottom] = film.trims ?? [0, 0];
+  const trimmed = `crop=iw:ih-${top + bottom}:0:${top},`;
+  const whole = seamless([start - seam], end - start, seam, width, trimmed);
   await encode(name, ['-i', file, '-filter_complex', whole]);
   if (film.narrow) {
     const { share, width: least } = film.narrow;
@@ -876,7 +881,7 @@ async function make(name: string) {
     await encode(`${name}-narrow`, ['-i', file, '-filter_complex', `${whole};${cut}`]);
   }
   // What's there before it plays is where it begins
-  await toWebp(['-ss', String(start / FPS), '-i', file], name, width);
+  await toWebp(['-ss', String(start / FPS), '-i', file], name, width, trimmed);
   console.log(name, `${((end - start) / FPS).toFixed(1)} s`);
 }
 async function joinIslands() {
