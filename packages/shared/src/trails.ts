@@ -1,4 +1,5 @@
 import { hypot } from './exact';
+import { Grids } from './grids';
 import { makeNoise } from './noise';
 import type { Point } from './props';
 
@@ -23,11 +24,13 @@ export class Trails {
     cost: Cost,
     links: readonly (readonly [Point, Point])[],
     seed: number,
+    grids = new Grids(),
   ) {
     this.side = Math.ceil((half * 2) / STRIDE) + 1;
     const { side } = this;
-    this.lengths = new Float64Array(side * side).fill(Infinity);
-    this.from = new Int32Array(side * side).fill(-1);
+    this.lengths = grids.next(() => new Float64Array(side * side).fill(Infinity));
+    this.from = grids.next(() => new Int32Array(side * side).fill(-1));
+    if (grids.areKnown) return;
     // Two ways are never equally long, so that every computer picks the same one, and none of them is straight
     const noise = makeNoise(seed);
     const costs = new Map<number, number | null>();

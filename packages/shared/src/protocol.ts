@@ -241,7 +241,7 @@ export type ClientEvent =
 export interface VoicePass {
   url: string;
   token: string;
-  /** They have no account, so they hear others but can't talk. */
+  /** They can't talk, as they have no account or nobody sees them. */
   listensOnly: boolean;
   /** They look into a report, and nobody sees that they listen. */
   unseen: boolean;
@@ -296,7 +296,7 @@ export type ServerEvent =
   | { type: 'weather'; id: string; campWeather: CampWeather; campTime: CampTime; change: WeatherChange }
   /** Without an `id`, a new season began by itself. */
   | { type: 'season'; id: string | null; campSeason: CampSeason; change: Season | Pace }
-  /** The camp became what it was before the server started again. */
+  /** The camp became what it was before the server started again, or someone whom nobody sees changed it. */
   | { type: 'camp'; campTime: CampTime; campWeather: CampWeather; campSeason: CampSeason }
   /** Someone changed a rule, and this is what it's like at the camp with it. */
   | ({ type: 'rule'; id: string; campTime: CampTime; campWeather: CampWeather; campSeason: CampSeason } & RuleChange)

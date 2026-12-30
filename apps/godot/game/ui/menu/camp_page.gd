@@ -30,7 +30,8 @@ func _about() -> Dictionary:
 	_where = about.get("code")
 	# Something that's changed back and forth stays the last of it, until the server has told about that one as well
 	for name: String in _changed.keys(): if about.get(name) != _known.get(name):
-		_sent[name] = _sent[name].slice(_sent[name].find(about.get(name)) + 1)
+		# Not with find, for which the 4 that was sent isn't the 4.0 that comes back
+		_sent[name] = _sent[name].slice(_sent[name].find_custom(func(one: Variant) -> bool: return one == about.get(name)) + 1)
 		if not _sent[name]: _changed.erase(name)
 	_known = about
 	return about.merged(_changed, true)

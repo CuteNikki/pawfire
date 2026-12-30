@@ -8,6 +8,7 @@ export * from './field';
 export * from './fish';
 export * from './friends';
 export * from './games';
+export * from './grids';
 export * from './hangouts';
 export * from './land';
 export * from './looks';

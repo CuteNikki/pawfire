@@ -23,6 +23,7 @@ import type { Camp } from './camps/camp';
 import { CampHistory } from './camps/camp-history';
 import { CampStore } from './camps/camp-store';
 import { Camps } from './camps/camps';
+import { IslandMaker } from './camps/island-maker';
 import { campRoutes } from './camps/routes';
 import { Team } from './camps/team';
 import { openDatabase } from './database';
@@ -59,6 +60,8 @@ interface SocketData {
   address: string | null;
   /** Has them hear those at their camp, and talk to them, once it's clear how. */
   giveVoice: (() => void) | null;
+  /** How they were there when they last got a pass for that. */
+  passedAs: ReturnType<typeof presenceOf> | null;
   /** Once they have asked to join, and where they then are. */
   joining: boolean;
   camp: Camp | null;
@@ -106,7 +109,8 @@ const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
 const campStore = database && new CampStore(database);
-const camps = new Camps(campStore, visitors !== null);
+const maker = new IslandMaker();
+const camps = new Camps(campStore, visitors !== null, undefined, (seed) => maker.make(seed));
 const team = database && campStore && moderation && new Team(camps, campStore, new CampHistory(database), moderation);
 const doors = database && moderation && team && new Doors(database, moderation, team);
 
@@ -168,7 +172,7 @@ const sockets = new Map<string, Socket>();
 if (friends && moderation) friends.isStaff = (account) => moderation.isStaff(account);
 if (moderation) {
   moderation.onVoice = (account) => parties?.renew(account);
-  moderation.onListening = (player) => sockets.get(player)?.data.giveVoice?.();
+  moderation.onUnseen = (player) => vanish(sockets.get(player)?.data);
 }
 
 if (moderation && voice) {
@@ -215,12 +219,13 @@ const isHere = ({ readyState, data }: Socket) => readyState === WebSocket.OPEN &
 function forget(data: SocketData) {
   if (data.isGone) return;
   data.isGone = true;
+  // First, as the camp still knows whether anyone saw them there
+  friends?.leave(data.id).catch(cantTell);
   data.camp?.leave(data.id);
   sockets.delete(data.id);
   programs.close(data.id);
   void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
   moderation?.leave(data.id);
-  friends?.leave(data.id).catch(cantTell);
   void whoIs(data).then((who) => who && parties?.leave(who));
 }
 
@@ -266,6 +271,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     sendAway(socket, CLOSE_BLOCKED, 'The owner does not want them there');
     return;
   }
+  await camps.ready(camp);
   // They may have left while this took its time
   if (!isHere(socket)) return;
   // Whoever lost the connection may be back before that one is closed, and isn't there twice
@@ -301,9 +307,16 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     // Without an account, someone who bothers others would just be the next guest. Where nobody has one, everyone can talk.
     const listensOnly = visitors !== null && visitor === null;
     const giveVoice = () => {
+      const presence = presenceOf(id, camp);
+      socket.data.passedAs = presence;
       // Their game leaves by itself when the owner turns it off
       if (!camp.about.voice) return;
-      const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
+      const allowed = {
+        listensOnly,
+        mayTalk: moderation?.mayTalk(person),
+        unseen: presence === 'listening',
+        hidden: presence !== 'seen',
+      };
       void voice?.passFor(id, campRoom(event.camp), allowed).then((pass) => {
         if (isHere(socket) && camp.about.voice) send({ type: 'voice', ...pass });
       });
@@ -319,6 +332,17 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     const partyOf = visitor?.id ?? guestOf(browser);
     if (partyOf) parties?.enter(partyOf);
   });
+}
+
+/** Whether the others at a camp see someone, and if not, whether that's to listen to them for a report. */
+const presenceOf = (id: string, camp: Camp) =>
+  moderation?.listens(id) ? 'listening' : camp.isHidden(id) ? 'hidden' : 'seen';
+
+/** Someone may be hidden from now on, or not anymore. Otherwise the voice server would tell the others that they are still there. */
+function vanish(data: SocketData | undefined) {
+  if (!data?.camp) return;
+  friends?.vanish(data.id).catch(cantTell);
+  if (presenceOf(data.id, data.camp) !== data.passedAs) data.giveVoice?.();
 }
 
 /** Someone is in the menu, where they have their friends and their party, but no camp. */
@@ -402,6 +426,7 @@ const server = Bun.serve<SocketData>({
         camp: null,
         ping: null,
         giveVoice: null,
+        passedAs: null,
         menu: null,
         waits: false,
         toldAt: -Infinity,
@@ -455,7 +480,7 @@ const server = Bun.serve<SocketData>({
       if (event.type !== 'join') {
         if (event.type === 'ghost' || event.type === 'go-to' || event.type === 'bring' || event.type === 'announce') {
           moderation?.handle(data.id, event);
-          if (event.type === 'ghost') friends?.vanish(data.id).catch(cantTell);
+          if (event.type === 'ghost') vanish(data);
           return;
         }
         const { camp } = data;
@@ -466,7 +491,7 @@ const server = Bun.serve<SocketData>({
         if (event.type === 'look-into') {
           void moderation
             ?.lookInto(data.id, event.report)
-            .then((worked) => (worked ? friends?.vanish(data.id) : undefined))
+            .then((worked) => worked && vanish(data))
             .catch(cantTell);
           return;
         }

@@ -30,8 +30,8 @@ interface Group {
   id: string;
   /** The first one leads. */
   members: Member[];
-  /** Who has been invited, by their account, and by which account, with the id of their friendship. */
-  invited: Map<string, { name: string; look: Look; by: string; friend?: string }>;
+  /** Who has been invited, by their account, and by which account, with the id of their friendship, and as whom they saw that one last. */
+  invited: Map<string, { name: string; look: Look; by: string; friend?: string; told?: string | null }>;
   /** The accounts of those the leader took out, who can't come back without an invite. */
   removed: Set<string>;
   /** Whether anyone can join. */
@@ -127,9 +127,9 @@ export class Parties {
       const invite = invited.get(account);
       const by = members.find((member) => member.account === invite?.by);
       if (!invite || !by) return [];
-      return [
-        { id, name: by.name, look: by.look, player: this.friends.meets(account, by.account), friend: invite.friend },
-      ];
+      const player = this.friends.meets(account, by.account);
+      invite.told = player;
+      return [{ id, name: by.name, look: by.look, player, friend: invite.friend }];
     });
     const event: ServerEvent = { type: 'party', party: mine && this.describe(mine.group, mine.me), invites, news };
     // The menu may be open in another window
@@ -142,7 +142,9 @@ export class Parties {
 
   /** Those someone has invited hear by what id they see them now. */
   private tellInvited({ invited }: Group, account: string) {
-    for (const [other, { by }] of invited) if (by === account) this.tell(other);
+    // If that's as before, they'd notice someone who comes or goes unseen
+    for (const [other, { by, told }] of invited)
+      if (by === account && told !== this.friends.meets(other, account)) this.tell(other);
   }
 
   /** An invite between two who became friends, or aren't anymore, goes by that from now on. */

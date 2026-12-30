@@ -1,3 +1,5 @@
+import { Grids } from './grids';
+
 /** How wide the squares are that an island is made of, in metres. The ground is drawn in the same ones. */
 export const CELL = 0.5;
 
@@ -13,9 +15,10 @@ export class Field {
     /** Half its width in metres. Everything further out is like its edge. */
     readonly half: number,
     private at: (x: number, z: number) => number,
+    grids = new Grids(),
   ) {
     this.side = Math.round((half * 2) / CELL) + 1;
-    this.values = new Float32Array(this.side * this.side).fill(NaN);
+    this.values = grids.next(() => new Float32Array(this.side * this.side).fill(NaN));
   }
 
   /** The value at a corner of the grid. */

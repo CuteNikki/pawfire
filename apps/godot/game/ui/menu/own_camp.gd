@@ -16,6 +16,8 @@ var _has_failed := false
 var _ahead := 0.0
 # One change after the other, in the order they were made: [details or null, events]
 var _line: Array[Array] = []
+# How often it was asked for, as an older answer may come later, also one about somebody else's
+var _asked := 0
 
 func mounted() -> void:
 	watch(&"is_moving", &"phase", &"account")
@@ -24,14 +26,19 @@ func mounted() -> void:
 		if name != &"account": return
 		# Somebody else's
 		_own = {}
+		_line = []
 		_has_none = false
+		_has_failed = false
 		_read())
 	_read()
 
 func _now() -> float: return CampTime.calendar() + _ahead
 
 func _read() -> void:
+	_asked += 1
+	var mine := _asked
 	var answer: Variant = await Ui.game.read_own_camp()
+	if mine != _asked: return
 	_has_none = answer == null
 	if answer is Dictionary:
 		_own = answer
@@ -40,12 +47,16 @@ func _read() -> void:
 	rerender()
 
 func _send(details: Dictionary, events: Array) -> void:
-	_line.append([details, events])
+	var line := _line
+	line.append([details, events])
 	rerender()
-	if _line.size() > 1: return
-	while _line:
-		_has_failed = not await Ui.game.change_own_camp(_line[0][0], _line[0][1])
-		_line.pop_front()
+	if line.size() > 1: return
+	while line:
+		var has_failed: bool = not await Ui.game.change_own_camp(line[0][0], line[0][1])
+		# What was waiting was for a camp of somebody who isn't here anymore
+		if not is_same(line, _line): return
+		_has_failed = has_failed
+		line.pop_front()
 		if _has_failed: await _read()
 	rerender()
 

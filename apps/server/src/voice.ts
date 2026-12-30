@@ -18,25 +18,27 @@ export function setUpVoice({ LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET }:
     /**
      * What a player's browser needs to talk in a room, where they go by `id`. Whoever `listensOnly` has no account to do
      * so, and others may not talk for now. Players only let those hear them whom they see close by. Whoever is `unseen`
-     * hears them without that, which the voice server only does for what it calls recorders.
+     * hears them without that, which the voice server only does for what it calls recorders. The others there aren't told
+     * about them, nor about those who are `hidden` and hear nobody.
      */
     async passFor(
       id: string,
       room: string,
-      { listensOnly = false, mayTalk = true, unseen = false } = {},
+      { listensOnly = false, mayTalk = true, unseen = false, hidden = false } = {},
     ): Promise<VoicePass> {
       const ttl = unseen ? LASTS_UNSEEN : LASTS;
       const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { identity: id, ttl });
       token.addGrant({
         roomJoin: true,
         room,
-        canPublish: mayTalk && !listensOnly && !unseen,
+        canPublish: mayTalk && !listensOnly && !unseen && !hidden,
         canPublishSources: [TrackSource.MICROPHONE],
         canPublishData: false,
         canSubscribe: true,
-        ...(unseen && { hidden: true, recorder: true }),
+        ...((unseen || hidden) && { hidden: true }),
+        ...(unseen && { recorder: true }),
       });
-      return { url: LIVEKIT_URL, token: await token.toJwt(), listensOnly: listensOnly || unseen, unseen };
+      return { url: LIVEKIT_URL, token: await token.toJwt(), listensOnly: listensOnly || unseen || hidden, unseen };
     },
   };
 }

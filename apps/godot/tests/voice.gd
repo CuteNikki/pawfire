@@ -223,6 +223,16 @@ func gone() -> void:
 	voice.press(Voice.NEAR, true)
 	voice.step()
 	is_true(not room().talks, "guests only listen")
+	# Those who look after the game aren't guests
+	var why := func(entry: Dictionary, hidden: bool) -> String:
+		session.update({ ghost = { hidden = hidden, flying = false } })
+		voice.enter(Voice.NEAR, PASS.merged(entry, true))
+		voice.press(Voice.NEAR, true)
+		return session.chat.lines[-1].parts[0].text
+	is_equal([why.call({ listensOnly = true }, false), why.call({ listensOnly = true }, true), why.call({ listensOnly = true, unseen = true }, true)], [
+		"Guests can only listen. Sign in from the menu to talk", "You can't talk while nobody sees you", "You can't talk while you listen without being seen",
+	], "why they can't talk")
+	session.update({ ghost = { hidden = false, flying = false } })
 	voice.leave(Voice.NEAR)
 	is_equal([room().url, voice.heard], ["", {}], "nobody is left")
 	# A full camp

@@ -66,6 +66,8 @@ interface Member {
   player: Player;
   /** Their account, as far as it was known when they came. */
   account: string | null;
+  /** The id that their browser made up for itself. */
+  browser: string | null;
   /** Whether they can change what the camp is like. */
   mayChange: boolean;
   /** Whether nobody sees them, and whether they fly, for those who look after the game. */
@@ -151,8 +153,8 @@ const GIVE_REACH = 3.2;
 /** Where to put someone next to someone else: how far away in metres, and how many spots around them to look at. */
 const BESIDE = { away: 1.4, spots: 8 };
 
-/** What a hidden player does that everyone still hears about, without who it was. */
-const FOR_EVERYONE: readonly ServerEvent['type'][] = ['time', 'weather', 'season', 'rule', 'chat'];
+/** From where on the numbers are of those nobody sees, or a missing one would tell. They fit into one byte, and there's never room for as many as this. */
+const UNSEEN = 200;
 
 /** They may have drifted a little further since they were last heard of, in metres. */
 const DRIFTED = 3;
@@ -182,6 +184,8 @@ const onFoot = ({ x, y, z, yaw, speed, grounded, gait, low, dozes }: Pose): Pose
 export class Camp {
   private members = new Map<string, Member>();
   private island: Land | null = null;
+  /** One that's made already, for where it goes next. */
+  private prepared: Land | null = null;
   private games: Tables | null = null;
   /** The smaller fires that burn, and when someone was last there. */
   private fires = new Map<number, number>();
@@ -252,14 +256,40 @@ export class Camp {
 
   /** Its island, which takes a moment to make, and nobody needs before someone is there. */
   get land() {
-    this.island ??= new Land(landOf(this.about));
+    if (this.island) return this.island;
+    const wanted = landOf(this.about);
+    const isIt = this.prepared?.size === wanted.size && this.prepared.seed === wanted.seed;
+    this.island = isIt && this.prepared ? this.prepared : new Land(wanted);
+    this.prepared = null;
     return this.island;
+  }
+
+  /** The island that still has to be made, if there's none. */
+  get unmade() {
+    return this.island ? null : landOf(this.about);
+  }
+
+  /** An island that was made elsewhere, so that nobody has to wait while it is. */
+  prepare(land: Land | null) {
+    this.prepared = land;
   }
 
   /** What is played there. */
   private get tables() {
-    this.games ??= new Tables(tablesOn(this.land.props), this.now, (event) => this.broadcast(event));
+    this.games ??= new Tables(tablesOn(this.land.props), this.now, (event) => {
+      for (const member of this.members.values()) this.tellTable(member, event);
+    });
     return this.games;
+  }
+
+  /** Those who are hidden don't sit anywhere anymore, though the others may still wait for them. */
+  private tellTable({ player: { id }, hidden, send }: Member, event: ServerEvent) {
+    if (event.type !== 'table' || !hidden) {
+      send(event);
+      return;
+    }
+    const [one, other] = event.state.seats.map((seat) => (seat === id ? null : seat));
+    send({ ...event, state: { ...event.state, seats: [one ?? null, other ?? null] } });
   }
 
   /** What its owner wants it to be like. On another island, everyone starts at the fire. */
@@ -376,7 +406,7 @@ export class Camp {
       event.at && isReachable(this.land, event.at.x, event.at.y, event.at.z) ? onFoot(event.at) : this.spawnPose();
     const player: Player = {
       id,
-      number: this.freeNumber(),
+      number: this.freeNumber(hidden),
       name: event.name,
       isOwner,
       isCampModerator: this.rankOf(account) === 'camp-moderator',
@@ -399,6 +429,7 @@ export class Camp {
     this.members.set(id, {
       player,
       account,
+      browser: event.browser,
       mayChange,
       hidden,
       whispersTo: new Set(),
@@ -435,7 +466,8 @@ export class Camp {
       lit: [...this.fires.keys()],
       tables: this.tables.states,
     });
-    if (event.was !== undefined) this.tables.comeBack(event.was, id);
+    // Nobody sees who sits there otherwise
+    if (event.was !== undefined && !hidden) this.tables.comeBack(event.was, id, event.browser);
     if (hidden) send({ type: 'ghost', hidden, flying: false });
   }
 
@@ -444,8 +476,13 @@ export class Camp {
     if (!member) return;
     this.members.delete(id);
     for (const { heard } of this.members.values()) heard.delete(id);
-    if (!member.hidden) this.broadcast({ type: 'left', id });
-    this.tables.leave(id);
+    if (!member.hidden) this.part(member);
+  }
+
+  /** The others don't see someone anymore, who left or vanished. It's the same for both, so that nobody can tell which it was. */
+  private part({ player: { id }, browser }: Member) {
+    this.broadcast({ type: 'left', id }, id);
+    this.tables.leave(id, browser);
   }
 
   /** For calling every few seconds: tells everyone how good the connections are, and looks at them again. */
@@ -476,13 +513,20 @@ export class Camp {
     const member = this.members.get(id);
     if (!member || member.player.role === null) return;
     if (hidden !== undefined && hidden !== member.hidden) {
+      if (hidden) this.part(member);
+      // As with those who left, nobody else hears of what comes with that
+      member.hidden = true;
       this.dropLine(member);
-      this.stopTyping(member);
-      this.tables.getUp(id);
-      if (hidden) this.broadcast({ type: 'left', id }, id);
+      member.typesTo = null;
       member.hidden = hidden;
+      member.player.number = this.freeNumber(hidden);
       member.whispersTo.clear();
       if (!hidden) this.broadcast({ type: 'joined', player: member.player }, id);
+      // Their seat was only kept in case they had left. For themselves, they get up right away.
+      if (!hidden) this.tables.giveAway(id);
+      else
+        for (const [table, state] of this.tables.states.entries())
+          if (state.seats.includes(id)) this.tellTable(member, { type: 'table', table, state });
     }
     if (flying !== undefined) member.flies = flying;
     member.send({ type: 'ghost', hidden: member.hidden, flying: member.flies });
@@ -586,6 +630,8 @@ export class Camp {
         this.note({ player: id, account: member.account }, (now) => {
           this.sky = changeSky(this.sky, event, now, this.today());
           this.broadcast(this.changed(id, event));
+          // The others only see what it's like now
+          if (member.hidden) this.broadcast({ type: 'camp', ...this.skyParts }, id);
         });
         return;
       case 'details':
@@ -852,6 +898,7 @@ export class Camp {
   private accept(player: Player, from: string) {
     const giver = this.members.get(from);
     if (giver?.offer?.to !== player.id || this.now() > giver.offer.until + SLACK) return;
+    if (giver.hidden || this.isHidden(player.id)) return;
     const { snack } = giver.player;
     if (!snack || !this.canHand(giver.player, player)) return;
     this.dropBall(player);
@@ -1031,7 +1078,7 @@ export class Camp {
   }
 
   private broadcast(event: ServerEvent, except?: string) {
-    const about = 'id' in event && !FOR_EVERYONE.includes(event.type) ? event.id : null;
+    const about = 'id' in event ? event.id : null;
     const isSecret = about !== null && this.isHidden(about);
     for (const [id, member] of this.members) {
       if (id !== except && (!isSecret || id === about)) member.send(event);
@@ -1039,9 +1086,9 @@ export class Camp {
   }
 
   /** The lowest one that nobody has. */
-  private freeNumber() {
+  private freeNumber(hidden: boolean) {
     const taken = new Set([...this.members.values()].map(({ player }) => player.number));
-    let number = 0;
+    let number = hidden ? UNSEEN : 0;
     while (taken.has(number)) number++;
     return number;
   }

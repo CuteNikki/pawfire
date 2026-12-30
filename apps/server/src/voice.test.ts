@@ -43,6 +43,12 @@ test('whoever looks into a report is not seen, and can not talk', async () => {
   expect(pass).toMatchObject({ listensOnly: true, unseen: true });
   const { video } = await verifier.verify(pass?.token ?? '');
   expect(video).toMatchObject({ canPublish: false, canSubscribe: true, hidden: true, recorder: true });
+  // Without a report, nobody is told about them, and they hear nobody, so their game doesn't say that they listen
+  const hidden = await setUpVoice(env)?.passFor('mod', 'BCDFGH', { hidden: true });
+  expect(hidden).toMatchObject({ listensOnly: true, unseen: false });
+  const { video: grants } = await verifier.verify(hidden?.token ?? '');
+  expect(grants).toMatchObject({ canPublish: false, hidden: true });
+  expect(grants?.recorder).toBeUndefined();
   const usual = await setUpVoice(env)?.passFor('mod', 'BCDFGH');
   expect((await verifier.verify(usual?.token ?? '')).video?.hidden).toBeUndefined();
 });
