@@ -196,6 +196,29 @@ func _counts_on_a_full_disk() -> void:
 	is_true(not await updates.use(_host, version), "one whose starts can't be counted isn't started")
 	is_equal([Array(DirAccess.get_files_at(FOLDER)).size(), updates.kept().build], [2, 101], "and stays for when they can be")
 	OS.execute("chmod", ["755", ProjectSettings.globalize_path(FOLDER)])
+	await _starts_without_the_note(updates)
+
+# What counts as a start has to be one
+func _starts_without_the_note(updates: Updates) -> void:
+	_clean()
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var whole := _game
+	_game = _empty_pack()
+	var version := _put(updates, 101)
+	var note := updates.path_of(version) + Updates.TRIED
+	_write(note, "0".to_utf8_buffer())
+	OS.execute("chmod", ["444", ProjectSettings.globalize_path(note)])
+	is_true(await updates.use(_host, version), "one that works is started even if its note can't be written")
+	_game = whole
+
+static func _empty_pack() -> PackedByteArray:
+	var path := FOLDER.path_join("made")
+	var packer := PCKPacker.new()
+	packer.pck_start(path)
+	packer.flush()
+	var pack := FileAccess.get_file_as_bytes(path)
+	DirAccess.remove_absolute(path)
+	return pack
 
 func _repairs() -> void:
 	_clean()
