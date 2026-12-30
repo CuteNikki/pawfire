@@ -9,7 +9,8 @@ const APP := "1585812159827415154"
 const ARGUMENT := "--discord="
 const PICTURES := "https://pawfire.xyz/pictures/status/%s.png"
 const INVITE_ONLY := "An invite-only camp"
-const AROUND := "Around the campfire"
+# Instead of what they do there
+const AT_CAMP := "On the island"
 const JOIN := "Join the camp"
 # Discord doesn't take anything shorter
 const SHORTEST := 2
@@ -17,6 +18,8 @@ const SHORTEST := 2
 # All in ms. Discord takes five changes in 20 seconds.
 const LOOKS_EVERY := 250
 const TELLS_EVERY := 4_500
+# How long someone has to be at something else for it to count, as many only walk past
+const SETTLES := 5_000
 # How often to look for Discord, and whether it's still there
 const TRIES_EVERY := 15_000
 # How long an answer may take
@@ -29,6 +32,10 @@ var began_at := int(Time.get_unix_time_from_system() - Time.get_ticks_msec() / 1
 var told: Variant = null
 # What parties are called for Discord, by the codes of their camps
 var _parties := {}
+# What they do at the camp, and what they may only do for a moment, since when
+var _does := ""
+var _may_do := ""
+var _may_since := 0
 var _is_ready := false
 var _looks_at := 0
 var _tries_at := 0
@@ -69,9 +76,12 @@ func step(now: int) -> void:
 		return
 	for frame in line.read(): _hear(frame[0], frame[1], now)
 	if not line.is_open(): return
-	if _heard_at < _sent_at and now - _sent_at > PATIENCE: line.close()
-	elif not _is_ready: return
-	elif now >= _tells_at and not _is_told(): _tell(now)
+	if _heard_at < _sent_at and now - _sent_at > PATIENCE:
+		line.close()
+		return
+	if not _is_ready: return
+	_follow(now)
+	if now >= _tells_at and not _is_told(): _tell(now)
 	elif now - _sent_at > TRIES_EVERY: _send(DiscordLine.PING, {}, now)
 
 func _begin(now: int) -> void:
@@ -90,6 +100,17 @@ func _hear(kind: int, about: Dictionary, now: int) -> void:
 		DiscordLine.PING: line.send(DiscordLine.PONG, about)
 		DiscordLine.CLOSE: line.close()
 		DiscordLine.FRAME: if about.get("evt") == "READY": _is_ready = true
+
+# Right away for whoever comes to a camp
+func _follow(now: int) -> void:
+	var does := ""
+	if _shows_camp() and Settings.of(&"discord_doing") and session.last_pose:
+		var at := Vector3(session.last_pose.x, session.last_pose.y, session.last_pose.z)
+		does = DiscordWords.words(Here.land, at, session.myself(), session.play_of().get("game", ""))
+	if does != _may_do:
+		_may_do = does
+		_may_since = now
+	if not _does or not does or now - _may_since >= SETTLES: _does = does
 
 func _is_told() -> bool: return told != null and Checked.is_same_all(told, activity())
 
@@ -111,7 +132,7 @@ func activity() -> Dictionary:
 	var is_open: bool = Camps.is_hub(about) or about.isPublic or is_mine
 	var here := session.players.size()
 	shown.details = _name_of(about) if is_open else INVITE_ONLY
-	shown.state = AROUND
+	shown.state = _does if _does else AT_CAMP
 	shown.party = { id = _party(about.code), size = [here, maxi(here, int(about.size))] }
 	if is_open and Settings.of(&"discord_join") and here < about.size: shown.buttons = [{ label = JOIN, url = _address_of(about) }]
 	return shown

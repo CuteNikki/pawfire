@@ -218,7 +218,7 @@ saved with their account and kept by the server, so a changed game can't get aro
 party always knows who of it is playing, and whoever leads a party still takes it along.
 
 The program also tells the Discord app on the same computer that someone plays Pawfire, as which animal, at which camp, how many are
-there, and how to join them. That page has switches for each of it. An invite-only camp keeps its name and its code, unless its owner
+there, what they're doing or where on the island they are, and how to join them. That page has switches for each of it. An invite-only camp keeps its name and its code, unless its owner
 wants others to come. Other servers need another app at Discord for that, whose ID is in
 [discord_status.gd](apps/godot/game/net/discord/discord_status.gd). `bun tools/discord/check.ts` in `apps/godot` tries it with a made-up
 Discord.

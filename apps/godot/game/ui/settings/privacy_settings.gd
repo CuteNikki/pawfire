@@ -75,7 +75,8 @@ static func _discord() -> Dictionary:
 		SettingsPage.switch("Show that you play Pawfire", &"discord"),
 		SettingsPage.switch("Show your animal", &"discord_animal", "", is_off),
 		SettingsPage.switch("Show the camp", &"discord_camp", "What it's called and how many are there. The names of invite-only camps stay secret.", is_off),
-		SettingsPage.switch("Button to join you", &"discord_join", "At camps that everyone can come to.", hides_camp),
+		SettingsPage.switch("Show what you're doing", &"discord_doing", "Such as fishing, or that you're by the lighthouse.", hides_camp),
+		SettingsPage.switch("Button to join you", &"discord_join", "At camps that everyone can come to. Only others see it, never you.", hides_camp),
 		SettingsPage.switch("Also at your own invite-only camp", &"discord_own", "Everyone who sees your status can come then, and knows its name.", has_no_button),
 	], { &"about": SettingsPage.note(about) })
 

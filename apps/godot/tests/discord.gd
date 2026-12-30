@@ -77,6 +77,7 @@ func run() -> void:
 	status = DiscordStatus.new(session)
 	session.look = session.look.merged({ species = "redPanda" }, true)
 	what_it_says()
+	what_they_do()
 	var path := folder.path_join("discord")
 	status.line.only = path
 	await play(0.1)
@@ -151,6 +152,31 @@ func what_it_says() -> void:
 	session.phase = "menu"
 	is_equal(status.activity().keys(), only_the_game, "back in the menu")
 
+# At every place there is, and next to it
+func what_they_do() -> void:
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	var land := Here.land
+	is_equal(DiscordWords.PLACES.keys().filter(func(kind: StringName) -> bool: return not kind in Spot.KINDS and not kind in Hangout.KINDS), [], "only places there are")
+	is_equal((Spot.KINDS + Hangout.KINDS.keys()).filter(func(kind: StringName) -> bool: return not kind in DiscordWords.PLACES), [], "and all of them")
+	var stands := func(x: float, z: float) -> Vector3: return Vector3(x, land.floor_height(x, z), z)
+	is_equal(DiscordWords.words(land, stands.call(3, 3), {}), "Around the campfire", "by the fire")
+	for one: Point in land.hangouts + land.spots:
+		var kind: StringName = one.kind
+		if kind == &"spring": continue
+		is_equal(DiscordWords.words(land, stands.call(one.x, one.z), {}), DiscordWords.PLACES[kind], "right there: " + kind)
+		is_equal(DiscordWords.words(land, stands.call(one.x + 3, one.z), {}), DiscordWords.PLACES[kind], "next to it: " + kind)
+	for spring in land.springs:
+		is_equal(DiscordWords.words(land, Vector3(spring.x, spring.water - 0.3, spring.z), {}), "In the hot spring", "in the water")
+		is_equal(DiscordWords.words(land, stands.call(spring.x + 5, spring.z), {}), "By the hot spring", "next to it")
+	for deck in land.decks:
+		var middle := deck.beside(deck.rotation, deck.length / 2)
+		if deck.kind == &"dock": is_equal(DiscordWords.words(land, stands.call(middle.x, middle.z), {}), "On the dock", "on it")
+	is_equal(DiscordWords.words(land, Vector3(land.half + 10, -0.55, 0), {}), "Swimming", "out at sea")
+	is_equal(DiscordWords.words(land, Vector3(land.half + 10, 9, 0), {}), DiscordWords.ELSEWHERE, "above it")
+	is_equal(DiscordWords.words(land, stands.call(3, 3), { fishing = { x = 1, z = 1 }, snack = null }), "Fishing", "what they do says more")
+	is_equal(DiscordWords.words(land, stands.call(3, 3), { fishing = null, snack = { food = "marshmallow" } }), "Cooking over the fire", "something on their stick")
+	is_equal(DiscordWords.words(land, stands.call(3, 3), {}, "connectFour"), "Playing connect four", "a game")
+
 # Lets the time go by quickly for the status, and as it is for the sockets
 func play(seconds: float) -> void:
 	for i in ceili(seconds * 10):
@@ -183,6 +209,22 @@ func talk() -> void:
 	is_equal(fake.shown[-1].party.size[0], session.players.size(), "the last one is right")
 	await play(40)
 	is_equal([fake.shown.size(), fake.pings >= 2], [size, true], "nothing changes, so it's only asked whether it's still there")
+	var lighthouse: Spot = Here.land.spots.filter(func(one: Spot) -> bool: return one.kind == &"lighthouse")[0]
+	is_equal(fake.shown[-1].state, DiscordStatus.AT_CAMP, "nobody knows yet where they are")
+	session.last_pose = Pose.at(Vector3(lighthouse.x + 2, 1, lighthouse.z)).to_message()
+	await until(func() -> bool: return fake.shown[-1].state == "By the lighthouse", "right away after they came")
+	size = fake.shown.size()
+	session.last_pose = Pose.at(Vector3(3, 1, 3)).to_message()
+	await play(3)
+	session.last_pose = Pose.at(Vector3(lighthouse.x + 2, 1, lighthouse.z)).to_message()
+	await play(10)
+	is_equal(fake.shown.size(), size, "only for a moment somewhere else")
+	session.last_pose = Pose.at(Vector3(3, 1, 3)).to_message()
+	await until(func() -> bool: return fake.shown[-1].state == "Around the campfire", "gone there for longer")
+	Settings.change({ &"discord_doing": false }, false)
+	await until(func() -> bool: return fake.shown[-1].state == DiscordStatus.AT_CAMP, "turned off")
+	Settings.change({ &"discord_doing": true }, false)
+	session.last_pose = {}
 	fake.say(DiscordLine.PING, { a = 1 })
 	await until(func() -> bool: return fake.pongs == 1, "the other way around as well")
 
