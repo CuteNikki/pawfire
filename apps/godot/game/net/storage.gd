@@ -22,6 +22,8 @@ const COOKIES := "campfire:cookies"
 # Nobody else on this computer gets to read what's saved: the cookies would let them in. On Windows, the folder is like that.
 const ONLY_ME := FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER
 const LETTERS := "0123456789abcdefghijklmnopqrstuvwxyz"
+# The folder, where it's no other
+const USUAL := "user://saved"
 
 var folder: String
 var local: JavaScriptObject
@@ -33,7 +35,7 @@ var counter := new_counter()
 var browser := Protocol.new_browser()
 
 # Another folder is for tests, where two players are on the same device
-func _init(its_folder := "user://saved") -> void:
+func _init(its_folder := USUAL) -> void:
 	folder = its_folder
 	if OS.has_feature("web"): local = JavaScriptBridge.get_interface("localStorage")
 

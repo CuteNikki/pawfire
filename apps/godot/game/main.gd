@@ -17,8 +17,11 @@ const SHADERS := "Preparing shaders"
 const ISLAND := "Making the island"
 const CAMP := "Putting up the camp"
 const THINGS := "Unpacking the last things"
+const STEAM := "res://game/net/steam/steam_program.gd"
 
-var session := Session.new()
+# Null unless Steam has brought this version: game/net/steam
+var steam: Node = load(STEAM).new() if OS.has_feature("steam") else null
+var session := Session.new(Storage.new(steam.folder() if steam else Storage.USUAL))
 var world: World
 var soundscape: Soundscape
 var music: Music
@@ -35,6 +38,9 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(LoadingScreen.SKY)
 	get_window().window_input.connect(Fingers.count)
 	add_child(session)
+	if steam:
+		add_child(steam)
+		steam.start(session)
 	Later.arrives(Later.THINGS)
 	world = World.new(session)
 	soundscape = Soundscape.new(session)
