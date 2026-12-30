@@ -11,6 +11,8 @@ const SHADERS := 15_000
 # What the loading screen says by then
 const MAKES := "Preparing shaders"
 
+# Whether the game waits for what most come by already, which nobody who wants less may cut short
+static var waits_for_usual := false
 # How many wait for shaders right now
 static var preparing := 0
 # Whether the loading screen is still there, so all shaders may be made at once
@@ -43,6 +45,12 @@ func run_in_background(step: Callable) -> void:
 	callbacks.append(callback)
 	window.setInterval(callback, BACKGROUND)
 
+# Which ones it really is. Whoever asks last takes over from everyone before, such as the season's things, which come whenever they do.
+static func _how_many(wanted: StringName) -> StringName:
+	if FrameReport.arrived_after: return &"all" if is_covered and wanted == &"gently" else wanted
+	if wanted == &"usual": waits_for_usual = true
+	return &"usual" if waits_for_usual else &"first"
+
 # Has the page compile what it takes to draw an island in a season with these settings, and waits for it: without that, the
 # game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts). Until something is there to see, that's only
 # what the menu shows, without what only fires and lamps in the dark take if `is_dark` isn't, or with "usual" what most come by, and with
@@ -51,8 +59,7 @@ static func prepare_shaders(season: String, how := &"gently", is_dark := true) -
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	if not shaders: return
-	if not FrameReport.arrived_after and how != &"usual": how = &"first"
-	elif is_covered and how == &"gently": how = &"all"
+	how = _how_many(how)
 	var until := Time.get_ticks_msec() + SHADERS
 	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, String(how), SAMPLES[Settings.of(&"smoothing")], is_benchmark)
 	preparing += 1
