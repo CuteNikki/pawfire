@@ -27,6 +27,10 @@ program() {
   shaders=$(grep -aoE "SceneForwardMobileShaderRD/[0-9a-f]+/[0-9a-f]+\.vulkan" "$2" | sort -u | wc -l)
   [ "$shaders" -ge "$(ls made/baked | wc -l)" ] || echo "$2 only has $shaders shaders for Vulkan"
 }
+# Whoever is blocked or far away would get everyone's voice without it: the first versions of the plugin don't have that yet
+for plugin in addons/godot-livekit/bin/libgodot-livekit.*; do
+  grep -aq set_track_subscription_permissions "$plugin" || { echo "ATTENTION: $plugin can't choose who gets a voice, see PLAN.md" && exit 1; }
+done
 program Linux "build/programs/linux-$version/Pawfire.x86_64"
 program Windows "build/programs/windows-$version/Pawfire.exe"
 if [ "$systems" != "linux windows" ]; then
