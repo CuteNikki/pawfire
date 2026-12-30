@@ -64,6 +64,8 @@ func run() -> void:
 	nothing_to_sit_on()
 	from_a_bench()
 	never_stops()
+	# Whoever arrives looks at a picture of some size
+	root.add_child(world)
 	signs_out_up_there()
 	world.free()
 	session.free()
