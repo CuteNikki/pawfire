@@ -49,7 +49,9 @@ export function Navbar() {
       <header
         className={cn(
           'fixed inset-x-0 top-2 z-10 mx-auto flex h-(--header) w-[calc(100%-1rem)] max-w-308 items-center gap-2.5 px-3 transition-colors duration-400 ease-out lg:gap-5',
-          'before:absolute before:inset-0 before:-z-10 before:rounded-2xl before:bg-bar before:shadow-float before:transition-opacity before:duration-350 before:ease-out',
+          'before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-bar before:shadow-float before:transition-opacity before:duration-350 before:ease-out',
+          // Ends as far behind the button as above and below it
+          'lg:before:right-[calc(--spacing(3)-(var(--header)-(--spacing(9)))/2)]',
           isAtTop && 'before:opacity-0 in-sky:text-sky in-sky:glows',
         )}
       >
