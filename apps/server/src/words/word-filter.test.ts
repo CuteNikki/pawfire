@@ -67,8 +67,27 @@ describe('hateful words', () => {
       'nig!ger',
     );
     all('unclear', 'n  1  g  g  3  r', 'n*gger', 'n*gg*r', 'ni**er', 'f*ggot', 'n#gger', 's c h w u c h t e l');
-    all('unclear', 'sandnigger', 'xxniggerxx', 'niggger', 'nlgger', 'nl99a', 'nigerr', 'n199a');
+    all('unclear', 'mynigger', 'xxniggerxx', 'niggger', 'nlgger', 'nl99a', 'nigerr', 'n199a');
     all('unclear', 'kike', 'Neger', 'spast', 'tranny', 'retarded', 'faggots', 'faaaaggot', 'f4gg0t');
+  });
+
+  test('are also those against Asian, Turkish, Arab, Roma and Latino people', () => {
+    all('clear', 'gooks', 'sandniggers', 'r4ghead', 'towelheads', 'wetbacks', 'Zigeunerpack');
+    all('clear', 'Kümmeltürke', 'Kuemmeltuerken', 'Drecksaraber', 'Scheißtürken', 'scheissausländer');
+    all(
+      'unclear',
+      'gook',
+      'chink',
+      'ching chong',
+      'chingchong',
+      'beaners',
+      'pikey',
+      'Kanake',
+      'mudslime',
+      'Schlitzaugen',
+    );
+    all(null, 'gobbledygook', 'Zigeuner', 'Türke', 'Araber', 'Ausländer', 'gypsy', 'paki', 'spic and span', 'redskins');
+    all(null, 'rag head', 'wet back', 'towel head', 'mud slime', 'kitchen sink', 'despicable', 'cochin chicken');
   });
 
   test('never cost an hour where it may be a slip of a finger or another word', () => {
