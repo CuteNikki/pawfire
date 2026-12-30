@@ -505,7 +505,7 @@ func keep_secrets() -> void:
 	goes.call("before going along")
 	await says(bee, "before going along")
 	bee.leave()
-	await until(func() -> bool: return bee.phase == "menu" and bee.party.get("members", []).size() == 2, "Bee is in the menu, too")
+	await until(func() -> bool: return ada.party.members.any(func(one: Dictionary) -> bool: return one.id != ada.party.you and one.inMenu), "Bee is in the menu, too")
 	bee.join({})
 	await until(func() -> bool: return ada.phase == "playing", "goes along")
 	goes.call("after going along")
