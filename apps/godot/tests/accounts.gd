@@ -460,7 +460,7 @@ func end_accounts() -> void:
 	var folder := "user://test-accounts/downloads"
 	DirAccess.make_dir_recursive_absolute(folder)
 	for file in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(file))
-	is_equal([await ada.accounts.download_data(folder), await ada.accounts.download_data(folder)], ["pawfire-data.json", "pawfire-data-2.json"], "saves what's stored about her, twice")
+	is_equal([await ada.accounts.download_data(folder), await ada.accounts.download_data(folder)], [folder.path_join("pawfire-data.json"), folder.path_join("pawfire-data-2.json")], "saves what's stored about her, twice")
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("pawfire-data-2.json")))
 	is_true(data is Dictionary and data.account.id, "with who she is")
 	is_equal(await cat.accounts.download_data(folder), "", "but nothing for guests")

@@ -225,7 +225,7 @@ func _say(what: String) -> void:
 	_done = what
 	rerender()
 
-func _save() -> void: _say(BenchmarkFile.save(BenchmarkReport.text(benchmark.report), FILE))
+func _save() -> void: _say(await BenchmarkFile.save(BenchmarkReport.text(benchmark.report), FILE))
 
 # With those who make the game: SharedBenchmarks
 func _share() -> void:

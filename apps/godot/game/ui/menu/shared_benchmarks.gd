@@ -51,7 +51,7 @@ func _copy() -> void:
 	rerender()
 
 func _save(at: float) -> void:
-	_done = BenchmarkFile.save(_text, FILE % Time.get_datetime_string_from_unix_time(int(at / 1000)).replace(":", "-"))
+	_done = await BenchmarkFile.save(_text, FILE % Time.get_datetime_string_from_unix_time(int(at / 1000)).replace(":", "-"))
 	rerender()
 
 # What a report says in the line that begins like that

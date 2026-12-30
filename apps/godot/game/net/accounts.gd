@@ -9,8 +9,7 @@ const PRIVACY := "/api/privacy"
 const SIGN_OUT := "/api/sign-out"
 const SIGN_IN := "/api/auth/discord"
 # What everything about the player is saved as
-const DATA_FILE := "pawfire-data"
-const DATA_KIND := "json"
+const DATA_FILE := "pawfire-data.json"
 # How long nothing has to change before it's sent, in ms, as finding a look takes a few clicks
 const SETTLED := 1000.0
 # When to try again after the server couldn't be reached, in ms
@@ -206,25 +205,10 @@ func delete_account() -> bool:
 	become_guest()
 	return true
 
-# Saves what's stored about the player as a file: among what the browser has downloaded, or in this folder. Its name, or "" when it
-# didn't work.
-func download_data(folder := OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)) -> String:
+# Saves what's stored about the player as a file, see SavedFile
+func download_data(folder := "") -> String:
 	var answer := await session.api.ask("GET", DATA)
-	if not Api.is_fine(answer): return ""
-	var name := "%s.%s" % [DATA_FILE, DATA_KIND]
-	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(answer.bytes, name, "application/json")
-		return name
-	# Never in place of what's there already
-	var number := 1
-	while FileAccess.file_exists(folder.path_join(name)):
-		number += 1
-		name = "%s-%d.%s" % [DATA_FILE, number, DATA_KIND]
-	var file := FileAccess.open(folder.path_join(name), FileAccess.WRITE)
-	if not file: return ""
-	file.store_buffer(answer.bytes)
-	file.close()
-	return name
+	return await SavedFile.save(answer.bytes, DATA_FILE, "application/json", folder) if Api.is_fine(answer) else ""
 
 # Shows a change of the privacy right away, see Privacy. False when it didn't work, and it's back to what it was.
 func change_privacy(changes: Dictionary) -> bool:

@@ -30,6 +30,7 @@ func _download() -> void:
 	_saved = await Ui.game.download_data()
 	_is_busy = false
 	_has_failed = not _saved
+	if _saved == SavedFile.CANCELED: _saved = ""
 	rerender()
 
 func _set_deleting(on: bool) -> void:
@@ -45,7 +46,7 @@ func _delete() -> void:
 # What's stored about them, to have it or to be rid of it
 func _own_data() -> Dictionary:
 	var about := "What's stored about you, as a JSON file."
-	if _saved and not OS.has_feature("web"): about = "It's in your downloads, as %s." % _saved
+	if _saved and not OS.has_feature("web"): about = "Saved as %s" % _saved
 	return Rows.group("Your data", [
 		Rows.button_row("Download your data", about, SettingsPage.small_button("Download", _download, { &"least": BUTTON, &"is_off": _is_busy })),
 		Rows.inset(People.sure(AccountPage.delete_question(), "Delete", _delete, _set_deleting.bind(false))) if _is_deleting else
