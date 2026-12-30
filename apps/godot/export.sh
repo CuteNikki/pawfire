@@ -17,16 +17,7 @@ for system in $systems; do mkdir -p "build/programs/$system-$version"; done
 # Vulkan's shaders are only translated beforehand if there's a graphics card, so without a desktop that nobody sees the first start takes
 # much longer. They come out of materials, which are only made for that.
 "$GODOT" --headless --path . --script tools/shaders/baked.gd 2>&1 | grep -iE "error|fail"
-program() {
-  # Godot would leave out all it has translated for another system, or before one of them changed
-  rm -rf .godot/exported
-  if command -v kwin_wayland > /dev/null; then tools/hidden.sh "$GODOT" --display-driver wayland --audio-driver Dummy --path . --export-release "$1" "$2"
-  else "$GODOT" --headless --path . --export-release "$1" "$2"; fi 2>&1 | grep -iE "error|fail"
-  # Macs draw with Metal, whose shaders Godot only translates beforehand when it runs on a Mac itself
-  [ "$1" != macOS ] || return
-  shaders=$(grep -aoE "SceneForwardMobileShaderRD/[0-9a-f]+/[0-9a-f]+\.vulkan" "$2" | sort -u | wc -l)
-  [ "$shaders" -ge "$(ls made/baked | wc -l)" ] || echo "$2 only has $shaders shaders for Vulkan"
-}
+program() { GODOT="$GODOT" tools/program.sh "$1" "$2"; }
 # Whoever is blocked or far away would get everyone's voice without it: the first versions of the plugin don't have that yet
 for plugin in addons/godot-livekit/bin/libgodot-livekit.*; do
   grep -aq set_track_subscription_permissions "$plugin" || { echo "ATTENTION: $plugin can't choose who gets a voice, see PLAN.md" && exit 1; }
