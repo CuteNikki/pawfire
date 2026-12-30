@@ -12,7 +12,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _failed_in_private, _nobody_to_answer, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _isnt_writing, _same_names, _another_camp, _in_the_menu, _another_account]:
+	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _failed_in_private, _nobody_to_answer, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _isnt_writing, _same_names, _another_camp, _in_the_menu, _out_of_it, _another_account]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -477,6 +477,22 @@ func _in_the_menu() -> void:
 	chat._submit()
 	await _types(chat, "")
 	is_equal(await _goes([KEY_UP]), "secret", "what's for nobody yet isn't sent")
+
+# Down leads out of the field to the rest of the menu, also after looking at what was sent before
+func _out_of_it() -> void:
+	await _sends("/help")
+	UiState.the.change({ &"phase": &"menu", &"players": {} }.merged(NOBODY_PICKED))
+	await process_frame
+	chat.open()
+	for i in 2: await process_frame
+	is_equal(chat._suggested(), [], "nobody is there to pick")
+	# A key that the chat has no use for is the menu's, which knows what's below
+	is_equal(chat._go(1, [], -1), false, "without looking at any lines")
+	is_equal([await _goes([KEY_UP, KEY_UP]), chat._field.has_focus()], ["/help", true], "up stays among the lines")
+	is_equal(await _goes([KEY_DOWN]), "", "back to nothing")
+	is_equal(chat._go(1, [], -1), false, "and then on")
+	chat.go_on()
+	is_equal(await _goes([KEY_UP]), "/help", "they are still there")
 
 func _another_account() -> void:
 	for next: StringName in [&"guest", &"signed-in"]:

@@ -302,12 +302,12 @@ func _go(way: int, found: Array[Dictionary], at: int) -> bool:
 
 # --- What was sent before
 
-# Whether they are among those lines, also if there's no further one
+# Whether they have somewhere to go there. Before the first line there's nothing, but after the last one, the menu goes on below the chat.
 func _go_through(way: int) -> bool:
 	ChatTalk.seen = _seen.values()
 	var line := _sent.go(way, ChatTalk.with_readers(_text).merged({ at = _field.caret_column, closed_for = _closed_for }), ChatTalk.can_go_again)
 	if line: _put(line)
-	return _sent.is_walking()
+	return not line.is_empty() or way < 0 and _sent.is_walking()
 
 # So what's typed next is a new line, with commands
 func _is_for_other() -> void:
