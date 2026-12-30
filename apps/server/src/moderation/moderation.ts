@@ -51,7 +51,17 @@ interface Visit extends Presence {
   from: number;
   /** Their account was deleted, so nothing is kept of them. */
   isDeleted: boolean;
+  /** When they last heard that there is no room for what they write, or -Infinity. */
+  toldFull: number;
 }
+
+/** What someone hears in the chat when there is no room for what they write. Every game shows it like that, also older ones. */
+const TOO_MUCH = {
+  guest: 'Too many messages come from your network right now. Try again in a few minutes, or sign in.',
+  account: 'You wrote too many messages. Try again in a few minutes.',
+};
+/** How often they hear it at most, in ms. */
+const TELLS = 5000;
 
 const HOUR = 60 * 60_000;
 /** How often what's long over is deleted, in ms. */
@@ -288,7 +298,7 @@ export class Moderation {
 
   /** Someone came to a camp. */
   enter(presence: Presence) {
-    const visit: Visit = { ...presence, lines: new Map(), from: this.said, isDeleted: false };
+    const visit: Visit = { ...presence, lines: new Map(), from: this.said, isDeleted: false, toldFull: -Infinity };
     this.visits.set(visit.player, visit);
     if (!this.check(visit) || !visit.visitor?.role) return;
     visit.camp.setRole(visit.player, visit.visitor.role);
@@ -416,6 +426,14 @@ export class Moderation {
       .values()
       .reduce((sum, one) => sum + (placeOf(tracesOf(one)) === place ? sizeOf(one.lines) : 0), 0);
     return here + many < MOST_OF_ADDRESS;
+  }
+
+  /** Tells someone that there is no room for what they just wrote. */
+  tellFull(player: string) {
+    const me = this.visits.get(player);
+    if (!me || this.now() - me.toldFull < TELLS) return;
+    me.toldFull = this.now();
+    me.send({ type: 'announcement', text: me.visitor ? TOO_MUCH.account : TOO_MUCH.guest });
   }
 
   /** What someone at a camp is to the whole game right now. */

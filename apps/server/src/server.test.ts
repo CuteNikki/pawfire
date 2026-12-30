@@ -18,6 +18,7 @@ import {
 } from '@campfire/shared';
 
 import { openDatabase } from './database';
+import { MOST_OF_ADDRESS } from './moderation/kept';
 
 /** This needs a database of its own, which it empties: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
@@ -254,7 +255,7 @@ describe.skipIf(!url)('the server', () => {
   });
 
   test('nobody gets out of a report by coming back again and again', async () => {
-    const [dev, anna] = [await person('dev'), await person('anna')];
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
     const [annas, theirs] = [await connect(anna), await connect(null, 'elsewhere')];
     await annas.join(null);
     const player = await theirs.join(null);
@@ -269,17 +270,34 @@ describe.skipIf(!url)('the server', () => {
       await until(() => guest.get('pong').length > 0);
       guest.close();
     };
-    // Until nobody hears them anymore, but not forever
+    // Until nobody hears them anymore, which must happen
     for (let round = 0, before = -1; round < 80 && annas.get('chat').length > before; round++) {
       before = annas.get('chat').length;
       await Promise.all(Array.from({ length: 40 }, again));
     }
+    // Whoever is stopped is told, and nobody else is stopped, also not at the same address
+    const [guest, bens, other] = [
+      await connect(null, 'elsewhere'),
+      await connect(ben, 'elsewhere'),
+      await connect(null),
+    ];
+    for (const [text, one] of Object.entries({ guest, ben: bens, other })) {
+      await one.join(null);
+      one.does({ type: 'chat', text });
+    }
+    await until(() => guest.get('announcement').length > 0);
+    await until(() => annas.get('chat').some(({ text }) => text === 'other'));
+    await Bun.sleep(MOMENT);
+    const heard = annas.get('chat').map(({ text }) => text);
+    expect(heard.filter((text) => text !== 'x')).toEqual(['something awful', 'ben', 'other']);
+    expect(heard.length).toBeLessThan(MOST_OF_ADDRESS);
+    expect([bens.get('announcement'), other.get('announcement')]).toEqual([[], []]);
     expect((await ask(anna, 'POST', 'reports', { player, reason: 'insults', note: '' })).body).toEqual({
       result: 'done',
     });
     const { reports } = (await ask(dev, 'GET', 'moderation')).body as { reports: { lines: string[] }[] };
     expect(reports[0]?.lines).toEqual(['something awful']);
-    annas.close();
+    for (const { close } of [annas, guest, bens, other]) close();
   }, 60_000);
 
   test('until it is clear who someone is, only their first lines wait, and nobody sees them write', async () => {

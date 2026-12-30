@@ -523,6 +523,19 @@ describe.skipIf(!url)('moderation', () => {
       expect(moderation.hasRoomFor('mod')).toBe(true);
     });
 
+    test('hears that there is no room for what they write, but not all the time', () => {
+      const [guest, ben] = [visit('guest'), visit('ben')];
+      const told = () => [guest, ben].map(({ heard }) => heard.filter(({ type }) => type === 'announcement'));
+      for (const player of ['guest', 'guest', 'ben']) moderation.tellFull(player);
+      expect(told()).toMatchObject([
+        [{ text: expect.stringContaining('your network') as string }],
+        [{ text: expect.stringContaining('You wrote') as string }],
+      ]);
+      clock.now += 5000;
+      moderation.tellFull('guest');
+      expect(told().map(({ length }) => length)).toEqual([2, 1]);
+    });
+
     test('has nothing kept that nobody else could read', async () => {
       visit('ben');
       for (let i = 0; i < 12; i++) moderation.hear('ben', 'x', null);
