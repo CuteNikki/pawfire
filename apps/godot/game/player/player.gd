@@ -238,6 +238,16 @@ func stop_emote() -> void:
 	me.animal.stop_looping()
 	session.stop_emote()
 
+# Ends whatever they are in the middle of, for when they're somewhere else all of a sudden
+func stop_everything() -> void:
+	leave_plans()
+	if me.angler.is_fishing: me.angler.stop()
+	me.thrower.stop()
+	if table.sits:
+		session.get_up()
+		table.forget()
+	if emote_now(): stop_emote()
+
 # The player picks something to do, so that's what goes on after a pat. Open arms are only for now.
 func choose(picked: StringName) -> void:
 	if picked == &"openArms": way_back.before = way_back.remember()

@@ -142,6 +142,7 @@ func _correct(event: Dictionary) -> void:
 	var is_far := Exact.hypot(to.x - player.body.x, to.z - player.body.z) > Player.LEAP
 	player.move_to(to)
 	table.forget()
+	if is_far or event.get("by"): player.stop_everything()
 	# Unless the server still has them at a table
 	table.check(-1, player.body.place())
 	if not is_far: return

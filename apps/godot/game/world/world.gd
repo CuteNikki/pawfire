@@ -275,6 +275,7 @@ func set_light(on: bool) -> void:
 	session.set_light(on)
 func respawn() -> void:
 	player.water.sinking = -1.0
+	player.stop_everything()
 	session.respawn()
 # { you: { x, z, facing, floor }, others: { id: { x, z } } }, for the map
 func whereabouts() -> Dictionary:
