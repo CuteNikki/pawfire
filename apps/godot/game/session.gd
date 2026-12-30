@@ -206,6 +206,7 @@ var last_measure := ""
 var waiting: Array[Array] = []
 var is_busy := false
 var _wait: Wait
+var new_year := NewYear.new()
 # When everyone sees a new look, or 0
 var look_due_at := 0.0
 var last_pose := {}
@@ -254,6 +255,7 @@ func step() -> void:
 	lobby.step(now)
 	accounts.step(now)
 	typing.step(now)
+	if new_year.begins(now) and camp: chat.add_line("", "Happy New Year!", "news")
 	if look_due_at > 0 and now >= look_due_at: show_look()
 	# While nobody looks at the game, no frame comes that would get anything ready, and nobody sees that it isn't
 	if _wait and (now >= _wait.until or browser.is_hidden()): _wait.end()
@@ -583,8 +585,10 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			update({ camp = camp.merged({ time = event.campTime, weather = event.campWeather }, true) })
 			chat.add_done(event.id, CALLED[event.change])
 		"season":
+			var news := SeasonWords.news(season(), event.campSeason.season)
 			update({ camp = camp.merged({ season = event.campSeason }, true) })
-			if event.id == null: chat.add_line("", SeasonWords.WORDS[event.campSeason.season].began)
+			if event.id == null:
+				if news: chat.add_line("", news)
 			else: chat.add_done(event.id, TURNED[event.change] if TURNED.has(event.change) else SeasonWords.WORDS[event.change].turned)
 		"camp", "rule":
 			update({ camp = camp.merged({ time = event.campTime, weather = event.campWeather, season = event.campSeason }, true) })
