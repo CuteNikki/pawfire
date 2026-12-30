@@ -1,7 +1,7 @@
 class_name CampList
 extends UiView
-# The camps to go to, with one's own on top where there's a place to make one. Props: join(target), make(), which is empty where
-# there's another entry for that.
+# The camps to go to: everyone's is always on top, then one's own where there's a place to make one. Props: join(target), make(),
+# which is empty where there's another entry for that.
 
 const TAG_NAMES := { chill = "Chill", newcomers = "Newcomers", talkative = "Talkative", quiet = "Quiet", fishing = "Fishing", roleplay = "Roleplay" }
 const ISLAND_NAMES := { small = "Small", medium = "Medium", large = "Large", huge = "Huge" }
@@ -12,7 +12,9 @@ var _is_wrong := false
 # The button for the map of each camp, by its code: it stays the same one when the list is drawn again
 var _maps := {}
 
-func mounted() -> void: watch(&"camps", &"is_camps_unreachable", &"account", &"error", &"camp", &"phase", &"is_moving")
+func mounted() -> void:
+	watch(&"camps", &"is_camps_unreachable", &"account", &"error", &"camp", &"phase", &"is_moving")
+	watch_screen()
 
 static func target_of(camp: Dictionary) -> Dictionary: return { code = camp.code, name = camp.name } if camp.code != null else {}
 
@@ -41,7 +43,7 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 	}.merged({} if is_here else { &"is_off": state.is_busy() or is_full or (camp.accountsOnly and state.is_guest()) }), H.column([
 		H.column([
 			H.row([
-				H.label(camp.name, &"BoldLarge", { &"size_flags_horizontal": H.FILL }),
+				UiSnug.of(People.name_of(camp.name), People.official_badge() if Camps.is_hub(camp) and not Ui.is_tiny() else null),
 				H.icon(&"users"),
 				H.label("Full" if is_full and not is_here else "%d / %d" % [camp.players, camp.size], &"Bold"),
 			]),
@@ -76,13 +78,21 @@ func render() -> Variant:
 		var inner := _row(mine, true) if mine else H.button("Sign in to make your own", &"Outline", props.make, { &"least": Vector2(0, 56) }) if state.is_guest() \
 			else H.button("Make your own camp", &"Outline", props.make, { &"icon": &"tent", &"least": Vector2(0, 56), &"is_off": answer.is_empty() })
 		own = H.column([H.label("Your camp", &"BoldLarge"), inner])
-	var open: Array = answer.get("camps", []).filter(func(one: Dictionary) -> bool: return one.code == null or not mine or one.code != mine.code)
+	var official: Array = answer.get("camps", []).filter(Camps.is_hub)
+	var open: Array = answer.get("camps", []).filter(func(one: Dictionary) -> bool: return not Camps.is_hub(one) and (not mine or one.code != mine.code))
+	var row := func(camp: Dictionary) -> Dictionary: return _row(camp, false)
+	var coming := H.panel(&"MutedBox", null, { &"custom_minimum_size": Vector2(0, 86) })
 	return [UiScroll.around([
 		H.text(problem, &"Problem") if problem else null,
+		H.column([
+			# The mark is up here where the name needs all the room there is
+			H.row([H.label("Official camp", &"BoldLarge"), People.official_badge() if Ui.is_tiny() else null]),
+			official.map(row) if answer else coming,
+		]),
 		own,
 		H.column([
 			H.label("Open camps", &"BoldLarge"),
-			open.map(func(camp: Dictionary) -> Dictionary: return _row(camp, false)) if answer else H.panel(&"MutedBox", null, { &"custom_minimum_size": Vector2(0, 86) }),
+			coming if not answer else open.map(row) if open else People.nobody("No other camps are open right now."),
 		]),
 		H.column([
 			H.label("Join with a code", &"BoldLarge"),

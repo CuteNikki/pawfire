@@ -36,6 +36,9 @@ static func role_badge(role: Variant) -> Variant:
 # Shows whom the owner of this camp has picked to help with it: a green tent, which is nothing like the shield
 static func camp_badge() -> Dictionary: return badge(&"tent", "Camp moderator, only at this camp", &"name-green")
 
+# Shows which camp is the game's own, as every other one can have the same name
+static func official_badge() -> Dictionary: return badge(&"official", "The official camp of Pawfire", &"name-blue")
+
 static func small(words: String, on_press: Callable, more := {}) -> Dictionary:
 	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words) })
 
