@@ -26,6 +26,7 @@ import {
 import type { Ids, Visitor } from '../accounts/accounts';
 import type { Camp } from '../camps/camp';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
+import { Kept, type Line, type Lines } from './kept';
 import { isGuest, type Deed, type ModerationStore, type Taken, type Whom } from './moderation-store';
 
 /** Someone who plays, or wants to. */
@@ -43,22 +44,9 @@ export interface Presence extends Waiting {
   camp: Camp;
 }
 
-interface Line {
-  text: string;
-  /** Which one of all it is, to put them in order. */
-  number: number;
-}
 interface Visit extends Presence {
-  /** What they wrote last to each of those they whispered to, and to everyone, which is null. For a report to show it. */
-  lines: Map<string | null, Line[]>;
-}
-/** What someone wrote at a camp that they have left. */
-interface Left extends Pick<Visit, 'player' | 'camp' | 'lines'> {
-  /** Their account or browser, if either is known. */
-  who: string | null;
-  whom: Whom;
-  /** When they left. */
-  at: number;
+  /** For a report to show it. */
+  lines: Lines;
 }
 
 const HOUR = 60 * 60_000;
@@ -68,10 +56,6 @@ const CLEAN = HOUR;
 const LINES = 12;
 /** With how many whispers of someone are remembered, which is more than anyone talks to. */
 const WHISPERED = 100;
-/** How long someone can still be reported after they left, in ms. The privacy policy says it, so change it there as well. */
-export const KEPT = 3 * 60_000;
-/** How many lines of all who left are kept until then. */
-export const MOST_KEPT = 10_000;
 /** How long until someone can report the same person again, in ms. */
 const REPORTED = 10 * 60_000;
 /** How long to wait before asking the database again, after it wasn't there, in ms. */
@@ -113,8 +97,8 @@ export class Moderation {
   private passing: PassingBlocks;
   /** When someone was last reported, by who did and who it was. */
   private reported = new Map<string, number>();
-  /** Those who left a while ago or can't be seen anymore, the last one at the end. */
-  private left: Left[] = [];
+  /** Those who left a while ago or can't be seen anymore. */
+  private left = new Kept();
   /** How many lines there were. */
   private said = 0;
   /** When to load the bans, or null once that's done. */
@@ -162,7 +146,7 @@ export class Moderation {
     for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.end(ban);
     for (const [who, at] of this.reported) if (now - at > REPORTED) this.reported.delete(who);
     for (const [who, at] of this.unseen) if (now - at > SAME_VISIT) this.unseen.delete(who);
-    this.left = this.left.filter(({ at }) => now - at < KEPT);
+    this.left.goOn(now);
   }
 
   private isAbout(ban: Taken, who: Person) {
@@ -366,17 +350,15 @@ export class Moderation {
    * seen from now on, as nobody may notice a difference. Those who already couldn't be are long gone for everyone.
    */
   private keep(visit: Visit) {
-    const { player, camp, lines } = visit;
+    const { player, camp, lines, address } = visit;
     if (!lines.size || camp.isHidden(player)) return;
-    this.left.push({ player, camp, lines, who: whoIs(visit), whom: whomOf(visit), at: this.now() });
+    this.left.add({ player, camp, lines, address, who: whoIs(visit), whom: whomOf(visit), at: this.now() });
     visit.lines = new Map();
-    let many = this.left.reduce((sum, one) => sum + countLines(one), 0);
-    while (many > MOST_KEPT) many -= countLines(this.left.shift());
   }
 
   /** An account is deleted, and with it what was written with it. */
   forget(account: string) {
-    this.left = this.left.filter(({ who }) => who !== account);
+    this.left.forget(account);
     for (const visit of this.visits.values()) if (visit.visitor?.id === account) visit.lines = new Map();
   }
 
@@ -396,8 +378,9 @@ export class Moderation {
    * whispers to an account of their own, they could have something else forgotten that they are reported for.
    */
   hear(player: string, text: string, to: string | null) {
-    const lines = this.visits.get(player)?.lines;
-    if (!lines) return;
+    const { lines, camp } = this.visits.get(player) ?? {};
+    // They also hear themselves where nobody else is
+    if (!lines || !camp || (to === null && camp.size < 2)) return;
     const before = lines.get(to) ?? [];
     // Whom they wrote to last is at the end
     lines.delete(to);
@@ -572,7 +555,7 @@ export class Moderation {
   /** Someone reports a player at the same camp, or one who was there a moment ago and may be back with another id. */
   async report(from: string, player: string, because: Because): Promise<ReportResult> {
     const seen = this.visits.get(player);
-    const gone = this.left.findLast((one) => one.player === player);
+    const gone = this.left.find(player);
     const camp = seen?.camp ?? gone?.camp;
     const me = this.visits.values().find((visit) => whoIs(visit) === from && visit.camp === camp);
     if (!camp || !me) return 'gone';
@@ -588,11 +571,10 @@ export class Moderation {
     if (this.reported.has(pair)) return 'often';
     this.reported.set(pair, this.now());
     // Only what they could read themselves
-    const visits = [...this.left.filter((one) => one.camp === camp && isThem(one)), ...(other ? [other] : [])];
-    const linesTo = (to: string | null) => visits.flatMap(({ lines }) => lines.get(to) ?? []).slice(-LINES);
-    const lines = [...linesTo(null), ...linesTo(me.player)]
-      .toSorted((one, next) => one.number - next.number)
-      .map(({ text }) => text);
+    const visits = [...this.left.at(camp).filter(isThem), ...(other ? [other] : [])];
+    const inOrder = (lines: Line[]) => lines.toSorted((one, next) => one.number - next.number);
+    const linesTo = (to: string | null) => inOrder(visits.flatMap(({ lines }) => lines.get(to) ?? [])).slice(-LINES);
+    const lines = inOrder([...linesTo(null), ...linesTo(me.player)]).map(({ text }) => text);
     try {
       const id = await this.store.addReport(whom, because, me.name, camp.about.name, lines);
       if (because.reason === 'voice' && other) this.onVoiceReport(id, other, me);
@@ -703,5 +685,4 @@ export class Moderation {
   }
 }
 
-const countLines = (one?: Left) => one?.lines.values().reduce((sum, { length }) => sum + length, 0) ?? 0;
 const cantTell = (error: unknown) => console.error('Telling about reports:', error);

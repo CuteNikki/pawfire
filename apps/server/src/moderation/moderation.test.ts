@@ -20,8 +20,9 @@ import { CampStore } from '../camps/camp-store';
 import { Camps } from '../camps/camps';
 import { Team } from '../camps/team';
 import { openDatabase } from '../database';
+import { KEPT, MOST_KEPT } from './kept';
 import { Doors } from './kept-out';
-import { KEPT, Moderation, MOST_KEPT, type Person } from './moderation';
+import { Moderation, type Person } from './moderation';
 import { ModerationStore } from './moderation-store';
 import { moderationRoutes } from './routes';
 import { sendSlowly } from './slowly';
@@ -414,23 +415,29 @@ describe.skipIf(!url)('moderation', () => {
       expect(await moderation.report(people.mod, 'ben', because)).toBe('gone');
     });
 
-    test('takes no more memory than there is for all of them, and who left first is forgotten first', async () => {
+    test('can still be reported after others wrote a lot to have it forgotten', async () => {
       visit('anna');
-      visit('ben');
-      moderation.hear('ben', 'the first', null);
+      visit('ben', hub, { address: 'home' });
+      moderation.hear('ben', 'you smell', null);
       leave('ben');
-      const each = 12 * 50;
-      for (let i = 0; i < Math.floor(MOST_KEPT / each); i++) {
-        visit('guest', hub, { browser: `${i}` });
-        for (let line = 0; line < each; line++) moderation.hear('guest', 'x', `${line % 50}`);
-        leave('guest');
+      for (let i = 0; i < MOST_KEPT / 5; i++) {
+        const one = { ...person('guest', { player: `${i}`, address: 'theirs' }), camp: annas };
+        moderation.enter({ ...one, send: () => {}, close: () => {} });
+        for (let line = 0; line < 10; line++) moderation.hear(one.player, 'x', 'someone');
+        moderation.leave(one.player);
       }
       expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
-      visit('mod');
-      visit('guest', hub, { browser: 'last' });
-      for (let line = 0; line < each; line++) moderation.hear('guest', 'x', `${line % 50}`);
-      leave('guest');
-      expect(await moderation.report(people.mod, 'ben', because)).toBe('gone');
+      expect(await lines()).toEqual([['you smell']]);
+    });
+
+    test('has nothing kept that nobody else could read', async () => {
+      visit('ben');
+      for (let i = 0; i < 12; i++) moderation.hear('ben', 'x', null);
+      visit('anna');
+      moderation.hear('ben', 'you smell', null);
+      leave('ben');
+      expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+      expect(await lines()).toEqual([['you smell']]);
     });
 
     test('is no different from someone who looks after the game and cannot be seen anymore', async () => {
