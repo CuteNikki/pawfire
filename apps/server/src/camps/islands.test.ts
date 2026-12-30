@@ -128,6 +128,18 @@ async function openAnnas() {
   return { clock, camps, camp };
 }
 
+test('the island still comes when someone changes something else twice before the answer', () => {
+  const { islands, made, open, pick, pass } = begin();
+  const camp = open();
+  pick(camp, withSeed(2));
+  pick(camp, withSeed(3));
+  for (let times = 0; times < 3; times++) pick(camp, { ...withSeed(2), size: 8 });
+  expect(islands.wantedAt(camp)).toEqual({ island: 'huge', seed: 3 });
+  pass(10_000);
+  expect(made).toEqual([2, 3]);
+  expect(camp.about).toMatchObject({ seed: 3, size: 8 });
+});
+
 test("a camp's owner gets the last island they picked, from the menu and at the camp, and nobody else picks any", async () => {
   const { clock, camps, camp } = await openAnnas();
   const pickAs = (account: string, seed: number) =>

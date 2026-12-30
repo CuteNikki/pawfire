@@ -14,6 +14,8 @@ const RESTS = 2;
  */
 export class Islands {
   private wanted = new Map<Camp, Pick<CampDetails, 'island' | 'seed'>>();
+  /** What each owner said last, to know when they only say it again. */
+  private last = new WeakMap<Camp, CampDetails>();
   private picks = new WeakMap<Camp, RateLimit>();
   private restsUntil = -Infinity;
 
@@ -29,11 +31,13 @@ export class Islands {
     const { island, seed } = camp.about;
     const isElsewhere = details.island !== island || details.seed !== seed;
     const rest = { ...details, island, seed };
+    const isRepeated = Bun.deepEquals(this.last.get(camp), details);
+    this.last.set(camp, details);
     const isRestSame = Bun.deepEquals({ ...camp.about, ...rest }, camp.about);
     if (!isElsewhere || !isRestSame) change(rest);
     if (isElsewhere) this.wanted.set(camp, { island: details.island, seed: details.seed });
-    // Everything they change comes with the island they know, so they only want to stay there if that's all they say
-    else if (isRestSame) this.wanted.delete(camp);
+    // Older games send the island they know with everything, so they only want to stay there if that's all they say, and not again
+    else if (isRestSame && !isRepeated) this.wanted.delete(camp);
     this.goOn();
   }
 
