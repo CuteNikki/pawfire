@@ -187,9 +187,12 @@ func leave_account() -> void:
 	# Somebody else may sit here by now
 	session.chat.clear()
 	session.voice_left.emit(&"party")
+	# Whoever looks after the game doesn't anymore. The server shows them to everyone again, and in the air they come down.
+	if session.ghost.flying: session.flying_wanted.emit(false)
 	session.update({
 		account = "guest", person = {}, connected = {}, account_role = "", privacy = {}, bars = {}, asking = {},
 		party = {}, party_invites = [], muted = {}, whisper_to = {}, to_party = false, last_whisper = "",
+		ghost = { hidden = false, flying = false }, reports = 0,
 	})
 	show(session.storage.read_guest())
 

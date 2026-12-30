@@ -45,6 +45,8 @@ func run() -> void:
 	await is_shown("have_help_with_a_camp")
 	await look_after_the_game()
 	await is_shown("look_after_the_game")
+	await stop_looking_after_the_game()
+	await is_shown("stop_looking_after_the_game")
 	await end_accounts()
 	await is_shown("end_accounts")
 	Ui.game = UiGame.new()
@@ -606,6 +608,23 @@ func pick_a_game_moderator() -> void:
 	for line: String in ["Removed Bee as a game moderator", "Made Bee a game moderator", "Made Ada a game moderator", "Kick for Cat, a guest", "Told everyone who plays", "Closed a report about Cat, a guest", "Was unseen at Everyone's camp"]:
 		is_true(line in past, "'%s' is in the history" % line)
 	is_equal((await ada.moderation.read_history("reports", "cat")).events.size(), 1, "or only some of it")
+
+# Nobody has a say in the game without their account, and everyone sees them again
+func stop_looking_after_the_game() -> void:
+	ada.join({})
+	await until(func() -> bool: return ada.phase == "playing" and dev.phase == "playing" and dev.ghost.flying, "flies")
+	dev.set_hidden(true)
+	await until(func() -> bool: return dev.ghost.hidden and not ada.players.has(dev.you), "unseen")
+	dev.update({ reports = 2 })
+	var wants := []
+	dev.flying_wanted.connect(func(on: bool) -> void: wants.append(on))
+	is_equal(await dev.accounts.sign_out(), true, "signs out")
+	is_equal([dev.ghost, dev.reports, wants], [{ hidden = false, flying = false }, 0, [false]], "neither unseen nor flying")
+	await until(func() -> bool: return dev.phase == "playing" and not dev.is_moving and ada.players.has(dev.you), "which is true for everyone")
+	is_equal([dev.my_role(), dev.ghost], ["", { hidden = false, flying = false }], "a guest like others")
+	await sign_in(dev, IDS.dev)
+	dev.come_again()
+	await until(func() -> bool: return not dev.is_moving and dev.my_role() == "developer", "and back to work")
 
 func end_accounts() -> void:
 	var folder := "user://test-accounts/downloads"

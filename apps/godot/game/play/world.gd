@@ -480,6 +480,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	var before := player.body.place()
 	var before_yaw := player.yaw
 	player.move_to(Pose.from(session.players[session.you].pose))
+	player.is_hidden = session.ghost.hidden
 	var here := player.body.place()
 	_waiting.assign(event.players.filter(func(one: Dictionary) -> bool: return one.id != session.you))
 	_waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return here.distance_squared_to(_vector(a.pose)) < here.distance_squared_to(_vector(b.pose)))

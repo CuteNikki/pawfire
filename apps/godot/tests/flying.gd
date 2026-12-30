@@ -64,6 +64,7 @@ func run() -> void:
 	nothing_to_sit_on()
 	from_a_bench()
 	never_stops()
+	signs_out_up_there()
 	world.free()
 	session.free()
 
@@ -295,3 +296,17 @@ func never_stops() -> void:
 			is_true(one.most - one.least < LEANS, "%s: leans %.2f to %.2f" % [what, one.least, one.most])
 			is_true(one.longest < PAUSES, "%s: nothing moves for %.2f s" % [what, one.longest])
 		other.free()
+
+# Nobody looks after the game without their account: they come down as if they had turned it off, and everyone sees them
+func signs_out_up_there() -> void:
+	answer(true, true)
+	world.player.body.y = HIGH
+	walk(1.0)
+	session.update({ reports = 3 })
+	session.accounts.leave_account()
+	is_equal([world.player.flight, UiState.the.ghost, UiState.the.reports], ["landing", { hidden = false, flying = false }, 0], "on the way down, for everyone to see")
+	walk(FALLS)
+	is_equal([world.player.flight, world.player.body.grounded], ["", true], "and lands")
+	session.island = { size = "small", seed = 7 }
+	session.handle(Stage.new(0, { code = null, name = "Everyone's camp", island = "small", seed = 7, voice = false }, session.look)._welcome(), ServerClock.here(), line.get_instance_id())
+	is_equal([session.phase, world.player.is_hidden], ["playing", false], "back as a guest, whom others can play with")
