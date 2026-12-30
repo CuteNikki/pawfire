@@ -131,6 +131,10 @@ func _hints() -> void:
 	_press(KEY_ENTER)
 	await process_frame
 	is_equal([chat._field.text, chat._hint()], ["/volume @Bee 500", {}], "until it's sent")
+	UiState.the.change({ &"players": UiState.the.players.merged({ n = _one("n", "Bee") }) })
+	for line: String in ["/volume @Bee 50", "/msg Bee hi"]:
+		await _types(chat, "")
+		is_true("more than one Bee" in await _hinted(line), "'%s' could be about two" % line)
 
 func _in_menu() -> void:
 	UiState.the.change({ &"phase": &"menu", &"players": {} })
