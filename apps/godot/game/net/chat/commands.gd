@@ -214,6 +214,9 @@ static func commands_for(staff: String, in_menu: bool, owns: bool) -> Array[Dict
 static func is_called(command: Dictionary, typed: String) -> bool:
 	return typed != "" and (typed in [command.name, command.short] or ALIASES.get(typed) == command.name)
 
+# Whether a line is for someone, or for the party, whether that worked or not
+static func is_private(line: String) -> bool: return begun_message.search(line.strip_edges(true, false)) != null
+
 # Whether a line answers whoever whispered last
 static func is_reply(line: String) -> bool:
 	var found := slash.search(line)

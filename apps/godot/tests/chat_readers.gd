@@ -183,8 +183,7 @@ func _comes_back() -> void:
 	await _letters("/w @Dog three")
 	await _enter()
 	await _types(chat, "")
-	is_equal([await _goes([KEY_UP]), _reader()], ["/w @Dog three", "everyone"], "what failed is as it was typed")
-	is_equal([await _goes([KEY_UP]), _reader()], ["two", "c"], "the rest only has its message")
+	is_equal([await _goes([KEY_UP]), _reader()], ["two", "c"], "what failed isn't there, and the rest only has its message")
 	is_equal([await _goes([KEY_UP]), _reader()], ["one", "b"], "and whom it was for")
 	# Picking someone isn't something that was sent
 	await _begin()

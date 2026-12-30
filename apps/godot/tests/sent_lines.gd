@@ -12,7 +12,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _same_names, _another_camp, _in_the_menu, _another_account]:
+	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _failed_in_private, _nobody_to_answer, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _same_names, _another_camp, _in_the_menu, _another_account]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -129,12 +129,12 @@ func _with_suggestions() -> void:
 	is_equal(Ui.game.blocked, ["b"], "and Enter sends it")
 
 func _failed() -> void:
-	await _sends("/w @Dog hi")
-	is_equal([chat._text, await _goes([KEY_UP])], ["/w @Dog hi", "/w @Dog hi"], "it's still there to be corrected")
+	await _sends("/block @Dog")
+	is_equal([chat._text, await _goes([KEY_UP])], ["/block @Dog", "/block @Dog"], "it's still there to be corrected")
 	await _types(chat, "")
-	is_equal(await _goes([KEY_UP]), "/w @Dog hi", "and can be brought back")
+	is_equal(await _goes([KEY_UP]), "/block @Dog", "and can be brought back")
 	await _sends("hello")
-	is_equal(await _goes([KEY_UP, KEY_UP]), "/w @Dog hi", "also later")
+	is_equal(await _goes([KEY_UP, KEY_UP]), "/block @Dog", "also later")
 	# Nor is it there twice when they go on from it
 	await _sends("/tiem")
 	is_equal(await _goes([KEY_UP]), "hello", "the one before the one that's still there")
@@ -142,6 +142,47 @@ func _failed() -> void:
 	await _types(chat, "/tme")
 	await _enter()
 	is_equal([await _goes([KEY_UP]), await _goes([KEY_DOWN, KEY_DOWN])], ["/tiem", ""], "it's the newest one, also after going through them")
+
+# What was only for someone who can't read it isn't there to become a line for everyone
+func _failed_in_private() -> void:
+	await _sends("hello")
+	for line: String in ["/w @Dog hi", "  /w @Dog hi", "/msg dog hi", "/pc hi", "/r hi", "/w @Bee hi"]:
+		if "Bee" in line: Ui.game.relations = { b = "blocked" }
+		await _sends(line)
+		is_equal(chat._text, line, line + " is still there to be corrected")
+		await _types(chat, "")
+		is_equal([await _goes([KEY_UP]), await _goes([KEY_UP]), await _goes([KEY_DOWN])], ["hello", "hello", ""], line + " can't be brought back")
+	# The same if they were picked, and leave
+	Ui.game.relations = {}
+	_pick(BEE)
+	await _types(chat, "secret")
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), c = _one("c", "Cat") } })
+	await _enter()
+	is_equal([chat._text, _reader()], ["secret", "b"], "stays for Bee")
+	await _types(chat, "")
+	is_equal(chat._sent._lines.map(func(line: Dictionary) -> String: return line.text), ["hello"], "nor is that kept")
+	# Other commands are nobody's secret
+	await _sends("/tiem")
+	await _types(chat, "")
+	is_equal(await _goes([KEY_UP]), "/tiem", "but a wrong command is")
+	# A whisper that did work is kept, and stays where it is when it fails later
+	await _begin()
+	await _sends("/w @Bee secret")
+	ChatTalk.write_to_everyone()
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), c = _one("c", "Cat") } })
+	await _enter()
+	is_equal([await _goes([KEY_DOWN, KEY_UP]), _reader()], ["", "everyone"], "it's gone with Bee")
+
+# Once someone has whispered, there's somebody to answer
+func _nobody_to_answer() -> void:
+	await _sends("/r hi")
+	await _types(chat, "")
+	is_equal(await _goes([KEY_UP]), "", "it went to nobody")
+	UiState.the.change({ &"last_whisper": "b" })
+	await _letters("/r hi")
+	await _enter()
+	is_equal(_read(), [[], { b = "hi" }, {}, []], "and now there's somebody")
 
 # What a suggestion does at once was sent as well
 func _picked_ones() -> void:

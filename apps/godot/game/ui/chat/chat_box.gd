@@ -261,11 +261,17 @@ func _submit() -> void:
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
 	# Those are picked when it's brought back, so only the message is left of it
 	if next.text != line and kept.has("said"): kept = kept.merged({ text = kept.said, answers = null, is_message = true }, true) if kept.said else {}
-	if kept and not ChatTalk.is_asking(): _sent.add(kept)
+	if kept and not ChatTalk.is_asking() and not _has_failed_in_private(line, next.text): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
 	# What's wrong with a line that stays is said where the suggestions for it would be
 	if line and _text == line: _closed_for = line
+
+# Such a line isn't kept: whoever brings it back when that one is gone, and takes the command away, would tell everyone. It's still in the
+# field, to be corrected.
+func _has_failed_in_private(line: String, left: String) -> bool:
+	if left != line: return false
+	return Commands.is_private(line) or not ChatTalk.is_command(line) and (UiState.the.whisper_to or UiState.the.to_party)
 
 func _complete(picked: Dictionary) -> void:
 	_list = -1
