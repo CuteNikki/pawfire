@@ -40,7 +40,7 @@ The server listens on `HOST` (`localhost`) and `PORT` (`3002`). With `GAME_FILES
 Otherwise, a reverse proxy has to send `/ws`, `/api`, `/link` and `/join` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
 that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by the id their game made up.
 
-What it would take to get to consoles is in [docs/platforms.md](platforms.md), which is from before the game was made in Godot.
+What Steam and consoles want is in [platforms.md](platforms.md).
 
 ## Accounts
 
