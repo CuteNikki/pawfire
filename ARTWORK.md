@@ -17,4 +17,4 @@ For a game of your own, or anything that is sold, use a name and artwork of your
 
 ## What others made
 
-Recordings, fonts, icons in the menus and libraries belong to those who made them, and keep their own licenses. The [credits](https://pawfire.xyz/credits) name them, and [made/sounds](apps/godot/made/sounds/README.md) says where each sound is from.
+Recordings, fonts, icons in the menus and libraries belong to those who made them, and keep their own licenses. The [credits](https://pawfire.xyz/credits) name them, and [made/sounds](apps/godot/made/sounds/README.md) says where each sound is from. The buttons of controllers and the parts of a mouse, in `apps/godot/tools/bakery/prompts`, are from [Kenney](https://kenney.nl) and free for any use (CC0).
