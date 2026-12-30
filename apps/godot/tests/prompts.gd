@@ -82,6 +82,7 @@ func run() -> void:
 	await _settle()
 	await _decides(ui)
 	await _shows(ui)
+	await _fits(ui)
 	_keys()
 	await _learns(ui)
 	ui.free()
@@ -224,6 +225,33 @@ func _shows(ui: GameUi) -> void:
 	Settings.change({ &"button_icons": &"auto" }, false)
 	ui.menu.close()
 	ui.set_device(&"keys")
+
+# Whichever keys they picked, and however narrow the phone is, there's room for what a key does next to it
+func _fits(ui: GameUi) -> void:
+	var was: Dictionary = Settings.of(&"keys")
+	for code: Key in [KEY_KP_0, KEY_KP_MULTIPLY]:
+		var keys := Keys.USUAL
+		for way: StringName in [&"forward", &"left", &"back", &"right"]: keys = Keys.pick(keys, way, code + [&"forward", &"left", &"back", &"right"].find(way))
+		Settings.change({ &"keys": keys }, false)
+		for wide: int in [320, 360, 402, 1280]:
+			root.size = Vector2i(wide, 720)
+			ui.set_device(&"keys")
+			ui.show_page(&"settings")
+			await _settle()
+			for tab: UiButton in ui.menu.find_children("*", "UiButton", true, false): if tab.text == "Controls": tab.pressed.emit()
+			await _settle()
+			var rows := ui.menu.find_children("*", "KeysRow", true, false)
+			is_true(rows.size() > 10, "%d: there are rows" % wide)
+			for row: KeysRow in rows:
+				var name: Label = row.get_child(0)
+				var needed := name.get_theme_font(&"font").get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name.get_theme_font_size(&"font_size")).x
+				is_true(name.size.x >= minf(needed, floorf(row.size.x * KeysRow.LEAST)) and name.size.y <= row.size.y, "%d: room for \"%s\", which is %s" % [wide, name.text, name.size])
+				is_true(row.size.x <= wide and row.get_children().all(func(one: Control) -> bool: return Rect2(Vector2.ZERO, row.size).encloses(one.get_rect())), "%d: all of \"%s\" is in its row" % [wide, name.text])
+				if wide == 1280: is_true(row.get_children().slice(1).all(func(one: Control) -> bool: return absf(one.get_rect().get_center().y - row.size.y / 2) <= 1), "\"%s\" in one line" % name.text)
+			ui.menu.close()
+	root.size = Vector2i(1280, 720)
+	Settings.change({ &"keys": was }, false)
+	await _settle()
 
 func _keys() -> void:
 	var words := func(cap: Dictionary) -> Array: return [cap.set[&"accessibility_name"], cap.children.children.children.map(func(part: Variant) -> Variant: return null if part == null else part.set.get(&"text", part.set.get(&"which")))]

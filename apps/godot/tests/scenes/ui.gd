@@ -65,6 +65,12 @@ func _do(words: String) -> void:
 		Settings.change({ StringName(words.trim_prefix("set=").get_slice("/", 0)): StringName(words.get_slice("/", 1)) })
 		await get_tree().create_timer(0.8).timeout
 		return
+	# Those of the number pad for walking, as they have long names: keys=numbers, or keys=usual again
+	if words.begins_with("keys="):
+		var numbers := { &"forward": KEY_KP_8, &"left": KEY_KP_4, &"back": KEY_KP_5, &"right": KEY_KP_6 }
+		Settings.change({ &"keys": Keys.USUAL.merged(numbers, true) if words == "keys=numbers" else Keys.USUAL.duplicate() })
+		await get_tree().create_timer(0.3).timeout
+		return
 	# What they play with: device=keys, device=pad or device=touch
 	if words.begins_with("device="):
 		Ui.root.set_device(StringName(words.trim_prefix("device=")))

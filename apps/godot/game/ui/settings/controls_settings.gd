@@ -27,7 +27,9 @@ static func _touch_controls() -> Array:
 	]
 
 static func list(controls: Array) -> Array:
-	return controls.map(func(one: Array) -> Dictionary: return Rows.row(one[1], H.row(one[0].map(func(part: Variant) -> Dictionary: return H.label(part, &"Muted") if part is String else part), 4)))
+	return controls.map(func(one: Array) -> Dictionary: return Rows.inset(H.of(KeysRow, { &"custom_minimum_size": Vector2(0, 32) }, [
+		H.text(one[1], &"Bold", { &"size_flags_vertical": H.MIDDLE }), one[0].map(func(part: Variant) -> Dictionary: return H.label(part, &"Muted") if part is String else part),
+	]), 10))
 
 static func _vibration() -> Dictionary:
 	var turn := func(on: bool) -> void:
