@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { randomLook } from '@campfire/shared';
 
 import { Camp } from '../camps/camp';
-import { Kept, KEPT, MOST_KEPT, MOST_SILENT, SILENT_OF_PLACE } from './kept';
+import { Kept, KEPT, MOST_KEPT, MOST_OF_ADDRESS, MOST_SILENT, SILENT_OF_PLACE } from './kept';
 
 const LINES = 4;
 /** They count as well. */
@@ -22,7 +22,7 @@ const leftBy = (player: string, camp: Camp, address: string | null, at = 0) => (
 });
 const camps = Array.from({ length: 3 }, () => new Camp()) as [Camp, Camp, Camp];
 const [hub, own, other] = camps;
-const TIMES = (3 * MOST_KEPT) / EACH;
+const TIMES = (2 * MOST_KEPT) / EACH;
 
 test.each([
   ['one address at the same camp', () => hub, () => 'theirs'],
@@ -45,6 +45,13 @@ test.each([
   // The last ones of them are still there
   expect(kept.find('theirs 0')).toBeUndefined();
   expect(kept.find(`theirs ${TIMES - 1}`)).toBeDefined();
+});
+
+test('several homes together can not have something forgotten either', () => {
+  const kept = new Kept();
+  // Everything that ten of them can write
+  for (let i = 0; i < (10 * MOST_OF_ADDRESS) / EACH; i++) kept.add(leftBy(`${i}`, hub, `home ${i % 10}`));
+  expect(kept.find('0')).toBeDefined();
 });
 
 test('those who wrote nothing never push out a line, and there are only so many of them', () => {

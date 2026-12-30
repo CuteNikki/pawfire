@@ -29,9 +29,9 @@ export interface Left {
 
 /** How long someone can still be reported after they left, in ms. The privacy policy says it, so change it there as well. */
 export const KEPT = 3 * 60_000;
-/** How many lines of all who left are kept until then, and how many are left once there were more. */
-export const MOST_KEPT = 30_000;
-const ROOM = 27_000;
+/** How many lines of all who left are kept until then, and how many are left once there were more. All of them take up to 300 MB. */
+export const MOST_KEPT = 100_000;
+const ROOM = 99_000;
 /**
  * How many there can be of the guests at one address, also of those who are still there. Nobody hears more than that from them until some
  * are forgotten, so that nobody can write until something of their own is. That's as many as of 400 players in one school.
@@ -62,7 +62,12 @@ export const sizeOf = (lines: Lines) =>
  * they could be anyone else the next time. Without an address, nobody knows who belongs together.
  */
 export const placeOf = ({ account, address, player }: Omit<Traces, 'browser'>) => account ?? address ?? player;
-const fullest = <Of>(sizes: Map<Of, number>) => [...sizes].reduce((most, one) => (one[1] > most[1] ? one : most));
+/** Without a list of them, as there may be many thousands. */
+function fullest<Of>(sizes: Map<Of, number>) {
+  let most: [Of | null, number] = [null, -1];
+  for (const one of sizes) if (one[1] > most[1]) most = one;
+  return most;
+}
 
 /** Those who left a while ago, for them to be reported. If it's too much, whoever filled it has the least of it left. */
 export class Kept {
