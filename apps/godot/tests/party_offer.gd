@@ -1,5 +1,5 @@
 extends "res://tests/checks.gd"
-# An invitation to a party can be answered with a key, for a while, and never instead of a hug
+# An invitation to a party or a camp can be answered with a key, for a while, and never instead of a hug
 
 class Asked extends UiExample:
 	var joined: Array[String] = []
@@ -7,6 +7,8 @@ class Asked extends UiExample:
 	var offers := 0
 	func touch(_what: String) -> void: hugs += 1
 	func take_offer() -> void: offers += 1
+	var gone: Array[Dictionary] = []
+	func move(target: Dictionary) -> void: gone.append(target)
 	func join_party(id: String, _name: String, _look := {}) -> bool:
 		joined.append(id)
 		return true
@@ -15,7 +17,7 @@ func run() -> void:
 	var game := Asked.new()
 	Ui.game = game
 	game.fill("signed-in", "playing")
-	UiState.the.change({ &"party": {}, &"party_invites": [], &"neighbor": {} })
+	UiState.the.change({ &"party": {}, &"party_invites": [], &"neighbor": {}, &"friends": {} })
 	var ui := GameUi.new()
 	root.add_child(ui)
 	ui.set_device(&"keys")
@@ -45,10 +47,41 @@ func run() -> void:
 	UiState.the.change({ &"party": { id = "c", leader = "you", you = "you", members = [], waiting = [], isPublic = false, comesAlong = true } })
 	await _settle()
 	is_true(_words(ui).is_empty(), "not for those who are in one")
+	await _camps(ui, game)
 	await _twice(ui, game)
 	await _offers(ui, game)
 	await _at_once(ui, game)
 	ui.queue_free()
+
+# A friend's camp is one press away too, but not in the middle of a game, and not once more after having been there
+func _camps(ui: GameUi, game: Asked) -> void:
+	var before := UiState.the.friends
+	var there := { code = "BCDFGH", name = "Cozy corner" }
+	game.sit_down("chess")
+	var board := UiState.the.board
+	UiState.the.change({ &"board": {} })
+	var shown := func(friends: Array, more := {}) -> Array:
+		UiState.the.change({ &"friends": before.merged({ friends = friends }, true) }.merged(more))
+		await _settle()
+		return _words(ui)
+	var hazel := func(camp: Variant, invites := true, player: Variant = null) -> Dictionary:
+		return { id = "f", name = "Hazel", look = UiExample.fox, player = player, isOnline = true, inMenu = false, camp = camp, invites = invites, inParty = false, takesWhispers = true, takesCampInvites = true, takesPartyInvites = true }
+	is_equal(await shown.call([hazel.call(there, false)]), [], "a friend who is only somewhere")
+	is_equal(await shown.call([hazel.call(there)]), ["R", "Join Hazel"], "a friend's camp, also for those in a party")
+	is_equal(await shown.call([hazel.call(there)], { &"board": board }), [], "not at a table")
+	is_equal(await shown.call([hazel.call(there)], { &"board": {}, &"party": {}, &"party_invites": [_invite("z", "Mochi")] }), ["R", "Join Mochi's party"], "one at a time")
+	is_equal(await shown.call([hazel.call(there)], { &"party_invites": [] }), ["R", "Join Hazel"], "and then the other")
+	await _pause()
+	is_true(ui.hud.act(&"accept", true), "it's for the key")
+	await _settle()
+	is_equal([game.gone, game.joined.size(), _words(ui)], [[there], 1, []], "goes there, once")
+	is_equal(await shown.call([hazel.call({ code = null, name = "Everyone's camp" })]), ["R", "Join Hazel"], "somewhere else is another invitation")
+	is_equal(await shown.call([hazel.call({ code = null, name = "Everyone's camp" }, true, "p9")]), [], "they are here")
+	is_equal(await shown.call([hazel.call({ code = null, name = "Everyone's camp" })]), [], "whoever was there isn't asked again after leaving")
+	is_equal(await shown.call([hazel.call(null, false)]), [], "nowhere to be seen")
+	is_equal(await shown.call([hazel.call(there)]), ["R", "Join Hazel"], "asked anew")
+	UiState.the.change({ &"friends": before })
+	await _settle()
 
 # The same key twice in a row is for the first of them both times
 func _twice(ui: GameUi, game: Asked) -> void:

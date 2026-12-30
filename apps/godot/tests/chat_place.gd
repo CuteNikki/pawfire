@@ -9,6 +9,8 @@ var game := UiExample.new()
 func run() -> void:
 	Ui.game = game
 	game.fill("signed-in", "playing")
+	# One of them invites the player, which would be in the way of what's looked at here
+	UiState.the.change({ &"friends": {} })
 	DirAccess.remove_absolute(Learned.FILE)
 	Learned.forget_all()
 	Learned.begin(true)
