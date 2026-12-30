@@ -60,7 +60,7 @@ func _look_at_color() -> void:
 func _show_me() -> void:
 	var node := get_parent()
 	while node and not node is ScrollContainer: node = node.get_parent()
-	if node and is_inside_tree(): (node as ScrollContainer).ensure_control_visible(self)
+	if node and is_inside_tree(): (node as UiScroll).bring_in(self)
 
 # Before whatever a press does, as that may change what it sounds like
 func _init() -> void: pressed.connect(func() -> void: Ui.sound(clicks))

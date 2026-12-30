@@ -8,6 +8,7 @@ const OFF := 1.01
 func run() -> void:
 	Ui.is_calm = true
 	await _bar_and_fade()
+	await _small_lists()
 	for size in SIZES:
 		root.size = size
 		var example := UiExample.new()
@@ -109,4 +110,37 @@ func _whole_rows(ui: GameUi, size: Vector2i) -> void:
 		var count := list.find_children("*", "UiButton", true, false).size()
 		is_true(list._room() <= 0 and count > 1, "%d high: all %d of them can be seen, %.0f hidden" % [high, count, list._room()])
 	root.size = size
+	await _settle()
+
+# The line around what has the focus is never cut off by a list, nor behind its fade, and begins with what's picked
+func _small_lists() -> void:
+	# How far that line goes, see UiTheme._ring
+	const LINE := 3.0
+	const PICKED := 9
+	root.size = Vector2i(600, 420)
+	var ui := UiRoot.new()
+	root.add_child(ui)
+	var button := UiButton.new()
+	button.size = Vector2(300, 36)
+	ui.add_child(button)
+	await _settle()
+	var before := Ui.device
+	Ui.device = &"pad"
+	var popover := UiPopover.open(button, func() -> Variant: return range(16).map(func(i: int) -> Dictionary: return H.button("Item %d" % i, &"Item", Callable(), { &"seen": i == PICKED })), 300)
+	await _settle()
+	var buttons := popover.find_children("*", "UiButton", true, false)
+	var list := popover._scroll
+	is_equal(root.gui_get_focus_owner(), buttons[PICKED], "begins with what's picked")
+	for i: int in [PICKED, 12, 15, 8, 3, 0]:
+		buttons[i].grab_focus()
+		await _settle()
+		var clear := ScrollFade.height_in(list.size.y)
+		var room := list.get_global_rect().grow_individual(0, 0 if i == 0 else -clear, 0, 0 if i == 15 else -clear)
+		var line: Rect2 = buttons[i].get_global_rect().grow(LINE)
+		is_true(room.grow(OFF).encloses(line), "the line around item %d can be seen: %s in %s" % [i, line, room])
+	is_equal(list.scroll_vertical, 0, "all the way up at the first one")
+	_is_even(buttons[0], popover._panel.get_global_rect(), "an item of a small list", [SIDE_BOTTOM])
+	popover.close()
+	Ui.device = before
+	ui.free()
 	await _settle()

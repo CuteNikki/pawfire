@@ -34,7 +34,9 @@ static func room_above(by: Control) -> float: return by.get_global_rect().positi
 static func most_room(by: Control) -> float: return minf(maxf(room_below(by), room_above(by)), MOST_TALL)
 
 # For a picture, which is only as large as there's room for: no bar next to it, nor any room for one
-func never_scrolls() -> void: _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+func never_scrolls() -> void:
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	refresh()
 
 func _init() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
@@ -44,8 +46,13 @@ func _ready() -> void:
 	Ui.lend_cursor(self)
 	_panel.theme_type_variation = kind
 	add_child(_panel)
-	_panel.add_child(_scroll)
-	_panel.add_child(ScrollFade.new())
+	# Up to the edge of the panel, or the line around what has the focus would be cut off
+	var around := MarginContainer.new()
+	UiScroll.give_room(around, -Vector4.ONE * _room())
+	_panel.add_child(around)
+	around.add_child(_scroll)
+	around.add_child(ScrollFade.new())
+	_scroll.has_bar = _room() == 0
 	anchor.tree_exiting.connect(close, CONNECT_ONE_SHOT)
 	refresh()
 	_place()
@@ -53,8 +60,12 @@ func _ready() -> void:
 	# Once the text in it knows how many lines it takes
 	get_tree().process_frame.connect(_place)
 
+# How far what's in it is from its edge. What has no room there has its own.
+func _room() -> float: return _panel.get_theme_stylebox(&"panel").content_margin_left
+
 func _focus_first() -> void:
-	var first: Control = _first_of(_scroll)
+	var picked := _scroll.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.seen and one.focus_mode == FOCUS_ALL)
+	var first: Control = picked[0] if picked else _first_of(_scroll)
 	if first: first.grab_focus()
 
 # Whatever comes first in it, as not everything has buttons
@@ -67,17 +78,21 @@ func _first_of(node: Node) -> Control:
 
 # Has it show what's new
 func refresh() -> void:
-	H.fill(_scroll, H.of(UiPopoverContent, {}, content.call()))
+	var room := _room()
+	var is_barred := _scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_RESERVE
+	# The room for a bar is there without one as well
+	H.fill(_scroll, H.room(Vector4(room, room, room - UiScroll.WIDTH if room and is_barred else room, room), H.of(UiPopoverContent, {}, content.call()), { &"size_flags_horizontal": H.FILL }))
 
 func _place() -> void:
 	if not is_instance_valid(anchor): return
 	var room := _panel.get_theme_stylebox(&"panel")
 	var by := anchor.get_global_rect()
 	var inner := _scroll.get_child(0) as Control
-	var wanted := maxf(width, inner.get_combined_minimum_size().x + room.get_minimum_size().x)
+	var beyond := _room() * 2
+	var wanted := maxf(width, inner.get_combined_minimum_size().x - beyond + room.get_minimum_size().x)
 	# It can't be narrower than that, and would stick out on one side
 	wanted = minf(maxf(wanted, _panel.get_combined_minimum_size().x), size.x - EDGE * 2)
-	var tall := inner.get_combined_minimum_size().y + room.get_minimum_size().y
+	var tall := inner.get_combined_minimum_size().y - beyond + room.get_minimum_size().y
 	var below := room_below(anchor)
 	var above := room_above(anchor)
 	var is_below := minf(tall, MOST_TALL) <= below or below >= above

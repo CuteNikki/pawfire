@@ -2,7 +2,7 @@ class_name OwnColor
 extends UiRound
 # Opens what a player mixes a color with. It shows that color, or all of them while there's a usual one.
 
-const WIDTH := 264.0
+const WIDTH := 256.0
 
 # Which color it is now, and what to do with another one: see ColorMixer
 var mixer := {}

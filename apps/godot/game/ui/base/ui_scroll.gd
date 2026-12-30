@@ -62,8 +62,23 @@ func _let_bar_go() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and _room() > 0 and is_visible_in_tree() and Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position()): _show_bar()
 
-func _enter_tree() -> void: get_window().size_changed.connect(_hold)
-func _exit_tree() -> void: get_window().size_changed.disconnect(_hold)
+func _enter_tree() -> void:
+	get_window().size_changed.connect(_hold)
+	get_viewport().gui_focus_changed.connect(_on_focus)
+
+func _exit_tree() -> void:
+	get_window().size_changed.disconnect(_hold)
+	get_viewport().gui_focus_changed.disconnect(_on_focus)
+
+# What was pressed stays under the finger or the mouse, and only what the line around it goes to is shown clear of the fade
+func _on_focus(what: Control) -> void: if what.has_focus(true) and is_ancestor_of(what) and not what is ScrollBar: bring_in(what)
+
+# Scrolls no further than it has to for all of something to be seen, with nothing fading over it
+func bring_in(what: Control) -> void:
+	var room := clampf((size.y - what.size.y) / 2, 0, ScrollFade.height_in(size.y))
+	var from := _place_of(what)
+	scroll_vertical = roundi(minf(maxf(scroll_vertical, from + what.size.y + room - size.y), from - room))
+	_goal = scroll_vertical
 
 # Another window size, as when a phone is turned, makes much of the page higher or lower. What was in view stays there: what was at
 # the top, how far below the edge that was, and what has the focus if it was seen as well. For so many frames, until all has its place.
@@ -215,6 +230,9 @@ func get_wanted() -> float:
 	var wanted := 0.0
 	for child in get_children(): if child is Control and not child is ScrollBar: wanted = maxf(wanted, child.get_combined_minimum_size().y)
 	return maxf(wanted - beyond - get_combined_minimum_size().y, 0)
+
+static func give_room(to: MarginContainer, room: Vector4) -> void:
+	for i in 4: to.add_theme_constant_override([&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"][i], int(room[i]))
 
 func _tell() -> void:
 	var node := get_parent()

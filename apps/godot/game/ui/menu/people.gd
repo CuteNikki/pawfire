@@ -86,7 +86,7 @@ static func _show_all(asked: Control) -> void:
 	if Ui.device != &"touch" and not asked.get_viewport().gui_get_focus_owner(): Menu.first_in(asked).grab_focus(Ui.device != &"pad")
 	var node := asked.get_parent()
 	while node and not node is ScrollContainer: node = node.get_parent()
-	if node: (node as ScrollContainer).ensure_control_visible(asked)
+	if node: (node as UiScroll).bring_in(asked)
 
 static func block_question(name: String) -> String: return BLOCK_QUESTION.replace("{name}", name)
 

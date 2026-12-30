@@ -37,7 +37,7 @@ func _behind() -> StyleBoxFlat:
 		node = node.get_parent()
 	return null
 
-func _high() -> float: return minf(HIGH, size.y * MOST)
+static func height_in(high: float) -> float: return minf(HIGH, high * MOST)
 
 # How much it hides at the top and at the bottom. It comes and goes along with what's hidden, so that nothing appears at once.
 func strengths() -> Vector2:
@@ -51,8 +51,8 @@ func _draw() -> void:
 	var box := _behind()
 	if not box: return
 	var room := Rect2(_panel.global_position - global_position, _panel.size)
-	if strong.x > 0: _fade(box, room, _high(), strong.x, false)
-	if strong.y > 0: _fade(box, room, _high(), strong.y, true)
+	if strong.x > 0: _fade(box, room, height_in(size.y), strong.x, false)
+	if strong.y > 0: _fade(box, room, height_in(size.y), strong.y, true)
 
 func _fade(box: StyleBoxFlat, room: Rect2, high: float, strength: float, is_low: bool) -> void:
 	var step := STEP / Ui.density
