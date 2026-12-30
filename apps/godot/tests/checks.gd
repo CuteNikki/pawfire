@@ -1,7 +1,7 @@
 @abstract
 extends SceneTree
 # What the tests of the rules and the connection are built on. Each has `run`, and ends with exit code 0, or 1 if a check failed.
-# Those with values from Pawfire read them from build/compare, which `bun tools/compare/all.ts` writes.
+# Those about the rules that the server has, too, read its values from build/compare, which `bun tools/compare/all.ts` writes.
 
 # No more than this many of the same kind are printed
 const SHOWN := 12
@@ -42,10 +42,13 @@ func is_equal(got: Variant, wanted: Variant, what: String) -> void:
 func is_near(got: float, wanted: float, what: String, off := 1e-12) -> void:
 	is_true(absf(got - wanted) <= off, "%s: got %s, wanted %s" % [what, got, wanted])
 
-# What Pawfire says, written by the script with the same name in tools/compare
+# What the server's rules say, written by the script with the same name in tools/compare
 func expected(name: String) -> Variant:
 	var path := "res://build/compare/%s.json" % name
 	if not FileAccess.file_exists(path):
 		printerr("Run `bun tools/compare/all.ts` first, %s is missing" % path)
 		quit(1)
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+# What the first Pawfire said, which was a website and isn't there anymore to ask
+func kept(name: String) -> Variant: return JSON.parse_string(FileAccess.get_file_as_string("res://tests/expected/%s.json" % name))

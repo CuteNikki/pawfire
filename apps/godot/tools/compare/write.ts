@@ -1,4 +1,4 @@
-// What the scripts here have in common: Pawfire's own code, and where the expected values go for tests/*.gd
+// What the scripts here have in common: the rules of the server, and where the expected values go for tests/*.gd
 import { mkdirSync } from 'node:fs';
 
 export const ROOT = new URL('../..', import.meta.url).pathname;

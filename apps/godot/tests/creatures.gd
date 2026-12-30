@@ -345,9 +345,9 @@ func chased() -> void:
 	is_true(apart < ALLOWED * seen, "they are where they are on another screen")
 	for creatures in both: creatures.free()
 
-# Whether there are as many as in Pawfire, that look the same and sleep at the same times. They go other ways: around everything.
+# Whether there are as many as in the first Pawfire, that look the same and sleep at the same times. They go other ways: around everything.
 func as_in_pawfire() -> void:
-	var wanted: Dictionary = expected("creatures")
+	var wanted: Dictionary = kept("creatures")
 	var flowers := PackedVector3Array()
 	for one: Array in wanted.flowers: flowers.append(Vector3(one[0], one[1], one[2]))
 	var creatures := await made(flowers)
@@ -359,7 +359,7 @@ func as_in_pawfire() -> void:
 			var one: Dictionary = wanted.trips[kind][i]
 			var critter := flock.critters[i]
 			same += int(absf(critter.size - one.size) < 0.001 and absf(critter.bedtime - one.bedtime) < 0.001)
-		is_equal(same, flock.critters.size(), "%s like those in Pawfire" % kind)
+		is_equal(same, flock.critters.size(), "%s like those in the first Pawfire" % kind)
 	creatures.free()
 
 # The trips that were planned beforehand are still those that would come out, in all seasons and with any settings. If not,

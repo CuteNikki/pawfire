@@ -1,6 +1,5 @@
 extends SceneTree
-# Compares the sky with what Pawfire's own code makes of it: godot --headless --path . --script tests/heaven.gd
-# The numbers to compare with are from tools/compare/heaven.ts.
+# Compares the sky with what the first Pawfire's own code made of it: godot --headless --path . --script tests/heaven.gd
 
 const EXPECTED := "res://tests/expected/heaven.json"
 # How far off a number may be, as a share of 1 or of itself if it's larger

@@ -1,5 +1,5 @@
 /**
- * Writes what Pawfire's own code says about some islands into `tests/expected`, for `tests/land.gd` to compare with:
+ * Writes what the server's rules say about some islands into `tests/expected`, for `tests/land.gd` to compare with:
  * `bun tools/compare/land.ts`. With `size:seed` pairs and `--to=<folder>`, it's done for those islands and in that folder.
  *
  * Every file is one line of JSON that says what's in it, and then numbers with all of their digits, gzipped.

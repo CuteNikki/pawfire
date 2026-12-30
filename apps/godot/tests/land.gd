@@ -1,5 +1,5 @@
 extends SceneTree
-## Compares islands with what Pawfire's own code says about them, which `tools/compare/land.ts` wrote down:
+## Compares islands with what the server's rules say about them, which `tools/compare/land.ts` wrote down:
 ## `godot --headless --path . --script tests/land.gd`. With `-- <folder>`, everything in that folder.
 
 const TOLERANCE := 1e-9

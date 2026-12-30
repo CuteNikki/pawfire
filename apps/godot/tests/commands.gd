@@ -1,20 +1,20 @@
 extends "res://tests/checks.gd"
-# What is typed into the chat, against what Pawfire makes of it (tools/compare/commands.ts), and what belongs together there
+# What is typed into the chat, against what the first Pawfire made of it, and what belongs together there
 
-# Those that the first Pawfire doesn't have
+# Those that the first Pawfire didn't have
 const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie", "volume", "camp", "invite", "me", "afk", "roll", "flip", "snowball", "cook", "map", "players", "photo"]
 
 func run() -> void:
 	own_ones()
-	var wanted: Dictionary = expected("commands")
-	for one: Dictionary in wanted.told:
-		var circle := Commands.NOBODY.merged(wanted.circles[one.circle], true)
-		if one.read != null: is_equal(Commands.read(one.line, wanted.others, circle), one.read, "reads '%s' in circle %s" % [one.line, one.circle])
+	var wanted: Dictionary = kept("commands")
+	for one: Dictionary in wanted.told: for circle_number: int in one.circles:
+		var circle := Commands.NOBODY.merged(wanted.circles[circle_number], true)
+		if one.read != null: is_equal(Commands.read(one.line, wanted.others, circle), one.read, "reads '%s' in circle %s" % [one.line, circle_number])
 		var known := Commands.suggest(one.line, wanted.others, circle).filter(func(way: Dictionary) -> bool: return way.kind != "emote" and not (way.kind == "command" and way.command.name in NEW))
 		var ways := known.map(func(way: Dictionary) -> Dictionary:
 			if way.kind == "command": return { kind = "command", command = way.command.name }
 			return way.merged({ about = Commands.about_word(way) }) if way.has("word") else way)
-		is_equal(ways, one.ways, "suggests for '%s' in circle %s" % [one.line, one.circle])
+		is_equal(ways, one.ways, "suggests for '%s' in circle %s" % [one.line, circle_number])
 		is_equal(Commands.suggest_readers(one.line, circle), one.readers, "readers for '%s'" % one.line)
 		is_equal(Commands.is_question(one.line), one.question, "question '%s'" % one.line)
 	for one: Array in wanted.texts: is_equal(Mentions.split(one[0], wanted.others), one[1], "names in '%s'" % one[0])
@@ -30,7 +30,6 @@ func run() -> void:
 	is_true(Commands.read("/seed new", []).seed >= 0, "a new island")
 	is_equal(Commands.times.here.change.zone, DeviceZone.find(), "the zone of this device")
 
-	# apps/game/src/chat-groups.test.ts
 	is_equal(sizes([line("Mochi"), line("Mochi"), line("Biscuit"), line("Mochi")]), [2, 1, 1], "what someone writes in one go stays together")
 	is_equal(sizes([line("Mochi"), line("Mochi", "whispers to you"), line("Mochi")]), [1, 1, 1], "a whisper is apart")
 	is_equal(sizes([line(""), line(""), line("Mochi")]), [1, 1, 1], "everything the game says is for itself")
