@@ -1,0 +1,111 @@
+extends "res://tests/checks.gd"
+# The page of someone's character while they play: the camera sees their face, and as much of what they wear as it can
+
+const UPRIGHT := Vector2(390, 844)
+const WIDE := Vector2(1280, 720)
+# What the page covers there: from the left, the bottom and the top, in pixels
+const COVERS := { UPRIGHT: Vector3(0, 602, 0), WIDE: Vector3(420, 0, 0) }
+# Beside logs around the fire of everyone's camp, and in the round shelter in the west: x, z, and which way they look
+const BEHIND_THINGS: Array[Vector3] = [Vector3(0, 4, 0), Vector3(-5.9, -4, 0), Vector3(-5.9, -4, 0.98), Vector3(-79.92, 44.37, 2.97), Vector3(-80.57, 43.82, 1.92)]
+# How far away from someone a friend stands in front of them, in metres
+const CLOSE := 1.2
+
+var session: Session
+var world: World
+
+func run() -> void:
+	session = Session.new(Storage.new("user://test-dressing"), "http://127.0.0.1:1")
+	root.add_child(session)
+	world = World.new(session)
+	Ui.game = UiGame.new()
+	world.player.is_playing = true
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	for size: Vector2 in COVERS:
+		world.above.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		world.above.size = size
+		_behind_things(size)
+		_behind_a_friend(size)
+	world.free()
+	session.free()
+
+func _stand(x: float, z: float, yaw: float) -> void:
+	world.view.set_posing(false)
+	world.player.move_to(Pose.at(Vector3(x, Here.land.floor_height(x, z), z), yaw))
+	world.me.place(world.player.pose())
+
+# As the page does it, once it's there
+func _open(size: Vector2) -> void:
+	world.view.set_posing(true)
+	_cover(size)
+
+func _cover(size: Vector2) -> void: world.view.set_covered(COVERS[size].x, COVERS[size].y, COVERS[size].z)
+
+func _camera() -> Vector3: return world.orbit.place_at(world.view.eyes(), world.orbit.yaw)
+func _from_the_front() -> Vector3: return world.orbit.place_at(world.view.eyes(), world.player.yaw + MenuView.YAW, MenuView.PITCH)
+
+func _sees_face(from: Vector3, heads := PackedVector3Array()) -> bool:
+	var face := world.player.eyes()
+	return not ViewAside._is_behind_fire(from, face) and ViewAside._has_room(from, face, Extras.NONE, Land.NOTHING) and not ViewAside._is_behind_anyone(from, face, heads)
+
+# How much of the rest, from the feet to the chin
+func _hidden(from: Vector3) -> Array:
+	var body := world.player.body
+	var things := ViewAside._things_around(world.player.eyes(), OrbitCamera.FURTHEST, Extras.NONE)
+	return ViewAside.BODY.map(func(part: float) -> bool: return ViewAside._is_hidden(from, Vector3(body.x, body.y, body.z).lerp(world.player.eyes(), part), things, PackedVector3Array()))
+
+func _behind_things(size: Vector2) -> void:
+	var before := 0
+	var after := 0
+	for at in BEHIND_THINGS:
+		var what := "%d wide at (%.1f, %.1f)" % [size.x, at.x, at.y]
+		_stand(at.x, at.y, at.z)
+		_open(size)
+		before += _hidden(_from_the_front()).count(true)
+		after += _hidden(_camera()).count(true)
+		is_true(_sees_face(_camera()), "%s, sees their face" % what)
+		is_equal(_hidden(_camera()).slice(2), [false, false], "%s, and what they wear on their chest and around their neck" % what)
+		is_true(absf(angle_difference(world.player.yaw + MenuView.YAW, world.orbit.yaw)) + world.orbit.pitch - MenuView.PITCH <= ViewAside.FRONT_MOST + 0.01, "%s, not from the side and above at once" % what)
+		# The page may grow, or a phone be turned and back
+		var there := Vector2(world.orbit.yaw, world.orbit.pitch)
+		for i in 3:
+			_cover(size)
+			world.view.update(1.0)
+			is_equal(Vector2(world.orbit.yaw, world.orbit.pitch), there, "%s, stays where it is" % what)
+	is_true(after * 2 < before, "%d wide, a lot more to be seen: %d hidden, and %d straight from the front" % [size.x, after, before])
+
+# Whoever stands there when it's opened. It doesn't go after those who walk by later.
+func _behind_a_friend(size: Vector2) -> void:
+	var at := _meadow()
+	_stand(at.x, at.y, 0.0)
+	_open(size)
+	is_near(world.orbit.yaw, MenuView.YAW, "%d wide, straight from the front where there's nobody" % size.x, 0.001)
+	var friend := _friend(Vector3(at.x, Here.land.floor_height(at.x, at.y + CLOSE), at.y + CLOSE))
+	var heads := PackedVector3Array([friend.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE])
+	_cover(size)
+	is_true(_sees_face(_camera(), heads), "%d wide, past a friend" % size.x)
+	var there := world.orbit.yaw
+	is_true(absf(there - MenuView.YAW) > 0.1, "%d wide, who is in front of them" % size.x)
+	for i in 30:
+		friend.position.x += 0.1
+		world.view.update(1.0 / 60)
+		is_equal(world.orbit.yaw, there, "%d wide, stays there while they walk" % size.x)
+	_cover(size)
+	is_equal(world.orbit.yaw, there, "%d wide, nor does it go back and forth with them" % size.x)
+	world.others.erase("friend")
+	friend.free()
+
+# Room all around
+func _meadow() -> Vector2:
+	for x in range(-60, 60, 3):
+		for z in range(-60, 60, 3):
+			_stand(x, z, 0.0)
+			if Here.land.terrain_height(x, z) < 0.3: continue
+			if range(16).all(func(i: int) -> bool: return not _hidden(world.orbit.place_at(world.view.eyes(), i * TAU / 16, MenuView.PITCH, OrbitCamera.FURTHEST / 2)).has(true)): return Vector2(x, z)
+	is_true(false, "there's a meadow")
+	return Vector2.ZERO
+
+func _friend(at: Vector3) -> RemoteAvatar:
+	var friend := RemoteAvatar.new({ id = "friend", name = "Birch", look = world.me.animal.look, pose = Pose.at(at, 0.0).to_message(), floatie = false, light = false, fishing = null, carries = null, snack = null, snowball = false, emote = null, dance = null }, null)
+	root.add_child(friend)
+	world.others["friend"] = friend
+	return friend
