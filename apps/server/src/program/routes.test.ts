@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { setUpAccounts } from '../accounts';
 import { openDatabase } from '../database';
 
-/** These need a database of their own, which they empty: see the README. */
+/** These need a database of their own, which they empty: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 const hash = (secret: string) => new Bun.CryptoHasher('sha256').update(secret).digest('hex');

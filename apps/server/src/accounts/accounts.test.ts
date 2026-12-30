@@ -6,7 +6,7 @@ import { FIRST_LOOKS, lookAt, LOOKS_VERSION, randomLook, type Save } from '@camp
 import { setUpAccounts } from '.';
 import { openDatabase } from '../database';
 
-/** These need a database of their own, which they empty: see the README. */
+/** These need a database of their own, which they empty: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 

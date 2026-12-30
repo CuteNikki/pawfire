@@ -26,7 +26,7 @@ import { ModerationStore } from './moderation-store';
 import { moderationRoutes } from './routes';
 import { sendSlowly } from './slowly';
 
-/** These need a database of their own, which they empty: see the README. */
+/** These need a database of their own, which they empty: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 const HOUR = 60 * 60_000;
