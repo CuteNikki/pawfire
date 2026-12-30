@@ -4,8 +4,6 @@ extends RefCounted
 
 # A friend's "Join game" was pressed while the game is open: what's in there is what their own game has told Steam for that
 signal asked_to_join(link: String)
-# Steam was closed, which ends all of this
-signal ended
 # The keyboard on the screen
 signal closed_keyboard
 
@@ -45,9 +43,8 @@ func open(given: Object = null) -> void:
 	steam.new_launch_url_parameters.connect(func() -> void: asked_to_join.emit(launched_with()))
 	steam.get_ticket_for_web_api.connect(_hear_ticket)
 	steam.floating_gamepad_text_input_dismissed.connect(closed_keyboard.emit)
-	steam.steam_shutdown.connect(func() -> void:
-		steam = null
-		ended.emit())
+	# Steam was closed, which ends all of this
+	steam.steam_shutdown.connect(func() -> void: steam = null)
 
 func close() -> void:
 	if steam: steam.steamShutdown()
