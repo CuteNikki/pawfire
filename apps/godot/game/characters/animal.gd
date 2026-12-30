@@ -46,8 +46,6 @@ const ARM_LENGTH := 0.2
 ## Where the paw begins.
 const WRIST := -0.12
 const WRIST_TO_PAW := ARM_LENGTH + WRIST
-const BELL_AT := Vector3(0, 0.475, 0.158)
-const BELL_MIDDLE := Vector3(0, -0.042, 0.016)
 const NECK := HEAD_AT - CHEST_AT
 const LEFT_SHOULDER := ARM_AT - CHEST_AT
 const RIGHT_SHOULDER := Vector3(-0.112, 0.095, 0)
@@ -77,18 +75,6 @@ const IS_ONE := 1 << 3
 ## The layer of whoever has a lantern or torch. A lamp needs it left out of its `shadow_caster_mask`: so close to it, they would keep
 ## its light off half of everything around them, and off themselves.
 const HAS_LIGHT := 1 << 2
-## The longest a step of its bell may be, in seconds.
-const BELL_STEP := 1.0 / 60
-## How soon it stops swinging, also in water. How far it gets to the sides, ahead and back, in radians, and how much of its speed is left
-## when something stops it. How hard a landing kicks it ahead, and someone who gets faster or slower, for each m/s.
-const BELL_SLOWS := 5.0
-const BELL_SLOWS_WET := 24.0
-const BELL_ASIDE := 0.8
-const BELL_AHEAD := 0.7
-const BELL_BACK := 0.05
-const BELL_BOUNCES := 0.35
-const BELL_LANDS := 1.1
-const BELL_STOPS := 0.1
 ## How long a blink lasts, in seconds, how long until it blinks again, and so many times until that starts over.
 const BLINK := 0.12
 const BLINK_EVERY := Vector2(1.5, 5.5)
@@ -113,8 +99,6 @@ const JUMPS_LAST := 0.95
 ## How long a tail burns, and how long that shows on a face.
 const BURN_SECONDS := 3.4
 const HURT_SECONDS := 5.0
-## How far the bell gives way to the ground when the cat lies on it, in metres.
-const TUCK := 0.01
 ## How long the little jump lasts with which something new is put on, in seconds.
 const BOUNCES := 0.4
 ## From the middle of a paw to where it touches something, and how far an arm stretches.
@@ -548,8 +532,8 @@ var pose := Joints.new()
 var wings := Wings.new()
 var wet: Wet
 var snow := SnowCap.new()
-## How fast its bell swings, in radians a second, or 0 without one.
-var bell_speed := 0.0
+## How fast it swings is 0 for those who have none.
+var bell := Bell.new()
 
 var _skeleton := Skeleton3D.new()
 var _mesh := MeshInstance3D.new()
@@ -815,10 +799,6 @@ var _ring_goes := 1.0
 var _swings_around := Vector2.ZERO
 ## Whether it was updated before.
 var _has_moved := false
-var _bell_x := 0.0
-var _bell_z := 0.0
-var _bell_speed_x := 0.0
-var _bell_speed_z := 0.0
 var _floatie: MeshInstance3D
 var _tries_floatie := false
 ## How far it's blown up: 0 for no floatie, 1 once it's whole.
@@ -838,7 +818,7 @@ func _init(first_look: Dictionary, level := 0) -> void:
 	blinks.fill(BLINK)
 	_blinks = Rounds.new(blinks, BLINK_EVERY)
 	_paint.shader = preload("res://game/characters/character.gdshader")
-	_paint.set_shader_parameter(&"bell_middle", BELL_MIDDLE)
+	_paint.set_shader_parameter(&"bell_middle", Bell.MIDDLE)
 	_paint.set_shader_parameter(&"soles", CharacterShapes.info.soles)
 	_face = Face.new(_paint)
 	_paint.next_pass = line() if has_lines else null
@@ -884,7 +864,7 @@ func set_look(to: Dictionary) -> void:
 	_has_bell = look.neck == "collar"
 	_has_back = look.back != "none"
 	_is_neck_moved = _neck_out() != 0.0
-	if not _has_bell: bell_speed = 0.0
+	if not _has_bell: bell.speed = 0.0
 	_left_hangs.far = INF
 	_right_hangs.far = INF
 	_sleeve = CharacterShapes.info.besideArm[look.clothes].sleeve
@@ -896,7 +876,7 @@ func set_look(to: Dictionary) -> void:
 	_show_shape(_key == "")
 	if _floatie: _color_floatie()
 	# Not over and over while someone mixes a color
-	if _bounce > BOUNCES: _bell_speed_z += 4.0
+	if _bounce > BOUNCES: bell.nudge()
 	_bounce = 0.0
 	_update_face(State.new(), 0.0)
 	if is_new: _stand_there()
@@ -934,7 +914,7 @@ func _become(species: String) -> void:
 	var spine: Array = CharacterShapes.info.tail
 	for i in Tail.PARTS:
 		add.call("tail %d" % i, TAIL + i - 1 if i else HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else HIPS_AT))
-	add.call("bell", CHEST, BELL_AT - CHEST_AT)
+	add.call("bell", CHEST, Bell.AT - CHEST_AT)
 	add.call("left upper", LEFT_ARM, Vector3.ZERO)
 	add.call("left paw", LEFT_ARM, Vector3.ZERO)
 	add.call("right upper", RIGHT_ARM, Vector3.ZERO)
@@ -1389,7 +1369,7 @@ func _shakes() -> bool: return emote == &"" or (emote == &"sit" and wet.soaked !
 ## How hard it shakes the water out of its fur, up to 1.
 func shaking() -> float: return wet.shaking() if _shakes() else 0.0
 ## Whether there's nothing to hear of it but its feet.
-func is_quiet() -> bool: return not (bell_speed or _under or _swims or is_burning() or emote == &"pat" or (_shakes() and wet.is_dripping()))
+func is_quiet() -> bool: return not (bell.speed or _under or _swims or is_burning() or emote == &"pat" or (_shakes() and wet.is_dripping()))
 ## What's still dripping of it: feet, belly, all or an empty name.
 func soaked() -> StringName: return wet.soaked if wet.is_dripping() else &""
 ## Whether it bows down for a pat, which every other emote waits for.
@@ -1606,7 +1586,9 @@ func update(state: State, seconds: float) -> void:
 	if not is_far or _swings >= FAR_SWINGS:
 		_swing_tail(state, _swings)
 		_swings = 0.0
-	if _has_bell: _swing_bell(state, seconds)
+	if _has_bell:
+		if _landed == 0.0: bell.land(_drops, in_water)
+		bell.update(pose, _stride, state.speed, state.speed - _usual_speed, in_water, seconds)
 	if _cloth: _swing_cloth(state, seconds)
 	if _has_back or _is_neck_moved: _turn_back()
 	_update_face(state, seconds)
@@ -2954,31 +2936,6 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_nod_before = nod
 
 
-## The bell trails behind the body like a little pendulum. What's heard of it goes by how fast it really swings.
-func _swing_bell(state: State, seconds: float) -> void:
-	var to_z := (pose.sway + pose.chest_sway) * -2.5 + (pose.twist + pose.chest_twist) * -0.8 + sin(_stride) * minf(1.0, state.speed) * 0.25
-	var to_x := pose.hop * -4.0 + (pose.lean + pose.chest_lean) * -0.5 * (1.0 - pose.bell_tuck) + (state.speed - _usual_speed) * BELL_STOPS
-	if _landed == 0.0: _bell_speed_x -= _drops * BELL_LANDS * (1.0 - in_water)
-	var before := Vector2(_bell_x, _bell_z)
-	var slows := lerpf(BELL_SLOWS, BELL_SLOWS_WET, in_water)
-	# Those who can't be seen move seldom, and with steps that long it would swing more and more, and ring, all by itself
-	var steps := ceili(seconds / BELL_STEP)
-	var step := seconds / maxi(1, steps)
-	for i in steps:
-		_bell_speed_z += ((to_z - _bell_z) * 160.0 - _bell_speed_z * slows) * step
-		_bell_speed_x += ((to_x - _bell_x) * 160.0 - _bell_speed_x * slows) * step
-		_bell_z += _bell_speed_z * step
-		_bell_x += _bell_speed_x * step
-		# Backwards there is a chest in the way. Whatever stops it, it comes back from there.
-		if absf(_bell_z) > BELL_ASIDE:
-			_bell_z = signf(_bell_z) * BELL_ASIDE
-			_bell_speed_z *= -BELL_BOUNCES
-		if _bell_x > BELL_BACK or _bell_x < -BELL_AHEAD:
-			_bell_x = clampf(_bell_x, -BELL_AHEAD, BELL_BACK)
-			_bell_speed_x *= -BELL_BOUNCES
-	bell_speed = before.distance_to(Vector2(_bell_x, _bell_z)) / seconds if seconds else 0.0
-
-
 ## What's on the back is moved out by what's below it: which way that is depends on how the chest is turned. A cape falls onto someone
 ## who lies there, and is held close to the body by a swim ring.
 func _turn_back() -> void:
@@ -3072,8 +3029,8 @@ func _show_bones() -> void:
 	for i in Tail.PARTS: bones.set_bone_pose_rotation(TAIL + i, _tail.turns[i])
 	bones.set_bone_pose_scale(TAIL, _tail.size)
 	if _has_bell:
-		bones.set_bone_pose_rotation(BELL, _turned(_bell_x, 0.0, _bell_z))
-		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
+		bones.set_bone_pose_rotation(BELL, _turned(bell.back, 0.0, bell.aside))
+		bones.set_bone_pose_position(BELL, Bell.AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * Bell.TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
 	if _arms_shown:
 		_show_arms_to_cape()
