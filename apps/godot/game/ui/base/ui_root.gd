@@ -56,10 +56,13 @@ func _measure() -> void:
 	Ui.is_calm = Settings.of(&"less_motion")
 	Ui.safe = _safe_edges(window, density)
 	if theme and before == [Ui.size, Ui.density, Ui.is_dark, Ui.text_scale, Ui.is_calm, Ui.safe]: return
-	var is_same_look := theme != null and before.slice(1, 4) == [Ui.density, Ui.is_dark, Ui.text_scale] and _small_before == Ui.is_small()
-	_small_before = Ui.is_small()
+	var is_same_look := theme != null and before.slice(1, 4) == [Ui.density, Ui.is_dark, Ui.text_scale] and _sizes_before == _sizes()
+	_sizes_before = _sizes()
 	if not is_same_look: theme = UiTheme.make()
 	changed.emit()
+
+# What the theme goes by of how large the screen is
+static func _sizes() -> Array[bool]: return [Ui.is_small(), Ui.is_tiny(), Rows.is_tight(), Ui.is_short()]
 
 # Godot doesn't know it in browsers
 func _prefers_dark() -> bool:
@@ -72,7 +75,7 @@ func _prefers_dark() -> bool:
 
 var _dark_query: JavaScriptObject
 var _on_dark: JavaScriptObject
-var _small_before := false
+var _sizes_before: Array[bool] = []
 var _shown_theme := []
 
 # Around the notch and the bar at the bottom of phones, and what the page has behind the bars of the browser (`pawfireOver` of shell.html)
