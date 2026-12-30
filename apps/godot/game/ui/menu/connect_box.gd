@@ -15,9 +15,14 @@ const TAKEN := {
 	"discord": "That Discord already has a Pawfire account. Nothing was changed. To use that one here, delete this account, continue with Discord, and connect Steam there. Your characters stay on this device.",
 	"steam": "Your Steam already has a Pawfire account. Nothing was changed. To connect Steam here, sign out, continue with Steam, delete that account, and come back.",
 }
+# Before anything happens, whose account it's going to be, as several may play on one computer: who that is, and who plays in Steam
+const WHOSE := {
+	"discord": "Your Discord gets connected to the Pawfire account of %s from Steam, to sign in with both, also in a browser.",
+	"steam": "%s from Steam gets connected to the Pawfire account of %s from Discord, to sign in with both.",
+}
 const NAMES := { "discord": "Discord", "steam": "Steam" }
 
-func mounted() -> void: watch(&"connected", &"connecting")
+func mounted() -> void: watch(&"connected", &"connecting", &"person")
 
 # Which one their account lacks, or "" if there's nothing to connect
 static func lacks() -> String:
@@ -33,7 +38,7 @@ func render() -> Variant:
 	var how: String = connecting.get("state", "") if connecting.get("to") == to else ""
 	if how == "waiting":
 		return H.column([
-			H.text("Go on in your browser. After that, Discord is connected.", &"Large"),
+			H.text("Go on in your browser. The Discord you pick there gets connected to the Pawfire account of %s." % Ui.game.steam_name(), &"Large"),
 			H.grid(2, [
 				H.button("Open again", &"Primary", Ui.game.open_connect, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 				H.button("Cancel", &"Outline", Ui.game.cancel_connect, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
@@ -43,8 +48,9 @@ func render() -> Variant:
 	if "%s" in problem: problem = problem % NAMES[to]
 	var more := { &"least": Vector2(0, 40), &"is_off": how == "starting" }
 	if to == "discord": more[&"icon"] = &"discord"
+	var player := Ui.game.steam_name()
 	return H.column([
+		H.text(WHOSE[to] % (player if to == "discord" else [player, AccountPage.name_of()]), &"Muted"),
 		H.button("Connect " + NAMES[to], &"Outline", Ui.game.connect_discord if to == "discord" else Ui.game.connect_steam, more),
-		H.text(problem, &"Problem") if problem else
-			H.text("Then you can also sign in with Discord, and in the browser version." if to == "discord" else "Then you can also sign in with Steam.", &"Muted"),
+		H.text(problem, &"Problem") if problem else null,
 	], 12)
