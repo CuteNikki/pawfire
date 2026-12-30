@@ -10,6 +10,7 @@ const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
 const ONLY_LEADER := "Only the leader of the party can do that"
 const BLOCKED := "You blocked {name}. Unblock them first"
+const OTHER_PARTY := "You're in another party now. Send it again if they should read this"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 const FAILED := "That didn't work. Try again in a moment."
 const UNHEARD := "You aren't connected right now. Send it again in a moment"
@@ -26,8 +27,13 @@ static var seen := []
 # Whom the line answers: whoever whispered last when it was begun, or nobody if it's empty. Null for all other lines.
 static var answers: Variant = null
 
-# The player has written that much. Whoever whispers from then on isn't meant.
+# The party they were in when the line was begun, or "". Null while there is none.
+static var begun_in: Variant = null
+
+# The player has written that much. Whoever whispers from then on isn't meant, nor is a party that they join.
 static func follow(line: String) -> void:
+	if not line: begun_in = null
+	elif begun_in == null: begun_in = UiState.the.party.get("id", "")
 	if not Commands.is_reply(line): answers = null
 	elif answers == null: answers = circle().last
 
@@ -339,6 +345,10 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
 		return { text = "", closes = false }
+	if begun_in != null and begun_in != UiState.the.party.id:
+		begun_in = UiState.the.party.id
+		tell(OTHER_PARTY, "error")
+		return { text = line, closes = false }
 	if not Ui.game.is_barred("chat"): Ui.game.say_to_party(message)
 	return { text = "", closes = true }
 

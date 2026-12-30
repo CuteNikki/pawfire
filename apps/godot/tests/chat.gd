@@ -193,6 +193,7 @@ func refused() -> void:
 	await held_keys(chat)
 	await whispers_to_whom(chat)
 	await answers_whom(chat)
+	await another_party(chat)
 	await one_name_in_another(chat)
 	only_leaders()
 	await nothing_sent(chat)
@@ -426,6 +427,44 @@ func answers_whom(chat: ChatBox) -> void:
 	state.change({ &"whisper_to": {}, &"players": before[0], &"last_whisper": before[1] })
 	await _types(chat, "")
 
+# What was written for one party isn't for the next one, unless the player says so
+func another_party(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := state.party
+	var members := [_one("m1", "Ada"), _one("m2", "Bee")].map(func(one: Dictionary) -> Dictionary: return one.merged({ player = null, isOnline = true, inMenu = true, camp = null }))
+	var party := func(id: String) -> Dictionary: return { id = id, you = "m1", leader = "m1", isPublic = false, comesAlong = false, waiting = [], members = members }
+	var sends := func(wanted: Array, said: String, about: String) -> void:
+		Ui.game.to_party.clear()
+		state.change({ &"chat": [] })
+		chat._field.grab_focus()
+		_press(KEY_ENTER)
+		is_equal([Ui.game.to_party, state.chat.map(func(line: Dictionary) -> String: return line.parts[0].text)], [wanted, [said] if said else []], about)
+		await process_frame
+	for line: String in ["secret", "/pc secret"]:
+		chat.open()
+		await _types(chat, "")
+		state.change({ &"party": party.call("p"), &"to_party": line == "secret", &"whisper_to": {} })
+		await _types(chat, line)
+		state.change({ &"party": {} })
+		await sends.call([], ChatTalk.NO_PARTY, line + " for a party that ended")
+		state.change({ &"party": party.call("q") })
+		await sends.call([], ChatTalk.OTHER_PARTY, "isn't for the next one")
+		_press(KEY_ENTER, "", true)
+		is_equal(Ui.game.to_party, [], "nor for holding Enter")
+		await sends.call(["secret"], "", "until it's sent once more")
+		chat.open()
+		await _types(chat, line)
+		await sends.call(["secret"], "", "and a new line is for the new one")
+	chat.open()
+	state.change({ &"party": party.call("p") })
+	await _types(chat, "hello")
+	state.change({ &"party": party.call("q") })
+	state.write_to()
+	await sends.call(["hello"], "", "as is what's there when the player picks it")
+	state.change({ &"party": before, &"to_party": false })
+	chat.open()
+	await _types(chat, "")
+
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
 func nothing_sent(chat: ChatBox) -> void:
 	var state := UiState.the
@@ -457,6 +496,8 @@ class Says:
 	var asked: Array[String] = []
 	var whispers := {}
 	func whisper(text: String, id: String) -> void: whispers[id] = text
+	var to_party: Array[String] = []
+	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}
 	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
 	# What the leader did, and to whom

@@ -44,6 +44,8 @@ func mounted() -> void:
 	add_child(_wait)
 
 func _hear(name: StringName) -> void:
+	# The player picked it just now, so what's there already is for this party
+	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
 	if name != &"account": return
 	# What they were about to write isn't for whoever sits here next either
