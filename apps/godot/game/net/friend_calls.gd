@@ -21,15 +21,20 @@ const ASKS := {
 var session: Session
 # The number of the last question, as an older answer may come later
 var last_asked := 0
+# Those the player just blocked, by all their ids, and the number of the first question whose answer knows about it
+var _blocking := {}
 
 func _init(its_session: Session) -> void: session = its_session
 
 # "friend", "asking", "asked" or "blocked", or "" for someone at the camp who is nothing of that
 func relation_to(player: String) -> String:
-	if session.friends.get("unheard", {}).has(player): return "blocked"
+	if _blocking.has(player) or session.friends.get("unheard", {}).has(player): return "blocked"
 	for kind: String in KINDS:
 		for one: Dictionary in session.friends.get(KINDS[kind], []): if one.player == player: return kind
 	return ""
+
+# Whether the server hasn't said yet that it blocked someone. Until then, they may still be in the player's party.
+func is_blocking() -> bool: return INF in _blocking.values()
 
 # Everyone at the camp who is a friend, or in the player's party, by their ids
 func close_ones() -> Dictionary:
@@ -60,6 +65,7 @@ func read() -> void:
 	if not answer or number != last_asked: return
 	var muted := {}
 	for id: String in answer.muted: muted[id] = true
+	for id: String in _blocking.keys(): if _blocking[id] <= number: _blocking.erase(id)
 	session.update({ friends = answer, muted = muted })
 
 # Whenever someone signs in or out
@@ -68,6 +74,7 @@ func check() -> void:
 		read()
 		return
 	last_asked += 1
+	_blocking.clear()
 	session.update({ friends = {} })
 
 # Does something about a friend, and shows what came of it. False when it didn't work.
@@ -96,12 +103,27 @@ func drop(id: String) -> bool: return await change("DELETE", "%s/%s" % [ADDRESS,
 func invite(id: String) -> bool: return await change("POST", "%s/%s/invite" % [ADDRESS, id])
 func block(id: String) -> bool:
 	var who := session.chat.who_is(id, called(id))
+	var ids := _hold_back(id)
 	var answer := await session.api.ask("POST", "%s/%s/block" % [ADDRESS, id])
+	var is_staff: bool = answer.get("body") is Dictionary and answer.body.get("result") == "staff"
+	var worked := session.api.is_fine(answer) and not is_staff
+	_settle(ids, worked)
 	await read()
-	if not session.api.is_fine(answer): return false
-	if not answer.body is Dictionary or answer.body.get("result") != "staff": return true
-	session.chat.add_about(who, IS_STAFF, "error")
-	return false
+	if session.api.is_fine(answer) and is_staff: session.chat.add_about(who, IS_STAFF, "error")
+	return worked
+
+# Nothing goes to someone from the moment that the player blocks them, by their id at the camp or that of the friendship. Returns
+# all that they go by, for `_settle` once the server has answered, right before it's asked again.
+func _hold_back(id: String) -> Array:
+	var ids := [id]
+	for one: Dictionary in session.friends.get("friends", []): if id in [one.id, one.player]: ids = [one.id, one.player].filter(func(known: Variant) -> bool: return known != null)
+	for known: String in ids: _blocking[known] = INF
+	return ids
+
+func _settle(ids: Array, is_blocked: bool) -> void:
+	for id: String in ids:
+		if is_blocked: _blocking[id] = last_asked + 1
+		else: _blocking.erase(id)
 
 func unblock(id: String) -> bool: return await change("DELETE", "%s/%s" % [BLOCKS, id])
 
@@ -146,9 +168,11 @@ func ask(player: String, called: String) -> void:
 func block_player(player: String, called: String) -> void:
 	if not has_account(): return
 	var who := session.chat.who_is(player, called)
+	var ids := _hold_back(player)
 	var answer := await session.api.send("POST", BLOCKS, { player = player })
-	read()
 	var result: String = answer.get("result", "")
+	_settle(ids, result in ["blocked", "guest"])
+	read()
 	match result:
 		"blocked": session.chat.add_about(who, "You blocked {name}")
 		"guest": session.chat.add_about(who, "You blocked {name} for a day, as they play without an account")

@@ -178,6 +178,8 @@ func has_parties() -> bool: return UiState.the.account != &""
 func is_barred(_from: String) -> bool: return false
 # What someone is to the player: "friend", "asking", "asked", "blocked" or ""
 func relation_to(_id: String) -> String: return ""
+# Whether the player just blocked someone, who may still be in their party
+func is_blocking() -> bool: return false
 
 # --- Playing
 func emote(_name: String, _move := "") -> void: pass

@@ -111,6 +111,7 @@ func picked() -> void:
 	Ui.game = UiGame.new()
 	var ui := GameUi.new()
 	root.add_child(ui)
+	is_true(ui.chat._wait.time_left > 0, "lines from before it was there go, too")
 	state.change({ &"to_party": true })
 	ui.chat.open("only for the party")
 	ui.menu.join({})
@@ -121,8 +122,9 @@ func picked() -> void:
 	ui.queue_free()
 	await process_frame
 
-func _press(key: Key, letter := "") -> void:
+func _press(key: Key, letter := "", is_held := false) -> void:
 	var event := InputEventKey.new()
+	event.echo = is_held
 	event.keycode = key
 	event.unicode = letter.unicode_at(0) if letter else 0
 	event.pressed = true
@@ -189,6 +191,11 @@ func refused() -> void:
 	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
 	await what_is_highlighted(chat)
 	await one_word_or_two(chat)
+	await held_keys(chat)
+	await whispers_to_whom(chat)
+	await answers_whom(chat)
+	await another_party(chat)
+	await signed_out(chat)
 	await one_name_in_another(chat)
 	only_leaders()
 	await nothing_sent(chat)
@@ -328,6 +335,196 @@ func one_word_or_two(chat: ChatBox) -> void:
 	is_equal(Ui.game.asked, ["b", "b"], "asks the one who was picked")
 	state.change({ &"players": before })
 
+# Everyone reads what's written only if the player wants that
+func held_keys(chat: ChatBox) -> void:
+	var state := UiState.the
+	var bee := { id = "b", name = "Bee" }
+	chat.open()
+	state.change({ &"whisper_to": bee })
+	await _types(chat, "no")
+	_press(KEY_BACKSPACE)
+	for i in 3: _press(KEY_BACKSPACE, "", true)
+	is_equal([chat._field.text, state.whisper_to], ["", bee], "holding Backspace only takes the text away")
+	_press(KEY_BACKSPACE)
+	is_equal(state.whisper_to, {}, "pressing it once more is for whom it was")
+
+# A whisper only goes to someone if it's clear who that is: nobody comes first for having whispered last, or for being here
+func whispers_to_whom(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := [state.players, state.friends, state.last_whisper]
+	var friend := func(id: String, called: String, is_online: bool) -> Dictionary: return { id = id, name = called, look = null, player = null, isOnline = is_online }
+	var bees := { b = _one("b", "Bee"), c = _one("c", "Bee") }
+	var whispers := func(line: String, wanted: Dictionary, why: String) -> void:
+		Ui.game.whispers = {}
+		chat.open()
+		await _types(chat, "")
+		for i in line.length(): await _types(chat, line.left(i + 1))
+		# The menu takes it when it opens
+		chat._field.grab_focus()
+		_press(KEY_ENTER)
+		is_equal([Ui.game.whispers, state.whisper_to], [wanted, {}] if not wanted else [wanted, state.whisper_to], "%s, %s" % [line, why])
+		await process_frame
+		ChatTalk.write_to_everyone()
+	state.change({ &"players": bees, &"last_whisper": "c" })
+	for line: String in ["/w bee", "/w @bee", "/w bee secret"]: await whispers.call(line, {}, "with two of them")
+	state.change({ &"players": { b = bees.b }, &"friends": { friends = [friend.call("f", "Bee", true)] }, &"last_whisper": "" })
+	for line: String in ["/w bee", "/w bee secret"]: await whispers.call(line, {}, "a stranger here, and a friend elsewhere")
+	state.change({ &"friends": { friends = [friend.call("f", "Bee Two", false)] } })
+	await whispers.call("/w bee two secret", {}, "a friend who isn't online")
+	await whispers.call("/w bee secret", { b = "secret" }, "someone else")
+	# From the menu, where names are enough
+	state.change({ &"phase": &"menu", &"players": {}, &"friends": { friends = [friend.call("f", "Bee", true), friend.call("g", "Bee", true)] } })
+	ChatTalk.write_to_everyone()
+	await whispers.call("bee", {}, "two friends")
+	await _types(chat, "be")
+	await _types(chat, "bee")
+	_press(KEY_DOWN)
+	_press(KEY_ENTER)
+	is_equal(state.whisper_to.get("id"), "f", "until one is picked")
+	state.change({ &"whisper_to": {}, &"phase": &"playing", &"players": before[0], &"friends": before[1], &"last_whisper": before[2] })
+	await _types(chat, "")
+
+# An answer is for whoever had whispered when it was begun
+func answers_whom(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := [state.players, state.last_whisper]
+	var here := { b = _one("b", "Bee"), c = _one("c", "Cat") }
+	for word: String in ["/r", "/reply"]:
+		state.change({ &"players": here, &"last_whisper": "b" })
+		Ui.game.whispers = {}
+		chat.open()
+		await _types(chat, "")
+		await _types(chat, word)
+		state.change({ &"last_whisper": "c" })
+		await _types(chat, word + " secret")
+		is_true("Bee" in _labels(chat) and "Cat" not in _labels(chat), "%s shows whom" % word)
+		_press(KEY_ENTER)
+		is_equal([Ui.game.whispers, state.whisper_to.get("id")], [{ b = "secret" }, "b"], "%s, while Cat whispers" % word)
+		await process_frame
+		chat.open()
+		await _types(chat, word + " hello")
+		_press(KEY_ENTER)
+		is_equal(Ui.game.whispers.get("c"), "hello", "the next one is for Cat")
+		await process_frame
+		# Whoever it was for leaves
+		chat.open()
+		await _types(chat, word)
+		state.change({ &"players": { b = here.b }, &"last_whisper": "b" })
+		await _types(chat, word + " secret")
+		_press(KEY_ENTER)
+		is_equal([Ui.game.whispers.get("b"), chat._text], ["secret", word + " secret"], "nor does Bee get what was for Cat")
+		await _types(chat, "/ro")
+		await _types(chat, word + " hello")
+		_press(KEY_ENTER)
+		is_equal(Ui.game.whispers.get("b"), "hello", "until it's begun anew")
+		await process_frame
+	state.change({ &"last_whisper": "", &"whisper_to": {} })
+	chat.open()
+	await _types(chat, "/r")
+	state.change({ &"last_whisper": "b" })
+	await _types(chat, "/r hi")
+	_press(KEY_ENTER)
+	is_equal(chat._text, "/r hi", "there was nobody to answer")
+	state.change({ &"whisper_to": {}, &"players": before[0], &"last_whisper": before[1] })
+	await _types(chat, "")
+
+# What was written for one party isn't for the next one, unless the player says so
+func another_party(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := state.party
+	var members := [_one("m1", "Ada"), _one("m2", "Bee")].map(func(one: Dictionary) -> Dictionary: return one.merged({ player = null, isOnline = true, inMenu = true, camp = null }))
+	var party := func(id: String) -> Dictionary: return { id = id, you = "m1", leader = "m1", isPublic = false, comesAlong = false, waiting = [], members = members }
+	var sends := func(wanted: Array, said: String, about: String) -> void:
+		Ui.game.to_party.clear()
+		state.change({ &"chat": [] })
+		chat._field.grab_focus()
+		_press(KEY_ENTER)
+		is_equal([Ui.game.to_party, state.chat.map(func(line: Dictionary) -> String: return line.parts[0].text)], [wanted, [said] if said else []], about)
+		await process_frame
+	for line: String in ["secret", "/pc secret"]:
+		chat.open()
+		await _types(chat, "")
+		state.change({ &"party": party.call("p"), &"to_party": line == "secret", &"whisper_to": {} })
+		await _types(chat, line)
+		state.change({ &"party": {} })
+		await sends.call([], ChatTalk.NO_PARTY, line + " for a party that ended")
+		state.change({ &"party": party.call("q") })
+		await sends.call([], ChatTalk.OTHER_PARTY, "isn't for the next one")
+		_press(KEY_ENTER, "", true)
+		is_equal(Ui.game.to_party, [], "nor for holding Enter")
+		state.change({ &"chat": [] })
+		_press(KEY_ENTER)
+		for sending: Callable in [chat._on_sent, chat._submit]: for i in 2: sending.call()
+		is_equal([Ui.game.to_party, state.chat, chat._text], [[], [], line], "nor for pressing it twice")
+		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		await sends.call(["secret"], "", "until it's sent once more")
+		chat.open()
+		await _types(chat, line)
+		await sends.call(["secret"], "", "and a new line is for the new one")
+	chat.open()
+	state.change({ &"party": party.call("p") })
+	await _types(chat, "hello")
+	state.change({ &"party": party.call("q") })
+	state.write_to()
+	await sends.call(["hello"], "", "as is what's there when the player picks it")
+	state.change({ &"party": before, &"to_party": false })
+	chat.open()
+	await _types(chat, "")
+
+# Whoever sits there next sees neither whom the account wrote to nor what, and what they write goes to nobody by itself
+func signed_out(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := {}
+	for part: StringName in SessionBridge.SAME + SessionBridge.NAMES + [&"players", &"chat", &"camp"]: before[part] = state.get(part)
+	var session := Session.new(Storage.new("user://test-chat"), "http://127.0.0.1:1")
+	root.add_child(session)
+	var bridge := SessionBridge.new(session)
+	var bee := { id = "f", name = "Bee", look = null, player = null, isOnline = true }
+	session.update({ account = "signed-in", friends = { friends = [bee], asking = [], asked = [], blocked = [] } })
+	chat.open()
+	state.change({ &"whisper_to": { id = "f", name = "Bee", friend = "f" } })
+	await _types(chat, "secret")
+	is_true("Bee" in _labels(chat), "writes to a friend in the menu")
+	session.update({ account = "guest" })
+	await process_frame
+	is_equal(["Bee" in _labels(chat), chat._field.text, chat._field.placeholder_text, state.whisper_to, session.whisper_to], [false, "", "Who is it for?", {}, {}], "signed out")
+	Ui.game.whispers = {}
+	await _types(chat, "hello")
+	chat._submit()
+	is_equal([chat._text, state.chat[-1].parts[0].text], ["hello", "Pick who that is for first"], "a line for nobody stays")
+	await _types(chat, "")
+	# At a camp, everyone reads what isn't for anybody. It may also end elsewhere, while they type or between two lines.
+	session.camp = { about = Camps.EVERYONES_CAMP, mayChange = false }
+	session.update({ phase = "playing" })
+	for way: String in ["typing", "a command", "between"]:
+		ChatTalk.is_cut_off = false
+		Ui.game.said.clear()
+		session.update({ account = "signed-in" })
+		chat.open()
+		state.change({ &"whisper_to": {} if way == "a command" else { id = "f", name = "Bee", friend = "f" } })
+		await _types(chat, { "typing": "the sec", "a command": "/w bee the sec", "between": "" }[way])
+		if way == "between": chat.close()
+		session.update({ account = "guest" })
+		await process_frame
+		is_equal([chat.is_open, chat._field.text if chat.is_open else ""], [way != "between", ""], "what they type on goes into the chat, " + way)
+		chat.open()
+		await _types(chat, "ret")
+		for i in 2: chat._on_sent()
+		is_equal([Ui.game.said, chat._text, state.chat[-1].parts[0].text], [[], "ret", ChatTalk.SIGNED_OUT], "nobody reads the rest, " + way)
+		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		chat._on_sent()
+		is_equal(Ui.game.said, ["ret"], "until they want that, " + way)
+		chat.open()
+		await _types(chat, "hello")
+		chat._on_sent()
+		is_equal(Ui.game.said, ["ret", "hello"], "and it's asked only once, " + way)
+	session.changed.disconnect(bridge._hear)
+	state.changed.disconnect(bridge._hear_interface)
+	session.free()
+	state.change(before)
+
+func _labels(chat: ChatBox) -> Array: return chat.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
+
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
 func nothing_sent(chat: ChatBox) -> void:
 	var state := UiState.the
@@ -359,6 +556,10 @@ class Says:
 	var asked: Array[String] = []
 	var whispers := {}
 	func whisper(text: String, id: String) -> void: whispers[id] = text
+	var said: Array[String] = []
+	func say(text: String) -> void: said.append(text)
+	var to_party: Array[String] = []
+	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}
 	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
 	# What the leader did, and to whom

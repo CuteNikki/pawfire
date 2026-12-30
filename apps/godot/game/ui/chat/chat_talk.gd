@@ -10,6 +10,9 @@ const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
 const ONLY_LEADER := "Only the leader of the party can do that"
 const BLOCKED := "You blocked {name}. Unblock them first"
+const BLOCKING := "You're blocking someone right now. Send it again in a moment"
+const OTHER_PARTY := "You're in another party now. Send it again if they should read this"
+const SIGNED_OUT := "You're signed out now. Send it again if everyone should read this"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 # Several lines that the player asked for, to read in the open chat: its `tone`
 const LIST := "list"
@@ -25,6 +28,29 @@ static var meant := {}
 # And everyone who was there to pick from meanwhile
 static var seen := []
 
+# Whom the line answers: whoever whispered last when it was begun, or nobody if it's empty. Null for all other lines.
+static var answers: Variant = null
+
+# The party they were in when the line was begun, or "". Null while there is none.
+static var begun_in: Variant = null
+
+# How long nobody can send a line again after a question whether it should really go there, in ms. Whoever pressed Enter twice hasn't
+# read that yet.
+const READING := 1000
+static var _asked_at := -READING
+
+# Whether the account ended while the player wrote, or had someone picked. They may still be writing on, for whoever that was.
+static var is_cut_off := false
+
+# The player has written that much. Whoever whispers from then on isn't meant, nor is a party that they join.
+static func follow(line: String) -> void:
+	if not line:
+		begun_in = null
+		_asked_at = -READING
+	elif begun_in == null: begun_in = UiState.the.party.get("id", "")
+	if not Commands.is_reply(line): answers = null
+	elif answers == null: answers = circle().last
+
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
 # --- Who there is to write to
@@ -38,7 +64,7 @@ static func circle() -> Dictionary:
 	var wrote := (others() + elsewhere).filter(_is_last)
 	return Commands.NOBODY.merged({
 		meant = meant, seen = seen,
-		last = wrote[0] if wrote else {},
+		last = answers if answers != null else wrote[0] if wrote else {},
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
 		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),
 		role = "" if not state.party else "leader" if state.party.leader == state.party.you else "member",
@@ -225,7 +251,7 @@ static func set_party(action: String, to := {}) -> void:
 static func who_sees(text: String) -> Dictionary:
 	var state := UiState.the
 	var to: String = state.whisper_to.get("id", "")
-	var is_on: bool = text.strip_edges() and not text.begins_with("/") and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to))
+	var is_on: bool = text.strip_edges() and not text.begins_with("/") and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to) and Ui.game.relation_to(to) != "blocked")
 	return { on = is_on, to = to if is_on else "" }
 
 # Whether nobody would hear of what was typed, see Commands.read
@@ -238,6 +264,7 @@ static func _is_lost(asked: Dictionary, line: String) -> bool:
 
 # What comes of a typed line: { text: what stays in the field, closes: whether the chat is done }
 static func send(line: String) -> Dictionary:
+	if Time.get_ticks_msec() - _asked_at < READING: return { text = line, closes = false }
 	var asked := Commands.read(line, others(), circle())
 	if asked.has("error"):
 		tell(asked.error, "error")
@@ -324,6 +351,12 @@ static func _do(asked: Dictionary) -> void:
 			state.change({ &"asking": { about = "drop-camp-moderator" if is_helping else "camp-moderator", id = asked.to.id, name = asked.to.name } })
 		"moderate": state.change({ &"asking": { about = "measure", target = { player = asked.to.id }, measure = "warn", name = asked.to.name } })
 
+# Others would read the line than those it was begun for, so it stays until the player sends it once more
+static func _ask_first(question: String, line: String) -> Dictionary:
+	_asked_at = Time.get_ticks_msec()
+	tell(question, "error")
+	return { text = line, closes = false }
+
 # Writes to the party, or has everything go there from now on if there's nothing to write yet
 static func _to_party(typed: String, line: String) -> Dictionary:
 	if not UiState.the.party:
@@ -333,13 +366,19 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
 		return { text = "", closes = false }
+	if Ui.game.is_blocking():
+		tell(BLOCKING, "error")
+		return { text = line, closes = false }
+	if begun_in != null and begun_in != UiState.the.party.id:
+		begun_in = UiState.the.party.id
+		return _ask_first(OTHER_PARTY, line)
 	if not Ui.game.is_barred("chat"): Ui.game.say_to_party(message)
 	return { text = "", closes = true }
 
 static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) -> Dictionary:
 	var state := UiState.the
 	var keep := { text = line, closes = false }
-	if to and Ui.game.relation_to(to.id) == "blocked":
+	if to and "blocked" in [Ui.game.relation_to(to.id), Ui.game.relation_to(to.get("friend", ""))]:
 		Ui.game.add_about(to.id, to.name, BLOCKED, "error")
 		return keep
 	if is_asked: state.change({ &"whisper_to": to, &"to_party": false })
@@ -352,6 +391,9 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 	var message := Texts.clean_text(typed, Protocol.MAX_CHAT_LENGTH)
 	# Only a name so far, so the message comes next
 	if is_asked and not message: return { text = "", closes = false }
+	if message and is_cut_off:
+		is_cut_off = false
+		if not to: return _ask_first(SIGNED_OUT, line)
 	if message and not Ui.game.is_barred("chat"):
 		if to and to.get("friend") and not state.players.has(to.id): Ui.game.say_to_friend(message, to.friend)
 		elif to: Ui.game.whisper(message, to.id)
