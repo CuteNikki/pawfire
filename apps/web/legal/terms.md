@@ -1,6 +1,6 @@
 # Terms
 
-_Last updated: December 26, 2026_
+_Last updated: December 30, 2026_
 
 What you agree to when you sign in to Pawfire. The game is free, and you can play it without an account.
 
@@ -20,7 +20,11 @@ You can delete your account at any time in the game, under Escape > your account
 
 Don't insult, harass or threaten others, don't spam, don't pretend to be someone else, and don't share anything that's against the law. That goes for your name and your camp, for the chat and for the voice chat. Don't cheat, and don't try to break the game for others.
 
-Whoever does that can be warned, sent out or banned by a game moderator: from writing, from talking or from the whole game, for a while or for good. If you think that was wrong, write to us, and a person looks at it again.
+Whoever does that can be warned, sent out or banned by a game moderator: from writing, from talking or from the whole game, for a while or for good.
+
+Our server also checks messages by itself for a few hateful words. Nobody gets a message with one of them, and whoever writes it can be kept from writing for an hour.
+
+If you think any of that was wrong, write to us, and a person looks at it again.
 
 ## The voice chat is recorded
 

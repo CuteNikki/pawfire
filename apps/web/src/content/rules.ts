@@ -85,4 +85,8 @@ export const MEASURES: readonly Measure[] = [
 export const BAN_LENGTHS =
   'A ban lasts an hour, a day, a week, 30 days or forever, depending on what happened. You always get to read why.';
 
+/** What the server does without anyone looking at it first. */
+export const AUTOMATIC =
+  "There are a few hateful words that nobody can write here. The server looks for them by itself. A message with one of them isn't sent, and if there's no doubt about it, whoever wrote it can't write for an hour.";
+
 export const OBJECTION = `Think that was wrong? Write to ${CONTACT}, and a person looks at it again.`;
