@@ -15,6 +15,11 @@ var _maps := {}
 func mounted() -> void:
 	watch(&"camps", &"is_camps_unreachable", &"account", &"error", &"camp", &"phase", &"is_moving")
 	watch_screen()
+	# What couldn't be read while the connection was lost can be again
+	_follow(UiState.the.changed, func(name: StringName) -> void:
+		if name != &"phase" or not UiState.the.is_camps_unreachable or UiState.the.is_lost(): return
+		UiState.the.change({ &"is_camps_unreachable": false })
+		Ui.game.read_camps())
 
 static func target_of(camp: Dictionary) -> Dictionary: return { code = camp.code, name = camp.name } if camp.code != null else {}
 
@@ -72,7 +77,7 @@ func render() -> Variant:
 	var state := UiState.the
 	var answer := state.camps
 	var mine: Variant = answer.get("mine")
-	var problem := state.error if state.error else "Can't reach the camps. Check your connection." if state.is_camps_unreachable else ""
+	var problem := state.unless_lost(state.error if state.error else "Can't reach the camps. Check your connection." if state.is_camps_unreachable else "")
 	var own: Variant = null
 	if state.account and props.make.is_valid():
 		var inner := _row(mine, true) if mine else H.button("Sign in to make your own", &"Outline", props.make, { &"mark": &"new-camp", &"least": Vector2(0, 56) }) if state.is_guest() \

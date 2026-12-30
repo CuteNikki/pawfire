@@ -60,7 +60,7 @@ func _create() -> void:
 
 func render() -> Variant:
 	if UiState.the.is_guest(): return OwnCamp.sign_in()
-	var problem := OwnCamp.PROBLEM if _has_failed else UiState.the.error
+	var problem := UiState.the.unless_lost(OwnCamp.PROBLEM if _has_failed else UiState.the.error)
 	return H.column([
 		Tabs.of([
 			["Camp", CampDetails.rows(_details, _change)],

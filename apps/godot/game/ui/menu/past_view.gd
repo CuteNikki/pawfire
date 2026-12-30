@@ -15,7 +15,9 @@ var _question := 0
 # Whether nothing of what's there answers it
 var _is_new_question := true
 
-func mounted() -> void: watch_screen()
+func mounted() -> void:
+	watch(&"phase")
+	watch_screen()
 
 # --- What each of them has to say
 
@@ -89,7 +91,7 @@ func render() -> Variant:
 	return [H.column([
 		_above(),
 		_about(),
-		H.text(OwnCamp.PROBLEM, &"Problem") if _has_failed else null,
+		H.text(OwnCamp.PROBLEM, &"Problem") if _has_failed and not UiState.the.is_lost() else null,
 		Rows.group("", rows),
 		H.button("Show older ones", &"Outline", _go_on, { &"is_off": _is_busy, &"size_flags_horizontal": H.FILL }) if _past.get("next") else null,
 	], 16), H.every(REFRESH, _look)]

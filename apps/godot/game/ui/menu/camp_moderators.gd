@@ -7,7 +7,7 @@ var _list: Variant = null
 var _helping := []
 
 func mounted() -> void:
-	watch(&"players")
+	watch(&"players", &"phase")
 	watch_screen()
 	_helping = _here()
 	_follow(UiState.the.changed, func(name: StringName) -> void:

@@ -27,5 +27,5 @@ func _wrong() -> String:
 
 func problem(usual := "That didn't work. Check your connection and try again.") -> Variant:
 	var wrong := _wrong()
-	var words := (wrong if wrong else usual) if has_failed else UiState.the.error
+	var words := wrong if has_failed and wrong else UiState.the.unless_lost(usual if has_failed else UiState.the.error)
 	return H.text(words, &"Problem") if words else null

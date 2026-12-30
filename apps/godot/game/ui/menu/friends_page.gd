@@ -3,7 +3,7 @@ extends ActingView
 # Who the player's friends are and where, and who wants to be one. Props: join(target), write()
 
 func mounted() -> void:
-	watch(&"friends", &"account", &"error", &"chat")
+	watch(&"friends", &"account", &"error", &"chat", &"phase")
 	watch_screen()
 
 func render() -> Variant:
