@@ -39,7 +39,7 @@ func _change_sky(event: Dictionary) -> void:
 	_changes.append(event)
 	rerender()
 
-func _make() -> void:
+func _create() -> void:
 	# What was just typed into its name counts as well
 	var typing := get_viewport().gui_get_focus_owner()
 	if typing is SettledField: typing.release_focus()
@@ -62,5 +62,5 @@ func render() -> Variant:
 			["Time and weather", H.view(SkySettings, { &"sky": _sky, &"now": _now, &"is_patient": false, &"change": _change_sky, &"about": "How it is when you open the camp. You can change it there at any time." })],
 		], _tab, _pick),
 		H.text(problem, &"Problem") if problem else null,
-		H.button("Joining..." if _is_busy or UiState.the.phase == &"joining" else "Make camp and join", &"Primary", _make, { &"least": Vector2(0, 40), &"is_off": _is_busy or UiState.the.is_busy() }),
+		H.button("Joining..." if _is_busy or UiState.the.phase == &"joining" else "Make camp and join", &"Primary", _create, { &"least": Vector2(0, 40), &"is_off": _is_busy or UiState.the.is_busy() }),
 	], 16)
