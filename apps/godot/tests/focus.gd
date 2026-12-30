@@ -57,6 +57,7 @@ func run() -> void:
 	await _stays()
 	await _never_lost()
 	await _sent_out()
+	await _writes_on()
 	await _stays_in()
 	await _asks_in_sight()
 	await _into_lists()
@@ -289,6 +290,46 @@ func _press(key: Key) -> void:
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
 	await process_frame
+
+# The chat stays open for whoever writes to their party or a friend, who go on in the middle of a word
+func _writes_on() -> void:
+	const AT := 5
+	var before := { &"party": UiState.the.party, &"whisper_to": UiState.the.whisper_to, &"to_party": UiState.the.to_party }
+	var friend: Dictionary = UiState.the.friends.friends[0]
+	var whom := {
+		"a party": { &"party": { id = "c", leader = "you", you = "you", members = [], waiting = [], isPublic = false, comesAlong = true }, &"to_party": true, &"whisper_to": {} },
+		"a friend": { &"to_party": false, &"whisper_to": { friend = friend.id, name = friend.name } },
+	}
+	for what: String in whom:
+		UiState.the.change(whom[what])
+		ui.chat.open("I was just about")
+		var field: UiField = ui.chat._field
+		field.caret_column = AT
+		await _settle()
+		game.did.clear()
+		UiState.the.change({ &"phase": &"menu" })
+		UiState.the.change({ &"error": "You were sent out of the camp." })
+		await _settle()
+		is_equal([_on(), field.caret_column, field.text, field.is_editing()], ["Chat message", AT, "I was just about", true], "%s: the field stays as it was" % what)
+		for key: Key in [KEY_ENTER, KEY_TAB, KEY_DOWN]:
+			root.gui_release_focus()
+			await _press(key)
+			is_equal([_on(), field.caret_column, field.text, field.is_editing(), game.did], ["Chat message", AT, "I was just about", true, []], "%s: %s goes back into it" % [what, OS.get_keycode_string(key)])
+		root.gui_release_focus()
+		await _press(KEY_ESCAPE)
+		await _settle()
+		is_equal([ui.chat.is_open, _on()], [false, ""], "%s: Escape closes it" % what)
+		ui.show_page(&"friends")
+		await _settle()
+		ui.menu.close()
+		ui.chat.open()
+		await _settle()
+		is_equal(_on(), "Chat message", "%s: nor does the menu take it from whoever writes from one of its pages" % what)
+		ui.chat.close()
+		ui.chat._write({ text = "", closes = false })
+		UiState.the.change({ &"phase": &"playing", &"error": "" })
+		await _settle()
+	UiState.the.change(before)
 
 # What's still sent for a key that was down before
 func _hold(key: Key) -> void:

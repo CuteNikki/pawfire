@@ -10,6 +10,7 @@ const BEFORE := &"ui_focus_prev"
 static func takes(event: InputEvent, ui: GameUi) -> bool:
 	if not event is InputEventKey or not event.pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return false
 	var layer := ui.layer()
+	if ui.chat.is_open and not ui.menu.page and layer in [null, ui.menu] and not ui.get_viewport().gui_get_focus_owner(): return _finds_chat(event, ui.chat)
 	# Whoever only looks at the list of players goes on walking
 	if not layer or layer is UiPopover and not ui.has_keys() and not UiState.the.is_in_menu(): return false
 	var key := _key_of(event)
@@ -29,6 +30,13 @@ static func takes(event: InputEvent, ui: GameUi) -> bool:
 	# From the last one to the first
 	var all := PadInput.controls_in(layer)
 	if not WAYS.has(key) and all: all[0 if key == NEXT else -1].grab_focus()
+	return true
+
+# Whoever writes goes on where they were, or closes it
+static func _finds_chat(event: InputEvent, chat: ChatBox) -> bool:
+	if event.is_action_pressed(&"ui_cancel"): chat.close()
+	elif _key_of(event): chat.go_on()
+	else: return false
 	return true
 
 static func _key_of(event: InputEvent) -> StringName:

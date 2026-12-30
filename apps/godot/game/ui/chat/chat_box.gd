@@ -95,8 +95,13 @@ func open(text := "") -> void:
 		opened.emit(true)
 		Ui.sound(&"open")
 	H.fill(self, render())
-	_field.grab_focus()
+	go_on()
 	_field.caret_column = _text.length()
+
+# Back into the field, where the player was in it. The focus alone isn't enough for that while an arrow is held.
+func go_on() -> void:
+	_field.grab_focus()
+	_field.edit()
 
 # What someone sends has a sound of its own
 func close(is_sent := false) -> void:

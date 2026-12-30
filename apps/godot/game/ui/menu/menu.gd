@@ -259,9 +259,9 @@ func _focus_soon() -> void:
 	if page == &"" and not _is_home(): return
 	await get_tree().process_frame
 	if not is_inside_tree(): return
-	# A page that begins with something to type into has seen to it itself
+	# A page that begins with something to type into has seen to it itself, and whoever writes to a friend or the party goes on with that
 	var has_it := get_viewport().gui_get_focus_owner()
-	if has_it is LineEdit and is_ancestor_of(has_it) and has_it.is_visible_in_tree():
+	if has_it is LineEdit and (is_ancestor_of(has_it) or Ui.root.chat.is_ancestor_of(has_it)) and has_it.is_visible_in_tree():
 		_left = &""
 		return
 	# Whoever was sent out with a page open didn't ask for this one either
