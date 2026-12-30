@@ -113,6 +113,8 @@ func connect_discord(ada: Program) -> void:
 	is_true(opened.size() == 1 and opened[0].begins_with(session.api.origin + "/api/auth/discord/connect?link="), "which opens a page of the server")
 	ada.sign_in.open()
 	is_equal([opened.size(), opened[0]], [2, opened[-1]], "again")
+	await browse("http://127.0.0.1:%d/?grant=%s" % [ada.sign_in.door._server.get_local_port(), "x".repeat(43)])
+	is_equal([opened[-1], session.connecting.get("state")], [session.api.origin + "/link/not-connected", "waiting"], "whatever else is brought there, it still waits")
 	ada.sign_in.cancel()
 	is_equal(session.connecting, {}, "gives up")
 	opened.clear()

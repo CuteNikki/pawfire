@@ -16,6 +16,9 @@ const NOT_CONNECTED := "/link/not-connected"
 # What the server says of a page to open, which has to be one of its own
 const PAGE := "^/api/auth/discord/connect\\?link=[\\w-]{43}$"
 const RESULTS: Array[String] = ["done", "taken", "other"]
+# Anything on this computer can bring something to the door that the server doesn't know, and so often that it won't look at more. It says
+# nothing about the browser, which may still come.
+const STILL_WAITS: Array[int] = [HTTPClient.RESPONSE_BAD_REQUEST, HTTPClient.RESPONSE_TOO_MANY_REQUESTS]
 
 var line: SteamLine
 var session: Session
@@ -87,12 +90,16 @@ func _begin(to: String) -> int:
 func _take(grant: String) -> String:
 	var mine := number
 	var answer := await session.api.ask("PUT", DISCORD, { grant = grant })
-	if mine != number: return session.api.origin + NOT_CONNECTED
-	await _end("discord", answer)
+	if mine != number or answer.status in STILL_WAITS: return session.api.origin + NOT_CONNECTED
+	var worked := await _end("discord", answer)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_move_to_foreground()
-	return session.api.origin + (NOT_CONNECTED if session.connecting else CONNECTED)
+	return session.api.origin + (CONNECTED if worked else NOT_CONNECTED)
 
-func _end(to: String, answer: Dictionary) -> void:
+# Whether it worked
+func _end(to: String, answer: Dictionary) -> bool:
+	# Whatever else is still on its way is too late
+	number += 1
+	var mine := number
 	# The browser still has to hear where it goes on, on the line that it came on
 	door.stop_listening()
 	var result: Variant = answer.body.get("result") if Api.is_fine(answer) and answer.body is Dictionary else null
@@ -100,7 +107,8 @@ func _end(to: String, answer: Dictionary) -> void:
 	elif result != "done": _show(result, to)
 	else:
 		await session.accounts.check()
-		session.update({ connecting = {} })
+		if mine == number: session.update({ connecting = {} })
+	return result == "done"
 
 # Shows the server a ticket. Steam forgets it after that.
 func _bring(method: String, path: String) -> Dictionary:

@@ -6,6 +6,22 @@ const Program := preload("res://game/net/steam/steam_program.gd")
 const SteamStatus := preload("res://game/net/steam/steam_status.gd")
 const CODE := "BCDFGH"
 const FOLDER := "user://test-steam"
+const NOT_CONNECTED := "/link/not-connected"
+
+# A server that says of a browser's grant what's in `knows`, and otherwise that it isn't one
+class MadeUpApi extends Api:
+	const PAGE := "/api/auth/discord/connect?link="
+	var knows: Dictionary[String, Dictionary] = {}
+	var has_discord := false
+	# How many frames each answer takes
+	var takes := 1
+	func ask(method: String, path: String, body: Variant = null, _more: Dictionary = {}) -> Dictionary:
+		for i in takes: await Engine.get_main_loop().process_frame
+		if path == Accounts.ADDRESS: return said({ status = "signed-in", id = "one", person = null, connected = { discord = has_discord, steam = true }, revision = 0, save = null, steam = true })
+		if method == "POST" and path == "/api/account/discord": return said({ page = PAGE + "x".repeat(43) })
+		if path != "/api/account/discord": return said({}, 404)
+		return knows.get(body.grant, said({ error = "nobody" }, 400))
+	static func said(words: Dictionary, status := 200) -> Dictionary: return { status = status, bytes = PackedByteArray(), body = words }
 
 func run() -> void:
 	clear(FOLDER)
@@ -14,6 +30,7 @@ func run() -> void:
 	await tickets()
 	presence()
 	await invitations()
+	await connects()
 
 func clear(folder: String) -> void:
 	for inside in DirAccess.get_directories_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray(): clear(folder.path_join(inside))
@@ -154,5 +171,41 @@ func invitations() -> void:
 	program.free()
 	session.queue_free()
 	await process_frame
+	steam.free()
+	clear(FOLDER)
+
+# What a browser brings while the player connects their Discord
+func connects() -> void:
+	var steam := MadeUp.new()
+	var program := Program.new(steam)
+	var session := Session.new(Storage.new(FOLDER.path_join("connects")), "http://127.0.0.1:1")
+	var api := MadeUpApi.new(session.storage, session.api.origin)
+	session.api.free()
+	session.api = api
+	session.add_child(api)
+	program.start(session)
+	var connect_box := program.sign_in
+	connect_box.opens = func(_address: String) -> void: pass
+	var state := func() -> String: return session.connecting.get("state", "")
+	await connect_box.connect_discord()
+	is_equal(state.call(), "waiting", "waits for the browser")
+	api.knows.many = MadeUpApi.said({ error = "too often" }, 429)
+	for made_up: String in ["made-up", "many"]:
+		is_equal(await connect_box._take(made_up), api.origin + NOT_CONNECTED, "something else on this computer brings one that's " + made_up)
+		is_equal([state.call(), connect_box.door._server.is_listening()], ["waiting", true], "and it still waits")
+	# At the same time as the real one, and answered after it
+	api.knows.good = MadeUpApi.said({ result = "done" })
+	api.has_discord = true
+	var later: Array[String] = []
+	var late := func() -> void: later.append(await connect_box._take("late"))
+	api.knows.late = MadeUpApi.said({ error = "?" }, 500)
+	api.takes = 3
+	late.call()
+	api.takes = 1
+	is_equal(await connect_box._take("good"), api.origin + "/link/connected", "the browser is back")
+	for i in 5: await process_frame
+	is_equal([state.call(), session.connected.get("discord"), later], ["", true, [api.origin + NOT_CONNECTED]], "connected, whatever else comes")
+	program.free()
+	session.free()
 	steam.free()
 	clear(FOLDER)
