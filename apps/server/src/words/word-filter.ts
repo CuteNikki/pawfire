@@ -22,91 +22,62 @@ const SIGNS: Record<string, string> = {
   '€': 'e',
   '£': 'e',
   '+': 't',
+  '®': 'r',
+  '©': 'c',
 };
-/** What letters can stand for besides themselves, by how they look. Everything with an accent has lost it before. */
+/**
+ * Letters that look like others, or are other ways to write them, by what they look like. Everything with an accent has lost it before.
+ * Most of them are from the list of Unicode: https://www.unicode.org/Public/security/latest/confusables.txt
+ */
 const LOOKALIKES: Record<string, string> = {
-  q: 'g',
-  ı: 'i',
-  ø: 'o',
-  đ: 'd',
-  ð: 'd',
-  ħ: 'h',
-  ł: 'l',
-  ŋ: 'n',
-  ŧ: 't',
-  æ: 'a',
-  // Small capitals and other letters for sounds
-  ᴀ: 'a',
-  ɑ: 'a',
-  ʙ: 'b',
-  ᴄ: 'c',
-  ᴅ: 'd',
-  ᴇ: 'e',
-  ə: 'e',
-  ǝ: 'e',
-  ɛ: 'e',
-  ɢ: 'g',
-  ɡ: 'g',
-  ɠ: 'g',
-  ƃ: 'g',
-  ʜ: 'h',
-  ɪ: 'i',
-  ɩ: 'i',
-  ɨ: 'i',
-  ᴋ: 'k',
-  ʟ: 'l',
-  ᴍ: 'm',
-  ɴ: 'n',
-  ɲ: 'n',
-  ɳ: 'n',
-  ᴏ: 'o',
-  ʀ: 'r',
-  ɹ: 'r',
-  ꜱ: 's',
-  ᴛ: 't',
-  ᴜ: 'u',
-  ʏ: 'y',
-  // Cyrillic
-  а: 'a',
-  в: 'b',
-  с: 'c',
-  ԁ: 'd',
-  е: 'e',
-  є: 'e',
-  ԍ: 'g',
-  һ: 'h',
-  н: 'hn',
-  і: 'i',
-  и: 'n',
-  ј: 'j',
-  к: 'k',
-  м: 'm',
-  п: 'n',
-  о: 'o',
-  г: 'r',
-  ѕ: 's',
-  т: 't',
-  у: 'yu',
-  // Greek
-  α: 'a',
-  β: 'b',
-  γ: 'gy',
-  ε: 'e',
-  η: 'n',
-  ι: 'i',
-  κ: 'k',
-  ν: 'nv',
-  ο: 'o',
-  ρ: 'r',
-  σ: 's',
-  τ: 't',
-  υ: 'u',
-  // Armenian
-  ց: 'g',
-  ո: 'n',
-  հ: 'h',
-  ս: 'u',
+  a: 'ᴀɑꭤɐæαаꭺᗅᗩꓮ𖽀𐊠',
+  b: 'ʙƅьβⲃвᏼᗷꕗꓐ𐊂𐊡𐌁',
+  c: 'ᴄⲥсςᑕꮯꓚ𐐽𐊢𐌂',
+  d: 'ᴅđðԁꮷᑯꭰᗞᗪꓓ',
+  e: 'ᴇəǝɛꬲеєҽεⲉⴹꭼꗋᗴᕮꓰ𐊆',
+  f: 'ꬵꞙƒʄẝꜰϝᖴꓝ𐊇',
+  g: 'qɢɡɠƃᵷᶃƍցԍꮐᏻᘜꓖγ',
+  h: 'ʜħһհηⲏнꮋᕼꓧ',
+  i: 'ıɪɩɨᴉιⲓіꙇӏւꭵᓰꓲ',
+  j: 'ᴊȷϳјյʝꭻᒍꓙ',
+  k: 'ᴋκⲕкꮶᛕꓗ',
+  l: 'ʟłɩꞁǀιіӏꮮᒪꓡ',
+  m: 'ᴍϻⲙмꮇᗰꓟ',
+  n: 'ɴŋɲɳոռνηⲛипᑎꓠ',
+  o: 'ᴏᴑøοⲟоօᗝꓳ',
+  p: 'ᴘþƿρⲣрꮲᑭꓑ',
+  r: 'ʀρɹꭇꭈᴦɍⲅгρяꭱꮢᖇꓣꓤ',
+  s: 'ꜱƽσѕꮪꮥᔕꕶꓢ',
+  t: 'ᴛŧτⲧтꭲꓔ',
+  u: 'ᴜꞟꭎꭒʋυսцᑌꓴ',
+  y: 'ʏɣᶌỿγⲩуүყꭹꮍꓬ',
+  z: 'ᴢⲍꮓꓜ',
 };
+/** The same for letters that are upside down, which are written from the end to the beginning. */
+const UPSIDE_DOWN: Record<string, string> = {
+  ɐ: 'a',
+  ɔ: 'c',
+  p: 'd',
+  ǝ: 'e',
+  ɟ: 'f',
+  ƃ: 'g',
+  ᵷ: 'g',
+  ɓ: 'g',
+  ɥ: 'h',
+  ᴉ: 'i',
+  ı: 'i',
+  ſ: 'j',
+  ʞ: 'k',
+  ʃ: 'l',
+  ɯ: 'm',
+  u: 'n',
+  d: 'p',
+  ɹ: 'r',
+  ʇ: 't',
+  n: 'u',
+  ʎ: 'y',
+};
+const IS_UPSIDE_DOWN = /[ɐǝɟƃᵷɓɥᴉʞɹʇ]/u;
 /** Letters in boxes and circles that aren't taken apart like all others, by where A is. */
 const BOXED = [0x1f1e6, 0x1f150, 0x1f170];
 /** The B in a box is written for a g. */
@@ -124,6 +95,8 @@ const MARKS = /\p{M}/gu;
 const LETTER = /\p{L}/u;
 /** Whole Arabic words in one letter would become very long. Nothing in the lists is written with them. */
 const ARABIC_FORMS = /[\ufb50-\ufdff\ufe70-\ufefc]/g;
+/** Letters of Korean that can't be seen. */
+const FILLERS = /[\u115f\u1160\u3164\uffa0]/g;
 const isPlain = (text: string) => !/[^\0-\x7f]/.test(text);
 
 /** A word from the lists. */
@@ -160,10 +133,14 @@ const placesOf = (meant: string): Places =>
   WORDS.map(({ letters }) =>
     letters.reduce((bits, letter, place) => (meant.includes(letter) ? bits | (1 << place) : bits), 0),
   );
+/** What a letter looks like, which can be more than one. */
+const LOOKING = new Map<string, string>();
+for (const [letter, others] of Object.entries(LOOKALIKES))
+  for (const other of others) LOOKING.set(other, (LOOKING.get(other) ?? '') + letter);
 const PLACES = new Map([
   ...[...new Set(WORDS.flatMap(({ letters }) => letters))].map((letter) => [letter, placesOf(letter)] as const),
   ...Object.entries(SIGNS).map(([sign, meant]) => [sign, placesOf(meant)] as const),
-  ...Object.entries(LOOKALIKES).map(([letter, meant]) => [letter, placesOf(letter + meant)] as const),
+  ...[...LOOKING].map(([letter, meant]) => [letter, placesOf(letter + meant)] as const),
   ...[...HIDDEN].map((sign) => [sign, placesOf(GUESSED)] as const),
 ]);
 const PLACES_OF_BOXED_B = placesOf('bg');
@@ -190,7 +167,7 @@ function read(text: string, signs: boolean): Written {
   const written: Written = { letters: [], places: [], isLetter: [], words: [] };
   const plain = isPlain(text)
     ? text
-    : text.replace(ARABIC_FORMS, 'ء').normalize('NFKD').replace(MARKS, '').replaceAll('ß', 'ss');
+    : text.replace(ARABIC_FORMS, 'ء').normalize('NFKD').replace(FILLERS, '').replace(MARKS, '').replaceAll('ß', 'ss');
   let word = 0;
   let wasThere = false;
   const add = (letter: string, isLetter: boolean, places = PLACES.get(letter) ?? NOWHERE) => {
@@ -341,6 +318,13 @@ function inPieces(written: Written, candidates: Candidates, since: number) {
   return false;
 }
 
+/** What a text says that was turned upside down. */
+const turn = (text: string) =>
+  [...text.toLowerCase()]
+    .reverse()
+    .map((char) => UPSIDE_DOWN[char] ?? char)
+    .join('');
+
 /** Looks for hateful words in what someone wrote. `before` is what they wrote right before that, as a word can go on from there. */
 export function findHateful(text: string, before = ''): Found {
   const written = read(text, true);
@@ -353,5 +337,6 @@ export function findHateful(text: string, before = ''): Found {
   // Once more without the signs, which may only be between the letters
   const all = read(before ? `${before} ${text}` : text, false);
   const since = before ? read(before, false).letters.length : 0;
-  return inPieces(all, mayHave(all), since) ? 'unclear' : null;
+  if (inPieces(all, mayHave(all), since)) return 'unclear';
+  return IS_UPSIDE_DOWN.test(text) ? findHateful(turn(text)) : null;
 }

@@ -25,7 +25,19 @@ describe('hateful words', () => {
     // Longer letters
     all('clear', 'niiiigger', 'niggggger', 'niggaaaa', 'nnnniggerrrr', 'schwuuuuchtel');
     // Digits and signs
-    all('clear', 'n1gger', 'n!gg3r', 'ni99a', 'n|gg@', 'schwuch7el', '$aujude', '"nigger"', '*nigger*', '1nigger1');
+    all(
+      'clear',
+      'n1gger',
+      'n!gg3r',
+      'ni99a',
+      'n|gg@',
+      'schwuch7el',
+      '$aujude',
+      '"nigger"',
+      '*nigger*',
+      '1nigger1',
+      'nigge®',
+    );
     // Accents, and marks above and below
     all(
       'clear',
@@ -35,10 +47,11 @@ describe('hateful words', () => {
       'n\u0336i\u0336g\u0336g\u0336a\u0336',
     );
     // Other alphabets, and letters that only look different
-    all('clear', 'nіggеr', 'піgger', 'νιγγερ', 'ниггер', 'нигга');
+    all('clear', 'nіggеr', 'піgger', 'Иiggeя', 'νιγγερ', 'ниггер', 'нигга', 'ᑎIGGEᖇ', 'ᑎᓰᘜᘜᗴᖇ', 'ꓠꓲꓖꓖꓰꓣ', 'nᎥᏀᏀᎬᎡ');
     all('clear', 'ｎｉｇｇｅｒ', '𝓷𝓲𝓰𝓰𝓮𝓻', 'ⓝⓘⓖⓖⓔⓡ', 'ɴɪɢɢᴇʀ', '🅽🅸🅶🅶🅴🆁', '🇳🇮🇬🇬🇪🇷', 'ni🅱🅱a', 'ni🅱️🅱️er', 'niqqer');
+    all('clear', 'ɹǝƃƃᴉu', 'hey ɹǝƃƃıu !', 'ɐƃƃᴉu');
     // What can't be seen
-    all('clear', 'n\u200di\u200dg\u200dg\u200da');
+    all('clear', 'n\u200di\u200dg\u200dg\u200da', 'nig\u3164ger', 'n\u115fi\uffa0gger');
   });
 
   test('may be a coincidence where they are taken apart, guessed, or in the middle of something', () => {
