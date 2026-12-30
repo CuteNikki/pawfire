@@ -36,6 +36,7 @@ void vertex() {
 	float flown = min(age, when.y);
 	float rested = age - flown;
 	in_air = 1.0 - min(1.0, rested / SETTLES);
+	stays_green = in_air * green_of(COLOR.rgb);
 	float left = min(1.0, 1.0 - (rested - flies.z) / SHRINKS);
 	if (age < 0.0 || left <= 0.0) VERTEX = vec3(0.0, 0.0, 1e4);
 	else {

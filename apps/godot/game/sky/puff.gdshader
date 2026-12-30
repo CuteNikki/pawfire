@@ -20,6 +20,7 @@ void vertex() {
 	float part = age / when.y;
 	corner = VERTEX.xy * 2.0;
 	in_air = 1.0;
+	stays_green = green_of(COLOR.rgb);
 	if (part < 0.0 || part >= 1.0) POSITION = vec4(0.0, 0.0, 2.0, 1.0);
 	else {
 		vec3 at = MODEL_MATRIX[3].xyz + MODEL_MATRIX[0].xyz * (1.0 - exp(-SLOWS * age)) / SLOWS;

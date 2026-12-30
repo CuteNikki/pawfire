@@ -25,6 +25,7 @@ func run() -> void:
 	_close_to_a_flame()
 	_snow_stays_white()
 	_from_all_sides()
+	_grass_stays_green()
 
 # At night they'd be dark specks in front of a fire that only the ground knows about. Once for each corner is enough for them, and for
 # each pixel would cost too much.
@@ -79,6 +80,23 @@ func _from_all_sides() -> void:
 		var corners := code.find("void vertex()")
 		is_true(code.contains("#define LAMBERT\n") and code.contains("#define IN_THE_AIR\n"), "%s is in the air" % what)
 		is_true(corners >= 0 and code.substr(corners, code.find("void fragment()") - corners).contains("in_air = 1.0"), "%s says so for each corner" % what)
+
+# The same sum as in the shader: next to a lantern, the light bits of grass were beige above the dark green
+func _grass_stays_green() -> void:
+	var light := FileAccess.get_file_as_string(LIGHT)
+	is_true(light.contains("falls = mix(falls, GREEN_LIGHT * dot(falls, vec3(0.3, 0.6, 0.1)), stays_green);"), "a lamp has another color for what's green")
+	var found := RegEx.create_from_string("GREEN_LIGHT = vec3\\((.*?), (.*?), (.*?)\\)").search(light)
+	var warm := Color(float(found.get_string(1)), float(found.get_string(2)), float(found.get_string(3)))
+	is_true(warm.r > warm.b, "still a warm one")
+	for what in LIT: is_true(FileAccess.get_file_as_string("res://game/%s.gdshader" % what).contains("green_of(COLOR.rgb)"), "%s is asked whether it's green" % what)
+	var lamp := Color(Lamps.LAMP_COLOR).srgb_to_linear()
+	var gray := lamp.r * 0.3 + lamp.g * 0.6 + lamp.b * 0.1
+	for one: Array in [[Color(Particles.BLADE), true, "a blade"], [Color(Particles.DUST[&"grass"]), true, "the dust of grass"], [Particles.SNOW, false, "snow"], [Color(Particles.DUST[&"dirt"]), false, "dirt"], [Color(Particles.DUST[&"sand"]), false, "sand"]]:
+		var color: Color = one[0] if one[0] == Particles.SNOW else one[0].srgb_to_linear()
+		var green := clampf((1.0 - maxf(color.r, color.b) / color.g) / _number(light, "GREEN"), 0.0, 1.0)
+		is_equal(green, float(one[1]), "%s is %sgreen" % [one[2], "" if one[1] else "not "])
+		var lit := color * lamp.lerp(warm * gray, green)
+		is_equal(lit.g > lit.r, one[1], "%s by a lantern" % one[2])
 
 func _number(code: String, name: String) -> float: return float(RegEx.create_from_string("const float %s = (.*?);" % name).search(code).get_string(1))
 
