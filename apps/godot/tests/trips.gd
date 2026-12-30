@@ -10,6 +10,7 @@ const QUIET := 40
 # How long a real island may take, in ms
 const PATIENCE := 60_000
 const KICKED := { type = "measure", measure = "kick", lifted = false, until = null, note = "Spamming", reason = "spam", by = "Maple" }
+const WARNING := { type = "measure", measure = "warn", lifted = false, until = null, note = "Be nice", reason = "spam", by = "Maple" }
 const REFUSALS: Array[int] = [Protocol.CLOSE_FULL, Protocol.CLOSE_GONE, Protocol.CLOSE_BLOCKED, Protocol.CLOSE_GUEST]
 
 # What the server knows of a connection: to which camp, and as whom they are there
@@ -99,7 +100,34 @@ func run() -> void:
 	for evening in EVENINGS:
 		random.seed = evening
 		_spend(evening)
+	_is_warned_on_the_way()
 	await _on_real_ground()
+
+# A warning that comes while the island of the next camp is made is there to be read once they are there, whichever line it came on, and
+# also if they leave instead or lose the line it came on
+func _is_warned_on_the_way() -> void:
+	for from: String in ["this camp", "the next camp"]: for ending: String in ["arrives", "leaves", "loses the line"]:
+		random.seed = 1
+		_begin()
+		session.join({ code = "CAMP1", name = "" })
+		session.server.let_in(session.server.that_are("asks")[0])
+		_wait(QUIET)
+		session.camp_calls.go({ camp = { code = "CAMP2", name = "" } })
+		var lines: Array[FakeLine] = [session.connection, session.next]
+		# Whatever comes on the old line is on its way before the server closes that
+		session.server.has_accounts = false
+		session.server.let_in(session.next)
+		is_true(session.is_busy, "still makes the island")
+		lines[int(from == "the next camp")].hear(WARNING, 0.0)
+		match ending:
+			"leaves": session.leave()
+			"loses the line": lines[int(from == "the next camp")].closed(-1)
+		_wait(QUIET)
+		for line in session.server.that_are("asks"): session.server.let_in(line)
+		_wait(QUIET)
+		var words := session.chat.lines.map(func(line: Dictionary) -> String: return "".join(line.parts.map(func(part: Dictionary) -> String: return part.text)))
+		is_equal(words.count(ModerationCalls.describe_event(WARNING)), 1, "a warning from %s is read by someone who %s: %s" % [from, ending, words])
+		session.free()
 
 func _wait(frames: int) -> void:
 	for i in frames:

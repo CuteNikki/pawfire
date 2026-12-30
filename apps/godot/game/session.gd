@@ -527,7 +527,7 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 			# Before they are even there, if they don't get in
 			var text := ModerationCalls.describe_event(event)
 			if not event.lifted and event.measure in ["game", "kick"]: last_measure = text
-			else: chat.add_line("", text, "news" if event.lifted else "error")
+			else: chat.add_measure(event)
 			return
 		"friends":
 			friend_calls.hear(event.news)

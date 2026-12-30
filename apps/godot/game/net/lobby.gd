@@ -60,7 +60,7 @@ func hear(event: Dictionary) -> void:
 		# Whoever can't play hears that once they try
 		"measure": if event.measure != "game":
 			session.sounds.play_for(event)
-			session.chat.add_line("", ModerationCalls.describe_event(event), "news" if event.lifted else "error")
+			session.chat.add_measure(event)
 		"friends":
 			session.sounds.play_for(event)
 			session.friend_calls.hear(event.news)
