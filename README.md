@@ -49,3 +49,9 @@ The game is made in [Godot](https://godotengine.org), its server and the website
 - [Working on Pawfire](docs/development.md): run it on your computer, and how it's built
 - [How the game works](docs/game.md): camps, islands, parties, moderation and the rest
 - [Put it online](docs/hosting.md): run a server of your own
+
+## License
+
+The code is under the [AGPL 3.0](LICENSE): you may use and change it, and whoever offers a changed version has to share its code too. The name, the characters, the music and the pictures are [not part of that](ARTWORK.md).
+
+Sounds, fonts and tools by others are in the [credits](https://pawfire.xyz/credits).
