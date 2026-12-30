@@ -10,11 +10,12 @@ var passed := 0
 var failed := 0
 var errors := Errors.new()
 
-# A mistake in a script ends whatever it's in without another word, so all after it would look right
+# A mistake in a script ends whatever it's in without another word, so all after it would look right. Something of another kind in a
+# list or a dictionary that only takes one is Godot's error rather than the script's, and it goes on.
 class Errors extends Logger:
 	var count := 0
-	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, type: int, _backtraces: Array[ScriptBacktrace]) -> void:
-		if type == ERROR_TYPE_SCRIPT: count += 1
+	func _log_error(_function: String, file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT or file.ends_with("container_type_validate.cpp"): count += 1
 
 func _initialize() -> void:
 	OS.add_logger(errors)

@@ -81,7 +81,7 @@ func _press(button: StringName) -> void:
 		return
 	var layer := ui.layer()
 	# Whoever writes doesn't jump behind it, but can still talk
-	if not layer and ui.chat.is_open and ACTIONS.get(button) not in TALKS: layer = ui.chat
+	if not layer and ui.chat.is_open and ACTIONS.get(button, &"") not in TALKS: layer = ui.chat
 	if layer: _press_in(layer, button)
 	elif button == &"menu": ui.show_page(&"list")
 	elif button == &"south": Ui.game.jump()

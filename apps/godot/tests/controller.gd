@@ -72,7 +72,7 @@ func run() -> void:
 # With the chat open all buttons are for that, while the stick still walks
 func _writes(game: Game, ui: GameUi) -> void:
 	ui.chat.open()
-	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_X, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_BACK]: for is_down: bool in [true, false]: _button(WHICH, button, is_down)
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_X, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_BACK, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]: for is_down: bool in [true, false]: _button(WHICH, button, is_down)
 	await process_frame
 	is_equal([game.jumps, ui.hud.has_wheel(), UiPopover.opened, ui.chat.is_open], [0, false, null, true], "nothing happens behind the chat")
 	is_equal([ui.layer(), Pad.mode], [null, &"play"], "whoever writes can walk on")
