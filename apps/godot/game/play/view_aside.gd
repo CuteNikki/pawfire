@@ -119,14 +119,35 @@ static func found(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float,
 const COMES_FROM := 0.9
 const COMES_IN := 0.1
 
+# What should be free to both sides of the picture as well: how far beside them and above their eyes, in metres, and how far on the way
+# there from the camera
+const COMES_PAST: Array[Vector3] = [Vector3(2.4, 0.0, 1.0), Vector3(2.4, -0.9, 1.0), Vector3(3.4, -0.9, 0.7), Vector3(3.4, -2.4, 0.5)]
+
 # From which side to see someone who has just come somewhere, as straight from behind as there's nothing in the way: the first picture was
-# the back of a tent for some
+# the back of a tent for some. If it can be, nothing covers one side of it either.
 static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others: Array[Prop]) -> float:
+	var best := behind
+	var least := INF
 	for i in roundi(COMES_FROM / COMES_IN) + 1:
 		for side: float in [1.0, -1.0]:
 			var way := behind + side * i * COMES_IN
-			if _has_room(orbit.place_at(eyes, way), eyes, others, Land.NOTHING): return way
-	return behind
+			var at := orbit.place_at(eyes, way)
+			if not _has_room(at, eyes, others, Land.NOTHING): continue
+			var covered := _covered(at, eyes, others)
+			if covered < least:
+				least = covered
+				best = way
+			if not covered: return way
+	return best
+
+static func _covered(from: Vector3, eyes: Vector3, others: Array[Prop]) -> int:
+	var right := from.direction_to(eyes).cross(Vector3.UP).normalized()
+	var covered := 0
+	for side: float in [-1.0, 1.0]:
+		for past in COMES_PAST:
+			var to := from.lerp(eyes + right * side * past.x + Vector3.UP * past.y, past.z)
+			covered += int(not _sees(from, to, others, Land.NOTHING))
+	return covered
 
 # Tries one place after the other, the best ones first. That takes a few frames in the middle of trees and tents.
 class Search:
