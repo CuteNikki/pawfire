@@ -1,0 +1,13 @@
+Opening Pawfire on a Mac
+
+Pawfire isn't registered with Apple, which costs money every year, so your Mac asks before it opens it for the first time:
+
+1. Double-click Pawfire. Your Mac says that it couldn't check it. Click Done, not Move to Trash.
+2. Open System Settings, then Privacy & Security, and scroll down to Security.
+3. Next to the line about Pawfire, click Open Anyway. That button is there for about an hour after step 1.
+4. Confirm that you want to open it, and enter the password of your Mac or use Touch ID.
+
+From then on, it opens like any other app. If you like, move it to your Applications folder first.
+
+It takes macOS 13 or newer on Macs with Apple silicon, and macOS 11 or newer on those with Intel. The first start takes longer than later
+ones. There's no voice chat in this version yet.

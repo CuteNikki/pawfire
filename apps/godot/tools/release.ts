@@ -2,7 +2,7 @@
 // the website, and the update for those who have the program already. PAWFIRE_KEY is the file with the key that signs it, whose
 // other half is in boot/updates.gd. Without that key, nobody can make updates for programs that are out there, so keep a copy of it.
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { needs } from './needs';
@@ -10,14 +10,16 @@ import { needs } from './needs';
 const ROOT = resolve(import.meta.dir, '..');
 const OUT = `${ROOT}/build/release`;
 const KEY = process.env.PAWFIRE_KEY ?? `${process.env.HOME}/.config/pawfire/update-key.pem`;
-const PROGRAMS = { linux: 'Pawfire.x86_64', windows: 'Pawfire.exe' };
+/** By how the program calls the system. The one for Macs has its game next to it, and is only there if export.sh could make it. */
+const PROGRAMS = { linux: 'Pawfire.x86_64', windows: 'Pawfire.exe', macos: 'Pawfire.app/Contents/Resources/Pawfire.pck' };
 /** The end of a program that has its game with it: how long that is, and these letters. */
 const MAGIC = 'GDPC';
 const END = 12;
 
-/** The game that's at the end of a program. */
+/** The game that's at the end of a program, or in a file of its own. */
 async function gameIn(path: string) {
   const program = Bun.file(path);
+  if (path.endsWith('.pck')) return program.bytes();
   const end = await program.slice(program.size - END).arrayBuffer();
   if (new TextDecoder().decode(end.slice(8)) !== MAGIC) throw new Error(`${path} has no game in it`);
   const length = Number(new DataView(end).getBigUint64(0, true));
@@ -43,6 +45,7 @@ const fits = await needs();
 const files: Record<string, { file: string; size: number; hash: string }> = {};
 const builds = new Set<string>();
 for (const [system, name] of Object.entries(PROGRAMS)) {
+  if (system === 'macos' && !existsSync(`${ROOT}/build/${system}/${name}`)) continue;
   const game = await gameIn(`${ROOT}/build/${system}/${name}`);
   builds.add(textIn(game, /(\d+) [0-9a-f]{7,}\+? \d{4}-\d\d-\d\d \d\d:\d\d/));
   if (!Buffer.from(game).includes(fits))
