@@ -8,6 +8,7 @@ const PARTS: Array[Array] = [
 	["WebRTC, for voices", "res://tools/licenses/webrtc.txt"], ["Fredoka, a font", "res://tools/licenses/fredoka.txt"],
 	["MoltenVK, for drawing on Macs with Intel", "res://tools/licenses/moltenvk.txt"],
 	["Nunito, a font", "res://tools/licenses/nunito.txt"], ["Lucide, for icons", "res://tools/licenses/lucide.txt"],
+	["Kenney's Input Prompts, for the buttons of controllers", "res://tools/bakery/prompts/License.txt"],
 ]
 
 func _init() -> void:

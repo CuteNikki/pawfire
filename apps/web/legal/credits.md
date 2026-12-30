@@ -39,6 +39,7 @@ The music is written for Pawfire and played with recorded notes of real instrume
 
 - [Fredoka](https://fonts.google.com/specimen/Fredoka), [Nunito](https://fonts.google.com/specimen/Nunito) and, in the logo, [DynaPuff](https://fonts.google.com/specimen/DynaPuff), SIL Open Font License
 - [Lucide](https://lucide.dev), ISC License
+- **The buttons of controllers, the mouse, the arrow keys and the tapping finger:** [Input Prompts](https://kenney.nl/assets/input-prompts) by [Kenney](https://kenney.nl), free for any use (CC0)
 
 ## Made with
 

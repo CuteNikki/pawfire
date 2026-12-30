@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { icons } from 'lucide-react';
+import * as lucide from 'lucide-react';
 
 import {
   BAN_HOURS,
@@ -19,6 +19,7 @@ import {
 } from '../../../../packages/shared/src';
 import NAMES from '../lib/outfits.json';
 import { OUTFITS_OF, PLACES } from '../lib/places';
+import prompts from '../lib/prompts.json';
 import * as facts from './facts';
 import * as features from './features';
 import * as guide from './guide';
@@ -30,6 +31,7 @@ const GAME = join(import.meta.dir, '../../../godot/game');
 const PICTURES = join(import.meta.dir, '../../public/pictures');
 const MINUTE = 60_000;
 
+const { icons } = lucide;
 const { LIMITS } = facts;
 const { CHAPTERS } = features;
 const { COMMAND_GROUPS, CONTROLS, MARKS, SECTIONS, TIPS } = guide;
@@ -253,7 +255,7 @@ test('the keyboard has every key of the game', () => {
   const keys = [...constant(read('ui/keys.gd'), 'USUAL').matchAll(/&"(\w+)": KEY_(\w+)/g)];
   expect(keys.length).toBeGreaterThan(FOR_STAFF.length);
 
-  const shown = CONTROLS.find(({ id }) => id === 'keyboard')?.rows.flatMap((row) =>
+  const shown = CONTROLS.find((table) => table.id === 'keyboard')?.rows.flatMap((row) =>
     row.keys.map((key) => key.toUpperCase()),
   );
   for (const [, action = '', key] of keys) {
@@ -262,26 +264,67 @@ test('the keyboard has every key of the game', () => {
   }
 });
 
-test("the phone's table has every button of the game", () => {
-  const LOOKS: Record<string, string> = {
-    users: 'Number of players',
-    flame: 'Flame',
-    smile: 'Smiley',
-    'message-circle': 'Speech bubble',
-    menu: 'Three lines',
-    snowflake: 'Snowflake',
-    'chevrons-up': 'Arrow up',
-    'chevrons-down': 'Arrow down',
+test("the controller's table says what every button does in the game", () => {
+  const SAID: Record<string, string> = {
+    walk: 'Walk',
+    look: 'Look around',
+    run: 'Run',
+    jump: 'Jump, or get up',
+    accept: 'Crouch, go back, or say yes to a hug or to food',
+    offer: "Use what's in front of you",
+    interact: "Do something with who's next to you",
+    emotes: 'Emotes and dances',
+    light: 'Lantern or torch',
+    talk: 'Talk to those nearby (hold)',
+    party: 'Talk to your party (hold)',
+    snowball: 'Make a snowball, and throw it',
+    zoom: 'Zoom',
+    players: "See who's here",
+    show_page: 'Menu',
   };
-  const icons = [...read('ui/hud/hud.gd').matchAll(/(?:HudButton\.of|button\.call)\(&"([\w-]+)"/g)].map(
-    ([, icon = '']) => icon,
-  );
-  expect(icons.toSorted()).toEqual(Object.keys(LOOKS).toSorted());
+  const script = read('ui/pad_input.gd');
+  const inGame = [
+    ...[...constant(script, 'ACTIONS').matchAll(/&"(\w+)": &"(\w+)"/g)].map(([, button = '', action = '']) => [
+      action,
+      button,
+    ]),
+    // What a button does by itself, such as jumping
+    ...[...script.matchAll(/button == &"(\w+)": (?:Ui\.game|ui)\.(\w+)\(/g)].map(([, button = '', does = '']) => [
+      does,
+      button,
+    ]),
+  ];
+  expect(inGame.length).toBe(Object.keys(SAID).length - ['walk', 'look', 'run', 'zoom'].length);
+  expect(script).toContain('Pad.walk = right if is_swapped else left');
+  expect(read('play/controls.gd')).toContain('Pad.held.get(&"r2", false)');
 
-  const shown = CONTROLS.find(({ id }) => id === 'phone')?.rows.flatMap(({ keys }) =>
-    keys.map((key) => key.split(',')[0]),
+  const all = [...inGame, ['walk', 'left_stick'], ['look', 'right_stick'], ['run', 'r2'], ['zoom', 'up_down']];
+  const shown = CONTROLS.find((table) => table.id === 'controller')?.rows.flatMap((row) =>
+    'button' in row ? [[row.action, row.button]] : [],
   );
-  for (const icon of icons) expect(shown).toContain(LOOKS[icon]);
+  expect(shown?.toSorted()).toEqual(all.map(([does = '', button = '']) => [SAID[does] ?? does, button]).toSorted());
+});
+
+test('the buttons on the website have the names of where they are', () => {
+  const FACES = ['south', 'east', 'west', 'north'] as const;
+  expect(FACES.map((which) => prompts.Xbox[which].name)).toEqual(['A', 'B', 'X', 'Y']);
+  expect(FACES.map((which) => prompts.PlayStation[which].name)).toEqual(['Cross', 'Circle', 'Square', 'Triangle']);
+});
+
+test("the phone's table has every button of the game", () => {
+  const hud = read('ui/hud/hud.gd');
+  const [, microphone = ''] = /&"near": \{[^}]*\bon = &"([\w-]+)"/.exec(hud) ?? [];
+  const names = [...hud.matchAll(/(?:HudButton\.of|button\.call)\(&"([\w-]+)"/g)].map(([, name = '']) => name);
+  // message-circle is MessageCircle here, and some have another name by now
+  const all = Object.entries(lucide);
+  const inGame = [microphone, ...names].map((name) => {
+    const [, icon] = all.find(([one]) => one.toLowerCase() === name.replaceAll('-', '')) ?? [];
+    return Object.entries(icons).find(([, one]) => one === icon)?.[0] ?? name;
+  });
+  const shown = CONTROLS.find((table) => table.id === 'phone')?.rows.flatMap((row) =>
+    'icon' in row ? [row.icon] : [],
+  );
+  expect(shown?.toSorted()).toEqual(inGame.toSorted() as typeof shown);
 });
 
 test('the download page knows where the program keeps things', () => {

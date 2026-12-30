@@ -142,6 +142,7 @@ func _small_lists() -> void:
 		var least := clampf(minf(maxf(from, place + buttons[i].size.y + beside - list.size.y), place - beside), 0, list._room())
 		is_near(list.scroll_vertical, least, "and no more is scrolled than has to be for item %d" % i, OFF)
 	is_equal(list.scroll_vertical, 0, "all the way up at the first one")
+	is_true(popover._panel.get_global_rect().grow(-1).encloses(list.get_global_rect()), "and nothing in it is drawn over the line around it")
 	is_true(not list.has_bar and popover.find_children("*", "ScrollFade", true, false).size() == 1, "a small list fades and has no bar")
 	_is_even(buttons[0], popover._panel.get_global_rect(), "an item of a small list", [SIDE_BOTTOM])
 	popover.close()

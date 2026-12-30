@@ -74,4 +74,4 @@ func render() -> Variant:
 	var one := _asked()
 	if not one: return null
 	var is_camp := one.has("camp")
-	return Above.pill(KeyCap.action(&"accept", &"east", &"KeyCapRound"), "Join %s" % one.name if is_camp else "Join %s's party" % one.name, accept, &"tent" if is_camp else &"headset", &"PillOn")
+	return Above.pill(KeyCap.action(&"accept", &"east", &"On", true), "Join %s" % one.name if is_camp else "Join %s's party" % one.name, accept, &"tent" if is_camp else &"headset", &"PillOn")

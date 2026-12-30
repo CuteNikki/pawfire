@@ -39,7 +39,7 @@ static func _name(label: String, about := "") -> Dictionary:
 
 # Something short at the end of a row, next to its name
 static func row(label: String, children: Variant) -> Dictionary:
-	return inset(H.row([H.label(label, &"Bold", { &"size_flags_horizontal": H.FILL }), children], 16, { &"custom_minimum_size": Vector2(0, 32) }), 10)
+	return inset(H.row([H.text(label, &"Bold", { &"size_flags_vertical": H.MIDDLE }), children], 16, { &"custom_minimum_size": Vector2(0, 32) }), 10)
 
 # Something to do, with a button for it at the end
 static func button_row(label: String, about: String, button: Dictionary) -> Dictionary: return inset(H.row([_name(label, about), H.of(VBoxContainer, { &"size_flags_vertical": H.MIDDLE }, button)], 16))

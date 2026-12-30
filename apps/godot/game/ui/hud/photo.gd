@@ -17,6 +17,7 @@ var _touched_at := 0
 
 func mounted() -> void:
 	watch_screen()
+	watch_settings(&"keys")
 	_follow(UiState.the.changed, func(name: StringName) -> void: if name in [&"is_photo", &"asking"]: _update(name == &"is_photo"))
 	props.ui.menu.page_changed.connect(func(page: StringName) -> void: _open(page != &""))
 	props.ui.chat.opened.connect(_open)
@@ -59,5 +60,5 @@ func render() -> Variant:
 	if not UiState.the.is_photo or not _says: return null
 	var how: Array = [H.label("Open the menu to bring everything back", &"Bold")]
 	if can_tap(): how = [H.label("Tap the screen to bring everything back", &"Bold")]
-	elif Ui.device == &"keys": how = [H.label("Press", &"Bold"), KeyCap.key(Keys.name_for(&"photo")), H.label("to bring everything back", &"Bold")]
+	elif Ui.device == &"keys": how = [H.label("Press", &"Bold"), KeyCap.key(Keys.of(&"photo")), H.label("to bring everything back", &"Bold")]
 	return H.panel(&"Sign", H.row(how), { &"size_flags_horizontal": H.MIDDLE, &"size_flags_vertical": H.MIDDLE })

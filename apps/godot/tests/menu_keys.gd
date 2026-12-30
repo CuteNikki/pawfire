@@ -22,7 +22,7 @@ func run() -> void:
 	UiState.the.change({ &"phase": &"playing" })
 	_press_all("without a menu", true)
 	_lets_go_of_the_stick()
-	_wakes_up()
+	await _wakes_up()
 	ui.show_page(&"list")
 	_press_all("with the menu open", false)
 	ui.menu.close()
@@ -93,8 +93,11 @@ func _wakes_up() -> void:
 	session.you = "me"
 	session.players = { me = { id = "me", name = "Hazel", emote = null, fishing = null, carries = null, snack = null } }
 	player.set_away(true)
-	# They may look for room to lie down first
-	for i in 120: if player.emote_now() != &"sleep": player.walk(1.0 / 60)
+	# They may look for room to lie down first, for a while in each frame. All of it in one would end that while, on a busy computer.
+	for i in 120:
+		if player.emote_now() == &"sleep": break
+		player.walk(1.0 / 60)
+		await process_frame
 	is_equal([player.emote_now(), session.myself().get("afk", false)], [&"sleep", true], "dozes off while away")
 	_key(&"forward", true)
 	player.walk(1.0 / 60)

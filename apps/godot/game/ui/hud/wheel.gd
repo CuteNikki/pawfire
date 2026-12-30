@@ -291,8 +291,9 @@ func _draw_slice(one: Dictionary, index: int, font: Font, ink: Color, is_pointed
 	draw_texture_rect(UiIcon.of(one.icon), spots.icon, false, ink)
 	spots.words.draw(get_canvas_item(), spots.at, ink)
 	if Ui.device != &"keys": return
-	draw_style_box(UiTheme.lined(UiTheme.box(Color.TRANSPARENT if is_pointed else Ui.color(&"muted"), 4), Ui.color(&"primary-foreground", 0.5) if is_pointed else Ui.color(&"input")), spots.key)
-	draw_string(font, spots.key.position + Vector2(0, 13), str(index + 1), HORIZONTAL_ALIGNMENT_CENTER, KEY.x, UiTheme.TEXT_SMALL, ink if is_pointed else Ui.color(&"muted-foreground"))
+	var colors := KeyCap.COLORS[&"On" if is_pointed else &""]
+	draw_style_box(UiTheme.box(Ui.color(colors[0]), 5), spots.key)
+	draw_string(font, spots.key.position + Vector2(0, 13), str(index + 1), HORIZONTAL_ALIGNMENT_CENTER, KEY.x, UiTheme.TEXT_SMALL, Ui.color(colors[1]))
 
 func _draw_middle(font: Font) -> void:
 	var icon: StringName = &"arrow-left" if _group else middle.get("icon", &"")
