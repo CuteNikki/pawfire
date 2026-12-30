@@ -161,6 +161,8 @@ func _tools() -> Array:
 	var is_developer := state.my_role() == "developer"
 	var is_touch := Ui.device == &"touch"
 	var key := func(name: StringName) -> String: return Keys.name_of(Keys.of(name))
+	var is_pad := Ui.device == &"pad"
+	var press := func(name: StringName, which: StringName) -> String: return Prompts.CONTROLLERS[Pad.family].buttons[which][0] if is_pad else key.call(name)
 	var type := func(text: String) -> void:
 		_announced = text
 		rerender()
@@ -168,7 +170,7 @@ func _tools() -> Array:
 		Rows.group("", [
 			Rows.switch_row("Invisible" if is_touch else "Invisible (%s)" % key.call(&"hide"), state.ghost.hidden, Ui.game.set_hidden),
 			Rows.switch_row("Fly" if is_touch else "Fly (%s)" % key.call(&"fly"), state.ghost.flying, Ui.game.set_flying,
-				"While flying, every tap on the jump button lifts you, and the one below it takes you down. Nothing is in your way." if is_touch else "While flying, %s goes up and %s down, and %s is faster. Nothing is in your way." % [key.call(&"jump"), key.call(&"sink"), key.call(&"run")]),
+				"While flying, every tap on the jump button lifts you, and the one below it takes you down. Nothing is in your way." if is_touch else "While flying, %s goes up and %s down, and %s is faster. Nothing is in your way." % [press.call(&"jump", &"south"), press.call(&"sink", &"east"), press.call(&"run", &"r2")]),
 			Rows.wide_row("Tell everyone who plays", H.row([
 				H.of(UiField, { &"shown": _announced, &"max_length": Protocol.MAX_CHAT_LENGTH, &"placeholder_text": "Back in 5 minutes", &"accessibility_name": "Tell everyone who plays" }, null, { &"typed": type, &"sent": _announce }),
 				People.short("Send", _announce, not _announced.strip_edges()),

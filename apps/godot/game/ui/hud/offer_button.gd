@@ -70,4 +70,4 @@ func render() -> Variant:
 	var offer := UiState.the.offer
 	if not offer or (_is_over and _is_brief(offer.kind)): return null
 	# Without the key for as long as it's too early for it
-	return pill(null if offer.kind == &"reel" else KeyCap.action(&"offer", &"west", &"KeyCapRound"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], take.bind(func() -> void: props.open.call(wheel())))
+	return pill(null if offer.kind == &"reel" else KeyCap.action(&"offer", &"west", &"", true), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], take.bind(func() -> void: props.open.call(wheel())))

@@ -1,25 +1,25 @@
 class_name ControlsSettings
 # How the player looks around, and what every key and button does
 
-# What everything does that can't be changed: [a key by its name, or a button of the controller, what it does]
+# What everything does that can't be changed: [what to press for it, which are words and `KeyCap`s, what it does]
 static func _pad_controls() -> Array:
-	var sticks := ["Right stick", "Left stick"] if Settings.of(&"swap_sticks") else ["Left stick", "Right stick"]
+	var sticks := [&"right_stick", &"left_stick"] if Settings.of(&"swap_sticks") else [&"left_stick", &"right_stick"]
 	return [
-		[sticks[0], "Walk"], [sticks[1], "Look around"], [&"r2", "Run"], [&"south", "Jump"], [&"east", "Crouch, or down while flying"], [&"l1", "Emotes"], [&"north", "Interact"],
-		[&"west", "Use what is in front of you"], [&"menu", "Menu"], [sticks[0] + ", a little", "Turn on the spot"], [sticks[0] + ", pressed", "Keep running"],
-		["Up and down", "Zoom"], [&"east", "Accept a hug, go back"], ["Hold it or press it again", "Crawl"], [&"r1", "Lantern or torch"], [&"l2", "Talk, while held"], ["Left", "Talk to your party"],
-		["Right", "Make or throw a snowball"], [&"view", "See who is here"],
-	]
+		[[sticks[0]], "Walk"], [[sticks[1]], "Look around"], [[&"r2"], "Run"], [[&"south"], "Jump"], [[&"east"], "Crouch, or down while flying"], [["Hold or press again", &"east"], "Crawl"],
+		[[&"l1"], "Emotes"], [[&"north"], "Interact"], [[&"west"], "Use what is in front of you"], [[&"menu"], "Menu"], [["Push a little", sticks[0]], "Turn on the spot"],
+		[["Press", sticks[0]], "Keep running"], [[&"up_down"], "Zoom"], [[&"east"], "Accept a hug, go back"], [[&"r1"], "Lantern or torch"], [[&"l2"], "Talk, while held"],
+		[[&"left"], "Talk to your party"], [[&"right"], "Make or throw a snowball"], [[&"view"], "See who is here"],
+	].map(func(one: Array) -> Array: return [one[0].map(func(part: Variant) -> Variant: return KeyCap.button(part) if part is StringName else part), one[1]])
 
 static func _touch_controls() -> Array:
 	var thumbs := ["Left thumb", "Right thumb"] if Settings.of(&"walk_side") == &"left" else ["Right thumb", "Left thumb"]
 	return [
-		[thumbs[0], "Walk"], ["Push all the way" if Settings.of(&"always_run") else "Push further", "Run"], [thumbs[1], "Look around"], ["Two fingers", "Zoom"],
-		["Push a little", "Turn on the spot"], ["Tap a name", "Interact"], ["Arrow down", "Crouch"], ["Hold it or tap it again", "Crawl"],
+		[[thumbs[0]], "Walk"], [["Push all the way" if Settings.of(&"always_run") else "Push further"], "Run"], [[thumbs[1]], "Look around"], [["Two fingers"], "Zoom"],
+		[["Push a little"], "Turn on the spot"], [["Tap a name"], "Interact"], [["Arrow down"], "Crouch"], [["Hold it or tap it again"], "Crawl"],
 	]
 
 static func list(controls: Array) -> Array:
-	return controls.map(func(one: Array) -> Dictionary: return Rows.row(one[1], KeyCap.button(one[0]) if one[0] is StringName else KeyCap.key(one[0])))
+	return controls.map(func(one: Array) -> Dictionary: return Rows.row(one[1], H.row(one[0].map(func(part: Variant) -> Dictionary: return H.label(part, &"Muted") if part is String else part), 4)))
 
 static func _vibration() -> Dictionary:
 	var turn := func(on: bool) -> void:

@@ -1,11 +1,16 @@
 class_name HudButton
 extends UiButton
-# Floats over the world, in a corner. It may have something small in its own corner, such as its key, and a number of things that
-# wait for an answer.
+# Floats over the world, in a corner. It may have its key or something else small in its own corner, and a number of things that wait
+# for an answer.
 
 var corner := "":
 	set(next):
 		corner = next
+		queue_redraw()
+# Its code, or 0
+var key := 0:
+	set(next):
+		key = next
 		queue_redraw()
 var count := 0:
 	set(next):
@@ -27,7 +32,7 @@ func _init() -> void: focus_mode = FOCUS_NONE
 static func of(icon: StringName, label: String, action: StringName, on_press: Callable, more := {}) -> Dictionary:
 	var about := "%s (%s)" % [label, Keys.name_for(action)] if action else label
 	return H.of(HudButton, {
-		&"theme_type_variation": &"Round", &"icon": UiIcon.of(icon), &"tooltip_text": about, &"accessibility_name": label, &"corner": KeyCap.shown(action) if action else "", &"size_flags_vertical": H.MIDDLE,
+		&"theme_type_variation": &"Round", &"icon": UiIcon.of(icon), &"tooltip_text": about, &"accessibility_name": label, &"key": KeyCap.shown(action) if action else 0, &"size_flags_vertical": H.MIDDLE,
 	}.merged(more, true), null, { &"pressed": on_press })
 
 # While something covers them that has buttons of its own, such as the benchmark
@@ -61,5 +66,11 @@ func _badge(words: String, at: Vector2, back: StyleBox, ink: Color, room: float,
 func _draw() -> void:
 	const OUT := 4.0
 	const KEY_HIGH := 17.0
-	if corner: _badge(corner, size + Vector2(OUT, OUT + 2 - KEY_HIGH), UiTheme.lined(UiTheme.box(Ui.color(&"muted"), 4), Ui.color(&"input")), Ui.color(&"muted-foreground"), 5, KEY_HIGH)
+	const SIGN := 11.0
+	var low := size + Vector2(OUT, OUT + 2 - KEY_HIGH)
+	if corner: _badge(corner, low, UiTheme.lined(UiTheme.box(Ui.color(&"muted"), 4), Ui.color(&"input")), Ui.color(&"muted-foreground"), 5, KEY_HIGH)
+	if key in Keys.SIGNS:
+		_badge("", low, UiTheme.box(Ui.color(&"foreground"), 5), Color.TRANSPARENT, 5, KEY_HIGH)
+		PromptIcon.draw_sign(self, Keys.SIGNS[key], Rect2(low + Vector2(-(KEY_HIGH + SIGN) / 2, (KEY_HIGH - SIGN) / 2), Vector2(SIGN, SIGN)), Ui.color(&"card"))
+	elif key: _badge(Keys.short_of(key), low, UiTheme.box(Ui.color(&"foreground"), 5), Ui.color(&"card"), 5, KEY_HIGH)
 	if count: _badge(str(count), Vector2(size.x + OUT, -OUT), UiTheme.box(Ui.color(&"primary"), UiTheme.ROUND), Ui.color(&"primary-foreground"), 5, 20)

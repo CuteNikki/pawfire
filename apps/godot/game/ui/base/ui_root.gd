@@ -19,14 +19,19 @@ func _enter_tree() -> void:
 	if Ui.is_coarse: Ui.device = &"touch"
 	_measure()
 	Settings.the.changed.connect(_follow_setting)
+	Input.joy_connection_changed.connect(_follow_connection)
+	look_at_pad()
 	get_window().size_changed.connect(_measure)
 
 func _exit_tree() -> void:
 	Settings.the.changed.disconnect(_follow_setting)
+	Input.joy_connection_changed.disconnect(_follow_connection)
 	get_window().size_changed.disconnect(_measure)
 	if Ui.root == self: Ui.root = null
 
-func _follow_setting(name: StringName) -> void: if name in [&"theme", &"text_size", &"interface_size", &"less_motion"]: _measure()
+func _follow_setting(name: StringName) -> void:
+	if name in [&"theme", &"text_size", &"interface_size", &"less_motion"]: _measure()
+	elif name == &"button_icons": look_at_pad()
 
 # Whether the screen is mostly touched, as those of phones and tablets are, and not as those of some laptops
 static func _is_for_fingers() -> bool:
@@ -107,6 +112,7 @@ func set_device(device: StringName) -> void:
 	if device == &"pad": UiState.the.change({ &"has_pad": true })
 	# The chat is at the other end of the screen for fingers
 	theme = UiTheme.make()
+	_shown_family = Pad.family
 	changed.emit()
 
 func _input(event: InputEvent) -> void:
@@ -121,5 +127,25 @@ func _input(event: InputEvent) -> void:
 		use_pad(event.device)
 
 func use_pad(which: int) -> void:
-	Pad.family = Pad.family_of(Input.get_joy_name(which))
+	Pad.follow(which)
 	set_device(&"pad")
+	_show_family.call_deferred()
+
+# Goes by the controller they used last once more, such as after `Pad.tell`
+func look_at_pad() -> void:
+	Pad.follow(Pad.which)
+	_show_family.call_deferred()
+
+# One that's plugged in is picked up next. Something else may be at its place, too.
+func _follow_connection(which: int, is_there: bool) -> void:
+	Pad.forget(which, is_there)
+	if is_there: Pad.follow(which)
+	_show_family.call_deferred()
+
+var _shown_family := Pad.family
+
+# Once all is heard that came at the same time: in browsers, Steam's virtual controller may do the same as the real one next to it
+func _show_family() -> void:
+	if _shown_family == Pad.family: return
+	_shown_family = Pad.family
+	changed.emit()

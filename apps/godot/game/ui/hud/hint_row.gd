@@ -109,27 +109,27 @@ func _shown() -> StringName:
 static func words(what: StringName) -> Array:
 	var is_touch := Ui.device == &"touch"
 	var is_pad := Ui.device == &"pad"
-	var sticks := ["Right stick", "Left stick"] if Settings.of(&"swap_sticks") else ["Left stick", "Right stick"]
+	var walks := &"right_stick" if Settings.of(&"swap_sticks") else &"left_stick"
 	match what:
 		&"walk":
 			if is_touch: return [[KeyCap.touch()], "Drag here to walk"]
-			if is_pad: return [[KeyCap.key(sticks[0], &"KeyCapRound")], "Walk"]
-			return [[&"forward", &"left", &"back", &"right"].map(func(way: StringName) -> Dictionary: return KeyCap.key(Keys.name_for(way), &"KeyCapRound")), "Walk"]
+			if is_pad: return [[KeyCap.button(walks)], "Walk"]
+			return [[&"forward", &"left", &"back", &"right"].map(func(way: StringName) -> Dictionary: return KeyCap.key(Keys.of(way))), "Walk"]
 		&"run":
 			if is_touch: return [[KeyCap.touch()], "Push all the way to run" if Settings.of(&"always_run") else "Push further to run"]
-			return [[KeyCap.button(&"r2", &"KeyCapRound") if is_pad else KeyCap.key(Keys.name_for(&"run"), &"KeyCapRound")], "Run"]
+			return [[KeyCap.action(&"run", &"r2")], "Run"]
 		&"emotes":
-			return [[H.icon(&"smile") if is_touch else KeyCap.action(&"emotes", &"l1", &"KeyCapRound")], "Wave, dance or sit"]
+			return [[H.icon(&"smile") if is_touch else KeyCap.action(&"emotes", &"l1")], "Wave, dance or sit"]
 		&"up":
-			return [[KeyCap.action(&"jump", &"south", &"KeyCapRound")], "Walk to get up" if is_touch else "Get up"]
-	return [[KeyCap.key("Right" if is_pad else Keys.name_for(&"snowball"), &"KeyCapRound")], "Throw it" if what == &"throw" else "Make a snowball"]
+			return [[KeyCap.action(&"jump", &"south", &"", true)], "Walk to get up" if is_touch else "Get up"]
+	return [[KeyCap.action(&"snowball", &"right")], "Throw it" if what == &"throw" else "Make a snowball"]
 
 func render() -> Variant:
 	var what := _shown()
 	_drawn = what
 	var hint: Array = words(what) if what else []
 	return [
-		H.made(H.panel(&"Hint", H.row([H.row(hint[0], 2), H.label(hint[1], &"Bold")]), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })), func(panel: Control) -> void: AboveWorld.hint = panel) if hint else null,
+		H.made(H.panel(&"Hint", H.row([H.row(hint[0], 3), H.label(hint[1], &"Bold")]), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })), func(panel: Control) -> void: AboveWorld.hint = panel) if hint else null,
 		H.keyed(&"tick", H.every(TICK, step.bind(TICK))) if _has_more() else null,
 	]
 

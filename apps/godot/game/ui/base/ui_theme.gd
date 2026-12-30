@@ -68,6 +68,7 @@ static func _labels(theme: Theme) -> void:
 	theme.set_constant(&"line_spacing", &"Label", 0)
 	_label(theme, &"Bold", TEXT, 700, &"foreground")
 	_label(theme, &"BoldLarge", TEXT_LARGE, 700, &"foreground")
+	for on in KeyCap.COLORS: _label(theme, StringName("KeyName" + on), TEXT, 800, KeyCap.COLORS[on][1])
 	_label(theme, &"Large", TEXT_LARGE, 400, &"foreground")
 	_label(theme, &"Muted", TEXT, 400, &"muted-foreground")
 	_label(theme, &"MutedLarge", TEXT_LARGE, 400, &"muted-foreground")
@@ -193,11 +194,12 @@ static func _buttons(theme: Theme) -> void:
 	_button(theme, &"Round", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": sides(10, 10), &"shadow": 5 })
 	_button(theme, &"RoundPlain", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": sides(10, 10), &"shadow": 5, &"off": 0.4 })
 	_button(theme, &"RoundOn", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(10, 10), &"shadow": 5 })
-	_button(theme, &"Pill", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": Vector4(8, 6, 14, 6), &"shadow": 5 })
+	# What to press is at the start of it: a square in a round end needs some more room
+	_button(theme, &"Pill", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": Vector4(10, 6, 14, 6), &"shadow": 5 })
 	_button(theme, &"RoundWords", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": sides(12, 6), &"shadow": 5 })
 	_button(theme, &"RoundLit", &"card", &"accent", &"primary", { &"radius": ROUND, &"room": sides(10, 10), &"shadow": 5 })
 	_button(theme, &"PillPlain", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": sides(14, 6), &"shadow": 5 })
-	_button(theme, &"PillOn", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": Vector4(8, 6, 14, 6), &"shadow": 5 })
+	_button(theme, &"PillOn", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": Vector4(10, 6, 14, 6), &"shadow": 5 })
 	_button(theme, &"PillOnPlain", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(14, 6), &"shadow": 5 })
 	_button(theme, &"Thumb", [&"card", 0.8], [&"card", 0.8], &"card-foreground", { &"radius": ROUND, &"room": sides(10, 10), &"icon": 30, &"shadow": 5 })
 	# A key at the start of it is as far from every side
@@ -236,9 +238,7 @@ static func _panels(theme: Theme) -> void:
 	# For what nobody should do by accident
 	_panel(theme, &"DangerMenu", shaded(lined(card.call(RADIUS_PANEL, 12 if Ui.is_tiny() else 16 if is_small else 24), Ui.color(&"destructive-fill"), 4), 18, 12))
 	_panel(theme, &"DangerBox", box(Ui.color(&"destructive-fill"), RADIUS_LARGE, sides(16, 14)))
-	_panel(theme, &"KeyCap", lined(box(Ui.color(&"muted"), RADIUS_SMALL, sides(7, 1)), Ui.color(&"input")))
-	# At the end of a pill, which it fills
-	_panel(theme, &"KeyCapRound", lined(box(Ui.color(&"muted"), ROUND, sides(7, 1)), Ui.color(&"input")))
+	for on in KeyCap.COLORS: _panel(theme, StringName("KeyCap" + on), box(Ui.color(KeyCap.COLORS[on][0]), RADIUS_SMALL, sides(6, 1)))
 	_panel(theme, &"Tag", box(Ui.color(&"tag", 0.75), ROUND, sides(10, 3)))
 	_panel(theme, &"Bubble", shaded(box(Ui.color(&"card"), RADIUS_PANEL, sides(16, 8)), 4, 2))
 	_panel(theme, &"BubbleWhisper", shaded(box(Ui.color(&"whisper"), RADIUS_PANEL, sides(16, 8)), 4, 2))
@@ -246,7 +246,7 @@ static func _panels(theme: Theme) -> void:
 	_panel(theme, &"BubbleWarning", shaded(box(Ui.color(&"destructive-fill"), RADIUS_PANEL, sides(16, 8)), 4, 2))
 	_panel(theme, &"BubbleNote", box(Ui.color(&"tag", 0.75), RADIUS_PANEL, sides(16, 8)))
 	_panel(theme, &"Sign", shaded(box(Ui.color(&"card"), ROUND, sides(16, 8)), 5, 2))
-	_panel(theme, &"Hint", shaded(box(Ui.color(&"card"), ROUND, Vector4(8, 6, 16, 6)), 5, 2))
+	_panel(theme, &"Hint", shaded(box(Ui.color(&"card"), ROUND, Vector4(10, 6, 16, 6)), 5, 2))
 	_panel(theme, &"Table", shaded(box(Ui.color(&"card"), 16, sides(12, 12)), 5, 2))
 	_panel(theme, &"Numbers", shaded(box(Ui.color(&"card", 0.9), RADIUS_PANEL, sides(14, 10)), 5, 2))
 	_panel(theme, &"List", shaded(card.call(RADIUS_PANEL, 0), 12, 6))

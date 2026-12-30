@@ -28,6 +28,6 @@ func render() -> Variant:
 	if not neighbor: return null
 	# Someone is waiting for this, so it's one press away
 	return H.column([
-		pill(KeyCap.action(&"accept", &"east", &"KeyCapRound"), "Take " + treat() if treat() else "Hug", accept, &"utensils" if treat() else &"heart", &"PillOn") if treat() or waits() else null,
-		pill(KeyCap.action(&"interact", &"north", &"KeyCapRound"), neighbor.name, props.open.bind(&"interact")),
+		pill(KeyCap.action(&"accept", &"east", &"On", true), "Take " + treat() if treat() else "Hug", accept, &"utensils" if treat() else &"heart", &"PillOn") if treat() or waits() else null,
+		pill(KeyCap.action(&"interact", &"north", &"", true), neighbor.name, props.open.bind(&"interact")),
 	], 4)
