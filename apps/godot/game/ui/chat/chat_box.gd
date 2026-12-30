@@ -46,6 +46,7 @@ func mounted() -> void:
 	_recent()
 
 func _hear(name: StringName) -> void:
+	ChatTalk.keep_up(name)
 	# The player picked it just now, so what's there already is for this party
 	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
