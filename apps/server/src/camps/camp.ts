@@ -557,6 +557,7 @@ export class Camp {
     if (event.emote !== null && event.emote !== 'sit') {
       this.freePaws(member);
     }
+    if (event.emote !== null) member.hugs = null;
     player.emote = isLasting(event.emote) ? event.emote : null;
     player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
     member.opensFor = event.emote === 'openArms' ? (event.to ?? null) : null;
@@ -645,6 +646,7 @@ export class Camp {
 
   /** Lets go of whatever they were doing with them. */
   private freePaws(member: Member) {
+    member.hugs = null;
     this.fishing.drop(member);
     this.meals.takeOff(member.player);
     this.snowballs.drop(member.player);

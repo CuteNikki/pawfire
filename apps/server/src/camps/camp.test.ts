@@ -411,6 +411,12 @@ test('two who go up to each other for a hug get one, whoever is there first', ()
   camp.handle('ben', { type: 'move', pose: poseAt(SPAWN.x + 0.6, SPAWN.z) });
   goUp('anna', 'ben');
   expect(hugs(anna)).toBe(2);
+  // Nor does whoever does something else by now
+  clock.now += 2500;
+  goUp('ben', 'anna');
+  camp.handle('ben', { type: 'emote', emote: 'dance' });
+  goUp('anna', 'ben');
+  expect(hugs(anna)).toBe(2);
 });
 
 test('pats reach whoever is close, whatever they are doing', () => {
