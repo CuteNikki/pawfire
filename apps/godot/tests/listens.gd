@@ -34,7 +34,7 @@ func snowballs() -> void:
 		heard.clear()
 		Sounds.the()._others_at.clear()
 		Sounds.listen(at + Vector3(3, 0, 0), 0.0)
-		world._land_snowball(at, on, Vector3.ZERO)
+		world.fight.land(at, on, Vector3.ZERO)
 		return heard.filter(func(one: Array) -> bool: return one[0] == &"rustle")
 	var pine: Prop = Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"pine")[0]
 	var there := Vector3(pine.x + 1.0, pine.y + 2.0, pine.z)
@@ -46,14 +46,14 @@ func snowballs() -> void:
 
 # Whatever is wrong is right again after it has listened
 func everything() -> void:
-	world._listen(A_WHILE)
+	world.listening.update(A_WHILE)
 	var ambience := world.ambience
 	var names: Array = (ambience.get_script() as Script).get_script_property_list().filter(func(one: Dictionary) -> bool: return one.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not one.name.begins_with("_")).map(func(one: Dictionary) -> String: return one.name)
 	is_true(names.size() > 10, "there's a lot to know: %s" % [names])
 	var right := {}
 	for name: String in names: right[name] = ambience.get(name)
 	for name: String in names: ambience.set(name, _wrong(right[name]))
-	world._listen(A_WHILE)
+	world.listening.update(A_WHILE)
 	for name: String in names: is_true(is_same(ambience.get(name), right[name]) or ambience.get(name) == right[name], "`%s` is told: %s, not %s" % [name, right[name], ambience.get(name)])
 
 func _wrong(value: Variant) -> Variant:
@@ -70,7 +70,7 @@ func _wrong(value: Variant) -> Variant:
 func each() -> void:
 	var listens := func(at: Vector3) -> Ambience:
 		world.me.animal.position = at
-		world._listen(A_WHILE)
+		world.listening.update(A_WHILE)
 		return world.ambience
 	var ground := Vector3(TENT.x, Here.land.terrain_height(TENT.x, TENT.y), TENT.y)
 	is_equal(listens.call(ground).roof, &"tent", "in a tent")

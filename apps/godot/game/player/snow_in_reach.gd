@@ -51,7 +51,7 @@ func make_or_throw() -> void:
 		me.thrower.throw(way)
 		player.tell()
 		session.throw_snowball(thrown.from, thrown.velocity)
-		world.throw(session.you, thrown.from, thrown.velocity)
+		world.fight.throw(session.you, thrown.from, thrown.velocity)
 		# Whoever stands there turns along
 		if player.speed < 0.1 and player.emote_now() != &"sit": player.turn_to(way)
 		return

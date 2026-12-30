@@ -11,7 +11,7 @@ Goal: everything Pawfire can do today, in Godot, for the browser, phones and Ste
 
 ## How it's put together
 
-- `game/main.gd` is the whole game: `Session` (who plays, what the server says), `World` (`game/play`: what there is to see and do; `game/player`: what the player does there), `Soundscape` (sounds, voices) and `GameUi` (`game/ui`). `PawfireGame` does what the interface asks for, `SessionBridge` shows it what the session knows.
+- `game/main.gd` is the whole game: `Session` (who plays, what the server says), `World` (`game/world`, with `game/play`: what there is to see and do; `game/player`: what the player does there), `Soundscape` (sounds, voices) and `GameUi` (`game/ui`). `PawfireGame` does what the interface asks for, `SessionBridge` shows it what the session knows.
 - `bun tools/play.ts steps.ts` plays it in a hidden browser on a server of its own; `tools/bots.ts` fills the camp. `--frames` as an argument of the game says what each frame is spent on.
 - `bun tools/serve.ts` lets others try it: http://localhost:5175/godot/, phones over https on port 5174. `export.sh` builds what it shows (`tools/web.sh`, as the server's image does), next to it in `build/next`, and `tools/publish.ts` then puts that in place while others play: everything but the page goes to `assets/`, named after its content, so browsers keep it, and the files of the two builds before stay for tabs that are open. The presets "Web with tests" are for tools only.
 - After changes to shaders or Godot's version, `bun tools/play.ts tools/shaders/record.ts --release --cold` records again what browsers compile beforehand (7 minutes). `export.sh` says at its end when that's due (`tools/shaders/check.ts`).
