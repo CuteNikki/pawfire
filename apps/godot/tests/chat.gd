@@ -60,8 +60,7 @@ func field() -> void:
 	ChatTalk.send("/weather snow")
 	is_equal([session.chat.lines[-1].tone, session.chat.lines[-1].parts[0].text], ["error", Command.ONLY_OWNERS], "only for owners")
 	var before := session.chat.lines.size()
-	ChatTalk.send("/help")
-	is_equal(session.chat.lines.size() - before, Commands.usable(Circle.NOBODY).size(), "a line for each command")
+	is_equal([ChatTalk.send("/help").text, session.chat.lines.size() - before], ["/help ", 0], "what there is isn't written into the chat")
 	bridge = null
 	UiState.the = usual[0]
 	Ui.game = usual[1]

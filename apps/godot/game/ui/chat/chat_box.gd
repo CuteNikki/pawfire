@@ -261,6 +261,10 @@ func _point_out(id: String) -> void:
 # What comes next where there's nothing to pick from, see Commands.hint
 func _hint() -> Dictionary: return ChatTalk.hint(_typed()) if is_open and _closed_for != _text else {}
 
+# What's above a list that others lead to, or nothing, and one list back, or to the messages
+func _heading() -> Dictionary: return ChatTalk.heading(_typed()) if is_open and _closed_for != _text else {}
+func _go_back(heading: Dictionary) -> void: _write({ text = heading.back, closes = false })
+
 # How much room there is for suggestions
 func _room_for_found() -> float: return _most_high() - _form_high() - ROOM * 2 - BORDER * 2
 
@@ -326,11 +330,11 @@ func _submit() -> void:
 	var kept := ChatTalk.sent(line) if line.strip_edges() else {}
 	var next := ChatTalk.send(line)
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
-	if kept and not ChatTalk.is_asking() and not _has_failed_in_private(line, next.text): _sent.add(kept)
+	if kept and not next.has("is_shown") and not ChatTalk.is_asking() and not _has_failed_in_private(line, next.text): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
 	# What's wrong with a line that stays is said where the suggestions for it would be
-	if line and _text == line: _closed_for = line
+	if line and _text == line: _closed_for = line if not next.has("is_shown") else null
 
 # Such a line isn't kept: whoever brings it back when that one is gone, and takes the command away, would tell everyone. It's still in the
 # field, to be corrected.
@@ -411,7 +415,9 @@ func _on_key(event: InputEvent) -> void:
 	var at := _highlighted(found)
 	var takes := true
 	if key == KEY_ESCAPE:
-		if found: _closed_for = _text
+		var heading := _heading()
+		if heading: _go_back(heading)
+		elif found: _closed_for = _text
 		else: close()
 	elif key == KEY_TAB:
 		if found: _complete(found[maxi(at, 0)])
@@ -526,17 +532,18 @@ func render() -> Variant:
 	var found := _with_shared(_suggested())
 	var inner: Variant = null
 	var hint := _hint() if not found else {}
+	var heading := _heading()
 	if found:
 		var at := _highlighted(found)
-		var room := _room_for_found()
+		var room := _room_for_found() - (Suggestions.HEAD if heading.get("title") else 0)
 		var has_shared := found.any(func(one: Dictionary) -> bool: return one.get("is_shared", false))
 		inner = [
-			H.keyed(&"found", Suggestions.list(_made_by_now(found, at), at, room, _complete, func(rows: Control) -> void: _rows = rows)),
+			H.keyed(&"found", Suggestions.below(heading, _go_back.bind(heading), Suggestions.list(_made_by_now(found, at), at, room, _complete, func(rows: Control) -> void: _rows = rows))),
 			H.keyed(&"again", H.every(WhoIsWho.AGAIN, rerender)) if has_shared else null,
 		]
 		_show_choice(at, room)
 		_point_out(WhoIsWho.id_here(found[at].someone) if at >= 0 and found[at].get("is_shared", false) else "")
-	elif hint: inner = H.keyed(&"hint", Suggestions.hint(hint))
+	elif hint: inner = H.keyed(&"hint", Suggestions.below(heading, _go_back.bind(heading), Suggestions.hint(hint)))
 	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 36)), 12, true), func(around: Control) -> void: _lines = around.get_child(0)))
 	if not found: _point_out("")
 	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found or hint else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null

@@ -73,6 +73,7 @@ func run() -> void:
 		var before := state.chat.size()
 		is_equal(ChatTalk.send(line), { text = line, closes = false }, "'%s' stays in the field" % line)
 		is_equal([game.done, state.chat.size(), state.chat[-1].parts[0].text], [[], before + 1, ChatTalk.UNHEARD], "nothing is sent, and it says so")
+	state.change({ &"chat": [] })
 	for line in ANYWAY:
 		ChatTalk.send(line)
 		is_true(state.chat.is_empty() or state.chat[-1].parts[0].text != ChatTalk.UNHEARD or line.strip_edges() == "", "'%s' works anyway" % line)

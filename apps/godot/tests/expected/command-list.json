@@ -361,303 +361,6 @@
   {
     "commands": [
       {
-        "about": "You don't hear their voice",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "mute",
-        "rank": "",
-        "subs": [],
-        "takes_name": true,
-        "usage": "/mute @name",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "You hear them again",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "unmute",
-        "rank": "",
-        "subs": [],
-        "takes_name": true,
-        "usage": "/unmute @name",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "How loud you hear them, from 0 to 200",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "volume",
-        "rank": "",
-        "subs": [],
-        "takes_name": true,
-        "usage": "/volume @name 50",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "They can't come to your camp or talk to you",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "block",
-        "rank": "",
-        "subs": [],
-        "takes_name": true,
-        "usage": "/block @name",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "Lets them again",
-        "also": [],
-        "in_menu": true,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "unblock",
-        "rank": "",
-        "subs": [],
-        "takes_name": true,
-        "usage": "/unblock @name",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "Tells the game moderators about them",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "report",
-        "rank": "",
-        "subs": [],
-        "takes_name": true,
-        "usage": "/report @name",
-        "words": {},
-        "words_also": {}
-      }
-    ],
-    "id": "peace"
-  },
-  {
-    "commands": [
-      {
-        "about": "Which camp this is, or goes to another one",
-        "also": [],
-        "in_menu": true,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "camp",
-        "rank": "",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/camp code",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "Copies the link to this camp",
-        "also": [],
-        "in_menu": false,
-        "is_alone": true,
-        "is_optional": false,
-        "name": "invite",
-        "rank": "",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/invite",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "Shows the island",
-        "also": [],
-        "in_menu": false,
-        "is_alone": true,
-        "is_optional": false,
-        "name": "map",
-        "rank": "",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/map",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "Takes you back to the fire",
-        "also": [
-          "stuck"
-        ],
-        "in_menu": false,
-        "is_alone": true,
-        "is_optional": false,
-        "name": "respawn",
-        "rank": "",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/respawn",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "Shows this list",
-        "also": [],
-        "in_menu": true,
-        "is_alone": true,
-        "is_optional": false,
-        "name": "help",
-        "rank": "",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/help",
-        "words": {},
-        "words_also": {}
-      }
-    ],
-    "id": "places"
-  },
-  {
-    "commands": [
-      {
-        "about": "They help with this camp only, or not anymore",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "camp-moderator",
-        "rank": "owner",
-        "subs": [],
-        "takes_name": true,
-        "usage": "/camp-moderator @name",
-        "words": {},
-        "words_also": {}
-      },
-      {
-        "about": "What time it is, or changes it",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "time",
-        "rank": "team",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/time night, 18:30, Berlin",
-        "words": {
-          "day": "12:00",
-          "go": "It goes on",
-          "here": "Your own time zone, for everyone",
-          "night": "23:00",
-          "stop": "It stays what it is",
-          "sunrise": "6:00",
-          "sunset": "19:30"
-        },
-        "words_also": {}
-      },
-      {
-        "about": "What the weather is, or changes it",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "weather",
-        "rank": "team",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/weather rain, aurora, stop, go",
-        "words": {
-          "aurora": "A clear night with northern lights",
-          "blizzard": "Snow, and a storm that howls",
-          "clear": "Sun, or stars",
-          "cloudy": "Mostly clouds",
-          "fog": "Can't see far",
-          "go": "It comes and goes by itself",
-          "rain": "Better get into a tent",
-          "snow": "It settles on everything",
-          "stop": "It stays what it is",
-          "storm": "Rain and lightning"
-        },
-        "words_also": {}
-      },
-      {
-        "about": "Which season it is, or changes it",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "season",
-        "rank": "team",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/season fall, winter, stop, go",
-        "words": {
-          "christmas": "Winter with lights and a tree",
-          "easter": "A tree full of eggs, and more in the grass",
-          "fall": "Orange trees, and fallen leaves",
-          "go": "It changes by itself",
-          "halloween": "Pumpkins, bats and a few ghosts",
-          "newyear": "Christmas in gold, with fireworks at night",
-          "pride": "Rainbows everywhere",
-          "spring": "Trees in blossom",
-          "stop": "It stays what it is",
-          "summer": "Green all over",
-          "valentines": "Hearts and balloons",
-          "winter": "Snow everywhere"
-        },
-        "words_also": {}
-      },
-      {
-        "about": "What changes by itself, and how fast",
-        "also": [
-          "gamerule"
-        ],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "gamerules",
-        "rank": "team",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/gamerules dayMinutes 40",
-        "words": {
-          "auroras": "How often there are northern lights",
-          "dayMinutes": "How long a day takes",
-          "seasonCycle": "Whether seasons change",
-          "seasonDays": "How many days a season has",
-          "timeCycle": "Whether time goes on",
-          "weatherCycle": "Whether the weather changes",
-          "weatherMinutes": "How long weather lasts"
-        },
-        "words_also": {}
-      },
-      {
-        "about": "Which island this is, or goes to another one",
-        "also": [],
-        "in_menu": false,
-        "is_alone": false,
-        "is_optional": false,
-        "name": "seed",
-        "rank": "owner",
-        "subs": [],
-        "takes_name": false,
-        "usage": "/seed new, 123456",
-        "words": {},
-        "words_also": {}
-      }
-    ],
-    "id": "own-camp"
-  },
-  {
-    "commands": [
-      {
         "about": "Also without it, such as /wave",
         "also": [],
         "in_menu": false,
@@ -1107,6 +810,303 @@
       }
     ],
     "id": "fun"
+  },
+  {
+    "commands": [
+      {
+        "about": "Which camp this is, or goes to another one",
+        "also": [],
+        "in_menu": true,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "camp",
+        "rank": "",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/camp code",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "Copies the link to this camp",
+        "also": [],
+        "in_menu": false,
+        "is_alone": true,
+        "is_optional": false,
+        "name": "invite",
+        "rank": "",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/invite",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "Shows the island",
+        "also": [],
+        "in_menu": false,
+        "is_alone": true,
+        "is_optional": false,
+        "name": "map",
+        "rank": "",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/map",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "Takes you back to the fire",
+        "also": [
+          "stuck"
+        ],
+        "in_menu": false,
+        "is_alone": true,
+        "is_optional": false,
+        "name": "respawn",
+        "rank": "",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/respawn",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "What there is, and how it's written",
+        "also": [],
+        "in_menu": true,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "help",
+        "rank": "",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/help party, snow",
+        "words": {},
+        "words_also": {}
+      }
+    ],
+    "id": "places"
+  },
+  {
+    "commands": [
+      {
+        "about": "They help with this camp only, or not anymore",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "camp-moderator",
+        "rank": "owner",
+        "subs": [],
+        "takes_name": true,
+        "usage": "/camp-moderator @name",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "What time it is, or changes it",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "time",
+        "rank": "team",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/time night, 18:30, Berlin",
+        "words": {
+          "day": "12:00",
+          "go": "It goes on",
+          "here": "Your own time zone, for everyone",
+          "night": "23:00",
+          "stop": "It stays what it is",
+          "sunrise": "6:00",
+          "sunset": "19:30"
+        },
+        "words_also": {}
+      },
+      {
+        "about": "What the weather is, or changes it",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "weather",
+        "rank": "team",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/weather rain, aurora, stop, go",
+        "words": {
+          "aurora": "A clear night with northern lights",
+          "blizzard": "Snow, and a storm that howls",
+          "clear": "Sun, or stars",
+          "cloudy": "Mostly clouds",
+          "fog": "Can't see far",
+          "go": "It comes and goes by itself",
+          "rain": "Better get into a tent",
+          "snow": "It settles on everything",
+          "stop": "It stays what it is",
+          "storm": "Rain and lightning"
+        },
+        "words_also": {}
+      },
+      {
+        "about": "Which season it is, or changes it",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "season",
+        "rank": "team",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/season fall, winter, stop, go",
+        "words": {
+          "christmas": "Winter with lights and a tree",
+          "easter": "A tree full of eggs, and more in the grass",
+          "fall": "Orange trees, and fallen leaves",
+          "go": "It changes by itself",
+          "halloween": "Pumpkins, bats and a few ghosts",
+          "newyear": "Christmas in gold, with fireworks at night",
+          "pride": "Rainbows everywhere",
+          "spring": "Trees in blossom",
+          "stop": "It stays what it is",
+          "summer": "Green all over",
+          "valentines": "Hearts and balloons",
+          "winter": "Snow everywhere"
+        },
+        "words_also": {}
+      },
+      {
+        "about": "What changes by itself, and how fast",
+        "also": [
+          "gamerule"
+        ],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "gamerules",
+        "rank": "team",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/gamerules dayMinutes 40",
+        "words": {
+          "auroras": "How often there are northern lights",
+          "dayMinutes": "How long a day takes",
+          "seasonCycle": "Whether seasons change",
+          "seasonDays": "How many days a season has",
+          "timeCycle": "Whether time goes on",
+          "weatherCycle": "Whether the weather changes",
+          "weatherMinutes": "How long weather lasts"
+        },
+        "words_also": {}
+      },
+      {
+        "about": "Which island this is, or goes to another one",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "seed",
+        "rank": "owner",
+        "subs": [],
+        "takes_name": false,
+        "usage": "/seed new, 123456",
+        "words": {},
+        "words_also": {}
+      }
+    ],
+    "id": "own-camp"
+  },
+  {
+    "commands": [
+      {
+        "about": "You don't hear their voice",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "mute",
+        "rank": "",
+        "subs": [],
+        "takes_name": true,
+        "usage": "/mute @name",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "You hear them again",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "unmute",
+        "rank": "",
+        "subs": [],
+        "takes_name": true,
+        "usage": "/unmute @name",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "How loud you hear them, from 0 to 200",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "volume",
+        "rank": "",
+        "subs": [],
+        "takes_name": true,
+        "usage": "/volume @name 50",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "They can't come to your camp or talk to you",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "block",
+        "rank": "",
+        "subs": [],
+        "takes_name": true,
+        "usage": "/block @name",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "Lets them again",
+        "also": [],
+        "in_menu": true,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "unblock",
+        "rank": "",
+        "subs": [],
+        "takes_name": true,
+        "usage": "/unblock @name",
+        "words": {},
+        "words_also": {}
+      },
+      {
+        "about": "Tells the game moderators about them",
+        "also": [],
+        "in_menu": false,
+        "is_alone": false,
+        "is_optional": false,
+        "name": "report",
+        "rank": "",
+        "subs": [],
+        "takes_name": true,
+        "usage": "/report @name",
+        "words": {},
+        "words_also": {}
+      }
+    ],
+    "id": "peace"
   },
   {
     "commands": [

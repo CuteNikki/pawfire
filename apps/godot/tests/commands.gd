@@ -6,9 +6,12 @@ const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie", 
 
 # Those that go on after a name, and those that nothing comes after
 const GOES_ON: Array[String] = ["whisper", "msg", "message", "volume", "pat", "hug"]
-const ALONE: Array[String] = ["players", "invite", "map", "respawn", "help", "light", "floatie", "afk", "roll", "flip", "snowball", "photo", "fly", "vanish"]
+const ALONE: Array[String] = ["players", "invite", "map", "respawn", "light", "floatie", "afk", "roll", "flip", "snowball", "photo", "fly", "vanish"]
 # Those with a message, in which others can be named. Nobody is offered after others that aren't about anyone.
 const MESSAGES: Array[String] = ["/w", "/whisper", "/pc", "/partychat", "/announce"]
+
+# It showed all of them at once there, see help.gd
+const HELP := "/help"
 
 var begun_name := RegEx.create_from_string("(?is)^(/(friends?|p(?:arty)?)\\s+)@(.*)$")
 
@@ -61,6 +64,7 @@ func run() -> void:
 	own_ones()
 	var wanted: Dictionary = kept("commands")
 	for one: Dictionary in wanted.told: for circle_number: int in one.circles:
+		if one.line.to_lower().get_slice(" ", 0) == HELP: continue
 		var circle := Circle.NOBODY.merged(wanted.circles[circle_number], true)
 		var read := _read(one.line, wanted.others, circle)
 		if one.read != null and one.read.has("error"): one.read.error = _in_order(one.read.error)
@@ -90,7 +94,7 @@ func run() -> void:
 	is_equal(there.size(), wanted.usage.size(), "as many commands")
 	for one: Array in wanted.usage:
 		var command: Command = there[there.find_custom(func(other: Command) -> bool: return other.name == one[0])]
-		is_equal([command.name, command.also[0] if command.also and one[1] else "", command.usage(), command.about], one, "/" + one[0])
+		if command.path != HELP: is_equal([command.name, command.also[0] if command.also and one[1] else "", command.usage(), command.about], one, "/" + one[0])
 	for rule: String in wanted.rules:
 		var values: Dictionary = RuleWords.RULES[rule].values
 		is_equal([RuleWords.RULES[rule].about, values.keys(), values.values()], [wanted.rules[rule].about, wanted.rules[rule].values.map(func(one: Array) -> String: return one[0]), wanted.rules[rule].values.map(func(one: Array) -> String: return one[1])], "rule " + rule)
@@ -201,7 +205,7 @@ func whispers(others: Array) -> void:
 	is_equal([names.call("/me"), names.call("/m", menu)], [["me", "whisper"], ["whisper"]], "/me is there first")
 	for typed: String in ["/m", "/t", "/d"]: is_equal([names.call(typed)[0] != "whisper", "whisper" in names.call(typed)], [true, true], typed + " begins with others")
 	var whisper := Commands.all()[0]
-	is_equal([ChatTalk._help_of(whisper), Commands.is_whole("/msg", Circle.NOBODY)], [whisper.about + ". Short: /w or /msg", false], "how it's explained")
+	is_equal([HelpOption._of_command(whisper, "").also, Commands.is_whole("/msg", Circle.NOBODY)], ["/w /msg", false], "its other names")
 
 # A name alone is enough to ask someone, or to say yes to them
 func only_names(others: Array) -> void:

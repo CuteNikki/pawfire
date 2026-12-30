@@ -162,14 +162,6 @@ static func is_private() -> bool: return not UiState.the.whisper_to.is_empty() o
 
 # --- Commands
 
-static func show_help(_asked: Dictionary) -> void:
-	for command in Commands.usable(circle()): Ui.game.add_line(command.usage(), _help_of(command), LIST)
-
-# What it does, and what else it's called if that's quicker to type
-static func _help_of(command: Command) -> String:
-	var short := command.also.filter(func(other: String) -> bool: return other.length() < command.name.length()).slice(0, 2)
-	return "%s. Short: /%s" % [command.about, " or /".join(PackedStringArray(short))] if short else command.about
-
 # Does something about someone, and says how it went
 static func about(one: Dictionary, does: Callable, done: String) -> void:
 	var game := Ui.game
@@ -248,7 +240,8 @@ static func _is_lost(asked: Dictionary, line: String) -> bool:
 	if not command or command.writes: return asked.get("text", line).strip_edges() != ""
 	return command.needs_line and not asked.is_question
 
-# What comes of a typed line: { text: what stays in the field, closes: whether the chat is done }
+# What comes of a typed line: { text: what stays in the field, closes: whether the chat is done, is_shown: whether it's only there to be
+# looked at while it's typed }
 static func send(line: String) -> Dictionary:
 	var stays := { text = line, closes = false }
 	if is_asking(): return stays
@@ -256,6 +249,7 @@ static func send(line: String) -> Dictionary:
 	if asked.has("error"):
 		tell(asked.error, "error")
 		return stays
+	if asked and asked.command.is_shown: return { text = line if " " in line else line + " ", closes = false, is_shown = true }
 	# Whatever happened to the line since it was begun, nothing that's typed while the chat shows only someone, or the party, gets to everyone
 	if asked and asked.command.is_public and is_private():
 		tell(ONLY_FOR % (UiState.the.whisper_to.name if UiState.the.whisper_to else "your party"), "error")
@@ -354,6 +348,9 @@ static func suggest(typed: String, sent := Callable()) -> Array[Dictionary]:
 
 # What comes next where there's nothing to pick from, see Commands.hint
 static func hint(typed: String) -> Dictionary: return Commands.hint(typed, circle())
+
+# What's above the suggestions, see CommandOption.heading
+static func heading(typed: String) -> Dictionary: return Commands.heading(typed, circle())
 
 # Finishes the text with one of them: what's `typed` up to the cursor, and the `rest` after it. Returns { text, at: where the cursor goes,
 # closes, sent: the whole line, if it was sent }.

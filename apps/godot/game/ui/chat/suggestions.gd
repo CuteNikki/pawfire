@@ -7,6 +7,7 @@ const GAP := 2
 const ROOM := 5
 const SIDES := 10
 const FACE := 28
+const SMALL_ICON := 16
 const RECENT_ICON := 14
 
 # How high one of them is with two lines, and with a face
@@ -32,7 +33,27 @@ static func _inner(one: Dictionary) -> Dictionary:
 		H.label(WhoIsWho.words(one.someone), &"Small", { &"size_flags_horizontal": H.FILL }) if one.get("is_shared", false) else null,
 	], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })])
 	if one.has("writes"): return H.row([MenuEntries.circle(H.icon(&"headset"), FACE), H.label("Party", &"Bold")])
+	if one.has("leads_on"): return _in_help(one)
 	return _two_lines(one.title, one.example, one.about, &"history" if one.get("is_recent", false) else &"")
+
+# One of a list that leads on to others, see HelpOption
+static func _in_help(one: Dictionary) -> Dictionary:
+	return H.row([
+		MenuEntries.circle(H.icon(one.icon, SMALL_ICON, &"primary-icon"), FACE) if one.has("icon") else null,
+		H.column([
+			H.row([H.label(one.title, &"Bold"), H.label(one.example, &"Muted", { &"size_flags_horizontal": H.FILL }), H.label(one.also, &"Small") if one.get("also") else null], 6),
+			H.label(one.about, &"Small", { &"size_flags_horizontal": H.FILL }),
+		], 0, { &"size_flags_horizontal": H.FILL }),
+		H.icon(&"chevron-right", SMALL_ICON, &"muted-foreground") if one.leads_on else null,
+	])
+
+# Something with its title above it, which leads back to the list that led there
+const HEAD := 32
+static func below(heading: Dictionary, back: Callable, inner: Dictionary) -> Dictionary:
+	if not heading.get("title"): return inner
+	return H.column([H.button("", &"Suggestion", back, { &"focus_mode": Control.FOCUS_NONE, &"least": Vector2(0, HEAD), &"accessibility_name": "Back" }, H.row([
+		H.icon(&"chevron-left", SMALL_ICON, &"primary-icon"), H.label(heading.title, &"Bold"), H.label(heading.also, &"Small", { &"size_flags_horizontal": H.FILL }),
+	], 6)), inner], 0, { &"size_flags_vertical": H.FILL })
 
 # `on_made` gets the column with all of them
 static func list(found: Array[Dictionary], picked: int, high: float, on_pick: Callable, on_made: Callable) -> Dictionary:

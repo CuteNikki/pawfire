@@ -22,12 +22,15 @@ func _init(its_name: StringName, more := {}) -> void:
 # command, and the values of the options before this one.
 func read(typed: String, _asked: Dictionary, _who: Dictionary) -> Dictionary: return { value = typed, rest = "" }
 
-# Ways to finish what's typed of it so far, each { word, about, title: what it's called, if that isn't the word } or { someone, whole:
-# whether their whole name is there }
+# Ways to finish what's typed of it so far, each { word, about } or { someone, whole: whether their whole name is there }, or whole ones as
+# Commands.suggest has them
 func suggest(_part: String, _asked: Dictionary, _who: Dictionary) -> Array[Dictionary]: return []
 
 # What to write there, once nothing can be suggested for what's typed of it
 func hint_for(_part: String, _asked: Dictionary, _who: Dictionary) -> String: return hint
+
+# What's above the suggestions for it, for those that lead from one list to the next: { title, also, back: the line to go back to }
+func heading(_part: String, _asked: Dictionary, _who: Dictionary) -> Dictionary: return {}
 
 # Every word there is, and what it does, for the website
 func words() -> Dictionary: return {}

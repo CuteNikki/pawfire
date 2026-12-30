@@ -606,7 +606,7 @@ func _in_the_menu() -> void:
 
 # Down leads out of the field to the rest of the menu, also after looking at what was sent before
 func _out_of_it() -> void:
-	await _sends("/help")
+	await _sends("/season")
 	UiState.the.change({ &"phase": &"menu", &"players": {} }.merged(NOBODY_PICKED))
 	await process_frame
 	chat.open()
@@ -614,11 +614,11 @@ func _out_of_it() -> void:
 	is_equal(chat._suggested(), [], "nobody is there to pick")
 	# A key that the chat has no use for is the menu's, which knows what's below
 	is_equal(chat._go(1, [], -1), false, "without looking at any lines")
-	is_equal([await _goes([KEY_UP, KEY_UP]), chat._field.has_focus()], ["/help", true], "up stays among the lines")
+	is_equal([await _goes([KEY_UP, KEY_UP]), chat._field.has_focus()], ["/season", true], "up stays among the lines")
 	is_equal(await _goes([KEY_DOWN]), "", "back to nothing")
 	is_equal(chat._go(1, [], -1), false, "and then on")
 	chat.go_on()
-	is_equal(await _goes([KEY_UP]), "/help", "they are still there")
+	is_equal(await _goes([KEY_UP]), "/season", "they are still there")
 
 func _another_account() -> void:
 	for next: StringName in [&"guest", &"signed-in"]:

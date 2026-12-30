@@ -27,6 +27,8 @@ static func _light() -> Dictionary[StringName, Color]:
 		&"card-foreground": foreground,
 		&"primary": oklch(0.56, 0.15, 42),
 		&"primary-foreground": oklch(0.99, 0.012, 82),
+		# The same for thin lines, which need to be brighter in the dark
+		&"primary-icon": oklch(0.56, 0.15, 42),
 		&"secondary": oklch(0.93, 0.035, 72),
 		&"secondary-foreground": foreground,
 		&"muted": oklch(0.94, 0.026, 76),
@@ -65,6 +67,7 @@ static func _dark() -> Dictionary[StringName, Color]:
 		&"foreground": foreground,
 		&"card": ink,
 		&"card-foreground": foreground,
+		&"primary-icon": oklch(0.68, 0.15, 50),
 		&"secondary": oklch(0.34, 0.035, 312),
 		&"secondary-foreground": foreground,
 		&"muted": oklch(0.32, 0.032, 312),

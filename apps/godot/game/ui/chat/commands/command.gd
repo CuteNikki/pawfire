@@ -52,6 +52,8 @@ var ask := Callable()
 var check := Callable()
 # Whether the chat stays open after it, as there's something to read
 var tells := false
+# Whether all there is to it is what's suggested while it's typed, so it's never sent
+var is_shown := false
 # Whether it does nothing without a connection. All others work anyway, are told once it's back, or say themselves if they failed.
 var needs_line := false
 # Whether it's a mistake if there's something after it

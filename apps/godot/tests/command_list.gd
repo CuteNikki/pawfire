@@ -11,7 +11,7 @@ func run() -> void:
 	is_equal(JSON.parse_string(JSON.stringify(list)), JSON.parse_string(FileAccess.get_file_as_string(LIST)), "the list for the website is that of the game")
 	for command in Commands.all():
 		is_true(command.about != "" and not command.about.ends_with("."), "/%s says what it does" % command.name)
-		is_true(command.run.is_valid() or command.subs, "/%s does something" % command.name)
+		is_true(command.run.is_valid() or command.subs or command.is_shown, "/%s does something" % command.name)
 		for one: Command in command.subs: is_true(one.about != "" and one.run.is_valid(), one.path + " says what it does, and does it")
 	# Whatever is typed leads to one of them only
 	var names := {}

@@ -27,7 +27,7 @@ func _at(device: StringName, wide: Vector2i) -> void:
 	UiState.the.change({ &"chat": range(10).map(func(i: int) -> Dictionary: return game.say_line(i, "Mochi", "", "Something that was said before").merged({ at = -ChatBox.STAYS }, true)) })
 	await _settle()
 	ui.chat.open()
-	for command: String in ["help", "gamerules", "friend list"]:
+	for command: String in ["gamerules", "friend list"]:
 		var before: int = UiState.the.chat.size()
 		await _send("/" + command)
 		var first: Dictionary = UiState.the.chat[before]
@@ -38,7 +38,7 @@ func _at(device: StringName, wide: Vector2i) -> void:
 	await _send("/season")
 	is_true(_panel().encloses(_label(UiState.the.chat[-1].parts[0].text).get_global_rect()), where + ": an answer after a list is in sight")
 	# So is what comes of a mistake right after one, also for those who have scrolled through it
-	for command: String in ["help", "gamerules", "friend list", "help"]:
+	for command: String in ["gamerules", "friend list", "gamerules"]:
 		await _send("/" + command)
 		if command == "gamerules":
 			var scroll: UiScroll = ui.chat.find_children("*", "UiScroll", true, false)[0]
@@ -47,7 +47,7 @@ func _at(device: StringName, wide: Vector2i) -> void:
 		await _send("/tme")
 		var told: Dictionary = UiState.the.chat[-1]
 		is_true(_panel().encloses(_label(told.parts[0].text).get_global_rect()), "%s: what's wrong right after /%s is in sight" % [where, command])
-	await _send("/help")
+	await _send("/gamerules")
 	ui.chat.close()
 	UiState.the.change({ &"chat": UiState.the.chat + [game.say_line(999, "Mochi", "", "Hello you")] })
 	await _settle()

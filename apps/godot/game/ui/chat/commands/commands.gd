@@ -7,10 +7,10 @@ class_name Commands
 # How it's sorted for whoever looks for something. The first ones are also suggested first.
 static func _sorted() -> Array[Dictionary]: return [
 	{ id = &"people", name = "People", about = "Whispers, friends and parties", icon = &"users", commands = PeopleCommands.all() },
-	{ id = &"peace", name = "Peace and quiet", about = "Mute, block and report", icon = &"moon", commands = PeaceCommands.all() },
+	{ id = &"fun", name = "Fun", about = "Emotes, dances, dice and food", icon = &"smile", commands = FunCommands.all() },
 	{ id = &"places", name = "Getting around", about = "Camps, the map and invites", icon = &"map-pin", commands = PlaceCommands.all() },
 	{ id = &"own-camp", name = "Your camp", about = "Time, weather, seasons and rules", icon = &"tent", commands = CampCommands.all() },
-	{ id = &"fun", name = "Fun", about = "Emotes, dances, dice and food", icon = &"smile", commands = FunCommands.all() },
+	{ id = &"peace", name = "Peace and quiet", about = "Mute, block and report", icon = &"moon", commands = PeaceCommands.all() },
 	{ id = &"staff", name = "Game moderators", about = "For the whole game", icon = &"shield", commands = StaffCommands.all() },
 ]
 
@@ -149,11 +149,12 @@ static func works(line: String, who: Dictionary) -> bool:
 	return asked and not asked.has("error") and asked.command.is_offered(who)
 
 # Whether a line is a whole question, such as what time it is, and more would only change that. Nobody is asked about before they
-# are picked.
+# are picked. /help is one as well: whoever types it and sends it at once wants to see all of it, and not what's first in there.
 static func is_question(line: String, who: Dictionary) -> bool:
 	if not line.begins_with("/"): return false
 	var command := in_line(line, who)
 	if not command or command.begins_with_name(): return false
+	if command.is_shown: return line == command.path
 	if command.subs: return command.usual != "" and slash.search(line).get_string(3) == ""
 	return command.ask.is_valid() and read(line, who).get("is_question", false)
 
@@ -205,6 +206,7 @@ static func message_from(line: String, at: int, who: Dictionary) -> int:
 #   writes: Command.WHISPER or Command.PARTY if picking it is about whom to write to, which is `someone` for a whisper
 #   someone, whole: whether their whole name is typed already, is_mention: whether they are only written about
 #   title, example, about: what it's called, what can come after it and what it does, if it isn't someone
+#   icon, also, leads_on: what's in front of it, its other names, and whether it's a list of its own, for those that HelpOption has
 static func suggest(typed: String, who: Dictionary) -> Array[Dictionary]:
 	if not typed.begins_with("/"): return mentions(typed, who)
 	var here := _at_cursor(typed, who)
@@ -214,10 +216,10 @@ static func suggest(typed: String, who: Dictionary) -> Array[Dictionary]:
 # what was `asked` before it
 static func _at_cursor(typed: String, who: Dictionary) -> Dictionary:
 	var ways: Array[Dictionary] = []
-	var found := begun_name.search(typed)
-	if found: return { ways = _names(found.get_string(1).to_lower(), who) }
-	found = slash.search(typed)
 	var command := in_line(typed, who)
+	var found := begun_name.search(typed)
+	if found and not (command and command.is_shown): return { ways = _names(found.get_string(1).to_lower(), who) }
+	found = slash.search(typed)
 	var rest := found.get_string(3)
 	if not command or who.inMenu and not command.in_menu: return { ways = ways }
 	# As it was typed, and how it's written, which is what's sent
@@ -228,7 +230,7 @@ static func _at_cursor(typed: String, who: Dictionary) -> Dictionary:
 		var sub := command.sub(word.get_string(1).to_lower())
 		if not word.get_string(2) or not sub:
 			if rest.begins_with("@") and command.by_name: return _of_option(command, command.by_name, rest, before, written, {}, who)
-			for one: Command in _offered(command.subs, who): if one.name.begins_with(rest.to_lower()): ways.append(_of_sub(one, who))
+			for one: Command in offered(command.subs, who): if one.name.begins_with(rest.to_lower()): ways.append(_of_sub(one, who))
 			return { ways = ways, command = command }
 		command = sub
 		if who.inMenu and not command.in_menu: return { ways = ways }
@@ -250,19 +252,22 @@ static func _at_cursor(typed: String, who: Dictionary) -> Dictionary:
 		rest = next
 	return { ways = ways, command = command }
 
+# How a line for it begins
+static func begun(command: Command) -> String: return "%s %s" % [command.path, "@" if command.begins_with_name() else ""]
+
 static func _names(start: String, who: Dictionary) -> Array[Dictionary]:
 	var ways: Array[Dictionary] = []
 	# Those only another name of which begins like that come last: /me is about what someone does, and not the beginning of /message
 	var by_others: Array[Dictionary] = []
 	for command in usable(who):
-		var way := { line = "%s %s" % [command.path, "@" if command.begins_with_name() else ""], runs = false, title = command.path, example = command.example, about = command.about }
+		var way := { line = begun(command), runs = false, title = command.path, example = command.example, about = command.about }
 		if command.name.begins_with(start) or start in command.also: ways.append(way)
 		elif command.also.any(func(other: String) -> bool: return other.begins_with(start)): by_others.append(way)
 	# There are too many of them to show before anything of it is typed
 	if start: for command in optional(): if command.is_offered(who) and command.name.begins_with(start): ways.append(_of_sub(command, who))
 	return ways + by_others
 
-static func _offered(subs: Array, who: Dictionary) -> Array:
+static func offered(subs: Array, who: Dictionary) -> Array:
 	var offered := subs.filter(func(sub: Command) -> bool: return sub.is_offered(who))
 	var is_first := func(sub: Command) -> bool: return sub.is_first.is_valid() and sub.is_first.call(who)
 	return offered.filter(is_first) + offered.filter(func(sub: Command) -> bool: return not is_first.call(sub))
@@ -277,6 +282,7 @@ static func _of_option(command: Command, option: CommandOption, part: String, be
 	for way in option.suggest(part, asked, who):
 		if command.writes: ways.append({ writes = Command.WHISPER, someone = way.someone })
 		elif way.has("someone"): ways.append({ line = "%s@%s%s" % [before, way.someone.name, "" if is_last else " "], runs = false, someone = way.someone, whole = way.whole })
+		elif way.has("line"): ways.append({ runs = false, example = "" }.merged(way, true))
 		else: ways.append({ line = written + way.word + ("" if is_last else " "), runs = is_last, title = way.word, example = "", about = way.about })
 	return { ways = ways, command = command, option = option, part = part, asked = asked }
 
@@ -293,8 +299,14 @@ static func hint(typed: String, who: Dictionary) -> Dictionary:
 		var meant := closest(word, who)
 		return { title = "/" + word, about = "Did you mean /%s?" % meant } if meant else {}
 	var option: CommandOption = here.get("option")
-	var about := option.hint_for(here.part, here.asked, who) if option else "One of these: " + CommandOption.one_of_these(_offered(command.subs, who).map(func(one: Command) -> String: return one.name)) if command.subs else ""
+	var about := option.hint_for(here.part, here.asked, who) if option else "One of these: " + CommandOption.one_of_these(offered(command.subs, who).map(func(one: Command) -> String: return one.name)) if command.subs else ""
 	return { title = command.usage(), about = about } if about else {}
+
+# What's above the suggestions, see CommandOption.heading, or nothing
+static func heading(typed: String, who: Dictionary) -> Dictionary:
+	if not typed.begins_with(SLASH): return {}
+	var here := _at_cursor(typed, who)
+	return here.option.heading(here.part, here.asked, who) if here.get("option") else {}
 
 # Whose name a message could have there
 static func mentions(typed: String, who: Dictionary) -> Array[Dictionary]:
