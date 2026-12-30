@@ -1,12 +1,13 @@
 import { cn } from 'cn';
 import type { Metadata } from 'next';
 
+import { Commands } from '@/components/site/commands';
 import { WithContents } from '@/components/site/contents';
 import { Controls } from '@/components/site/controls';
 import { Icon } from '@/components/site/icon';
 import { More } from '@/components/site/more';
 import { PageHeader } from '@/components/site/page-header';
-import { COMMAND_GROUPS, FIRST_STEPS, MARKS, SECTIONS, TIPS } from '@/content/guide';
+import { FIRST_STEPS, MARKS, SECTIONS, TIPS } from '@/content/guide';
 
 export const metadata: Metadata = {
   title: 'How to play',
@@ -104,21 +105,7 @@ export default function Page() {
                 them.
               </p>
             </div>
-            <div className='grid gap-x-10 gap-y-8 xl:grid-cols-2'>
-              {COMMAND_GROUPS.map(({ id, title, commands }) => (
-                <div key={id}>
-                  <h3 className='mb-1 text-xl leading-snug'>{title}</h3>
-                  <dl>
-                    {commands.map(({ name, usage, about }) => (
-                      <div key={name} className='grid gap-x-5 border-b py-3 last:border-b-0 sm:grid-cols-[13rem_1fr]'>
-                        <dt className='font-bold'>{usage}</dt>
-                        <dd className='text-base leading-snug text-muted-foreground'>{about}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
-            </div>
+            <Commands />
           </section>
           <section id='tips' className='grid gap-6'>
             <h2 className={TITLE}>If something is off</h2>
