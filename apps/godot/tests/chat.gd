@@ -111,6 +111,7 @@ func picked() -> void:
 	Ui.game = UiGame.new()
 	var ui := GameUi.new()
 	root.add_child(ui)
+	is_true(ui.chat._wait.time_left > 0, "lines from before it was there go, too")
 	state.change({ &"to_party": true })
 	ui.chat.open("only for the party")
 	ui.menu.join({})
@@ -387,7 +388,6 @@ func answers_whom(chat: ChatBox) -> void:
 	var state := UiState.the
 	var before := [state.players, state.last_whisper]
 	var here := { b = _one("b", "Bee"), c = _one("c", "Cat") }
-	var labels := func() -> Array: return chat.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
 	for word: String in ["/r", "/reply"]:
 		state.change({ &"players": here, &"last_whisper": "b" })
 		Ui.game.whispers = {}
@@ -396,7 +396,7 @@ func answers_whom(chat: ChatBox) -> void:
 		await _types(chat, word)
 		state.change({ &"last_whisper": "c" })
 		await _types(chat, word + " secret")
-		is_true("Bee" in labels.call() and "Cat" not in labels.call(), "%s shows whom" % word)
+		is_true("Bee" in _labels(chat) and "Cat" not in _labels(chat), "%s shows whom" % word)
 		_press(KEY_ENTER)
 		is_equal([Ui.game.whispers, state.whisper_to.get("id")], [{ b = "secret" }, "b"], "%s, while Cat whispers" % word)
 		await process_frame
@@ -464,6 +464,8 @@ func another_party(chat: ChatBox) -> void:
 	state.change({ &"party": before, &"to_party": false })
 	chat.open()
 	await _types(chat, "")
+
+func _labels(chat: ChatBox) -> Array: return chat.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
 
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
 func nothing_sent(chat: ChatBox) -> void:

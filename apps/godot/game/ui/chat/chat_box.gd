@@ -42,6 +42,8 @@ func mounted() -> void:
 	_wait.one_shot = true
 	_wait.timeout.connect(rerender)
 	add_child(_wait)
+	# There may be lines from before there was a chat
+	_recent()
 
 func _hear(name: StringName) -> void:
 	# The player picked it just now, so what's there already is for this party
@@ -56,7 +58,7 @@ func _hear(name: StringName) -> void:
 func _recent() -> Array:
 	var now := Time.get_ticks_msec()
 	var recent := UiState.the.chat.slice(-(RECENT_TOUCH if Ui.device == &"touch" else RECENT)).filter(func(line: Dictionary) -> bool: return now < line.at + STAYS)
-	if recent: _wait.start((recent[0].at + STAYS - now) / 1000.0 + 0.01)
+	if recent and _wait.is_inside_tree(): _wait.start((recent[0].at + STAYS - now) / 1000.0 + 0.01)
 	return recent
 
 # --- Open and closed
