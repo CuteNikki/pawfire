@@ -88,6 +88,7 @@ func own_ones() -> void:
 	is_equal(Commands.read("/pat Mo", others), { name = "pat", to = others[0] }, "a pat")
 	is_true(Commands.read("/hug", others).has("error"), "a hug for nobody")
 	only_names(others)
+	same_names()
 	for typed: String in ["/r hi there", "/reply hi there"]: is_equal(Commands.read(typed, others, answers), { name = "whisper", to = others[1], text = "hi there" }, typed)
 	is_true(Commands.read("/r hi", others).has("error"), "nobody whispered")
 	is_equal(names.call("/r ", answers), ["Mochi"], "who gets the answer")
@@ -114,6 +115,14 @@ func only_names(others: Array) -> void:
 	is_equal(Commands.read("/friend @Nobody", others), { error = "Nobody else here has that name" }, "/friend and nobody's name")
 	is_equal(Commands.read("/party @Nobody", others), { error = Commands.NOBODY_HERE }, "/party and nobody's name")
 	is_true(Commands.read("/friend nope", others).error.begins_with("Try /friend"), "neither a word nor a name")
+
+# It's never up to chance who of them is blocked
+func same_names() -> void:
+	var others := [{ id = "1", name = "Mochi" }, { id = "2", name = "mochi" }, { id = "3", name = "Mo" }]
+	for typed: String in ["/block @Mochi", "/w @Mochi psst", "/friend @Mochi", "/party invite @mochi", "/volume @Mochi 50"]:
+		is_equal(Commands.read(typed, others), { error = "There is more than one Mochi. Type @ and pick the right one from the list" }, typed)
+		is_equal(Commands.read(typed, others, Commands.NOBODY.merged({ meant = "2" }, true)).get("to"), others[1], typed + " for the one who was picked")
+	is_equal(Commands.read("/block @Mo", others).get("to"), others[2], "a name that only begins the same")
 
 func line(from: String, title := "") -> Dictionary:
 	return { key = 0, from = { name = from, player = from, look = {} } if from else {}, who = {}, title = title, parts = [], tone = "" }

@@ -14,6 +14,9 @@ const FAILED := "That didn't work. Try again in a moment."
 # The commands that are about someone at the camp
 const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
+# The id of whom the player picked for the line they write, see Commands
+static var meant := ""
+
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
 # --- Who there is to write to
@@ -26,6 +29,7 @@ static func circle() -> Dictionary:
 	for one: Dictionary in friends.get("friends", []): if not one.player and one.isOnline: elsewhere.append({ id = one.id, name = one.name, friend = one.id })
 	var wrote := (others() + elsewhere).filter(_is_last)
 	return Commands.NOBODY.merged({
+		meant = meant,
 		last = wrote[0] if wrote else {},
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
 		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),
@@ -336,6 +340,7 @@ static func suggest(typed: String) -> Array[Dictionary]:
 
 # Finishes the typed text with one of them: { text, at: where the cursor goes, closes }
 static func complete(picked: Dictionary, typed: String, rest: String) -> Dictionary:
+	if picked.kind in ["person", "mention"]: meant = picked.someone.id
 	var write := func(text: String, at := -1, closes := false) -> Dictionary: return { text = text, at = text.length() if at < 0 else at, closes = closes }
 	match picked.kind:
 		"whisper":

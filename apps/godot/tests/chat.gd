@@ -140,13 +140,24 @@ func refused() -> void:
 	var state := UiState.the
 	state.change({ &"phase": &"playing", &"you": "me", &"players": { me = _one("me", "Ada"), b = _one("b", "Bee"), c = _one("c", "Bee") } })
 	var chat := ui.chat
-	for typed: String in ["/volume @Bee loud", "/nope", "/friend nope", "/friend remove @Bee"]:
+	for typed: String in ["/volume @Bee loud", "/block @Bee", "/friend @Bee", "/nope", "/friend nope"]:
 		chat.open(typed)
 		_press(KEY_ENTER)
 		await process_frame
 		is_equal([chat._text, chat._suggested().size(), chat.is_open], [typed, 0, true], typed + " shows why not")
 		await _types(chat, "/block @Be")
 		is_equal(chat._suggested().size(), 2, "and suggests again once something else is typed")
+	# The second one of those with the same name
+	await _types(chat, "/block @Bee")
+	_press(KEY_DOWN)
+	_press(KEY_ENTER)
+	is_equal(Ui.game.blocked, ["c"], "whoever was picked")
+	is_equal(ChatTalk.meant, "", "which only counts for that line")
+	chat.open("/block @Bee")
+	await _types(chat, "/block @B")
+	chat._complete(chat._suggested()[1])
+	_press(KEY_ENTER)
+	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
 	ui.free()
 
 func _types(chat: ChatBox, text: String) -> void:
@@ -156,6 +167,8 @@ func _types(chat: ChatBox, text: String) -> void:
 
 class Says:
 	extends UiGame
+	var blocked: Array[String] = []
+	func block_player(player: String, _name: String) -> void: blocked.append(player)
 	func add_line(title: String, text: String, tone := "") -> void: UiState.the.change({ &"chat": [{ key = 1, from = {}, who = {}, title = title, parts = [{ text = text, mention = false }], tone = tone, at = Time.get_ticks_msec() }] })
 
 func _one(id: String, called: String) -> Dictionary: return { id = id, name = called, look = UiState.the.look, role = null, number = 0.0 }
