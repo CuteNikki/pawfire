@@ -67,6 +67,11 @@ const AUTOMATIC = {
   note: "a word that isn't allowed here",
   by: 'Automatic',
 } as const;
+/**
+ * How many of these bans are on at once for the guests at one address. When there would be more, the oldest one ends: that's somebody who
+ * keeps coming back with another browser, and hardly ever with one from before.
+ */
+const MOST_AUTOMATIC = 20;
 /** How often they hear it at most, in ms. */
 const TELLS = 5000;
 
@@ -104,6 +109,13 @@ const isSame = (one: Ids, other: Ids | null) =>
   other !== null &&
   ((one.discordId !== null && one.discordId === other.discordId) ||
     (one.steamId !== null && one.steamId === other.steamId));
+/** What bans are found by. */
+const marksOf = ({ discordId, steamId }: Ids, browser: string | null) => [
+  ...(discordId === null ? [] : [`discord ${discordId}`]),
+  ...(steamId === null ? [] : [`steam ${steamId}`]),
+  ...(browser === null ? [] : [`browser ${browser}`]),
+];
+const NOBODY: Ids = { discordId: null, steamId: null };
 /** Until when, which can be forever. */
 const lasts = ({ until }: Taken) => until?.getTime() ?? Infinity;
 const barOf = ({ reason, note, until }: Taken): Bar => ({ reason, note, until: until?.getTime() ?? null });
@@ -116,10 +128,14 @@ export class Moderation {
   private waiting = new Map<string, Waiting>();
   /** The bans that are on, by their ids. The game can't wait for the database, so all of them are here. */
   private bans = new Map<string, Taken>();
+  /** The ids of those with that in them, see `marksOf`, as everyone's have to be looked at whenever someone writes. */
+  private marked = new Map<string, Set<string>>();
   /** What else tells banned players apart, by the ids of their bans. Addresses are never written down. */
   private passing: PassingBlocks;
-  /** From where the automatic bans came that are on, by their ids. Only one from each place is in the list. */
-  private automatic = new Map<string, { place: string; isInList: boolean }>();
+  /** From where the automatic bans came that are on, by their ids. */
+  private automatic = new Map<string, string>();
+  /** The same the other way around, the last one at the end. Only one from each place is in the list that moderators see. */
+  private places = new Map<string, { all: Set<string>; inList: string }>();
   /** When someone was last reported, by who did and who it was. */
   private reported = new Map<string, number>();
   /** Those who left a while ago or can't be seen anymore. */
@@ -150,7 +166,7 @@ export class Moderation {
     this.loadAt = Infinity;
     try {
       const bans = await this.store.bans();
-      for (const ban of bans) this.bans.set(ban.id, ban);
+      for (const ban of bans) this.keepBan(ban);
       this.loadAt = null;
       // Those who were faster than the database
       for (const one of this.everyone) this.check(one);
@@ -174,6 +190,27 @@ export class Moderation {
     this.left.goOn(now);
   }
 
+  private keepBan(ban: Taken) {
+    this.bans.set(ban.id, ban);
+    for (const mark of marksOf(ban, ban.browser))
+      this.marked.set(mark, (this.marked.get(mark) ?? new Set()).add(ban.id));
+  }
+
+  private dropBan(ban: Taken) {
+    this.bans.delete(ban.id);
+    for (const mark of marksOf(ban, ban.browser)) {
+      const those = this.marked.get(mark);
+      those?.delete(ban.id);
+      if (!those?.size) this.marked.delete(mark);
+    }
+    this.passing.clear(ban.id);
+    const place = this.automatic.get(ban.id);
+    this.automatic.delete(ban.id);
+    const from = place === undefined ? undefined : this.places.get(place);
+    from?.all.delete(ban.id);
+    if (place !== undefined && !from?.all.size) this.places.delete(place);
+  }
+
   private isAbout(ban: Taken, who: Person) {
     if (isSame(ban, who.visitor)) return true;
     // They may well have been at the same place as whom they banned
@@ -184,8 +221,9 @@ export class Moderation {
 
   /** What keeps someone from something, if anything does: what lasts the longest. */
   private banOf(who: Person, kind: Ban) {
-    return this.bans
-      .values()
+    const marked = marksOf(who.visitor ?? NOBODY, who.browser).flatMap((mark) => [...(this.marked.get(mark) ?? [])]);
+    return [...new Set([...marked, ...this.passing.blockersOf(tracesOf(who))])]
+      .flatMap((id) => this.bans.get(id) ?? [])
       .filter((ban) => ban.measure === kind && lasts(ban) > this.now() && this.isAbout(ban, who))
       .reduce<Taken | null>((longest, ban) => (longest && lasts(longest) >= lasts(ban) ? longest : ban), null);
   }
@@ -268,10 +306,10 @@ export class Moderation {
 
   /** Bans of whom one of these IDs is known are for both of them. */
   private fillIn(ids: Ids) {
-    for (const [number, ban] of this.bans) {
+    for (const ban of this.bans.values()) {
       if (!isSame(ban, ids)) continue;
       const { discordId, steamId } = ban;
-      this.bans.set(number, { ...ban, discordId: discordId ?? ids.discordId, steamId: steamId ?? ids.steamId });
+      this.keepBan({ ...ban, discordId: discordId ?? ids.discordId, steamId: steamId ?? ids.steamId });
     }
   }
 
@@ -555,7 +593,7 @@ export class Moderation {
   private begin(taken: Taken, visits: readonly Visit[]) {
     const { measure, reason, note, until } = taken;
     if (isBan(measure)) {
-      this.bans.set(taken.id, taken);
+      this.keepBan(taken);
       for (const visit of visits) this.remember(taken, visit);
     }
     for (const visit of visits) {
@@ -592,14 +630,23 @@ export class Moderation {
     this.begin(taken, here && !visits.includes(here) ? [here] : visits);
     // They could come from the same place a hundred times, which would leave no room in the list for anything else
     const place = placeOf(tracesOf(me));
-    const isInList = this.automaticFrom(place).length === 0;
-    this.automatic.set(taken.id, { place, isInList });
-    if (isInList) this.writeDown(taken);
+    this.automatic.set(taken.id, place);
+    const from = this.places.get(place);
+    if (!from) {
+      this.places.set(place, { all: new Set([taken.id]), inList: taken.id });
+      this.writeDown(taken);
+      return;
+    }
+    from.all.add(taken.id);
+    // The one in the list stands for the others, so it stays until it's over
+    const [oldest] = this.automaticFrom(place).filter(({ id }) => id !== from.inList);
+    if (from.all.size > MOST_AUTOMATIC && oldest) this.end(oldest);
   }
 
   /** The automatic bans that are on for whoever wrote something from there. */
   private automaticFrom(place: string | undefined) {
-    return [...this.automatic].flatMap(([id, one]) => (one.place === place ? (this.bans.get(id) ?? []) : []));
+    const { all = [] } = (place !== undefined && this.places.get(place)) || {};
+    return [...all].flatMap((id) => this.bans.get(id) ?? []);
   }
 
   private writeDown(ban: Taken) {
@@ -636,9 +683,7 @@ export class Moderation {
   /** A ban is over. */
   private end(ban: Taken) {
     const those = this.everyone.filter((one) => this.isAbout(ban, one));
-    this.bans.delete(ban.id);
-    this.automatic.delete(ban.id);
-    this.passing.clear(ban.id);
+    this.dropBan(ban);
     const { measure, reason, note } = ban;
     for (const one of those) {
       if (!isBan(measure)) continue;
@@ -657,11 +702,13 @@ export class Moderation {
 
   /** The time of a ban is over. If it was in the list for others from the same place, one of them is now, so that they can be ended. */
   private runOut(ban: Taken) {
-    const { place, isInList } = this.automatic.get(ban.id) ?? {};
+    const place = this.automatic.get(ban.id);
+    const from = place === undefined ? undefined : this.places.get(place);
     this.end(ban);
-    const next = isInList && this.automaticFrom(place).find(({ until }) => until && until.getTime() > this.now());
-    if (!place || !next) return;
-    this.automatic.set(next.id, { place, isInList });
+    if (from?.inList !== ban.id) return;
+    const next = this.automaticFrom(place).find(({ until }) => until && until.getTime() > this.now());
+    if (!next) return;
+    from.inList = next.id;
     this.writeDown(next);
   }
 
@@ -669,7 +716,7 @@ export class Moderation {
   async lift(by: Visitor, id: string) {
     const ban = this.bans.get(id);
     if (!ban) return false;
-    const others = this.automaticFrom(this.automatic.get(id)?.place);
+    const others = this.automaticFrom(this.automatic.get(id));
     this.end(ban);
     for (const other of others) if (other.id !== id) this.end(other);
     await this.store.lift(id, await this.nameOf(by));
