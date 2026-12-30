@@ -15,7 +15,7 @@ export const Scene = ({
       key={time}
       src={newest(`/pictures/${name}-${time}.webp`)}
       width={2560}
-      height={1066}
+      height={1270}
       loading='lazy'
       className={cn('object-cover', className, time === 'day' ? 'dark:hidden' : 'not-dark:hidden')}
       {...props}

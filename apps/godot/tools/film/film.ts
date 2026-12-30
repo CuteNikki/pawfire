@@ -25,7 +25,7 @@ const DRAFTS = `${ROOT}build/film`;
 const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How wide the smaller ones are, for cards and phones: film.tsx of the website chooses. */
 const SMALL = 1280;
-const { atan2, cos, hypot, PI, sin, tan } = Math;
+const { atan, atan2, cos, hypot, PI, sin, tan } = Math;
 const FPS = 30;
 /** How many pictures the end of a film takes to turn into its beginning, and how many everyone has to get back to where they were. */
 const SEAM = 12;
@@ -244,14 +244,14 @@ const BANNERS: Record<string, Banner> = {
     turn: 0.45,
     away: 5,
     day: { season: 'winter', hour: 9.5 },
-    night: { season: 'winter', hour: 22 },
+    night: { season: 'winter', hour: 22, moon: [0.88, 0.2] },
   },
   help: {
     who: [['bear/Forest ranger', 1.05, 0, 'wave'], ['sheep/First day of school', 2.15, 0, 'yes']],
     turn: -1.1,
     away: 5,
     day: { season: 'summer', hour: 17.5 },
-    night: { season: 'summer', hour: 22.5, moon: [0.94, 0.3] },
+    night: { season: 'summer', hour: 22.5, moon: [0.86, 0.2] },
   },
   rules: {
     who: [['deer/Winter coat', 1.05, 0, 'bow'], ['sheep/Meadow', 2.1, 0, 'love']],
@@ -270,19 +270,26 @@ const BANNERS: Record<string, Banner> = {
 };
 /** Where they are from the left, as a share of the picture: page-header.tsx */
 const FACES = 0.71;
+/** How much sky there is above what a view of `fov` degrees and this height shows, for the words to be in, in pixels. */
+const SKY = 230;
+const VIEW = { height: 1200, fov: 49 };
 function banner({ who, turn, away, ...skies }: Banner, time: 'day' | 'night'): Film {
   const { fire, about } = openIsland();
   const stage: Stage = { ...beside(fire, fire.rotation + turn, away), rotation: fire.rotation + turn };
   const camera = { x: 0, z: 4 };
+  // The camera looks at the middle, so there's as much more below, which is cut off again
+  const height = VIEW.height + 2 * SKY;
+  const fov = (2 * atan((tan((VIEW.fov * PI) / 360) * height) / VIEW.height) * 180) / PI;
   return {
-    size: [2880, 1200],
+    size: [2880, height],
+    trims: [0, SKY],
     width: 2560,
     narrow: { share: 0.625, width: 1200 },
     island: about,
     sky: skies[time],
     guests: who.map(([look, x, z]) => ({ look, ...pose(stage, x, z, facing(x, z, camera) * 0.7) })),
     me: beside(stage, stage.rotation, camera.z + 3, 0),
-    view: viewOf(stage, [0, 0.66, camera.z], [0, 1.44, 0], { fov: 49, mown: camera.z + 0.4 }),
+    view: viewOf(stage, [0, 0.66, camera.z], [0, 1.44, 0], { fov, mown: camera.z + 0.4 }),
     // For the smoke to be there
     waits: 5.7,
     seconds: 10,
