@@ -56,6 +56,7 @@ func run() -> void:
 	await _comes_back()
 	await _stays()
 	await _never_lost()
+	await _stays_in()
 	ui.queue_free()
 	await process_frame
 
@@ -152,6 +153,36 @@ func _never_lost() -> void:
 	root.gui_release_focus()
 	await _settle()
 	is_equal(_on(), "", "nothing comes by itself")
+	ui.menu.close()
+	await _settle()
+
+# However often it's pressed, what's behind a question can't be reached
+func _stays_in() -> void:
+	ui.show_page(&"camp")
+	await _settle()
+	UiState.the.change({ &"asking": { about = "block", id = "someone", name = "Hazel" } })
+	await _settle()
+	for key: Key in [KEY_TAB, KEY_DOWN, KEY_UP, KEY_LEFT, KEY_RIGHT]:
+		var seen := {}
+		for i in 8:
+			await _press(key)
+			seen[root.gui_get_focus_owner()] = ui.asking.is_ancestor_of(root.gui_get_focus_owner())
+		is_true(not seen.values().has(false), "%s stays in the question" % OS.get_keycode_string(key))
+		if key == KEY_TAB: is_equal(seen.size(), 3, "all of it can be reached")
+	UiState.the.change({ &"asking": {} })
+	await _settle()
+	ui.show_page(&"character")
+	await _settle()
+	var presets: UiButton = ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.accessibility_name == "Presets")[0]
+	presets.grab_focus()
+	await _press(KEY_ENTER)
+	for i in 40:
+		await _press(KEY_TAB)
+		if not UiPopover.opened or not UiPopover.opened.is_ancestor_of(root.gui_get_focus_owner()):
+			is_true(false, "Tab stays among the presets, but was on %s" % _on())
+			break
+	is_true(UiPopover.opened != null, "they are still there")
+	UiPopover.opened.close()
 	ui.menu.close()
 	await _settle()
 
