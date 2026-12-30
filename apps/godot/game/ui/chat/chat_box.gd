@@ -29,6 +29,8 @@ var _seen := {}
 var _sent := SentLines.new()
 # Whether what's picked changes along with the line in the field, and not because the player picked it
 var _is_putting := false
+# Whether the player has typed something of the text, and not only brought it back
+var _has_typed := false
 # The text for which the suggestions were closed
 var _closed_for: Variant = null
 var _field: UiField
@@ -147,9 +149,9 @@ func _input(event: InputEvent) -> void:
 # Whether there's something for whoever is picked, sent or not. Commands say themselves whom they are for.
 func has_message() -> bool: return _text.strip_edges() != "" and not ChatTalk.is_command(_text)
 
-# Only what the player changes counts as writing, not that something else is drawn anew
+# Only what the player types counts as writing, not that they look at what they sent before, nor that something else is drawn anew
 func _tell_writing() -> void:
-	var seen := ChatTalk.who_sees(_text if is_open else "")
+	var seen := ChatTalk.who_sees(_text if is_open and _has_typed else "")
 	var news := [seen.on, seen.to, _text]
 	if news == _told: return
 	_told = news
@@ -170,6 +172,7 @@ func _type(text: String) -> void:
 # What the player types themselves. Everything here happens before the next key, so there's no moment in which Enter would send a whisper
 # to someone else.
 func _hear_typed(text: String) -> void:
+	_has_typed = true
 	_type(text)
 	_take_reader()
 
@@ -316,6 +319,7 @@ func _put(line: Dictionary) -> void:
 	var readers := line if line.has("to") and line.text else _sent.picked
 	_pick(readers.to, readers.is_party)
 	ChatTalk.is_message = line.is_message
+	_has_typed = false
 	_text = line.text
 	_field.shown = _text
 	_field.caret_column = line.get("at", _text.length())

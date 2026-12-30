@@ -730,6 +730,9 @@ class Says:
 	var to_party: Array[String] = []
 	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}
+	# Whether the others see that the player writes, whenever that changes
+	var writes: Array = []
+	func write(on: bool, to: String) -> void: if not writes or writes[-1] != [on, to]: writes.append([on, to])
 	# What everyone hears of that isn't a message
 	var did: Array[String] = []
 	func say_action(text: String) -> void: did.append(text)

@@ -12,7 +12,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _failed_in_private, _nobody_to_answer, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _same_names, _another_camp, _in_the_menu, _another_account]:
+	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _failed_in_private, _nobody_to_answer, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _isnt_writing, _same_names, _another_camp, _in_the_menu, _another_account]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -384,6 +384,21 @@ func _opened_anew() -> void:
 	await _letters("secret")
 	await _enter()
 	is_equal(_read(), [[], { b = "secret" }, {}, []], "and nobody else reads it")
+
+# Nobody writes who only looks at what they sent before
+func _isnt_writing() -> void:
+	await _letters("hello")
+	await _enter()
+	_pick(BEE)
+	await _letters("psst")
+	await _enter()
+	Ui.game.writes.clear()
+	await _goes([KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_UP])
+	is_equal(Ui.game.writes.filter(func(one: Array) -> bool: return one[0]), [], "nobody sees anything")
+	await _letters("!")
+	is_equal([chat._field.text, Ui.game.writes[-1]], ["psst!", [true, "b"]], "Bee does once something is typed")
+	await _goes([KEY_UP])
+	is_equal(Ui.game.writes[-1][0], false, "until they look further")
 
 # Whom a line from before is for can be picked on purpose
 func _picks_the_same() -> void:
