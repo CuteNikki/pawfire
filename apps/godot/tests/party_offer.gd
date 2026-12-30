@@ -48,6 +48,7 @@ func run() -> void:
 	await _settle()
 	is_true(_words(ui).is_empty(), "not for those who are in one")
 	await _camps(ui, game)
+	await _too_early(ui, game)
 	await _twice(ui, game)
 	await _offers(ui, game)
 	await _at_once(ui, game)
@@ -81,6 +82,53 @@ func _camps(ui: GameUi, game: Asked) -> void:
 	is_equal(await shown.call([hazel.call(null, false)]), [], "nowhere to be seen")
 	is_equal(await shown.call([hazel.call(there)]), ["R", "Join Hazel"], "asked anew")
 	UiState.the.change({ &"friends": before })
+	await _settle()
+
+# Whoever presses the key for what was there right before doesn't end up in a party or at another camp, not even with the first press
+func _too_early(ui: GameUi, game: Asked) -> void:
+	var before := UiState.the.friends
+	var there := { code = "BCDFGH", name = "Cozy corner" }
+	var hug := { &"neighbor": { id = "p2", name = "Biscuit", open = true, dances = false, hungry = false, treat = "" } }
+	var party := { &"party_invites": [_invite("e", "Mochi")] }
+	var camp := { &"friends": { friends = [{ id = "g", name = "Hazel", look = UiExample.fox, player = null, isOnline = true, inMenu = false, camp = there, invites = true }] } }
+	var none := { &"neighbor": {}, &"party": {}, &"party_invites": [], &"friends": {}, &"board": {} }
+	game.sit_down("chess")
+	var table := { &"board": UiState.the.board }
+	var presses: Array = [["the key", func() -> bool: return ui.hud.act(&"accept", true)], ["a tap", func() -> bool: return ui.hud._party_offer.accept()]]
+	# What was there, what else waits behind it, and what's left then
+	for one: Array in [["a camp after a hug", hug.merged(camp), { &"neighbor": {} }], ["a camp after a party", party.merged(camp), { &"party_invites": [] }], ["a party after a hug", hug.merged(party), { &"neighbor": {} }], ["a camp after a game", table.merged(camp), { &"board": {} }], ["a camp after nothing", {}, camp]]:
+		for press: Array in presses:
+			for frames: int in [0, 3]:
+				var what := "%s, with %s after %d frames" % [one[0], press[0], frames]
+				UiState.the.change(none)
+				await _settle()
+				UiState.the.change(one[1])
+				await _settle()
+				await _pause()
+				game.gone.clear()
+				game.joined.clear()
+				game.hugs = 0
+				UiState.the.change(one[2])
+				for i in frames: await process_frame
+				is_true(press[1].call(), what + ": the key is for nothing else")
+				is_equal([game.gone.size(), game.joined.size(), game.hugs], [0, 0, 0], what + ": nothing happens")
+				await _settle()
+				is_equal(_words(ui).size(), 2, what + ": it's still there")
+				await _pause()
+				press[1].call()
+				is_equal(game.gone.size() + game.joined.size(), 1, what + ": counts once it was seen")
+	# A hug is there right away, also in place of an invitation
+	UiState.the.change(none)
+	await _settle()
+	UiState.the.change(camp)
+	await _settle()
+	await _pause()
+	game.gone.clear()
+	UiState.the.change(hug)
+	ui.hud.act(&"accept", true)
+	is_equal([game.hugs, game.gone.size()], [1, 0], "a hug, right as it comes")
+	game.hugs = 0
+	UiState.the.change(none.merged({ &"friends": before }, true))
 	await _settle()
 
 # The same key twice in a row is for the first of them both times

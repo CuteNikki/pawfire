@@ -43,11 +43,13 @@ func asks() -> String:
 	var one := _asked()
 	return ("camp " if one.has("camp") else "party ") + one.id if one else ""
 
-# Returns whether there was one
+# Returns whether there was one, also if it had only just come: then nothing happens, as the key may have been meant for a hug
 func accept() -> bool:
 	var one := _asked()
 	if not one: return false
-	if not KeyTurns.accept.counts(): return true
+	# It may have taken over since the last frame
+	props.followed.call()
+	if not KeyTurns.accept.counts(KeyTurns.SEEN): return true
 	_over[one.id] = true
 	if one.has("camp"): Ui.root.menu.join(CampList.target_of(one.camp))
 	else: Ui.game.join_party(one.id, one.name, one.get("look", {}))
