@@ -18,11 +18,7 @@ const LEFT_UNDER_ROOF := 0.1
 const FEELS_SHELTER := 4.0
 const ALMOST := 0.005
 
-const HIPS_AT := Vector3(0, 0.2, 0)
-const CHEST_AT := Vector3(0, 0.33, 0)
-const HEAD_AT := Vector3(0, 0.795, 0.01)
 const ARM_AT := Vector3(0.112, 0.425, 0)
-const LEG_AT := Vector3(0.1, 0.18, 0)
 ## Whoever sits with their feet up has them further ahead, as with bent knees, or they'd be in the belly and cloth would come through
 ## the soles: from which angle on, and by how much for each radian further, in metres.
 const FEET_UP := -1.36
@@ -31,8 +27,7 @@ const ARM_LENGTH := 0.2
 ## Where the paw begins.
 const WRIST := -0.12
 const WRIST_TO_PAW := ARM_LENGTH + WRIST
-const NECK := HEAD_AT - CHEST_AT
-const LEFT_SHOULDER := ARM_AT - CHEST_AT
+const LEFT_SHOULDER := ARM_AT - Trunk.CHEST_AT
 const RIGHT_SHOULDER := Vector3(-0.112, 0.095, 0)
 ## Far away from any tail.
 # What neckwear is made of, from top to bottom, for prints to go around it: how high, how far around, how thick, and how much wider
@@ -48,8 +43,6 @@ const NOWHERE := Vector4(0, 0, -9, 0)
 const SNOW_OVER := { headphones = 0.035, earmuffs = 0.025 }
 const WOOL_HIGH := 0.06
 
-## Room for the drawn line under whatever touches the ground.
-const GAP := 0.012
 ## How closely someone who swims follows their strokes, as `FOLLOWS`.
 const STROKES_FOLLOW := 24.0
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
@@ -96,7 +89,6 @@ const LENGTH_TRIES := 6
 ## In how many parts its curve is measured.
 const CURVE_PARTS := 6
 const SLEEVE_HOLDS := 0.4
-const REACH_TRIES := 6
 const LONGEST_REACH := ARM_LONGEST / ARM_LENGTH - 1.0
 ## How far down the paw it holds something, from its middle at 0 to where it ends at 1.
 const GRIPPED := 0.7
@@ -164,8 +156,6 @@ const AT_CHIN := Vector3(0.5, -1.0, 0.75)
 const AT_MOUTH := Vector3(0.2, -0.5, 1.0)
 const AT_EYE := Vector3(0.62, 0.0, 1.0)
 const AT_SIDE := Vector3(1.0, 0.0, 0.2)
-## How far the middle of a paw stays away from what it touches, in metres.
-const PAW_OUT := 0.045
 ## How far its shoulder moves out of the way of its head and up to it for a paw there, in metres, and how far the head comes down to the
 ## paw: over to its side and forward in radians around the neck, which is so far below its middle, and down in metres.
 const HEAD_SHRUG := Vector2(0.05, 0.03)
@@ -237,14 +227,6 @@ const PALM_TURNS_FROM := 0.004
 ## short, and one that hangs down from an elbow up there looks broken.
 const ELBOW_DROPS := 0.4
 const SINK_TRIES := 3
-## How wide and deep half a body is at its middle and further down, how far that is below the chest's middle, and how much narrower it
-## gets with every metre up from there, in metres.
-const BODY_MIDDLE := Vector2(0.185, 0.165)
-const BODY_BELLY := Vector2(0.198, 0.176)
-# How far it goes out at most, for what isn't to touch it
-const BODY_WIDE := 0.22
-const BODY_FALLS := 0.1
-const BODY_NARROWS := 0.24
 ## How far the middle of a paw stays away from it, in metres: enough for its line to show if its arm only hangs there, and for all of
 ## the paw if it's folded, which it is from so many radians on.
 const PAW_HANGS := 0.014
@@ -252,25 +234,15 @@ const PAW_BESIDE := 0.066
 const HANG_TRIES := 4
 ## How thick a paw, an arm and its shoulder are without cloth, from their middle to their fur, in metres, and how far they sink into a swim ring. Where on
 ## an arm that counts, from its shoulder at 0 to its wrist at 1, and how often it's lifted out again.
-const PAW_THICK := 0.08
 const ARM_THICK := 0.07
 const SHOULDER_THICK := 0.065
-const RING_GIVES := 0.002
 const RING_SPOTS: Array[float] = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]
-const RING_TRIES := 3
 const RING_CHORD := 0.19
 const RING_CHORD_FROM := 0.05
 const RING_LACKS := 0.02
 const LEAST_UP := 0.3
-## Where the most room is below a head, in radians from its side to the front, and how far a paw is in the head to go all the way there.
-const BELOW_CHIN := 1.37
-const GOES_BELOW := 0.12
-# How far from the shoulder a paw goes for that at first, in metres
-const FAR_ON_RING := 0.208
-const ALMOST_OUT := 0.001
 ## A paw that the ring lifts by less than this, in metres, doesn't go all the way around the head yet, or it would be there from one moment to the next.
 const LIFTED_ENOUGH := 0.012
-const CHEST_OVER_RING := CHEST_AT.y - SwimRing.HEIGHT
 ## Where paws go that hung down in the hole of the ring, and how far up raised legs push it, in metres, from when on and until when they're
 ## all up, in radians.
 const ONTO_RING := Vector3(0.9, 0.0, 0.45)
@@ -374,7 +346,6 @@ const ARM_SPEED := 4.2
 const ELBOW_FOLLOWS := 0.1
 ## From when on somebody rests with all of their weight on the ground, with `rest` from 0 to 1.
 const RESTS_FROM := 0.35
-const CLOTH_TRIES := 6
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## Where someone with a lamp has time for something else than the weather and the fire.
 const LAMP_PLACES: Array[StringName] = [&"", &"late"]
@@ -532,22 +503,12 @@ var _is_plain := false
 var _wanted_key := ""
 var _caster_key := ""
 var _wanted_caster := ""
+var trunk := Trunk.new()
 var _colors: Dictionary[String, Color] = {}
 var _face: Face
 
-var _hips := Transform3D.IDENTITY
-var _chest := Transform3D.IDENTITY
-var _head := Transform3D.IDENTITY
-## The way it's turned, without its size.
-var _head_way := Basis.IDENTITY
 var _head_way_shown := Basis.IDENTITY
-## The parts of the hips and the head that aren't in those.
-var _hips_turn := Quaternion.IDENTITY
-var _hips_size := Vector3.ONE
-var _head_size := Vector3.ONE
 var _springy := Springy.new()
-var _chest_turn := Quaternion.IDENTITY
-var _head_turn := Quaternion.IDENTITY
 var _left_turn := Quaternion.IDENTITY
 var _right_turn := Quaternion.IDENTITY
 var _left_at := LEFT_SHOULDER
@@ -767,17 +728,8 @@ var _leads := 1
 var _usual_speed := 0.0
 ## Seconds since the look last changed, for a little bounce.
 var _bounce := 10.0
-## The name of its hat, as it sits on this animal.
-var _hat := "none"
-## How far what it wears on its face goes out of its head, by direction, or nothing.
-var _mask := PackedFloat32Array()
 ## How far its clothes keep the bell from its chest, in metres.
 var _padding := 0.0
-## How much further its arms are from its body for that.
-var _room := 0.0
-var _sleeve := 0.0
-## How far up its swim ring is, in metres.
-var _ring_up := 0.0
 ## How much of the way to where legs push it the ring gets in this frame, from 0 to 1.
 var _ring_goes := 1.0
 ## Which way around the elbows get over it, in radians.
@@ -842,17 +794,17 @@ func set_look(to: Dictionary) -> void:
 	var covered := CharacterShapes.covers(look.hat)
 	_ears.under_hat = covered
 	_colors = Paints.of_coat(look)
-	_hat = CharacterShapes.hat_on(look)
-	_mask = CharacterShapes.out_of_face(look)
+	trunk.hat = CharacterShapes.hat_on(look)
+	trunk.mask = CharacterShapes.out_of_face(look)
 	_padding = maxf(CharacterShapes.info.thickness[look.clothes], _neck_out())
-	_room = CharacterShapes.info.besideArm[look.clothes].body
+	trunk.room = CharacterShapes.info.besideArm[look.clothes].body
 	_has_bell = look.neck == "collar"
 	_has_back = look.back != "none"
 	_is_neck_moved = _neck_out() != 0.0
 	if not _has_bell: bell.speed = 0.0
 	_left_hangs.far = INF
 	_right_hangs.far = INF
-	_sleeve = CharacterShapes.info.besideArm[look.clothes].sleeve
+	trunk.sleeve = CharacterShapes.info.besideArm[look.clothes].sleeve
 	_make_room()
 	_wear_cloth()
 	_set_paint()
@@ -870,7 +822,7 @@ func set_look(to: Dictionary) -> void:
 ## Has its bones be where its pose has them, for pictures that are taken before it moves.
 func _stand_there() -> void:
 	_apply()
-	_find_places()
+	trunk.find_places()
 	_show_bones()
 
 
@@ -887,19 +839,19 @@ func _become(species: String) -> void:
 		_skeleton.set_bone_pose_position(bone, at)
 		if parent >= 0: _skeleton.set_bone_parent.call_deferred(bone, parent) if parent > bone else _skeleton.set_bone_parent(bone, parent)
 		return bone
-	add.call("hips", -1, HIPS_AT)
+	add.call("hips", -1, Trunk.HIPS_AT)
 	# On its own, not on the chest, so it keeps its shape whatever the body does
-	add.call("head", -1, HEAD_AT)
+	add.call("head", -1, Trunk.HEAD_AT)
 	add.call("left arm", -1, LEFT_SHOULDER)
 	add.call("right arm", -1, RIGHT_SHOULDER)
-	add.call("left leg", Bones.HIPS, LEG_AT - HIPS_AT)
-	add.call("right leg", Bones.HIPS, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z) - HIPS_AT)
-	add.call("chest", Bones.HIPS, CHEST_AT - HIPS_AT)
+	add.call("left leg", Bones.HIPS, Trunk.LEG_AT - Trunk.HIPS_AT)
+	add.call("right leg", Bones.HIPS, Vector3(-Trunk.LEG_AT.x, Trunk.LEG_AT.y, Trunk.LEG_AT.z) - Trunk.HIPS_AT)
+	add.call("chest", Bones.HIPS, Trunk.CHEST_AT - Trunk.HIPS_AT)
 	for bone: int in [Bones.LEFT_ARM, Bones.RIGHT_ARM]: _skeleton.set_bone_parent(bone, Bones.CHEST)
 	var spine: Array = CharacterShapes.info.tail
 	for i in Tail.PARTS:
-		add.call("tail %d" % i, Bones.TAIL + i - 1 if i else Bones.HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else HIPS_AT))
-	add.call("bell", Bones.CHEST, Bell.AT - CHEST_AT)
+		add.call("tail %d" % i, Bones.TAIL + i - 1 if i else Bones.HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else Trunk.HIPS_AT))
+	add.call("bell", Bones.CHEST, Bell.AT - Trunk.CHEST_AT)
 	add.call("left upper", Bones.LEFT_ARM, Vector3.ZERO)
 	add.call("left paw", Bones.LEFT_ARM, Vector3.ZERO)
 	add.call("right upper", Bones.RIGHT_ARM, Vector3.ZERO)
@@ -920,16 +872,16 @@ func _become(species: String) -> void:
 	# them was made around 0, 0, 0.
 	_skin = Skin.new()
 	var bind := func(bone: int, at: Vector3) -> void: _skin.add_bind(bone, Transform3D(Basis.IDENTITY, -at))
-	bind.call(Bones.HIPS, HIPS_AT)
-	bind.call(Bones.HEAD, HEAD_AT)
+	bind.call(Bones.HIPS, Trunk.HIPS_AT)
+	bind.call(Bones.HEAD, Trunk.HEAD_AT)
 	bind.call(Bones.LEFT_ARM, ARM_AT)
 	bind.call(Bones.RIGHT_ARM, Vector3(-ARM_AT.x, ARM_AT.y, ARM_AT.z))
-	bind.call(Bones.LEFT_LEG, LEG_AT)
-	bind.call(Bones.RIGHT_LEG, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
-	bind.call(Bones.CHEST, CHEST_AT)
+	bind.call(Bones.LEFT_LEG, Trunk.LEG_AT)
+	bind.call(Bones.RIGHT_LEG, Vector3(-Trunk.LEG_AT.x, Trunk.LEG_AT.y, Trunk.LEG_AT.z))
+	bind.call(Bones.CHEST, Trunk.CHEST_AT)
 	for i in Tail.PARTS: bind.call(Bones.TAIL + i, _vector(spine[i]))
 	bind.call(Bones.HEAD, Vector3.ZERO)
-	bind.call(Bones.CHEST, CHEST_AT)
+	bind.call(Bones.CHEST, Trunk.CHEST_AT)
 	bind.call(Bones.BELL, Vector3.ZERO)
 	for arm: Array in [[Bones.LEFT_ARM, Bones.STRETCH], [Bones.RIGHT_ARM, Bones.STRETCH + 2]]:
 		bind.call(arm[0], Vector3.ZERO)
@@ -937,8 +889,8 @@ func _become(species: String) -> void:
 		bind.call(arm[1] + 1, Vector3.ZERO)
 	bind.call(Bones.LOWER_ARM, Vector3.ZERO)
 	bind.call(Bones.LOWER_ARM + 1, Vector3.ZERO)
-	bind.call(Bones.LEFT_FOOT, LEG_AT)
-	bind.call(Bones.RIGHT_FOOT, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
+	bind.call(Bones.LEFT_FOOT, Trunk.LEG_AT)
+	bind.call(Bones.RIGHT_FOOT, Vector3(-Trunk.LEG_AT.x, Trunk.LEG_AT.y, Trunk.LEG_AT.z))
 	for side in 2:
 		for i in parts:
 			var at := _vector(known.ears[i].at)
@@ -1201,12 +1153,12 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 	elif _pats_well and (not whom.can_bow() or (_pats_each_other and whom.emote == &"sit")):
 		stop_looping()
 		return
-	var hats := "%s %s %s %s %s" % [whom._hat, _hat, whom.look.face, whom.look.glasses, look.glasses]
+	var hats := "%s %s %s %s %s" % [whom.trunk.hat, trunk.hat, whom.look.face, whom.look.glasses, look.glasses]
 	# Those who just arrived are seen getting there for a moment longer, and a new hat takes up other room
 	if _pats_well and (emote_seconds < SETTLES or (is_mutual and not _pats_each_other) or hats != _pat_hats):
 		_pat_hats = hats
 		# Nor does anyone go on through a snorkel that's put on
-		if not is_new and not is_mutual and Pats.is_in_the_way(whom.look.face, angle, whom.emote == &"sit", whom._hat, _hat, whom.position.y - position.y):
+		if not is_new and not is_mutual and Pats.is_in_the_way(whom.look.face, angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, whom.position.y - position.y):
 			stop_looping()
 			return
 		_pats_each_other = is_mutual or (_pats_each_other and not is_new)
@@ -1214,22 +1166,22 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 		var higher := whom.position.y - position.y
 		var least := Pats.beside_rings(self, whom)
 		# Both come half of the way
-		if _pats_each_other: _pat_steps_to = (far - maxf(Pats.apart_from_each_other(whom._hat, _hat, higher, least), Pats.beside_glasses(self, whom, higher))) / 2.0
-		else: _pat_steps_to = far - maxf(least, Pats.apart(angle, whom.emote == &"sit", whom._hat, _hat, higher))
+		if _pats_each_other: _pat_steps_to = (far - maxf(Pats.apart_from_each_other(whom.trunk.hat, trunk.hat, higher, least), Pats.beside_glasses(self, whom, higher))) / 2.0
+		else: _pat_steps_to = far - maxf(least, Pats.apart(angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, higher))
 		_pat_over = Pats.over_rings(least) if _pats_each_other else 0.0
-		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom._hat, _hat, higher, least)
-		else: _pat_on = Pats.spot_on(angle, whom.emote == &"sit", whom._hat, _hat, higher)
+		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom.trunk.hat, trunk.hat, higher, least)
+		else: _pat_on = Pats.spot_on(angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, higher)
 		_pat_steps_to = clampf(_pat_steps_to, -Pats.STEPS, minf(_pat_room, Pats.STEPS))
 		if is_new:
 			_pat_steps = _pat_steps_to
-			_pat_further = Pats.further(angle, whom.emote == &"sit", whom._hat, _hat, higher)
+			_pat_further = Pats.further(angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, higher)
 	_pat_way = way_to(whom.position)
 	_pat_closer = minf(Pats.bows_by(angle, whom.emote == &"sit"), maxf(0.0, _pat_room - _pat_steps_to)) if whom.is_between_two() else 0.0
 	if is_mutual and whom.emote_seconds < Poses.LETS_GO: _pats_longer = maxf(_pats_longer, emote_seconds - Poses.LETS_GO)
 	# Of two who pat each other, the second one still has to turn around for it, and that paw doesn't go around with its head
 	var on := _pat_on.rotated(Vector3.UP, angle) if _pats_each_other else _pat_on
 	if whom.is_between_two(): on = Pats.upright(on, angle, whom.emote == &"sit", 1.0 - whom._bows_far)
-	if _pats_well: reach_for = whom.head_place() * CharacterShapes.on_head(on, whom._hat)
+	if _pats_well: reach_for = whom.head_place() * CharacterShapes.on_head(on, whom.trunk.hat)
 	else: reach_for = whom.pat_spot(position)
 	# Whoever walks off isn't followed by a paw
 	if (whom.position - position).distance_to(_pat_began) > Pats.GONE: stop_looping()
@@ -1339,7 +1291,7 @@ func stamp_side() -> int: return _stamping.side
 func foot_at(side: int) -> Vector3:
 	if not side: return (foot_at(1) + foot_at(-1)) / 2.0
 	var foot := _left_leg * _left_foot if side > 0 else _right_leg * _right_foot
-	return global_transform * (_hips * (foot * LegJoints.SOLE))
+	return global_transform * (trunk.hips * (foot * LegJoints.SOLE))
 ## Whether its paw is where it reaches for.
 func is_patting() -> bool: return emote == &"pat" and maxf(pose.left_reach, pose.right_reach) > 0.6
 ## How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one.
@@ -1369,13 +1321,13 @@ func way_to(spot: Vector3) -> float:
 # Where its parts are
 
 ## For what it holds: its chest in the world.
-func chest_place() -> Transform3D: return global_transform * _chest
-func head_place() -> Transform3D: return global_transform * _head
-func hips_place() -> Transform3D: return global_transform * _hips
+func chest_place() -> Transform3D: return global_transform * trunk.chest
+func head_place() -> Transform3D: return global_transform * trunk.head
+func hips_place() -> Transform3D: return global_transform * trunk.hips
 
 
 ## How high above its soles the middle of its head is while it stands, in metres.
-static func head_height() -> float: return GAP + HEAD_AT.y - float(CharacterShapes.info.soles)
+static func head_height() -> float: return Trunk.GAP + Trunk.HEAD_AT.y - float(CharacterShapes.info.soles)
 
 
 ## A bone's place in the world, such as that of the tip of its tail.
@@ -1398,8 +1350,8 @@ func paw_spot(is_left := true) -> Vector3:
 ## The highest spot on its head, whichever way it's turned: between the ears while standing, a cheek on its side. Looking
 ## around doesn't change which spot that is, so what sits there moves along.
 func head_top() -> Vector3:
-	var calm := (global_basis * _chest.basis).orthonormalized() * Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ)
-	return head_place() * CharacterShapes.on_head(calm.transposed() * Vector3.UP, _hat)
+	var calm := (global_basis * trunk.chest.basis).orthonormalized() * Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ)
+	return head_place() * CharacterShapes.on_head(calm.transposed() * Vector3.UP, trunk.hat)
 
 
 ## A spot on top of its head, a little to the side that `from` is on.
@@ -1408,7 +1360,7 @@ func head_spot(from: Vector3) -> Vector3:
 	var way := from - place.origin
 	way.y = 0.0
 	way = (way.normalized() * PAT_SIDE + Vector3.UP).normalized()
-	return place * CharacterShapes.on_head(place.basis.orthonormalized().transposed() * way, _hat)
+	return place * CharacterShapes.on_head(place.basis.orthonormalized().transposed() * way, trunk.hat)
 
 
 ## Where someone who pats it from that spot in front of it has their paw: on top of its head if that's low enough, and otherwise as far up on
@@ -1417,7 +1369,7 @@ func pat_spot(from: Vector3) -> Vector3:
 	var place := head_place().orthonormalized()
 	var top := place.affine_inverse() * head_spot(from)
 	var shoulder := place.affine_inverse() * (from + (place.origin - from).slide(Vector3.UP).normalized() * PATS_LEANING + Vector3.UP * PATS_FROM)
-	return place * CharacterShapes.on_head(_on_head_in_reach(Transform3D.IDENTITY, shoulder, top.normalized(), PATS_REACH).normalized(), _hat)
+	return place * CharacterShapes.on_head(trunk.on_head_in_reach(Transform3D.IDENTITY, shoulder, top.normalized(), PATS_REACH).normalized(), trunk.hat)
 
 
 ## Where its head ends in a direction from its middle, in the world.
@@ -1429,7 +1381,7 @@ func distance_to_spot(spot: Vector3) -> float:
 	var from := head_place().affine_inverse() * spot
 	var far := from.length()
 	if far < 0.001: return -1.0
-	return minf(far - CharacterShapes.on_head(from / far, _hat).length(), chest_place().origin.distance_to(spot) - BODY_WIDE)
+	return minf(far - CharacterShapes.on_head(from / far, trunk.hat).length(), chest_place().origin.distance_to(spot) - Trunk.WIDE)
 
 
 # Every frame
@@ -1545,7 +1497,7 @@ func update(state: State, seconds: float) -> void:
 	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
 	if pose.rest >= 0.01: _settle(state.ground)
 	elif _leans and state.grounded: _lean_along(state.ground, _leans)
-	_find_places()
+	trunk.find_places()
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
 	if pose.right_head >= 0.01: _touch_head(false, pose.right_head * (1.0 - _right_holds))
@@ -1589,11 +1541,11 @@ func _feel_moves(state: State, seconds: float) -> void:
 	if state.speed > 0.1:
 		moves = INF
 		return
-	var face := _head * FACE_AT
-	var left_paw := _chest * _left_hangs.paw
-	var right_paw := _chest * _right_hangs.paw
-	var left_foot := _hips * (_left_leg * LegJoints.SOLE)
-	var right_foot := _hips * (_right_leg * LegJoints.SOLE)
+	var face := trunk.head * FACE_AT
+	var left_paw := trunk.chest * _left_hangs.paw
+	var right_paw := trunk.chest * _right_hangs.paw
+	var left_foot := trunk.hips * (_left_leg * LegJoints.SOLE)
+	var right_foot := trunk.hips * (_right_leg * LegJoints.SOLE)
 	var most := maxf(maxf(face.distance_squared_to(_face_before), maxf(left_paw.distance_squared_to(_left_paw_before), right_paw.distance_squared_to(_right_paw_before))),
 		maxf(left_foot.distance_squared_to(_left_foot_before), right_foot.distance_squared_to(_right_foot_before)))
 	_face_before = face
@@ -1616,9 +1568,9 @@ func _stamp(state: State) -> void:
 
 
 ## How high the soles are above what it stands on, by which feet are down.
-static var _soles_at: float = GAP + LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+static var _soles_at: float = Trunk.GAP + Trunk.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
 func _touches(foot: Transform3D, was_down: bool) -> bool:
-	var high := minf((_hips * (foot * LegJoints.HEEL)).y, (_hips * (foot * LegJoints.TOES)).y) - _soles_at
+	var high := minf((trunk.hips * (foot * LegJoints.HEEL)).y, (trunk.hips * (foot * LegJoints.TOES)).y) - _soles_at
 	return high < (STAMPS_FROM if was_down else STAMPS_BELOW)
 
 
@@ -2058,10 +2010,6 @@ func _react(to: Joints, still: bool, state_time: float) -> void:
 	if notice.joy and still and not eats: Poses.rejoice(to, notice.time, notice.joy, to.rest == 0.0, paws_free)
 
 
-static func _turned(x: float, y: float, z: float) -> Quaternion:
-	return Quaternion(Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ))
-
-
 ## How much its own weight squashes it right now, whatever it does. Water has nothing hard about it.
 func _weight(state: State) -> float:
 	if pose.rest >= 1.0 or state.sinking or is_lying(emote): return 0.0
@@ -2074,7 +2022,7 @@ func _weight(state: State) -> float:
 
 
 ## How much taller it is than usual, in metres, for what's above its head.
-func grows() -> float: return maxf(0.0, _hips_size.y - 1.0 - GROWS_UNSEEN) * HEAD_AT.y
+func grows() -> float: return maxf(0.0, trunk.hips_size.y - 1.0 - GROWS_UNSEEN) * Trunk.HEAD_AT.y
 
 
 func _apply() -> void:
@@ -2083,21 +2031,21 @@ func _apply() -> void:
 	# Whoever crouches is there already
 	push *= 1.0 - clampf(_ducks / CROUCH_DUCKS, 0.0, 1.0) * CROUCH_PUSHES
 	var bends := push * minf(1.0, _head_room / BENDS_NEED)
-	_hips_turn = _turned(pose.lean + bends * DUCKS_BENT.x, pose.twist + pose.roll, pose.sway)
+	trunk.hips_turn = Trunk.turned(pose.lean + bends * DUCKS_BENT.x, pose.twist + pose.roll, pose.sway)
 	var behind := _pushes * _airborne * exp(-_airborne / PUSHES_FOR) if _pushes else 0.0
 	var squash := Springy.gives(pose.squash + sin(_bounce * 22.0) * 0.05 * exp(-_bounce * 7.0))
-	_hips_size = Springy.size_of(squash)
-	_head_size = Springy.size_of(squash * Springy.HEAD)
+	trunk.hips_size = Springy.size_of(squash)
+	trunk.head_size = Springy.size_of(squash * Springy.HEAD)
 	# Squashed from its soles up, which stay where they are
 	var climbs := not is_far and _climb.length_squared() > CLIMBS_FROM * CLIMBS_FROM
 	var ducks := push * DUCKS + _plunge.low() + (_climb.length() * lerpf(CLIMBS_LOW, -CROUCH_RISES, _leans) if climbs else 0.0)
-	_hips.origin = Vector3(pose.shift, GAP + pose.hop + _plunge.above() - behind + (pose.rise - ducks) * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
-	_chest_turn = _turned(pose.chest_lean + bends * DUCKS_BENT.y, pose.chest_twist, pose.chest_sway)
-	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
-	_head_turn = _turned(pose.nod + pose.look_nod + bends * DUCKS_BENT.z, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
+	trunk.hips.origin = Vector3(pose.shift, Trunk.GAP + pose.hop + _plunge.above() - behind + (pose.rise - ducks) * _planting() + (Trunk.HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
+	trunk.chest_turn = Trunk.turned(pose.chest_lean + bends * DUCKS_BENT.y, pose.chest_twist, pose.chest_sway)
+	trunk.head.origin = Trunk.NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
+	trunk.head_turn = Trunk.turned(pose.nod + pose.look_nod + bends * DUCKS_BENT.z, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
 	if maxf(pose.left_head, pose.right_head) >= 0.01: _lean_into_paw()
-	_left_turn = _turned(pose.left_arm_swing, 0.0, pose.left_arm)
-	_right_turn = _turned(pose.right_arm_swing, 0.0, -pose.right_arm)
+	_left_turn = Trunk.turned(pose.left_arm_swing, 0.0, pose.left_arm)
+	_right_turn = Trunk.turned(pose.right_arm_swing, 0.0, -pose.right_arm)
 	_left_at = LEFT_SHOULDER
 	_right_at = RIGHT_SHOULDER
 	_left_longer = pose.stretch
@@ -2110,7 +2058,7 @@ func _apply() -> void:
 	_hang(true, _left_hangs, pose.left_elbow, pose.left_elbow_way)
 	_hang(false, _right_hangs, pose.right_elbow, pose.right_elbow_way)
 	var stands := _planting()
-	var up := Vector3.UP.lerp(_hips_turn.inverse() * Vector3.UP, stands)
+	var up := Vector3.UP.lerp(trunk.hips_turn.inverse() * Vector3.UP, stands)
 	# Its hips go up and down by that whatever its size is, and legs, which have that size, make up for just as much
 	var rise := (pose.rise - ducks - (pose.hop * squash if _gait.is_valid() else 0.0)) / (1.0 + squash)
 	var left_lift := pose.left_lift - rise * stands
@@ -2124,7 +2072,7 @@ func _apply() -> void:
 	if climbs and stands > 0.01:
 		_climb_with(true, up, left_lift, stands)
 		_climb_with(false, up, right_lift, stands)
-	if _floatie and _floatie.visible: _ring_up += (RING_RISES * smoothstep(LEGS_PUSH.x, LEGS_PUSH.y, -minf(pose.left_leg, pose.right_leg)) - _ring_up) * _ring_goes
+	if _floatie and _floatie.visible: trunk.ring_up += (RING_RISES * smoothstep(LEGS_PUSH.x, LEGS_PUSH.y, -minf(pose.left_leg, pose.right_leg)) - trunk.ring_up) * _ring_goes
 
 
 ## Puts a foot on a slope as it is on level ground: as far above it, and as flat on it.
@@ -2133,7 +2081,7 @@ func _climb_with(is_left: bool, up: Vector3, lift: float, stands: float) -> void
 	var toes := pose.left_toes if is_left else pose.right_toes
 	var knee := pose.left_knee if is_left else pose.right_knee
 	var out := pose.left_leg_out if is_left else pose.right_leg_out
-	var hips := Transform3D(Basis(_hips_turn) * Basis.from_scale(_hips_size), _hips.origin)
+	var hips := Transform3D(Basis(trunk.hips_turn) * Basis.from_scale(trunk.hips_size), trunk.hips.origin)
 	var leg := hips * (_left_leg if is_left else _right_leg)
 	var foot := _left_foot if is_left else _right_foot
 	var above := minf((leg * (foot * LegJoints.TOES)).y, (leg * (foot * LegJoints.HEEL)).y)
@@ -2159,7 +2107,7 @@ func _hang(is_left: bool, was: Hanging, far: float, way: float) -> void:
 	var longer := _left_longer if is_left else _right_longer
 	var same := SAME_FAR if is_far else SAME
 	var alike := 1.0 - same * same / 8.0
-	if turn.dot(was.turn) >= alike and _chest_turn.dot(was.chest) >= alike and absf(far - was.far) + absf(way - was.way) + absf(longer - was.longer) <= same and (far == 0.0) == (was.far == 0.0):
+	if turn.dot(was.turn) >= alike and trunk.chest_turn.dot(was.chest) >= alike and absf(far - was.far) + absf(way - was.way) + absf(longer - was.longer) <= same and (far == 0.0) == (was.far == 0.0):
 		if is_left:
 			_left_turn = turn * was.straight
 			_left_longer = was.gets
@@ -2176,7 +2124,7 @@ func _hang(is_left: bool, was: Hanging, far: float, way: float) -> void:
 		else: _right_turn = hung
 	if far: _fold(is_left, far, way)
 	was.turn = turn
-	was.chest = _chest_turn
+	was.chest = trunk.chest_turn
 	was.far = far
 	was.way = way
 	was.longer = longer
@@ -2258,7 +2206,7 @@ func _fold(is_left: bool, far: float, way: float) -> void:
 	var elbow := upper * (length - WRIST_TO_PAW) / 2.0
 	var paw := elbow + lower * (length + WRIST_TO_PAW) / 2.0
 	var shoulder := _left_at if is_left else _right_at
-	paw = turn.inverse() * (_beside_cloth(shoulder, shoulder + turn * paw, lerpf(PAW_HANGS, PAW_BESIDE, minf(absf(far) / FOLDED, 1.0)), length * cos(minf(absf(far), KEEPS_BENT) / 2.0)) - shoulder)
+	paw = turn.inverse() * (trunk.beside_cloth(shoulder, shoulder + turn * paw, lerpf(PAW_HANGS, PAW_BESIDE, minf(absf(far) / FOLDED, 1.0)), length * cos(minf(absf(far), KEEPS_BENT) / 2.0)) - shoulder)
 	# Everything else goes by the straight line from the shoulder to the paw, and by how far the arm is off it
 	var straight := Quaternion(Vector3.DOWN, paw.normalized())
 	var bend := (straight.inverse() * elbow - Vector3.DOWN * (paw.length() - WRIST_TO_PAW) / 2.0) * ELBOW_SHARE
@@ -2280,40 +2228,10 @@ func _hung(turn: Quaternion, shoulder: Vector3, longer: float) -> Quaternion:
 	for time in HANG_TRIES:
 		var to_paw := turn * Vector3.DOWN * length
 		var paw := shoulder + to_paw
-		var outside := _beside_body(paw, PAW_HANGS)
+		var outside := trunk.beside_body(paw, PAW_HANGS)
 		if outside == paw: break
 		turn = Quaternion(to_paw.normalized(), (outside - shoulder).normalized()) * turn
 	return turn
-
-
-## Where the middle of a paw is that would be in the body, seen from the chest: out from there, to the side or ahead, and so far away.
-func _beside_body(paw: Vector3, away: float) -> Vector3:
-	var room := Vector2.ONE * (away + _room)
-	# Most raised paws are nowhere near it
-	var widest := BODY_MIDDLE.x + away + _room
-	if paw.y > 0.0 and paw.x * paw.x + paw.z * paw.z >= widest * widest: return paw
-	var half := BODY_MIDDLE - Vector2.ONE * paw.y * BODY_NARROWS if paw.y > 0.0 else BODY_MIDDLE.lerp(BODY_BELLY, minf(-paw.y / BODY_FALLS, 1.0))
-	var outside := _out_of(half + room, paw)
-	if outside.y > 0.0: return outside
-	# The hips turn and tilt by themselves
-	var on_hips := _chest_turn * outside + CHEST_AT - HIPS_AT
-	return outside.lerp(_chest_turn.inverse() * (_out_of(BODY_BELLY + room, on_hips) - CHEST_AT + HIPS_AT), minf(1.0, -outside.y / BODY_FALLS))
-
-
-## The same in clothes, which push it further out than the arm gets with a bent elbow: then it moves along the cloth, closer to its shoulder.
-func _beside_cloth(shoulder: Vector3, paw: Vector3, away: float, longest: float) -> Vector3:
-	var spot := _beside_body(paw, away)
-	if not _room: return spot
-	for time in CLOTH_TRIES:
-		var arm := spot - shoulder
-		if arm.length() <= longest: break
-		spot = _beside_body(shoulder + arm.limit_length(longest), away)
-	return spot
-
-
-static func _out_of(size: Vector2, paw: Vector3) -> Vector3:
-	var far := (Vector2(paw.x, paw.z) / size).length()
-	return paw if far >= 1.0 or far == 0.0 else Vector3(paw.x / far, paw.y, paw.z / far)
 
 
 ## How far the middle of an arm is off the straight line if its paw is put somewhere, seen from the chest: its elbow hangs down beside
@@ -2334,26 +2252,26 @@ func _leg(side: float, swing: float, out := 0.0, turn := 0.0, lift := 0.0) -> Tr
 	var turned := LegJoints.turned(side, swing, pose.leg_spread, out, turn)
 	# Not in a swim ring, which has no room for that
 	var ahead := (1.0 - _ring) * pose.rest * maxf(0.0, FEET_UP - swing) * FEET_AHEAD
-	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y + lift * LegJoints.THIGH_LIFTS, ahead)
+	var at := Vector3(Trunk.LEG_AT.x * side, Trunk.LEG_AT.y - Trunk.HIPS_AT.y + lift * LegJoints.THIGH_LIFTS, ahead)
 	if planting < 0.01: return Transform3D(Basis(turned), at)
-	var back := _hips_turn.inverse()
+	var back := trunk.hips_turn.inverse()
 	# Where the leg would be if the hips were straight up
-	var place := at * _hips_size
+	var place := at * trunk.hips_size
 	place.x -= pose.shift
-	at = at.lerp((back * place) / _hips_size, planting)
+	at = at.lerp((back * place) / trunk.hips_size, planting)
 	return Transform3D(Basis(turned.slerp(back * turned, planting)), at)
 
 
 ## Lays the cat down on whatever part of it is lowest, so nothing hangs in the air. Breathing and looking around don't count,
 ## or the whole cat would rock along: only the head makes up for where it looks.
 func _settle(ground: Vector3) -> void:
-	var body := Transform3D(Basis(_hips_turn), _hips.origin)
-	var trunk := body * Transform3D(Basis(_chest_turn), CHEST_AT - HIPS_AT)
-	var calm := Transform3D(Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ), _head.origin)
-	var head_low := CharacterShapes.lowest("head", trunk * calm)
-	var low := minf(minf(head_low + pose.head_sink, CharacterShapes.lowest("hips", body)), CharacterShapes.lowest("chest", trunk))
-	low = minf(low, CharacterShapes.lowest("leftArm", trunk * Transform3D(Basis(_left_turn), _left_at)))
-	low = minf(low, CharacterShapes.lowest("rightArm", trunk * Transform3D(Basis(_right_turn), _right_at)))
+	var body := Transform3D(Basis(trunk.hips_turn), trunk.hips.origin)
+	var upper := body * Transform3D(Basis(trunk.chest_turn), Trunk.CHEST_AT - Trunk.HIPS_AT)
+	var calm := Transform3D(Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ), trunk.head.origin)
+	var head_low := CharacterShapes.lowest("head", upper * calm)
+	var low := minf(minf(head_low + pose.head_sink, CharacterShapes.lowest("hips", body)), CharacterShapes.lowest("chest", upper))
+	low = minf(low, CharacterShapes.lowest("leftArm", upper * Transform3D(Basis(_left_turn), _left_at)))
+	low = minf(low, CharacterShapes.lowest("rightArm", upper * Transform3D(Basis(_right_turn), _right_at)))
 	var legs := low
 	# Those that walk already are up and down all the time, which nobody who's getting up goes along with
 	if _legs_rest:
@@ -2361,13 +2279,13 @@ func _settle(ground: Vector3) -> void:
 		legs = lerpf(low, minf(legs, CharacterShapes.lowest("rightLeg", body * _right_leg * _right_foot)), smoothstep(0.0, 1.0, _legs_rest))
 	# Over an edge there's nothing below them
 	low = lerpf(legs, low, pose.dangle)
-	var lift := GAP - SINK * pose.rest - low
+	var lift := Trunk.GAP - SINK * pose.rest - low
 	# Nor does it hop when that begins or ends
-	_hips.origin.y += lift * (smoothstep(0.0, RESTS_FROM, pose.rest) if lift > 0.0 else pose.rest)
-	if _scoots: _hips.origin.y += Scoots.LIFTS * _scoots * float(not is_lying(emote))
+	trunk.hips.origin.y += lift * (smoothstep(0.0, RESTS_FROM, pose.rest) if lift > 0.0 else pose.rest)
+	if _scoots: trunk.hips.origin.y += Scoots.LIFTS * _scoots * float(not is_lying(emote))
 
-	var raised := head_low - CharacterShapes.lowest("head", trunk * Transform3D(Basis(_head_turn), _head.origin))
-	_head.origin += (_hips_turn * _chest_turn).inverse() * Vector3.UP * raised * pose.rest
+	var raised := head_low - CharacterShapes.lowest("head", upper * Transform3D(Basis(trunk.head_turn), trunk.head.origin))
+	trunk.head.origin += (trunk.hips_turn * trunk.chest_turn).inverse() * Vector3.UP * raised * pose.rest
 
 	# And along the slope
 	_lean_along(ground, pose.rest)
@@ -2376,8 +2294,8 @@ func _settle(ground: Vector3) -> void:
 func _lean_along(ground: Vector3, share: float) -> void:
 	if ground == Vector3.UP: return
 	var slope := _slope_for(ground, share)
-	_hips.origin = slope * _hips.origin
-	_hips_turn = slope * _hips_turn
+	trunk.hips.origin = slope * trunk.hips.origin
+	trunk.hips_turn = slope * trunk.hips_turn
 
 
 static func _slope_for(ground: Vector3, share: float) -> Quaternion: return Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, ground), share)
@@ -2412,7 +2330,7 @@ func _put_paws_down(state: State) -> void:
 	var walks := smoothstep(0.0, 1.0, _paws_walk)
 	var steps := sin(_paws_walk * PI) * PAWS_STEP
 	var slope := Quaternion(Vector3.UP, state.ground)
-	var back := _chest.affine_inverse()
+	var back := trunk.chest.affine_inverse()
 	var elbow := back.basis * Sneaks.ELBOW_TO
 	for is_left: bool in [true, false]:
 		var spot := Vector3(Sneaks.PAW_AT.x, 0.0, Sneaks.PAW_AT.y).lerp(Sneaks.paw(is_left, _paws_stride, _paws_speed), walks)
@@ -2425,39 +2343,6 @@ func _put_paws_down(state: State) -> void:
 
 ## How much lower its head is than that of someone who stands, in metres, because it wants to be.
 func ducks() -> float: return _ducks
-
-
-## Where hips, chest and head are, seen from where it stands.
-func _find_places() -> void:
-	_hips.basis = Basis(_hips_turn) * Basis.from_scale(_hips_size)
-	_chest = _hips * Transform3D(Basis(_chest_turn), CHEST_AT - HIPS_AT)
-	_head_at = _head.origin
-	_head_way = Basis(_hips_turn * _chest_turn * _head_turn)
-	_head = Transform3D(_head_way * Basis.from_scale(_head_size), _chest * _head_at)
-
-## Where its head is, seen from its chest: whatever gives there, the head does so less.
-func _head_on_chest() -> Transform3D:
-	if _hips_size == Vector3.ONE: return Transform3D(Basis(_head_turn), _head_at)
-	return Transform3D(Basis(_chest_turn.inverse()) * Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn) * Basis.from_scale(_head_size), _head_at)
-
-
-## Where a chest is in a pose, seen from where someone stands on their feet.
-static func chest_of(joints: Joints) -> Transform3D:
-	var body := Basis(_turned(joints.lean, joints.twist + joints.roll, joints.sway))
-	var squash := Springy.gives(joints.squash)
-	var size := Basis.from_scale(Springy.size_of(squash))
-	var at := Vector3(joints.shift, GAP + joints.hop + joints.rise + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), joints.surge)
-	return Transform3D(body * size, at) * Transform3D(Basis(_turned(joints.chest_lean, joints.chest_twist, joints.chest_sway)), CHEST_AT - HIPS_AT)
-
-
-## The same for the middle of a head.
-static func head_of(joints: Joints) -> Transform3D:
-	var neck := NECK + Vector3(joints.head_shift, 0.0, joints.head_ahead)
-	return (chest_of(joints) * Transform3D(Basis(_turned(joints.nod, joints.head_turn, joints.tilt)), neck)).orthonormalized()
-
-
-## The same for its head, but seen from its chest.
-var _head_at := NECK
 
 
 ## Where it had its paw when it let go of a head, seen from where it stands.
@@ -2483,18 +2368,18 @@ func _reached() -> Vector3:
 func _touch_head(is_left: bool, amount: float) -> void:
 	var side := 1.0 if is_left else -1.0
 	# Seen from the chest, as the arms are
-	var head := _head_on_chest()
+	var head := trunk.head_on_chest()
 	var shoulder := (_left_at if is_left else _right_at) + Vector3(side * HEAD_SHRUG.x, HEAD_SHRUG.y, 0.0) * amount
 	var usual := (_left_turn if is_left else _right_turn) * Vector3.DOWN * ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer))
-	var wanted := _on_head_in_reach(head, shoulder, _spot_on_head(side)) - shoulder
+	var wanted := trunk.on_head_in_reach(head, shoulder, _spot_on_head(side), EASY_CHORD) - shoulder
 	# Turned and stretched on the way there, as arms are
 	var arm := Quaternion(usual.normalized(), wanted.normalized()) if usual.normalized().dot(wanted.normalized()) > -0.99 else Quaternion.IDENTITY
 	var paw := Quaternion.IDENTITY.slerp(arm, amount) * usual.normalized() * lerpf(usual.length(), wanted.length(), amount)
 	var spot := head.affine_inverse() * (shoulder + paw)
-	var outside := _beside_head(spot)
+	var outside := trunk.beside_head(spot)
 	if outside.length_squared() > spot.length_squared(): paw = paw.lerp(head * outside - shoulder, minf(1.0, amount / HEAD_AROUND))
 	# On its way there it passes the chest
-	paw = _beside_cloth(shoulder, shoulder + paw, PAW_BESIDE * amount, maxf(paw.length(), EASY_LENGTH * cos(KEEPS_BENT / 2.0))) - shoulder
+	paw = trunk.beside_cloth(shoulder, shoulder + paw, PAW_BESIDE * amount, maxf(paw.length(), EASY_LENGTH * cos(KEEPS_BENT / 2.0))) - shoulder
 	var before := _left_turn if is_left else _right_turn
 	var turned := (Quaternion(usual.normalized(), paw.normalized()) * before).slerp(Quaternion(Vector3.DOWN, paw.normalized()), amount)
 	var longer := paw.length() / ARM_LENGTH - 1.0
@@ -2518,12 +2403,12 @@ func _pass_head(is_left: bool) -> void:
 	var before := _left_turn if is_left else _right_turn
 	var usual := before * Vector3.DOWN * minf(ARM_LONGEST, ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer)))
 	if shoulder.y + usual.y < RAISED_FROM: return
-	var head := _head_on_chest()
+	var head := trunk.head_on_chest()
 	var back := head.affine_inverse()
 	var paw := usual
 	for time in PASS_TRIES:
 		var spot := back * (shoulder + paw)
-		var outside := _beside_head(spot)
+		var outside := trunk.beside_head(spot)
 		if outside.length_squared() <= spot.length_squared(): break
 		paw = (head * outside - shoulder).normalized() * usual.length()
 	var turned := Quaternion(usual.normalized(), paw.normalized()) * before if paw != usual else before
@@ -2545,23 +2430,9 @@ func _spot_on_head(side: float) -> Vector3:
 	if height < 0.0: way = AT_MOUTH.lerp(AT_CHIN, -height)
 	if height < -1.0: way = AT_CHIN.lerp(AT_CHEEK, -1.0 - height)
 	if height > 1.0: way = AT_EYE.lerp(AT_SIDE, height - 1.0)
-	if height > 2.0: way = AT_SIDE.lerp(CharacterShapes.hat_edge(_hat), height - 2.0)
+	if height > 2.0: way = AT_SIDE.lerp(CharacterShapes.hat_edge(trunk.hat), height - 2.0)
 	way.x *= side
 	return way.normalized()
-
-
-## Where the paw really gets, seen from the chest. Heads are big and arms are short: what's too far up is touched further down, as close as it gets.
-func _on_head_in_reach(head: Transform3D, shoulder: Vector3, way: Vector3, reach := EASY_CHORD) -> Vector3:
-	var wanted := head * _beside_head(way)
-	if shoulder.distance_to(wanted) <= reach: return wanted
-	var closest := (head.affine_inverse() * shoulder).normalized()
-	var near := 1.0
-	var far := 0.0
-	for time in REACH_TRIES:
-		var middle := (near + far) / 2.0
-		if shoulder.distance_to(head * _beside_head(way.lerp(closest, middle))) > reach: far = middle
-		else: near = middle
-	return head * _beside_head(way.lerp(closest, near))
 
 
 ## Its head comes to the paw that touches it, as arms are short: over to its side for a cheek or an ear, and down for the face.
@@ -2572,9 +2443,9 @@ func _lean_into_paw() -> void:
 	var most := maxf(pose.left_head, pose.right_head)
 	var tilt := aside * lerpf(HEAD_TILTS, HEAD_TILTS * 0.4, ahead)
 	var nod := most * ahead * HEAD_NODS
-	_head_turn = _turned(pose.nod + pose.look_nod + nod, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt + tilt)
+	trunk.head_turn = Trunk.turned(pose.nod + pose.look_nod + nod, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt + tilt)
 	# Around its neck and not its middle
-	_head.origin += Vector3(-sin(tilt), -most * HEAD_SINKS / NECK_LENGTH, sin(nod)) * NECK_LENGTH
+	trunk.head.origin += Vector3(-sin(tilt), -most * HEAD_SINKS / NECK_LENGTH, sin(nod)) * NECK_LENGTH
 
 
 ## How far the middle of an arm has to go off the straight line from a shoulder to a paw, for all of it to stay outside of the head, if it is `bend` by itself.
@@ -2612,14 +2483,6 @@ static func _weights_of_spots() -> Array[Vector3]:
 	var weights: Array[Vector3] = []
 	for along: float in ARM_SPOTS: weights.append(Vector3(3.0 * along * (1.0 - along), along * along * along, 1.0 / (4.0 * along * (1.0 - along))))
 	return weights
-
-
-## Where the middle of a paw is that touches the head, hat, mask and all, in a direction from the middle of the head.
-func _beside_head(way: Vector3) -> Vector3:
-	var out := way.normalized()
-	var on := CharacterShapes.on_head(out, _hat)
-	if _mask: on = out * maxf(on.length(), CharacterShapes.on_head(out, "none").length() + Ways.between(_mask, out))
-	return on + out * PAW_OUT
 
 
 ## Its paws on what it holds.
@@ -2693,18 +2556,18 @@ func _put_paw(is_left: bool, amount: float, to: Vector3, elbow_to := ELBOW_HANGS
 func _lift_over_ring(is_left: bool, share: float) -> void:
 	var out := ONTO_RING if is_left else Vector3(-ONTO_RING.x, 0.0, ONTO_RING.z)
 	# Seen from the middle of the ring, which sits on the hips
-	var shoulder := _chest_turn * (_left_at if is_left else _right_at) + Vector3.UP * (CHEST_OVER_RING - _ring_up)
+	var shoulder := trunk.chest_turn * (_left_at if is_left else _right_at) + Vector3.UP * (Trunk.CHEST_OVER_RING - trunk.ring_up)
 	var tube := Vector3(shoulder.x, 0.0, shoulder.z).normalized() * SwimRing.RADIUS
-	var yields := (shoulder - tube).normalized() * clampf(SwimRing.THICKNESS + SHOULDER_THICK + _sleeve - shoulder.distance_to(tube), 0.0, SHOULDER_YIELDS)
+	var yields := (shoulder - tube).normalized() * clampf(SwimRing.THICKNESS + SHOULDER_THICK + trunk.sleeve - shoulder.distance_to(tube), 0.0, SHOULDER_YIELDS)
 	shoulder += yields
-	var before := _chest_turn * (_left_turn if is_left else _right_turn)
+	var before := trunk.chest_turn * (_left_turn if is_left else _right_turn)
 	var usual := before * Vector3.DOWN * ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer)) - yields
 	var paw := usual
 	var turned := before
 	var bend := Vector3.ZERO
 	for time in 2:
 		paw = _onto_ring(shoulder, usual, out)
-		if paw != usual: paw = paw.lerp(_beside_head_on_ring(shoulder, paw, signf(out.x)), minf(1.0, paw.distance_to(usual) / LIFTED_ENOUGH))
+		if paw != usual: paw = paw.lerp(trunk.beside_head_on_ring(shoulder, paw, signf(out.x)), minf(1.0, paw.distance_to(usual) / LIFTED_ENOUGH))
 		turned = Quaternion(before * Vector3.DOWN, paw.normalized()) * before
 		bend = _bent_over_ring(shoulder, paw, turned * (_left_bend if is_left else _right_bend))
 		# If the arm is too short to go over it like that, the paw comes closer
@@ -2712,9 +2575,9 @@ func _lift_over_ring(is_left: bool, share: float) -> void:
 		if lacks <= 0.0: break
 		usual = usual.normalized() * lerpf(usual.length(), minf(usual.length(), RING_CHORD), minf(1.0, lacks / RING_LACKS))
 	var longer := paw.length() / ARM_LENGTH - 1.0
-	yields = _chest_turn.inverse() * yields * share
-	turned = _chest_turn.inverse() * turned
-	bend = (_chest_turn * turned).inverse() * bend
+	yields = trunk.chest_turn.inverse() * yields * share
+	turned = trunk.chest_turn.inverse() * turned
+	bend = (trunk.chest_turn * turned).inverse() * bend
 	if is_left:
 		_left_at += yields
 		_left_turn = _left_turn.slerp(turned, share)
@@ -2744,11 +2607,11 @@ func _swung(is_left: bool, from: Vector3, to: Vector3, share: float) -> Vector3:
 
 ## Where a paw gets instead, seen from its shoulder. The arm keeps its length: what's below the ring goes out to the side.
 func _onto_ring(shoulder: Vector3, usual: Vector3, out: Vector3) -> Vector3:
-	var thick := PAW_THICK + _sleeve - RING_GIVES
+	var thick := Trunk.PAW_THICK + trunk.sleeve - Trunk.RING_GIVES
 	# Not so far that there's nothing left of the arm to go over it
 	var length := usual.length()
 	var paw := usual
-	for time in RING_TRIES:
+	for time in Trunk.RING_TRIES:
 		var lifted := SwimRing.lies_at(Vector2(shoulder.x + paw.x, shoulder.z + paw.z).length(), thick) - shoulder.y - usual.y
 		if lifted <= 0.0: return paw
 		if time == 0: length = lerpf(length, minf(length, RING_CHORD), minf(1.0, lifted / RING_CHORD_FROM))
@@ -2759,29 +2622,10 @@ func _onto_ring(shoulder: Vector3, usual: Vector3, out: Vector3) -> Vector3:
 	return paw
 
 
-## The same, further to the front if it was lifted into the head: there's more room below a chin than below a cheek.
-func _beside_head_on_ring(shoulder: Vector3, paw: Vector3, side: float) -> Vector3:
-	var head := Transform3D(Basis.from_scale(Vector3.ONE / _hips_size) * Basis(_chest_turn * _head_turn) * Basis.from_scale(_head_size), _chest_turn * _head_at + Vector3.UP * (CHEST_OVER_RING - _ring_up))
-	var back := head.affine_inverse()
-	for time in RING_TRIES:
-		var spot := back * (shoulder + paw)
-		var outside := _beside_head(spot)
-		var inside := outside.length() - spot.length()
-		if inside < ALMOST_OUT: break
-		# Further out as long as the arm goes there, and then around the outside: 0 is to its side, and a fourth of a turn ahead
-		var far := Vector2(paw.x, paw.z).length()
-		var further := clampf(inside, 0.0, maxf(0.0, FAR_ON_RING - far))
-		far += further
-		var way := lerpf(atan2(paw.z, paw.x * side), BELOW_CHIN, minf(1.0, (inside - further) / GOES_BELOW))
-		paw = Vector3(cos(way) * side * far, paw.y, sin(way) * far)
-	paw.y = maxf(paw.y, SwimRing.lies_at(Vector2(shoulder.x + paw.x, shoulder.z + paw.z).length(), PAW_THICK + _sleeve - RING_GIVES) - shoulder.y)
-	return paw
-
-
 ## How far the middle of an arm has to go off the straight line for all of it to go over the ring, if it is `bend` by itself.
 func _bent_over_ring(shoulder: Vector3, paw: Vector3, bend: Vector3) -> Vector3:
-	var thick := ARM_THICK + _sleeve - RING_GIVES
-	for time in RING_TRIES:
+	var thick := ARM_THICK + trunk.sleeve - Trunk.RING_GIVES
+	for time in Trunk.RING_TRIES:
 		var most := Vector3.ZERO
 		var elbow := _elbow(paw, bend)
 		var wrist := paw + (elbow - paw).normalized() * WRIST_TO_PAW
@@ -2802,8 +2646,8 @@ func _bent_over_ring(shoulder: Vector3, paw: Vector3, bend: Vector3) -> Vector3:
 ## How much higher something has to be held to have the paw over the swim ring it wears, for a spot seen from its chest.
 func over_ring(spot: Vector3) -> float:
 	if not _floatie or not _floatie.visible: return 0.0
-	var on := _chest_turn * spot + Vector3.UP * (CHEST_OVER_RING - _ring_up)
-	return maxf(0.0, SwimRing.lies_at(Vector2(on.x, on.z).length(), PAW_THICK + _sleeve) - on.y) * smoothstep(0.0, 1.0, _ring)
+	var on := trunk.chest_turn * spot + Vector3.UP * (Trunk.CHEST_OVER_RING - trunk.ring_up)
+	return maxf(0.0, SwimRing.lies_at(Vector2(on.x, on.z).length(), Trunk.PAW_THICK + trunk.sleeve) - on.y) * smoothstep(0.0, 1.0, _ring)
 
 
 ## The last word about every arm: it's never longer than an arm. If it is, its elbow comes closer to the straight line, and if that's not
@@ -2900,7 +2744,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_tail.clock = _time
 	_tail.held_back = in_water
 	_tail.has_ring = _wears_ring()
-	_tail.ring_up = _ring_up / RING_RISES
+	_tail.ring_up = trunk.ring_up / RING_RISES
 	_tail.update(pose, turning, _rising, seconds)
 
 	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
@@ -2924,7 +2768,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 ## What's on the back is moved out by what's below it: which way that is depends on how the chest is turned. A cape falls onto someone
 ## who lies there, and is held close to the body by a swim ring.
 func _turn_back() -> void:
-	var turn := _hips_turn * _chest_turn
+	var turn := trunk.hips_turn * trunk.chest_turn
 	if turn.w < 0.0: turn = -turn
 	var lies := pose.rest * (1.0 - smoothstep(CAPE_FALLS.x, CAPE_FALLS.y, (turn * Vector3.UP).y))
 	lies = lerpf(lies, 1.0, _ring)
@@ -2937,7 +2781,7 @@ func _turn_back() -> void:
 ## The hem of a skirt, a coat or a cape trails behind too, and so do the ends of a scarf.
 func _swing_cloth(state: State, seconds: float) -> void:
 	_cloth.low = clampf(_ducks / CROUCH_DUCKS, 0.0, 1.0) * (1.0 - _fours)
-	_cloth.update(pose, state.speed, _turning, _rising, _stride, state.sinking, seconds, _hips)
+	_cloth.update(pose, state.speed, _turning, _rising, _stride, state.sinking, seconds, trunk.hips)
 	if _cloth.is_new: _cloth.show_on([_mesh, _caster])
 
 
@@ -2997,9 +2841,9 @@ static func _alike(way: Basis) -> float: return (way.x.x + way.y.y + way.z.z - 1
 ## Hands all of that to the skeleton.
 func _show_bones() -> void:
 	var bones := _skeleton
-	bones.set_bone_pose(Bones.HIPS, _hips)
-	bones.set_bone_pose_rotation(Bones.CHEST, _chest_turn)
-	bones.set_bone_pose(Bones.HEAD, _head)
+	bones.set_bone_pose(Bones.HIPS, trunk.hips)
+	bones.set_bone_pose_rotation(Bones.CHEST, trunk.chest_turn)
+	bones.set_bone_pose(Bones.HEAD, trunk.head)
 	bones.set_bone_pose(Bones.LEFT_LEG, _left_leg)
 	bones.set_bone_pose(Bones.RIGHT_LEG, _right_leg)
 	# Most feet do the same as their legs
@@ -3014,17 +2858,17 @@ func _show_bones() -> void:
 	for i in Tail.PARTS: bones.set_bone_pose_rotation(Bones.TAIL + i, _tail.turns[i])
 	bones.set_bone_pose_scale(Bones.TAIL, _tail.size)
 	if _has_bell:
-		bones.set_bone_pose_rotation(Bones.BELL, _turned(bell.back, 0.0, bell.aside))
-		bones.set_bone_pose_position(Bones.BELL, Bell.AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * Bell.TUCK))
+		bones.set_bone_pose_rotation(Bones.BELL, Trunk.turned(bell.back, 0.0, bell.aside))
+		bones.set_bone_pose_position(Bones.BELL, Bell.AT - Trunk.CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * Bell.TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(Bones.EARS + i, _ears.turns[i])
 	if _arms_shown:
 		_show_arms_to_cape()
 		if look.species in SHORT_TAILS: _show_tail_to_cape()
 	# All of its paint is told again to the graphics card for that, which only shades its face
-	if _head_way.x.dot(_head_way_shown.x) + _head_way.y.dot(_head_way_shown.y) + _head_way.z.dot(_head_way_shown.z) < (FACES_SAME_FAR if is_far else FACES_SAME):
-		_head_way_shown = _head_way
-		_paint.set_shader_parameter(&"head_turn", _head_way)
-	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.from_scale(Vector3.ONE * _ring_size()), Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y + _ring_up, 0.0))
+	if trunk.head_way.x.dot(_head_way_shown.x) + trunk.head_way.y.dot(_head_way_shown.y) + trunk.head_way.z.dot(_head_way_shown.z) < (FACES_SAME_FAR if is_far else FACES_SAME):
+		_head_way_shown = trunk.head_way
+		_paint.set_shader_parameter(&"head_turn", trunk.head_way)
+	if _floatie and _floatie.visible: _floatie.transform = trunk.hips * Transform3D(Basis.from_scale(Vector3.ONE * _ring_size()), Vector3(0.0, SwimRing.HEIGHT - Trunk.HIPS_AT.y + trunk.ring_up, 0.0))
 
 
 ## Shows an arm that's longer, by that many times its own length, and bent: its middle is so far off the straight line then. All that's
@@ -3196,7 +3040,7 @@ func _float_up(state: State, seconds: float) -> void:
 	if _snores: _snores.update(asleep, self, state.view, seconds)
 	if not snow.is_there and not (snow.root and snow.root.visible): return
 	if not snow.root: add_child(snow.make())
-	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat) + Vector3.UP * float(SNOW_OVER.get(look.hat, WOOL_HIGH if look.species == "sheep" and look.hat == "none" else 0.0)))
+	snow.place(trunk.head, CharacterShapes.on_head(Vector3.UP, trunk.hat) + Vector3.UP * float(SNOW_OVER.get(look.hat, WOOL_HIGH if look.species == "sheep" and look.hat == "none" else 0.0)))
 
 
 # Skeletons come with something for bodies that fall over, for which they'd copy all of their bones back and forth each time they move

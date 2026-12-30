@@ -148,10 +148,10 @@ static func is_in_the_way(face: String, angle: float, sits: bool, hat: String, o
 
 static func _find_in_the_way(angle: float, sits: bool, hat: String, own_hat: String, higher: float, face: String, side: float) -> bool:
 	var both := _while_patting(angle * side, sits, further(angle, sits, hat, own_hat, higher))
-	var head := Animal.head_of(both[0])
+	var head := Trunk.head_of(both[0])
 	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
 	var way := Vector3(sin(angle * side), 0.0, cos(angle * side))
-	var own := Transform3D(Basis(Vector3.UP, angle * side + PI), way * apart(angle, sits, hat, own_hat, higher)) * Animal.head_of(both[1])
+	var own := Transform3D(Basis(Vector3.UP, angle * side + PI), way * apart(angle, sits, hat, own_hat, higher)) * Trunk.head_of(both[1])
 	var over := own.affine_inverse() * head
 	var out: PackedFloat32Array = CharacterShapes.info.outOfFaces[face]
 	for i in out.size():
@@ -189,15 +189,15 @@ static func _between_arm_and_head(both: Array[Joints], is_left: bool, angle: flo
 
 static func _spot_of(both: Array[Joints], is_left: bool, angle: float, sits: bool, hat: String, higher: float, apart_: float) -> Vector3:
 	var way := Vector3(sin(angle), 0.0, cos(angle))
-	return _best_spot(hat, _outline(hat, Animal.head_of(both[0]).basis.inverse() * way), _shoulder(both, is_left, angle, sits, higher, apart_))
+	return _best_spot(hat, _outline(hat, Trunk.head_of(both[0]).basis.inverse() * way), _shoulder(both, is_left, angle, sits, higher, apart_))
 
 
 ## The joint of that arm, seen from the head.
 static func _shoulder(both: Array[Joints], is_left: bool, angle: float, sits: bool, higher: float, apart_: float) -> Vector3:
 	var way := Vector3(sin(angle), 0.0, cos(angle))
-	var head := Animal.head_of(both[0])
+	var head := Trunk.head_of(both[0])
 	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
-	var chest := Transform3D(Basis(Vector3.UP, angle + PI), way * apart_) * Animal.chest_of(both[1])
+	var chest := Transform3D(Basis(Vector3.UP, angle + PI), way * apart_) * Trunk.chest_of(both[1])
 	return head.affine_inverse() * chest * ((Animal.LEFT_SHOULDER if is_left else Animal.RIGHT_SHOULDER) + Vector3.UP * SHRUGS)
 
 
@@ -232,14 +232,14 @@ static func _best_spot(hat: String, outline: PackedVector3Array, shoulder: Vecto
 static func bows_by(angle: float, sits: bool) -> float:
 	var got := Joints.new()
 	bow(got, angle, 0.0, sits, 1.0)
-	return (Animal.head_of(got).origin - Animal.head_of(Joints.new()).origin).dot(Vector3(sin(angle), 0.0, cos(angle))) - STAYS_OFF
+	return (Trunk.head_of(got).origin - Trunk.head_of(Joints.new()).origin).dot(Vector3(sin(angle), 0.0, cos(angle))) - STAYS_OFF
 
 
 ## Where that spot is on a head that's only bowed so far, as `up` from 0 to 1 says.
 static func upright(spot: Vector3, angle: float, sits: bool, up: float) -> Vector3:
 	var got := Joints.new()
 	bow(got, angle, 0.0, sits, 1.0)
-	return Quaternion.IDENTITY.slerp(Animal.head_of(got).basis.get_rotation_quaternion(), up) * spot
+	return Quaternion.IDENTITY.slerp(Trunk.head_of(got).basis.get_rotation_quaternion(), up) * spot
 
 
 ## Where on the head that is, as a direction from its middle. It stays there, however the head moves.
@@ -343,9 +343,9 @@ const BEFORE_FACES := 0.06
 
 
 static func _between(got: Joints, given: Joints, angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
-	var head := Animal.head_of(got)
+	var head := Trunk.head_of(got)
 	head.origin.y += higher - (SITS_LOWER if sits else 0.0)
-	var own := Transform3D(Basis(Vector3.UP, angle + PI), Vector3.ZERO) * Animal.head_of(given)
+	var own := Transform3D(Basis(Vector3.UP, angle + PI), Vector3.ZERO) * Trunk.head_of(given)
 	var way := Vector3(sin(angle), 0.0, cos(angle))
 	# Only the half of it that's towards the other one
 	var outline := _outline(hat, head.basis.inverse() * way)

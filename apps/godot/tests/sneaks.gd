@@ -98,7 +98,7 @@ func _paws_stay(style: int) -> void:
 		for i in OFTEN * 4:
 			animal.position.z += one.state.speed / OFTEN
 			animal.update(one.state, 1.0 / OFTEN)
-			var at := animal.position + animal._chest * ArmSpots.paw(animal, is_left)
+			var at := animal.position + animal.trunk.chest * ArmSpots.paw(animal, is_left)
 			low = minf(low, at.y)
 			if i > OFTEN * 2 and at.y < low + DOWN and at.distance_to(was) < 1.0: fast.append(Vector2(at.x - was.x, at.z - was.z).length() * OFTEN)
 			else:

@@ -73,12 +73,12 @@ func _moments() -> Array[Moment]:
 				one.step(i, STEP)
 				if i * STEP < FROM or i % roundi(EVERY / STEP): continue
 				var animal := one.animal
-				var lean := animal._hips_turn.get_euler()
-				var alike := [snappedf(animal.pose.left_leg, 0.05), snappedf(animal.pose.right_leg, 0.05), snappedf(animal.pose.leg_spread, 0.05), snappedf(lean.x, 0.05), snappedf(lean.z, 0.05), snappedf(animal._hips.origin.y, 0.01)]
+				var lean := animal.trunk.hips_turn.get_euler()
+				var alike := [snappedf(animal.pose.left_leg, 0.05), snappedf(animal.pose.right_leg, 0.05), snappedf(animal.pose.leg_spread, 0.05), snappedf(lean.x, 0.05), snappedf(lean.z, 0.05), snappedf(animal.trunk.hips.origin.y, 0.01)]
 				if alike in all: continue
 				var moment := Moment.new()
 				moment.title = "%s%s after %.1f s" % [what[0], " over an edge" if dangles else "", i * STEP]
-				moment.hips = animal._hips
+				moment.hips = animal.trunk.hips
 				moment.pose = Joints.new().copy(animal.pose)
 				for bind in animal._skin.get_bind_count(): moment.bones.append(animal._skeleton.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
 				all[alike] = moment

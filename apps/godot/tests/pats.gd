@@ -125,7 +125,7 @@ func _pat(how: Dictionary) -> void:
 	var sits := pose == &"sit"
 	var up: float = how.get("up", 0.0)
 	var way := Vector3.BACK.rotated(Vector3.UP, other.rotation.y + angle)
-	if ducks: one.position = way * float(how.get("apart", Pats.stands(angle, sits, other._hat, one._hat, -up))) + Vector3.UP * up
+	if ducks: one.position = way * float(how.get("apart", Pats.stands(angle, sits, other.trunk.hat, one.trunk.hat, -up))) + Vector3.UP * up
 	else: one.position = (other.head_top() * Vector3(1, 0, 1)) + way * Player.APART[&"pat"]
 	one.rotation.y = atan2(-way.x, -way.z) + float(how.get("turned", 0.0 if ducks else Player.PAT_TURN))
 	if how.get("ring") in ["one", "both"]:
@@ -173,10 +173,10 @@ func _pat(how: Dictionary) -> void:
 		if one.emote == &"pat": sides[one._way_side] = true
 		# Not what they do of their own accord before and after it
 		if one.pose.right_reach > 0.9 or one.pose.left_reach > 0.9:
-			scaled = maxf(scaled, absf(one._hips_size.y - 1.0))
+			scaled = maxf(scaled, absf(one.trunk.hips_size.y - 1.0))
 			if ducks: feet = maxf(feet, one.pose.hop)
 		if other._bowed >= 1.0 and other.can_bow():
-			scaled = maxf(scaled, absf(other._hips_size.y - 1.0))
+			scaled = maxf(scaled, absf(other.trunk.hips_size.y - 1.0))
 			if not sits: feet = maxf(feet, absf(other.pose.hop))
 		if time < THERE or time > GOES: continue
 		var off := one.paw_spot(is_left).distance_to(one.reach_for)
@@ -187,7 +187,7 @@ func _pat(how: Dictionary) -> void:
 			var place := other.head_place().orthonormalized()
 			var own := one.head_place().orthonormalized()
 			# Beside a thin tip, one of the two finds far too little
-			air = minf(air, maxf(Pats.air(own, one._hat, place, other._hat), Pats.air(place, other._hat, own, one._hat)))
+			air = minf(air, maxf(Pats.air(own, one.trunk.hat, place, other.trunk.hat), Pats.air(place, other.trunk.hat, own, one.trunk.hat)))
 			beside = minf(beside, one.hips_place().origin.slide(Vector3.UP).distance_to(other.hips_place().origin.slide(Vector3.UP)))
 			least_up = minf(least_up, asin((place.basis.inverse() * (one.reach_for - place.origin)).normalized().y))
 	var named := str(how)
@@ -278,7 +278,7 @@ func _new_hat(before: String, after: String, sits: bool) -> void:
 		whom.pat(one.position, one.is_patting())
 		for animal: Animal in [one, whom]: animal.update(state, FRAME)
 		if i * FRAME < THERE + ROOM_AFTER: continue
-		air = minf(air, Pats.air(whom.head_place().orthonormalized(), whom._hat, one.head_place().orthonormalized(), one._hat))
+		air = minf(air, Pats.air(whom.head_place().orthonormalized(), whom.trunk.hat, one.head_place().orthonormalized(), one.trunk.hat))
 		miss = maxf(miss, one.paw_spot(one._pat_side < 0).distance_to(one.reach_for))
 	var named := "%s instead of %s%s" % [after, before, " sitting" if sits else ""]
 	is_true(air >= 0.0, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
@@ -294,7 +294,7 @@ func _each_other(late: float, hats: Array, angle: float, rings := 0, floats := f
 		states[i].grounded = true
 		both[i].has_floatie = i < rings
 		states[i].floating = floats and i < rings
-	both[0].position = Vector3.BACK.rotated(Vector3.UP, angle) * Pats.stands(angle, false, both[1]._hat, both[0]._hat, 0.0)
+	both[0].position = Vector3.BACK.rotated(Vector3.UP, angle) * Pats.stands(angle, false, both[1].trunk.hat, both[0].trunk.hat, 0.0)
 	both[0].rotation.y = angle + PI
 	for i in 60: for k in 2: both[k].update(states[k], FRAME)
 	both[0].play(&"pat")
@@ -328,11 +328,11 @@ func _each_other(late: float, hats: Array, angle: float, rings := 0, floats := f
 		# Before and after it they do as they like
 		if i % 4 or both.all(func(one: Animal) -> bool: return one._bowed < 0.3 and maxf(one.pose.left_reach, one.pose.right_reach) < 0.1): continue
 		var places: Array[Transform3D] = [both[0].head_place().orthonormalized(), both[1].head_place().orthonormalized()]
-		air = minf(air, maxf(Pats.air(places[0], both[0]._hat, places[1], both[1]._hat), Pats.air(places[1], both[1]._hat, places[0], both[0]._hat)))
+		air = minf(air, maxf(Pats.air(places[0], both[0].trunk.hat, places[1], both[1].trunk.hat), Pats.air(places[1], both[1].trunk.hat, places[0], both[0].trunk.hat)))
 		# The first one's paw stays on that head while it turns around
-		if both[1]._hat == "none" and both[0].emote == &"pat" and both[0].pose.left_reach + both[0].pose.right_reach > 0.98:
+		if both[1].trunk.hat == "none" and both[0].emote == &"pat" and both[0].pose.left_reach + both[0].pose.right_reach > 0.98:
 			var spot := places[1].affine_inverse() * both[0].paw_spot(both[0]._pat_side < 0)
-			strays = maxf(strays, absf(spot.length() - CharacterShapes.on_head(spot.normalized(), both[1]._hat).length()))
+			strays = maxf(strays, absf(spot.length() - CharacterShapes.on_head(spot.normalized(), both[1].trunk.hat).length()))
 		if not is_mutual or late > 1.0 or both[1].emote_seconds < 1.0 or both[0].emote_seconds > GOES: continue
 		is_seen = true
 		for one in both: miss = maxf(miss, one.paw_spot(one._pat_side < 0).distance_to(one.reach_for))
@@ -350,7 +350,7 @@ func _sits_instead(when: float, hats: Array, angle: float) -> void:
 	var both: Array[Animal] = [_make("bear", hats[0], "someone"), _make("bunny", hats[1], "other")]
 	var state := Animal.State.new()
 	state.grounded = true
-	both[0].position = Vector3.BACK.rotated(Vector3.UP, angle) * Pats.stands(angle, false, both[1]._hat, both[0]._hat, 0.0)
+	both[0].position = Vector3.BACK.rotated(Vector3.UP, angle) * Pats.stands(angle, false, both[1].trunk.hat, both[0].trunk.hat, 0.0)
 	both[0].rotation.y = angle + PI
 	for i in 60: for one in both: one.update(state, FRAME)
 	both[0].play(&"pat")
@@ -376,7 +376,7 @@ func _sits_instead(when: float, hats: Array, angle: float) -> void:
 		before = now
 		if i < began + LATER: continue
 		var places: Array[Transform3D] = [both[0].head_place().orthonormalized(), both[1].head_place().orthonormalized()]
-		air = minf(air, maxf(Pats.air(places[0], both[0]._hat, places[1], both[1]._hat), Pats.air(places[1], both[1]._hat, places[0], both[0]._hat)))
+		air = minf(air, maxf(Pats.air(places[0], both[0].trunk.hat, places[1], both[1].trunk.hat), Pats.air(places[1], both[1].trunk.hat, places[0], both[0].trunk.hat)))
 	var named := "sits down %.1f s after patting back, %s, %.2f" % [when, hats, angle]
 	is_equal(both[0].emote, &"", "%s: the other one is done as well" % named)
 	is_true(air >= 0.0, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
@@ -470,7 +470,7 @@ func _two_sides(late: float, sits: bool, first: int) -> void:
 		if time < late + 1.0 or time > GOES: continue
 		for one in both:
 			miss = maxf(miss, one.paw_spot(one._pat_side < 0).distance_to(one.reach_for))
-			air = minf(air, Pats.air(one.head_place().orthonormalized(), one._hat, whom.head_place().orthonormalized(), whom._hat))
+			air = minf(air, Pats.air(one.head_place().orthonormalized(), one.trunk.hat, whom.head_place().orthonormalized(), whom.trunk.hat))
 	var named := "from two sides, %.1f s later%s, the %d. first" % [late, " sitting" if sits else "", first + 1]
 	is_true(miss <= SLIPS_TO, "%s: a paw is %.1f cm from the head" % [named, miss * 100.0])
 	is_true(air >= 0.0, "%s: their heads are %.1f cm apart" % [named, air * 100.0])

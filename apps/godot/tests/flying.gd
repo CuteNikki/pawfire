@@ -249,7 +249,7 @@ class Watched:
 		var bones := animal._skeleton
 		var now: Array[Vector3] = []
 		for bone: int in [Bones.HEAD, Bones.LEFT_FOOT, Bones.RIGHT_FOOT, Bones.TAIL + Tail.PARTS - 1]: now.append(bones.get_bone_global_pose(bone).origin)
-		for hangs: Animal.Hanging in [animal._left_hangs, animal._right_hangs]: now.append(animal._chest * hangs.paw)
+		for hangs: Animal.Hanging in [animal._left_hangs, animal._right_hangs]: now.append(animal.trunk.chest * hangs.paw)
 		least = minf(least, animal.pose.lean)
 		most = maxf(most, animal.pose.lean)
 		var fastest := 0.0

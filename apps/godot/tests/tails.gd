@@ -84,7 +84,7 @@ func _look(animal: Animal, how: String) -> void:
 		var to := bones.get_bone_global_pose(Bones.TAIL + part + 1).origin if part + 1 < Tail.PARTS else from * Vector3(end[0], end[1], end[2])
 		for k in SPOTS:
 			var spot := from.origin.lerp(to, (k + 1.0) / SPOTS)
-			var in_ := maxf(_in_body(hips.affine_inverse() * spot + Animal.HIPS_AT, false), _in_body(chest.affine_inverse() * spot + Animal.CHEST_AT, true))
+			var in_ := maxf(_in_body(hips.affine_inverse() * spot + Trunk.HIPS_AT, false), _in_body(chest.affine_inverse() * spot + Trunk.CHEST_AT, true))
 			var up: Vector3 = (skull.affine_inverse() * spot - head[0]) / head[1]
 			in_ = maxf(in_, (1.0 - up.length()) * head[1].z)
 			if in_ > worst.at: worst = { at = in_, how = how }

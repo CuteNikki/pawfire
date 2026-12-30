@@ -167,6 +167,6 @@ func backs() -> void:
 		var told: Variant = animal._mesh.get_instance_shader_parameter(&"back_turned")
 		var turned: Vector4 = told if told != null else Vector4.ZERO
 		is_true(absf(turned.w - float(way != &"stands")) < NEARLY, "a cape lies on the back by %.2f of someone who %s" % [turned.w, way])
-		var turn := animal._hips_turn * animal._chest_turn
+		var turn := animal.trunk.hips_turn * animal.trunk.chest_turn
 		is_true(Quaternion(turned.x, turned.y, turned.z, sqrt(maxf(1.0 - turned.x ** 2 - turned.y ** 2 - turned.z ** 2, 0.0))).angle_to(turn) < CLEARLY, "how the back is turned of someone who %s" % way)
 		animal.free()

@@ -37,13 +37,13 @@ static func length(animal: Animal, is_left: bool) -> float:
 
 # How far something is out of the head, or below 0 inside of it
 static func out_of_head(animal: Animal, spot: Vector3, hat := "none") -> float:
-	var on := animal._head.affine_inverse() * (animal._chest * spot)
+	var on := animal.trunk.head.affine_inverse() * (animal.trunk.chest * spot)
 	return on.length() - CharacterShapes.on_head(on.normalized(), hat).length()
 
 # The same with what's worn on the face
 static func out_of_face(animal: Animal, spot: Vector3) -> float:
-	var way := (animal._head.affine_inverse() * (animal._chest * spot)).normalized()
-	return out_of_head(animal, spot) - (Ways.between(animal._mask, way) if animal._mask else 0.0)
+	var way := (animal.trunk.head.affine_inverse() * (animal.trunk.chest * spot)).normalized()
+	return out_of_head(animal, spot) - (Ways.between(animal.trunk.mask, way) if animal.trunk.mask else 0.0)
 
 # The same for the closest spot of an arm. Without a hat, as brims are above it.
 static func arm_out_of_head(animal: Animal, is_left: bool) -> float:
@@ -62,7 +62,7 @@ static func drops(animal: Animal, is_left: bool) -> float:
 static func _down(way: Vector3) -> float: return asin(clampf(-way.normalized().y, -1.0, 1.0))
 
 # The same as `out_of_chest`, for the hips and what's below them
-static func out_of_hips(animal: Animal, spot: Vector3) -> float: return _out_of(&"hips", animal._hips.affine_inverse() * (animal._chest * spot))
+static func out_of_hips(animal: Animal, spot: Vector3) -> float: return _out_of(&"hips", animal.trunk.hips.affine_inverse() * (animal.trunk.chest * spot))
 
 # How far something is out of the chest without clothes: beyond its outermost corner, in the direction where that's the furthest
 static func out_of_chest(spot: Vector3) -> float: return _out_of(&"chest", spot)

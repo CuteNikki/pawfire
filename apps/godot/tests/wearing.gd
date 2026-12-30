@@ -438,7 +438,7 @@ func soles_free() -> void:
 		var pose := Joints.new()
 		way.call(pose, i / 10.0, 1.0)
 		for leg: float in [pose.left_leg, pose.right_leg]: bent[[snappedf(leg, 0.02), snappedf(pose.leg_spread, 0.02), snappedf(pose.chest_lean, 0.03), snappedf(pose.chest_twist, 0.03), snappedf(pose.chest_sway, 0.03)]] = way.get_method()
-	var to_hips := Transform3D(Basis.IDENTITY, -Animal.HIPS_AT)
+	var to_hips := Transform3D(Basis.IDENTITY, -Trunk.HIPS_AT)
 	for level in LEVELS:
 		var foot := foot_of(known["cat-body-%d" % level])
 		for clothes: String in Looks.CLOTHES:
@@ -458,9 +458,9 @@ func soles_free() -> void:
 				var leg := animal._leg(1.0, one[0])
 				var bones: Dictionary[int, Transform3D] = {
 					0: to_hips,
-					LEFT_LEG: leg * Transform3D(Basis.IDENTITY, -Animal.LEG_AT),
-					RIGHT_LEG: animal._leg(-1.0, one[0]) * Transform3D(Basis.IDENTITY, -Animal.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
-					WAIST: Transform3D(Basis(Animal._turned(one[2], one[3], one[4])), Animal.CHEST_AT - Animal.HIPS_AT) * Transform3D(Basis.IDENTITY, -Animal.CHEST_AT),
+					LEFT_LEG: leg * Transform3D(Basis.IDENTITY, -Trunk.LEG_AT),
+					RIGHT_LEG: animal._leg(-1.0, one[0]) * Transform3D(Basis.IDENTITY, -Trunk.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
+					WAIST: Transform3D(Basis(Trunk.turned(one[2], one[3], one[4])), Trunk.CHEST_AT - Trunk.HIPS_AT) * Transform3D(Basis.IDENTITY, -Trunk.CHEST_AT),
 				}
 				# Those of someone who sits do the same as their legs
 				bones[LEFT_FOOT] = bones[LEFT_LEG]
@@ -492,7 +492,7 @@ func foot_of(body: CharacterPart) -> TriangleMesh:
 
 # A raincoat goes on up into the head all around, with room to look up, so no fur of the neck shows above its collar
 func closes() -> void:
-	var up := Animal.HEAD_AT
+	var up := Trunk.HEAD_AT
 	for level in LEVELS:
 		var coat: CharacterPart = known["clothes-raincoat-%d" % level]
 		var top := -INF

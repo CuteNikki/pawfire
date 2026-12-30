@@ -27,7 +27,7 @@ static func in_head(one: Animal, other: Animal) -> float:
 	var most := -INF
 	for spot in corners(one.look):
 		var at := over * spot
-		most = maxf(most, CharacterShapes.on_head(at.normalized(), other._hat).length() - at.length())
+		most = maxf(most, CharacterShapes.on_head(at.normalized(), other.trunk.hat).length() - at.length())
 	return most
 
 # How much of what both wear there is in the same place

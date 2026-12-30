@@ -44,8 +44,8 @@ func _watch(named: String, animal: Animal, state: Animal.State, seconds: float, 
 		if change: change.call(i * EveryWay.FRAME)
 		if animal.notice: animal.notice.time = i * EveryWay.FRAME
 		animal.update(state, EveryWay.FRAME)
-		least = minf(least, animal._hips_size.y)
-		most = maxf(most, animal._hips_size.y)
+		least = minf(least, animal.trunk.hips_size.y)
+		most = maxf(most, animal.trunk.hips_size.y)
 		head = maxf(head, _bent(animal._skeleton.get_bone_global_pose(Bones.HEAD).basis))
 	is_true(least >= 1.0 - gives and most <= 1.0 + gives, "%s: %.0f%% to %.0f%% of its height" % [named, least * 100.0, most * 100.0])
 	is_true(head <= head_gives, "%s: its head is %.1f%% out of shape" % [named, head * 100.0])
