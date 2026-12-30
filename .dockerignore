@@ -4,6 +4,7 @@
 **/.next
 **/.env*
 **/*.tsbuildinfo
+**/*.test.ts
 .git
 # The sources of what's in made and what makes it, what Godot makes from it, and the voice chat of the programs
 apps/godot/.godot
