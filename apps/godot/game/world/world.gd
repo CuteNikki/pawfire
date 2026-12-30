@@ -98,6 +98,7 @@ func _init(its_session: Session) -> void:
 	player = Player.new(self)
 	view = MenuView.new(self)
 	orbit.spun.connect(func(angle: float) -> void: player.yaw += angle)
+	orbit.zoomed.connect(view.keep_distance)
 	above.resized.connect(view.resize)
 	session.make_island = travel
 	session.get_ready = get_ready

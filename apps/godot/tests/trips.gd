@@ -198,6 +198,7 @@ func _agree(evening: int) -> void:
 # The same with the real world: an invitation that comes while the game still loads, and a trip that nobody wants anymore once its
 # island is made
 func _on_real_ground() -> void:
+	Settings.change({ &"distance": Settings.usual[&"distance"] })
 	Ui.game = UiGame.new()
 	session = FakeSession.new(Storage.new("user://test-trips-real"), "http://127.0.0.1:1")
 	root.add_child(session)
@@ -212,6 +213,9 @@ func _on_real_ground() -> void:
 	session.server.let_in(session.server.lines[0])
 	await _until(func() -> bool: return session.phase == "playing", "gets there")
 	is_equal([world.player.is_playing, Here.land.seed, session.island.seed], [true, 11, 11], "and can play there, on its island")
+	_is_so_far_away(world, MenuView.play_distance(), "as far away as usual")
+	world.orbit.zoom(1.5)
+	var chosen := world.orbit.distance
 	for way: String in ["leaves", "is sent out"]:
 		session.camp_calls.go({ camp = { code = "NEXT", name = "" } })
 		if session.server.that_are("asks"): session.server.let_in(session.server.that_are("asks")[0])
@@ -223,9 +227,20 @@ func _on_real_ground() -> void:
 		is_equal([session.phase, world.player.is_playing], ["menu", false], "is in the menu: " + way)
 		is_equal([Here.land.seed, session.island.seed, world.scene.land.seed], [11, 11, 11], "still on the island of before: " + way)
 		is_equal(world.find_children("*", "IslandScene", false, false).size(), 1, "and nothing is left of the other one: " + way)
+	# Next to a menu it's about how large the character is there
+	world.orbit.zoom(0.8)
+	session.camp_calls.go({ camp = { code = "FIRST", name = "" } })
+	session.server.let_in(session.server.that_are("asks")[0])
+	await _until(func() -> bool: return session.phase == "playing", "gets there again")
+	_is_so_far_away(world, chosen, "as far away as they zoomed before")
+	is_near(Settings.read(JSON.parse_string(JSON.stringify(Settings.the.values)))[&"distance"] / 10.0, chosen, "also after a restart", 0.051)
 	await _until(func() -> bool: return world.scene.is_grown, "its plants are up")
+	Settings.change({ &"distance": Settings.usual[&"distance"] })
+	Settings.keep_now()
 	world.free()
 	session.free()
+
+func _is_so_far_away(world: World, wanted: float, what: String) -> void: is_near(world.orbit.distance, wanted, "the camera is " + what, 0.051)
 
 func _until(is_so: Callable, what: String) -> void:
 	var began := Time.get_ticks_msec()

@@ -119,7 +119,7 @@ func _bring_camera(before: Vector3, before_yaw: float, was_playing: bool) -> voi
 	orbit.spins = false
 	if not was_playing:
 		orbit.pitch = MenuView.PLAY_PITCH
-		orbit.distance = MenuView.PLAY_DISTANCE
+		orbit.distance = MenuView.play_distance()
 		orbit.yaw = ViewAside.on_arrival(orbit, player.eyes(), player.yaw + PI, world.things())
 		orbit.carry(here - before, player.yaw - before_yaw)
 	elif here.distance_to(before) > Player.LEAP:
