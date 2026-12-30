@@ -48,7 +48,12 @@ static var _asked_at := -READING
 static var is_message := false:
 	set(on):
 		is_message = on
+		_said_to = { to = UiState.the.whisper_to, is_party = UiState.the.to_party }
 		_taken = ""
+	get:
+		return is_message and _said_to.is_party == UiState.the.to_party and (_said_to.to == UiState.the.whisper_to or Commands.same_person(_said_to.to, UiState.the.whisper_to))
+# Whom it was for then
+static var _said_to := {}
 # What was in front of it then. The page of a phone can still have that when it tells about the next letter.
 static var _taken := ""
 
@@ -360,7 +365,7 @@ static func take_reader(line: String, at: int) -> Dictionary:
 	# Before the text is another one, so that it's for nobody else at any time
 	UiState.the.change({ &"whisper_to": {} if is_party else asked.to, &"to_party": is_party })
 	is_message = true
-	if is_party: begun_in = UiState.the.party.id
+	if is_party: begun_in = UiState.the.party.get("id", "")
 	_taken = line.left(from)
 	return { text = line.substr(from), at = maxi(at - from, 0) }
 
@@ -489,7 +494,7 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
 		is_message = is_message or line != typed
-		if is_message: begun_in = UiState.the.party.id
+		if is_message: begun_in = UiState.the.party.get("id", "")
 		return { text = "", closes = false }
 	if Ui.game.is_blocking():
 		tell(BLOCKING, "error")
