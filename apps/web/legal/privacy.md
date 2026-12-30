@@ -1,6 +1,6 @@
 # Privacy
 
-_Last updated: December 29, 2026_
+_Last updated: December 30, 2026_
 
 What the game Pawfire and this website store about you, why, on what legal basis and for how long, as required by the General Data Protection Regulation (GDPR).
 
@@ -96,6 +96,7 @@ Settings > Graphics has a benchmark that measures how well the game runs. Its re
 ## Who else gets data
 
 - **Discord** learns that you sign in to Pawfire. In the game's menu, your browser loads your own picture from Discord, which sees your IP address when it does. Discord's [privacy policy](https://discord.com/privacy) applies there.
+- **GitHub** keeps the version for Windows and Linux. If you use that one, it asks GitHub for updates each time you start it. GitHub sees your IP address then, just like when you download it. GitHub's [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) applies there. We do this so that everyone plays the same version, without the flaws of older ones (Art. 6(1)(f) GDPR).
 - **Other players** get what you show and say in the game, as described above.
 
 Nobody else does.
