@@ -3,7 +3,7 @@ extends UiView
 # What the game opens with: where to go from here. Props: open(page), join(target).
 
 func mounted() -> void:
-	watch(&"phase", &"account", &"target", &"camps", &"error", &"is_unsupported", &"my_name", &"look", &"friends", &"party", &"party_invites", &"catches", &"person", &"account_role")
+	watch(&"phase", &"account", &"target", &"camps", &"error", &"is_unsupported", &"my_name", &"look", &"friends", &"party", &"party_invites", &"catches", &"person", &"account_role", &"has_pad")
 	watch_screen()
 
 func render() -> Variant:

@@ -3,7 +3,7 @@ const LUCIDE = `${import.meta.dir}/../node_modules/lucide-react/dist/esm/icons`;
 const BRANDING = `${import.meta.dir}/../../../../branding`;
 /** By lucide's names, from A to Z. Another one that the interface needs goes in here. */
 const NAMES = `
-  Angry Armchair ArrowLeft ArrowUpDown BadgeCheck Ban BedSingle Candy Cat Check ChessKnight ChevronDown ChevronRight ChevronsDown ChevronsUp
+  Angry Armchair ArrowLeft ArrowUpDown BadgeCheck Ban BedSingle Camera Candy Cat Check ChessKnight ChevronDown ChevronRight ChevronsDown ChevronsUp
   Circle CircleQuestionMark CloudRain Coins Copy Croissant Crown Dices Disc3 DoorClosed DoorOpen Download Ear Ellipsis EyeOff
   Feather Fish Flag Flame FlameKindling Flower2 Footprints Gavel Grip Ham Hand HandHeart Headset Heart HeartPulse Laugh Lock LogIn
   LogOut Map Menu MessageCircle MessageCircleOff Mic MicOff Minus Moon MoonStar MoveHorizontal Music Navigation PartyPopper Pause
