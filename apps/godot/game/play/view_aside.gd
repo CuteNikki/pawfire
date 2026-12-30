@@ -116,52 +116,98 @@ static func found(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float,
 	return search.best
 
 # How far to one side at most, and in which steps, in radians, for whoever has just come
-const COMES_FROM := 0.9
+const COMES_FROM := 1.3
 const COMES_IN := 0.1
-
-# What should be free to both sides of the picture as well: how far beside them as a share of half its width, how far above their eyes in
-# metres, and how far on the way there from the camera
-const COMES_PAST: Array[Vector3] = [Vector3(0.56, 0.0, 1.0), Vector3(0.56, -0.9, 1.0), Vector3(0.79, -0.9, 0.7), Vector3(0.79, -2.4, 0.5)]
+# How much of their first picture something tall may be in front of, as a share of it, and how much more than that every radian
+# further around is worth it
+const COMES_COVERED := 0.05
+const COMES_AROUND := 0.15
+# What's lower than this is looked over, in metres, and nothing gets as close as this to the camera without filling the picture
+const COMES_OVER := 1.0
+const COMES_CLOSE := 0.3
 # Things further away than that from all it looks at are in the way of nothing, in metres
 const COMES_FAR := 5.0
 
 # From which side to see someone who has just come somewhere, as straight from behind as there's nothing in the way: the first picture was
-# the back of a tent for some. If it can be, nothing covers one side of it either, but never at the cost of the fire in it.
+# the back of a tent for some, or half of it a roof. What counts is all of the picture up to them, and not only the way there. Whoever can
+# see the fire in it from about behind them keeps it.
 static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others: Array[Prop]) -> float:
 	var fire := Here.land.fire_near(eyes.x, eyes.z)
 	var flames := over_fire(fire, Here.land.floor_height(fire.x, fire.z)) if fire else eyes
 	var reach := maxf(orbit.distance, eyes.distance_to(flames)) + COMES_FAR
 	var close := others.filter(func(prop: Prop) -> bool: return Vector2(prop.x - eyes.x, prop.z - eyes.z).length() < reach)
+	var tall := _tall_around(eyes, orbit.distance + COMES_FAR, close)
 	var best := behind
-	var least := COMES_PAST.size() * 2 + 1
-	var is_first := true
+	var least := INF
 	var keeps_fire := false
 	for i in roundi(COMES_FROM / COMES_IN) + 1:
 		for side: float in [1.0, -1.0] if i else [1.0]:
 			var way := behind + side * i * COMES_IN
 			var at := orbit.place_at(eyes, way)
 			if keeps_fire and _beside(orbit, at, eyes, flames) > IN_PICTURE: continue
-			if not _has_room(at, eyes, close, Land.NOTHING): continue
-			var covered := _covered(orbit, at, eyes, close, least)
-			if is_first and not covered: return way
-			if is_first: keeps_fire = fire and _beside(orbit, at, eyes, flames) < 1.0 and _sees(at, flames, close, Land.NOTHING)
-			elif covered >= least or keeps_fire and not _sees(at, flames, close, Land.NOTHING): continue
-			is_first = false
-			least = covered
+			var worse := maxf(_covered(orbit, at, eyes, tall) - COMES_COVERED, 0.0) + i * COMES_IN * COMES_AROUND
+			if worse >= least or not _has_room(at, eyes, close, Land.NOTHING): continue
+			if keeps_fire and not _sees(at, flames, close, Land.NOTHING): continue
+			if least == INF: keeps_fire = fire and _beside(orbit, at, eyes, flames) < 1.0 and _sees(at, flames, close, Land.NOTHING)
+			least = worse
 			best = way
-			if not covered: return way
 	return best
 
-# How many of these spots are hidden, up to `most`, as more than that is no better
-static func _covered(orbit: OrbitCamera, from: Vector3, eyes: Vector3, others: Array[Prop], most: int) -> int:
-	var right := from.direction_to(eyes).cross(Vector3.UP).normalized() * _half_wide(orbit) * from.distance_to(eyes)
-	var covered := 0
-	for past in COMES_PAST:
-		for side: float in [-1.0, 1.0]:
-			var to := from.lerp(eyes + right * side * past.x + Vector3.UP * past.y, past.z)
-			covered += int(not _sees(from, to, others, Land.NOTHING))
-			if covered >= most: return covered
+# What's tall and stands so close to someone that it may be in front of them, each as a box: its place, half its width and depth, and from
+# where to where it goes up
+static func _tall_around(eyes: Vector3, far: float, others: Array[Prop]) -> Array[Array]:
+	var found: Array[Array] = []
+	for props: Array[Prop] in [Here.land.props, others]:
+		for prop in props:
+			if absf(prop.x - eyes.x) > far or absf(prop.z - eyes.z) > far: continue
+			var size := _box_of(prop) * prop.scale
+			if size.w > COMES_OVER: found.append([prop, Vector2(size.x, size.y), prop.y + size.z, prop.y + size.w])
+	return found
+
+# Half its width and depth, and where it begins and ends, before it's as large as its `scale`, or nothing for what's low or thin air
+static func _box_of(prop: Prop) -> Vector4:
+	match prop.kind:
+		&"tent": return Vector4(Surfaces.TENT_HALF, Surfaces.TENT_DEPTH, 0.0, Surfaces.TENT_HEIGHT)
+		&"shelter":
+			var roof: Dictionary = Shelters.KINDS[prop.shape].roof
+			return Vector4(roof.half, roof.depth, 0.0, roof.ridge)
+	var branches: Array = [Nature.TREES[prop.kind].crown] if Nature.TREES.has(prop.kind) else Decorations.BRANCHES.get(prop.kind, [])
+	if branches: return Vector4(branches[0].x, branches[0].x, branches[0].y, branches[0].z)
+	var about: Dictionary = PropKinds.KINDS[prop.kind]
+	if not about.snowballs.has("high"): return Vector4.ZERO
+	var wide: float = maxf(prop.radius, about.flying.reach) / prop.scale if about.flying else prop.radius / prop.scale
+	return Vector4(wide, wide, 0.0, about.snowballs.high)
+
+# How much of the picture is in front of someone's back, as a share of it, where things that hide the same count twice
+static func _covered(orbit: OrbitCamera, from: Vector3, eyes: Vector3, tall: Array[Array]) -> float:
+	var look := Basis.looking_at(eyes - from)
+	var edge := Vector2(_half_wide(orbit), tan(deg_to_rad(orbit.camera.fov / 2.0)))
+	var away := from.distance_to(eyes)
+	var covered := 0.0
+	for one in tall:
+		var prop: Prop = one[0]
+		if Nature.TREES.has(prop.kind) and OutOfBranches.of_tree(prop).distance_to_go(from, -look.z) <= 0.0: continue
+		covered += _covers(Transform3D(Basis(Vector3.UP, prop.rotation), Vector3(prop.x, 0, prop.z)), one, from, look, edge, away)
 	return covered
+
+# The share of the picture that the box around a thing takes up, as far as it's closer than they are
+static func _covers(place: Transform3D, box: Array, from: Vector3, look: Basis, edge: Vector2, away: float) -> float:
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	var closest := INF
+	var furthest := -INF
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			for up: float in [box[2], box[3]]:
+				var at := (place * Vector3(box[1].x * x, up, box[1].y * z) - from) * look
+				var ahead := maxf(-at.z, COMES_CLOSE)
+				closest = minf(closest, -at.z)
+				furthest = maxf(furthest, -at.z)
+				low = low.min(Vector2(at.x, at.y) / ahead)
+				high = high.max(Vector2(at.x, at.y) / ahead)
+	if closest > away or furthest < 0.0: return 0.0
+	var seen := (high.min(edge) - low.max(-edge)).max(Vector2.ZERO)
+	return seen.x * seen.y / (edge.x * edge.y * 4.0)
 
 # How far from the middle of the picture a spot is for a camera that looks at `eyes`, where 1 is at its edge
 static func _beside(orbit: OrbitCamera, from: Vector3, eyes: Vector3, spot: Vector3) -> float:

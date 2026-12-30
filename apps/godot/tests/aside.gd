@@ -21,6 +21,7 @@ func run() -> void:
 	_from_docks(orbit)
 	_where_they_begin(orbit)
 	_with_the_fire(orbit)
+	_past_what_is_wide(orbit)
 	_past_a_friend(orbit)
 	_over_a_rise(orbit)
 	orbit.queue_free()
@@ -216,6 +217,23 @@ func _where_they_begin(orbit: OrbitCamera) -> void:
 	var behind := atan2(tent.x, tent.z)
 	is_true(ViewAside.on_arrival(orbit, tent, behind, none) != behind, "past the tent that was all over the first picture")
 
+# Next to a shelter, its roof was over half of the picture, as none of a few thin lines went through it
+func _past_what_is_wide(orbit: OrbitCamera) -> void:
+	root.size = Vector2i(1280, 720)
+	orbit.pitch = MenuView.PLAY_PITCH
+	orbit.distance = MenuView.PLAY_DISTANCE
+	for one: Array in [[1000, &"winter", Vector2(-4.26, -1.56)], [48514, &"christmas", Vector2(-4.69, 1.94)], [96028, &"easter", Vector2(2.31, 4.56)]]:
+		var land := Land.new(&"small", one[0])
+		Here.settle(land)
+		var others := Extras.new(land).in_season(one[1])
+		var eyes := Vector3(one[2].x, land.floor_height(one[2].x, one[2].y), one[2].y) + EYES
+		var behind := atan2(eyes.x, eyes.z)
+		var yaw := ViewAside.on_arrival(orbit, eyes, behind, others)
+		var side := _covered(orbit.place_at(eyes, yaw), eyes, others, true)
+		is_true(side < MOSTLY_FREE, "island %d: %.2f of one half of the first picture is covered, and from right behind %.2f" % [one[0], side, _covered(orbit.place_at(eyes, behind), eyes, others, true)])
+		is_true(_is_seen(orbit, eyes, yaw, ViewAside.over_fire(land.fires[0], land.floor_height(0, 0))), "island %d: the fire is in it" % one[0])
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+
 # On every shape of screen: whoever would see the fire from straight behind does so, whatever else is covered then
 func _with_the_fire(orbit: OrbitCamera) -> void:
 	var none: Array[Prop] = []
@@ -256,24 +274,26 @@ func _is_seen(orbit: OrbitCamera, eyes: Vector3, yaw: float, spot: Vector3) -> b
 	var none: Array[Prop] = []
 	return orbit.camera.is_position_in_frustum(spot) and ViewAside._sees(at, spot, none, none)
 
-# The share of the picture with something else in front of it than the ground, up to about where the player is
-func _covered(at: Vector3, eyes: Vector3) -> float:
+# The share of the picture with something else in front of it than the ground, up to about where the player is, or of its worse half
+func _covered(at: Vector3, eyes: Vector3, others: Array[Prop] = [], of_half := false) -> float:
 	var ahead := at.direction_to(eyes)
 	var right := ahead.cross(Vector3.UP).normalized() * WIDE
 	var up := right.cross(ahead) / WIDE * HIGH
 	var none: Array[Prop] = []
 	var hits := 0
+	var left := 0
 	for x in range(-9, 10): for y in range(-9, 6):
 		var to := at + (ahead + right * x / 10.0 + up * y / 10.0) * MenuView.PLAY_DISTANCE * 0.85
 		var before := at
 		for step in range(1, 17):
 			var spot := at.lerp(to, step / 16.0)
 			if spot.y < Here.land.terrain_height(spot.x, spot.z) + 0.05: break
-			if SnowballLanding.is_in_the_way(Here.land, before, spot, none, none):
+			if SnowballLanding.is_in_the_way(Here.land, before, spot, others, none):
 				hits += 1
+				left += int(x < 0)
 				break
 			before = spot
-	return hits / 285.0
+	return maxi(left, hits - left) / 142.5 if of_half else hits / 285.0
 
 # From all over every dock: whatever the bobber is thrown past, no post is in front of it then
 func _from_docks(orbit: OrbitCamera) -> void:
