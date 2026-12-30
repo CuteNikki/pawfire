@@ -9,6 +9,8 @@ var game := UiExample.new()
 func run() -> void:
 	Ui.game = game
 	game.fill("signed-in", "playing")
+	# One of them invites the player, which would be in the way of what's looked at here
+	UiState.the.change({ &"friends": {} })
 	DirAccess.remove_absolute(Learned.FILE)
 	Learned.forget_all()
 	Learned.begin(true)
@@ -28,6 +30,12 @@ func run() -> void:
 		await _hint(wide)
 		ui.queue_free()
 		await process_frame
+	for wide: Vector2i in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
+		for device: StringName in [&"keys", &"touch"]:
+			await _start(wide, device)
+			await _points(wide, device)
+			ui.queue_free()
+			await process_frame
 
 # The wheel stays on the screen as a whole when a phone is turned while it's open
 func _turned() -> void:
@@ -150,6 +158,44 @@ func _layers(wide: Vector2i) -> void:
 	UiState.the.change({ &"phase": &"playing" })
 	await _settle()
 	is_true(_is_behind(ui.chat, AboveWorld.prompts), "%d: and behind again in the camp" % wide.x)
+
+# What there is to press where something is, such as water to fish in, goes around what's said, wherever on the screen or past its
+# edge that is
+func _points(wide: Vector2i, device: StringName) -> void:
+	const STEPS := 9
+	const PAST := 100.0
+	const AWAY := 6.0
+	UiState.the.change({ &"offer": { kind = &"cast" }, &"chat": [game.say_line(1, HAZEL, "", "one two"), game.say_line(2, "Birch", "", "three four five six")] })
+	var above := AboveWorld.new()
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	root.add_child(above)
+	var slot := AboveWorld.offer_slot
+	above.place_beside(slot, Vector3(0, 0, -AWAY), 0.3)
+	above.update(camera)
+	await _settle()
+	var button: Control = slot.get_child(0)
+	is_true(button.size.x > 40, "%s, %s: something to press" % [wide, device])
+	for is_open: bool in [false, true]:
+		if is_open: ui.chat.open()
+		await _settle()
+		var said := ui.chat.covers()
+		is_true(said.has_area() and Rect2(Vector2.ZERO, wide).encloses(said), "%s, %s: where the chat is: %s" % [wide, device, said])
+		var hidden := []
+		for i in STEPS * STEPS:
+			var share := Vector2(i % STEPS, i / STEPS) / (STEPS - 1)
+			above.hide_label(slot)
+			above.place_beside(slot, camera.project_position(share * (Vector2(wide) + Vector2(PAST, PAST) * 2) - Vector2(PAST, PAST), AWAY), 0.3)
+			above.update(camera)
+			var pill := Rect2(slot.position - Vector2(button.size.x / 2, button.size.y), button.size)
+			if pill.grow(-1).intersects(said) or not Rect2(Vector2.ZERO, wide).encloses(pill): hidden.append([share, pill])
+		is_true(hidden.is_empty(), "%s, %s, %s: what to press is on the screen, beside the chat: not %s" % [wide, device, "open" if is_open else "closed", hidden.slice(0, 4)])
+	ui.chat.close()
+	above.hide_label(slot)
+	above.queue_free()
+	camera.queue_free()
+	UiState.the.change({ &"offer": {} })
+	await _settle()
 
 static func _is_behind(one: Control, other: Control) -> bool: return one.get_index() < other.get_index()
 

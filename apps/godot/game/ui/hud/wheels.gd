@@ -103,9 +103,7 @@ static func interactions(id: String, gives: bool, dances: bool) -> Array:
 	if dances: slices.append(slice("dance", "Dance along", &"music", not neighbor.get("dances", false)))
 	return slices
 
-static func write_to(id: String, name: String) -> void:
-	var friend := _friend(id)
-	UiState.the.write_to({ id = id, name = name }.merged({ friend = friend.id } if friend else {}))
+static func write_to(id: String, name: String) -> void: UiState.the.write_to(ChatTalk.whispered(id, name))
 
 static func pick_interaction(what: String, id: String, name: String) -> void:
 	match what:

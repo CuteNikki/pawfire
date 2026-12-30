@@ -22,18 +22,54 @@ func _init() -> void:
 # Not any earlier, as Godot turns it on right before this
 func _ready() -> void: set_process(false)
 
-func _enter_tree() -> void: get_window().size_changed.connect(_find_focus)
-func _exit_tree() -> void: get_window().size_changed.disconnect(_find_focus)
+func _enter_tree() -> void: get_window().size_changed.connect(_hold)
+func _exit_tree() -> void: get_window().size_changed.disconnect(_hold)
 
-# On a phone that's turned, what someone is typing into may be further down than there's room for
-func _find_focus() -> void:
-	# Until everything has its place
-	const SETTLES := 3
-	var tree := get_tree()
-	for i in SETTLES: await tree.process_frame
-	if not is_inside_tree() or not is_visible_in_tree(): return
-	var focused := get_viewport().gui_get_focus_owner()
-	if focused and is_ancestor_of(focused): ensure_control_visible(focused)
+# Another window size, as when a phone is turned, makes much of the page higher or lower. What was in view stays there: what was at
+# the top, how far below the edge that was, and what has the focus if it was seen as well. For so many frames, until all has its place.
+const SETTLES := 3
+var _settles := 0
+var _top: Control
+var _top_at := 0.0
+var _focused: Control
+
+# How far down on the page something is, wherever that's scrolled to
+func _place_of(what: Control) -> float: return what.global_position.y - (get_child(0) as Control).global_position.y
+
+# This comes before anything has moved. While the window is pulled larger or smaller, it's about how it was before that.
+func _hold() -> void:
+	if is_at_end or _start or not is_visible_in_tree() or get_child_count() == 0: return
+	if _settles == 0:
+		_top = _find_top() if scroll_vertical > 0 else null
+		_top_at = _place_of(_top) - scroll_vertical if _top else 0.0
+		var focused := get_viewport().gui_get_focus_owner()
+		_focused = focused if focused and is_ancestor_of(focused) and get_global_rect().encloses(focused.get_global_rect()) else null
+	_settles = SETTLES
+	set_process(true)
+
+# Words rather than buttons, as those may be next to what they are about or below it
+func _find_top() -> Control:
+	for kind: String in ["Label", "Control"]:
+		var first: Control = null
+		for one: Control in find_children("*", kind, true, false):
+			var place := _place_of(one)
+			if one.is_visible_in_tree() and place >= scroll_vertical and place < scroll_vertical + size.y and (not first or place < _place_of(first)): first = one
+		if first: return first
+	return null
+
+func _keep() -> void:
+	# For the line around what has the focus
+	const EDGE := 4
+	var to := float(scroll_vertical)
+	if is_instance_valid(_top) and is_ancestor_of(_top): to = _place_of(_top) - _top_at
+	if is_instance_valid(_focused) and is_ancestor_of(_focused):
+		var from := _place_of(_focused)
+		var end := from + _focused.size.y
+		if from < to: to = from - EDGE
+		elif end > to + size.y: to = end + EDGE - size.y
+	scroll_vertical = roundi(to)
+	# Nothing glides away from there
+	_goal = scroll_vertical
 
 # Where the wheel is taking it
 var _goal := 0.0
@@ -51,6 +87,11 @@ func _gui_input(event: InputEvent) -> void:
 	set_process(true)
 
 func _process(seconds: float) -> void:
+	if _settles > 0:
+		_settles -= 1
+		_keep()
+		if _settles == 0: set_process(false)
+		return
 	if _start:
 		_stay()
 		return
@@ -62,6 +103,7 @@ func _process(seconds: float) -> void:
 # Without gliding there
 func go_to_top() -> void:
 	if is_at_end: return
+	_settles = 0
 	set_process(false)
 	scroll_vertical = 0
 
@@ -102,8 +144,9 @@ func go_to_end() -> void:
 	_go_to_end()
 
 func _let_go_of_start() -> void:
-	if _start: set_process(false)
+	if _start or _settles > 0: set_process(false)
 	_start = null
+	_settles = 0
 
 # Where it's to be, once everything has its place
 func _stay() -> void:

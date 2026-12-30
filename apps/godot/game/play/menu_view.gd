@@ -38,6 +38,8 @@ var top := 0.0
 var fit := DISTANCE
 # Where the camera was before the character had to pose for it while playing: { yaw, pitch, distance }
 var _posing := {}
+# Whether it's about what they have on their back
+var _is_behind := false
 var _shift := Vector2.ZERO
 # What the picture was last fitted to
 var _safe := Vector4.ZERO
@@ -54,6 +56,8 @@ func set_covered(its_left: float, its_bottom: float, its_top: float) -> void:
 	top = its_top
 	resize()
 	if not world.player.is_playing: world.orbit.snap(eyes())
+	# Further away than before, there may be something in between now
+	elif is_dressing() and not world.orbit.was_turned: _look_at_them()
 
 # At the character from the front, as before playing
 func look_at_first() -> void:
@@ -73,23 +77,31 @@ func set_posing(on: bool) -> void:
 	if on:
 		orbit.finish_gliding()
 		_posing = { yaw = orbit.yaw, pitch = orbit.pitch, distance = orbit.distance }
-		# The short way around
-		orbit.yaw += angle_difference(orbit.yaw, world.player.yaw + YAW)
-		orbit.pitch = PITCH
+		_is_behind = false
+		orbit.forget_turns()
 	else:
 		orbit.yaw += angle_difference(orbit.yaw, _posing.yaw)
 		orbit.pitch = _posing.pitch
 		orbit.distance = _posing.distance
 		_posing = {}
 	resize()
+	if on: _look_at_them()
 
 func forget() -> void: _posing = {}
 
 # Around to what the character has on its back, or to its front again, the short way
 func look_behind(on: bool) -> void:
 	if not is_posing(): return
+	_is_behind = on
+	_look_at_them()
+
+# The short way around to where nothing is in between, which can only be while they play
+func _look_at_them() -> void:
 	var orbit := world.orbit
-	orbit.yaw += angle_difference(orbit.yaw, world.player.yaw + (YAW_BEHIND if on else YAW))
+	var to := Vector2(world.player.yaw + (YAW_BEHIND if _is_behind else YAW), orbit.pitch)
+	if is_dressing(): to = ViewAside.on_face(orbit, eyes(), world.player.eyes(), to.x, PITCH, Here.extras.in_season(StringName(world.season_seen())) if Here.extras else Extras.NONE)
+	orbit.yaw += angle_difference(orbit.yaw, to.x)
+	orbit.pitch = to.y
 
 func eyes() -> Vector3:
 	if not is_posing(): return world.player.eyes()

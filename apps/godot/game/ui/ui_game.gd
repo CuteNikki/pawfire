@@ -178,6 +178,8 @@ func has_parties() -> bool: return UiState.the.account != &""
 func is_barred(_from: String) -> bool: return false
 # What someone is to the player: "friend", "asking", "asked", "blocked" or ""
 func relation_to(_id: String) -> String: return ""
+# Whether the player just blocked someone, who may still be in their party
+func is_blocking() -> bool: return false
 
 # --- Playing
 func emote(_name: String, _move := "") -> void: pass
@@ -185,6 +187,8 @@ func stop_emote() -> void: pass
 func current_emote() -> String: return ""
 # &"walk" or &"run" while they are on their way, or nothing
 func pace() -> StringName: return &""
+# Whether they are on land with nothing in the works, rather than in the water, in the air, or fishing or roasting something
+func is_on_foot() -> bool: return true
 func jump() -> void: pass
 func sink(_is_down: bool) -> void: pass
 func snowball() -> void: pass

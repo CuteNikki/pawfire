@@ -14,6 +14,7 @@ var _chat_button := ChatButton.new()
 var instead: Control:
 	set(next):
 		instead = next
+		menu.is_unasked = false
 		for part: Control in [menu, chat, _chat_button]: part.visible = next == null
 
 func _ready() -> void:
@@ -40,7 +41,10 @@ func _exit_tree() -> void:
 
 func _follow_state(name: StringName) -> void:
 	if name in [&"phase", &"party"]: place_chat()
-	if name == &"phase" and menu.page and _was_in_menu != UiState.the.is_in_menu(): menu.close()
+	if name == &"phase" and _was_in_menu != UiState.the.is_in_menu():
+		if menu.page: menu.close()
+		# Those at the camp don't read it anymore. What was typed is still there when it's opened again.
+		if not _was_in_menu and not ChatTalk.is_for_anywhere(): chat.close()
 	_was_in_menu = UiState.the.is_in_menu()
 var _was_in_menu := true
 
@@ -70,11 +74,19 @@ func is_dressing() -> bool: return not UiState.the.asking and not UiPopover.open
 
 # For a controller, what's on top first. The button for the menu closes all of it.
 func go_back(is_all := false) -> void:
-	if UiState.the.asking: asking.close()
+	if instead: instead.call(&"go_back")
+	elif UiState.the.asking: asking.close()
 	elif UiPopover.opened: UiPopover.opened.close()
 	elif chat.is_open: chat.close()
 	elif is_all and not UiState.the.is_in_menu(): menu.close()
 	elif menu.page: menu.back()
+
+# Whether it's what opens the chat next to the menu that the game opens with
+func is_beside_menu(one: Control) -> bool: return _chat_button.is_ancestor_of(one)
+
+func _input(event: InputEvent) -> void:
+	super(event)
+	if KeyFocus.takes(event, self): get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if UiState.the.is_in_menu() or is_covered() or not event.is_action_pressed(&"ui_cancel"): return

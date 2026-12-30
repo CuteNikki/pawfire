@@ -43,10 +43,20 @@ const AFTER_ROW := 6
 const BIG_WITHIN := 2.0
 const BIG_EVERY := 6
 const LAST_BIG := 21
+# The row at midnight: so many big ones on each side, which together go all around. One goes up after the other, so many ms apart, and
+# the show goes on so many ms after the last. The first may only go up so many ms after midnight, once everyone's clock has noticed.
+const MIDNIGHT_ROW := 5
+const MIDNIGHT_APART := 350.0
+const MIDNIGHT_RESTS := 1500.0
+const MIDNIGHT_AFTER := 1500.0
+# Lower than other big ones, for their sparks to come down into the picture of someone who doesn't look up
+const MIDNIGHT_HIGH := 25.0
 
 const KINDS_ALONE: Array[int] = [PEONY, PEONY, CHRYSANTHEMUM, CHRYSANTHEMUM, DOUBLE, DOUBLE, CRACKLE]
 const KINDS_IN_ROWS: Array[int] = [PEONY, CHRYSANTHEMUM, DOUBLE, CRACKLE]
 const KINDS_BIG: Array[int] = [WILLOW, WILLOW, CHRYSANTHEMUM, DOUBLE]
+# One after the other in the row at midnight
+const KINDS_AT_MIDNIGHT: Array[int] = [WILLOW, CHRYSANTHEMUM]
 
 # How far from the campfire they burst, how high up, and how far their sparks fly, in metres: right above the trees, where someone
 # who looks at their character sees them
@@ -101,10 +111,18 @@ class Rocket:
 var turn := 0
 # What the times in the shader are counted from, on the server's clock in ms
 var base := 0.0
+# What that clock said the last time, by day as well
+var _was := 0.0
 # Those that are in the air or have just burst
 var rockets: Array[Rocket] = []
 # The light of all of them together that falls onto the island
 var light := Color.BLACK
+# None of the show go up from then until then, on the server's clock in ms
+var _rests_from := INF
+var _rests_until := INF
+var _is_over := false
+# Those that go up because it's midnight where the player is
+var _midnight: Array[Rocket] = []
 
 func _init() -> void:
 	multimesh = MultiMesh.new()
@@ -168,10 +186,27 @@ static func rockets_of(its_turn: int) -> Array[Rocket]:
 				var one := _make(its_turn, random, random, KINDS_BIG if is_big else KINDS_ALONE, way, BIG_WITHIN)
 				all.append(one)
 				if not is_big: continue
-				one.is_big = true
-				one.reach = random.between(BIG_REACH.x, BIG_REACH.y)
-				one.spot = _spot(way, random.between(BIG_AWAY.x, BIG_AWAY.y), random.between(BIG_HIGH.x, BIG_HIGH.y))
-				if one.kind != WILLOW: one.glow = random.between(BIG_GLOW.x, BIG_GLOW.y)
+				_make_big(one, random)
+	return all
+
+static func _make_big(one: Rocket, random: PawRandom) -> void:
+	one.is_big = true
+	one.reach = random.between(BIG_REACH.x, BIG_REACH.y)
+	one.spot = _spot(one.way, random.between(BIG_AWAY.x, BIG_AWAY.y), random.between(BIG_HIGH.x, BIG_HIGH.y))
+	if one.kind != WILLOW: one.glow = random.between(BIG_GLOW.x, BIG_GLOW.y)
+
+# The row at midnight, the first of which goes up at `from`. The next one is always on the next side.
+static func row_at_midnight(from: float) -> Array[Rocket]:
+	var all: Array[Rocket] = []
+	var random := PawRandom.new(SEED)
+	for i in MIDNIGHT_ROW * SIDES:
+		var place := i / SIDES
+		var way := (i % SIDES + float(place) / MIDNIGHT_ROW) * TAU / SIDES
+		var one := _make(0, random, random, [KINDS_AT_MIDNIGHT[place % KINDS_AT_MIDNIGHT.size()]], way, 0.0)
+		_make_big(one, random)
+		one.spot.y = MIDNIGHT_HIGH
+		one.at = from + i * MIDNIGHT_APART
+		all.append(one)
 	return all
 
 # One on every side, in between those of the turn before
@@ -202,8 +237,14 @@ static func _make(its_turn: int, random: PawRandom, style: PawRandom, kinds: Arr
 
 static func _spot(way: float, away: float, high: float) -> Vector3: return Vector3(sin(way) * away, high, cos(way) * away)
 
-# `now` is the server's clock in ms
-func update(now: float, dark: float, share := 1.0) -> void:
+# `now` is the server's clock in ms. Once it doesn't go on anymore, those in the air still burst and burn out.
+func update(now: float, dark: float, share := 1.0, goes_on := true) -> void:
+	# A server that was started anew counts from 0 again, and would get to the same midnight once more
+	if now < _was - EVERY:
+		_midnight = []
+		_rests_from = now if _is_over else INF
+	_was = now
+	if goes_on == _is_over: _end(now, not goes_on)
 	var there := smoothstep(FIRST, ALL, dark)
 	visible = there > 0 and share > 0
 	light = Color.BLACK
@@ -227,12 +268,29 @@ func update(now: float, dark: float, share := 1.0) -> void:
 		var bright := minf(1.0, since / LIGHT_COMES) * exp(-since * LIGHT_FADES) * one.reach / REACH.y
 		light += one.color * bright * there * LIGHTS_UP * (CALMER if WeatherNow.less_motion else 1.0)
 
+# For someone whose year began at `began`, on the server's clock in ms. Only they see it, as it's another hour elsewhere, and
+# whoever has the same one sees the same. The show rests meanwhile, so that it's never more at once than usual.
+func greet(now: float, began: float) -> void:
+	if _is_over: return
+	var from := maxf(began + MIDNIGHT_AFTER, now + EVERY)
+	_midnight = row_at_midnight(from)
+	_rests_from = from
+	_rests_until = _midnight[-1].at + MIDNIGHT_RESTS
+
+# The show ends, or goes on after all
+func _end(now: float, is_over: bool) -> void:
+	_is_over = is_over
+	if is_over:
+		_midnight = _midnight.filter(func(one: Rocket) -> bool: return one.at < now)
+		if now < _rests_from or now >= _rests_until: _rests_from = now
+	_rests_until = INF if is_over else now
+	# Some of those that are ready haven't gone up yet
+	turn = 0
+
 func launch(material: ShaderMaterial) -> void:
 	rockets.clear()
-	for back in TURNS:
-		for one in rockets_of(turn - back):
-			var ends := one.at + (RISE + one.glow + SMOKE_STAYS) * 1000.0
-			if ends > base and rockets.size() < MOST: rockets.append(one)
+	for one in _midnight: if one.at < base + EVERY: _add(one)
+	for back in TURNS: for one in rockets_of(turn - back): if one.at < _rests_from or one.at >= _rests_until: _add(one)
 	multimesh.visible_instance_count = rockets.size() * PARTS
 	var spots := PackedVector4Array()
 	var looks := PackedVector4Array()
@@ -245,3 +303,8 @@ func launch(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("spots", spots)
 	material.set_shader_parameter("looks", looks)
 	material.set_shader_parameter("colors", colors)
+
+# If there's still something of it to be seen
+func _add(one: Rocket) -> void:
+	var ends := one.at + (RISE + one.glow + SMOKE_STAYS) * 1000.0
+	if ends > base and rockets.size() < MOST: rockets.append(one)

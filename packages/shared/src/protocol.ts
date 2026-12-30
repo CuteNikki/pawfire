@@ -219,7 +219,7 @@ export type ClientEvent =
   | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. An `action` is what they do, such as "looks at the stars", for everyone. */
   | { type: 'chat'; text: string; to?: string | undefined; action?: true | undefined }
-  /** Rolls a dice or flips a coin. The server does it, so nobody can pick what comes up. */
+  /** Rolls a die or flips a coin. The server does it, so nobody can pick what comes up. */
   | { type: 'roll'; of: Roll }
   /** They began to write something like that, or stopped again. Sending it does that too. */
   | { type: 'typing'; on: boolean; to?: string | undefined }
@@ -424,6 +424,20 @@ const isSeed = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < SEEDS;
 
 const isRoll = (value: unknown): value is Roll => typeof value === 'string' && Object.hasOwn(ROLLS, value);
+
+/**
+ * The close code for a join that can't be read, as whoever wants to a camp waits for an answer, or null for any other message. All
+ * games know these: with a new one, those from before it would come back again and again. Without a name, trying again asks for one.
+ */
+export function refuseJoin(message: string) {
+  try {
+    const event: unknown = JSON.parse(message);
+    if (!isRecord(event) || event.type !== 'join' || readClientEvent(event)) return null;
+    return (event.camp ?? null) !== null && !parseCode(event.camp) ? CLOSE_GONE : CLOSE_FULL;
+  } catch {
+    return null;
+  }
+}
 
 /** Reads a client's message, or returns null if it isn't one. Never trust what a client sends. */
 export function parseClientEvent(message: string): ClientEvent | null {

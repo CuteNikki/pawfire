@@ -13,6 +13,8 @@ const TITLES := {
 # How wide they get while playing, and which are always as high as they can be, for tabs to stay where they are
 const WIDTHS := { &"list": 416, &"catches": 768, &"camps": 448, &"friends": 448, &"party": 448, &"camp": 672, &"new-camp": 672, &"own-camp": 672, &"moderation": 672, &"settings": 672, &"character": 384, &"map": 768 }
 const USUAL_WIDTH := 384
+# The mark of what goes to a camp from the menu that the game opens with
+const PLAY := &"play"
 # What leads out of a page, by what it's called for those who can't see it
 const WAYS_OUT: Array[String] = ["Back", "Close"]
 const TALL := [&"new-camp", &"own-camp", &"camp", &"moderation", &"settings"]
@@ -49,6 +51,9 @@ var page := &"":
 var is_introducing := false
 # Whether the map was opened by its key, so that there's no menu to go back to
 var is_map_only := false
+# Whether it came by itself, over someone who was typing or walking. The keys they are still pressing aren't for it, so nothing has the
+# focus before they press an arrow or Tab: see KeyFocus.
+var is_unasked := false
 # Keeps the world from being drawn where the menu covers it
 var _behind := BehindMenu.new()
 # Which page they were on, to go on from its entry
@@ -77,6 +82,7 @@ func _follow_phase(what: StringName) -> void:
 	if what != &"phase" or _was_home == _is_home(): return
 	_was_home = _is_home()
 	is_introducing = false
+	is_unasked = _is_home() and page == &""
 	page = &""
 
 # --- Going from page to page
@@ -84,8 +90,10 @@ func _follow_phase(what: StringName) -> void:
 func show_page(next: StringName) -> void:
 	# Whatever went wrong before has been read by then
 	UiState.the.change({ &"error": "" })
+	var led := PLAY if is_introducing else page
 	is_introducing = false
-	_left = page if next in [&"list", &"", BEFORE.get(page, &"list")] else &""
+	is_unasked = false
+	_left = led if next in [&"list", &"", BEFORE.get(page, &"list")] else &""
 	page = &"" if next == &"list" and _is_home() else next
 
 func close() -> void:
@@ -251,11 +259,14 @@ func _focus_soon() -> void:
 	if page == &"" and not _is_home(): return
 	await get_tree().process_frame
 	if not is_inside_tree(): return
-	# A page that begins with something to type into has seen to it itself
+	# A page that begins with something to type into has seen to it itself, and whoever writes to a friend or the party goes on with that
 	var has_it := get_viewport().gui_get_focus_owner()
-	if has_it is LineEdit and is_ancestor_of(has_it) and has_it.is_visible_in_tree():
+	if has_it is LineEdit and (is_ancestor_of(has_it) or Ui.root.chat.is_ancestor_of(has_it)) and has_it.is_visible_in_tree():
 		_left = &""
 		return
+	# Whoever was sent out with a page open didn't ask for this one either
+	if _is_home() and page == &"" and UiState.the.error: is_unasked = true
+	if is_unasked: return
 	var from := find_button(self, _left) if _left else null
 	_left = &""
 	if from: _focus_on(from)
@@ -265,6 +276,14 @@ static func _focus_on(what: Control) -> void: what.grab_focus(Ui.device != &"pad
 
 # Nobody signs out by pressing the same button twice
 func _first() -> UiButton: return null if page == &"account" and UiState.the.is_signed_in() else find_button(self)
+
+# Where to begin on something that's open, or to go on if what they were on isn't there anymore
+static func first_in(layer: Control) -> Control:
+	var first: UiButton = layer._first() if layer is Menu else find_button(layer, AskingDialog.START)
+	if not first and not layer is Menu: first = find_button(layer)
+	if first: return first
+	var all := PadInput.controls_in(layer)
+	return all[0] if all else null
 
 # The first thing there's something to do with. Without any, it's what leads out of there, until the page has been read and has more.
 func focus_first() -> void:

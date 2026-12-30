@@ -130,6 +130,18 @@ func _goes_over() -> void:
 		turns += int(side != above._sides[AboveWorld.offer_slot])
 	is_true(turns <= 1, "one side after the other")
 	is_true(furthest < 60, "glides over: %.0f pixels at most" % furthest)
+	# Out of the picture and back: where it would be if it had never been anywhere else
+	for away: Vector3 in [Vector3(0, 0, AWAY), Vector3(AWAY * 20, 0, -AWAY)]:
+		above.head = thing + Vector3(0, 0.6, 0)
+		for i in 60: _show(thing, 0.2)
+		_show(away, 0.2)
+		is_true(not AboveWorld.offer_slot.visible, "out of the picture")
+		above.head = Vector3.INF
+		_show(thing, 0.2)
+		var back := _pill()
+		above.hide_label(AboveWorld.offer_slot)
+		_show(thing, 0.2)
+		is_equal(back, _pill(), "where it belongs at once when it's back")
 
 func _show(at: Vector3, reach: float) -> void:
 	above.place_beside(AboveWorld.offer_slot, at, reach)

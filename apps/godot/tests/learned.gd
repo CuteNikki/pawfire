@@ -8,6 +8,8 @@ class Someone extends UiExample:
 	func pace() -> StringName: return goes
 	func current_emote() -> String: return plays
 	func is_throwing() -> bool: return throws
+	var swims := false
+	func is_on_foot() -> bool: return not swims
 
 var ui: GameUi
 var someone := Someone.new()
@@ -24,7 +26,7 @@ func run() -> void:
 	await _first_minutes()
 	await _knows_already()
 	await _snowballs()
-	_gets_up()
+	await _gets_up()
 	await _everywhere()
 	_keeps_it()
 	ui.queue_free()
@@ -43,6 +45,12 @@ func _settle() -> void: for i in 3: await process_frame
 func _pass(seconds: float) -> StringName:
 	for i in roundi(seconds / HintRow.TICK): _row().step(HintRow.TICK)
 	return _row()._shown()
+
+# What's written there
+func _reads() -> String:
+	await _settle()
+	var words := _row().find_children("*", "Label", true, false)
+	return words.back().text if words else ""
 
 func _first_minutes() -> void:
 	is_equal(_pass(0.5), &"", "nothing at once")
@@ -102,7 +110,10 @@ func _snowballs() -> void:
 		await _settle()
 		var is_there := _pass(1) == &"snowball"
 		times += int(is_there)
-		if is_there: is_equal(_pass(HintRow.SNOW_LASTS), &"", "only for a moment")
+		if is_there:
+			is_equal(await _reads(), "Make a snowball", "how to make one")
+			is_equal(_pass(HintRow.SNOW_LASTS), &"", "only for a moment")
+			is_equal(await _reads(), "", "and then it's gone from the screen")
 		_pass(HintRow.SNOW_RESTS)
 		UiState.the.change({ &"snowball": &"" })
 	is_equal(times, Learned.ENOUGH, "a few times, and no more")
@@ -141,9 +152,44 @@ func _gets_up() -> void:
 	is_equal(_pass(9), &"run", "someone new, who only walks")
 	someone.plays = "sit"
 	is_equal(_pass(3), &"up", "getting up comes before running")
-	is_equal(_pass(HintRow.UP_LASTS), &"run", "which is still to come")
+	is_equal(await _reads(), "Get up", "to be read")
+	is_equal(_pass(HintRow.UP_LASTS), &"", "nobody runs from there")
+	is_equal(await _reads(), "", "so that isn't said yet")
+	is_equal(_pass(HintRow.LASTS * 2), &"", "however long they sit")
 	someone.plays = ""
+	is_equal(_pass(1), &"run", "it's still to come")
+	is_equal(await _reads(), "Run", "and takes its place")
 	is_equal(_pass(12), &"run", "for as long as ever")
+	# Neither is there time to read anything while someone swims, struggles and washes ashore
+	someone.swims = true
+	is_equal(_pass(HintRow.LASTS * 2), &"", "nor from the water")
+	someone.swims = false
+	is_equal(_pass(1), &"run", "it goes on after that")
+	ui.chat.open()
+	_pass(HintRow.LASTS * 2)
+	ui.chat.close()
+	is_equal(_pass(1), &"run", "nor does any time go by while they write")
+	is_equal(_pass(4), &"", "then it's over")
+	someone.swims = true
+	_pass(HintRow.BEFORE[2] * 2)
+	someone.swims = false
+	is_equal(_pass(1), &"", "and the next one takes its time on land")
+	is_equal(_pass(HintRow.BEFORE[2]), &"emotes", "what else there is")
+	is_equal(_pass(HintRow.LASTS), &"", "is the last one")
+	# Snow is by the water, too
+	UiState.the.change({ &"snowball": &"near" })
+	is_equal(_pass(1), &"snowball", "how to make a snowball")
+	someone.plays = "sit"
+	is_equal(_pass(3), &"up", "one at a time")
+	is_equal(_pass(HintRow.UP_LASTS * 2), &"", "with nothing to bend down for on a log")
+	someone.plays = ""
+	is_equal(_pass(1), &"snowball", "and still there after that")
+	is_equal(Learned._times["snowball"], 1, "which counts once")
+	ui.set_device(&"touch")
+	_pass(HintRow.SNOW_LASTS + HintRow.SNOW_RESTS * 2)
+	is_equal(Learned._times["snowball"], 1, "nothing counts that fingers don't see")
+	ui.set_device(&"keys")
+	UiState.the.change({ &"snowball": &"" })
 	_start_anew(false)
 	ui.set_device(&"pad")
 	is_equal(HintRow.words(&"up")[1], "Get up", "with a controller")
@@ -186,6 +232,12 @@ func _everywhere() -> void:
 	UiState.the.change({ &"offer": { kind = &"kindle" } })
 	await _settle()
 	is_true(button._moment.is_stopped(), "a fire says so every time")
+	ui.show_page(&"character")
+	await _settle()
+	is_true(not button.is_visible_in_tree(), "not beside their own face on the Character page")
+	ui.menu.close()
+	await _settle()
+	is_true(button.is_visible_in_tree(), "there again after that")
 	root.remove_child(slot)
 
 func _keeps_it() -> void:

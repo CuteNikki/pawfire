@@ -45,6 +45,7 @@ func _ready() -> void:
 	world = World.new(session)
 	soundscape = Soundscape.new(session)
 	world.voice = soundscape.voice
+	session.year_began.connect(world.heaven.greet)
 	add_child(world)
 	add_child(grading)
 	add_child(soundscape)
@@ -108,6 +109,7 @@ func _ready() -> void:
 	_curtain.leave()
 	music.begin()
 	# Whoever hasn't said yet who they are does that first
+	session.name_wanted.connect(func() -> void: ui.menu.join(session.target))
 	if session.camp_calls.is_invited: ui.menu.join(session.target)
 
 func _add_layer(at: int, parts: Array) -> void:

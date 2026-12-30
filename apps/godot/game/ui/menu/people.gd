@@ -5,6 +5,14 @@ const PICTURE := 40.0
 const BLOCK_QUESTION := "Block {name}? They can't come to your camp, talk to you, pat or hug you, or ask to be friends then. They aren't told."
 const ROLES := { moderator = { name = "Game moderator, for the whole game", icon = &"shield" }, developer = { name = "Developer, for the whole game", icon = &"shield-check" } }
 
+# What someone looks like, by any id they go by, as others may have the same name. Empty if nobody knows.
+static func look_of(id: String) -> Dictionary:
+	var state := UiState.the
+	if state.players.has(id): return state.players[id].look
+	for kind: String in ["friends", "asking", "asked", "blocked"]: for one: Dictionary in state.friends.get(kind, []): if one.id == id and one.look: return one.look
+	for one: Dictionary in state.party.get("members", []) + state.party_invites: if one.id == id: return one.look
+	return {}
+
 # `one` has a name and a look. `more` may have a `mark` beside the name, their `status`, `buttons` at the end and what's `below`.
 static func row(one: Dictionary, more := {}) -> Dictionary:
 	var status: String = more.get(&"status", "")
@@ -64,9 +72,21 @@ static func nobody(words: String) -> Dictionary: return Rows.inset(H.text(words,
 # A few of them, or nothing at all
 static func section(title: String, rows: Array) -> Variant: return Rows.group(title, rows) if rows else null
 
-# Asks once more, in place of what was clicked
+# Asks once more, in place of what was clicked, which it's usually higher than
 static func sure(question: String, action: String, on_yes: Callable, on_no: Callable) -> Dictionary:
-	return H.column([H.text(question), buttons([small("Cancel", on_no), small(action, on_yes, { &"kind": &"Danger" })])])
+	return H.made(H.column([H.text(question), buttons([small("Cancel", on_no), small(action, on_yes, { &"kind": &"Danger" })])]), _show_all)
+
+# Scrolls to all of it, and goes on with its first button for whoever has no mouse
+static func _show_all(asked: Control) -> void:
+	# Until everything has its place
+	const SETTLES := 2
+	var tree := asked.get_tree()
+	for i in SETTLES: await tree.process_frame
+	if not is_instance_valid(asked) or not asked.is_visible_in_tree(): return
+	if Ui.device != &"touch" and not asked.get_viewport().gui_get_focus_owner(): Menu.first_in(asked).grab_focus(Ui.device != &"pad")
+	var node := asked.get_parent()
+	while node and not node is ScrollContainer: node = node.get_parent()
+	if node: (node as ScrollContainer).ensure_control_visible(asked)
 
 static func block_question(name: String) -> String: return BLOCK_QUESTION.replace("{name}", name)
 

@@ -30,6 +30,8 @@ var _closed_for: Variant = null
 var _field: UiField
 var _panel: Control
 var _lines: UiScroll
+# What's on top of the world while it's closed
+var _said: Control
 var _wait := Timer.new()
 # The newest line there is, and the one that a list begins with that they asked for last, by their keys, or -1
 var _last := -1
@@ -41,18 +43,26 @@ var _was_signed_in := false
 func mounted() -> void:
 	watch(&"chat", &"players", &"friends", &"party", &"party_invites", &"whisper_to", &"to_party", &"phase", &"bars")
 	watch_screen()
+	AboveWorld.chat = self
 	_follow(UiState.the.changed, _hear)
 	_was_signed_in = UiState.the.is_signed_in()
 	_wait.one_shot = true
 	_wait.timeout.connect(rerender)
 	add_child(_wait)
+	# There may be lines from before there was a chat
+	_recent()
 
 func _hear(name: StringName) -> void:
+	ChatTalk.keep_up(name)
+	# The player picked it just now, so what's there already is for this party
+	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
 	if name == &"chat": _look_for_list()
 	if name != &"account": return
 	# What they were about to write isn't for whoever sits here next either
-	if _was_signed_in and UiState.the.is_guest(): _write({ text = "", closes = false })
+	if _was_signed_in and UiState.the.is_guest():
+		ChatTalk.is_cut_off = is_open or not UiState.the.whisper_to.is_empty() or UiState.the.to_party
+		_write({ text = "", closes = false })
 	_was_signed_in = UiState.the.is_signed_in()
 
 func _look_for_list() -> void:
@@ -69,7 +79,7 @@ func _look_for_list() -> void:
 func _recent() -> Array:
 	var now := Time.get_ticks_msec()
 	var recent := UiState.the.chat.filter(func(line: Dictionary) -> bool: return now < line.at + STAYS and line.tone != ChatTalk.LIST).slice(-(RECENT_TOUCH if Ui.device == &"touch" else RECENT))
-	if recent: _wait.start((recent[0].at + STAYS - now) / 1000.0 + 0.01)
+	if recent and _wait.is_inside_tree(): _wait.start((recent[0].at + STAYS - now) / 1000.0 + 0.01)
 	return recent
 
 # --- Open and closed
@@ -89,8 +99,13 @@ func open(text := "") -> void:
 		opened.emit(true)
 		Ui.sound(&"open")
 	H.fill(self, render())
-	_field.grab_focus()
+	go_on()
 	_field.caret_column = _text.length()
+
+# Back into the field, where the player was in it. The focus alone isn't enough for that while an arrow is held.
+func go_on() -> void:
+	_field.grab_focus()
+	_field.edit()
 
 # What someone sends has a sound of its own
 func close(is_sent := false) -> void:
@@ -142,6 +157,7 @@ func _forget() -> void:
 	_choice = {}
 	_has_moved = false
 	ChatTalk.meant = {}
+	ChatTalk.follow(_text)
 
 # Whom the line is about: the one who is highlighted once their whole name is there
 func _meant() -> Dictionary: return _choice.someone if _is_whole(_choice) else ChatTalk.meant
@@ -184,7 +200,7 @@ func _highlighted(found: Array[Dictionary]) -> int:
 		var typed := _name_typed(found)
 		var whole := found.filter(func(one: Dictionary) -> bool: return typed and one.has("someone") and one.someone.name.to_lower() == typed)
 		if typed and ChatTalk.meant.get("name", "").to_lower() == typed: _choice = { someone = ChatTalk.meant }
-		elif whole.size() > 1 and _text.begins_with("/"): _choice = { someone = { name = whole[0].someone.name } }
+		elif whole.size() > 1 and found[0].kind != "mention": _choice = { someone = { name = whole[0].someone.name } }
 		else: _choice = found[0]
 	var at := found.find_custom(_is_choice)
 	# In a message it's only a name to write
@@ -224,7 +240,8 @@ func _complete(picked: Dictionary) -> void:
 func _on_key(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
 	var key: Key = event.keycode
-	if key == KEY_BACKSPACE and not _text: ChatTalk.write_to_everyone()
+	# Whoever holds it only wants the text gone
+	if key == KEY_BACKSPACE and not event.echo and not _text: ChatTalk.write_to_everyone()
 	var found := _suggested()
 	var at := _highlighted(found)
 	var takes := true
@@ -254,28 +271,44 @@ func _enter(one: Dictionary) -> bool:
 
 # --- What it looks like
 
+# Where there's something to read right now, or its panel. The lines are as wide as their words, in a column that's as wide as it gets.
+func covers() -> Rect2:
+	if is_open: return _panel.get_global_rect() if is_instance_valid(_panel) else Rect2()
+	if not is_instance_valid(_said): return Rect2()
+	var all := Rect2()
+	for one: Control in _said.get_children():
+		var rect := Rect2(one.global_position, Vector2(one.get_combined_minimum_size().x, one.size.y))
+		all = all.merge(rect) if all else rect
+	return all
+
 func _reader() -> Dictionary:
 	var state := UiState.the
-	var kind := &"ReaderWhisper" if state.whisper_to else &"ReaderParty" if state.to_party else &"Reader"
-	var ink := &"whisper-foreground" if state.whisper_to else &"party-foreground" if state.to_party else &"foreground"
-	var words: String = state.whisper_to.name if state.whisper_to else "Party" if state.to_party else "Everyone"
-	const LONGEST := 130.0
-	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, LONGEST)
+	var whom: Dictionary = ChatTalk.answers if ChatTalk.answers else state.whisper_to
+	var kind := &"ReaderWhisper" if whom else &"ReaderParty" if state.to_party else &"Reader"
+	var ink := &"whisper-foreground" if whom else &"party-foreground" if state.to_party else &"foreground"
+	var words: String = whom.name if whom else "Party" if state.to_party else "Everyone"
+	var look := People.look_of(whom.id) if whom else {}
+	var face: Variant = LookPicture.of(look, ChatLinesView.FACE_SMALL) if look else null
+	const GAP := 5
+	# With a face, it's as wide as without
+	var longest := 130.0 - (ChatLinesView.FACE_SMALL + GAP if look else 0.0)
+	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, longest)
 	return H.panel(kind, H.row([
-		H.icon(&"lock" if state.whisper_to else &"headset" if state.to_party else &"users-round", 14, ink),
+		face,
+		H.icon(&"lock" if whom else &"headset" if state.to_party else &"users-round", 14, ink),
 		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS }),
 		H.button("", &"IconButton", ChatTalk.write_to_everyone, {
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
-		}) if state.whisper_to or state.to_party else null,
-	], 5), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
+		}) if not ChatTalk.answers and (state.whisper_to or state.to_party) else null,
+	], GAP), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
 
 func _form(is_alone: bool) -> Dictionary:
 	var state := UiState.the
 	var needs := ChatTalk.needs_reader()
 	# There's no room for more words on phones
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
-		_reader() if not needs else null,
+		_reader() if not needs or ChatTalk.answers else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
 			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",
@@ -301,10 +334,10 @@ func render() -> Variant:
 	if not is_open:
 		var recent := _recent()
 		if not recent: return null
-		return H.room(edges, H.column(ChatGroups.group(recent).map(ChatLinesView.in_world.bind(width)), 8, {
+		return H.room(edges, H.made(H.column(ChatGroups.group(recent).map(ChatLinesView.in_world.bind(width)), 8, {
 			&"alignment": BoxContainer.ALIGNMENT_BEGIN if props.place.y == 0 else BoxContainer.ALIGNMENT_END, &"custom_minimum_size": Vector2(width, 0),
 			&"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN if props.place.x == 0 else Control.SIZE_SHRINK_END, &"mouse_filter": MOUSE_FILTER_IGNORE,
-		}), { &"mouse_filter": MOUSE_FILTER_IGNORE })
+		}), func(column: Control) -> void: _said = column), { &"mouse_filter": MOUSE_FILTER_IGNORE })
 	var found := _suggested()
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _highlighted(found), _complete))

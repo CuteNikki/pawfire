@@ -3,6 +3,8 @@ class_name ChatLinesView
 
 const NAMES: Array[StringName] = [&"name-orange", &"name-green", &"name-violet", &"name-blue", &"name-pink"]
 const FACE := 32.0
+# Next to a line that only tells about someone
+const FACE_SMALL := 20.0
 const GAP := 6
 # Bubbles that are less than this apart in width end at about the same place, in pixels: as much as a round corner takes
 const ALIKE := 20.0
@@ -81,7 +83,9 @@ static func _panel_note(line: Dictionary, width: float) -> Dictionary:
 	var is_news: bool = line.tone == "news"
 	var ink := &"destructive" if line.tone == "error" else &"muted-foreground"
 	var set_on := { &"theme_override_colors/default_color": Ui.color(&"foreground" if is_news else ink), &"size_flags_horizontal": Control.SIZE_SHRINK_CENTER }
-	var words := H.row([_note_icon(line, ink), rich(words_of(line.parts), _plain(line.parts), width - (20 if ICONS.has(line.tone) else 0), &"Note", true, set_on)], 6, { &"alignment": BoxContainer.ALIGNMENT_BEGIN if line.title else BoxContainer.ALIGNMENT_CENTER })
+	var look: Variant = line.who.get("look")
+	var beside := (20.0 if ICONS.has(line.tone) else 0.0) + (FACE_SMALL + GAP if look else 0.0)
+	var words := H.row([LookPicture.of(look, FACE_SMALL) if look else null, _note_icon(line, ink), rich(words_of(line.parts), _plain(line.parts), width - beside, &"Note", true, set_on)], 6, { &"alignment": BoxContainer.ALIGNMENT_BEGIN if line.title else BoxContainer.ALIGNMENT_CENTER })
 	var all := H.column([H.label(line.title, &"Bold") if line.title else null, words], -2 if line.title else 0)
 	return H.panel(&"News", all) if is_news else H.room(Vector4(8, 0, 8, 0), all)
 

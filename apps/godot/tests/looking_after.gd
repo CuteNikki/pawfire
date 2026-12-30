@@ -43,6 +43,7 @@ func run() -> void:
 	Ui.is_calm = true
 	await read_what_is_shown()
 	await tell_players_apart()
+	await show_whom_it_is_about()
 	await change_the_hub()
 	await say_what_changed()
 	await ask_before_removing()
@@ -143,6 +144,26 @@ func tell_players_apart() -> void:
 	is_true("At Mochi's camp" in said and since[1] in said and since[0] not in said, "and says which of them: %s" % [said])
 	is_equal(window().find_children("*", "LookPicture", true, false).map(func(one: LookPicture) -> Dictionary: return one.props.look), [UiExample.bun], "with a picture")
 	UiState.the.change({ &"asking": {} })
+
+# The same for everything that's asked about someone. The one it's about may leave meanwhile.
+func show_whom_it_is_about() -> void:
+	await show(H.view(AskingDialog))
+	var before := UiState.the.players
+	var two := { x = { name = "Hazel", look = UiExample.fox, role = null, afk = false }, y = { name = "Hazel", look = UiExample.bun, role = null, afk = false } }
+	UiState.the.change({ &"players": before.merged(two) })
+	for about: String in ["report", "measure", "block", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator", "stop-helping"]:
+		UiState.the.change({ &"asking": { about = "measure", target = { player = "y" }, name = "Hazel" } if about == "measure" else { about = about, id = "a camp" if about == "stop-helping" else "y", name = "Hazel" } })
+		await settle()
+		var looks := func() -> Array: return window().find_children("*", "LookPicture", true, false).map(func(one: LookPicture) -> Dictionary: return one.props.look)
+		var wanted := [] if about == "stop-helping" else [UiExample.bun]
+		is_equal(looks.call(), wanted, about + " shows whom")
+		UiState.the.change({ &"players": before })
+		await settle()
+		is_equal(looks.call(), wanted, about + " after they left")
+		UiState.the.change({ &"asking": {} })
+		UiState.the.change({ &"players": before.merged(two) })
+		await settle()
+	UiState.the.change({ &"players": before })
 
 func know_old_servers() -> void:
 	for is_old: bool in [false, true]:

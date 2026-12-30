@@ -75,6 +75,11 @@ func _follow_accept() -> void:
 	var asks := NeighborButton.asks()
 	KeyTurns.accept.follow(asks if asks or not is_instance_valid(_party_offer) else _party_offer.asks())
 
+func _is_writing() -> bool: return props.ui.chat.is_open
+
+# Whether the key is for a party they were invited to only just now, which comes up whatever they are doing
+func is_just_invited() -> bool: return not NeighborButton.asks() and KeyTurns.accept.is_new()
+
 static func is_playing() -> bool: return not UiState.the.is_in_menu()
 func has_wheel() -> bool: return _wheel != null
 func wheel() -> Wheel: return _wheel
@@ -332,6 +337,8 @@ func render() -> Variant:
 	var is_quiet := has_menu or _wheel != null
 	# What there is to press in the world would only shine through a wheel
 	for slot: Control in [AboveWorld.neighbor_slot, AboveWorld.offer_slot]: slot.modulate.a = 0.0 if _wheel else 1.0
+	# Nor is anything there about the character, who poses for the page about it
+	for one: Above in [_offer, _neighbor]: one.visible = props.ui.menu.page != &"character"
 	# On phones, whichever way they are held, pages and wheels take the room of these, which would peek out behind them or lie in front of
 	# who is dressed there. A phone that's upright has room for them above a wheel.
 	var is_behind := has_menu and Ui.is_small() or _wheel and Ui.is_flat()
@@ -353,7 +360,7 @@ func render() -> Variant:
 			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
-		H.made(placed(edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END), _measure.bind(&"hint")),
+		H.made(placed(edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null, &"is_writing": _is_writing })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END), _measure.bind(&"hint")),
 		placed(edges(0, 16), [H.made(H.view(TablePanel, { &"open": open_wheel }, { &"visible": not is_quiet }), func(table: TablePanel) -> void: _table = table)], H.MIDDLE, Control.SIZE_SHRINK_END) if state.board else null,
 	]
 

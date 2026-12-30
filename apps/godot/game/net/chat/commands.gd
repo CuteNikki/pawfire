@@ -1,7 +1,8 @@
 class_name Commands
 # What can be typed into the chat after a slash, and what a line of it could become.
 #
-# Someone is { id, name, friend: the id of the friendship, for writing to them wherever they go, if they are a friend }.
+# Someone is { id, name, friend: the id of the friendship, for writing to them wherever they go, if they are a friend, member: their
+# id in the player's party, if they are in it }.
 # A circle is those the player has something to do with, wherever they are:
 #   friends, asking, blocked
 #   elsewhere: friends who are somewhere else
@@ -75,7 +76,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "floatie", short = "", needs = "", about = "Puts one on, or takes it off" },
 	{ name = "me", short = "", needs = "looks at the stars", about = "Tells everyone here what you do" },
 	{ name = "afk", short = "", needs = "", about = "Shows that you're away, until you move" },
-	{ name = "roll", short = "", needs = "", about = "Rolls a dice, for everyone to see" },
+	{ name = "roll", short = "", needs = "", about = "Rolls a die, for everyone to see" },
 	{ name = "flip", short = "", needs = "", about = "Flips a coin, for everyone to see" },
 	{ name = "snowball", short = "", needs = "", about = "Makes one, or throws it" },
 	{ name = "cook", short = "", needs = "marshmallow, corn", about = "At a fire that burns" },
@@ -153,6 +154,11 @@ const RULES := {
 		values = { rare = "On some clear nights", always = "Every night, in any weather", never = "None at all" },
 	},
 }
+# How long a day, weather and a season can take, as the menu calls it, and what a day of real time is there
+const DAY_NAMES := { "never": "Stopped", "10": "10 min", "20": "20 min", "40": "40 min", "60": "1 hour", "real": "Real time" }
+const SPELL_NAMES := { "never": "Never", "2": "2 min", "5": "5 min", "20": "20 min" }
+const YEAR_NAMES := { "never": "Never", "calendar": "Calendar", "1": "1 day", "3": "3 days", "7": "7 days" }
+const REAL_DAY := 1440
 const RULE_WORDS := { "on": true, "true": true, "off": false, "false": false, "calendar": null }
 
 # The commands that are all there is to say
@@ -206,6 +212,11 @@ static func commands_for(staff: String, in_menu: bool, owns: bool) -> Array[Dict
 static func is_called(command: Dictionary, typed: String) -> bool:
 	return typed != "" and (typed in [command.name, command.short] or ALIASES.get(typed) == command.name)
 
+# Whether a line answers whoever whispered last
+static func is_reply(line: String) -> bool:
+	var found := slash.search(line)
+	return found != null and COMMANDS.any(func(command: Dictionary) -> bool: return command.name == "reply" and is_called(command, found.get_string(1).to_lower()))
+
 # Whether a line is all there is to say for a command
 static func is_whole(command: Dictionary, line: String) -> bool:
 	return not command.needs and is_called(command, line.strip_edges().trim_prefix("/").to_lower())
@@ -218,6 +229,23 @@ static func rule_text(value: Variant) -> String:
 	if value == null: return "calendar"
 	if value is bool: return "on" if value else "off"
 	return Texts.of_number(value) if value is float or value is int else value
+
+# What someone did who changed a rule. A newer server may have some that this game doesn't know.
+static func rule_done(rule: String, value: Variant) -> String:
+	match rule:
+		"timeCycle": return "let time go on" if value else "stopped the time"
+		"dayMinutes": return "made a day go by in %s" % DAY_NAMES.real.to_lower() if value == REAL_DAY else "made a day take " + _long(value, DAY_NAMES, "min")
+		"weatherCycle": return Session.CALLED.go if value else Session.CALLED.stop
+		"weatherMinutes": return "made the weather last " + _long(value, SPELL_NAMES, "min")
+		"seasonCycle": return Session.TURNED.go if value else Session.TURNED.stop
+		"seasonDays": return "let the seasons follow the calendar" if value == null else "made a season last " + _long(value, YEAR_NAMES, "days")
+		"auroras": return { rare = "made northern lights rare", always = "called northern lights for every night", never = "turned off the northern lights" }.get(value, "changed the northern lights")
+	return "changed a rule of the camp"
+
+# The same words as in the menu, which other numbers than those have no name in
+static func _long(value: float, names: Dictionary, unit: String) -> String:
+	var typed := Texts.of_number(value)
+	return names.get(typed, "%s %s" % [typed, unit])
 
 # Those that do something for whoever is in a party, leads one or is in none
 static func party_words_for(circle: Dictionary) -> Array[String]:
@@ -281,7 +309,7 @@ static func read_time(typed: String) -> Dictionary:
 	return { hour = hours + minutes / 60.0 } if hours < 24 and minutes < 60 else {}
 
 # What someone goes by: at the camp, as a friend, or in a list of the server's
-static func ids_of(one: Dictionary) -> Array: return [one.get("id"), one.get("player"), one.get("friend")].filter(func(id: Variant) -> bool: return id != null and id != "")
+static func ids_of(one: Dictionary) -> Array: return [one.get("id"), one.get("player"), one.get("friend"), one.get("member")].filter(func(id: Variant) -> bool: return id != null and id != "")
 
 # Whether it's the same person, who may be here in one list and a friend or someone who asks in the other
 static func same_person(one: Dictionary, other: Dictionary) -> bool: return ids_of(one).any(func(id: String) -> bool: return id in ids_of(other))
@@ -291,12 +319,13 @@ static func and_around(listed: Array, around: Array) -> Array:
 	return listed + around.filter(func(one: Dictionary) -> bool: return not listed.any(func(other: Dictionary) -> bool: return same_person(one, other) or not other.has("player") and one.name == other.name))
 
 # Whom a command can be about, and what to say if it's nobody. Without a word such as "add", it's whom /friend can be about.
+# Nobody else is meant by the name of those `away`.
 static func people_for(command: String, others: Array, circle: Dictionary) -> Dictionary:
 	match command:
 		"": return { people = and_around(circle.asking, others), nobody = AT_CAMP if circle.inMenu else "Nobody else here has that name" }
 		"accept", "decline": return { people = circle.asking, nobody = "Nobody with that name asks" }
 		"remove": return { people = circle.friends, nobody = "You have no friend with that name" }
-		"whisper": return { people = others + circle.elsewhere, nobody = "Nobody here and no friend who is online has that name" }
+		"whisper": return { people = others + circle.elsewhere, away = circle.friends, nobody = "Nobody here and no friend who is online has that name" }
 		"unblock": return { people = circle.blocked, nobody = "You haven't blocked anyone with that name" }
 	return { people = others, nobody = "Nobody else here has that name" }
 
@@ -305,8 +334,9 @@ static func people_for(command: String, others: Array, circle: Dictionary) -> Di
 # those commands it isn't done.
 static func whom(typed: String, asked: Dictionary, circle: Dictionary, after := "") -> Dictionary:
 	var meant: Dictionary = circle.get("meant", {})
-	var to := Mentions.name_at_start(typed, asked.people + ([meant] if meant else []) + circle.get("seen", []))
-	if not to: return { error = asked.nobody }
+	var there: Array = asked.people + ([meant] if meant else []) + circle.get("seen", [])
+	var to := Mentions.name_at_start(typed, there + asked.get("away", []))
+	if not to or not to in there: return { error = asked.nobody }
 	if after and typed.substr(to.name.length()).strip_edges(): return { error = "Write only the name after " + after }
 	var called: Array = asked.people.filter(func(one: Dictionary) -> bool: return one.name.to_lower() == to.name.to_lower())
 	if meant and meant.name.to_lower() == to.name.to_lower():
@@ -464,6 +494,11 @@ static func suggest_readers(typed: String, circle: Dictionary) -> Array[Dictiona
 	if circle.party and "party".begins_with(start): found.append({ kind = "to-party" })
 	for someone: Dictionary in circle.elsewhere: if someone.name.to_lower().begins_with(start): found.append({ kind = "whisper", someone = someone })
 	return found
+
+# What a command that goes on with someone's name does with them, such as "hug", or "" if it's nothing like that
+static func action_in(typed: String) -> String:
+	var found := begun_person.search(typed)
+	return found.get_string(3).to_lower() if found else ""
 
 # Whoever is called exactly that comes before those whose names go on
 static func named(part: String, people: Array) -> Array:

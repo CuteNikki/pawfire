@@ -209,6 +209,7 @@ func has_account() -> bool: return session.friend_calls.has_account()
 func has_parties() -> bool: return session.party_calls.has_parties()
 func is_barred(from: String) -> bool: return session.moderation.is_barred(from)
 func relation_to(id: String) -> String: return session.friend_calls.relation_to(id)
+func is_blocking() -> bool: return session.friend_calls.is_blocking()
 
 # --- Playing
 func emote(name: String, its_move := "") -> void: world.player.emote(StringName(name), its_move)
@@ -217,6 +218,7 @@ func current_emote() -> String: return String(world.player.emote_now())
 func pace() -> StringName:
 	if not world.controls.direction(): return &""
 	return &"run" if world.player.speed > lerpf(Movement.WALK_SPEED, Movement.RUN_SPEED, 0.5) else &"walk"
+func is_on_foot() -> bool: return world.player.sinking < 0 and not world.player.is_in_water() and not world.player.flight and not world.player.is_busy()
 func jump() -> void: world.controls.jump()
 func sink(is_down: bool) -> void: world.controls.sink(is_down)
 func snowball() -> void: world.player.snowball()

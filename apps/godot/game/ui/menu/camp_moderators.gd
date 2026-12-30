@@ -36,7 +36,7 @@ static func _others() -> Array:
 		var one: Dictionary = state.players[id]
 		return People.row(one, { &"buttons": People.short("Pick", func() -> void: state.change({ &"asking": { about = "camp-moderator", id = id, name = one.name } })) }))
 
-func _ask(about: String, id: String, name: String) -> void: UiState.the.change({ &"asking": { about = about, id = id, name = name, camp = props.name } })
+func _ask(about: String, id: String, name: String, look := {}) -> void: UiState.the.change({ &"asking": { about = about, id = id, name = name, look = look, camp = props.name } })
 
 func render() -> Variant:
 	var is_owner: bool = props.camp == CampTeamCalls.OWN
@@ -44,7 +44,7 @@ func render() -> Variant:
 	if is_owner: about += " You can pick up to %d, with an account." % CampTeam.MOST
 	var rows: Array = [Rows.inset(H.panel(&"MutedBox", null, { &"custom_minimum_size": Vector2(0, 40) }))]
 	if _list != null: rows = _list.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
-		&"mark": People.camp_badge(), &"buttons": People.short("Remove", _ask.bind("drop-camp-moderator", one.id, one.name), false, "Remove %s as a camp moderator" % one.name) if is_owner else null,
+		&"mark": People.camp_badge(), &"buttons": People.short("Remove", _ask.bind("drop-camp-moderator", one.id, one.name, one.look if one.look else {}), false, "Remove %s as a camp moderator" % one.name) if is_owner else null,
 	})) if _list else [People.nobody("None yet.")]
 	return H.column([
 		Rows.group("Camp moderators of " + props.name, rows, { &"about": H.column([H.text(about, &"Muted"), problem()]) }),

@@ -19,8 +19,8 @@ signal heard(event: Dictionary, arrived: float)
 signal stopped
 # The player's line came in: what was on it, which may be nothing, and what's special about it, such as "Your first!"
 signal caught(what: Dictionary, news: String)
-# A message, or someone who comes and goes: "sent", "message", "whisper", "party_message", "joined", "left", "asked", "friendly" or
-# "wrong"
+# A message, or someone who comes and goes: "sent", "message", "whisper", "party_message", "joined", "left", "asked", "friendly",
+# "wrong", or "won" for a new year
 signal sound_wanted(sound: StringName, pitch: float)
 # What lets the player into a voice chat, { url, token, listensOnly, unseen }. The chat is &"near" for the camp's, or &"party".
 signal voice_entered(chat: StringName, pass_to_it: Dictionary)
@@ -30,6 +30,10 @@ signal voice_left(chat: StringName)
 signal settings_wanted(change: Dictionary)
 # /fly was typed. Taking off is only asking the server with `set_flying`, but coming down is up to whoever moves the player.
 signal flying_wanted(on: bool)
+# They are about to go to `target`, but have to say who they are first
+signal name_wanted
+# A new year began where the player is, and they are at a camp: what the server's clock says, and what it said then, in ms
+signal year_began(now: float, at: float)
 
 const ERRORS := {
 	full = "The camp is full right now. Try again in a bit.",
@@ -263,7 +267,10 @@ func step() -> void:
 	lobby.step(now)
 	accounts.step(now)
 	typing.step(now)
-	if new_year.begins(now) and camp: chat.add_line("", "Happy New Year!", "news")
+	if new_year.begins(now) and camp:
+		chat.add_line("", "Happy New Year!", "news")
+		sound_wanted.emit(&"won", 1.0)
+		year_began.emit(clock.time(), clock.time() - NewYear.since_midnight())
 	if look_due_at > 0 and now >= look_due_at: show_look()
 	# While nobody looks at the game, no frame comes that would get anything ready, and nobody sees that it isn't
 	if _wait and (now >= _wait.until or browser.is_hidden()): _wait.end()
@@ -303,6 +310,13 @@ func new_line(hello: Callable) -> Connection: return Connection.new(hello, Serve
 
 # Goes to a camp, { code, name }, or to everyone's with an empty one
 func join(to := target) -> void:
+	# The server lets nobody in without a name. What stands in for it does.
+	if not lobby.called() and not stand_in:
+		camp_calls.set_target(to)
+		# While the game still loads, nobody hears that, and it asks once it's there
+		camp_calls.is_invited = true
+		name_wanted.emit()
+		return
 	disconnect_all()
 	following = {}
 	camp_calls.set_target(to)
@@ -384,7 +398,9 @@ static func is_line(line: Connection, id: int) -> bool: return line != null and 
 func is_ours(id: int) -> bool: return is_line(connection, id) or is_line(next, id)
 
 func hello(again: bool, to: Dictionary, stays := false) -> Dictionary:
-	var event := { type = "join", name = my_name, look = look, camp = to.get("code"), browser = storage.read_browser(), program = not OS.has_feature("web") }
+	# Whoever is just finding another name is still called what the others at the camp know them by
+	var called: String = lobby.called() if lobby.called() else players.get(you, {}).get("name", "")
+	var event := { type = "join", name = called, look = look, camp = to.get("code"), browser = storage.read_browser(), program = not OS.has_feature("web") }
 	if ghost.hidden: event.hidden = true
 	if not again and not stays: return event
 	if pose_now.is_valid(): event.at = pose_now.call().to_message()
@@ -511,8 +527,7 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 			if event.type == "welcome":
 				if goes_on: go_on(me)
 				tell_followed()
-			# The next time it's this one again, by the name it has now
-			camp_calls.set_target({} if event.about.code == null else { code = event.about.code, name = event.about.name })
+			camp_calls.be_at(event.about)
 			if not event.about.voice: voice_left.emit(&"near")
 	heard.emit(event, arrived)
 
@@ -535,6 +550,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 	match event.type:
 		"welcome": be_welcomed(event, arrived)
 		"about":
+			_tell_island(event.about)
 			update({ camp = camp.merged({ about = event.about }, true) })
 			settle(event.about)
 		"pings": update({ pings = event.pings })
@@ -604,7 +620,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			else: chat.add_done(event.id, TURNED[event.change] if TURNED.has(event.change) else SeasonWords.WORDS[event.change].turned)
 		"camp", "rule":
 			update({ camp = camp.merged({ time = event.campTime, weather = event.campWeather, season = event.campSeason }, true) })
-			if event.type == "rule": chat.add_done(event.id, "set %s to %s" % [event.rule, Commands.rule_text(event.value)])
+			if event.type == "rule": chat.add_done(event.id, Commands.rule_done(event.rule, event.value))
 		"role":
 			if event.get("isNew"):
 				var news := "You are a game moderator now, and look after the whole game, at every camp. Look under Menu > Game moderation, or interact with someone"
@@ -684,6 +700,15 @@ func settle(about: Dictionary) -> void:
 	if is_here(about): return
 	storage.write_island(about.island, int(about.seed))
 	update({ island = { size = about.island, seed = int(about.seed) } })
+
+# Everyone stands by the fire of another one all at once. Only the owner can pick it, also from somewhere else.
+func _tell_island(about: Dictionary) -> void:
+	var before: Dictionary = camp.get("about", {})
+	if not before or before.island == about.island and before.seed == about.seed: return
+	for one: Dictionary in players.values(): if one.get("isOwner"):
+		chat.add_done(one.id, "picked another island")
+		return
+	chat.add_line("", "The camp is on another island now")
 
 func add_player(player: Dictionary) -> void:
 	players[player.id] = player

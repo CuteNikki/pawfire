@@ -27,6 +27,8 @@ func run() -> void:
 	clear(FOLDER)
 	without_steam()
 	folders()
+	bring_all_or_nothing()
+	bring_only_theirs()
 	await tickets()
 	presence()
 	await invitations()
@@ -71,6 +73,59 @@ func folders() -> void:
 		program.free()
 		steam.free()
 	is_equal(usual.read_part(Storage.GUEST).name, "Ada", "and the usual one stays as it was")
+	clear(FOLDER)
+
+# One of the files can't be read, which stands for a full disk or whatever else goes wrong in the middle of it
+func bring_all_or_nothing() -> void:
+	if OS.get_name() != "Linux": return
+	var all := FOLDER.path_join("all")
+	var usual := Storage.new(FOLDER.path_join("usual"))
+	var steam := MadeUp.new()
+	steam.id = 76561190000000001
+	var program := Program.new(steam)
+	var own := all.path_join(str(steam.id))
+	for makes_something: bool in [false, true]:
+		usual.write(Storage.GUEST, { name = "Ada" })
+		usual.write(Storage.VOLUMES, { a = 60 })
+		usual.write(Storage.COOKIES, { a = "secret" })
+		FileAccess.set_unix_permissions(usual.path_of(Storage.VOLUMES), 0 as FileAccess.UnixPermissionFlags)
+		is_equal(program.folder(all, usual.folder), own, "goes on without it")
+		FileAccess.set_unix_permissions(usual.path_of(Storage.VOLUMES), Storage.ONLY_ME)
+		is_equal([Array(DirAccess.get_directories_at(all)), Array(DirAccess.get_files_at(own))], [[str(steam.id)], []], "with nothing half there")
+		# As the game does by itself
+		Storage.new(own).write(Storage.ISLAND, { size = "small", seed = 7 })
+		if makes_something: Storage.new(own).write(Storage.GUEST, { name = "Bee" })
+		# Ended in the middle of it, another time
+		Storage.new(own + Program.UNFINISHED).write(Storage.GUEST, {})
+		var saved := Storage.new(program.folder(all, usual.folder))
+		is_equal([saved.read_part(Storage.GUEST).name, saved.read_part(Storage.COOKIES).get("a"), saved.read_part(Storage.VOLUMES).get("a")], ["Bee", null, null] if makes_something else ["Ada", "secret", 60.0], "brings it the next time, unless there's something of their own")
+		is_equal(Array(DirAccess.get_directories_at(all)), [str(steam.id)], "and leaves nothing behind")
+		is_equal(usual.read_part(Storage.GUEST).name, "Ada", "the usual one stays as it was")
+		clear(FOLDER)
+	program.free()
+	steam.free()
+
+# What somebody else saves with the usual program later isn't the first Steam player's
+func bring_only_theirs() -> void:
+	var all := FOLDER.path_join("all")
+	var usual := Storage.new(FOLDER.path_join("usual"))
+	var steam := MadeUp.new()
+	steam.id = 76561190000000001
+	var program := Program.new(steam)
+	var own := program.folder(all, usual.folder)
+	usual.write(Storage.GUEST, { name = "Bee" })
+	usual.write(Storage.COOKIES, { a = "secret" })
+	program.folder(all, usual.folder)
+	is_equal([Storage.new(own).read_part(Storage.GUEST), Storage.new(own).read_part(Storage.COOKIES)], [{}, {}], "when there was nothing at the first start, nothing comes later")
+	Program._remove(own)
+	# Another player's first start ended in the middle of it, and the usual program is just writing
+	DirAccess.make_dir_recursive_absolute(all.path_join("76561190000000002" + Program.UNFINISHED))
+	DirAccess.copy_absolute(usual.path_of(Storage.GUEST), usual.path_of(Storage.GUEST) + ".new")
+	program.folder(all, usual.folder)
+	is_equal(Storage.new(own).read_part(Storage.GUEST).get("name"), "Bee", "who never got a folder doesn't count as the first one")
+	is_equal(Array(DirAccess.get_files_at(own)).filter(func(file: String) -> bool: return file.ends_with(".new")), [], "and what isn't all there stays where it is")
+	program.free()
+	steam.free()
 	clear(FOLDER)
 
 func tickets() -> void:
@@ -171,9 +226,17 @@ func invitations() -> void:
 	steam.join_game_requested.emit(1, "-- --camp=everyone")
 	program._process(0)
 	is_equal(session.phase, "menu", "waits until there's something to see")
+	session.camp_calls.is_invited = false
 	BrowserPage.is_covered = false
+	var asked := []
+	session.name_wanted.connect(func() -> void: asked.append(session.target))
 	program._process(0)
-	is_equal(session.phase != "menu", true, "and goes there")
+	is_equal([session.phase, asked], ["menu", [{}]], "whoever has no name yet is asked for one")
+	is_equal(session.camp_calls.is_invited, true, "also if the game still loads, and only asks later")
+	session.update({ my_name = "Mochi" })
+	steam.join_game_requested.emit(1, "-- --camp=everyone")
+	program._process(0)
+	is_equal([session.phase, asked.size()], ["joining", 1], "and goes there")
 	BrowserPage.is_covered = true
 	program.free()
 	session.queue_free()

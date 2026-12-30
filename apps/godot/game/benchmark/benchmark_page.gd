@@ -34,6 +34,9 @@ func mounted() -> void:
 			_done = ""
 		rerender())
 
+# For a controller, whose buttons PadInput has otherwise
+func go_back() -> void: benchmark.close()
+
 # While it runs, nothing the player does gets to the game, other than stopping it
 func _input(event: InputEvent) -> void:
 	if not benchmark.state in [&"running", &"ending"]:
@@ -41,8 +44,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			benchmark.close()
 		return
-	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
-		if event.is_action_pressed(&"ui_cancel"): benchmark.stop()
+	# What's let go of is always heard, or it would still be held afterwards
+	if event is InputEventKey or event is InputEventJoypadButton and event.pressed or event is InputEventJoypadMotion:
+		# The key for going back has no button of a controller
+		if event.is_action_pressed(&"ui_cancel") or event is InputEventJoypadButton and Pad.BUTTONS.get(event.button_index) in [&"east", &"menu"]: benchmark.stop()
 		get_viewport().set_input_as_handled()
 
 func render() -> Variant:

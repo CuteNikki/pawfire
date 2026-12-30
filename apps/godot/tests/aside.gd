@@ -13,6 +13,7 @@ func run() -> void:
 	_leaves_it_to_the_player(orbit)
 	_follows(orbit, _finds_a_side(orbit, land))
 	_at_every_fire(orbit)
+	_from_the_front(orbit)
 	_from_docks(orbit)
 	_where_they_begin(orbit)
 	_past_a_friend(orbit)
@@ -150,6 +151,39 @@ func _at_every_fire(orbit: OrbitCamera) -> void:
 					is_fine = is_fine and Nature.TREES.has(prop.kind) and OutOfBranches.of_tree(prop).distance_to_go(at, at.direction_to(eyes)) <= 0.0
 				if not is_fine: is_true(false, "the camera is in something at (%.0f, %.0f), from %d degrees" % [fire.x, fire.z, i * 15])
 			is_equal(goes, 24, "%d wide, goes aside at the fire at (%.0f, %.0f) from every side" % [size.x, fire.x, fire.z])
+
+# Someone who looks into the fire, on the page of their character
+func _from_the_front(orbit: OrbitCamera) -> void:
+	const FAR := 4.2
+	var land := Here.land
+	var none: Array[Prop] = []
+	orbit.distance = FAR
+	var hidden := 0
+	for i in land.fires.size():
+		Here.set_lit(i, true)
+		var fire := land.fires[i]
+		for turned in 24:
+			for away: float in [Player.COOK_AT, 2.5]:
+				var way := turned * TAU / 24
+				var x := fire.x + sin(way) * away
+				var z := fire.z + cos(way) * away
+				var eyes := Vector3(x, land.floor_height(x, z), z) + EYES
+				var front := way + PI
+				hidden += int(ViewAside._is_behind_fire(orbit.place_at(eyes, front, MenuView.PITCH), eyes))
+				var to := ViewAside.on_face(orbit, eyes, eyes, front, MenuView.PITCH, none)
+				var at := orbit.place_at(eyes, to.x, to.y)
+				if ViewAside._is_behind_fire(at, eyes) or not ViewAside._has_room(at, eyes, none, none): is_true(false, "their face is hidden at the fire at (%.0f, %.0f), from %d degrees, %.1f m away" % [fire.x, fire.z, turned * 15, away])
+				if absf(angle_difference(front, to.x)) > ViewAside.FRONT_MOST + 0.01: is_true(false, "and still seen from the front")
+	is_true(hidden > 40, "the flames would be in front of %d of them" % hidden)
+	var meadow := Vector3.INF
+	for i in 400:
+		var at := Vector3(fposmod(i * 7.3, 60.0) - 30.0, 0, fposmod(i * 4.1, 60.0) - 30.0)
+		at.y = land.floor_height(at.x, at.z)
+		if at.y > 0.2 and range(16).all(func(one: int) -> bool: return ViewAside._has_room(orbit.place_at(at + EYES, one * TAU / 16, MenuView.PITCH), at + EYES, none, none) and not ViewAside._is_behind_fire(orbit.place_at(at + EYES, one * TAU / 16, MenuView.PITCH), at + EYES)):
+			meadow = at + EYES
+			break
+	is_true(meadow != Vector3.INF, "there's a meadow")
+	is_equal(ViewAside.on_face(orbit, meadow, meadow, 1.0, MenuView.PITCH, none), Vector2(1.0, MenuView.PITCH), "where it's right from the front, as ever")
 
 # All around the fire of everyone's camp, where the server lets people begin, who look at it
 func _where_they_begin(orbit: OrbitCamera) -> void:
