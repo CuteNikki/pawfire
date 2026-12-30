@@ -330,6 +330,8 @@ func render() -> Variant:
 	var is_quiet := has_menu or _wheel != null
 	# What there is to press in the world would only shine through a wheel
 	for slot: Control in [AboveWorld.neighbor_slot, AboveWorld.offer_slot]: slot.modulate.a = 0.0 if _wheel else 1.0
+	# Nor is anything there about the character, who poses for the page about it
+	for one: Above in [_offer, _neighbor]: one.visible = props.ui.menu.page != &"character"
 	# On phones, whichever way they are held, pages and wheels take the room of these, which would peek out behind them or lie in front of
 	# who is dressed there. A phone that's upright has room for them above a wheel.
 	var is_behind := has_menu and Ui.is_small() or _wheel and Ui.is_flat()

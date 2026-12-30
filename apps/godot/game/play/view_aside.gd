@@ -128,6 +128,36 @@ static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others:
 			if _has_room(orbit.place_at(eyes, way), eyes, others, Land.NOTHING): return way
 	return behind
 
+# How far to one side and how much further up at most, and in which steps, in radians, to look at someone's face
+const FRONT_MOST := 1.05
+const FRONT_IN := 0.15
+const FRONT_HIGHER: Array[float] = [0.0, 0.25, 0.5]
+# How far from the middle of a fire a face can still be seen past the flames, and how high they are, in metres
+const FLAMES_WIDE := 0.8
+const FLAMES_HIGH := 1.5
+
+# From where to see the face of someone who looks towards `front`, as the yaw and how high up: as straight from there as there's no fire,
+# tree or table in the way. The camera turns around `eyes`, the face is at `face`.
+static func on_face(orbit: OrbitCamera, eyes: Vector3, face: Vector3, front: float, up: float, others: Array[Prop]) -> Vector2:
+	var ways: Array[Vector3] = []
+	for higher in FRONT_HIGHER:
+		for i in roundi(FRONT_MOST / FRONT_IN) + 1:
+			for side: float in [1.0, -1.0]: ways.append(Vector3(front + side * i * FRONT_IN, up + higher, i * FRONT_IN + higher * LESS_HIGH + (OTHER_SIDE if side < 0 else 0.0)))
+	ways.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
+	for way in ways:
+		var at := orbit.place_at(eyes, way.x, way.y)
+		if not _is_behind_fire(at, face) and _has_room(at, face, others, Land.NOTHING): return Vector2(way.x, way.y)
+	return Vector2(front, up)
+
+static func _is_behind_fire(from: Vector3, to: Vector3) -> bool:
+	for i in Here.land.fires.size():
+		var fire := Here.land.fires[i]
+		if not Here.is_lit(i): continue
+		var foot := Vector3(fire.x, Here.land.floor_height(fire.x, fire.z), fire.z)
+		var near := Geometry3D.get_closest_points_between_segments(from, to, foot, foot + Vector3.UP * FLAMES_HIGH)
+		if near[0].distance_to(near[1]) < FLAMES_WIDE: return true
+	return false
+
 # Tries one place after the other, the best ones first. That takes a few frames in the middle of trees and tents.
 class Search:
 	extends RefCounted

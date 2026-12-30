@@ -232,6 +232,12 @@ func _everywhere() -> void:
 	UiState.the.change({ &"offer": { kind = &"kindle" } })
 	await _settle()
 	is_true(button._moment.is_stopped(), "a fire says so every time")
+	ui.show_page(&"character")
+	await _settle()
+	is_true(not button.is_visible_in_tree(), "not beside their own face on the Character page")
+	ui.menu.close()
+	await _settle()
+	is_true(button.is_visible_in_tree(), "there again after that")
 	root.remove_child(slot)
 
 func _keeps_it() -> void:
