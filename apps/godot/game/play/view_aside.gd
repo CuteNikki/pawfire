@@ -123,14 +123,14 @@ const COMES_IN := 0.1
 # metres, and how far on the way there from the camera
 const COMES_PAST: Array[Vector3] = [Vector3(0.56, 0.0, 1.0), Vector3(0.56, -0.9, 1.0), Vector3(0.79, -0.9, 0.7), Vector3(0.79, -2.4, 0.5)]
 # Things further away than that from all it looks at are in the way of nothing, in metres
-const WIDEST := 5.0
+const COMES_FAR := 5.0
 
 # From which side to see someone who has just come somewhere, as straight from behind as there's nothing in the way: the first picture was
 # the back of a tent for some. If it can be, nothing covers one side of it either, but never at the cost of the fire in it.
 static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others: Array[Prop]) -> float:
 	var fire := Here.land.fire_near(eyes.x, eyes.z)
 	var flames := over_fire(fire, Here.land.floor_height(fire.x, fire.z)) if fire else eyes
-	var reach := maxf(orbit.distance, eyes.distance_to(flames)) + WIDEST
+	var reach := maxf(orbit.distance, eyes.distance_to(flames)) + COMES_FAR
 	var close := others.filter(func(prop: Prop) -> bool: return Vector2(prop.x - eyes.x, prop.z - eyes.z).length() < reach)
 	var best := behind
 	var least := COMES_PAST.size() * 2 + 1
