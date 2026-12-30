@@ -265,6 +265,17 @@ func _new_line_for_new_party() -> void:
 	await _letters("/pc three")
 	await _enter()
 	is_equal(Ui.game.to_party, ["three"], "after one that was taken away again")
+	# The same if the party is still picked, and nothing says once more whom it's for
+	await _begin()
+	UiState.the.change({ &"party": _party("p") })
+	ChatTalk.pick({}, true)
+	await _letters("x")
+	await _goes([KEY_BACKSPACE, KEY_ESCAPE])
+	UiState.the.change({ &"party": _party("q") })
+	chat.open()
+	await _letters("four")
+	await _enter()
+	is_equal(Ui.game.to_party, ["four"], "and for the party that's picked")
 
 # Something else instead of a line from before is for whoever is picked, however that line goes away
 func _replaced_at_once() -> void:
