@@ -21,6 +21,7 @@ func run() -> void:
 		await process_frame
 	await _turned()
 	await _row()
+	await _asks_to_leave()
 	await _through()
 	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
 		await _start(wide, &"keys")
@@ -63,6 +64,15 @@ func _row() -> void:
 		is_true(row.is_visible_in_tree(), "%s: nor are they gone after one" % [screen])
 		ui.queue_free()
 		await process_frame
+
+# Only while there's something to lose
+func _asks_to_leave() -> void:
+	await _start(Vector2i(1280, 720), &"keys")
+	for phase: Array in [[&"menu", false], [&"joining", false], [&"playing", true], [&"reconnecting", false], [&"playing", true]]:
+		UiState.the.change({ &"phase": phase[0] })
+		is_equal(BrowserPage.asks, phase[1], "%s: the browser asks before the page is left" % phase[0])
+	ui.queue_free()
+	await process_frame
 
 # Hears of fingers as the world does, after the interface
 class Below extends Node:

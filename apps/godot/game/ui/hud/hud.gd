@@ -54,6 +54,8 @@ func _hear(name: StringName) -> void:
 	if _wheel and not _is_available(_wheel_name): _wheel.close()
 	elif _wheel and _wheel_name == &"interact" and name in [&"neighbor", &"friends", &"party", &"muted", &"players", &"channels"]: _wheel.change(_entries())
 	if name == &"phase" and not is_playing(): close_all()
+	# Without a connection, loading the page again may be just what they want
+	if name == &"phase": BrowserPage.ask_to_leave(UiState.the.phase == &"playing")
 	if name == &"camp": _follow_camp()
 	if name == &"offer": KeyTurns.offer.follow(OfferButton.asks())
 	if name in [&"neighbor", &"friends", &"party", &"party_invites"]: _follow_accept()

@@ -331,6 +331,13 @@
         const paw = loading.querySelector('div');
         paw.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + GROWS})` }], { delay: LIGHT_RISES, duration: BEAT / 2, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
       }
+      // While someone is at a camp, the browser asks before a slip of its back button ends that. The words are the browser's own, and it
+      // can't tell a slip from closing the page. The game says when: BrowserPage.ask_to_leave
+      const ask = (event) => event.preventDefault();
+      window.pawfireAsks = (isAtCamp) => {
+        if (isAtCamp) addEventListener('beforeunload', ask);
+        else removeEventListener('beforeunload', ask);
+      };
       // The game says when its first picture is there, and waits for the player: BrowserPage.show_wait
       window.pawfireWaits = (isStill) => {
         rise(1);
