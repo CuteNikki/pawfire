@@ -43,6 +43,7 @@ func run() -> void:
 	_reads()
 	await _brings()
 	await _gives_up()
+	await _counts_on_a_full_disk()
 	await _repairs()
 	await _leaves_others_alone()
 	_clean()
@@ -109,6 +110,7 @@ func _brings() -> void:
 	is_true(await updates.fetch(_host, version), "a right one arrives")
 	is_equal(_open_files(), [], "and nobody has it open anymore, as Windows couldn't have renamed it")
 	is_true(updates.loaded == _game.size(), "and it says how much of it is there")
+	is_true(FileAccess.file_exists(updates.path_of(version) + Updates.STARTS + "0"), "with what its starts will be counted in")
 	var kept := updates.kept()
 	is_true(kept != null and kept.build == 101, "the next start finds it")
 	updates.own_build = 101
@@ -165,10 +167,35 @@ func _gives_up() -> void:
 	Engine.set_meta(ProgramStart.PACK, ProjectSettings.globalize_path(updates.path_of(older)))
 	ProgramStart.works()
 	Engine.remove_meta(ProgramStart.PACK)
-	is_equal([updates.tries_of(older), updates.tries_of(version)], [0, Updates.TRIES], "the game takes back only its own note")
+	is_equal([updates.tries_of(older), updates.tries_of(version)], [0, Updates.TRIES], "the game takes back only its own count")
+	is_equal(FileAccess.get_file_as_string(updates.path_of(older) + Updates.TRIED), "0", "and the note, which older programs go by")
 	updates.own_build = 102
 	is_true(updates.kept() == null, "a program that's as new as they are uses none")
 	updates.own_build = OWN
+
+# Nothing that's written to keeps what it had there, but files can still be renamed
+func _counts_on_a_full_disk() -> void:
+	_clean()
+	var updates := _make()
+	var version := _put(updates, 101)
+	for i in Updates.TRIES:
+		await updates.use(_host, version)
+		_write(updates.path_of(version) + Updates.TRIED, PackedByteArray())
+	is_true(updates.kept() == null, "it's given up even if the note about it was lost")
+	# Older programs only have the note
+	_clean()
+	version = _put(updates, 101)
+	_write(updates.path_of(version) + Updates.TRIED, "2".to_utf8_buffer())
+	is_equal(updates.tries_of(version), 2, "what an older program has counted still counts")
+	await updates.use(_host, version)
+	is_equal(updates.tries_of(version), 3, "and goes on from there")
+	if OS.get_name() == "Windows": return
+	_clean()
+	version = _put(updates, 101)
+	OS.execute("chmod", ["555", ProjectSettings.globalize_path(FOLDER)])
+	is_true(not await updates.use(_host, version), "one whose starts can't be counted isn't started")
+	is_equal([Array(DirAccess.get_files_at(FOLDER)).size(), updates.kept().build], [2, 101], "and stays for when they can be")
+	OS.execute("chmod", ["755", ProjectSettings.globalize_path(FOLDER)])
 
 func _repairs() -> void:
 	_clean()
