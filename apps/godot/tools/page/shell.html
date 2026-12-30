@@ -359,6 +359,7 @@
       };
       // The game says when its first picture is there, and waits for the player: BrowserPage.show_wait
       window.pawfireWaits = (isStill) => {
+        clearInterval(looks);
         rise(1);
         loading.classList.add('waits');
         if (!isStill) pulse();
@@ -375,25 +376,38 @@
         loading.addEventListener('transitionend', ({ target }) => target === loading && loading.remove());
         loading.classList.add('done');
       };
-      // How much of the light is for what's loaded, and the rest for the island and the shaders
-      const LOADED = 0.5;
+      // There's one number for everything, which only goes up. This much of it is for what's loaded and for the island, about as long as they
+      // take, and the rest for the shaders, which are made on the side from the beginning on.
+      const LOADED = 0.25;
+      const ISLAND = 0.1;
+      const far = { loaded: 0, island: 0 };
       let part = 0;
       function rise(to) {
-        part = Math.max(part, to);
+        if (to <= part) return;
+        part = to;
         loading.style.setProperty('--part', part);
       }
       const doing = document.getElementById('doing');
-      const tell = (words) => (doing.textContent = words);
-      // The game says what it's doing and how far that is, from 0 to 1: BrowserPage.show_progress
-      window.pawfireProgress = (its, words) => {
-        rise(LOADED + its * (1 - LOADED));
-        tell(words);
+      let words = doing.textContent;
+      function tell(its = words) {
+        words = its;
+        rise(far.loaded * LOADED + far.island * ISLAND + (window.pawfireShaders?.part ?? 0) * (1 - LOADED - ISLAND));
+        // All of it is only there once the game says so
+        const now = `${words}, ${Math.min(Math.floor(part * 100), 99)}%`;
+        // The same words again would be drawn again as well
+        if (doing.textContent !== now) doing.textContent = now;
+      }
+      const looks = setInterval(tell, SHADERS_LOOK);
+      // The game says what it's doing, and how much of the island is there, from 0 to 1: BrowserPage.show_progress
+      window.pawfireProgress = (its, island) => {
+        far.island = Math.max(far.island, island);
+        tell(its);
       };
       function loads(loaded, total) {
         if (!total) return;
-        rise((loaded / total) * LOADED);
+        far.loaded = loaded / total;
         // Once all of it is there, the browser still has to make a program of it
-        tell(loaded < total ? `Loading the game, ${Math.floor((loaded / total) * 100)}%` : 'Starting the game');
+        tell(loaded < total ? 'Loading the game' : 'Starting the game');
       }
       // The real text fields and buttons on top of those of the game, for phones: see phone_fields.gd. Each is `{ id, x, y, wide,
       // high, name }`, and those to type into also have `{ text, at, most, has, stays, numbers }`.

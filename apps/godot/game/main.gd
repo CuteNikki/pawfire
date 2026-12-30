@@ -10,10 +10,7 @@ const MENU_LAYER := 1
 const CURTAIN_LAYER := 2
 # How much of the loading screen's light is that of the shaders, the first time
 const SHADERS_PART := 0.9
-# The same for the island in pages, as the shaders that are still missing come after it there
-const ISLAND_PART := 0.5
 # What the loading screen says that it's doing
-const SHADERS := "Preparing shaders"
 const ISLAND := "Making the island"
 const CAMP := "Putting up the camp"
 const THINGS := "Unpacking the last things"
@@ -77,21 +74,20 @@ func _ready() -> void:
 	if shaders:
 		_curtain.is_first = true
 		var tour := ShaderTour.new()
-		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(lerpf(LoadingScreen.LOADED, shaders, progress), LoadingScreen.with_share(SHADERS, progress)))
+		tour.progressed.connect(func(progress: float) -> void: _curtain.tell(lerpf(LoadingScreen.LOADED, shaders, progress), BrowserPage.MAKES))
 		await tour.run(self)
 	var tell := func(progress: float) -> void:
-		var doing := LoadingScreen.with_share(ISLAND if progress < IslandScene.SCENERY else CAMP, progress)
+		var doing := ISLAND if progress < IslandScene.SCENERY else CAMP
 		_curtain.tell(lerpf(maxf(LoadingScreen.LOADED, shaders), 1.0, progress), doing)
-		BrowserPage.show_progress(progress * ISLAND_PART, doing)
+		BrowserPage.show_progress(doing, progress)
 	world.traveled.connect(tell)
 	session.start()
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
 	world.traveled.disconnect(tell)
 	# Everything it takes to play, or it would still come while the player does already
-	await BrowserPage.prepare_shaders(world.season_seen(), &"usual", true, func(progress: float) -> void:
-		BrowserPage.show_progress(lerpf(ISLAND_PART, 1.0, progress), LoadingScreen.with_share(SHADERS, progress)))
-	if not Later.is_there(Later.THINGS): BrowserPage.show_progress(1.0, THINGS)
+	await BrowserPage.prepare_shaders(world.season_seen(), &"usual")
+	if not Later.is_there(Later.THINGS): BrowserPage.show_progress(THINGS)
 	await Later.arrives(Later.THINGS, World.WAITS)
 	get_viewport().disable_3d = false
 	# The first pictures take the longest

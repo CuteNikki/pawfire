@@ -74,12 +74,12 @@ func _process(seconds: float) -> void:
 	color = BACK[_first_look].lerp(BACK[_look], _turned)
 	queue_redraw()
 
-# What it's doing, and how far everything is, from 0 to 1
+# What it's doing, and how far everything is, from 0 to 1, which never goes back
 func tell(progress: float, what: String) -> void:
-	part = progress
+	part = maxf(part, progress)
 	doing = what
 
-static func with_share(what: String, share: float) -> String: return "%s, %d%%" % [what, floori(share * 100)]
+func words() -> String: return "%s, %d%%" % [doing, floori(part * 100)]
 
 func leave() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -95,9 +95,9 @@ func _draw() -> void:
 	if lit.size.y > 0: draw_texture_rect_region(LIT, Rect2(at + lit.position, lit.size), lit)
 	# Pages say it themselves
 	if OS.has_feature("web"): return
-	var words := roundf(size.y * WORDS_AT)
-	_say(doing, words, WORDS_SIZE, 1.0)
-	if is_first: _say(FIRST_TIME, words + LINE, SMALL, FAINT)
+	var line := roundf(size.y * WORDS_AT)
+	_say(words(), line, WORDS_SIZE, 1.0)
+	if is_first: _say(FIRST_TIME, line + LINE, SMALL, FAINT)
 	_say(Build.title(_build), size.y - BOTTOM, SMALL, FAINT)
 
 func _say(words: String, at: float, large: int, strength: float) -> void:

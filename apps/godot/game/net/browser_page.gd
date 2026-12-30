@@ -8,6 +8,8 @@ const BACKGROUND := 1000
 const SAMPLES := { &"off": 0, &"2": 2, &"4": 4, &"8": 8 }
 # How long to wait for shaders at most, in ms
 const SHADERS := 15_000
+# What the loading screen says by then
+const MAKES := "Preparing shaders"
 
 # How many wait for shaders right now
 static var preparing := 0
@@ -45,8 +47,7 @@ func run_in_background(step: Callable) -> void:
 # game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts). Until something is there to see, that's only
 # what the menu shows, without what only fires and lamps in the dark take if `is_dark` isn't, or with "usual" what most come by, and with
 # "all" even what's seldom needed. "gently" makes a few at a time, while someone plays.
-# `tell` hears how far that is, from 0 to 1.
-static func prepare_shaders(season: String, how := &"gently", is_dark := true, tell := Callable()) -> void:
+static func prepare_shaders(season: String, how := &"gently", is_dark := true) -> void:
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	if not shaders: return
@@ -55,9 +56,8 @@ static func prepare_shaders(season: String, how := &"gently", is_dark := true, t
 	var until := Time.get_ticks_msec() + SHADERS
 	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, String(how), SAMPLES[Settings.of(&"smoothing")], is_benchmark)
 	preparing += 1
-	while shaders.areComing and Time.get_ticks_msec() < until:
-		if tell.is_valid(): tell.call(float(shaders.part))
-		await Engine.get_main_loop().process_frame
+	if not FrameReport.arrived_after: show_progress(MAKES)
+	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
 	preparing -= 1
 
 # Whether some are still being made, also once nobody waits for them anymore
@@ -73,11 +73,12 @@ static func show_only(is_true: bool) -> void:
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	if shaders: shaders.onlyShows(is_true)
 
-# What the game is doing and how far that is, from 0 to 1, for the page's loading screen
-static func show_progress(part: float, doing: String) -> void:
+# What the game is doing and how much of the island is there, from 0 to 1, for the page's loading screen. How far the shaders are, the page
+# knows by itself.
+static func show_progress(doing: String, island := 0.0) -> void:
 	if not OS.has_feature("web"): return
 	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
-	if window.pawfireProgress: window.pawfireProgress(part, doing)
+	if window.pawfireProgress: window.pawfireProgress(doing, island)
 
 # Where one of the files next to the page is, as they are named after what's in them: tools/publish.ts
 static func address_of(file: String) -> String:
