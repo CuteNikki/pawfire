@@ -70,7 +70,7 @@ func _watch(from: StringName, to: StringName, drop := 0.0) -> Vector2:
 		stood = stood + 1 if one.state.grounded and not one.state.floating and animal.pose.rest == 0.0 else 0
 		if stood > 1:
 			var low := INF
-			for foot: Transform3D in [animal._left_leg * animal._left_foot, animal._right_leg * animal._right_foot]:
+			for foot: Transform3D in [animal.left_leg.place * animal.left_leg.foot, animal.right_leg.place * animal.right_leg.foot]:
 				for spot: Vector3 in [LegJoints.SOLE, LegJoints.TOES, LegJoints.HEEL]: low = minf(low, (animal.trunk.hips * (foot * spot)).y)
 			# After a long fall it may have a paw down there as well, which other poses don't
 			if to in [&"jump", &"turn"]: off = maxf(off, absf(low - Trunk.GAP))

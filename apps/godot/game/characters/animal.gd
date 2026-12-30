@@ -18,10 +18,6 @@ const LEFT_UNDER_ROOF := 0.1
 const FEELS_SHELTER := 4.0
 const ALMOST := 0.005
 
-## Whoever sits with their feet up has them further ahead, as with bent knees, or they'd be in the belly and cloth would come through
-## the soles: from which angle on, and by how much for each radian further, in metres.
-const FEET_UP := -1.36
-const FEET_AHEAD := 0.11
 
 # What neckwear is made of, from top to bottom, for prints to go around it: how high, how far around, how thick, and how much wider
 # than deep, as in `neckwearField` of Pawfire
@@ -137,11 +133,7 @@ const FACES_SAME := 3.0 - 0.00008
 const FACES_SAME_FAR := 3.0 - 0.0007
 ## By how much its arms or its tail can move before a cape is told, in metres.
 const UNSEEN := 0.0003
-## From where to where legs and feet count as moved, as the cosine of how far they're turned: 0.3 and 0.6 radians for legs, and 0.6 and
-## 0.9 for feet, which tip a little on those who just stand there. How long folds take to be closed again, in seconds, and in
-## which steps lines get thicker, as nobody sees less.
-const LEG_MOVED := Vector2(0.955, 0.825)
-const FOOT_MOVED := Vector2(0.825, 0.62)
+## How long folds take to be closed again, in seconds, and in which steps lines get thicker, as nobody sees less.
 const FOLDS_CLOSE := 1.2
 const LINE_STEP := 0.05
 ## A back that's turned by less than this looks the same, as numbers of a quaternion. A cape falls onto someone whose chest points up
@@ -185,11 +177,10 @@ const RING_FOLLOWS := 16.0
 ## Whoever stops keeps so much of their usual steps until they stand.
 const KEEPS_STEPS := 0.6
 ## On a slope, feet are where the ground is: how quickly they get used to another one, as a share of the rest per second, how steep it is to
-## matter and at most, as height for each metre, and how much its soles go along with that.
+## matter and at most, as height for each metre.
 const CLIMBS := 12.0
 const CLIMBS_FROM := 0.03
 const CLIMBS_MOST := 0.8
-const SOLES_CLIMB := 0.8
 ## How far the hips come down on one, in metres for each metre it climbs in one, or the foot further down would hang in the air.
 const CLIMBS_LOW := 0.08
 ## How long after a walk legs lie on the ground as well, in seconds.
@@ -402,19 +393,14 @@ var _wanted_caster := ""
 var trunk := Trunk.new()
 var left_arm := Arm.new(true, trunk, _skeleton)
 var right_arm := Arm.new(false, trunk, _skeleton)
+var left_leg := Leg.new(true, trunk, _skeleton)
+var right_leg := Leg.new(false, trunk, _skeleton)
 var _colors: Dictionary[String, Color] = {}
 var _face: Face
 
 var _head_way_shown := Basis.IDENTITY
 var _springy := Springy.new()
 var _swings := 0.0
-var _left_leg := Transform3D.IDENTITY
-var _right_leg := Transform3D.IDENTITY
-## Seen from the leg it's on.
-var _left_foot := Transform3D.IDENTITY
-var _right_foot := Transform3D.IDENTITY
-var _left_foot_shown := Transform3D.IDENTITY
-var _right_foot_shown := Transform3D.IDENTITY
 
 var _tail := Tail.new(CharacterShapes.info.tail)
 var _ears := Ears.new()
@@ -772,8 +758,8 @@ func _become(species: String) -> void:
 		one.skeleton = one.get_path_to(_skeleton) if is_inside_tree() else NodePath("..")
 	left_arm.start_over()
 	right_arm.start_over()
-	_left_foot_shown = Transform3D.IDENTITY
-	_right_foot_shown = Transform3D.IDENTITY
+	left_leg.start_over()
+	right_leg.start_over()
 
 
 ## Only what hangs down has to be moved.
@@ -1160,8 +1146,8 @@ func stamp_side() -> int: return _stamping.side
 ## Where the sole of a foot is in the world: 1 for the left one, -1 for the right one, and 0 for halfway between them.
 func foot_at(side: int) -> Vector3:
 	if not side: return (foot_at(1) + foot_at(-1)) / 2.0
-	var foot := _left_leg * _left_foot if side > 0 else _right_leg * _right_foot
-	return global_transform * (trunk.hips * (foot * LegJoints.SOLE))
+	var leg := left_leg if side > 0 else right_leg
+	return global_transform * (trunk.hips * (leg.place * leg.foot * LegJoints.SOLE))
 ## Whether its paw is where it reaches for.
 func is_patting() -> bool: return emote == &"pat" and maxf(pose.left_reach, pose.right_reach) > 0.6
 ## How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one.
@@ -1413,8 +1399,8 @@ func _feel_moves(state: State, seconds: float) -> void:
 	var face := trunk.head * FACE_AT
 	var left_paw := trunk.chest * left_arm.paw
 	var right_paw := trunk.chest * right_arm.paw
-	var left_foot := trunk.hips * (_left_leg * LegJoints.SOLE)
-	var right_foot := trunk.hips * (_right_leg * LegJoints.SOLE)
+	var left_foot := trunk.hips * (left_leg.place * LegJoints.SOLE)
+	var right_foot := trunk.hips * (right_leg.place * LegJoints.SOLE)
 	var most := maxf(maxf(face.distance_squared_to(_face_before), maxf(left_paw.distance_squared_to(_left_paw_before), right_paw.distance_squared_to(_right_paw_before))),
 		maxf(left_foot.distance_squared_to(_left_foot_before), right_foot.distance_squared_to(_right_foot_before)))
 	_face_before = face
@@ -1433,12 +1419,13 @@ func _feel_moves(state: State, seconds: float) -> void:
 ## Hears its feet come down from how high they are, whatever it does with them. Those who sit and lie only move them.
 func _stamp(state: State) -> void:
 	if not is_heard or not emote or emote == &"sit" or is_lying(emote) or not state.grounded or state.speed > 0.1 or state.floating: _stamping.stand()
-	else: _stamping.update(_touches(_left_leg * _left_foot, _stamping.left_down), _touches(_right_leg * _right_foot, _stamping.right_down))
+	else: _stamping.update(_touches(left_leg, _stamping.left_down), _touches(right_leg, _stamping.right_down))
 
 
 ## How high the soles are above what it stands on, by which feet are down.
 static var _soles_at: float = Trunk.GAP + Trunk.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
-func _touches(foot: Transform3D, was_down: bool) -> bool:
+func _touches(leg: Leg, was_down: bool) -> bool:
+	var foot := leg.place * leg.foot
 	var high := minf((trunk.hips * (foot * LegJoints.HEEL)).y, (trunk.hips * (foot * LegJoints.TOES)).y) - _soles_at
 	return high < (STAMPS_FROM if was_down else STAMPS_BELOW)
 
@@ -1925,59 +1912,16 @@ func _apply() -> void:
 	var right_lift := pose.right_lift - rise * stands
 	var left_swing := _cloth.holds_back(pose.left_leg, pose.left_leg_out, 1.0 - stands) if _cloth else pose.left_leg
 	var right_swing := _cloth.holds_back(pose.right_leg, pose.right_leg_out, 1.0 - stands) if _cloth else pose.right_leg
-	_left_leg = _leg(1.0, left_swing, pose.left_leg_out, pose.left_leg_turn, left_lift)
-	_right_leg = _leg(-1.0, right_swing, pose.right_leg_out, pose.right_leg_turn, right_lift)
-	_left_foot = LegJoints.foot(1.0, up * _left_leg.basis * left_lift, pose.left_toes, pose.left_knee, pose.left_leg_out, stands)
-	_right_foot = LegJoints.foot(-1.0, up * _right_leg.basis * right_lift, pose.right_toes, pose.right_knee, pose.right_leg_out, stands)
+	left_leg.follow(pose, left_swing, left_lift, up, stands, _ring)
+	right_leg.follow(pose, right_swing, right_lift, up, stands, _ring)
 	if climbs and stands > 0.01:
-		_climb_with(true, up, left_lift, stands)
-		_climb_with(false, up, right_lift, stands)
+		left_leg.climb(pose, _climb, left_lift, up, stands, _ring)
+		right_leg.climb(pose, _climb, right_lift, up, stands, _ring)
 	if _floatie and _floatie.visible: trunk.ring_up += (RING_RISES * smoothstep(LEGS_PUSH.x, LEGS_PUSH.y, -minf(pose.left_leg, pose.right_leg)) - trunk.ring_up) * _ring_goes
-
-
-## Puts a foot on a slope as it is on level ground: as far above it, and as flat on it.
-func _climb_with(is_left: bool, up: Vector3, lift: float, stands: float) -> void:
-	var side := 1.0 if is_left else -1.0
-	var toes := pose.left_toes if is_left else pose.right_toes
-	var knee := pose.left_knee if is_left else pose.right_knee
-	var out := pose.left_leg_out if is_left else pose.right_leg_out
-	var hips := Transform3D(Basis(trunk.hips_turn) * Basis.from_scale(trunk.hips_size), trunk.hips.origin)
-	var leg := hips * (_left_leg if is_left else _right_leg)
-	var foot := _left_foot if is_left else _right_foot
-	var above := minf((leg * (foot * LegJoints.TOES)).y, (leg * (foot * LegJoints.HEEL)).y)
-	toes += atan(_climb.y) * SOLES_CLIMB * stands
-	foot = LegJoints.foot(side, up * _left_leg.basis * lift if is_left else up * _right_leg.basis * lift, toes, knee, out, stands)
-	var on_toes := leg * (foot * LegJoints.TOES)
-	var on_heel := leg * (foot * LegJoints.HEEL)
-	lift += (above - minf(on_toes.y - _climb.dot(Vector2(on_toes.x, on_toes.z)), on_heel.y - _climb.dot(Vector2(on_heel.x, on_heel.z)))) * stands
-	leg = _leg(side, pose.left_leg if is_left else pose.right_leg, out, pose.left_leg_turn if is_left else pose.right_leg_turn, lift)
-	foot = LegJoints.foot(side, up * leg.basis * lift, toes, knee, out, stands)
-	if is_left:
-		_left_leg = leg
-		_left_foot = foot
-	else:
-		_right_leg = leg
-		_right_foot = foot
 
 
 ## How much it stands on its feet, from 0 to 1.
 func _planting() -> float: return 1.0 - maxf(pose.rest, pose.loose)
-
-
-## While it stands, the feet stay where they are and the hips move over them.
-func _leg(side: float, swing: float, out := 0.0, turn := 0.0, lift := 0.0) -> Transform3D:
-	var planting := _planting()
-	var turned := LegJoints.turned(side, swing, pose.leg_spread, out, turn)
-	# Not in a swim ring, which has no room for that
-	var ahead := (1.0 - _ring) * pose.rest * maxf(0.0, FEET_UP - swing) * FEET_AHEAD
-	var at := Vector3(Trunk.LEG_AT.x * side, Trunk.LEG_AT.y - Trunk.HIPS_AT.y + lift * LegJoints.THIGH_LIFTS, ahead)
-	if planting < 0.01: return Transform3D(Basis(turned), at)
-	var back := trunk.hips_turn.inverse()
-	# Where the leg would be if the hips were straight up
-	var place := at * trunk.hips_size
-	place.x -= pose.shift
-	at = at.lerp((back * place) / trunk.hips_size, planting)
-	return Transform3D(Basis(turned.slerp(back * turned, planting)), at)
 
 
 ## Lays the cat down on whatever part of it is lowest, so nothing hangs in the air. Breathing and looking around don't count,
@@ -1993,8 +1937,8 @@ func _settle(ground: Vector3) -> void:
 	var legs := low
 	# Those that walk already are up and down all the time, which nobody who's getting up goes along with
 	if _legs_rest:
-		legs = minf(legs, CharacterShapes.lowest("leftLeg", body * _left_leg * _left_foot))
-		legs = lerpf(low, minf(legs, CharacterShapes.lowest("rightLeg", body * _right_leg * _right_foot)), smoothstep(0.0, 1.0, _legs_rest))
+		legs = minf(legs, CharacterShapes.lowest("leftLeg", body * left_leg.place * left_leg.foot))
+		legs = lerpf(low, minf(legs, CharacterShapes.lowest("rightLeg", body * right_leg.place * right_leg.foot)), smoothstep(0.0, 1.0, _legs_rest))
 	# Over an edge there's nothing below them
 	low = lerpf(legs, low, pose.dangle)
 	var lift := Trunk.GAP - SINK * pose.rest - low
@@ -2247,18 +2191,12 @@ func _open_folds(on_ground: bool, seconds: float) -> void:
 	var dances := emote == &"dance"
 	var stays := dances or _gait.is_valid()
 	if stays and _legs_moved == 1.0: return
-	var is_open := float(dances or not on_ground)
-	for leg: Basis in [_left_leg.basis, _right_leg.basis]: is_open = maxf(is_open, smoothstep(LEG_MOVED.x, LEG_MOVED.y, _alike(leg)))
-	for foot: Basis in [_left_foot.basis, _right_foot.basis]: is_open = maxf(is_open, smoothstep(FOOT_MOVED.x, FOOT_MOVED.y, _alike(foot)))
+	var is_open := maxf(float(dances or not on_ground), maxf(left_leg.moved(), right_leg.moved()))
 	_legs_moved = maxf(is_open, _legs_moved - (0.0 if stays else seconds / FOLDS_CLOSE))
 	var shown := snappedf(_legs_moved, LINE_STEP)
 	if shown == _legs_moved_shown: return
 	_legs_moved_shown = shown
 	_mesh.set_instance_shader_parameter(&"legs_moved", shown)
-
-
-# The cosine of how far something is turned
-static func _alike(way: Basis) -> float: return (way.x.x + way.y.y + way.z.z - 1.0) / 2.0
 
 
 ## Hands all of that to the skeleton.
@@ -2267,15 +2205,8 @@ func _show_bones() -> void:
 	bones.set_bone_pose(Bones.HIPS, trunk.hips)
 	bones.set_bone_pose_rotation(Bones.CHEST, trunk.chest_turn)
 	bones.set_bone_pose(Bones.HEAD, trunk.head)
-	bones.set_bone_pose(Bones.LEFT_LEG, _left_leg)
-	bones.set_bone_pose(Bones.RIGHT_LEG, _right_leg)
-	# Most feet do the same as their legs
-	if _left_foot != _left_foot_shown:
-		bones.set_bone_pose(Bones.LEFT_FOOT, _left_foot)
-		_left_foot_shown = _left_foot
-	if _right_foot != _right_foot_shown:
-		bones.set_bone_pose(Bones.RIGHT_FOOT, _right_foot)
-		_right_foot_shown = _right_foot
+	left_leg.show()
+	right_leg.show()
 	left_arm.show(pose.left_palm)
 	right_arm.show(pose.right_palm)
 	for i in Tail.PARTS: bones.set_bone_pose_rotation(Bones.TAIL + i, _tail.turns[i])

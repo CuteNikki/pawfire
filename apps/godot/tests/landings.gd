@@ -97,7 +97,7 @@ func _lands(species: String, high: float, way: int, speed: float, room := INF) -
 		found.ahead = maxf(found.ahead, animal.trunk.head.origin.z)
 		# Some fidget soon after
 		if i > SETTLED / FRAME: found.up = minf(found.up, usual - animal.trunk.head.origin.y)
-		var now: Array[Vector3] = [animal.trunk.hips * (animal._left_leg * (animal._left_foot * LegJoints.SOLE)), animal.trunk.hips * (animal._right_leg * (animal._right_foot * LegJoints.SOLE))]
+		var now: Array[Vector3] = [animal.trunk.hips * (animal.left_leg.place * (animal.left_leg.foot * LegJoints.SOLE)), animal.trunk.hips * (animal.right_leg.place * (animal.right_leg.foot * LegJoints.SOLE))]
 		if before and i > 4: for k in 2: if maxf(now[k].y, before[k].y) < Trunk.GAP + STANDS: found.slides = maxf(found.slides, Vector2(now[k].x - before[k].x, now[k].z - before[k].z).length())
 		before = now
 	animal.free()

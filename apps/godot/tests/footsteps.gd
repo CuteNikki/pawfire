@@ -118,7 +118,7 @@ func _dances() -> void:
 
 # Heels come down first, and toes leave last
 static func _high(animal: Animal, is_left: bool) -> float:
-	var foot := animal.global_transform * animal.trunk.hips * (animal._left_leg * animal._left_foot if is_left else animal._right_leg * animal._right_foot)
+	var foot := animal.global_transform * animal.trunk.hips * (animal.left_leg.place * animal.left_leg.foot if is_left else animal.right_leg.place * animal.right_leg.foot)
 	return minf((foot * LegJoints.HEEL).y, (foot * LegJoints.TOES).y)
 
 static func _has(times: PackedFloat64Array, wanted: float) -> bool:

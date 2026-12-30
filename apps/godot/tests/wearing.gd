@@ -455,11 +455,11 @@ func soles_free() -> void:
 				animal.pose = Joints.new()
 				animal.pose.rest = 1.0
 				animal.pose.leg_spread = one[1]
-				var leg := animal._leg(1.0, one[0])
+				var leg := animal.left_leg.at(animal.pose, one[0], 0.0, 0.0, 0.0, animal._planting(), animal._ring)
 				var bones: Dictionary[int, Transform3D] = {
 					0: to_hips,
 					LEFT_LEG: leg * Transform3D(Basis.IDENTITY, -Trunk.LEG_AT),
-					RIGHT_LEG: animal._leg(-1.0, one[0]) * Transform3D(Basis.IDENTITY, -Trunk.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
+					RIGHT_LEG: animal.right_leg.at(animal.pose, one[0], 0.0, 0.0, 0.0, animal._planting(), animal._ring) * Transform3D(Basis.IDENTITY, -Trunk.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
 					WAIST: Transform3D(Basis(Trunk.turned(one[2], one[3], one[4])), Trunk.CHEST_AT - Trunk.HIPS_AT) * Transform3D(Basis.IDENTITY, -Trunk.CHEST_AT),
 				}
 				# Those of someone who sits do the same as their legs

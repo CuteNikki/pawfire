@@ -164,8 +164,8 @@ class One extends RefCounted:
 		var found := PackedVector3Array()
 		for is_left: bool in [true, false]:
 			found.append(animal.global_transform.affine_inverse() * animal.paw_spot(is_left))
-		found.append(hips * (animal._left_leg * (animal._left_foot * LegJoints.SOLE)))
-		found.append(hips * (animal._right_leg * (animal._right_foot * LegJoints.SOLE)))
+		found.append(hips * (animal.left_leg.place * (animal.left_leg.foot * LegJoints.SOLE)))
+		found.append(hips * (animal.right_leg.place * (animal.right_leg.foot * LegJoints.SOLE)))
 		found.append(animal.trunk.head * Vector3(0, 0.2, 0.2))
 		found.append(chest * Vector3(0, 0.1, 0))
 		found.append(hips.origin)

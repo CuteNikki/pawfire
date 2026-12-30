@@ -68,7 +68,7 @@ static func _step(one: EveryWay, i: int) -> void:
 
 # Where a foot is, seen from its hips
 static func _foot(animal: Animal, is_left: bool) -> Transform3D:
-	return animal._left_leg * animal._left_foot if is_left else animal._right_leg * animal._right_foot
+	return animal.left_leg.place * animal.left_leg.foot if is_left else animal.right_leg.place * animal.right_leg.foot
 
 static func _foot_place(animal: Animal, is_left: bool) -> Transform3D: return animal.global_transform * animal.trunk.hips * _foot(animal, is_left)
 
