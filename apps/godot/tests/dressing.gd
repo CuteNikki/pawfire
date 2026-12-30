@@ -121,7 +121,7 @@ func _at_fires(size: Vector2) -> void:
 		var fire := Here.land.fires[i]
 		for turned in 8:
 			var way := turned * TAU / 8
-			_stand(fire.x + sin(way) * Player.COOK_AT, fire.z + cos(way) * Player.COOK_AT, way + PI)
+			_stand(fire.x + sin(way) * AtFire.COOK_AT, fire.z + cos(way) * AtFire.COOK_AT, way + PI)
 			_open(size)
 			hidden += int(not _sees_face(_from_the_front()))
 			if not _sees_face(_camera()): is_true(false, "%d wide, behind the flames at (%.0f, %.0f), from %d degrees" % [size.x, fire.x, fire.z, turned * 45])

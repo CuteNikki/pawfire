@@ -168,7 +168,7 @@ func _from_the_front(orbit: OrbitCamera) -> void:
 		Here.set_lit(i, true)
 		var fire := land.fires[i]
 		for turned in 24:
-			for away: float in [Player.COOK_AT, 2.5]:
+			for away: float in [AtFire.COOK_AT, 2.5]:
 				var way := turned * TAU / 24
 				var x := fire.x + sin(way) * away
 				var z := fire.z + cos(way) * away
