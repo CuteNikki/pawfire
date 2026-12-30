@@ -22,24 +22,28 @@ const LINE := 2.0
 const WAITS := 0.6
 
 # Two fingers may be a pinch instead of two thumbs, one that walks and one that looks around, if the second one lands so soon after the
-# first, in ms, and before that has gone further than this, in pixels
-const TOGETHER := 300
-const RESTS := 8.0
+# first, in seconds, and before that has gone further than this, in pixels
+const TOGETHER := 0.3
+const RESTS := 2.5
 # So close to each other, no two hands have their thumbs. And further apart sideways than that, no hand has two of its fingers.
-const CLOSE := 110.0
+const CLOSE := 90.0
 const APART := 350.0
-# In between, it's one once both have gone this far towards each other or away, and at most so much of that aside. It isn't anymore once
-# one of them has gone that far without it.
+# In between, it's one once both have gone this far towards each other or away, and at most so much of that aside. The second one has to
+# do so right after the first, in seconds, and before that has gone too far for it.
 const PINCHES := 8.0
 const ASKEW := 0.8
+const RIGHT_AFTER := 0.07
 const DECIDED := 40.0
-# Two next to each other lie as two thumbs do, so there both have to go at the same time: this share of the way of the other one. How
-# much higher than the other one of them is at most for that, as a share of how far apart they are.
-const LEVEL := 0.35
-const EVEN := 0.75
+# Two next to each other, one of them on the other side of the screen, lie as two thumbs do, and may walk one way and look the other at the
+# same moment, so those always walk. How much higher than the other one of them is at most for that, as a share of how far apart they are.
+const LEVEL := 0.5
+# When one of them is lifted and the other one stays for longer than this, in seconds, it wasn't a pinch after all
+const STAYS := 0.15
 
 # The finger that was on it until it turned out to be half of a pinch, which is for the camera from then on, or -1
 static var given := -1
+# The one that came back to it after that, which the camera has to forget, or -1
+static var taken := -1
 # How far it's pushed, at most 1
 var pushed := Vector2.ZERO
 var runs := false
@@ -54,9 +58,14 @@ var _middle := Vector2.ZERO
 var _knob := Vector2.ZERO
 # Where the fingers on the world have landed, when, and where they are now
 var _landed: Dictionary[int, Vector2] = {}
-var _since: Dictionary[int, int] = {}
+var _since: Dictionary[int, float] = {}
 var _at: Dictionary[int, Vector2] = {}
 var _may_pinch := false
+# When the first of the two began to move, or -1
+var _began := -1.0
+var _now := 0.0
+# For how long the finger that was given away has been the only one
+var _alone := 0.0
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -73,7 +82,12 @@ func _follow_setting(name: StringName) -> void: if name in [&"walk_side", &"stic
 func _is_wanted() -> bool: return is_on and Ui.device == &"touch" and not UiState.the.is_photo and not (Ui.root and Ui.root.has_keys())
 
 # Menus come and go without a word to anyone out here
-func _process(_seconds: float) -> void: look_again()
+func _process(seconds: float) -> void:
+	look_again()
+	_now += seconds
+	if _may_pinch: _judge()
+	_alone = _alone + seconds if given in _landed and _landed.size() == 1 else 0.0
+	if _alone > STAYS and visible: _take_back()
 
 # After something has changed that decides whether it's there
 func look_again() -> void:
@@ -93,9 +107,8 @@ func _corner() -> Vector2:
 
 # Its finger goes on with it over a hint, a button or a wheel, which would have what's done there for themselves
 func _input(event: InputEvent) -> void:
-	if not event is InputEventScreenTouch and not event is InputEventScreenDrag or event.index != _finger: return
-	if event is InputEventScreenDrag and input(event): get_viewport().set_input_as_handled()
-	elif event is InputEventScreenTouch and not event.pressed: input(event)
+	if event is InputEventScreenDrag and event.index == _finger and input(event): get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and not event.pressed and event.index in _landed: input(event)
 
 # Has to hear of fingers before the camera, which gets those this one leaves. Returns whether it was for this.
 func input(event: InputEvent) -> bool:
@@ -103,11 +116,7 @@ func input(event: InputEvent) -> bool:
 		look_again()
 		return _land(event) if event.pressed else _lift(event.index)
 	if not event is InputEventScreenDrag: return false
-	if event.index in _at:
-		if _may_pinch: _may_pinch = _at[event.index].distance_to(_landed[event.index]) < DECIDED
-		_at[event.index] = event.position
-	# They are heard of one after the other, so where they are only belongs together after the last one
-	if _may_pinch and event.index == _at.keys().max() and _is_pinch(): _give_up()
+	if event.index in _at: _at[event.index] = event.position
 	if event.index != _finger: return false
 	_push(event.position - _middle)
 	return true
@@ -115,9 +124,10 @@ func input(event: InputEvent) -> bool:
 func _land(event: InputEventScreenTouch) -> bool:
 	_landed[event.index] = event.position
 	_at[event.index] = event.position
-	_since[event.index] = Time.get_ticks_msec()
-	if event.index == given: given = -1
+	_since[event.index] = _now
+	_forget(event.index)
 	var is_mine := _grab(event)
+	_began = -1.0
 	_may_pinch = _finger >= 0 and _landed.size() == 2 and _came_together()
 	if not _may_pinch or not _is_close(): return is_mine
 	_give_up()
@@ -125,7 +135,7 @@ func _land(event: InputEventScreenTouch) -> bool:
 
 func _lift(index: int) -> bool:
 	for known: Dictionary in [_landed, _at, _since]: known.erase(index)
-	if index == given: given = -1
+	_forget(index)
 	_may_pinch = false
 	if index != _finger: return false
 	_let_go()
@@ -133,28 +143,48 @@ func _lift(index: int) -> bool:
 
 func _came_together() -> bool:
 	var both := _landed.keys()
-	if absi(_since[both[0]] - _since[both[1]]) > TOGETHER: return false
+	if absf(_since[both[0]] - _since[both[1]]) > TOGETHER: return false
 	return both.all(func(one: int) -> bool: return _at[one].distance_to(_landed[one]) < RESTS) and absf(_landed[both[0]].x - _landed[both[1]].x) < APART
 
 func _is_close() -> bool:
 	var both := _landed.values()
 	return (both[0] as Vector2).distance_to(both[1]) < CLOSE
 
+# Once a frame, as the fingers are heard of one after the other and where they are only belongs together after the last one
+func _judge() -> void:
+	var gone := _at.keys().map(func(one: int) -> float: return _at[one].distance_to(_landed[one]))
+	if gone.max() < RESTS: return
+	if _began < 0.0: _began = _now
+	if gone.min() < RESTS and _now - _began >= RIGHT_AFTER: _may_pinch = false
+	elif _is_pinch(): _give_up()
+	elif gone.max() > DECIDED: _may_pinch = false
+
 # Whether both go along the line between them, and against each other
 func _is_pinch() -> bool:
 	var both := _landed.keys()
 	var line := _landed[both[0]].direction_to(_landed[both[1]])
+	if absf(line.y) < LEVEL and not both.all(func(one: int) -> bool: return _is_on_its_side(_landed[one])): return false
 	var along: Array[float] = []
 	for one: int in both:
 		var gone := _at[one] - _landed[one]
 		along.append(gone.dot(line))
 		if absf(along[-1]) < PINCHES or absf(gone.cross(line)) > absf(along[-1]) * ASKEW: return false
-	if along[0] * along[1] > 0.0: return false
-	return absf(line.y) > LEVEL or minf(absf(along[0]), absf(along[1])) > maxf(absf(along[0]), absf(along[1])) * EVEN
+	return along[0] * along[1] < 0.0
+
+static func _forget(index: int) -> void:
+	if index == given: given = -1
+	if index == taken: taken = -1
 
 func _give_up() -> void:
 	given = _finger
 	_let_go()
+
+func _take_back() -> void:
+	taken = given
+	given = -1
+	_finger = taken
+	_middle = _corner() if Settings.of(&"stick_place") == &"corner" else _landed[_finger]
+	_push(_at[_finger] - _middle)
 
 func _grab(event: InputEventScreenTouch) -> bool:
 	if not visible or _finger >= 0: return false
@@ -163,12 +193,13 @@ func _grab(event: InputEventScreenTouch) -> bool:
 	if stays:
 		if event.position.distance_to(middle) >= WIDTH * _size_now() * GRASP: return false
 	else:
-		var from_side := event.position.x if Settings.of(&"walk_side") == &"left" else size.x - event.position.x
-		if from_side >= size.x * AREA_WIDTH or event.position.y <= size.y * AREA_TOP: return false
+		if not _is_on_its_side(event.position) or event.position.y <= size.y * AREA_TOP: return false
 	_finger = event.index
 	_middle = middle
 	_push(event.position - middle)
 	return true
+
+func _is_on_its_side(at: Vector2) -> bool: return (at.x if Settings.of(&"walk_side") == &"left" else size.x - at.x) < size.x * AREA_WIDTH
 
 func _push(by: Vector2) -> void:
 	var its_size := _size_now()

@@ -110,6 +110,8 @@ func _init() -> void:
 func input(event: InputEvent) -> void:
 	# What the engine makes of fingers for menus
 	if event.device == InputEvent.DEVICE_ID_EMULATION: return
+	# The stick has it again
+	_fingers.erase(TouchStick.taken)
 	if event is InputEventMouseButton: _press(event)
 	elif event is InputEventMouseMotion: _move(event)
 	elif event is InputEventScreenTouch:
