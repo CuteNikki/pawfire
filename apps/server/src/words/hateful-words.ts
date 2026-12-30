@@ -35,7 +35,6 @@ export const HATEFUL = [
   'jiggerboo*',
   'spearchucker*',
   'shitskin*',
-  'nigur',
   'niigr',
   'buschneger*',
   'negersau*',
@@ -54,7 +53,6 @@ export const HATEFUL = [
   // Against trans people
   'shemale*',
   // Against Asian people
-  'gooks',
   'slanteye*',
   'reisfresser*',
   // Against Turkish and Arab people, and Muslims
@@ -67,8 +65,6 @@ export const HATEFUL = [
   'kuemmeltuerk*',
   // Against Roma
   'zigeunerpack*',
-  // Against Latino people
-  'wetback*',
   // Nazi salutes, only as whole words
   'heil hitler',
   'heilhitler',
@@ -88,6 +84,8 @@ export const DOUBTFUL = [
   'nigerr',
   // Close to Niger, and a nickname
   'niiger',
+  // With a q, one key from a French word
+  'nigur',
   'niggs',
   // An l for an i, which no other word has there. Elsewhere, an l is always one.
   'nlgger*',
@@ -129,6 +127,9 @@ export const DOUBTFUL = [
   // Against others. Some are also something sticky, a crack, a zipper, slime, a towel, how
   // eyes look, or people who like beans or are good with camels.
   'gook',
+  // One key from "books" and "setback"
+  'gooks',
+  'wetback*',
   'camel jockey',
   'camel jockies',
   'rag head',
@@ -222,6 +223,8 @@ export const INSULTED = [
 export const HARMLESS = [
   // English
   'snigger*',
+  // Niagara with a slip of a finger
+  'niqgara*',
   'niggard*',
   'faggoting',
   // Italian: little bundles

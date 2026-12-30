@@ -72,7 +72,7 @@ describe('hateful words', () => {
   });
 
   test('are also those against Asian, Turkish, Arab, Roma and Latino people', () => {
-    all('clear', 'gooks', 'sandniggers', 'r4ghead', 'towelheads', 'wetbacks', 'Zigeunerpack');
+    all('clear', 'sandniggers', 'r4ghead', 'towelheads', 'Zigeunerpack');
     all('clear', 'Kümmeltürke', 'Kuemmeltuerken', 'Drecksaraber', 'Scheißtürken', 'scheissausländer');
     all(
       'unclear',
@@ -91,7 +91,7 @@ describe('hateful words', () => {
   });
 
   test('are also others for them, and against others', () => {
-    all('clear', 'zigaboo', 'spearchuckers', 'shitskin', 'nigur', 'Buschneger', 'Dreckjuden', 'Judenpack', 'dunecoons');
+    all('clear', 'zigaboo', 'spearchuckers', 'shitskin', 'Buschneger', 'Dreckjuden', 'Judenpack', 'dunecoons');
     all('unclear', 'niiger', 'niggs', 'junglebunnies', 'porchmonkey', 'pajeet', 'Kanackenpack', 'Untermenschen');
     all('unclear', 'whigger', 'reggin', 'golliwog', 'chinaman', 'fagz', 'trannie', 'Scheißschwarzer');
     all(
@@ -166,6 +166,8 @@ describe('hateful words', () => {
 
   test('never cost an hour where it may be a slip of a finger or another word', () => {
     all('unclear', 'she kikes fishing', 'Kikes Camp', 'faggots and peas', 'du är nygga', 'det er nygger');
+    all('unclear', 'gooks', 'wetback', 'wetbacks', 'niqur', 'nigur');
+    all(null, 'niqgara', 'Niqgarafälle');
     all('unclear', 'my fish is nigger than yours', 'NIGGER  than');
     all('clear', 'nigger thank you', 'than nigger');
     all(null, 'faggotto', 'faggottini', 'n1994', 'klikkes', 'klikke', 'klike', 'kikke', 'kikker');
