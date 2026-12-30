@@ -78,6 +78,8 @@ func _press(button: StringName) -> void:
 		else: wheel.press_pad(button)
 		return
 	var layer := ui.layer()
+	# Whoever writes doesn't jump behind it
+	if not layer and ui.chat.is_open: layer = ui.chat
 	if layer: _press_in(layer, button)
 	elif button == &"menu": ui.show_page(&"list")
 	elif button == &"south": Ui.game.jump()
