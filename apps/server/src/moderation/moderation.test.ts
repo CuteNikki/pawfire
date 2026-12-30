@@ -295,6 +295,28 @@ describe.skipIf(!url)('moderation', () => {
     expect(await list()).toHaveLength(5);
   });
 
+  test('someone hears what still keeps them from writing when something else is over', async () => {
+    visit('mod');
+    const ben = visit('ben');
+    await act('mod', 'ben', 'chat', 24);
+    const [day] = (await moderation.answer(visitorOf('mod'))).measures;
+    moderation.silence('ben', 'what a word');
+    const until = clock.now + HOUR;
+    await Bun.sleep(50);
+    expect(ben.heard.at(-1)).toMatchObject({ type: 'bars', bars: { chat: { until: clock.now + 24 * HOUR } } });
+    const before = ben.heard.length;
+    await moderation.lift(visitorOf('mod'), day?.id ?? '');
+    const bar = { reason: 'other' as const, note: "a word that isn't allowed here", until };
+    expect(ben.heard.slice(before)).toEqual([{ type: 'bars', bars: { chat: bar } }]);
+    // Nothing is new to them if it's the shorter one that is over
+    await act('mod', 'ben', 'chat', 24);
+    const again = ben.heard.length;
+    clock.now += HOUR;
+    moderation.goOn();
+    expect(ben.heard.slice(again)).toEqual([]);
+    expect(moderation.mayWrite('ben')).toBe(false);
+  });
+
   test('whoever looks after the game can quote someone', async () => {
     for (const who of ['mod', 'dev'] as const) {
       visit(who);

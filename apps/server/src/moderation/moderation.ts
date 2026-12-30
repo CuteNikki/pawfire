@@ -104,6 +104,8 @@ const isSame = (one: Ids, other: Ids | null) =>
   other !== null &&
   ((one.discordId !== null && one.discordId === other.discordId) ||
     (one.steamId !== null && one.steamId === other.steamId));
+/** Until when, which can be forever. */
+const lasts = ({ until }: Taken) => until?.getTime() ?? Infinity;
 const barOf = ({ reason, note, until }: Taken): Bar => ({ reason, note, until: until?.getTime() ?? null });
 
 /** Looks after the whole game: who can't play, talk or write, who does something about it, and what gets reported. */
@@ -182,11 +184,10 @@ export class Moderation {
 
   /** What keeps someone from something, if anything does: what lasts the longest. */
   private banOf(who: Person, kind: Ban) {
-    const until = (ban: Taken) => ban.until?.getTime() ?? Infinity;
     return this.bans
       .values()
-      .filter((ban) => ban.measure === kind && until(ban) > this.now() && this.isAbout(ban, who))
-      .reduce<Taken | null>((longest, ban) => (longest && until(longest) >= until(ban) ? longest : ban), null);
+      .filter((ban) => ban.measure === kind && lasts(ban) > this.now() && this.isAbout(ban, who))
+      .reduce<Taken | null>((longest, ban) => (longest && lasts(longest) >= lasts(ban) ? longest : ban), null);
   }
 
   private barsOf(who: Person) {
@@ -640,8 +641,13 @@ export class Moderation {
     this.passing.clear(ban.id);
     const { measure, reason, note } = ban;
     for (const one of those) {
-      // There may be another one
-      if (!isBan(measure) || this.banOf(one, measure)) continue;
+      if (!isBan(measure)) continue;
+      const other = this.banOf(one, measure);
+      if (other) {
+        // They only knew of what lasted the longest
+        if (lasts(ban) >= lasts(other)) one.send({ type: 'bars', bars: this.barsOf(one) });
+        continue;
+      }
       one.send({ type: 'measure', measure, reason, note, until: null, lifted: true });
       one.send({ type: 'bars', bars: this.barsOf(one) });
       const visit = this.visits.get(one.player);
