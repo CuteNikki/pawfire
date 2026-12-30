@@ -170,8 +170,10 @@ func _play(seconds: float, now: Now) -> void:
 	if _player == null:
 		if not _kept.has(piece):
 			if ResourceLoader.load_threaded_get_status(MADE % piece) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
-			_kept[piece] = ResourceLoader.load_threaded_get(MADE % piece)
-		var stream := _kept[piece]
+			var loaded: AudioStream = ResourceLoader.load_threaded_get(MADE % piece)
+			# If that didn't work, it's tried anew the next time
+			if loaded: _kept[piece] = loaded
+		var stream: AudioStream = _kept.get(piece)
 		if stream == null or _is_leaving:
 			_end()
 			return
