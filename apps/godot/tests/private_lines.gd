@@ -33,7 +33,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _in_any_order]:
+	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _new_line_for_new_party, _in_any_order]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -243,6 +243,28 @@ func _joined_since() -> void:
 		UiState.the.change({ &"party": _party("p") })
 		await _enter()
 		is_equal(_read(), [[], {}, {}, []], "they are asked first")
+
+# But a line that's begun after they joined is for the new one, without a question
+func _new_line_for_new_party() -> void:
+	UiState.the.change({ &"phase": &"menu", &"players": {}, &"party": _party("p") })
+	await process_frame
+	chat.open()
+	ChatTalk.pick({}, true)
+	await _letters("one")
+	_press(KEY_ENTER)
+	UiState.the.change({ &"party": _party("q") })
+	await _letters("two")
+	_press(KEY_ENTER)
+	is_equal(Ui.game.to_party, ["one", "two"], "after one that was sent, in the chat that stays open")
+	await _begin()
+	UiState.the.change({ &"party": _party("p") })
+	await _letters("x")
+	await _goes([KEY_BACKSPACE, KEY_ESCAPE])
+	UiState.the.change({ &"party": _party("q") })
+	chat.open()
+	await _letters("/pc three")
+	await _enter()
+	is_equal(Ui.game.to_party, ["three"], "after one that was taken away again")
 
 # --- In any order
 
