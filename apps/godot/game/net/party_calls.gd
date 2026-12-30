@@ -106,8 +106,12 @@ func decline(id: String) -> bool: return await change("DELETE", "/invites/" + id
 
 func leave() -> bool:
 	var worked := await change("DELETE")
-	if worked: session.chat.add_line("", "You left the party")
+	if worked: tell_left()
 	return worked
+func tell_left() -> void: session.chat.add_line("", "You left the party")
+
+# Blocking someone in the party ends being in it together, by the id they are known by. Only its leader stays, and they go.
+func leaves_by_blocking(id: String) -> bool: return has_member(id) and not is_leader()
 
 # Whether the player goes where the leader goes
 func set_comes_along(on: bool) -> bool: return await change("PUT", "", { comesAlong = on })
