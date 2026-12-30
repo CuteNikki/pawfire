@@ -301,12 +301,13 @@ static func people_for(command: String, others: Array, circle: Dictionary) -> Di
 	return { people = others, nobody = "Nobody else here has that name" }
 
 # Who of them a text begins with, { to }, or only an `error`. A name that several have doesn't say who is meant, and if the one
-# who is meant has left, it's nobody else. What comes after the name is only fine if it `goes_on`, as it may be the rest of
-# the name of someone who isn't there.
-static func whom(typed: String, asked: Dictionary, circle: Dictionary, goes_on := false) -> Dictionary:
+# who is meant has left, it's nobody else. Another word after the name may belong to the name of someone who isn't there, so
+# `after` those commands it isn't done. Anything else, such as "<3", doesn't matter.
+static func whom(typed: String, asked: Dictionary, circle: Dictionary, after := "") -> Dictionary:
 	var meant: Dictionary = circle.get("meant", {})
 	var to := Mentions.name_at_start(typed, asked.people + ([meant] if meant else []) + circle.get("seen", []))
-	if not to or not goes_on and typed.substr(to.name.length()).strip_edges(): return { error = asked.nobody }
+	if not to: return { error = asked.nobody }
+	if after and Mentions.letter.search(typed.substr(to.name.length()).strip_edges()): return { error = "Write only the name after " + after }
 	var called: Array = asked.people.filter(func(one: Dictionary) -> bool: return one.name.to_lower() == to.name.to_lower())
 	if meant and meant.name.to_lower() == to.name.to_lower():
 		for one: Dictionary in called: if same_person(one, meant): return { to = one }
@@ -325,12 +326,12 @@ static func read_friend(typed: String, others: Array, circle: Dictionary) -> Dic
 	if action in ["", "list"]: return { name = "friend", action = "list" }
 	var anyone := people_for("", others, circle)
 	if not FRIEND_WORDS.has(action) and is_name(typed, anyone.people):
-		var one := whom(typed.trim_prefix("@"), anyone, circle)
+		var one := whom(typed.trim_prefix("@"), anyone, circle, "/friend")
 		return one if one.has("error") else { name = "friend", action = "accept" if one.to in circle.asking else "add", to = one.to }
 	if not FRIEND_WORDS.has(action): return { error = "Try /friend with one of these: " + one_of_these(FRIEND_WORDS.keys()) }
 	if action == "add" and circle.inMenu: return { error = AT_CAMP }
 	if not named: return { error = "Write it like this: /friend %s @name" % action }
-	var found_one := whom(named, people_for(action, others, circle), circle)
+	var found_one := whom(named, people_for(action, others, circle), circle, "/friend " + action)
 	return found_one if found_one.has("error") else { name = "friend", action = action, to = found_one.to }
 
 # Whom something about a party can be about. Without a word such as "invite", it's whom /party can be about.
@@ -350,7 +351,7 @@ static func read_party(typed: String, others: Array, circle: Dictionary) -> Dict
 	var action: String = PARTY_ALIASES.get(said, said)
 	var anyone := people_for_party("", others, circle)
 	if not PARTY_WORDS.has(action) and is_name(typed, anyone.people):
-		var one := whom(typed.trim_prefix("@"), anyone, circle)
+		var one := whom(typed.trim_prefix("@"), anyone, circle, "/party")
 		if one.has("error"): return one
 		if not one.to in circle.invites: return { name = "party", action = "invite", to = one.to }
 		# Nobody leaves the party they are in by only a name
@@ -362,7 +363,7 @@ static func read_party(typed: String, others: Array, circle: Dictionary) -> Dict
 	# There's mostly only one to answer
 	var only: Dictionary = circle.invites[0] if action in ["join", "decline"] and circle.invites.size() == 1 else {}
 	if not named and not only: return { error = "Write it like this: /party %s @name" % action }
-	var found_one := whom(named, people_for_party(action, others, circle), circle) if named else { to = only }
+	var found_one := whom(named, people_for_party(action, others, circle), circle, "/party " + said) if named else { to = only }
 	return found_one if found_one.has("error") else { name = "party", action = action, to = found_one.to }
 
 # An emote, and for a dance also which one
@@ -441,7 +442,7 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 		"partychat": return { name = "partychat", text = rest.strip_edges() }
 	var words := rest.trim_prefix("@")
 	if not words: return { error = "Write it like this: " + usage_of(command) }
-	var found_one := whom(words, people_for(command.name, others, circle), circle, command.name in GOES_ON)
+	var found_one := whom(words, people_for(command.name, others, circle), circle, "" if command.name in GOES_ON else "/" + typed.to_lower())
 	if found_one.has("error"): return found_one
 	var to: Dictionary = found_one.to
 	if command.name == "volume": return read_volume(to, words.substr(to.name.length()).strip_edges())

@@ -156,7 +156,9 @@ func gone_ones() -> void:
 		is_equal(Commands.read(line + " @Bee Two", [bee], staff.merged({ meant = two }, true)), { error = "Bee Two isn't there anymore" }, line + " for one with a longer name")
 		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = { name = "Bee" } }, true)), { error = "There is more than one Bee. Type @ and pick the right one from the list" }, line + " when nobody was picked of two")
 		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = two }, true)).get("to"), bee, line + " for someone else after all")
-		if not line.trim_prefix("/") in Commands.GOES_ON: is_true(Commands.read(line + " @Bee Two", [bee], staff).has("error"), line + " for a name nobody has")
+		if not line.trim_prefix("/") in Commands.GOES_ON: 
+			is_equal(Commands.read(line + " @Bee Two", [bee], staff), { error = "Write only the name after " + line }, line + " for what may be another name")
+			for rest: String in [" <3", "!", " , :)"]: is_equal(Commands.read(line + " @Bee" + rest, [bee], staff).get("to"), bee, line + " with a bit more than the name")
 	for way: Array in [["/party kick", "party"], ["/party promote", "party"], ["/party decline", "invites"], ["/friend remove", "friends"], ["/friend accept", "asking"], ["/unblock", "blocked"]]:
 		is_equal(Commands.read(way[0] + " @Bee", [], staff.merged({ way[1]: [bee], "meant": { id = "p3", name = "Bee" } }, true)), { error = "Bee isn't there anymore" }, way[0] + " for another one of that name")
 	is_equal(Commands.read("/block @Bee", [bee], staff.merged({ meant = { id = "f1", name = "Bee", player = "p1" } }, true)).to, bee, "the same one by another id")
