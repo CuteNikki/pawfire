@@ -12,5 +12,6 @@ func begins(now: float, today := CampTime.calendar()) -> bool:
 	_looks_at = now + EVERY
 	var date := CampTime.local_date(today)
 	var is_new: bool = _year > 0 and date.year > _year and date.month == 1 and date.day == 1
-	_year = date.year
+	# A clock that's set back doesn't bring it twice
+	_year = maxi(_year, date.year)
 	return is_new
