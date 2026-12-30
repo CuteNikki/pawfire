@@ -7,6 +7,7 @@ const NUMBERED: Array[Array] = [
 	[0x045e, 0x028e, "Xbox 360 Controller", &"xbox_360"], [0x045e, 0x0719, "Xbox 360 Wireless Receiver", &"xbox_360"], [0x046d, 0xc21d, "Logitech Gamepad F310", &"xbox_360"],
 	[0x054c, 0x0ce6, "DualSense Wireless Controller", &"playstation_5"], [0x054c, 0x0df2, "DualSense Edge Wireless Controller", &"playstation_5"],
 	[0x054c, 0x05c4, "PS4 Controller", &"playstation_4"], [0x054c, 0x09cc, "Sony Interactive Entertainment Wireless Controller", &"playstation_4"],
+	[0x1532, 0x0401, "Razer Panthera", &"playstation_4"],
 	[0x054c, 0x0268, "Sony PLAYSTATION(R)3 Controller", &"playstation_3"], [0x054c, 0xffff, "A new one", &"playstation_5"],
 	[0x057e, 0x2009, "Nintendo Switch Pro Controller", &"switch"], [0x057e, 0x2006, "Nintendo Switch Joy-Con (L)", &"switch"], [0x057e, 0x2008, "Nintendo Switch Joy-Con (L/R)", &"switch"],
 	[0x0f0d, 0x00c1, "HORIPAD", &"switch"], [0x057e, 0x0337, "Nintendo GameCube Controller", &"switch"], [0x057e, 0xffff, "A new one", &"switch"],

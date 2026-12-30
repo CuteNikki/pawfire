@@ -241,7 +241,7 @@ async function numberOf(file: string) {
 }
 
 const list = await (await fetch(KNOWN)).text();
-const known = [...list.matchAll(/^\s*\{ MAKE_CONTROLLER_ID ?\( ?0x(\w{4}), 0x(\w{4}) \), k_eControllerType_(\w+)/gm)];
+const known = [...list.matchAll(/^\s*\{ MAKE_CONTROLLER_ID ?\( ?0x(\w{4}), 0[xX](\w{4}) \), k_eControllerType_(\w+)/gm)];
 if (known.length < 500) throw new Error("SDL's list looks different now");
 const given = new Set(Object.values(CONTROLLERS).flatMap(({ numbers = [] }) => numbers));
 
