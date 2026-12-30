@@ -24,9 +24,13 @@ const OFF := 1.0 / 60
 # The calendar's clock
 static func calendar() -> float: return Time.get_unix_time_from_system() * 1000
 
+# How many minutes the player's clock is ahead of UTC right now. Godot's own `bias` is an hour off where it's behind by half an hour, as
+# in Newfoundland, on Linux and in browsers, but what the clock says is right everywhere.
+static func offset() -> int:
+	return roundi((Time.get_unix_time_from_datetime_string(Time.get_datetime_string_from_system()) - Time.get_unix_time_from_system()) / 60)
+
 # What the calendar says where the player is
-static func local_date(moment := calendar()) -> Dictionary:
-	return Time.get_datetime_dict_from_unix_time(floori(moment / 1000) + int(Time.get_time_zone_from_system().bias) * 60)
+static func local_date(moment := calendar()) -> Dictionary: return Time.get_datetime_dict_from_unix_time(floori(moment / 1000) + offset() * 60)
 
 # Any number of hours as a time of day
 static func as_hour(hours: float) -> float: return fmod(fmod(hours, HOURS) + HOURS, HOURS)

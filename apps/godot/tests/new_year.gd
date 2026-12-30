@@ -17,7 +17,7 @@ func run() -> void:
 
 # What the player's clock says, as a moment on the calendar
 func moment(text: String) -> float:
-	return (Time.get_unix_time_from_datetime_string(text) - int(Time.get_time_zone_from_system().bias) * 60) * 1000.0
+	return (Time.get_unix_time_from_datetime_string(text) - CampTime.offset() * 60) * 1000.0
 
 func midnight() -> void:
 	var one := NewYear.new()
