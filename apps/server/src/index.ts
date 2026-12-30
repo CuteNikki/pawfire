@@ -159,9 +159,14 @@ function endLines(sessions: readonly string[]) {
     if (socket.data.session !== null && sessions.includes(socket.data.session))
       sendAway(socket, CLOSE_AGAIN, 'They signed out');
 }
-/** Sessions also run out by themselves, or end at another server. */
+/** Sessions also run out by themselves, or end at another server. Whoever is about to join is asked for theirs then. */
 async function endOldLines() {
-  const sessions = new Set([...lines].map(({ data }) => data.session).filter((session) => session !== null));
+  const sessions = new Set(
+    [...lines]
+      .filter(({ data }) => data.joining)
+      .map(({ data }) => data.session)
+      .filter((session) => session !== null),
+  );
   if (sessions.size) endLines((await visitors?.ended([...sessions])) ?? []);
 }
 /** An account is gone, and whoever plays with it is a guest. */

@@ -329,6 +329,23 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [annas, benInTheMenu, back, inTheMenu]) close();
   });
 
+  test('whoever comes with a session that is over is not sent away before they join, and is a guest', async () => {
+    const anna = await person('anna');
+    await sql`DELETE FROM sessions WHERE account_id = ${anna.id}`;
+    const annas = await connect(anna);
+    await Bun.sleep(3 * MOMENT);
+    expect(annas.seen.closed).toBeNull();
+    const player = await annas.join(null);
+    await Bun.sleep(3 * MOMENT);
+    expect(annas.seen.closed).toBeNull();
+    const ben = await person('ben');
+    const bens = await connect(ben);
+    await bens.join(null);
+    await Bun.sleep(MOMENT);
+    expect((await ask(ben, 'POST', 'friends', { player })).body).toEqual({ result: 'guest' });
+    for (const { close } of [annas, bens]) close();
+  });
+
   test('whoever deletes their account has nothing to say anymore, and neither have those they picked', async () => {
     const [anna, ben, cleo] = [await person('anna'), await person('ben'), await person('cleo')];
     const code = await makeCamp(anna);
