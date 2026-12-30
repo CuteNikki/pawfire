@@ -78,11 +78,11 @@ describe.skipIf(!url)('signing in with the program', () => {
   function program(home?: string) {
     const one = device(home);
     const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
-    const start = async () => {
-      const { body } = await one.post('/api/program-sign-in', { secretHash: hash(secret), device: 'linux' });
+    const start = async (port?: unknown) => {
+      const { body } = await one.post('/api/program-sign-in', { secretHash: hash(secret), device: 'linux', port });
       return String(body['code']);
     };
-    const fetchSession = () => one.post('/api/program-sign-in/session', { secret });
+    const fetchSession = (grant?: unknown) => one.post('/api/program-sign-in/session', { secret, grant });
     return { ...one, secret, start, fetchSession };
   }
 
@@ -108,7 +108,7 @@ describe.skipIf(!url)('signing in with the program', () => {
     // The code doesn't stay in the address
     expect((await mine.open(code)).headers.get('Location')).toBe(`${ORIGIN}/link`);
     expect(await mine.page()).toContain('Continue with Discord');
-    expect(await mine.signIn('111')).toBe(`${ORIGIN}/link`);
+    expect(await mine.signIn('111')).toBe(`${ORIGIN}/link?signed-in`);
     const asked = await mine.page();
     for (const text of [code, 'a Linux computer', 'someone', 'Is this your game?']) expect(asked).toContain(text);
     expect((await game.fetchSession()).body).toEqual({ status: 'waiting' });
@@ -122,6 +122,71 @@ describe.skipIf(!url)('signing in with the program', () => {
     expect(await game.account()).toEqual({ status: 'guest' });
     expect(await mine.account()).toMatchObject({ status: 'signed-in' });
     expect((await game.fetchSession()).body).toEqual({ status: 'over' });
+  });
+
+  /** Where a browser is sent, as [address without the grant, grant]. */
+  const handed = (response: Response) => {
+    const to = new URL(response.headers.get('Location') ?? '');
+    const grant = to.searchParams.get('grant') ?? '';
+    return [to.href.replace(grant, '(grant)'), grant] as const;
+  };
+
+  test('hands it to the program on the same computer, without a code to compare', async () => {
+    const [game, mine] = [program(), browser()];
+    await mine.signIn('131', '/api/auth/discord');
+    const code = await game.start(51_234);
+    await mine.open(code);
+    const asked = await mine.page();
+    for (const text of ['Continue', 'someone', 'this computer']) expect(asked).toContain(text);
+    expect(asked).not.toContain('class="code"');
+    const [address, grant] = handed(await mine.say(true, code));
+    expect(address).toBe('http://127.0.0.1:51234/?grant=(grant)');
+    // Only the program that gets it can do something with that, and only with its secret
+    expect((await game.fetchSession()).body).toEqual({ status: 'waiting' });
+    for (const wrong of [code, 5, 'x'.repeat(43)]) {
+      expect((await game.fetchSession(wrong)).body).toEqual({ status: 'waiting' });
+    }
+    const thief = program();
+    await thief.start(51_234);
+    expect((await thief.fetchSession(grant)).body).toEqual({ status: 'waiting' });
+    expect((await game.fetchSession(grant)).body).toEqual({ status: 'accepted' });
+    expect(await game.account()).toMatchObject({ status: 'signed-in', id: (await mine.account()).id });
+    expect((await game.fetchSession(grant)).body).toEqual({ status: 'over' });
+  });
+
+  test('leads those who are not signed in to Discord and from there to the program', async () => {
+    const [game, mine] = [program(), browser()];
+    await mine.open(await game.start(51_235));
+    expect((await mine.go('/link')).headers.get('Location')).toBe(`${ORIGIN}/api/auth/discord/program`);
+    // Someone who doesn't want to there isn't sent back again and again
+    expect(await (await mine.go('/link?sign-in=canceled')).text()).toContain('Continue with Discord');
+    expect(await mine.signIn('132')).toBe(`${ORIGIN}/link?signed-in`);
+    const [address, grant] = handed(await mine.go('/link?signed-in'));
+    expect(address).toBe('http://127.0.0.1:51235/?grant=(grant)');
+    expect((await game.fetchSession(grant)).body).toEqual({ status: 'accepted' });
+  });
+
+  test('still has codes compared when the program may be somewhere else', async () => {
+    const [game, phone, mine] = [program(), browser(), browser()];
+    const code = await game.start(51_236);
+    await phone.signIn('133');
+    await phone.send('/link/code', { code });
+    expect(await phone.page()).toContain('Does it show this code?');
+    // Nor from a link on another website
+    await mine.signIn('134');
+    await mine.open(code, 'cross-site');
+    expect(await mine.page()).toContain('Type the code');
+    expect((await phone.say(true, code)).headers.get('Location')).toBe(`${ORIGIN}/link/done`);
+    expect((await game.fetchSession()).body).toEqual({ status: 'accepted' });
+  });
+
+  test('takes no place to listen that makes no sense', async () => {
+    for (const port of [80, 70_000, 1.5, '51234', '@elsewhere.test', null]) {
+      const [game, mine] = [program(), browser()];
+      await mine.signIn('135');
+      await mine.open(await game.start(port));
+      expect(await mine.page()).toContain('Is this your game?');
+    }
   });
 
   test('works with a code that is typed in on another device', async () => {
@@ -258,7 +323,7 @@ describe.skipIf(!url)('signing in with the program', () => {
     expect(await back('code=1&state=program.made-up')).toBe(`${ORIGIN}/link?sign-in=failed`);
     await mine.go('/api/auth/discord/program?other');
     const state = mine.cookies.get('sign-in') ?? '';
-    expect(await back(`error=access_denied&state=${state}`)).toBe(`${ORIGIN}/link`);
+    expect(await back(`error=access_denied&state=${state}`)).toBe(`${ORIGIN}/link?sign-in=canceled`);
   });
 
   test('looks like the game', async () => {

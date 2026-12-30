@@ -22,6 +22,22 @@ describe('signing in with the program', () => {
     expect(signIns.take('mine')).toEqual({ status: 'over' });
   });
 
+  test('hands an account over only with what the browser has brought', () => {
+    const { signIns } = setUp();
+    const code = signIns.start(hash('mine'), 'linux', null, 50_000)?.code ?? '';
+    const first = signIns.handOver(code, 'mochi');
+    // Whoever presses twice, or picks another account
+    const second = signIns.handOver(code, 'biscuit');
+    expect(second?.port).toBe(50_000);
+    for (const grant of [undefined, '', first?.grant]) {
+      expect(signIns.take('mine', grant)).toEqual({ status: 'waiting' });
+    }
+    expect(signIns.take('other', second?.grant)).toEqual({ status: 'over' });
+    expect(signIns.take('mine', second?.grant)).toEqual({ status: 'accepted', account: 'biscuit' });
+    expect(signIns.accept(code, 'mochi')).toBe(false);
+    expect(signIns.handOver(code, 'mochi')).toBeNull();
+  });
+
   test('takes one yes, which nobody else can change', () => {
     const { signIns, start } = setUp();
     const code = start('mine')?.code ?? '';

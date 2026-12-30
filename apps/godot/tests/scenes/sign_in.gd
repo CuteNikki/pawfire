@@ -1,6 +1,6 @@
 extends Node
 # The whole game, whose player signs in with a browser: see tools/compare/run-program.ts, which is that browser. It finds
-# what to do there in SAYS: yes, no or nothing. Not headless, it leaves pictures of what the menu shows.
+# what to do there in SAYS: yes, no, nothing, or fresh for a browser that isn't signed in. Not headless, it leaves pictures of what the menu shows.
 
 const PATIENCE := 20.0
 
@@ -50,6 +50,9 @@ func run() -> void:
 		main.ui.show_page(&"account")
 		await press("Sign out")
 		await until(func() -> bool: return session.account == "guest" and session.api.cookies.is_empty(), "signed out")
+		OS.set_environment("SAYS", "fresh")
+		await press("Continue with Discord")
+		await until(func() -> bool: return session.account == "signed-in" and session.signing_in.is_empty(), "signed in without a press in the browser")
 		return
 	session.update({ my_name = "Ada" })
 	main.ui.show_page(&"account")

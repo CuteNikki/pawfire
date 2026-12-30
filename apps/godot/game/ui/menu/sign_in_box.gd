@@ -21,12 +21,14 @@ func render() -> Variant:
 	], 16)
 
 func _waiting(signing_in: Dictionary) -> Dictionary:
+	var is_easy: bool = signing_in.get("is_easy", false)
 	return H.column([
-		H.text("Go on in your browser. It asks whether this is your game, which has this code:", &"Large"),
-		H.panel(&"MutedBox", H.label(signing_in.code, &"Code", { &"size_flags_horizontal": H.FILL, &"horizontal_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"custom_minimum_size": Vector2(0, 48), &"vertical_alignment": VERTICAL_ALIGNMENT_CENTER })),
+		H.text("Go on in your browser. After that, you're signed in here." if is_easy else "Go on in your browser. It asks whether this is your game, which has this code:", &"Large"),
+		null if is_easy else H.panel(&"MutedBox", H.label(signing_in.code, &"Code", { &"size_flags_horizontal": H.FILL, &"horizontal_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"custom_minimum_size": Vector2(0, 48), &"vertical_alignment": VERTICAL_ALIGNMENT_CENTER })),
 		H.grid(2, [
 			H.button("Open again", &"Primary", Ui.game.open_sign_in, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 			H.button("Cancel", &"Outline", Ui.game.cancel_sign_in, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 		]),
-		H.text("No browser here? Open %s on another device and type the code there." % signing_in.address, &"Muted"),
+		H.text(("No browser here? Open %s on another device and type %s there." % [signing_in.address, signing_in.code]) if is_easy else
+			"No browser here? Open %s on another device and type the code there." % signing_in.address, &"Muted"),
 	], 16)

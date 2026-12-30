@@ -12,7 +12,8 @@ const POLICY = [
   "style-src 'self'",
   "font-src 'self'",
   "img-src 'self' https://cdn.discordapp.com",
-  "form-action 'self'",
+  // Where the program listens is where a form of `continueHere` leads to
+  "form-action 'self' http://127.0.0.1:*",
   "base-uri 'none'",
   // Another website could put it below something else to click on
   "frame-ancestors 'none'",
@@ -76,6 +77,18 @@ function whole(title: string, content: Html, status = 200) {
   return new Response(text, { status, headers: HEADERS });
 }
 
+interface SignedIn {
+  id: string;
+  person: { name: string; picture: string } | null;
+}
+const personOf = ({ person }: SignedIn) =>
+  html`<div class="person">
+    ${person && html`<img src="${person.picture}" alt="" width="44" height="44" referrerpolicy="no-referrer" />`}
+    <p>
+      <strong>${person?.name ?? 'Your account'}</strong>
+      <a href="/api/auth/discord/program?other">Use another account</a>
+    </p>
+  </div>`;
 const codeOf = ({ code }: SignIn) => html`<p class="code">${code}</p>`;
 
 /** The pages for signing in with the program. `website` has the terms and the privacy policy. */
@@ -113,34 +126,42 @@ export function pages({ website }: { website: string | null }) {
         problem ? 400 : 200,
       ),
 
-    signInFirst: (signIn: SignIn, hasFailed: boolean) =>
+    /** `isHere` when the program is on the same computer, which nobody has to make sure of with a code then. */
+    signInFirst: (signIn: SignIn, hasFailed: boolean, isHere = false) =>
       whole(
         'Sign in to the game',
-        html`<p>Pawfire on ${DEVICES[signIn.device]} wants to sign in. It shows this code:</p>
-          ${codeOf(signIn)}
+        html`${
+            isHere
+              ? html`<p>Pawfire on this computer wants to sign in.</p>`
+              : html`<p>Pawfire on ${DEVICES[signIn.device]} wants to sign in. It shows this code:</p>
+                  ${codeOf(signIn)}`
+          }
           <a class="button primary" href="/api/auth/discord/program">${DISCORD} Continue with Discord</a>
           ${hasFailed && html`<p class="problem" role="alert">Signing in didn't work. Please try again.</p>`}
-          <p class="muted">You'll be asked once more after that, before the game gets into your account.</p>
+          ${!isHere && html`<p class="muted">You'll be asked once more after that, before the game gets into your account.</p>`}
           ${terms}`,
       ),
 
+    /** For the program on the same computer. */
+    continueHere: (signIn: SignIn, account: SignedIn) =>
+      whole(
+        'Sign in to the game',
+        html`<p>Pawfire on this computer wants to sign in with this account:</p>
+          ${personOf(account)}
+          <form method="post" action="${LINK}/answer" class="answers">
+            <input type="hidden" name="code" value="${signIn.code}" />
+            <input type="hidden" name="account" value="${account.id}" />
+            <button name="answer" value="yes" class="primary">Continue</button>
+            <button name="answer" value="no">Cancel</button>
+          </form>`,
+      ),
+
     /** `isApart` when the program is somewhere else than this browser. */
-    ask: (
-      signIn: SignIn,
-      { id, person }: { id: string; person: { name: string; picture: string } | null },
-      isApart: boolean,
-    ) =>
+    ask: (signIn: SignIn, account: SignedIn, isApart: boolean) =>
       whole(
         'Is this your game?',
         html`<p>Pawfire on ${DEVICES[signIn.device]} wants to get into your account. Does it show this code?</p>
-          ${codeOf(signIn)}
-          <div class="person">
-            ${person && html`<img src="${person.picture}" alt="" width="44" height="44" referrerpolicy="no-referrer" />`}
-            <p>
-              <strong>${person?.name ?? 'Your account'}</strong>
-              <a href="/api/auth/discord/program?other">Use another account</a>
-            </p>
-          </div>
+          ${codeOf(signIn)} ${personOf(account)}
           ${
             isApart &&
             html`<p class="warning" role="alert">
@@ -149,7 +170,7 @@ export function pages({ website }: { website: string | null }) {
           }
           <form method="post" action="${LINK}/answer" class="answers">
             <input type="hidden" name="code" value="${signIn.code}" />
-            <input type="hidden" name="account" value="${id}" />
+            <input type="hidden" name="account" value="${account.id}" />
             <button name="answer" value="yes" class="primary">Yes, sign in</button>
             <button name="answer" value="no">No</button>
           </form>

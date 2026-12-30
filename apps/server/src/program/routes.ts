@@ -45,6 +45,11 @@ function perMinute(most: number) {
   };
 }
 
+/** In the address after signing in, where nobody has to say yes once more. */
+export const JUST_SIGNED_IN = 'signed-in';
+/** Behind the code in the cookie, when it was the program itself that has opened the page. */
+const HERE = '.here';
+
 /** Whether two addresses are of different homes. An old kind of address and a new one can be of the same. */
 const areApart = (one: string | null, other: string | null) =>
   one !== null && other !== null && one.includes(':') === other.includes(':') && one !== other;
@@ -52,13 +57,21 @@ const areApart = (one: string | null, other: string | null) =>
 /**
  * Signing in with the program, which never sees the cookies of a browser. It asks for a code, opens LINK with it, and asks
  * until its player has said yes there. Whoever only knows the code can let the program into their own account, but never get
- * into someone else's: that takes the program's secret.
+ * into someone else's: that takes the program's secret. A program that listens on its own computer gets its player's yes from
+ * the browser there, see SignIns.handOver. Only others need the code to be compared.
  */
 export function programRoutes(setup: ProgramSetup): Routes {
   const { origin, accounts, proxies, cookie, prefix, whoIs, signIn, signIns = new SignIns() } = setup;
   const page = pages(setup);
   /** The code that this browser is about, so that it doesn't have to be in any address. */
   const CODE = `${prefix}program-code`;
+  /** What this browser is about, and whether that's a program on the same computer that it can hand a sign-in to. */
+  const about = (request: BunRequest) => {
+    const cookie = request.cookies.get(CODE) ?? '';
+    const code = readCode(cookie.replace(HERE, ''));
+    const found = code && signIns.find(code);
+    return { code, found, isHere: Boolean(found && found.port !== null && cookie.endsWith(HERE)) };
+  };
   const forget = (request: BunRequest) => request.cookies.set(CODE, '', { ...cookie, maxAge: 0 });
 
   const starts = perMinute(STARTS);
@@ -66,15 +79,24 @@ export function programRoutes(setup: ProgramSetup): Routes {
   const wrongCodes = perMinute(WRONG_CODES);
   const whereIs = (request: Request, server: Asked) => addressOf(request, server.requestIP(request)?.address, proxies);
 
-  const fromProgram = (handle: (secret: string, request: BunRequest) => Response | Promise<Response>): Handler =>
+  const fromProgram = (
+    handle: (secret: string, request: BunRequest, grant: string | undefined) => Response | Promise<Response>,
+  ): Handler =>
     onlyFrom(origin, async (request, server) => {
       const address = whereIs(request, server);
       if (questions.isOver(address)) return answer({ error: 'too often' }, 429);
       questions.add(address);
-      const { secret } = await readBody(request);
+      const { secret, grant } = await readBody(request);
       if (typeof secret !== 'string' || !SECRET.test(secret)) return answer({ error: 'no secret' }, 400);
-      return handle(secret, request);
+      return handle(secret, request, typeof grant === 'string' && SECRET.test(grant) ? grant : undefined);
     });
+
+  /** Sends the browser to the program with what lets it into the account. It leads on to a page of ours from there. */
+  const handOver = (request: BunRequest, code: string, account: string) => {
+    const handed = signIns.handOver(code, account);
+    forget(request);
+    return handed ? goTo(`http://127.0.0.1:${handed.port}/?grant=${handed.grant}`) : page.typeCode('unknown');
+  };
 
   const show = (handler: Handler) => safely(handler, () => page.broken());
   /** What was sent with a form of this page. Nothing of another website gets here. */
@@ -92,16 +114,21 @@ export function programRoutes(setup: ProgramSetup): Routes {
         const address = whereIs(request, server);
         if (starts.isOver(address)) return answer({ error: 'too often' }, 429);
         starts.add(address);
-        const { secretHash, device } = await readBody(request);
+        const { secretHash, device, port } = await readBody(request);
         const known = typeof device === 'string' && Object.hasOwn(DEVICES, device) ? (device as Device) : 'other';
-        const started = signIns.start(secretHash, known, address);
+        const started = signIns.start(secretHash, known, address, port);
         if (!started) return answer({ error: 'not now' }, 429);
-        return answer({ code: started.code, seconds: LASTS, askEvery: ASK_EVERY });
+        return answer({
+          code: started.code,
+          seconds: LASTS,
+          askEvery: ASK_EVERY,
+          handsOver: started.port !== null,
+        });
       }),
     },
     '/api/program-sign-in/session': {
-      POST: fromProgram(async (secret, request) => {
-        const taken = signIns.take(secret);
+      POST: fromProgram(async (secret, request, grant) => {
+        const taken = signIns.take(secret, grant);
         if (taken.status !== 'accepted') return answer(taken);
         const token = await accounts.signInTo(taken.account);
         if (!token) return answer({ status: 'over' });
@@ -125,22 +152,26 @@ export function programRoutes(setup: ProgramSetup): Routes {
           // may have started this for its own program, and only waits for someone to say yes.
           const isOpened = request.headers.get('Sec-Fetch-Site') === 'none';
           const code = isOpened ? readCode(searchParams.get('code')) : null;
-          if (code) request.cookies.set(CODE, code, { ...cookie, maxAge: LASTS });
+          if (code) request.cookies.set(CODE, code + HERE, { ...cookie, maxAge: LASTS });
           else forget(request);
           return goTo(`${origin}${LINK}`);
         }
-        const code = readCode(request.cookies.get(CODE));
+        const { code, found, isHere } = about(request);
         if (!code) return page.typeCode();
         const address = whereIs(request, server);
         if (wrongCodes.isOver(address)) return page.typeCode('often');
-        const found = signIns.find(code);
         if (!found) {
           wrongCodes.add(address);
           forget(request);
           return page.typeCode('unknown');
         }
         const account = await whoIs(request);
-        if (!account) return page.signInFirst(found, searchParams.get('sign-in') === 'failed');
+        const wentWrong = searchParams.get('sign-in');
+        // Straight on to Discord, which asks them itself, unless they were just there
+        if (!account && isHere && !wentWrong) return goTo(`${origin}/api/auth/discord/program`);
+        if (!account) return page.signInFirst(found, wentWrong === 'failed', isHere);
+        if (isHere && searchParams.has(JUST_SIGNED_IN)) return handOver(request, code, account.id);
+        if (isHere) return page.continueHere(found, account);
         return page.ask(found, account, areApart(found.address, address));
       }),
     },
@@ -161,6 +192,8 @@ export function programRoutes(setup: ProgramSetup): Routes {
         const address = whereIs(request, server);
         if (wrongCodes.isOver(address)) return page.typeCode('often');
         const isAllowed = form.get('answer') === 'yes';
+        const here = about(request);
+        if (isAllowed && here.isHere && here.code === code) return handOver(request, code, account.id);
         if (isAllowed && !signIns.accept(code, account.id)) {
           wrongCodes.add(address);
           forget(request);

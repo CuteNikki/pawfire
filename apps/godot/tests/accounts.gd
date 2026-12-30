@@ -120,18 +120,22 @@ func sign_in_everyone() -> void:
 	for session: Session in [ada, bee, dev]: await until(func() -> bool: return not session.accounts.is_news(), "the server has it")
 
 # What the page that the program opens is for: this browser is signed in already, sees who asks, and answers
-func answer_page(browser: Session, code: String, says: String) -> String:
-	var form := func(path: String, fields: String) -> Array:
+func answer_page(browser: Session, code: String, says: String, is_here := false) -> String:
+	var leads_to := func(address: String, headers: PackedStringArray, method := HTTPClient.METHOD_GET, fields := "") -> String:
 		var line := HTTPRequest.new()
 		line.max_redirects = 0
 		root.add_child(line)
-		line.request(browser.api.origin + path, browser.api.headers() + PackedStringArray(["Content-Type: application/x-www-form-urlencoded"]), HTTPClient.METHOD_POST, fields)
+		line.request(address, headers, method, fields)
 		var answer: Array = await line.request_completed
 		line.queue_free()
-		return answer
-	var answered: Array = await form.call("/link/answer", "code=%s&account=%s&answer=%s" % [code, browser.accounts.copy.id, says])
-	for header: String in answered[2]: if header.to_lower().begins_with("location:"): return header.get_slice("/link/", 1)
-	return ""
+		for header: String in answer[2]: if header.to_lower().begins_with("location:"): return header.substr(header.find(":") + 1).strip_edges()
+		return ""
+	var headers := browser.api.headers()
+	# What the page remembers when the program itself has opened it
+	if is_here: headers[headers.find(Array(headers).filter(func(one: String) -> bool: return one.begins_with("Cookie:"))[0])] += "; program-code=%s.here" % code
+	var to: String = await leads_to.call(browser.api.origin + "/link/answer", headers + PackedStringArray(["Content-Type: application/x-www-form-urlencoded"]), HTTPClient.METHOD_POST, "code=%s&account=%s&answer=%s" % [code, browser.accounts.copy.id, says])
+	if to.begins_with("http://%s:" % SignInDoor.HERE) and "grant=" in to: to = await leads_to.call(to, PackedStringArray())
+	return to.get_slice("/link/", 1) if "/link/" in to else ""
 
 func sign_in_with_the_program() -> void:
 	var other := new_player("ada", "ada-3")
@@ -144,7 +148,8 @@ func sign_in_with_the_program() -> void:
 		return
 	var program := other.accounts.program
 	program.opens = false
-	for says: String in ["no", "nothing", "yes"]:
+	for says: String in ["no", "nothing", "yes", "here"]:
+		if says == "here": await other.accounts.sign_out()
 		other.accounts.sign_in()
 		await until(program.is_waiting, "waits with a code")
 		is_equal(other.signing_in.address, other.api.origin.trim_prefix("http://") + "/link", "and where to type it")
@@ -156,10 +161,15 @@ func sign_in_with_the_program() -> void:
 			await create_timer(0.3).timeout
 			is_equal(await answer_page(ada, code, "yes"), "", "and nobody gets in with that anymore")
 			continue
-		is_equal(await answer_page(ada, code, says), "done" if says == "yes" else "declined", "answered in the browser")
-		program.ask_now()
+		is_equal(other.signing_in.is_easy, true, "a browser here can do without the code")
+		if says == "here":
+			# From here on only the browser can tell the program
+			program.ask_every = 1e9
+			program.ask_at = INF
+		is_equal(await answer_page(ada, code, "yes" if says == "here" else says, says == "here"), "declined" if says == "no" else "done", "answered in the browser")
+		if says != "here": program.ask_now()
 		await until(func() -> bool: return not program.is_waiting() and not other.signing_in.get("state") == "starting", "hears that")
-		is_equal([other.signing_in, program.secret], [{} if says == "yes" else { state = "over" }, ""], "and forgets the secret")
+		is_equal([other.signing_in, program.secret], [{} if says != "no" else { state = "over" }, ""], "and forgets the secret")
 		is_true(not secret in str(other.storage.read_part(Storage.COOKIES)), "which was never saved")
 	is_equal([other.account, other.person.name, other.my_name], ["signed-in", "discord-100", "Ada"], "signed in as whoever said yes")
 	var file := other.storage.path_of(Storage.COOKIES)

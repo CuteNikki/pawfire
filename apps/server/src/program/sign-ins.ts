@@ -32,7 +32,16 @@ export interface SignIn {
   until: number;
   /** The account it gets into, once someone has said yes. */
   account: string | null;
+  /** Where the program listens on its own computer, for a browser there to hand it what lets it in. */
+  port: number | null;
+  /** What a browser was given for that, as a hash, and the account it's for. */
+  handed: { hash: string; account: string } | null;
 }
+
+/** Programs only get ports that nobody has reserved. */
+const isPort = (port: unknown): port is number =>
+  typeof port === 'number' && Number.isInteger(port) && port >= 1024 && port <= 65_535;
+const newGrant = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 
 function newCode() {
   let letters = '';
@@ -72,7 +81,7 @@ export class SignIns {
   }
 
   /** Null when it can't be one, or when there are too many already. */
-  start(secretHash: unknown, device: Device, address: string | null) {
+  start(secretHash: unknown, device: Device, address: string | null, port?: unknown) {
     if (typeof secretHash !== 'string' || !HASH.test(secretHash) || this.all.has(secretHash)) return null;
     this.sweep();
     if (this.all.size >= MOST) return null;
@@ -82,7 +91,15 @@ export class SignIns {
     }
     let code = newCode();
     while (this.codes.has(code)) code = newCode();
-    const signIn: SignIn = { code, device, address, until: this.now() + LASTS * 1000, account: null };
+    const signIn: SignIn = {
+      code,
+      device,
+      address,
+      until: this.now() + LASTS * 1000,
+      account: null,
+      port: isPort(port) ? port : null,
+      handed: null,
+    };
     this.all.set(secretHash, signIn);
     this.codes.set(code, signIn);
     return signIn;
@@ -102,6 +119,18 @@ export class SignIns {
     return signIn.account === account;
   }
 
+  /**
+   * Someone lets the program on their own computer into their account. That only works with what this returns, which their
+   * browser brings to the program there. So it's no use for a program on another computer, and nobody has to compare codes.
+   */
+  handOver(code: string, account: string) {
+    const signIn = this.find(code);
+    if (!signIn?.port) return null;
+    const grant = newGrant();
+    signIn.handed = { hash: hash(grant), account };
+    return { grant, port: signIn.port };
+  }
+
   /** It isn't theirs, so nobody can say yes to it anymore. */
   decline(code: string) {
     const signIn = this.find(code);
@@ -113,14 +142,18 @@ export class SignIns {
     for (const [secretHash, other] of this.all) if (other === signIn) this.all.delete(secretHash);
   }
 
-  /** What the program gets with its secret: an account, but only once. */
-  take(secret: string): { status: 'waiting' | 'over' } | { status: 'accepted'; account: string } {
+  /** What the program gets with its secret: an account, but only once. `grant` is what a browser has brought to it. */
+  take(secret: string, grant?: string): { status: 'waiting' | 'over' } | { status: 'accepted'; account: string } {
     const secretHash = hash(secret);
     const signIn = this.all.get(secretHash);
     if (!signIn || signIn.until <= this.now()) return { status: 'over' };
-    if (signIn.account === null) return { status: 'waiting' };
+    const isHanded = signIn.handed !== null && grant !== undefined && hash(grant) === signIn.handed.hash;
+    const account = signIn.account ?? (isHanded ? signIn.handed!.account : null);
+    if (account === null) return { status: 'waiting' };
+    // Nobody can say yes to it for another account anymore
+    signIn.account = account;
     this.all.delete(secretHash);
-    return { status: 'accepted', account: signIn.account };
+    return { status: 'accepted', account };
   }
 
   /** The player doesn't want to anymore, so a page that's still open must not work either. */

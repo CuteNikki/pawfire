@@ -4,7 +4,7 @@ import { parseSave, type AccountAnswer } from '@campfire/shared';
 
 import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
 import { LINK } from '../program/pages';
-import { programRoutes } from '../program/routes';
+import { JUST_SIGNED_IN, programRoutes } from '../program/routes';
 import { SESSION_DAYS, type Accounts, type Visitor } from './accounts';
 import { discordUserOf, signInUrl, type DiscordApp } from './discord';
 
@@ -171,14 +171,14 @@ export function accountRoutes({
         const { searchParams } = new URL(request.url);
         const state = request.cookies.get(STATE);
         forget(request, STATE);
-        const back = `${origin}${isForProgram(request) ? LINK : '/'}`;
         // Someone else's link would sign people in to the account of whoever made it
         if (!state || searchParams.get('state') !== state) return failed(request);
-        if (searchParams.get('error') === 'access_denied') return goTo(back);
+        if (searchParams.get('error') === 'access_denied')
+          return goTo(`${origin}${isForProgram(request) ? `${LINK}?sign-in=canceled` : '/'}`);
         const code = searchParams.get('code');
         if (!code) return failed(request);
         await signIn(request, await accounts.signIn(await discordUserOf(discord, code)));
-        return goTo(back);
+        return goTo(`${origin}${isForProgram(request) ? `${LINK}?${JUST_SIGNED_IN}` : '/'}`);
       }, failed),
     },
     ...programRoutes({ origin, accounts, website, proxies, cookie, prefix, whoIs, signIn }),

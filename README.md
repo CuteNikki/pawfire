@@ -356,13 +356,18 @@ The server creates its tables by itself.
 ### Signing in outside of a browser
 
 The game as a program never sees a browser's cookies. It makes up a secret, sends its SHA-256 hash to
-`POST /api/program-sign-in` and gets a code such as `BCDF-GHJK`. Then it opens `/link?code=BCDF-GHJK` in the browser, or shows the code to
-type in at `/link` on another device. The player signs in with Discord there and says yes to the code that their program shows. Meanwhile
-the program asks `POST /api/program-sign-in/session` with its secret, and gets the session as a cookie, once. All of that is over after ten
-minutes, and it's only in memory. The app at Discord needs no other settings for it.
+`POST /api/program-sign-in`, together with a port at which it listens on its own computer, and gets a code such as `BCDF-GHJK`. Then it
+opens `/link?code=BCDF-GHJK` in the browser. Whoever is signed in there only presses Continue, and everyone else goes straight to Discord.
+The server then sends the browser to `http://127.0.0.1:<port>/?grant=...`, where only a program on the same computer can get it, and with
+that and its secret, the program gets its session from `POST /api/program-sign-in/session` as a cookie, once.
 
-Knowing a code isn't enough to get into someone's account. Someone could still send a player the link of their own program, though: that's
-why the page asks before it does anything, says when that program is in another network, and takes no code from links on other websites.
+Without a browser on that computer, the player opens `/link` on another device and types in the code. The page there asks whether the
+program shows the same code, and the program asks the server meanwhile whether they have said yes. All of that is over after ten minutes,
+and it's only in memory. The app at Discord needs no other settings for it.
+
+Knowing a code isn't enough to get into someone's account. Someone could still send a player the link of their own program: what the
+browser hands over then never gets to that program, as it's on another computer. Where a code is typed in, the page says when the program is
+in another network, and it takes no code from links on other websites.
 Set `SITE_URL` to where the website is, for the page to link to the terms.
 
 ## Checks

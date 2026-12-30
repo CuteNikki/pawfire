@@ -20,6 +20,8 @@ chmodSync(`${folder}/xdg-open`, 0o755);
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });
 const page = await browser.newPage();
+// Signed in already, as most are who have played there. SAYS=fresh is somebody who isn't.
+await page.goto(`${server}/api/auth/discord`);
 let isOver = false;
 async function answerPages() {
   for (let seen = 0; !isOver; await Bun.sleep(100)) {
@@ -28,9 +30,12 @@ async function answerPages() {
       const [says, address] = all[seen]!.split(' ') as [string, string];
       console.log(`  opened ${address.replace(/[A-Z]{4}-[A-Z]{4}/, '(code)')}, says ${says}`);
       if (says === 'nothing') continue;
+      if (says === 'fresh') await page.context().clearCookies();
       await page.goto(address);
-      if (await page.locator('a.primary').count()) await page.click('a.primary');
-      await page.click(`button[value=${says}]`);
+      if (draws) await page.screenshot({ path: `${pictures}/page-${says}.png` });
+      if (says !== 'fresh') await page.click(`button[value=${says}]`);
+      await page.waitForURL(/\/link\/(done|declined)$/, { timeout: 10_000 }).catch(() => {});
+      console.log(`  ends at ${page.url().replace(/grant=.*/, 'grant=…')}`);
       console.log(`  ${await page.textContent('h1')}`);
     }
   }
