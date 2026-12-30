@@ -68,7 +68,8 @@ class Wait:
 		over.emit()
 
 # What the world has to do, both may stay empty:
-# Makes another island, `make_island(size: String, seed: int)`, and may take its time, while what the server says waits
+# Makes another island, `make_island(size: String, seed: int, is_wanted: Callable)`, and may take its time, while what the server says
+# waits. Once `is_wanted` says no, such as when the player has left, the one before has to stay.
 var make_island := Callable()
 # Gets everything ready that the menu begins without, and may take its time too
 var get_ready := Callable()
@@ -385,7 +386,7 @@ func connect_to(to: Dictionary, stays := false) -> Connection:
 	# By its number, as a line that knows itself would never be freed
 	var id := line.get_instance_id()
 	line.heard.connect(take.bind(id))
-	line.lost.connect(func() -> void: if is_line(connection, id): update({ phase = "reconnecting" }))
+	line.lost.connect(lose.bind(id))
 	line.failed.connect(fail.bind(id))
 	line.sent_back.connect(accounts.be_sent_back)
 	return line
@@ -398,20 +399,31 @@ func hello(again: bool, to: Dictionary, stays := false) -> Dictionary:
 	var called: String = lobby.called() if lobby.called() else players.get(you, {}).get("name", "")
 	var event := { type = "join", name = called, look = look, camp = to.get("code"), browser = storage.read_browser(), program = not OS.has_feature("web") }
 	if ghost.hidden: event.hidden = true
-	if not again and not stays: return event
+	# It may have let them in before, but they were still on the way when the line broke
+	var is_back: bool = again and not is_in_menu() and camp.get("about", {}).get("code") == to.get("code")
+	if not is_back and not stays: return event
 	if pose_now.is_valid(): event.at = pose_now.call().to_message()
 	elif last_pose: event.at = last_pose
 	if you: event.was = you
 	return event
 
+# What a line said before it broke doesn't count anymore, as they are welcomed anew. Whoever wasn't there yet still is on the way.
+func lose(line: int) -> void:
+	waiting = waiting.filter(func(one: Array) -> bool: return one[2] != line)
+	if is_line(connection, line) and not is_in_menu(): update({ phase = "reconnecting" })
+
 func fail(reason: String, line: int) -> void:
-	# It's the player themselves who got in at the next camp
-	if reason == "elsewhere" and is_line(connection, line) and next: return
+	# It's the player themselves who got in at the next camp, or they are about to be there anyway
+	if is_line(connection, line) and next and (reason == "elsewhere" or next.was_welcomed):
+		last_measure = ""
+		return
 	var text: String = last_measure if reason in ["banned", "kicked", Connection.SENT_OUT] and last_measure else ERRORS[reason.replace("-", "_")]
 	last_measure = ""
 	if is_line(next, line):
 		next = null
-		update({ is_moving = false, error = text })
+		# There may be nowhere to stay, as the camp they were at only lets go of them once the next one has let them in
+		if connection.is_over: leave(text)
+		else: update({ is_moving = false, error = text })
 		tell_followed(text)
 		return
 	if not is_line(connection, line): return
@@ -421,20 +433,41 @@ func fail(reason: String, line: int) -> void:
 	tell_followed(text)
 
 func take(event: Dictionary, arrived: float, line: int) -> void:
+	# The line ends right after it, and nobody would hear why
+	if event.type == "measure":
+		if is_ours(line): handle(event, arrived, line)
+		return
 	if waiting.size() >= MANY and event.type == "moves" and _joins_last(event, arrived, line): return
 	waiting.append([event, arrived, line])
-	if is_busy: return
+	if not is_busy: _hear_all()
+
+func _hear_all() -> void:
 	is_busy = true
 	while waiting:
-		var first: Array = waiting.pop_front()
-		if is_ours(first[2]) and first[0].has("about") and make_island.is_valid():
-			var about: Dictionary = first[0].about
-			if get_ready.is_valid(): await _be_ready()
-			@warning_ignore("redundant_await")
-			if is_ours(first[2]) and not is_here(about): await make_island.call(about.island, int(about.seed))
-		# Not from a camp that the player has left in the meantime
+		var first := waiting[0]
+		if first[0].has("about") and make_island.is_valid(): await _go_to_island(first)
+		# Not if the player has left meanwhile, or the line broke
+		if not _is_next(first): continue
+		waiting.pop_front()
 		if is_ours(first[2]): handle(first[0], first[1], first[2])
 	is_busy = false
+
+func _is_next(one: Array) -> bool: return not waiting.is_empty() and is_same(waiting[0], one)
+
+func _go_to_island(event: Array) -> void:
+	var about: Dictionary = event[0].about
+	var is_wanted := func() -> bool: return _is_next(event) and is_ours(event[2])
+	if is_wanted.call() and get_ready.is_valid(): await _be_ready()
+	@warning_ignore("redundant_await")
+	if is_wanted.call() and not is_here(about): await make_island.call(about.island, int(about.seed), is_wanted)
+
+# The one that's there from the start, for the menu to show. What the server says waits for it, such as the welcome at the camp of an
+# invitation.
+func make_first_island() -> void:
+	is_busy = true
+	@warning_ignore("redundant_await")
+	await make_island.call(island.size, int(island.seed), Callable())
+	_hear_all()
 
 # Puts a message about where some are now into the one before, if that's all there was in between
 func _joins_last(event: Dictionary, arrived: float, line: int) -> bool:

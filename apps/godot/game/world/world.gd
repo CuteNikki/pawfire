@@ -143,17 +143,22 @@ func get_ready() -> void:
 # An island still grows once the game has ended. Unlike a function that's written where it's needed, one like this isn't valid anymore then.
 func _tell_growing(part: float) -> void: traveled.emit(part * IslandScene.GROWS)
 
-# Goes to an island, with everything on it. What was there before stays until the new one is there.
-func travel(size: String, seed_number: int) -> void:
+# Goes to an island, with everything on it. What was there before stays until the new one is there, and also after that if it isn't
+# wanted anymore by then.
+func travel(size: String, seed_number: int, is_wanted := Callable()) -> void:
 	var tell := func(progress: float) -> void: traveled.emit(progress)
 	tell.call(0.0)
 	var before := scene
 	var hurries := before == null
 	var land := await Land.found(StringName(size), seed_number, _tell_growing, IslandScene.HURRIES if hurries else Land.WORKS)
+	if is_wanted.is_valid() and not is_wanted.call(): return
 	var next := IslandScene.new()
 	next.visible = false
 	add_child(next)
 	await next.make(land, lamps, season_seen(), tell, hurries)
+	if is_wanted.is_valid() and not is_wanted.call():
+		next.queue_free()
+		return
 	scene = next
 	show_animals()
 	scene.things.set_fineness(fineness)

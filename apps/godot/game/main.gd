@@ -85,7 +85,7 @@ func _ready() -> void:
 	world.traveled.connect(tell)
 	session.start()
 	# What the menu shows, until the player goes somewhere else
-	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
+	await session.make_first_island()
 	world.traveled.disconnect(tell)
 	# Everything it takes to play, or it would still come while the player does already
 	await BrowserPage.prepare_shaders(world.season_seen(), &"usual")
