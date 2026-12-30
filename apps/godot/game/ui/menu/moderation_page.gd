@@ -14,6 +14,7 @@ var _was_asking := false
 
 func mounted() -> void:
 	watch(&"players", &"ghost", &"reports", &"you", &"phase", &"account_role")
+	watch_screen()
 	watch_settings(&"keys")
 	# Right after something was done, or reported
 	_follow(UiState.the.changed, func(name: StringName) -> void:

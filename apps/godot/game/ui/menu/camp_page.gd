@@ -16,7 +16,9 @@ var _known := {}
 # The code of the camp that this is about
 var _where: Variant
 
-func mounted() -> void: watch(&"camp", &"players")
+func mounted() -> void:
+	watch(&"camp", &"players")
+	watch_screen()
 
 func _about() -> Dictionary:
 	var about := UiState.the.about()

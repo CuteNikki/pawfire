@@ -9,7 +9,9 @@ var _invited: Variant = false
 # Whether they were asked to join the party just now
 var _is_asked := false
 
-func mounted() -> void: watch(&"phase", &"is_moving", &"camp")
+func mounted() -> void:
+	watch(&"phase", &"is_moving", &"camp")
+	watch_screen()
 
 func _show(more: StringName) -> void:
 	_more = more

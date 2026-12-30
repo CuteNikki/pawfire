@@ -15,6 +15,8 @@ var _question := 0
 # Whether nothing of what's there answers it
 var _is_new_question := true
 
+func mounted() -> void: watch_screen()
+
 # --- What each of them has to say
 
 # From the newest on, or on before what `next` was. Empty if that didn't work.

@@ -10,6 +10,7 @@ var _public: Variant = null
 
 func mounted() -> void:
 	watch(&"party", &"party_invites", &"error", &"my_name", &"phase", &"chat")
+	watch_screen()
 
 func _read() -> void:
 	var there: Variant = await Ui.game.read_public_parties()

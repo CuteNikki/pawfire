@@ -7,6 +7,8 @@ const COPIED := 2.0
 
 var _is_copied := false
 
+func mounted() -> void: watch_screen()
+
 func _copy() -> void:
 	DisplayServer.clipboard_set(Ui.game.invite_to(props.code))
 	_is_copied = true

@@ -6,6 +6,7 @@ var _is_open := false
 
 func mounted() -> void:
 	watch(&"party", &"channels", &"phase", &"is_moving", &"volumes")
+	watch_screen()
 
 func _open(on: bool) -> void:
 	_is_open = on

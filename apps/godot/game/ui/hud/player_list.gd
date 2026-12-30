@@ -4,7 +4,9 @@ extends ActingView
 
 const WIDTH := 352.0
 
-func mounted() -> void: watch(&"players", &"friends", &"party_invites", &"camp", &"you")
+func mounted() -> void:
+	watch(&"players", &"friends", &"party_invites", &"camp", &"you")
+	watch_screen()
 
 func render() -> Variant:
 	var state := UiState.the

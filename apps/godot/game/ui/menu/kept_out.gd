@@ -4,7 +4,9 @@ extends ActingView
 
 var _list: Variant = null
 
-func mounted() -> void: _read()
+func mounted() -> void:
+	_read()
+	watch_screen()
 
 func _read() -> bool:
 	var answer: Variant = await Ui.game.read_kept_out(props.camp)

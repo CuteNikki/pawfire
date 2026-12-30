@@ -4,6 +4,7 @@ extends ActingView
 
 func mounted() -> void:
 	watch(&"friends", &"account", &"error", &"chat")
+	watch_screen()
 
 func render() -> Variant:
 	var state := UiState.the

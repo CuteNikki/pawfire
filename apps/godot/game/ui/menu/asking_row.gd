@@ -4,6 +4,8 @@ extends UiView
 
 var _is_blocking := false
 
+func mounted() -> void: watch_screen()
+
 func _set_blocking(on: bool) -> void:
 	_is_blocking = on
 	rerender()

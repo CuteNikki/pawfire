@@ -17,6 +17,7 @@ var _news := HOW
 
 func mounted() -> void:
 	watch(&"players", &"account_role")
+	watch_screen()
 	watch_settings(&"keys", &"show_keys")
 
 func put_away() -> void: _pick(&"", HOW)

@@ -15,6 +15,8 @@ var _found: Array = []
 var _bar: ProgressBar
 var _level := 0.0
 
+func mounted() -> void: watch_screen()
+
 func seen() -> void:
 	_found = Ui.game.microphones()
 	rerender()

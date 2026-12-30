@@ -5,6 +5,8 @@ extends UiView
 
 var _before: Variant = null
 
+func mounted() -> void: watch_screen()
+
 func put_away() -> void: _before = null
 
 static func of_page(page: StringName, name: String) -> Dictionary:

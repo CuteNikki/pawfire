@@ -19,6 +19,7 @@ var _line: Array[Array] = []
 
 func mounted() -> void:
 	watch(&"is_moving", &"phase", &"account")
+	watch_screen()
 	_read()
 
 func _now() -> float: return CampTime.calendar() + _ahead
