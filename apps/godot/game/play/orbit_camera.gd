@@ -138,7 +138,10 @@ func _move(event: InputEventMouseMotion) -> void:
 	if _is_dragging and not is_off: _pull(event.relative)
 
 func _drag(event: InputEventScreenDrag) -> void:
-	if is_off or not event.index in _fingers: return
+	if is_off: return
+	# The stick had it until now
+	if event.index == TouchStick.given and not event.index in _fingers: _fingers[event.index] = event.position
+	if not event.index in _fingers: return
 	var apart := _apart()
 	# Two fingers each count for half, and zoom by how much further apart they get
 	var by := (event.position - _fingers[event.index]) / _fingers.size()

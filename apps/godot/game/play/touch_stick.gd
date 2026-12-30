@@ -21,6 +21,25 @@ const LINE := 2.0
 # How visible it is while nobody uses it
 const WAITS := 0.6
 
+# Two fingers may be a pinch instead of two thumbs, one that walks and one that looks around, if the second one lands so soon after the
+# first, in ms, and before that has gone further than this, in pixels
+const TOGETHER := 300
+const RESTS := 8.0
+# So close to each other, no two hands have their thumbs. And further apart sideways than that, no hand has two of its fingers.
+const CLOSE := 110.0
+const APART := 350.0
+# In between, it's one once both have gone this far towards each other or away, and at most so much of that aside. It isn't anymore once
+# one of them has gone that far without it.
+const PINCHES := 8.0
+const ASKEW := 0.8
+const DECIDED := 40.0
+# Two next to each other lie as two thumbs do, so there both have to go at the same time: this share of the way of the other one. How
+# much higher than the other one of them is at most for that, as a share of how far apart they are.
+const LEVEL := 0.35
+const EVEN := 0.75
+
+# The finger that was on it until it turned out to be half of a pinch, which is for the camera from then on, or -1
+static var given := -1
 # How far it's pushed, at most 1
 var pushed := Vector2.ZERO
 var runs := false
@@ -33,6 +52,11 @@ var is_on := false:
 var _finger := -1
 var _middle := Vector2.ZERO
 var _knob := Vector2.ZERO
+# Where the fingers on the world have landed, when, and where they are now
+var _landed: Dictionary[int, Vector2] = {}
+var _since: Dictionary[int, int] = {}
+var _at: Dictionary[int, Vector2] = {}
+var _may_pinch := false
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -67,14 +91,60 @@ func _corner() -> Vector2:
 func input(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		look_again()
-		if event.pressed: return _grab(event)
-		if event.index != _finger: return false
-		_let_go()
-		return true
-	if event is InputEventScreenDrag and event.index == _finger:
-		_push(event.position - _middle)
-		return true
+		return _land(event) if event.pressed else _lift(event.index)
+	if not event is InputEventScreenDrag: return false
+	if event.index in _at:
+		if _may_pinch: _may_pinch = _at[event.index].distance_to(_landed[event.index]) < DECIDED
+		_at[event.index] = event.position
+	# They are heard of one after the other, so where they are only belongs together after the last one
+	if _may_pinch and event.index == _at.keys().max() and _is_pinch(): _give_up()
+	if event.index != _finger: return false
+	_push(event.position - _middle)
+	return true
+
+func _land(event: InputEventScreenTouch) -> bool:
+	_landed[event.index] = event.position
+	_at[event.index] = event.position
+	_since[event.index] = Time.get_ticks_msec()
+	if event.index == given: given = -1
+	var is_mine := _grab(event)
+	_may_pinch = _finger >= 0 and _landed.size() == 2 and _came_together()
+	if not _may_pinch or not _is_close(): return is_mine
+	_give_up()
 	return false
+
+func _lift(index: int) -> bool:
+	for known: Dictionary in [_landed, _at, _since]: known.erase(index)
+	if index == given: given = -1
+	_may_pinch = false
+	if index != _finger: return false
+	_let_go()
+	return true
+
+func _came_together() -> bool:
+	var both := _landed.keys()
+	if absi(_since[both[0]] - _since[both[1]]) > TOGETHER: return false
+	return both.all(func(one: int) -> bool: return _at[one].distance_to(_landed[one]) < RESTS) and absf(_landed[both[0]].x - _landed[both[1]].x) < APART
+
+func _is_close() -> bool:
+	var both := _landed.values()
+	return (both[0] as Vector2).distance_to(both[1]) < CLOSE
+
+# Whether both go along the line between them, and against each other
+func _is_pinch() -> bool:
+	var both := _landed.keys()
+	var line := _landed[both[0]].direction_to(_landed[both[1]])
+	var along: Array[float] = []
+	for one: int in both:
+		var gone := _at[one] - _landed[one]
+		along.append(gone.dot(line))
+		if absf(along[-1]) < PINCHES or absf(gone.cross(line)) > absf(along[-1]) * ASKEW: return false
+	if along[0] * along[1] > 0.0: return false
+	return absf(line.y) > LEVEL or minf(absf(along[0]), absf(along[1])) > maxf(absf(along[0]), absf(along[1])) * EVEN
+
+func _give_up() -> void:
+	given = _finger
+	_let_go()
 
 func _grab(event: InputEventScreenTouch) -> bool:
 	if not visible or _finger >= 0: return false
@@ -103,6 +173,7 @@ func let_go() -> void: if _finger >= 0: _let_go()
 
 func _let_go() -> void:
 	_finger = -1
+	_may_pinch = false
 	_middle = _corner()
 	_push(Vector2.ZERO)
 
