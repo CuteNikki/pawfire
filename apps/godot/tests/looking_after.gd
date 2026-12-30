@@ -6,6 +6,8 @@ class Asked extends UiExample:
 	var said: Array[String] = []
 	# What a camp should be like
 	var sent: Array[Dictionary] = []
+	# How long the server takes, in seconds
+	var takes := 0.0
 	# As from a server without camp moderators and histories
 	var is_old := false
 	func read_camp_history(camp: String, before: String) -> Dictionary:
@@ -22,9 +24,11 @@ class Asked extends UiExample:
 		super(details)
 	func change_own_camp(details: Dictionary, events: Array) -> bool:
 		sent.append(details)
+		if takes: await Engine.get_main_loop().create_timer(takes).timeout
 		return super(details, events)
 	func read_own_camp() -> Variant:
 		var own: Dictionary = super()
+		if takes: await Engine.get_main_loop().create_timer(takes).timeout
 		if is_old: own.erase("hasTeam")
 		return own
 	func stop_helping(camp: String) -> bool:
@@ -162,6 +166,19 @@ func sign_out_meanwhile() -> void:
 	there.find_children("*", "OwnCamp", true, false)[0]._own = {}
 	await become.call(&"signed-in")
 	is_true("Grumble" in words() and "RRTTVV" in words(), "and both are asked for anew")
+	# What waits for the server is only for the camp it was meant for
+	asked.takes = 0.3
+	asked.sent.clear()
+	for label: String in ["Voice chat", "Only players with an account"]: await press(label)
+	await become.call(&"guest")
+	await become.call(&"signed-in")
+	var own_camp: OwnCamp = there.find_children("*", "OwnCamp", true, false)[0]
+	await create_timer(1.0).timeout
+	is_equal(asked.sent.map(func(one: Dictionary) -> Array: return one.changed), [["voice"]], "what somebody changed before them doesn't get to their camp")
+	is_true(own_camp._own.camp.voice, "nor do they see it")
+	asked.takes = 0.0
+	await press("Voice chat")
+	is_equal(asked.sent.size(), 2, "and they can change theirs")
 	await show(H.view(ChatBox, { &"edges": Vector4.ZERO, &"place": Vector2.ZERO }))
 	var chat: ChatBox = there.find_children("*", "ChatBox", true, false)[0]
 	for is_open: bool in [true, false]:
