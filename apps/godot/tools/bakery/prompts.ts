@@ -60,13 +60,27 @@ const nintendo = (folder: string, file: string) => ({
   ...shoulders(`${folder}/${file}_button`, ['L', 'R', 'ZL', 'ZR']),
   view: [`${folder}/${file}_button_minus`, 'Minus'], menu: [`${folder}/${file}_button_plus`, 'Plus'],
 }) as const;
+/** Half of a Switch's controllers, held sideways. What it doesn't have looks as it does on both together. */
+const joyCon = (file: string, on: readonly string[], [view, menu]: readonly Picture[]) => ({
+  ...nintendo('Nintendo Switch', 'switch'), ...letters(file, on),
+  // Without a letter, as it's the only one
+  left_stick: ['Nintendo Gamecube/gamecube_stick', 'Stick'],
+  l1: ['Nintendo Switch/switch_button_sl', 'SL'], r1: ['Nintendo Switch/switch_button_sr', 'SR'], view, menu,
+}) as const;
+const MINUS = ['Nintendo Switch/switch_button_minus', 'Minus'] as const;
+const PLUS = ['Nintendo Switch/switch_button_plus', 'Plus'] as const;
 const DECK = {
   ...sticks('Steam Deck/steamdeck_stick'), ...directions('Steam Deck/steamdeck_dpad'), ...letters('Steam Deck/steamdeck_button'),
   ...shoulders('Steam Deck/steamdeck_button'),
   view: ['Steam Deck/steamdeck_button_view', 'View'], menu: ['Steam Deck/steamdeck_button_options', 'Menu'],
 } as const;
 
-/** In the order of the setting, the first one for all that nobody knows. A GameCube one has no buttons for some of what the game needs. */
+/** What has buttons of its own among Nintendo's, by its name. */
+const LEFT = 'left joy-con|joy-con.{0,3}\\(l\\)';
+const RIGHT = 'right joy-con|joy-con.{0,3}\\(r\\)';
+const OWN = `gamecube|${LEFT}|${RIGHT}`;
+
+/** In the order of the setting, the first one for all that nobody knows. */
 const CONTROLLERS: Record<string, Controller> = {
   xbox: { name: 'Xbox One, Series', buttons: XBOX, steam: [3, 15] },
   xbox_360: {
@@ -112,20 +126,47 @@ const CONTROLLERS: Record<string, Controller> = {
   switch_2: {
     name: 'Nintendo Switch 2',
     buttons: nintendo('Nintendo Switch 2', 'switch'),
-    // Joy-Cons, both together, the Pro Controller and the GameCube one
-    numbers: ['057e2066', '057e2067', '057e2068', '057e2069', '057e2073'],
-    names: 'switch ?2|joy-con ?2',
+    // Joy-Cons, both together, and the Pro Controller
+    numbers: ['057e2068', '057e2069'],
+    names: `^(?!.*(${OWN})).*(switch ?2|joy-con ?2)`,
     steam: [16],
   },
   switch: {
     name: 'Nintendo Switch',
     buttons: nintendo('Nintendo Switch', 'switch'),
-    known: ['SwitchProController', 'SwitchJoyConLeft', 'SwitchJoyConRight', 'SwitchJoyConPair', 'SwitchInputOnlyController', 'XInputSwitchController'],
-    // SDL's adapters for GameCube ones, whose own icons lack some buttons
-    numbers: ['057e0337', '00791843', '00791844', '00791846', '05e30681', '09268888', '1a34f705'],
+    known: ['SwitchProController', 'SwitchJoyConPair', 'SwitchInputOnlyController', 'XInputSwitchController'],
     vendor: '057e',
-    names: '^(?!.*wii).*(nintendo|switch|joy-con|gamecube)|^pro controller',
-    steam: [8, 9, 10],
+    names: `^(?!.*(wii|${OWN})).*(nintendo|switch|joy-con)|^pro controller`,
+    // Nor is it 9, a single Joy-Con, as that doesn't say which of the two
+    steam: [8, 10],
+  },
+  joy_con_left: {
+    name: 'Left Joy-Con, sideways',
+    // Its arrows, as they point then
+    buttons: joyCon('Nintendo Switch/switch', ['Down', 'Right', 'Left', 'Up'], [PLUS, MINUS]),
+    known: ['SwitchJoyConLeft'],
+    names: LEFT,
+  },
+  joy_con_right: {
+    name: 'Right Joy-Con, sideways',
+    buttons: joyCon('Nintendo Switch/switch_button', ['A', 'X', 'B', 'Y'], [MINUS, PLUS]),
+    known: ['SwitchJoyConRight'],
+    names: RIGHT,
+  },
+  gamecube: {
+    name: 'Nintendo GameCube',
+    buttons: {
+      // Only the one for Switch 2 has a ZL, and none has a Minus
+      ...nintendo('Nintendo Switch', 'switch'), ...directions('Nintendo Gamecube/gamecube_dpad'), ...letters('Nintendo Switch/switch_button', ['A', 'X', 'B', 'Y']),
+      left_stick: ['Nintendo Gamecube/gamecube_stick', 'Stick'], right_stick: ['Nintendo Gamecube/gamecube_stick_c', 'C stick'],
+      l1: ['Nintendo Switch/switch_button_zl', 'ZL'], r1: ['Nintendo Gamecube/gamecube_button_z', 'Z'],
+      l2: ['Nintendo Gamecube/gamecube_trigger_l', 'L'], r2: ['Nintendo Gamecube/gamecube_trigger_r', 'R'],
+      menu: ['Nintendo Gamecube/gamecube_button_start', 'Start'],
+    },
+    // The adapters that SDL knows, the one for Switch 2, and one by PowerA. That shares its numbers with their controller for Switch, but
+    // SDL goes by the letters of both.
+    numbers: ['057e0337', '00791843', '00791844', '00791846', '05e30681', '09268888', '1a34f705', '057e2073', '20d6a711'],
+    names: 'gamecube',
   },
   wii_u: {
     name: 'Wii U',

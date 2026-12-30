@@ -9,8 +9,12 @@ const NUMBERED: Array[Array] = [
 	[0x054c, 0x05c4, "PS4 Controller", &"playstation_4"], [0x054c, 0x09cc, "Sony Interactive Entertainment Wireless Controller", &"playstation_4"],
 	[0x1532, 0x0401, "Razer Panthera", &"playstation_4"],
 	[0x054c, 0x0268, "Sony PLAYSTATION(R)3 Controller", &"playstation_3"], [0x054c, 0xffff, "A new one", &"playstation_5"],
-	[0x057e, 0x2009, "Nintendo Switch Pro Controller", &"switch"], [0x057e, 0x2006, "Nintendo Switch Joy-Con (L)", &"switch"], [0x057e, 0x2008, "Nintendo Switch Joy-Con (L/R)", &"switch"],
-	[0x0f0d, 0x00c1, "HORIPAD", &"switch"], [0x057e, 0x0337, "Nintendo GameCube Controller", &"switch"], [0x057e, 0xffff, "A new one", &"switch"],
+	[0x057e, 0x2009, "Nintendo Switch Pro Controller", &"switch"], [0x057e, 0x2008, "Nintendo Switch Joy-Con (L/R)", &"switch"],
+	[0x0f0d, 0x00c1, "HORIPAD", &"switch"], [0x0e6f, 0x0185, "PDP Wired Fight Pad Pro", &"switch"], [0x057e, 0xffff, "A new one", &"switch"],
+	[0x057e, 0x2006, "Nintendo Switch Joy-Con (L)", &"joy_con_left"], [0x057e, 0x2067, "Nintendo Switch 2 Joy-Con (L)", &"joy_con_left"],
+	[0x057e, 0x2007, "Nintendo Switch Joy-Con (R)", &"joy_con_right"], [0x057e, 0x2066, "Nintendo Switch 2 Joy-Con (R)", &"joy_con_right"],
+	[0x057e, 0x0337, "Nintendo GameCube Controller", &"gamecube"], [0x057e, 0x2073, "Nintendo GameCube Controller", &"gamecube"],
+	[0x0079, 0x1846, "DragonRise GameCube Controller Adapter", &"gamecube"], [0x20d6, 0xa711, "PowerA Wired Controller Nintendo GameCube Style", &"gamecube"],
 	[0x057e, 0x2069, "Nintendo Switch 2 Pro Controller", &"switch_2"], [0x057e, 0x2068, "Nintendo Switch 2 Joy-Con (L/R)", &"switch_2"],
 	[0x057e, 0x0330, "Nintendo Wii U Pro Controller", &"wii_u"], [0x057e, 0x0330, "Nintendo Wii Remote Pro Controller", &"wii_u"],
 	[0x28de, 0x1205, "Steam Deck", &"steam_deck"], [0x28de, 0x1302, "Steam Controller", &"steam_controller"], [0x28de, 0x1304, "Steam Controller", &"steam_controller"],
@@ -44,6 +48,8 @@ const NAMED: Dictionary[String, StringName] = {
 	"Xbox Wireless Controller Extended Gamepad": &"xbox",
 	"Pro Controller Extended Gamepad": &"switch",
 	"Joy-Con (L/R) Extended Gamepad": &"switch",
+	"Joy-Con (L) Extended Gamepad": &"joy_con_left",
+	"Joy-Con (R) Extended Gamepad": &"joy_con_right",
 	"Extended Gamepad": &"xbox",
 	# Android, and names alone
 	"Wireless Controller": &"playstation_4",
@@ -51,12 +57,15 @@ const NAMED: Dictionary[String, StringName] = {
 	"PLAYSTATION(R)3 Controller": &"playstation_3",
 	"Nintendo Switch Pro Controller": &"switch",
 	"Nintendo Switch 2 Pro Controller": &"switch_2",
+	"Nintendo Switch 2 Joy-Con (R)": &"joy_con_right",
+	"Nintendo Switch Left Joy-Con": &"joy_con_left",
+	"Nintendo GameCube Controller": &"gamecube",
 	"Steam Frame Controller": &"steam_frame",
 	"8BitDo SN30 Pro": &"xbox",
 	"": &"xbox",
 }
 const STEAM: Dictionary[int, StringName] = {
-	0: &"", 1: &"steam_controller_2015", 2: &"xbox_360", 3: &"xbox", 4: &"", 5: &"playstation_4", 6: &"", 7: &"", 8: &"switch", 9: &"switch", 10: &"switch", 11: &"",
+	0: &"", 1: &"steam_controller_2015", 2: &"xbox_360", 3: &"xbox", 4: &"", 5: &"playstation_4", 6: &"", 7: &"", 8: &"switch", 9: &"", 10: &"switch", 11: &"",
 	12: &"playstation_3", 13: &"playstation_5", 14: &"steam_deck", 15: &"xbox", 16: &"switch_2", 17: &"steam_controller", 18: &"steam_frame", 255: &"",
 }
 const NOWHERE := 7

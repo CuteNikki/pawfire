@@ -125,7 +125,7 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	# Whether the right stick walks and the left one looks around
 	&"swap_sticks": TYPE_BOOL,
 	# Whose buttons are shown for a controller: one of `Prompts.CONTROLLERS`, or whichever it seems to be
-	&"button_icons": [&"auto", &"xbox", &"xbox_360", &"playstation_5", &"playstation_4", &"playstation_3", &"switch_2", &"switch", &"wii_u", &"steam_deck", &"steam_controller", &"steam_controller_2015", &"steam_frame"],
+	&"button_icons": [&"auto", &"xbox", &"xbox_360", &"playstation_5", &"playstation_4", &"playstation_3", &"switch_2", &"switch", &"joy_con_left", &"joy_con_right", &"gamecube", &"wii_u", &"steam_deck", &"steam_controller", &"steam_controller_2015", &"steam_frame"],
 	# The names of keys on the buttons that do the same
 	&"show_keys": TYPE_BOOL,
 	# Whether controllers and phones shake for what shouldn't be missed
