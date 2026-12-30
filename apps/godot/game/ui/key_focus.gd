@@ -3,6 +3,7 @@ class_name KeyFocus
 # nowhere then, or goes on behind a question.
 
 const WAYS: Dictionary[StringName, Side] = { &"ui_up": SIDE_TOP, &"ui_down": SIDE_BOTTOM, &"ui_left": SIDE_LEFT, &"ui_right": SIDE_RIGHT }
+const DIRECTIONS: Dictionary[StringName, Vector2] = { &"ui_up": Vector2.UP, &"ui_down": Vector2.DOWN, &"ui_left": Vector2.LEFT, &"ui_right": Vector2.RIGHT }
 const NEXT := &"ui_focus_next"
 const BEFORE := &"ui_focus_prev"
 
@@ -25,11 +26,14 @@ static func takes(event: InputEvent, ui: GameUi) -> bool:
 		if first: first.grab_focus()
 		return first != null
 	if key == &"ui_accept" or WAYS.has(key) and _has_use_for(focused, key): return false
-	var next: Control = focused.find_valid_focus_neighbor(WAYS[key]) if WAYS.has(key) else focused.find_next_valid_focus() if key == NEXT else focused.find_prev_valid_focus()
-	if not next or _is_part(next, layer, ui): return false
-	# From the last one to the first
+	# The arrows go through whatever lies on a page like a controller, as Godot also finds what's behind it, and misses what's scrolled away
+	if layer == ui.menu or not WAYS.has(key):
+		var next: Control = focused.find_valid_focus_neighbor(WAYS[key]) if WAYS.has(key) else focused.find_next_valid_focus() if key == NEXT else focused.find_prev_valid_focus()
+		if not next or _is_part(next, layer, ui): return false
 	var all := PadInput.controls_in(layer)
-	if not WAYS.has(key) and all: all[0 if key == NEXT else -1].grab_focus()
+	# Tab goes from the last one to the first
+	var there: Control = PadInput.next_of(focused, all, DIRECTIONS[key]) if WAYS.has(key) else null if not all else all[0 if key == NEXT else -1]
+	if there: there.grab_focus()
 	return true
 
 # Whoever writes goes on where they were, or closes it
@@ -47,5 +51,5 @@ static func _key_of(event: InputEvent) -> StringName:
 static func _is_part(one: Control, layer: Control, ui: GameUi) -> bool:
 	return layer.is_ancestor_of(one) or layer == ui.menu and (ui.chat.is_ancestor_of(one) or UiState.the.is_in_menu() and ui.is_beside_menu(one))
 
-# For going through a text, or along a slider
-static func _has_use_for(one: Control, key: StringName) -> bool: return (one is LineEdit or one is Range) and WAYS[key] in [SIDE_LEFT, SIDE_RIGHT]
+# For going through a text that's being typed, or along a slider
+static func _has_use_for(one: Control, key: StringName) -> bool: return (one is LineEdit and one.is_editing() or one is Range) and WAYS[key] in [SIDE_LEFT, SIDE_RIGHT]
