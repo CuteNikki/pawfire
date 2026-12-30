@@ -1,5 +1,6 @@
 // The marks, each drawn on a 512 x 512 field, in the game's look: plum ink lines and two flat tones.
-export const INK = '#2b2030';
+/** Darker than the dark menus, for the line to be seen on those too. */
+export const INK = '#110b14';
 export const CREAM = '#fff6ea';
 export const C = {
   ember: '#e2502f',
@@ -136,8 +137,9 @@ export function paw({ edge = 0, deep = 0, lit = false } = {}) {
     `<path d="${PAD}"/>`,
   ];
   const all = parts.join('');
+  // Nothing may shine through between the toes and the pad, however thin the line is
   const dark = edge
-    ? `<g fill="${INK}" ${line(edge * 2)}>${all}${deep ? `<g transform="translate(0 ${deep})">${all}</g>` : ''}</g>`
+    ? `${oval(256, 240, 112, 46, INK)}<g fill="${INK}" ${line(edge * 2)}>${all}${deep ? `<g transform="translate(0 ${deep})">${all}</g>` : ''}</g>`
     : '';
   if (!lit) return `${dark}<g fill="${CREAM}">${all}</g>`;
   // Brightest at the bottom

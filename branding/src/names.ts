@@ -1,7 +1,7 @@
 // The name next to the paw or below it, in DynaPuff
 import * as fontkit from 'fontkit';
 
-import { C, CREAM, drop, INK, line, oval, paw, PAW } from './marks';
+import { C, CREAM, drop, INK, line, paw, PAW } from './marks';
 
 export const FONT = (fontkit.openSync(new URL('dynapuff.ttf', import.meta.url).pathname) as fontkit.Font).getVariation({
   wght: 700,
@@ -44,9 +44,7 @@ export function logo({ lit = false, stacked = false, plain = false }: Look = {})
   const size = stacked ? 0.62 : 0.41;
   const wide = PAW.width * size;
   const at = stacked ? { x: width / 2, y: -315 } : { x: -wide / 2 - 34, y: -70 };
-  // The larger the paw, the thinner its line: nothing may shine through between the toes
-  const between = plain ? '' : oval(256, 240, 112, 46, INK);
-  const mark = `<g transform="translate(${at.x - PAW.x * size} ${at.y - PAW.y * size}) scale(${size})">${between}${paw({ edge: edge / size, deep: deep / size, lit })}</g>`;
+  const mark = `<g transform="translate(${at.x - PAW.x * size} ${at.y - PAW.y * size}) scale(${size})">${paw({ edge: edge / size, deep: deep / size, lit })}</g>`;
   const fire = drop(flame.x, flame.y, 29, 3, 0);
   const behind = drop(flame.x, flame.y, 29, 3, edge * 2).replace(new RegExp(`${C.fire}|${C.light}`, 'g'), INK);
   // Everything's line is there twice, the second time further down

@@ -12,10 +12,20 @@ const COPIES = {
   [page('paw-lit.svg')]: 'lit/paw.svg',
   [app('server/src/program/logo.svg')]: 'logo.svg',
   [app('web/public/logo.svg')]: 'logo.svg',
+  [app('web/src/app/icon.svg')]: 'favicon.svg',
 };
+/** Those that have to be pictures, and how large. */
+const PICTURES: [there: string, here: string, size: number][] = [
+  [app('godot/made/ui/paw.png'), 'paw.svg', 256],
+  [app('godot/made/ui/paw-lit.png'), 'lit/paw.svg', 256],
+  [app('godot/made/ui/icon.png'), 'favicon.svg', 256],
+  [app('web/src/app/apple-icon.png'), 'icon.svg', 180],
+];
 
 export async function toGame() {
   await Promise.all(Object.entries(COPIES).map(([there, here]) => Bun.write(there, Bun.file(file(here)))));
+  for (const [there, here, size] of PICTURES) await Bun.$`rsvg-convert -w ${size} ${file(here)} -o ${there}`;
+  await Bun.$`sh ${app('godot/tools/mac/icon.sh')}`;
   // Some chats don't show pictures as large as the PNG
   const share = ['-i', file('share-picture.png'), '-q:v', '3', page('share.jpg')];
   const { stderr } = Bun.spawnSync(['ffmpeg', '-y', '-loglevel', 'error', ...share]);

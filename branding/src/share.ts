@@ -160,11 +160,11 @@ body { position: relative; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hid
 .glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 62%, #ffcf8a, #f29a52 48%, #c4481c) }
 .snapshot { position: absolute; padding: 12px 12px 34px; border-radius: 10px; background: #fff6e9; box-shadow: 0 14px 34px #2b213066 }
 .snapshot img { display: block; width: 360px; height: 236px; object-fit: cover; border-radius: 4px }
-.bubble { position: absolute; padding: 16px 28px 18px; border-radius: 30px; background: #fff6e9; color: #2b2130; font-size: 33px; font-weight: 500; white-space: nowrap; box-shadow: 0 8px 22px #2b213040 }
+.bubble { position: absolute; padding: 16px 28px 18px; border-radius: 30px; background: #fff6e9; color: ${INK}; font-size: 33px; font-weight: 500; white-space: nowrap; box-shadow: 0 8px 22px #2b213040 }
 .right { border-bottom-right-radius: 6px }
 .left { border-bottom-left-radius: 6px }
-kbd { position: absolute; display: grid; place-items: center; height: 84px; border-radius: 20px; border: 5px solid #2b2130; border-bottom-width: 13px; background: #fff6e9; color: #2b2130; font: 600 38px Fredoka }
-.window { position: absolute; width: 900px; border: 5px solid #2b2130; border-radius: 20px; background: #2b2130; overflow: hidden; box-shadow: 0 20px 50px #2b213080 }
+kbd { position: absolute; display: grid; place-items: center; height: 84px; border-radius: 20px; border: 5px solid ${INK}; border-bottom-width: 13px; background: #fff6e9; color: ${INK}; font: 600 38px Fredoka }
+.window { position: absolute; width: 900px; border: 5px solid ${INK}; border-radius: 20px; background: ${INK}; overflow: hidden; box-shadow: 0 20px 50px #2b213080 }
 .window i { display: block; height: 34px; background: radial-gradient(circle at 20px 15px, #f07a4a 7px, transparent 8px), radial-gradient(circle at 44px 15px, #f6c667 7px, transparent 8px), radial-gradient(circle at 68px 15px, #8cc084 7px, transparent 8px) }
 .window img { display: block; width: 100%; height: 378px; object-fit: cover; object-position: 50% 96% }
 `;
