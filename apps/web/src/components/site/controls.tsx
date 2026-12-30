@@ -2,11 +2,11 @@ import { cn } from 'cn';
 import { Fragment, type ReactNode } from 'react';
 
 import { TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CONTROLS, type ButtonRow, type ControlRow } from '@/content/guide';
+import { CONTROLS, type ButtonRow, type ControlRow, type TouchRow } from '@/content/guide';
 
 import { DeviceTabs } from './device-tabs';
 import { Icon } from './icon';
-import { ButtonIcon, CONTROLLERS, Key } from './prompt';
+import { ButtonIcon, CONTROLLERS, GestureIcon, Key, TouchButton } from './prompt';
 
 const SHORT = { keyboard: 'Keyboard', controller: 'Controller', phone: 'Phone' };
 
@@ -35,13 +35,15 @@ const Row = ({ action, children }: { action: string; children: ReactNode }) => (
   </tr>
 );
 
-const KeyTable = ({ rows, areWords }: { rows: readonly ControlRow[]; areWords: boolean }) => (
+const KeyTable = ({ rows }: { rows: readonly ControlRow[] }) => (
   <tbody>
     {rows.map(({ action, keys }) => (
       <Row key={action} action={action}>
         <td className='w-[45%] py-2.5 pr-5 leading-snug max-xs:w-[49%] max-xs:pr-2 sm:w-[40%]'>
           <span className='flex flex-wrap items-center gap-1.5 max-xs:gap-1'>
-            {areWords ? keys.join(', ') : keys.map((names) => <Keys key={names} names={names} />)}
+            {keys.map((names) => (
+              <Keys key={names} names={names} />
+            ))}
           </span>
         </td>
       </Row>
@@ -79,6 +81,37 @@ const ButtonTable = ({ rows }: { rows: readonly ButtonRow[] }) => (
   </>
 );
 
+/** The game says how many are there next to this one. */
+const PLAYERS = { icon: 'Users', count: 4 };
+
+const TouchTable = ({ rows }: { rows: readonly TouchRow[] }) => (
+  <tbody>
+    {rows.map((row) => (
+      <Row key={row.action} action={row.action}>
+        <td className='w-[45%] py-2 pr-5 leading-snug text-muted-foreground max-xs:w-[52%] max-xs:pr-3 sm:w-[40%]'>
+          <span className='flex items-center gap-2.5 max-xs:gap-2'>
+            {/* As wide for each, so that the words are below each other */}
+            <span className='flex w-13 shrink-0 justify-center text-foreground'>
+              {'icon' in row ? (
+                <TouchButton look={row.look} isWide={row.icon === PLAYERS.icon}>
+                  <Icon name={row.icon} className='size-4' strokeWidth={2.5} />
+                  {row.icon === PLAYERS.icon && <span aria-hidden>{PLAYERS.count}</span>}
+                </TouchButton>
+              ) : (
+                <GestureIcon gesture={row.gesture} isLeft={row.isLeft} />
+              )}
+            </span>
+            <span>
+              {'icon' in row && <span className='sr-only'>{row.look}, </span>}
+              {row.where}
+            </span>
+          </span>
+        </td>
+      </Row>
+    ))}
+  </tbody>
+);
+
 /** What each key, button and thumb does. */
 export const Controls = () => (
   <DeviceTabs>
@@ -102,8 +135,10 @@ export const Controls = () => (
             <caption className='sr-only'>{table.title}</caption>
             {table.id === 'controller' ? (
               <ButtonTable rows={table.rows} />
+            ) : table.id === 'phone' ? (
+              <TouchTable rows={table.rows} />
             ) : (
-              <KeyTable rows={table.rows} areWords={table.id === 'phone'} />
+              <KeyTable rows={table.rows} />
             )}
           </table>
         </div>

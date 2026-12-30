@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { icons } from 'lucide-react';
+import * as lucide from 'lucide-react';
 
 import {
   BAN_HOURS,
@@ -30,6 +30,7 @@ const GAME = join(import.meta.dir, '../../../godot/game');
 const PICTURES = join(import.meta.dir, '../../public/pictures');
 const MINUTE = 60_000;
 
+const { icons } = lucide;
 const { LIMITS } = facts;
 const { CHAPTERS } = features;
 const { COMMAND_GROUPS, CONTROLS, MARKS, SECTIONS, TIPS } = guide;
@@ -263,25 +264,19 @@ test('the keyboard has every key of the game', () => {
 });
 
 test("the phone's table has every button of the game", () => {
-  const LOOKS: Record<string, string> = {
-    users: 'Number of players',
-    flame: 'Flame',
-    smile: 'Smiley',
-    'message-circle': 'Speech bubble',
-    menu: 'Three lines',
-    snowflake: 'Snowflake',
-    'chevrons-up': 'Arrow up',
-    'chevrons-down': 'Arrow down',
-  };
-  const icons = [...read('ui/hud/hud.gd').matchAll(/(?:HudButton\.of|button\.call)\(&"([\w-]+)"/g)].map(
-    ([, icon = '']) => icon,
+  const hud = read('ui/hud/hud.gd');
+  const [, microphone = ''] = /&"near": \{[^}]*\bon = &"([\w-]+)"/.exec(hud) ?? [];
+  const names = [...hud.matchAll(/(?:HudButton\.of|button\.call)\(&"([\w-]+)"/g)].map(([, name = '']) => name);
+  // message-circle is MessageCircle here, and some have another name by now
+  const all = Object.entries(lucide);
+  const inGame = [microphone, ...names].map((name) => {
+    const [, icon] = all.find(([one]) => one.toLowerCase() === name.replaceAll('-', '')) ?? [];
+    return Object.entries(icons).find(([, one]) => one === icon)?.[0] ?? name;
+  });
+  const shown = CONTROLS.find((table) => table.id === 'phone')?.rows.flatMap((row) =>
+    'icon' in row ? [row.icon] : [],
   );
-  expect(icons.toSorted()).toEqual(Object.keys(LOOKS).toSorted());
-
-  const shown = CONTROLS.find((table) => table.id === 'phone')?.rows.flatMap(({ keys }) =>
-    keys.map((key) => key.split(',')[0]),
-  );
-  for (const icon of icons) expect(shown).toContain(LOOKS[icon]);
+  expect(shown?.toSorted()).toEqual(inGame.toSorted() as typeof shown);
 });
 
 test('the download page knows where the program keeps things', () => {

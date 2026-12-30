@@ -1,4 +1,6 @@
+import { cn } from 'cn';
 import { ArrowBigUp, ArrowRightToLine, CornerDownLeft, Space, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import PROMPTS from '@/lib/prompts.json';
 
@@ -23,6 +25,8 @@ interface Drawing {
 }
 const NAMED = new Map<string, Drawing>(Object.values(PROMPTS.others).map((one) => [one.name, one]));
 
+/** What fingers do. */
+export type Gesture = keyof typeof PROMPTS.gestures;
 /** Which button of a controller, by where it is. */
 export type Button = keyof typeof PROMPTS.Xbox;
 /** The controllers there are icons for on the website. */
@@ -61,3 +65,23 @@ export function Key({ name }: { name: string }) {
     </kbd>
   );
 }
+
+/** What fingers do, for next to words that say it: the pack only has right hands. */
+export const GestureIcon = ({ gesture, isLeft }: { gesture: Gesture; isLeft?: boolean }) => (
+  <svg viewBox={PROMPTS.gestures[gesture].window} aria-hidden className={cn('size-8', isLeft && '-scale-x-100')}>
+    <path d={PROMPTS.gestures[gesture].ink} fill='currentColor' />
+  </svg>
+);
+
+/** A button of the game on touchscreens, with what's on it there. */
+export const TouchButton = ({ look, isWide, children }: { look: string; isWide?: boolean; children: ReactNode }) => (
+  <span
+    title={look}
+    className={cn(
+      'flex h-7 items-center justify-center gap-1 rounded-full bg-foreground text-[0.9375rem] leading-none font-extrabold text-card',
+      isWide ? 'px-2.5' : 'w-7',
+    )}
+  >
+    {children}
+  </span>
+);

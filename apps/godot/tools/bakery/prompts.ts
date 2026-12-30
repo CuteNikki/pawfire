@@ -180,6 +180,12 @@ const OTHERS: Record<string, Picture> = {
   arrows: ['Keyboard & Mouse/keyboard_arrows', 'Arrow keys'],
   tap: ['Touch/touch_tap', 'Tap'],
 };
+/** Only the website shows them. */
+const GESTURES: Record<string, Picture> = {
+  drag: ['Touch/touch_swipe_move', 'Drag'],
+  pinch: ['Touch/touch_zoom_out', 'Pinch'],
+  tap: OTHERS.tap!,
+};
 const OTHERS_ON_WEBSITE = ['mouse', 'mouse_wheel', 'arrows'];
 /** What's drawn on keys, by lucide's names. */
 const SIGNS = ['arrow-big-up', 'arrow-right-to-line', 'corner-down-left', 'space', 'delete'];
@@ -187,7 +193,7 @@ const SIGNS = ['arrow-big-up', 'arrow-right-to-line', 'corner-down-left', 'space
 /** Where a picture is kept: `Xbox Series/xbox_lb` in xbox-series/xbox_lb.svg. */
 const kept = (file: string) => `${dirname(file).toLowerCase().replace(/ & | /g, '-')}/${basename(file)}.svg`;
 
-const files = [...Object.values(CONTROLLERS).flatMap(({ buttons }) => Object.values(buttons)), ...Object.values(OTHERS)].map(([file]) => file);
+const files = [...Object.values(CONTROLLERS).flatMap(({ buttons }) => Object.values(buttons)), ...Object.values(OTHERS), ...Object.values(GESTURES)].map(([file]) => file);
 const pack = process.argv[2];
 if (pack) {
   rmSync(HERE, { recursive: true, force: true });
@@ -300,6 +306,14 @@ for (const [name, id] of Object.entries(ON_WEBSITE)) {
 }
 forWeb.others = {};
 for (const id of OTHERS_ON_WEBSITE) forWeb.others[id] = await drawn(OTHERS[id]!);
+// Their hands are as large as each other
+const gestures = Object.fromEntries(await Promise.all(Object.entries(GESTURES).map(async ([id, picture]) => [id, await drawn(picture)] as const)));
+const widest = Math.max(...Object.values(gestures).map(({ window }) => +window.split(' ')[2]!));
+for (const one of Object.values(gestures)) {
+  const [x, y, side] = one.window.split(' ').map(Number) as [number, number, number];
+  one.window = [x - (widest - side) / 2, y - (widest - side) / 2, widest, widest].map((at) => +at.toFixed(2)).join(' ');
+}
+forWeb.gestures = gestures;
 await Bun.write(WEB, `${JSON.stringify(forWeb, null, 2)}\n`);
 
 const unused = [...new Bun.Glob('**/*.svg').scanSync(HERE)].filter((one) => !files.some((file) => kept(file) === one));
