@@ -75,6 +75,11 @@ export class Parties {
       const mine = this.groupOf(account);
       if (mine) this.tellAll(mine.group);
     };
+    friends.onVanished = (account) => {
+      const mine = this.groupOf(account);
+      if (mine) this.tellInvited(mine.group, account);
+    };
+    friends.onTie = (account, other) => this.retie(account, other);
     friends.membersWith = (account) => this.groupOf(account)?.group.members ?? [];
     friends.isInParty = (account, other) => {
       const group = this.groupOf(account)?.group;
@@ -138,6 +143,19 @@ export class Parties {
   /** Those someone has invited hear by what id they see them now. */
   private tellInvited({ invited }: Group, account: string) {
     for (const [other, { by }] of invited) if (by === account) this.tell(other);
+  }
+
+  /** An invite between two who became friends, or aren't anymore, goes by that from now on. */
+  private async retie(account: string, other: string) {
+    for (const [one, by] of [
+      [account, other],
+      [other, account],
+    ] as const) {
+      const invite = this.groupOf(by)?.group.invited.get(one);
+      if (invite?.by !== by) continue;
+      invite.friend = await this.friends.friendshipOf(one, by);
+      this.tell(one);
+    }
   }
 
   /** They only talk while they are at a camp. */

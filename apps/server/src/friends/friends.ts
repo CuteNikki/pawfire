@@ -73,6 +73,10 @@ export class Friends {
   onBlocked: (account: string, who: string) => void = () => {};
   /** Hears when others may see more or less of an account than before. */
   onSeen: (account: string) => void = () => {};
+  /** Hears that an account vanished at a camp, or can be seen there again. */
+  onVanished: (account: string) => void = () => {};
+  /** Hears that two accounts are friends now, or not anymore. */
+  onTie: (account: string, other: string) => Promise<void> = () => Promise.resolve();
   /** Whether an account looks after the whole game: nobody can block those, but everyone can report them. */
   isStaff: (account: string) => Promise<boolean> = () => Promise.resolve(false);
   /** Whether someone is in an account's party, or has been invited to it. */
@@ -233,6 +237,7 @@ export class Friends {
     const visit = this.visits.get(player);
     if (!visit?.account) return;
     this.hide(visit.account);
+    this.onVanished(visit.account);
     await this.tellOthers(visit.account, null, false);
   }
 
@@ -388,6 +393,7 @@ export class Friends {
     if (result === 'friends') this.befriend(account, other.account);
     if (heard)
       this.tell(other.account, { kind: result === 'friends' ? 'accepted' : 'asked', name: me.name, look: me.look });
+    if (result === 'friends') await this.onTie(account, other.account);
     return result;
   }
 
@@ -398,6 +404,7 @@ export class Friends {
     this.befriend(account, other);
     const look = this.where(account)?.look ?? null;
     this.tell(other, { kind: 'accepted', name: await this.nameOf(account), look });
+    await this.onTie(account, other);
     return true;
   }
 
@@ -406,6 +413,7 @@ export class Friends {
     if (!other) return;
     this.part(account, other);
     this.tell(other, null);
+    await this.onTie(account, other);
   }
 
   /** A friend's account, by the id of the friendship. */
