@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { openFiles } from './files';
 
+const LARGE = 30_000_000;
 let above: string;
 let server: Bun.Server<undefined>;
 beforeAll(async () => {
@@ -15,8 +17,15 @@ beforeAll(async () => {
   await Bun.write(join(folder, '.builds.json'), '[]');
   await Bun.write(join(folder, 'assets/index-abc.js'), 'plain');
   await Bun.write(join(folder, 'assets/index-abc.js.gz'), Bun.gzipSync('squeezed'));
+  // More than fits into what the system keeps for a connection
+  await Bun.write(join(folder, 'assets/sounds.pck'), new Uint8Array(LARGE));
   const files = await openFiles(folder);
-  server = Bun.serve({ port: 0, fetch: (request) => files(request) ?? new Response('Not found', { status: 404 }) });
+  server = Bun.serve({
+    port: 0,
+    // Bun only looks every 4 s
+    idleTimeout: 4,
+    fetch: (request, self) => files(request, self) ?? new Response('Not found', { status: 404 }),
+  });
 });
 afterAll(async () => {
   await server.stop();
@@ -56,3 +65,26 @@ test('has nothing else', async () => {
     expect((await get(path)).status).toBe(404);
   expect((await get('/', 'identity', 'POST')).status).toBe(404);
 });
+
+test('waits for whoever takes nothing of a download for a while, but not for a connection that is not used', async () => {
+  const began = performance.now();
+  /** Reads a file, but not for a while in the middle of it. Then the connection stays open until the server closes it. */
+  const read = async (path: string, pause: number) => {
+    const socket = connect(Number(server.port), server.hostname);
+    socket.write(`GET ${path} HTTP/1.1\r\nHost: game.test\r\n\r\n`);
+    let size = 0;
+    socket.on('data', ({ length }) => {
+      if (!size && pause) {
+        socket.pause();
+        setTimeout(() => socket.resume(), pause);
+      }
+      size += length;
+      if (size > LARGE) socket.end();
+    });
+    await new Promise((closed) => socket.on('close', closed).on('error', () => {}));
+    return { size, after: performance.now() - began };
+  };
+  const [large, small] = await Promise.all([read('/assets/sounds.pck', 12_000), read('/', 0)]);
+  expect(large.size).toBeGreaterThan(LARGE);
+  expect(small.after).toBeLessThan(11_000);
+}, 30_000);

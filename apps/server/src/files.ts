@@ -7,6 +7,14 @@ const COPIES = [
   { ending: '.gz', encoding: 'gzip' },
 ] as const;
 
+/**
+ * How long a download waits for someone who takes nothing of it, in seconds, such as a phone in the background or with a bad connection.
+ * Bun only waits 10, and then all of it starts over. Everything else keeps that, so that no connections stay open for nothing.
+ */
+const WAITS = 120;
+/** After how long someone counts as still downloading, in ms. Bun forgets it when it's told before the answer has begun. */
+const TAKES_LONG = 1000;
+
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -22,10 +30,12 @@ export async function openFiles(folder: string) {
     .filter((name) => !name.startsWith('.'));
   const all = new Set(names);
 
-  return (request: Request) => {
+  return (request: Request, server: Pick<Bun.Server<unknown>, 'timeout'>) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') return null;
     const name = new URL(request.url).pathname.slice(1) || 'index.html';
     if (!all.has(name)) return null;
+    // Does nothing once they have all of it
+    setTimeout(() => server.timeout(request, WAITS), TAKES_LONG);
     const file = Bun.file(join(folder, name));
     const headers = new Headers({
       ...HEADERS,

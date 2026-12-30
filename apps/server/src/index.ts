@@ -592,7 +592,7 @@ const server = Bun.serve<SocketData>({
       };
       if (self.upgrade(request, { data })) return;
     }
-    return files?.(request) ?? new Response('Not found', { status: 404 });
+    return files?.(request, self) ?? new Response('Not found', { status: 404 });
   },
   websocket: {
     // Bun pings by itself. A browser that stops answering is gone after this many seconds.
