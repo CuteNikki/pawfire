@@ -21,11 +21,14 @@ func _can_join() -> bool: return UiState.the.phase == &"menu" and not UiState.th
 
 func _join() -> void: if props.is_introducing and _can_join(): props.join.call()
 
+# On a phone, Done is how the keyboard is closed, and there's still an animal to pick below it
+func _on_sent() -> void: if Ui.device != &"touch": _join()
+
 func _name_field() -> Dictionary:
 	return H.column([
 		H.label("Name", &"Bold") if not Ui.is_flat() else null,
 		H.of(UiField, { &"shown": UiState.the.my_name, &"placeholder_text": "Your name", &"max_length": Protocol.MAX_NAME_LENGTH, &"accessibility_name": "Name", &"cleans": Texts.clean_text.bind(Protocol.MAX_NAME_LENGTH) }, null, {
-			&"typed": Ui.game.change_name, &"sent": _join,
+			&"typed": Ui.game.change_name, &"sent": _on_sent,
 			# The keyboard of a phone would cover the rest
 			&"made": func(field: LineEdit) -> void:
 				_field = field
