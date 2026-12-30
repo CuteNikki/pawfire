@@ -10,30 +10,34 @@ if (!TO || !CLIPS || !TUNE) throw new Error('bun trailer.ts FILE CLIPS TUNE');
 const [WIDTH, HEIGHT, FPS] = [1920, 1080, 30];
 const BAR = (60 / 72) * 4;
 /**
- * Which bars of the tune: what leads back to its beginning, and then that, until it comes home. All of it is where most play. The file begins with
- * a bit of its end, in seconds, and one part turns into the next one within `turns`.
+ * Which bars of the tune: a bar before it begins, its first line, the one that most play, and the one that comes home. The file begins with a bit
+ * of its end, in seconds, and one part turns into the next one within `turns`.
  */
 const TUNE_BEGINS = 0.1;
 const MUSIC = [
+  { from: 3, bars: 5 },
   { from: 16, bars: 4 },
-  { from: 4, bars: 8 },
+  { from: 8, bars: 4 },
 ];
 const TURNS = 0.06;
 /** How long films glide into their first moment: GLIDES and SEAM of film.ts, in pictures. */
 const usual = 42;
 /** Which scene, from which second of it on, for how many bars, how much louder its own sounds are, in dB, and how long it already ran before. */
 const CUTS: [scene: string, from: number, bars: number, louder: number, before?: number][] = [
-  ['dancing', 0, 1, 6],
-  ['fishing', 1.9, 1, 14],
-  ['evening', 0.4, 1, 10, 0],
+  // Someone comes to the fire at dusk and sits down with the others
+  ['evening', 0.2, 2, 10, 0],
+  // What they do together
   ['cooking', 1.7, 1, 12],
+  ['fishing', 1.9, 1, 14],
   ['characters', BAR / 4, 1, 6, 0],
-  ['hug', 1.5, 1, 12],
   ['table', 0.5, 1, 10, 0],
-  ['christmas', 1.4, 1, 10, 80],
+  ['hug', 1.5, 1, 12],
+  ['dancing', 0, 1, 6],
   ['crowd', 0, 1, 8, 60],
+  // And it gets quiet again
+  ['christmas', 1.4, 1, 10, 80],
   ['aurora', 0, 2, 12, 80],
-  ['behind', 0, 1, 10, 0],
+  ['end', 0, 1, 10, 0],
 ];
 
 /** The name, which comes in at the end. */
@@ -42,7 +46,7 @@ const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
 const svg = Buffer.from(await Bun.file(new URL('../logo.svg', import.meta.url).pathname).bytes()).toString('base64');
 await page.setContent(
-  `<style>body{margin:0}img{position:absolute;left:50%;top:44%;width:1240px;transform:translate(-50%,-50%)}</style><img src="data:image/svg+xml;base64,${svg}">`,
+  `<style>body{margin:0}img{position:absolute;left:50%;top:22%;width:1080px;transform:translate(-50%,-50%)}</style><img src="data:image/svg+xml;base64,${svg}">`,
 );
 await page.evaluate(() => document.images[0]!.decode());
 await page.screenshot({ path: logo, omitBackground: true });
@@ -76,13 +80,14 @@ const filter = [
   ...parts,
   `${all}concat=n=${CUTS.length}:v=1:a=1[seen][heard]`,
   `[${name}:v]format=rgba,fade=t=in:st=${end + 0.2}:d=0.5:alpha=1[name]`,
-  `[seen][name]overlay=shortest=1:format=gbrp,fade=t=out:st=${seconds - 0.7}:d=0.7,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[film]`,
+  `[seen][name]overlay=shortest=1:format=gbrp,fade=t=in:d=0.8,fade=t=out:st=${seconds - 0.7}:d=0.7,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[film]`,
   `[${tune}:a]asplit=${MUSIC.length}${MUSIC.map((_, i) => `[t${i}]`).join('')}`,
   ...MUSIC.map(
     ({ from, bars: long }, i) =>
       `[t${i}]atrim=start=${TUNE_BEGINS + from * BAR}:duration=${long * BAR + (i < MUSIC.length - 1 ? TURNS : 0)},asetpts=PTS-STARTPTS[m${i}]`,
   ),
-  `[m0][m1]acrossfade=d=${TURNS}:c1=tri:c2=tri,afade=t=in:d=0.05,afade=t=out:st=${seconds - 1.6}:d=1.6[tune]`,
+  ...MUSIC.slice(1).map((_, i) => `[${i ? `j${i}` : 'm0'}][m${i + 1}]acrossfade=d=${TURNS}:c1=tri:c2=tri[j${i + 1}]`),
+  `[j${MUSIC.length - 1}]afade=t=in:d=0.05,afade=t=out:st=${seconds - 1.6}:d=1.6[tune]`,
   `[heard][tune]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[sound]`,
 ].join(';');
 const picture = '-c:v libx264 -preset slow -crf 14 -maxrate 30M -bufsize 60M -profile:v high'.split(' ');

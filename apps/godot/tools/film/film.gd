@@ -114,7 +114,7 @@ func _make() -> void:
 	if not session.is_here(about):
 		await world.travel(about.island, int(about.seed))
 		session.settle(about)
-	if film.has("plays"): session.update({ look = FilmStage.look_of(film.plays) })
+	if film.has("plays"): session.update({ look = FilmStage.look_of(film.plays), kept = film.get("kept", []).map(FilmStage.look_of) })
 	stage = FilmStage.new(film, about, session.look)
 	session.stand_in = stage
 	session.join({})
@@ -273,7 +273,6 @@ func _shoot() -> void:
 	var cues: Array = film.get("cues", [])
 	var clicks: Array = film.get("clicks", [])
 	var keys: Array = film.get("keys", [])
-	if film.has("luck"): seed(int(film.luck))
 	print("BEGINS ", Engine.get_process_frames())
 	var ffmpeg := OS.execute_with_pipe("ffmpeg", film.ffmpeg) if film.has("ffmpeg") else {}
 	for i in range(int(film.get("begins", 0)), int(film.ends)):
@@ -295,7 +294,7 @@ func _shoot() -> void:
 
 # Presses the button with these words
 func _click(words: String) -> void:
-	for button: Button in current_scene.ui.find_children("*", "Button", true, false):
+	for button: Button in root.find_children("*", "Button", true, false):
 		if words in [button.text, button.accessibility_name] and button.is_visible_in_tree(): button.pressed.emit()
 
 # A key that goes down or up: [when, which, whether it's down]

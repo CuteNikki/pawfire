@@ -122,8 +122,8 @@ interface Film {
   /** And those that are pressed during the film, and keys that go down or up then. */
   clicks?: [at: number, words: string][];
   keys?: [at: number, key: string, isDown: boolean][];
-  /** What comes out of chance from the beginning of the film on. */
-  luck?: number;
+  /** The characters that whoever plays has saved. */
+  kept?: string[];
   /** The face of whoever plays, instead of what they feel like. */
   mine?: [eyes: string, mouth: string];
   /** How much further around and up than usual their camera is, in radians, and how much further away. */
@@ -785,6 +785,16 @@ function still(film: Film, at: number, more: Partial<Film> = {}): Film {
   const last = Math.max(0, ...all.map((cue) => cue.at));
   return { ...film, size: [2560, 1440], before: all, waits: begins + at - last, cues: [], seconds: 0, beat: 0, trims: [0, 0], ...more };
 }
+/** The presets from this one on are nods to characters of others, which don't belong in pictures that advertise the game. */
+const NODS = 20;
+const withoutNods = (film: Film): Film => ({
+  ...film,
+  guests: film.guests.map((guest) => {
+    const [kind = '', name = ''] = guest.look.split('/');
+    const at = PRESETS[kind]!.indexOf(name);
+    return at < NODS ? guest : { ...guest, look: `${kind}/${PRESETS[kind]![at - NODS / 2]}` };
+  }),
+});
 const says = (at: number, who: number, text: string): Cue => ({ at, who, event: { type: 'chat', text } });
 const cooks = (who: number, food: Food, age = 6): Cue => ({
   at: 0,
@@ -845,7 +855,7 @@ function game(table: number, looks: [string, string], about: { game: GameName; m
 }
 const SHOTS: Record<string, () => Film> = {
   evening,
-  crowd: () => still(SCENES.crowd!(), 5.2),
+  crowd: () => withoutNods(still(SCENES.crowd!(), 5.2)),
   fishing: () => still(SCENES.fishing!(), 4),
   cooking: () => still(SCENES.cooking!(), 1.2),
   dancing: () => still(SCENES.dancing!(), 1.1),
@@ -856,6 +866,16 @@ const SHOTS: Record<string, () => Film> = {
   table: () =>
     game(0, ['fox/Red fox', 'sheep/Cloud'], { game: 'chess', moves: [[12, 28], [52, 36], [6, 21], [57, 42], [5, 26], [61, 34], [11, 19]] }),
 };
+const SAVED = [
+  'redPanda/Autumn hiker',
+  'cat/Toadstool',
+  'bunny/Strawberry',
+  'axolotl/Puddle',
+  'mouse/Ballerina',
+  'dog/Puddles',
+  'deer/Ranger',
+  'fox/Artist',
+];
 /** A beat of the tune, in seconds: the trailer is cut on them. */
 const BEAT = 60 / 72;
 /** The scenes of the trailer, which branding/src/trailer.ts puts together. */
@@ -864,21 +884,28 @@ const CLIPS: Record<string, () => Film> = {
   fishing: () => SCENES.fishing!(),
   cooking: () => SCENES.cooking!(),
   hug: () => SCENES.hug!(),
-  // Walks up to them and sits down on the log
+  // How it begins: walks towards the light of their fire at dusk, and sits down with them on the log
   evening: () => {
     const film = evening();
+    const { fire } = openIsland();
     return {
       ...film,
-      me: pose({ ...openIsland().fire, rotation: openIsland().fire.rotation + 0.35 }, 1.9, 6.2, PI + 0.1),
+      sky: { season: 'spring', hour: 20.7 },
+      me: pose({ ...fire, rotation: fire.rotation + 0.35 }, 0.8, 11.6, PI - 0.075),
       before: film.before!.filter((cue) => 'event' in cue && cue.event.type === 'snack'),
       waits: 3,
-      seconds: 5,
-      cues: [says(1.1, 1, 'you made it!'), says(2.4, 3, 'save me a marshmallow'), emote(1.4, 2, 'wave'), emote(3.4, 4, 'cheer')],
+      seconds: 7.4,
+      cues: [
+        emote(2, 2, 'wave'),
+        says(2.3, 1, 'you made it!'),
+        emote(4.6, 4, 'cheer'),
+        says(5, 3, 'save me a marshmallow'),
+      ],
       keys: [
-        [0.2, 'W', true],
-        [1.35, 'W', false],
-        [2.1, 'F', true],
-        [2.2, 'F', false],
+        [0, 'W', true],
+        [2.65, 'W', false],
+        [3.4, 'F', true],
+        [3.5, 'F', false],
       ],
       glides: 0,
     };
@@ -887,8 +914,10 @@ const CLIPS: Record<string, () => Film> = {
     ...SHOTS.characters!(),
     seconds: 5,
     glides: 0,
-    clicks: [1, 2, 3, 4].map((i) => [i * BEAT, 'Surprise me']),
-    luck: 4,
+    kept: SAVED,
+    presses: ['Outfit', 'Presets'],
+    // One after the other, on every beat
+    clicks: [1, 2, 3, 4].map((i) => [i * BEAT, `Yours, number ${i + 1}`]),
   }),
   table: () => ({
     ...SHOTS.table!(),
@@ -897,9 +926,9 @@ const CLIPS: Record<string, () => Film> = {
     cues: [{ at: 1.5, who: 1, event: { type: 'played', table: 0, move: { from: 51, to: 43 }, until: 2e6 } }],
   }),
   christmas: () => SCENES.christmas!(),
-  crowd: () => SCENES.crowd!(),
+  crowd: () => withoutNods(SCENES.crowd!()),
   aurora: () => ({ ...SCENES.dock!(), seconds: 9 }),
-  behind: () => ({ ...shelf('behind'), seconds: 8, glides: 0 }),
+  end: () => ({ ...shelf('main'), seconds: 5, glides: 0 }),
 };
 for (const [name, film] of Object.entries(CLIPS))
   SCENES[`clip-${name}`] = () => ({ ...film(), size: [1920, 1080], trims: [0, 0], heard: true });
