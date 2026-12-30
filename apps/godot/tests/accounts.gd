@@ -39,6 +39,8 @@ func run() -> void:
 	await is_shown("sign_out_at_a_camp")
 	await end_it_elsewhere()
 	await is_shown("end_it_elsewhere")
+	await hear_it_late()
+	await is_shown("hear_it_late")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await have_help_with_a_camp()
@@ -409,12 +411,9 @@ func end_it_elsewhere() -> void:
 			await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
 		use(eve)
 		if way == "unheard":
-			var api := eve.api
-			eve.api = Unheard.new(eve.storage, api.origin)
-			eve.add_child(eve.api)
+			var api := Faulty.give(eve, { SIGNS_OUT: &"lost" })
 			is_equal(await eve.accounts.sign_out(), true, "signs out, though nobody says that it worked")
-			eve.api.queue_free()
-			eve.api = api
+			api.goes_wrong = {}
 		else: is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
 		await until(func() -> bool: return eve.account == "guest", "a guest, %s" % way)
 		is_nobodys(eve, way)
@@ -431,15 +430,91 @@ func end_it_elsewhere() -> void:
 		if way == "unheard": is_equal(await phone.accounts.delete_account(), true, "deletes the account")
 		for session: Session in [eve, phone]: session.queue_free()
 
-# What the server does is done, but its answer to that never arrives
-class Unheard:
+# A connection on which some answers take long or never arrive. `goes_wrong` says how, by what was asked.
+class Faulty:
 	extends Api
+	# "GET /api/account" and the like: how long the answer takes, in seconds, or &"lost" if it never arrives, or &"nowhere" if the question
+	# doesn't either
+	var goes_wrong := {}
+
+	static func give(session: Session, its_faults: Dictionary) -> Faulty:
+		var api := Faulty.new(session.storage, session.api.origin)
+		api.goes_wrong = its_faults
+		api.cookies = session.api.cookies.duplicate()
+		session.add_child(api)
+		session.api = api
+		return api
+
 	func ask(method: String, path: String, body: Variant = null, more: Dictionary = {}) -> Dictionary:
-		if path != Accounts.SIGN_OUT: return await super(method, path, body, more)
+		var given: Variant = goes_wrong.get("%s %s" % [method, path])
+		var how: StringName = given if given is StringName else &""
 		var cookies_before := cookies.duplicate()
-		await super(method, path, body, more)
+		var answer := { status = UNREACHED, bytes = PackedByteArray(), body = null }
+		if how == &"nowhere":
+			await get_tree().process_frame
+			return answer
+		var said := await super(method, path, body, more)
+		if given is float: await get_tree().create_timer(given).timeout
+		if not how: return said
 		cookies = cookies_before
-		return { status = UNREACHED, bytes = PackedByteArray(), body = null }
+		return answer
+
+const ASKS_WHO := "GET " + Accounts.ADDRESS
+const SAVES := "PUT " + Accounts.ADDRESS
+const SIGNS_OUT := "POST " + Accounts.SIGN_OUT
+
+# Someone whose account is new
+func new_account(device: String, called := "Evelyn") -> Session:
+	var eve := new_player("eve", device)
+	await until(func() -> bool: return eve.account == "guest", "plays as a guest")
+	await sign_in(eve, IDS.eve)
+	eve.update({ my_name = called })
+	await until(func() -> bool: return not eve.accounts.is_news(), "signed in, with all of it saved")
+	return eve
+
+# The server says who they are, and by the time that arrives it isn't so anymore
+func hear_it_late() -> void:
+	var eve := await new_account("eve")
+	var api := Faulty.give(eve, { ASKS_WHO: 2.5 })
+	eve.accounts.check()
+	await create_timer(0.3).timeout
+	eve.update({ my_name = "Newest" })
+	await until(func() -> bool: return not eve.accounts.is_news(), "saves another name")
+	var revision: int = eve.accounts.copy.revision
+	api.goes_wrong = {}
+	await create_timer(3.0).timeout
+	is_equal([eve.my_name, eve.accounts.copy.revision], ["Newest", revision], "which stays when the answer from before comes")
+	api.goes_wrong = { ASKS_WHO: 1.0 }
+	eve.accounts.check()
+	await create_timer(0.3).timeout
+	is_equal(await eve.accounts.change_privacy({ whispers = "nobody" }), true, "nor does it bring back who may whisper to her")
+	await create_timer(1.0).timeout
+	is_equal(eve.privacy.whispers, "nobody", "which she has just changed")
+	await create_timer(1.5).timeout
+	# What's asked because of doubt is asked again then
+	api.goes_wrong = { ASKS_WHO: 1.5 }
+	eve.accounts.be_sent_back()
+	await create_timer(0.1).timeout
+	eve.update({ my_name = "Evelyn" })
+	await until(func() -> bool: return not eve.accounts.is_news(), "saves the one before")
+	is_true(eve.accounts._is_in_doubt, "and doesn't know yet whether she is still signed in")
+	await until(func() -> bool: return not eve.accounts._is_in_doubt, "but finds out")
+	is_equal(eve.my_name, "Evelyn", "and is called the same")
+	eve.accounts.check()
+	await create_timer(0.3).timeout
+	is_equal(await eve.accounts.sign_out(), true, "signs out")
+	await create_timer(2.0).timeout
+	is_equal([eve.account, eve.my_name, eve.accounts.copy, eve.storage.read_account(), eve.storage.read_guest().name], ["guest", "Eve", {}, {}, "Eve"], "and isn't signed in again by an answer from before")
+	# It comes while she signs out
+	api.goes_wrong = {}
+	await sign_in(eve, IDS.eve)
+	api.goes_wrong = { ASKS_WHO: 0.5, SIGNS_OUT: 1.0 }
+	eve.accounts.check()
+	is_equal([await eve.accounts.sign_out(), eve.my_name, eve.storage.read_guest().name], [true, "Eve", "Eve"], "nor does the account's character stay behind")
+	api.goes_wrong = {}
+	await sign_in(eve, IDS.eve)
+	is_equal(await eve.accounts.delete_account(), true, "deletes it")
+	eve.queue_free()
 
 func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code

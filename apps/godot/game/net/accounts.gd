@@ -35,6 +35,8 @@ signal privacy_answered
 var _is_leaving := false
 # Whether they may not be signed in anymore, until the server has said so
 var _is_in_doubt := false
+# How often it became known who they are, or what the server has. What was asked before that and is answered after it is old by then.
+var _news := 0
 # Whether the player wants to be signed out, also if nobody knows yet whether that worked
 var _wants_out := false
 
@@ -120,6 +122,7 @@ func send_now() -> void:
 		return
 	var body: Dictionary = answer.body if answer.body is Dictionary else {}
 	var theirs := Saves.parse_save(body.get("save"))
+	if body.get("revision"): _news += 1
 	if Api.is_fine(answer) and body.get("revision"): change(copy.merged({ revision = body.revision, base = mine }, true))
 	elif answer.status == HTTPClient.RESPONSE_CONFLICT and body.get("revision") and theirs:
 		# Another device was faster. What was just changed here is newer.
@@ -178,6 +181,7 @@ func _stay() -> void: session.update({ is_moving = session.next != null })
 # Goes back to what's on this device
 func leave_account() -> void:
 	due_at = 0
+	_news += 1
 	_is_in_doubt = false
 	_wants_out = false
 	copy = {}
@@ -199,6 +203,7 @@ func leave_account() -> void:
 func signed_in(answer: Dictionary) -> void:
 	# Someone else's, whose session ended
 	if copy and copy.id != answer.id: leave_account()
+	_news += 1
 	var theirs := Saves.parse_save(answer.get("save"))
 	if copy:
 		# It goes on here. What reached the server is newer than what stayed behind on this device.
@@ -224,14 +229,21 @@ func signed_in(answer: Dictionary) -> void:
 
 func check() -> void:
 	ask_at = 0
+	var who: String = copy.get("id", "")
+	var before := _news
 	var answer := await session.api.ask("GET", ADDRESS)
+	if _news != before:
+		# Unless they have signed in or out meanwhile, there may still be something to know
+		if copy.get("id", "") == who: await check()
+		return
 	var status: Variant = answer.body.get("status") if Api.is_fine(answer) and answer.body is Dictionary else null
 	if status:
 		_is_in_doubt = false
 		session.update({ takes_steam = answer.body.get("steam") == true })
 	match status:
 		"signed-in":
-			_wants_out = false
+			# They still are until that's done
+			if not _is_leaving: _wants_out = false
 			signed_in(answer.body)
 		"guest":
 			if copy: _be_out()
@@ -299,6 +311,7 @@ func change_privacy(changes: Dictionary) -> bool:
 	privacy_answered.emit()
 	if not session.privacy: return saved != null
 	# Unless something newer is still on its way
+	if saved: _news += 1
 	if saved and number == asked_privacy: session.update({ privacy = Privacy.parse_privacy(saved) })
 	if not saved:
 		var back := {}
