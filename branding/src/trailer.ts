@@ -46,7 +46,7 @@ const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
 const svg = Buffer.from(await Bun.file(new URL('../logo.svg', import.meta.url).pathname).bytes()).toString('base64');
 await page.setContent(
-  `<style>body{margin:0}img{position:absolute;left:50%;top:22%;width:1080px;transform:translate(-50%,-50%)}</style><img src="data:image/svg+xml;base64,${svg}">`,
+  `<style>body{margin:0}img{position:absolute;left:50%;top:24%;width:1053px;transform:translate(-50%,-50%)}</style><img src="data:image/svg+xml;base64,${svg}">`,
 );
 await page.evaluate(() => document.images[0]!.decode());
 await page.screenshot({ path: logo, omitBackground: true });

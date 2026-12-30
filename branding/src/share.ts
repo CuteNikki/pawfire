@@ -154,8 +154,8 @@ const STYLE = `
 @font-face { font-family: Fredoka; src: url(${await inline(new URL('fredoka.woff2', import.meta.url).pathname, 'font/woff2')}); font-weight: 300 700 }
 * { margin: 0; box-sizing: border-box }
 body { position: relative; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; font-family: Fredoka; color: #fff6e9 }
-.logo { position: absolute; right: 44px; top: 56px; width: 280px }
-#large { inset: 44px auto auto 50%; width: 660px; transform: translateX(-50%) }
+.logo { position: absolute; right: 47px; top: 59px; width: 273px }
+#large { inset: 52px auto auto 50%; width: 644px; transform: translateX(-50%) }
 .title { position: absolute; left: 52px; top: 44px; overflow: visible }
 .glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 62%, #ffcf8a, #f29a52 48%, #c4481c) }
 .snapshot { position: absolute; padding: 12px 12px 34px; border-radius: 10px; background: #fff6e9; box-shadow: 0 14px 34px #2b213066 }

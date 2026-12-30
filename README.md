@@ -1,10 +1,7 @@
 <div align="center">
 
 <a href="https://pawfire.xyz">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="branding/dark/logo-dark.svg">
-    <img src="branding/logo.svg" alt="Pawfire" width="440">
-  </picture>
+  <img src="branding/logo.svg" alt="Pawfire" width="440">
 </a>
 
 A cozy little island for you and your friends.<br>

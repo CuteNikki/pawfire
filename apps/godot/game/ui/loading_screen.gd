@@ -6,8 +6,8 @@ extends ColorRect
 # The color until there's an island, and how long that fades, in seconds
 const SKY := Color("#cfe9ee")
 const FADES := 0.5
-const PAW: Array[Texture2D] = [preload("res://made/ui/paw.png"), preload("res://made/ui/paw-dark.png")]
-const LIT: Array[Texture2D] = [preload("res://made/ui/paw-lit.png"), preload("res://made/ui/paw-lit-dark.png")]
+const PAW: Texture2D = preload("res://made/ui/paw.png")
+const LIT: Texture2D = preload("res://made/ui/paw-lit.png")
 # What it's doing is as far down as this, as a part of the height, and how large, in pixels
 const WORDS_AT := 0.86
 const WORDS_SIZE := 16
@@ -52,7 +52,7 @@ static func _is_dark() -> bool:
 static func keep_look(is_dark: bool, density := 1.0) -> void:
 	if not ProgramStart.is_program(): return
 	# The exported game only has the picture of project.godot as a file that Godot can read that early
-	var paw := PAW[int(is_dark)].get_image()
+	var paw := PAW.get_image()
 	var size := Vector2i((paw.get_size() * density).round())
 	if size != paw.get_size(): paw.resize(size.x, size.y, Image.INTERPOLATE_BILINEAR)
 	paw.save_png(FIRST)
@@ -87,14 +87,12 @@ func leave() -> void:
 
 func _draw() -> void:
 	if not has_paw: return
-	var paw := PAW[_look].get_size()
+	var paw := PAW.get_size()
 	var at := ((size - paw) / 2).round()
 	var dark := roundf(paw.y * (1 - _light))
-	var turned := _turned if _look != _first_look else 1.0
-	if turned < 1: draw_texture(PAW[_first_look], at, Color(1, 1, 1, 1 - turned))
-	draw_texture(PAW[_look], at, Color(1, 1, 1, turned))
+	draw_texture(PAW, at)
 	var lit := Rect2(0, dark, paw.x, paw.y - dark)
-	if lit.size.y > 0: draw_texture_rect_region(LIT[_look], Rect2(at + lit.position, lit.size), lit)
+	if lit.size.y > 0: draw_texture_rect_region(LIT, Rect2(at + lit.position, lit.size), lit)
 	# Pages say it themselves
 	if OS.has_feature("web"): return
 	var words := roundf(size.y * WORDS_AT)

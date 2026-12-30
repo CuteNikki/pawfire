@@ -329,6 +329,7 @@ describe.skipIf(!url)('signing in with the program', () => {
   test('looks like the game', async () => {
     for (const [path, type] of [
       ['/link/style.css', 'text/css'],
+      ['/link/logo.svg', 'image/svg+xml'],
       ['/link/fredoka.woff2', 'font/woff2'],
       ['/link/nunito.woff2', 'font/woff2'],
     ] as const) {
