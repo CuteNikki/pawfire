@@ -566,6 +566,16 @@ describe.skipIf(!url)('moderation', () => {
     });
   });
 
+  test('that someone reported someone is not remembered longer than those who left', async () => {
+    visit('anna');
+    visit('ben');
+    const report = () => moderation.report(people.anna, 'ben', { reason: 'insults', note: '' });
+    expect([await report(), await report()]).toEqual(['done', 'often']);
+    clock.now += KEPT + 1;
+    moderation.goOn();
+    expect(await report()).toBe('done');
+  });
+
   test('what is over is deleted after a year, without a restart', async () => {
     visit('mod');
     visit('ben');

@@ -26,7 +26,7 @@ import {
 import type { Ids, Visitor } from '../accounts/accounts';
 import type { Camp } from '../camps/camp';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
-import { Kept, MOST_OF_ACCOUNT, MOST_OF_ADDRESS, placeOf, sizeOf, type Line, type Lines } from './kept';
+import { Kept, KEPT, MOST_OF_ACCOUNT, MOST_OF_ADDRESS, placeOf, sizeOf, type Line, type Lines } from './kept';
 import { isGuest, type Deed, type ModerationStore, type Taken, type Whom } from './moderation-store';
 
 /** Someone who plays, or wants to. */
@@ -70,8 +70,8 @@ const CLEAN = HOUR;
 const LINES = 12;
 /** With how many whispers of someone are remembered, which is more than anyone talks to. */
 const WHISPERED = 100;
-/** How long until someone can report the same person again, in ms. */
-const REPORTED = 10 * 60_000;
+/** How long until someone can report the same person again, in ms. No longer than anything else is remembered of whoever left. */
+const REPORTED = KEPT;
 /** How long to wait before asking the database again, after it wasn't there, in ms. */
 const AGAIN = 10_000;
 /** Coming back to where someone was unseen within this long, in ms, is still the same visit. */
