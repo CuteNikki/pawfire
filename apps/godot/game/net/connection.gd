@@ -38,6 +38,8 @@ const UNREACHABLE := "unreachable"
 # so what the server says about it right before that is never heard.
 const BY_MODERATOR := "They were sent out"
 const SENT_OUT := "sent-out"
+# What is written, which nobody wants to write again
+const WRITTEN: Array[String] = ["chat", "friend-chat", "party-chat"]
 
 var address: String
 # What goes along when the connection begins, which only the program has to say itself: who is signed in, and where from
@@ -54,6 +56,9 @@ var patience_ends_at := 0.0
 var quiet_since := 0.0
 var signs := 0
 var stepped_at := ServerClock.here()
+# What was written since then, which may never have arrived, and what is written once more after coming back
+var unsure: Array[Dictionary] = []
+var unsent: Array[Dictionary] = []
 # Whether the server is from before there was something that they can wear
 var is_older := false
 
@@ -65,6 +70,7 @@ func _init(says: Callable, its_address := ServerAddress.socket_of(), its_headers
 
 func send(event: Dictionary) -> void:
 	if not is_open(): return
+	if event.type in WRITTEN: unsure.append(event)
 	if is_older and event.type == "look": event = event.merged({ look = Looks.older_look(event.look) }, true)
 	line.send(JSON.stringify(event))
 
@@ -78,6 +84,9 @@ func greet() -> void:
 	for one in both: send(one)
 	if event.type == "join": patience_ends_at = ServerClock.here() + ANSWERS_WITHIN
 	else: ping()
+
+# Whether the server listens to what the player does. It doesn't until it has let them in again.
+func is_heard() -> bool: return is_open() and tries == 0
 
 func is_open() -> bool: return line != null and line.state() == WebSocketPeer.STATE_OPEN
 
@@ -117,6 +126,7 @@ func step() -> void:
 	if current.signs() != signs:
 		signs = current.signs()
 		quiet_since = now
+		unsure.clear()
 	for packet: Array in current.take():
 		if line != current: return
 		hear(Protocol.read(packet[0], packet[1]), packet[2])
@@ -145,6 +155,10 @@ func hear(event: Dictionary, now: float) -> void:
 	# These come all the time, and have none
 	if event.type != "moves": Looks.read_looks(event)
 	heard.emit(event, now)
+	if event.type == "welcome":
+		var again := unsent
+		unsent = []
+		for one in again: send(one)
 
 func closed(code: int, why := "") -> void:
 	patience_ends_at = 0
@@ -155,6 +169,8 @@ func closed(code: int, why := "") -> void:
 		failed.emit(reason)
 		return
 	line = null
+	unsent.append_array(unsure)
+	unsure.clear()
 	retry_at = ServerClock.here() + RETRIES[tries]
 	tries += 1
 	if tries == 1: lost.emit()

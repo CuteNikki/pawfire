@@ -1,6 +1,6 @@
 extends "res://tests/checks.gd"
-# A connection that goes silent without closing, and games that stand still, which isn't the same. The server is played by the
-# test itself, and time only goes by when the test says so.
+# A connection that goes silent without closing, games that stand still, which isn't the same, and what gets lost with it. The
+# server is played by the test itself, and time only goes by when the test says so.
 
 const FRAME := 16.0
 const PATIENCE := 5.0
@@ -13,6 +13,8 @@ var told: Array[Dictionary] = []
 # Whether the server answers when it's asked, and what it hasn't answered yet
 var answers := true
 var owed := 0
+# Whether nothing gets to it
+var swallows := false
 var connection: Connection
 var lost := 0
 var failures: Array[String] = []
@@ -105,9 +107,42 @@ func run() -> void:
 	await go_on(Connection.SILENT_FOR + LATE)
 	is_equal(failures, ["unreachable"], "silence is noticed in the menu as well")
 
+	answers = true
+	await come("join")
+	await write_while_silent()
 	connection.close()
 	ServerClock.film = NAN
 	Line.wait_for_closed()
+
+func texts() -> Array: return told.filter(func(event: Dictionary) -> bool: return event.type == "chat").map(func(event: Dictionary) -> String: return event.text)
+
+func write_while_silent() -> void:
+	is_true(connection.is_heard(), "the server listens")
+	connection.send({ type = "chat", text = "Hello" })
+	await until(func() -> bool: return texts() == ["Hello"], "and hears it")
+	await go_silent()
+	told = []
+	swallows = true
+	connection.send({ type = "chat", text = "Anyone?" })
+	connection.send({ type = "emote", emote = "wave" })
+	await until(func() -> bool: return lost == 1, "it's silent")
+	is_equal(connection.is_heard(), false, "nobody listens after losing the connection")
+	swallows = false
+	answers = true
+	await until(func() -> bool: return connection.is_open() and told.any(func(event: Dictionary) -> bool: return event.type == "join"), "comes back")
+	is_equal(connection.is_heard(), false, "nor before they are let in again")
+	welcome()
+	await until(func() -> bool: return connection.is_heard(), "let in")
+	await go_on(2000)
+	is_equal(texts(), ["Anyone?"], "what was lost is said once more, and nothing else")
+	is_true(told.all(func(event: Dictionary) -> bool: return event.type != "emote"), "but nobody waves so late")
+	told = []
+	connection.line.close()
+	await until(func() -> bool: return lost == 2, "lost again")
+	await until(func() -> bool: return told.any(func(event: Dictionary) -> bool: return event.type == "join"), "and back")
+	welcome()
+	await go_on(2000)
+	is_equal(texts(), [], "nothing is said twice")
 
 func asked() -> int: return told.filter(func(event: Dictionary) -> bool: return event.type == "ping").size()
 
@@ -144,8 +179,11 @@ func serve() -> void:
 	peer.poll()
 	while peer.get_available_packet_count() > 0:
 		var event: Dictionary = JSON.parse_string(peer.get_packet().get_string_from_utf8())
+		if swallows: continue
 		told.append(event)
 		if event.type == "ping": owed += 1
+		# Whoever writes something gets it as well
+		if event.type == "chat": say(event)
 	if not answers or peer.get_ready_state() != WebSocketPeer.STATE_OPEN: return
 	for i in owed: say({ type = "pong" })
 	owed = 0
