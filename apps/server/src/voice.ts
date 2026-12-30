@@ -38,8 +38,7 @@ export function setUpVoice({ LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET }:
         ...((unseen || hidden) && { hidden: true }),
         ...(unseen && { recorder: true }),
       });
-      const isUnseen = unseen || hidden;
-      return { url: LIVEKIT_URL, token: await token.toJwt(), listensOnly: listensOnly || isUnseen, unseen: isUnseen };
+      return { url: LIVEKIT_URL, token: await token.toJwt(), listensOnly: listensOnly || unseen || hidden, unseen };
     },
   };
 }

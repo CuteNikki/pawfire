@@ -241,7 +241,7 @@ export type ClientEvent =
 export interface VoicePass {
   url: string;
   token: string;
-  /** They have no account, so they hear others but can't talk. */
+  /** They can't talk, as they have no account or nobody sees them. */
   listensOnly: boolean;
   /** They look into a report, and nobody sees that they listen. */
   unseen: boolean;
