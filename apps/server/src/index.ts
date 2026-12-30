@@ -645,7 +645,13 @@ const server = Bun.serve<SocketData>({
           return;
         }
         const writes = event.type === 'chat' || event.type === 'party-chat' || event.type === 'friend-chat';
+        // It's a line in everyone's chat as well, only without any words of their own
+        const rolls = event.type === 'roll';
         const act = () => {
+          if (rolls && moderation?.mayWrite(data.id) === false) {
+            moderation.tellSilenced(data.id);
+            return;
+          }
           // They know, as the game tells them when they try
           if (writes && moderation?.mayWrite(data.id) === false) return;
           if (writes && isHateful(socket, event)) return;
@@ -679,7 +685,7 @@ const server = Bun.serve<SocketData>({
           data.camp?.handle(data.id, event);
         };
         // Before it's clear who they are, nobody knows whether they may write. They are let in first once it is.
-        if (writes && moderation?.isHere(data.id) === false)
+        if ((writes || rolls) && moderation?.isHere(data.id) === false)
           whenSettled(data, () => !data.isGone && moderation.isHere(data.id) && act());
         else act();
         return;

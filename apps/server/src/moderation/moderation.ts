@@ -52,8 +52,8 @@ interface Visit extends Presence {
   from: number;
   /** Their account was deleted, so nothing is kept of them. */
   isDeleted: boolean;
-  /** When they last heard that there is no room for what they write, or -Infinity. */
-  toldFull: number;
+  /** When they last heard why nobody got something of theirs, or -Infinity. */
+  toldWhyAt: number;
 }
 
 /** What someone hears in the chat when there is no room for what they write. Every game shows it like that, also older ones. */
@@ -296,6 +296,15 @@ export class Moderation {
     return !one || this.banOf(one, 'chat') === null;
   }
 
+  /** Tells someone that they can't write. For what games don't say themselves. */
+  tellSilenced(player: string) {
+    const me = this.visits.get(player);
+    const ban = me && this.banOf(me, 'chat');
+    if (!ban || this.now() - me.toldWhyAt < TELLS) return;
+    me.toldWhyAt = this.now();
+    me.send({ type: 'measure', measure: 'chat', lifted: false, ...barOf(ban) });
+  }
+
   /** At the camps and in the menu. */
   private get everyone(): Waiting[] {
     return [...this.visits.values(), ...this.waiting.values()];
@@ -369,7 +378,7 @@ export class Moderation {
 
   /** Someone came to a camp. */
   enter(presence: Presence) {
-    const visit: Visit = { ...presence, lines: new Map(), from: this.said, isDeleted: false, toldFull: -Infinity };
+    const visit: Visit = { ...presence, lines: new Map(), from: this.said, isDeleted: false, toldWhyAt: -Infinity };
     this.visits.set(visit.player, visit);
     if (!this.check(visit) || !visit.visitor?.role) return;
     visit.camp.setRole(visit.player, visit.visitor.role);
@@ -502,8 +511,8 @@ export class Moderation {
   /** Tells someone that there is no room for what they just wrote. */
   tellFull(player: string) {
     const me = this.visits.get(player);
-    if (!me || this.now() - me.toldFull < TELLS) return;
-    me.toldFull = this.now();
+    if (!me || this.now() - me.toldWhyAt < TELLS) return;
+    me.toldWhyAt = this.now();
     me.send({ type: 'announcement', text: me.visitor ? TOO_MUCH.account : TOO_MUCH.guest });
   }
 

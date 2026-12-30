@@ -369,6 +369,35 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [annas, again, cleos]) close();
   });
 
+  test("whoever can't write can't roll a die or flip a coin either, and hears why", async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    await annas.join(null);
+    const player = await bens.join(null);
+    await Bun.sleep(MOMENT);
+    bens.does({ type: 'roll', of: 'coin' });
+    await until(() => annas.get('roll').length === 1);
+    const ban = { player, measure: 'chat', reason: 'spam', note: '', hours: 1 };
+    expect((await ask(dev, 'POST', 'moderation/measures', ban)).body).toEqual({ result: 'done' });
+    await until(() => bens.get('measure').length === 1);
+    for (const of of ['dice', 'coin', 'dice'] as const) bens.does({ type: 'roll', of });
+    await until(() => bens.get('measure').length === 2);
+    expect(bens.get('measure')[1]).toMatchObject({ measure: 'chat', reason: 'spam', lifted: false });
+    // Nor before it's clear who they are
+    bens.close();
+    const again = await connect(ben);
+    again.does({ type: 'join', name: 'ben', look: randomLook(), camp: null, browser: null });
+    again.does({ type: 'roll', of: 'dice' });
+    annas.does({ type: 'roll', of: 'dice' });
+    await until(() => annas.get('roll').length > 1 && again.get('measure').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(annas.get('roll').map(({ name }) => name)).toEqual(['ben', 'anna']);
+    expect(bens.get('measure')).toHaveLength(2);
+    const { measures } = (await ask(dev, 'GET', 'moderation')).body as { measures: { id: string }[] };
+    expect((await ask(dev, 'DELETE', `moderation/measures/${measures[0]?.id}`)).status).toBe(200);
+    for (const { close } of [annas, again]) close();
+  });
+
   test('nobody gets a line with a hateful word, wherever it was written, and whoever wrote it hears why', async () => {
     const [dev, anna, ben, cleo] = [
       await person('dev'),
