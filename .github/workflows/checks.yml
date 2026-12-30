@@ -1,0 +1,82 @@
+# What has to be right about every change: see Checks in docs/development.md
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Only the newest state of a branch matters
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Types, linting and formatting
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The version is the one in package.json
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run lint:classes
+      - run: bun run format:check
+
+  server:
+    name: Tests of the server and the rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      database:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: pawfire
+          POSTGRES_PASSWORD: pawfire
+          POSTGRES_DB: pawfire_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U pawfire" --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://pawfire:pawfire@localhost:5432/pawfire_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun test packages apps/web
+      - run: bun test apps/server
+
+  game:
+    name: Tests of the game (${{ matrix.part }} of 4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      GODOT: /tmp/godot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - name: Get the engine that the server's image is made with
+        run: |
+          eval "$(grep -oE 'GODOT(_SHA512)?=[0-9a-f.]+$' apps/server/Dockerfile | sed 's/^GODOT=/VERSION=/')"
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/$VERSION-stable/Godot_v$VERSION-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA512  /tmp/godot.zip" | sha512sum -c -
+          unzip -p /tmp/godot.zip > "$GODOT"
+          chmod +x "$GODOT"
+      # The first start reads everything in, and complains about what it hasn't read yet
+      - run: $GODOT --headless --path apps/godot --import > /dev/null 2>&1
+      - run: bun apps/godot/tools/test.ts --part=${{ matrix.part }}/4 --jobs=4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: what-the-tests-said-${{ matrix.part }}
+          path: apps/godot/build/tests

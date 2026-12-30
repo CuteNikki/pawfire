@@ -1,5 +1,6 @@
-// bun tools/test.ts [NAMES...] [--jobs=N]: runs the game's tests without a window, several next to each other, and ends with exit
-// code 1 if one of them failed. Without names it's all of them, with those on a server of their own. What each has said is in build/tests.
+// bun tools/test.ts [NAMES...] [--jobs=N] [--part=1/4]: runs the game's tests without a window, several next to each other, and ends with exit
+// code 1 if one of them failed. Without names it's all of them, or one part, for several
+// computers to share the work. What each has said is in build/tests.
 import { mkdirSync, readdirSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 
@@ -11,11 +12,19 @@ const LOGS = `${ROOT}build/tests`;
 const LONGEST = 500_000;
 /** Those that need a server, and what starts one for them. */
 const ON_A_SERVER: Record<string, string> = { session: 'run-session', accounts: 'run-accounts' };
+/** These take longest, so they go first, and nothing has to wait for them in the end. */
+const SLOW = ['ways', 'ring', 'resting_spots', 'typing', 'cape', 'passing', 'switches', 'headroom', 'arms'];
+/** Finds out how busy the computer is, so nothing else may run next to it. */
+const ALONE = ['computer'];
 /** Writes down what the first of the scripts below says to a server, for another one to read. */
 const PART_OF_ANOTHER = ['messages'];
 
 const options = process.argv.slice(2);
 const names = options.filter((one) => !one.startsWith('--'));
+const [part = 1, parts = 1] = (options.find((one) => one.startsWith('--part='))?.slice('--part='.length) ?? '')
+  .split('/')
+  .filter(Boolean)
+  .map(Number);
 const jobs =
   Number(options.find((one) => one.startsWith('--jobs='))?.slice('--jobs='.length)) ||
   Math.ceil(availableParallelism() / 2);
@@ -30,7 +39,8 @@ async function findTests() {
     const isAbstract = code.startsWith('@abstract');
     if (!isAbstract && /^extends (SceneTree|"res:\/\/tests\/)/m.test(code)) found.push(file.slice(0, -'.gd'.length));
   }
-  return found.filter((name) => !PART_OF_ANOTHER.includes(name));
+  const rank = (name: string) => (SLOW.includes(name) ? SLOW.indexOf(name) : SLOW.length);
+  return found.filter((name) => !PART_OF_ANOTHER.includes(name)).toSorted((a, b) => rank(a) - rank(b));
 }
 
 async function run(name: string) {
@@ -60,15 +70,26 @@ const written = await Bun.spawn(['bun', 'tools/compare/all.ts'], { cwd: ROOT, st
   .exited;
 if (written !== 0) throw new Error('tools/compare/all.ts failed');
 
-const waiting = names.length > 0 ? names : known;
-const count = waiting.length;
+const picked = names.length > 0 ? names : known.filter((_, i) => i % parts === part - 1);
 const failed: string[] = [];
-await Promise.all(
-  Array.from({ length: jobs }, async () => {
+async function runAll(tests: string[], atOnce: number) {
+  const waiting = [...tests];
+  const work = async () => {
     for (let name = waiting.shift(); name; name = waiting.shift()) if (!(await run(name))) failed.push(name);
-  }),
+  };
+  await Promise.all(Array.from({ length: atOnce }, work));
+}
+await runAll(
+  picked.filter((name) => !ALONE.includes(name)),
+  jobs,
+);
+await runAll(
+  picked.filter((name) => ALONE.includes(name)),
+  1,
 );
 console.log(
-  failed.length > 0 ? `${failed.length} of ${count} failed: ${failed.toSorted().join(', ')}` : `All ${count} are right`,
+  failed.length > 0
+    ? `${failed.length} of ${picked.length} failed: ${failed.toSorted().join(', ')}`
+    : `All ${picked.length} are right`,
 );
 process.exit(failed.length > 0 ? 1 : 0);

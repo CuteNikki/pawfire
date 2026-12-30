@@ -157,11 +157,11 @@ bun test
 bun run build
 ```
 
-The game has tests of its own, in `apps/godot`. Some compare it with what the server's rules say, which the first line writes down:
+The game has tests of its own. This runs all of them, which takes a few minutes, or only those that are named:
 
 ```sh
-bun tools/compare/all.ts
-godot --headless --path . --script tests/looks.gd
+bun apps/godot/tools/test.ts
+bun apps/godot/tools/test.ts looks chat
 ```
 
 The server's tests for accounts, friends and saved camps are skipped without a database. They need one of their own, as they empty it:
@@ -170,3 +170,5 @@ The server's tests for accounts, friends and saved camps are skipped without a d
 docker compose -f compose.dev.yaml exec database createdb -U pawfire pawfire_test
 TEST_DATABASE_URL=postgres://pawfire:pawfire@localhost:5435/pawfire_test bun test
 ```
+
+GitHub runs all of it for every push and pull request: [checks.yml](../.github/workflows/checks.yml).
