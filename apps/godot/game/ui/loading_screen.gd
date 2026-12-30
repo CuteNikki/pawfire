@@ -26,6 +26,8 @@ const FIRST := "user://first-paw.png"
 # if no more time than this had passed, in seconds, rather than jump.
 const RISES := 6.0
 const JUMPS := 0.08
+# How long it takes to look as it should if the program began with the other colors, as those are from last time, in seconds
+const TURNS := 0.3
 # How far it is once the game itself is loaded, which start.gd does
 const LOADED := 0.35
 
@@ -35,6 +37,9 @@ var doing := "Starting the game"
 # How far it is, from 0 to 1, and the light on its way there. The game's own screen goes on where that of start.gd was.
 static var part := 0.0
 static var _light := 0.0
+# Which colors the program began with, and how far they have turned into the right ones, from 0 to 1
+static var _first_look := int((ProjectSettings.get_setting("application/boot_splash/bg_color") as Color).get_luminance() < 0.5)
+static var _turned := 0.0
 var has_paw := not OS.has_feature("web")
 var _build := Build.read()
 var _look := int(_is_dark())
@@ -43,22 +48,30 @@ static func _is_dark() -> bool:
 	var chosen: StringName = Settings.of(&"theme")
 	return DisplayServer.is_dark_mode() if chosen == &"system" else chosen == &"dark"
 
-# Has the program begin the next time as it looks now
-static func keep_look(is_dark: bool) -> void:
+# Has the program begin the next time as it looks now, and as large
+static func keep_look(is_dark: bool, density := 1.0) -> void:
 	if not ProgramStart.is_program(): return
 	# The exported game only has the picture of project.godot as a file that Godot can read that early
-	PAW[int(is_dark)].get_image().save_png(FIRST)
-	ProgramStart.keep({ "application/boot_splash/bg_color": BACK[int(is_dark)], "application/boot_splash/image": FIRST })
+	var paw := PAW[int(is_dark)].get_image()
+	var size := Vector2i((paw.get_size() * density).round())
+	if size != paw.get_size(): paw.resize(size.x, size.y, Image.INTERPOLATE_BILINEAR)
+	paw.save_png(FIRST)
+	ProgramStart.keep({
+		"application/boot_splash/bg_color": BACK[int(is_dark)], "application/boot_splash/image": FIRST, "display/window/stretch/scale": density,
+	})
 
 func _init() -> void:
 	# Nobody can press what they can't see yet
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	color = BACK[_look] if has_paw else SKY
+	color = BACK[_first_look].lerp(BACK[_look], _turned) if has_paw else SKY
 	set_process(has_paw)
 
 func _process(seconds: float) -> void:
-	_light = lerpf(_light, part, 1 - exp(-RISES * minf(seconds, JUMPS)))
+	seconds = minf(seconds, JUMPS)
+	_light = lerpf(_light, part, 1 - exp(-RISES * seconds))
+	_turned = minf(_turned + seconds / TURNS, 1.0)
+	color = BACK[_first_look].lerp(BACK[_look], _turned)
 	queue_redraw()
 
 # What it's doing, and how far everything is, from 0 to 1
@@ -77,7 +90,9 @@ func _draw() -> void:
 	var paw := PAW[_look].get_size()
 	var at := ((size - paw) / 2).round()
 	var dark := roundf(paw.y * (1 - _light))
-	draw_texture(PAW[_look], at)
+	var turned := _turned if _look != _first_look else 1.0
+	if turned < 1: draw_texture(PAW[_first_look], at, Color(1, 1, 1, 1 - turned))
+	draw_texture(PAW[_look], at, Color(1, 1, 1, turned))
 	var lit := Rect2(0, dark, paw.x, paw.y - dark)
 	if lit.size.y > 0: draw_texture_rect_region(LIT[_look], Rect2(at + lit.position, lit.size), lit)
 	# Pages say it themselves
@@ -88,4 +103,4 @@ func _draw() -> void:
 	_say(Build.title(_build), size.y - BOTTOM, SMALL, FAINT)
 
 func _say(words: String, at: float, large: int, strength: float) -> void:
-	draw_string(UiFonts.of(&"sans", 400, true), Vector2(0, at), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, large, Color(INK[_look], strength))
+	draw_string(UiFonts.of(&"sans", 400, true), Vector2(0, at), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, large, Color(INK[_first_look].lerp(INK[_look], _turned), strength))

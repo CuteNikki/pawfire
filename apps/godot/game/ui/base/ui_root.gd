@@ -48,10 +48,10 @@ func _measure() -> void:
 	Ui.size = Vector2(window.size) / density
 	Ui.density = density
 	Ui.is_dark = _prefers_dark() if wanted == &"system" else wanted == &"dark"
-	if _shown_theme != [wanted, Ui.is_dark]:
-		_shown_theme = [wanted, Ui.is_dark]
+	if _shown_theme != [wanted, Ui.is_dark, density]:
+		_shown_theme = [wanted, Ui.is_dark, density]
 		BrowserPage.show_theme(wanted, Ui.is_dark)
-		LoadingScreen.keep_look(Ui.is_dark)
+		LoadingScreen.keep_look(Ui.is_dark, density)
 	Ui.text_scale = Settings.TEXT_SIZES[Settings.of(&"text_size")]
 	Ui.is_calm = Settings.of(&"less_motion")
 	Ui.safe = _safe_edges(window, density)

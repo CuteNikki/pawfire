@@ -166,7 +166,9 @@ static func _splash() -> Texture2D:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), _back)
-	if _paw: draw_texture(_paw, ((size - _paw.get_size()) / 2).round())
+	# That one is as large as the player has everything
+	var paw := _paw.get_size() / get_window().content_scale_factor if _paw else Vector2.ZERO
+	if _paw: draw_texture_rect(_paw, Rect2(((size - paw) / 2).round(), paw), false)
 	var words := roundf(size.y * WORDS_AT)
 	draw_string(_font, Vector2(0, words), _says, HORIZONTAL_ALIGNMENT_CENTER, size.x, WORDS_SIZE, INK[_look])
 	if _more: draw_string(_font, Vector2(0, words + LINE), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, SMALL, Color(INK[_look], FAINT))
