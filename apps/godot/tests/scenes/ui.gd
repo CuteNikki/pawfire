@@ -79,6 +79,17 @@ func _do(words: String) -> void:
 			if one.text == said and scroll and one.is_visible_in_tree(): scroll.scroll_vertical += int(one.global_position.y - scroll.global_position.y) - 16
 		await get_tree().create_timer(0.3).timeout
 		return
+	# The button whose name begins with these words, for one that also says what's picked, such as press=Button_icons
+	if words.begins_with("press="):
+		var begins := words.trim_prefix("press=").replace("_", " ")
+		for one: UiButton in get_tree().root.find_children("*", "UiButton", true, false): if one.accessibility_name.begins_with(begins): one.pressed.emit()
+		await get_tree().create_timer(0.5).timeout
+		return
+	# Someone who asks the player into their party, while nobody else wants anything: party=ask
+	if words == "party=ask":
+		UiState.the.change({ &"party": {}, &"neighbor": {}, &"party_invites": [{ id = "p2", name = "Biscuit", look = UiExample.fox }] })
+		await get_tree().create_timer(0.3).timeout
+		return
 	# What to press for something, for someone new, such as hint=walk
 	if words.begins_with("hint="):
 		for row: HintRow in get_tree().root.find_children("*", "HintRow", true, false):
