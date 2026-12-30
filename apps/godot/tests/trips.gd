@@ -1,7 +1,7 @@
 extends "res://tests/checks.gd"
 # Trips from camp to camp, with all that can come in between while an island is made: other trips, leaving, being sent out, a camp that's
 # full, a lost connection and a camp that moves to another island. Always the same two thousand evenings. Once it's quiet, the session, the
-# ground and the server have to agree on where the player is.
+# ground and the server have to agree on where the player is, and on the fires and tables there.
 
 const EVENINGS := 2000
 const STEPS := 14
@@ -43,6 +43,8 @@ class Server:
 	var has_accounts := true
 	var sky := CampSky.open_sky(0.0, 0.0, PawRandom.new(1).next)
 	var islands := {}
+	var lit := {}
+	var free := TableRules.empty_table("ticTacToe")
 	var count := 0
 	# At which camp each was, and who said that they were at one before where they never got to
 	var camp_of := {}
@@ -51,6 +53,10 @@ class Server:
 	func about(code: Variant) -> Dictionary:
 		var island: Array = islands.get_or_add(code, ["large", hash(code) % 1000])
 		return Camps.EVERYONES_CAMP.merged({ code = code, name = str(code), island = island[0], seed = island[1] }, true)
+	# How many tables are on its island
+	func tables_at(code: Variant) -> int: return int(about(code).seed) % 4
+	# The smaller fires that burn there, until it's another island
+	func lit_at(code: Variant) -> Array: return lit.get_or_add(code, [int(about(code).seed) % 3 + 1])
 	func let_in(line: FakeLine) -> void:
 		if has_accounts: for other in that_are("in"): other.closed(Protocol.CLOSE_ELSEWHERE)
 		count += 1
@@ -63,7 +69,7 @@ class Server:
 			pose = { x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, speed = 0.0, grounded = true },
 		}
 		line.hear({
-			type = "welcome", you = line.you, players = [me], tables = [], lit = [], about = about(line.join.camp), mayChange = false, time = 0.0,
+			type = "welcome", you = line.you, players = [me], tables = range(tables_at(line.join.camp)).map(func(_at: int) -> Dictionary: return free), lit = lit_at(line.join.camp), about = about(line.join.camp), mayChange = false, time = 0.0,
 			campTime = sky.time, campWeather = sky.weather, campSeason = sky.season,
 		}, 0.0)
 
@@ -154,7 +160,9 @@ func _do_something() -> void:
 			var code: Variant = within[-1].join.camp
 			story.append("move %s to another island" % code)
 			server.islands[code] = ["small", random.randi_range(1, 1000)]
+			server.lit[code] = []
 			within[-1].hear({ type = "about", about = server.about(code) }, 0.0)
+			for table in server.tables_at(code): within[-1].hear({ type = "table", table = float(table), state = server.free }, 0.0)
 		10:
 			if random.randf() < 0.5 and not session.is_in_menu():
 				story.append("come again")
@@ -184,6 +192,7 @@ func _agree(evening: int) -> void:
 	if not within: return
 	is_equal([session.camp.about.code, session.you], [within[0].join.camp, within[0].you], "the same camp, as the same one: " + about)
 	is_equal({ size = session.camp.about.island, seed = session.camp.about.seed }, ground, "on its island: " + about)
+	is_equal([session.tables.size(), session.lit.keys()], [session.server.tables_at(within[0].join.camp), session.server.lit_at(within[0].join.camp)], "with its tables and fires: " + about)
 	is_equal(session.camp.about.seed, session.server.about(within[0].join.camp).seed, "as the server has it: " + about)
 
 # The same with the real world: an invitation that comes while the game still loads, and a trip that nobody wants anymore once its

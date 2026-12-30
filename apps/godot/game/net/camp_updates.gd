@@ -28,7 +28,12 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 		"about":
 			_tell_island(event.about)
 			session.update({ camp = session.camp.merged({ about = event.about }, true) })
+			if session.is_here(event.about): return
 			session.settle(event.about)
+			# Other fires and tables stand there. The server says next what's at each of the tables.
+			session.lit = {}
+			session.tables = []
+			for part: StringName in [&"lit", &"tables"]: session.changed.emit(part)
 		"pings": session.update({ pings = event.pings })
 		"joined":
 			add_player(event.player)

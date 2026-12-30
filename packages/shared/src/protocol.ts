@@ -269,7 +269,7 @@ export type ServerEvent =
       /** What is going on at its tables. */
       tables: TableState[];
     }
-  /** The owner changed something about the camp. */
+  /** The owner changed something about the camp. If it's on another island now, a `table` follows for each of those there. */
   | { type: 'about'; about: CampAbout }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }

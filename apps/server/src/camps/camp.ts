@@ -210,7 +210,9 @@ export class Camp {
     }
     this.crowd.broadcast({ type: 'about', about: this.about });
     if (this.about.voice && !voice) this.onVoice();
-    if (!isMoved) return;
+    if (!isMoved || !this.crowd.size) return;
+    // Other tables stand there, and nobody sits at them yet
+    for (const [table, state] of this.tables.states.entries()) this.crowd.broadcast({ type: 'table', table, state });
     const taken: Pose[] = [];
     for (const member of this.crowd.values()) {
       this.putAt(member, spawnPose(this.land, taken, this.random));
