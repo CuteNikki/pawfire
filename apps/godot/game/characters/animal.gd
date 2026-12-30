@@ -800,6 +800,39 @@ var _left_foot_before := Vector3.ZERO
 var _right_foot_before := Vector3.ZERO
 
 func update(state: State, seconds: float) -> void:
+	_let_time_pass(state, seconds)
+	_land_or_get_wet(state, seconds)
+	_fall(state, seconds)
+	_end_what_is_over()
+	is_typing = state.is_typing
+	if state.is_typing or _thinking.whole: _thinking.update(seconds, _thinks(state), _seed, _time)
+	_head_room = state.ahead
+	_feel_about(state, seconds)
+	_glance = 0.0
+	var share := _how_quickly(state, seconds)
+	_lags = (1.0 - share) * seconds / share if share else 0.0
+	_follow(_pose(state, seconds), state, share, seconds)
+	_feel_slope(state, seconds)
+	_apply()
+	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
+	if pose.rest >= 0.01: _settle(state.ground)
+	elif _leans and state.grounded: _lean_along(state.ground, _leans)
+	trunk.find_places()
+	_place_paws(state, seconds)
+	_has_moved = true
+	_stamp(state)
+	var rests := maxf(pose.rest, _fours * FOURS_SHADOW) if state.is_on_ground else 0.0
+	if rests > 0.01 or ContactShadow.under_everyone or _shadow.visible: _shadow.show_for(rests, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
+	_swing(state, seconds)
+	if _has_back or _is_neck_moved: figure.turn_back(trunk.hips_turn * trunk.chest_turn, pose.rest, _ring)
+	_update_face(state, seconds)
+	if not figure.is_plain: _open_folds(state.grounded and not state.floating, seconds)
+	_show_bones()
+	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
+	_feel_moves(state, seconds)
+
+
+func _let_time_pass(state: State, seconds: float) -> void:
 	_time = _time + seconds if state.moment < 0.0 else state.moment / 1000.0 + (_seed % AHEAD)
 	emote_seconds += seconds
 	var together := _together() if state.time >= 0.0 else null
@@ -811,6 +844,10 @@ func update(state: State, seconds: float) -> void:
 	patted.go_on(seconds)
 	_landed += seconds
 	_stopped += seconds
+
+
+## Comes down, swims, flies, and gets wet or dry.
+func _land_or_get_wet(state: State, seconds: float) -> void:
 	# It starts over on the ground, not in the air
 	_under = _under + seconds if state.sinking else 0.0
 	var lands := state.grounded and _airborne > SHORT_FALL
@@ -826,6 +863,9 @@ func update(state: State, seconds: float) -> void:
 	swimming.update(state.swims, state.speed, seconds)
 	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
 	elif wings.flew: wings.rest()
+
+
+func _fall(state: State, seconds: float) -> void:
 	_falling = 0.0 if state.grounded or state.flies else _falling + seconds
 	# Whoever stops flying hasn't jumped, but falls from there
 	if state.grounded: _airborne = 0.0
@@ -837,28 +877,28 @@ func update(state: State, seconds: float) -> void:
 		if not _airborne: _take_off(state, seconds)
 		_airborne += seconds
 		_drops += (maxf(0.0, -_rising) - _drops) * (1.0 - exp(-DROPS_FOLLOWS * seconds))
+
+
+func _end_what_is_over() -> void:
 	if emote and emote in EMOTE_SECONDS and emote_seconds - patting.longer > EMOTE_SECONDS[emote]: emote = &""
 	if patting.is_mutual and not patted.is_offered() and not is_touch(emote): patting.is_mutual = false
-	is_typing = state.is_typing
-	if state.is_typing or _thinking.whole: _thinking.update(seconds, _thinks(state), _seed, _time)
 
-	_head_room = state.ahead
-	_feel_about(state, seconds)
-	_glance = 0.0
+
+## How much of the way to its pose it gets in this frame, from 0 to 1.
+func _how_quickly(state: State, seconds: float) -> float:
 	# Changes are smooth by themselves
 	var pace := SHAKES if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (GOES_WITH if _change or _landing.is_on() or _gait.is_valid() or emote == &"dance" or _scoots else FOLLOWS)
 	# Strokes have the water in them already
 	if state.swims: pace = maxf(pace, STROKES_FOLLOW)
 	elif pace < SHAKES: pace *= lerpf(1.0, Wading.FOLLOWS, in_water)
 	_pace += (pace - _pace) * (1.0 - exp(-PACE_CHANGES * seconds))
-	var share := 1.0 - exp(-_pace * seconds)
-	_lags = (1.0 - share) * seconds / share if share else 0.0
-	var target := _pose(state, seconds)
+	return 1.0 - exp(-_pace * seconds)
+
+
+## Gets closer to a pose, by `share` of the way.
+func _follow(target: Joints, state: State, share: float, seconds: float) -> void:
 	var steps := _gait.is_valid() and not state.floating
-	var stands := state.grounded and not state.floating
-	# Whoever comes out of the water sets a foot down at once. One that treads on the spot while it shakes itself is no step.
-	var stays := not state.floating and (not stands or (state.speed <= 0.1 and shaking() > 0.0))
-	_feet.update(stays or (stands and target.left_down), stays or (stands and target.right_down))
+	_feel_steps(target, state)
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
@@ -873,7 +913,20 @@ func update(state: State, seconds: float) -> void:
 	_aimed = target
 	_aimed_by = share / maxf(1.0 - share, 0.01) / seconds if seconds else 0.0
 	_looked_by = look_share / maxf(1.0 - look_share, 0.01) / seconds if seconds else 0.0
-	# Feet would slide if they were late
+	_follow_with_feet(target, steps, seconds)
+	_ring_goes = 1.0 - exp(-RING_FOLLOWS * seconds) if _has_moved else 1.0
+
+
+## Counts its steps, which are heard.
+func _feel_steps(target: Joints, state: State) -> void:
+	var stands := state.grounded and not state.floating
+	# Whoever comes out of the water sets a foot down at once. One that treads on the spot while it shakes itself is no step.
+	var stays := not state.floating and (not stands or (state.speed <= 0.1 and shaking() > 0.0))
+	_feet.update(stays or (stands and target.left_down), stays or (stands and target.right_down))
+
+
+## Feet would slide if they were late.
+func _follow_with_feet(target: Joints, steps: bool, seconds: float) -> void:
 	if steps:
 		if _steps_anew:
 			_steps_off.legs_between(target, pose)
@@ -887,7 +940,10 @@ func update(state: State, seconds: float) -> void:
 		_stepped = seconds
 	else: _stepped = 0.0
 	_steps_anew = not steps
-	_ring_goes = 1.0 - exp(-RING_FOLLOWS * seconds) if _has_moved else 1.0
+
+
+## How steep the ground is for its feet, and how much of it leans along with that.
+func _feel_slope(state: State, seconds: float) -> void:
 	var climb := Vector2.ZERO
 	# The lower someone is the more of them leans along with the slope, or they'd be in it, and feet have to do the rest
 	_leans = maxf(CROUCH_LEANS * clampf(_ducks / CROUCH_DUCKS, 0.0, 1.0), smoothstep(0.0, 1.0, _fours)) if _ducks > LEANS_FROM or _fours else 0.0
@@ -895,11 +951,10 @@ func update(state: State, seconds: float) -> void:
 		var ground := _slope_for(state.ground, _leans).inverse() * state.ground if _leans else state.ground
 		climb = (Vector2(-ground.x, -ground.z) / ground.y).limit_length(CLIMBS_MOST)
 	if climb != _climb: _climb = climb if climb.is_equal_approx(_climb) or not _has_moved else _climb.lerp(climb, 1.0 - exp(-CLIMBS * seconds))
-	_apply()
-	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
-	if pose.rest >= 0.01: _settle(state.ground)
-	elif _leans and state.grounded: _lean_along(state.ground, _leans)
-	trunk.find_places()
+
+
+## Where its paws really go, after what its arms do in that pose.
+func _place_paws(state: State, seconds: float) -> void:
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: left_arm.touch_head(pose.left_head * (1.0 - left_arm.holds), pose.paw_height)
 	if pose.right_head >= 0.01: right_arm.touch_head(pose.right_head * (1.0 - right_arm.holds), pose.paw_height)
@@ -915,12 +970,12 @@ func update(state: State, seconds: float) -> void:
 		var on_ring := smoothstep(0.0, 1.0, _ring)
 		left_arm.lift_over_ring(on_ring)
 		right_arm.lift_over_ring(on_ring)
-	_has_moved = true
 	left_arm.keep_length()
 	right_arm.keep_length()
-	_stamp(state)
-	var rests := maxf(pose.rest, _fours * FOURS_SHADOW) if state.is_on_ground else 0.0
-	if rests > 0.01 or ContactShadow.under_everyone or _shadow.visible: _shadow.show_for(rests, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
+
+
+## Tail, ears, bell and cloth, which come after whatever they hang from.
+func _swing(state: State, seconds: float) -> void:
 	# Of those far away, tails and ears don't move with every single frame
 	_swings += seconds
 	if not is_far or _swings >= FAR_SWINGS:
@@ -930,12 +985,6 @@ func update(state: State, seconds: float) -> void:
 		if _landed == 0.0: bell.land(_drops, in_water)
 		bell.update(pose, _stride, state.speed, state.speed - _usual_speed, in_water, seconds)
 	if _cloth: _swing_cloth(state, seconds)
-	if _has_back or _is_neck_moved: figure.turn_back(trunk.hips_turn * trunk.chest_turn, pose.rest, _ring)
-	_update_face(state, seconds)
-	if not figure.is_plain: _open_folds(state.grounded and not state.floating, seconds)
-	_show_bones()
-	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
-	_feel_moves(state, seconds)
 
 
 ## Finds out how fast it moves, from where its paws, its feet and its head were the last time, and how fast what hangs from it swings.
