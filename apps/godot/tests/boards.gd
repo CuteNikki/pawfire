@@ -68,9 +68,9 @@ func new_boards() -> void:
 func sit_at(game: String, moves: Variant = [], change := {}) -> void:
 	new_boards()
 	var state := TableRules.empty_table(game).merged({ seats = [ANN, BEN], moves = moves }, true).merged(change, true)
-	session.set_table(2, state)
-	for at in 2: session.set_table(at, TableRules.empty_table("chess"))
-	session.set_table(3, TableRules.empty_table("chess"))
+	session.updates.set_table(2, state)
+	for at in 2: session.updates.set_table(at, TableRules.empty_table("chess"))
+	session.updates.set_table(3, TableRules.empty_table("chess"))
 	for at in 4: boards.set_table(at, session.tables[at])
 
 func play(move: Dictionary) -> void:
@@ -97,7 +97,7 @@ func boards_have_their_games() -> void:
 func another_board() -> void:
 	sit_at("checkers")
 	is_equal(boards.views[2].game, "checkers", "the board that's there")
-	session.set_table(2, TableRules.empty_table("connectFour").merged({ seats = [ANN, BEN], moves = [] }, true))
+	session.updates.set_table(2, TableRules.empty_table("connectFour").merged({ seats = [ANN, BEN], moves = [] }, true))
 	boards.set_table(2, session.tables[2])
 	is_equal(boards.views[2].game, "connectFour", "another board")
 	is_equal(drawn(), 0, "none of the pieces before")
@@ -157,7 +157,7 @@ func not_allowed() -> void:
 	is_equal(picks.call(BEN, [52, 36, -1]), [true, true, false], "it isn't Ben's turn")
 	sit_at("ticTacToe", [{ from = null, to = 4 }])
 	is_equal(picks.call(BEN, [4, 0]), [true, false], "a taken one, and a free one")
-	session.set_table(2, session.tables[2].state.merged({ ended = { winner = 0, how = "gaveUp" } }, true))
+	session.updates.set_table(2, session.tables[2].state.merged({ ended = { winner = 0, how = "gaveUp" } }, true))
 	boards.set_table(2, session.tables[2])
 	is_equal(picks.call(BEN, [4, 0]), [false, false], "it's over")
 	sit_at("connectFour", [3, 10, 17, 24, 31, 38].map(func(to: int) -> Dictionary: return { from = null, to = to }))
@@ -313,7 +313,7 @@ func sits_down() -> void:
 	body.x = behind.x
 	body.y = GROUND
 	body.z = behind.y
-	session.set_table(2, TableRules.empty_table("chess").merged({ seats = [ANN, BEN], moves = [] }, true))
+	session.updates.set_table(2, TableRules.empty_table("chess").merged({ seats = [ANN, BEN], moves = [] }, true))
 	boards.set_table(2, session.tables[2])
 	at_table.check(2, Vector3(body.x, body.y, body.z))
 	is_true(at_table.sits and not at_table.is_settled, "on the way onto the bench")
@@ -374,7 +374,7 @@ func sits_down() -> void:
 	is_equal(at_table.choice.cursor, 36, "one cell at a time")
 	at_table.keep(body, yaw, STEP, false)
 	# Keys that are still held when it ends don't mean to get up
-	session.set_table(2, session.tables[2].state.merged({ ended = { winner = 0, how = "played" } }, true))
+	session.updates.set_table(2, session.tables[2].state.merged({ ended = { winner = 0, how = "played" } }, true))
 	boards.set_table(2, session.tables[2])
 	at_table.check(2, Vector3.ZERO)
 	at_table.keep(body, yaw, STEP, false, Vector2(1, 0))
@@ -394,7 +394,7 @@ func sits_down() -> void:
 	at_table.keep(body, yaw, STEP, false)
 	at_table.keep(body, yaw, STEP, false, Vector2(1, 0))
 	is_equal(session.sent, [{ type = "next-game", game = "chess" }, { type = "get-up" }], "plays again, or gets up")
-	session.set_table(2, session.tables[2].state.merged({ seats = [null, BEN], moves = null }, true))
+	session.updates.set_table(2, session.tables[2].state.merged({ seats = [null, BEN], moves = null }, true))
 	boards.set_table(2, session.tables[2])
 	at_table.check(2, Vector3(body.x, body.y, body.z))
 	for i in 60: at_table.keep(body, yaw, STEP, false)
@@ -426,7 +426,7 @@ func who_hears_the_end() -> void:
 		var state: Dictionary = session.tables[2].state.merged({ seats = one[2], ended = { winner = one[0], how = one[1] } }, true)
 		is_equal([boards.end_for(ANN, 2, state), boards.end_for(BEN, 2, state), boards.end_for("cleo", 2, state)], [one[3], one[4], &""], "%s, %s: Ann, Ben and someone who watches" % [one[0], one[1]])
 		is_equal(boards.end_for(ANN, 2, session.tables[2].state), &"", "not before that")
-		session.set_table(2, state)
+		session.updates.set_table(2, state)
 		boards.set_table(2, session.tables[2])
 		is_equal([boards.end_for(ANN, 2, state), boards.end_for(BEN, 2, state)], [&"", &""], "and only once")
 
@@ -462,7 +462,7 @@ func how_it_ends() -> void:
 	is_equal(boards.views[2].marked, [0, 1, 2], "the three that won")
 	var ended: Dictionary = session.tables[2].state.merged({ ended = { winner = 0, how = "played" } }, true)
 	is_true(not boards.has_ended(2), "goes on until the server says so")
-	session.set_table(2, ended)
+	session.updates.set_table(2, ended)
 	boards.set_table(2, session.tables[2])
 	is_true(boards.has_ended(2), "it's over")
 	settle(2)

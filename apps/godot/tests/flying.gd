@@ -70,7 +70,7 @@ func run() -> void:
 func press() -> void: game.set_flying(not UiState.the.ghost.flying)
 
 func answer(hidden: bool, flying: bool) -> void:
-	session.apply({ type = "ghost", hidden = hidden, flying = flying }, 0.0)
+	session.updates.apply({ type = "ghost", hidden = hidden, flying = flying }, 0.0)
 	world.player.flight.be_ghost(hidden, flying)
 
 func walk(seconds: float) -> void: for i in roundi(seconds / FRAME): world.player.walk(FRAME)

@@ -34,7 +34,7 @@ func since() -> Array[StringName]:
 	return all
 
 func say(event: Dictionary) -> void:
-	session.apply(event, 0.0)
+	session.updates.apply(event, 0.0)
 	session.heard.emit(event, 0.0)
 
 func pose_at(at: Vector3) -> Dictionary: return { x = at.x, y = at.y, z = at.z, yaw = 0.0, speed = 0.0, grounded = true, low = 0 }
