@@ -41,6 +41,8 @@ func run() -> void:
 	await is_shown("end_it_elsewhere")
 	await hear_it_late()
 	await is_shown("hear_it_late")
+	await leave_the_camp_behind()
+	await is_shown("leave_the_camp_behind")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await have_help_with_a_camp()
@@ -521,6 +523,60 @@ func hear_it_late() -> void:
 	api.goes_wrong = {}
 	is_equal(await eve.accounts.delete_account(), true, "deletes it")
 	eve.queue_free()
+
+# "Play now" leads whoever plays without the account to everyone's camp, unless anyone could have gone to the last one
+func leave_the_camp_behind() -> void:
+	var own: Dictionary = (await ada.camp_calls.read_own()).camp
+	var details := { name = own.name, isPublic = own.isPublic, accountsOnly = own.accountsOnly, voice = own.voice, size = own.size, tags = own.tags, island = own.island, seed = own.seed }
+	var there := { code = own.code, name = own.name }
+	for kind: Array in [["public", true, false], ["invite-only", false, false], ["for accounts only", true, true]]:
+		is_equal(await ada.camp_calls.change_own(details.merged({ isPublic = kind[1], accountsOnly = kind[2] }, true), []), true, "a camp that's %s" % kind[0])
+		for way: String in ["signs out at it", "signs out in the menu", "deletes the account at it", "deletes the account in the menu"]:
+			var what := "%s, %s" % [kind[0], way]
+			var eve := await new_account("eve")
+			eve.join(there)
+			await until(func() -> bool: return eve.phase == "playing", "is there")
+			if "menu" in way: eve.leave()
+			is_equal(eve.target, there, "the next one, %s" % what)
+			is_equal(await eve.accounts.sign_out() if "signs" in way else await eve.accounts.delete_account(), true, "is a guest")
+			var next := there if kind[0] == "public" else {}
+			await until(func() -> bool: return eve.target == next and not eve.is_moving, "everyone's is the next one, unless anyone may go there: %s" % what)
+			await until(func() -> bool: return eve.phase == ("menu" if "menu" in way or kind[2] else "playing"), "where a guest can be: %s" % what)
+			if eve.phase == "playing":
+				# What it's called now, or losing the connection, changes nothing about that
+				eve.connection.line.close()
+				eve.connection.closed(-1)
+				await until(func() -> bool: return eve.phase == "playing", "loses the connection and is back")
+				is_equal(eve.camp.about.code, own.code, "still at the same camp")
+				eve.leave()
+			is_equal([eve.target, Storage.new(eve.storage.folder).read_part(Storage.CAMP)], [next, next], "nor going to the menu, or starting the game again")
+			if kind[0] == "invite-only":
+				eve.join(there)
+				await until(func() -> bool: return eve.phase == "playing", "comes with an invitation")
+				eve.leave()
+				is_equal(eve.target, there, "and can come again")
+			if "signs" in way:
+				await sign_in(eve, IDS.eve)
+				await eve.accounts.delete_account()
+			eve.queue_free()
+	# An invitation leads there, also if it turns out that the session has run out meanwhile
+	var gone := await new_account("eve")
+	var phone := new_player("eve", "eve-phone")
+	await sign_in(phone, IDS.eve)
+	var folder := gone.storage.folder
+	gone.queue_free()
+	await process_frame
+	is_equal(await phone.accounts.delete_account(), true, "deletes the account while the game is closed")
+	var again := Session.new(Storage.new(folder))
+	root.add_child(again)
+	again.start()
+	again.camp_calls.set_target(there)
+	is_equal(again.account, "signed-in", "opens it with an invitation")
+	await until(func() -> bool: return again.account == "guest", "isn't signed in anymore")
+	await create_timer(0.3).timeout
+	is_equal(again.target, there, "but still invited")
+	for session: Session in [again, phone]: session.queue_free()
+	is_equal(await ada.camp_calls.change_own(details, []), true, "as it was")
 
 func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code

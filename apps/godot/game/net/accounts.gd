@@ -37,8 +37,8 @@ var _is_leaving := false
 var _is_in_doubt := false
 # How often it became known who they are, or what the server has. What was asked before that and is answered after it is old by then.
 var _news := 0
-# Whether the player wants to be signed out, also if nobody knows yet whether that worked
-var _wants_out := false
+# What the player wants to do with the account, &"leave" or &"delete" it, also if nobody knows yet whether that worked
+var _wants := &""
 
 func _init(its_session: Session) -> void:
 	session = its_session
@@ -150,7 +150,10 @@ func _be_guest() -> void:
 # The server says that they aren't signed in anymore. Whoever wanted that, here or in another window, leaves the account's characters to it.
 # What it didn't get stays here rather than nowhere.
 func _be_out() -> void:
-	if (_wants_out or not session.storage.read_account()) and not is_news(): _be_guest()
+	var leaves_it := _wants == &"leave" or not _wants and not session.storage.read_account()
+	# Whoever plays here without it doesn't go on where it was
+	if _wants or leaves_it: session.camp_calls.leave_behind()
+	if leaves_it and not is_news(): _be_guest()
 	else: become_guest()
 
 func _come_again() -> void: if session.phase != "menu": session.come_again()
@@ -184,7 +187,7 @@ func leave_account() -> void:
 	due_at = 0
 	_news += 1
 	_is_in_doubt = false
-	_wants_out = false
+	_wants = &""
 	copy = {}
 	session.storage.write_account({})
 	session.storage.renew_counter()
@@ -213,6 +216,7 @@ func signed_in(answer: Dictionary) -> void:
 	else:
 		# For the first time on this device: what was caught here moves into the account, and so do the characters saved here, as
 		# far as there's room
+		session.camp_calls.left_behind = ""
 		var guest := session.storage.read_guest()
 		var joined := Saves.join_kept(theirs.get("kept", []), guest.kept)
 		var mine := (theirs if theirs else guest).merged({ kept = joined.kept, catches = Collection.join_collections(theirs.get("catches", {}), guest.catches) }, true)
@@ -244,7 +248,7 @@ func check() -> void:
 	match status:
 		"signed-in":
 			# They still are until that's done
-			if not _is_leaving: _wants_out = false
+			if not _is_leaving: _wants = &""
 			signed_in(answer.body)
 		"guest":
 			if copy: _be_out()
@@ -269,16 +273,16 @@ func sign_out() -> bool:
 	# Twice, as something may have changed while it was on its way
 	await send()
 	await send()
-	_wants_out = true
+	_wants = &"leave"
 	var said: Variant = await _ask_and_leave("POST", SIGN_OUT)
 	if said != null and copy: _be_out()
 	return not copy
 
 # Deletes the account everywhere. The characters stay on this device. False when it didn't work.
 func delete_account() -> bool:
-	_wants_out = false
+	_wants = &"delete"
 	var said: Variant = await _ask_and_leave("DELETE", ADDRESS)
-	if said != null and copy: become_guest()
+	if said != null and copy: _be_out()
 	return not copy
 
 # Nobody signs in to this account from Discord or Steam anymore, and those who are signed in stay so. Says how it went: "done", "last" if

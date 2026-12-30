@@ -511,8 +511,7 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 			if event.type == "welcome":
 				if goes_on: go_on(me)
 				tell_followed()
-			# The next time it's this one again, by the name it has now
-			camp_calls.set_target({} if event.about.code == null else { code = event.about.code, name = event.about.name })
+			camp_calls.be_at(event.about)
 			if not event.about.voice: voice_left.emit(&"near")
 	heard.emit(event, arrived)
 
