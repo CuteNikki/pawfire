@@ -46,7 +46,7 @@ func _ready() -> void:
 	Ui.lend_cursor(self)
 	_panel.theme_type_variation = kind
 	add_child(_panel)
-	# Up to the edge of the panel, or the line around what has the focus would be cut off
+	# Up to the line around the panel, or the one around what has the focus would be cut off
 	var around := MarginContainer.new()
 	UiScroll.give_room(around, -Vector4.ONE * _room())
 	_panel.add_child(around)
@@ -60,8 +60,10 @@ func _ready() -> void:
 	# Once the text in it knows how many lines it takes
 	get_tree().process_frame.connect(_place)
 
-# How far what's in it is from its edge. What has no room there has its own.
-func _room() -> float: return _panel.get_theme_stylebox(&"panel").content_margin_left
+# How far what's in it is from the line around it. What has no room there has its own.
+func _room() -> float:
+	var box := _panel.get_theme_stylebox(&"panel") as StyleBoxFlat
+	return maxf(box.content_margin_left - box.border_width_left, 0)
 
 func _focus_first() -> void:
 	var picked := _scroll.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.seen and one.focus_mode == FOCUS_ALL)
