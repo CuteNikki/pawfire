@@ -29,6 +29,27 @@ func run() -> void:
 	session.connection.hear({ type = "ghost", hidden = false, flying = false }, 0.0)
 	is_equal([session.target, session.camp_calls.read_target()], [PRIVATE, PRIVATE], "unless they show themselves there")
 	session.free()
+	_asks_nobody()
+
+# Whoever would hear of it would know that someone is there
+func _asks_nobody() -> void:
+	_begin()
+	_look_into(PRIVATE)
+	session.update({ account = "signed-in" })
+	Ui.game = UiGame.new()
+	UiState.the.change({ &"players": { "me": { role = "developer" }, "p2": { role = null } }, &"you": "me", &"account": "signed-in" })
+	for hidden: bool in [true, false]:
+		UiState.the.change({ &"ghost": { hidden = hidden, flying = false } })
+		var player: Array = Wheels.interactions("p2", false, false).filter(func(one: Dictionary) -> bool: return one.label == "Player")[0].slices
+		is_equal(["friend", "party"].map(func(id: String) -> bool: return player.filter(func(one: Dictionary) -> bool: return one.id == id)[0].is_off), [hidden, hidden], "can't be picked while nobody sees them: %s" % hidden)
+	for way: Callable in [session.friend_calls.ask.bind("p2", "Hazel"), session.party_calls.invite.bind("p2", "Hazel"), session.party_calls.join_party_of.bind("p2", "Hazel"), session.bring.bind("p2")]:
+		way.call()
+		var line: Dictionary = session.chat.lines[-1]
+		var words := "".join(line.parts.map(func(part: Dictionary) -> String: return part.text))
+		is_true(words.ends_with(" while nobody can see you"), "says why not: " + words)
+		session.chat.clear()
+		session.chat.add_line("", "")
+	session.free()
 
 func _visit(ending: String) -> void:
 	_begin()

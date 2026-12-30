@@ -76,8 +76,10 @@ static func interactions(id: String, gives: bool, dances: bool) -> Array:
 	# What is about them as a player
 	var manage := []
 	if state.account:
-		manage.append(slice("friend", RELATIONS[relation][0], &"user-plus", RELATIONS[relation][1]))
-		manage.append(slice("party", asked if asked else "Invite to party" if takes_invites else "No party invites", &"headset", asked != "" or not takes_invites or is_blocked))
+		# They'd learn from it that the player is there
+		var is_unseen: bool = state.ghost.hidden
+		manage.append(slice("friend", RELATIONS[relation][0], &"user-plus", RELATIONS[relation][1] or is_unseen))
+		manage.append(slice("party", asked if asked else "Invite to party" if takes_invites else "No party invites", &"headset", asked != "" or not takes_invites or is_blocked or is_unseen))
 	if state.channels.near: manage.append(slice("mute", "Unmute" if state.muted.has(id) else "Mute", &"volume-2" if state.muted.has(id) else &"volume-x", is_blocked))
 	if state.account:
 		if is_blocked: manage.append(slice("unblock", "Unblock", &"undo-2"))

@@ -481,6 +481,8 @@ export class Moderation {
       }
       case 'bring': {
         const other = this.visits.get(event.who);
+        // They'd hear who brought them
+        if (visit.camp.isHidden(player)) return;
         if (other?.camp !== visit.camp || !outranks(role, other.visitor?.role ?? null)) return;
         visit.camp.putBeside(event.who, player, visit);
         return;

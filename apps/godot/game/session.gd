@@ -820,7 +820,9 @@ func set_flying(on: bool) -> void: send({ type = "ghost", flying = on })
 # Goes to someone, wherever they are
 func go_to(to: String) -> void: send({ type = "go-to", to = to })
 # Has someone at the same camp come
-func bring(who: String) -> void: send({ type = "bring", who = who })
+func bring(who: String) -> void:
+	if ghost.hidden: chat.fail("You can't bring anyone while nobody can see you")
+	else: send({ type = "bring", who = who })
 # Goes to whom a report is about, without anyone seeing that
 func look_into(report: String) -> void: send({ type = "look-into", report = report })
 # Tells something to everyone who plays

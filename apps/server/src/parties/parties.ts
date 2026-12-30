@@ -392,9 +392,10 @@ export class Parties {
 
   /**
    * Invites someone by their id at the camp, or a friend anywhere by the id of the friendship. It begins a party if there's
-   * none yet.
+   * none yet. Not from someone whom nobody sees where they are.
    */
   async invite(account: string, id: string): Promise<PartyInviteResult> {
+    if (this.friends.isUnseen(account)) return 'gone';
     const other = await this.accountOf(account, id);
     if (other === account) return 'already';
     const friend = other ? await this.friends.friendshipOf(account, other) : undefined;
@@ -422,6 +423,7 @@ export class Parties {
 
   /** Joins the party that someone at the camp or a friend is in, if it's public or they are invited to it. */
   async joinWith(account: string, id: string): Promise<PartyJoinResult> {
+    if (this.friends.isUnseen(account)) return 'gone';
     const other = await this.accountOf(account, id);
     const group = other && this.friends.seesOnline(account, other) ? this.groupOf(other)?.group : undefined;
     return group ? this.join(account, group.id) : 'gone';

@@ -249,6 +249,25 @@ test('a leader who is somewhere without being seen takes nobody along', async ()
   expect(cleo.news()).toContain('called');
 });
 
+test('nobody learns from an invite that someone is there without being seen', async () => {
+  const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
+  const ghost = { hidden: true };
+  const cleo = await go('cleo', everyones, undefined, () => ghost.hidden);
+  await parties.invite('anna', 'ben');
+  parties.join('ben', ben.inviteId());
+  parties.setPublic('anna', true);
+  const told = [anna.told(), ben.told()];
+  // Neither as someone at the camp nor as a friend
+  for (const id of [anna.player, 'anna']) {
+    expect(await parties.invite('cleo', id)).toBe('gone');
+    expect(await parties.joinWith('cleo', id)).toBe('gone');
+  }
+  expect(cleo.party()).toBeNull();
+  expect([anna.told(), ben.told()]).toEqual(told);
+  ghost.hidden = false;
+  expect(await parties.joinWith('cleo', anna.player)).toBe('joined');
+});
+
 test('only those in the same party know where the others talk', async () => {
   const [anna, ben] = await together('ben');
   await go('cleo', everyones);
@@ -418,12 +437,12 @@ test('an invite says who of those with the same name it is from', async () => {
 
 test('an invite goes by the one it is from, whether they are seen or not', async () => {
   const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
-  const ghost = { hidden: true };
+  const ghost = { hidden: false };
   const stranger = await go('stranger', everyones, undefined, () => ghost.hidden);
   await parties.invite('stranger', anna.player);
-  expect(anna.inviter()).toEqual({ player: null, friend: undefined });
+  expect(anna.inviter()).toEqual({ player: stranger.player, friend: undefined });
   const bens = ben.told();
-  for (const hidden of [false, true, false]) {
+  for (const hidden of [true, false]) {
     ghost.hidden = hidden;
     await friends.vanish(stranger.player);
     expect(anna.inviter()).toEqual({ player: hidden ? null : stranger.player, friend: undefined });
