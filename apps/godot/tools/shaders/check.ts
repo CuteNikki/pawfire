@@ -2,9 +2,9 @@
 // as an outdated recording has browsers compile much for nothing, and what they need only once it's seen.
 import { Glob } from 'bun';
 import { resolve } from 'node:path';
+import { GODOT } from '../godot';
 
 const ROOT = resolve(import.meta.dir, '../..');
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 export const RECORDING = `${ROOT}/made/shaders.bin`;
 /** What says which looks are recorded, and what of them is kept. */
 const RECORDER = ['tools/shaders/record.ts', 'tools/shaders/never.ts', 'tools/shaders/kind.ts', 'tools/shaders/benchmark.ts'];

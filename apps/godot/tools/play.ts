@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { bots } from './bots';
 import { exportGame } from './export';
-import { chromium, type Page } from '../../../branding/src/node_modules/playwright-core';
+import { chromium, type Page } from 'playwright';
 
 const ROOT = resolve(import.meta.dir, '..');
 const PAWFIRE = resolve(ROOT, '../..');

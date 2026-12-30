@@ -12,7 +12,7 @@ const packets = Array.from({ length: 60 }, (_, i) => {
   ]);
   const time = Math.floor(random() * 1e9) + 0.25;
   const packed = shared.packMoves({ time, moves });
-  const bytes = new Uint8Array(packed as ArrayBuffer);
+  const bytes = new Uint8Array(packed);
   return { time, moves, bytes: Buffer.from(bytes).toString('hex'), read: shared.readMoves(bytes.buffer as ArrayBuffer) };
 });
 const turns = [0, 33.9, 34, 34.1, 75, 75.1, 500].map((far) => [far, shared.turnsAt(far)]);

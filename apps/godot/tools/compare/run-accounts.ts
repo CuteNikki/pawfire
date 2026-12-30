@@ -4,8 +4,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { PAWFIRE, ROOT } from './write';
+import { GODOT } from '../godot';
 
-const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const free = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
 const port = free.port!;
 await free.stop(true);

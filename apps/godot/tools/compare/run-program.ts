@@ -4,10 +4,10 @@
 // there, into build/shots/sign-in.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { chromium } from '../../../../branding/src/node_modules/playwright-core';
+import { chromium } from 'playwright';
 import { ROOT } from './write';
+import { GODOT } from '../godot';
 
-const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const [server, old] = process.argv.slice(2);
 const draws = process.argv.includes('--pictures');
 const pictures = `${ROOT}/build/shots/sign-in`;

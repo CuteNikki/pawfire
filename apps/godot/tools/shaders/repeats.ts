@@ -142,7 +142,6 @@ const MOST_MADE = 1024;
 const SMALL = 4096;
 /** After so many frames the graphics card is done with one: that many it keeps in the works at most, as browsers wait otherwise. */
 const DONE_AFTER = 2;
-const WHOLE = 0x100000000;
 
 const isSame = (one: readonly unknown[] | null, other: readonly unknown[]) => {
   if (one?.length !== other.length) return false;

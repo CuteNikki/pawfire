@@ -107,6 +107,8 @@ interface Film {
   still?: Record<number, number>;
   /** Without the signs, for pictures that mustn't have any words in them. */
   wordless?: boolean;
+  /** What's set another way than for the other films. */
+  settings?: Record<string, string>;
   /** Which faces the guests make all the time, instead of what they feel like. */
   faces?: [eyes: string, mouth: string][];
   /** Seen as whoever plays on a phone sees it, with everything on the screen, and what they look like. */

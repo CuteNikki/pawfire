@@ -4,10 +4,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { chromium } from '../../../../branding/src/node_modules/playwright-core';
+import { chromium } from 'playwright';
 import { PAWFIRE, ROOT } from '../compare/write';
+import { GODOT } from '../godot';
 
-const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const WEB = resolve(process.argv[2] ?? `${ROOT}/build/play-web`);
 const { DISPLAY: _, WAYLAND_DISPLAY: __, ...env } = process.env;
 const folder = mkdtempSync(`${tmpdir()}/pawfire-join-`);
@@ -135,7 +135,6 @@ all.push(ada, bee, cat);
 const details = { name: 'Cozy corner', isPublic: true, accountsOnly: false, voice: false, size: 8, tags: [], island: 'small', seed: 3 };
 const made = await ada.ask('POST', '/api/camps', { details, changes: [] });
 console.log(made.code ? 'A camp is there' : `WRONG: no camp: ${JSON.stringify(made)}`);
-const inside = async () => (await ada.ask('GET', `/api/camps/${made.code}`)).players as number;
 
 // Ada gets there with the link, as everyone does
 ada.program();

@@ -3,7 +3,7 @@
 // PROGRAM="wine Try.exe" tries another system's engine: one of the export templates, in a folder with links to all that's in this one, as
 // they only run what's next to them.
 import { mkdirSync } from 'node:fs';
-import { AccessToken, TrackSource } from '../../../../apps/server/node_modules/livekit-server-sdk';
+import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import { exportGame, GODOT, heard as heardOn, launch, open, ROOT, serve } from '../sound/web';
 import { buildVoices } from './build';
 
@@ -105,7 +105,7 @@ const shown = ([left, side]: number[]) => `left ${left!.toFixed(3)}, right ${sid
 try {
   await until('all three are there', () => said.size === 3, 20);
   const spots = { ada: [0, 0, 0], ben: [8, 0, 0], mia: [60, 0, 0] } as const;
-  const members = [...['ada', 'ben', 'mia'].map((id) => ({ id: `p-${id}`, player: id }))];
+  const members = ['ada', 'ben', 'mia'].map((id) => ({ id: `p-${id}`, player: id }));
   for (const me of ['ada', 'ben', 'mia'] as const) {
     // Everyone listens from where they are, so the others are moved instead
     const others = Object.entries(spots).filter(([id]) => id !== me);

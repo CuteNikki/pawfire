@@ -5,20 +5,18 @@
  * Every file is one line of JSON that says what's in it, and then numbers with all of their digits, gzipped.
  */
 import { join } from 'node:path';
+import * as exact from '../../../../packages/shared/src/exact';
+import { Extras } from '../../../../packages/shared/src/extras';
+import { hasFish } from '../../../../packages/shared/src/fish';
+import { Land } from '../../../../packages/shared/src/land';
+import { canFlyTo, isInFlight, isReachable, STANDING, step } from '../../../../packages/shared/src/movement';
+import { SEASONAL_KINDS } from '../../../../packages/shared/src/props';
+import { createRandom } from '../../../../packages/shared/src/random';
+import { ROCKS } from '../../../../packages/shared/src/rock';
+import { hasSnow, landingOf, SNOWBALL } from '../../../../packages/shared/src/snowballs';
+import * as surfaces from '../../../../packages/shared/src/surfaces';
 
-const pawfire = join(import.meta.dir, '../../../..');
-const shared = join(pawfire, 'packages/shared/src');
-const { Land } = await import(join(shared, 'land.ts'));
-const { Extras } = await import(join(shared, 'extras.ts'));
-const { step, STANDING, isReachable, canFlyTo, isInFlight } = await import(join(shared, 'movement.ts'));
-const surfaces = await import(join(shared, 'surfaces.ts'));
-const { createRandom } = await import(join(shared, 'random.ts'));
-const { SEASONAL_KINDS } = await import(join(shared, 'props.ts'));
-const { landingOf, hasSnow, SNOWBALL } = await import(join(shared, 'snowballs.ts'));
-const { hasFish } = await import(join(shared, 'fish.ts'));
-const exact = await import(join(shared, 'exact.ts'));
 
-type Land = InstanceType<typeof Land>;
 type Prop = Land['props'][number];
 
 /** All sizes and shapes, with everyone's camp. */
@@ -248,7 +246,6 @@ if (!picked.length) {
     const [x, y] = [(random() - 0.5) * 200, (random() - 0.5) * 20];
     return [x, y, exact.sin(x), exact.cos(x), exact.atan2(y, x), exact.exp(-Math.abs(x)), exact.exp(y / 20), exact.hypot(x, y)];
   }).flat());
-  const { ROCKS } = await import(join(shared, 'rock.ts'));
   sheet.add('rocks', ROCKS.flat());
   await sheet.write(join(folder, 'land-sums.bin'));
 }

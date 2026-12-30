@@ -10,6 +10,7 @@ import { goAround, RATE, type Samples } from './original/sound/dsp';
 import { cook, filesOf, recipeOf, SOUND_NAMES, type SoundName } from './original/sound/recipes';
 import { master } from './mastering';
 import { PADDING } from './original/sound/recordings';
+import { GODOT } from '../godot';
 
 const ROOT = `${import.meta.dir}/../..`;
 const OUT = `${ROOT}/build/sounds`;
@@ -22,7 +23,6 @@ const MORE = `${import.meta.dir}/own-sounds`;
  *  are finished as well. */
 const STEPS_IN_WATER: Record<string, string> = { splat: 'paws', splat_hard: 'paws', wade: 'lake' };
 const SETS = `${import.meta.dir}/puddles`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How well what's too long for QOA is kept, from -1 to 10. */
 const QUALITY = 2;
 /** Phones have to load, unpack and remember all of it, so what goes on starts over a bit sooner than in Pawfire. In seconds. */
@@ -56,7 +56,7 @@ export function wavOf(ears: readonly Samples[], rate = RATE) {
   bytes.setUint32(40, length * count * 2, true);
   for (let i = 0; i < length; i++)
     ears.forEach((samples, ear) => bytes.setInt16(44 + (i * count + ear) * 2, Math.round(Math.min(1, Math.max(-1, samples[i] ?? 0)) * 32767), true));
-  return bytes;
+  return bytes.buffer;
 }
 
 /** With a bit more of itself at both ends, as the recordings have, so that where it starts over is nowhere near an end. */

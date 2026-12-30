@@ -21,7 +21,7 @@ const parsed = [old, { ...old, cheeks: 'blush', neckColor: 'cherry' }, { ...old,
   .map((value) => JSON.parse(JSON.stringify(value ?? null)))
   .map((value) => ({ value, look: shared.parseLook(value), saved: shared.parseSavedLook(value), known: typeof value === 'object' && value && !Array.isArray(value) ? shared.knownLook(value) : null }));
 
-const older = Array.from({ length: 100 }, () => { const one = { ...look(), coat: ownColor(), clothesColor: ownColor(), eyes: ownColor() }; return [one, shared.olderLook(one)]; });
+const older = Array.from({ length: 100 }, () => { const one = { ...look(), coat: ownColor(), clothesColor: ownColor(), eyes: ownColor() }; return [one, shared.olderLook(one as ReturnType<typeof look>)]; });
 
 const lyings = [null, ...shared.EMOTES, ...shared.LYING].map((emote) => [emote, shared.lieDown(emote as any), shared.isLying(emote as any), shared.isLasting(emote as any)]);
 const catches = Array.from({ length: 300 }, (_, seed) => {

@@ -67,7 +67,7 @@ function read(geometry: any, kind: number | ((u: number, v: number) => number), 
     const way = spot.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize().toArray();
     const paint: Color = color ? [color.getX(i), color.getY(i), color.getZ(i)] : [0, 0, 0];
     const [u, v] = uv ? [uv.getX(i), uv.getY(i)] : [0, 0];
-    const name = [...at.map((n) => Math.round(n * 1e5)), ...way.map((n) => Math.round(n * 50)), ...paint.map((n) => Math.round(n * 1e4)), Math.round(u * 1e4), Math.round(v * 1e4)].join();
+    const name = [...at.map((n: number) => Math.round(n * 1e5)), ...way.map((n: number) => Math.round(n * 50)), ...paint.map((n: number) => Math.round(n * 1e4)), Math.round(u * 1e4), Math.round(v * 1e4)].join();
     let number = known.get(name);
     if (number === undefined) {
       const own = typeof kind === 'number' ? kind : kind(u, v);

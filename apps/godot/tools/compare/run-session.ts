@@ -4,8 +4,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { PAWFIRE, ROOT, shared } from './write';
+import { GODOT } from '../godot';
 
-const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const free = Bun.serve({ port: 0, fetch: () => new Response() });
 const port = free.port!;
 await free.stop(true);
@@ -19,7 +19,7 @@ const startServer = () =>
     stderr: 'inherit',
   });
 
-const { Land, landOf, EVERYONES_CAMP, isReachable, hasFish, tablesOn, seatAt, beside } = shared;
+const { Land, landOf, EVERYONES_CAMP, isReachable, hasFish, tablesOn, seatAt } = shared;
 const land = new Land(landOf(EVERYONES_CAMP));
 const standing = (x: number, z: number) => {
   const y = land.floorHeight(x, z);

@@ -81,7 +81,7 @@ const OTHER_PLACES: Record<string, string> = {
   Seattle: 'America/Los_Angeles',
   Washington: 'America/New_York',
 };
-const places = Object.entries({
+const places = Object.entries<string>({
   ...Object.fromEntries(known.map((zone) => [placeOf(zone), zone])),
   ...OTHER_PLACES,
 }).sort(([a], [b]) => a.localeCompare(b));

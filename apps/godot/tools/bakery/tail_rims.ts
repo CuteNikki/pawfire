@@ -164,7 +164,7 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
     }
   }
   /** How far it is from there to where it ends, along it. */
-  const left = edge.map((spot, i) =>
+  const left = edge.map((_, i) =>
     Math.min(
       ...[1, -1].map((way) => {
         let far = 0;

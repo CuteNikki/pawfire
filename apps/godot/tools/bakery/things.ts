@@ -28,7 +28,7 @@ function makeCanvas() {
         };
       return (...values: unknown[]) => void steps.push(['call', name, ...values.map(known)]);
     },
-    set(target, name: string, value) {
+    set(_, name: string, value) {
       steps.push(['set', name, known(value)]);
       return true;
     },
@@ -50,7 +50,7 @@ const at = (name: string) => import(`${G}/${name}.ts`);
 const { moveTo } = await at('here');
 moveTo(landOf(EVERYONES_CAMP));
 const { joinCorners } = await at('join-corners');
-const { isLineMaterial, OUTLINE_WIDTH } = await at('toon');
+const { isLineMaterial } = await at('toon');
 const { outside, CLEARS } = await at('outside');
 
 const air = { time: { value: 0 }, pushes: { value: [] }, sight: { value: new THREE.Vector3() } };

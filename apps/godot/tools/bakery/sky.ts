@@ -1,8 +1,8 @@
 // bun tools/bakery/sky.ts: the shapes of the clouds and of the islands along the horizon, as Pawfire makes them, once.
 // Writes raw/sky.bin, which tools/bakery/sky.gd turns into made/clouds.res and made/far-islands.res.
 import { mkdirSync } from 'node:fs';
-import type * as THREE from '../node_modules/three';
-import { mergeVertices } from '../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js';
+import type * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sky } from './original/game/sky';
 
 const ROOT = `${import.meta.dir}/../..`;

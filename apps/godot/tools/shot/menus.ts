@@ -1,10 +1,10 @@
 // bun tools/shot/menus.ts home,settings [--sizes=1280x720,402x874] [--themes=light,dark] [--no-export]
 // Pages of the interface as build/shots/ui/<page>-<size>-<theme>.png. tests/scenes/ui.gd has them all, with example data.
 import { mkdirSync } from 'node:fs';
-import { chromium, type Browser, type BrowserContext, type Page } from '../../../../branding/src/node_modules/playwright-core';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { GODOT } from '../godot';
 
 const ROOT = `${import.meta.dir}/../..`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const WEB = `${ROOT}/build/ui-web`;
 const OUT = `${ROOT}/build/shots/ui`;
 const option = (name: string, usual: string) =>

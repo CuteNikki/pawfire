@@ -4,9 +4,9 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildShaders } from './shaders/build';
+import { GODOT } from './godot';
 
 const ROOT = resolve(import.meta.dir, '..');
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const has = (flag: string) => process.argv.includes(flag);
 
 /** Into that folder, or only the page's own files with --no-export. */

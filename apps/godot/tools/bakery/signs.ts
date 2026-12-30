@@ -1,7 +1,7 @@
 // bun tools/bakery/signs.ts: writes the names that signs have on them, and their arrow, into one picture, in a browser. It's the
 // share of ink of every pixel. tools/bakery/things.gd puts it into made/things/signs.res, along with how long each name is.
-import { chromium } from '../../../../branding/src/node_modules/playwright-core';
-import { GOAL_NAMES } from '../../../../packages/shared/src/index.ts';
+import { chromium } from 'playwright';
+import { GOAL_NAMES } from '../../../../packages/shared/src/index';
 
 const OUT = `${import.meta.dir}/../../build/bake/things`;
 const FONT = `${import.meta.dir}/../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2`;

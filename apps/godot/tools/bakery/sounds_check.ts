@@ -7,9 +7,9 @@ import { SOUND_NAMES } from './original/sound/recipes';
 import { PADDING } from './original/sound/recordings';
 import { master } from './mastering';
 import { decode, snake, variantsOf, wavOf } from './sounds';
+import { GODOT } from '../godot';
 
 const ROOT = `${import.meta.dir}/../..`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** What Godot mixes at. */
 const HEARD = 48_000;
 const SIZE = 2048;

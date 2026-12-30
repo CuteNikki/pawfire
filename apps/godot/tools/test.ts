@@ -2,9 +2,9 @@
 // code 1 if one of them failed. Without names it's all of them, with those on a server of their own. What each has said is in build/tests.
 import { mkdirSync, readdirSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
+import { GODOT } from './godot';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const LOGS = `${ROOT}build/tests`;
 /** How long a test may take, in milliseconds, before it counts as stuck. */
 const LONGEST = 500_000;

@@ -1,10 +1,10 @@
 // bun tools/shot/godot.ts '{"name":"fire","camera":[0,3,8],"at":[0,1,0],"time":"evening"}' [res://scene.tscn]: how the game looks
 // from there, as build/shots/<name>.png. --no-export takes what was exported last.
 import { mkdirSync } from 'node:fs';
-import { chromium } from '../../../../branding/src/node_modules/playwright-core';
+import { chromium } from 'playwright';
 import { complete, read, ROOT } from './spec';
+import { GODOT } from '../godot';
 
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const OUT = `${ROOT}/build/shot-web`;
 const scene = process.argv.find((one) => one.startsWith('res://'));
 mkdirSync(OUT, { recursive: true });

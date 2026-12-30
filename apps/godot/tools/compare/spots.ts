@@ -2,7 +2,7 @@
 import { shared, write } from './write';
 
 const { Land, hasFish, hasSnow } = shared;
-const islands = [{ size: 'small', seed: 77 }, { size: 'medium', seed: 4242 }].map((island) => {
+const islands = ([{ size: 'small', seed: 77 }, { size: 'medium', seed: 4242 }] as const).map((island) => {
   const land = new Land(island);
   const spots = [];
   for (let i = 0; i < 1500; i++) {

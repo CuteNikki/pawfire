@@ -1,7 +1,7 @@
 // bun tools/bakery/pictures.ts: draws what tools/bakery/things.ts wrote down of Pawfire's canvases, in a browser, once.
 // Writes build/bake/things/<season>-<layer>.png, which tools/bakery/things.gd puts on top of each other.
 import { Glob } from 'bun';
-import { chromium } from '../../../../branding/src/node_modules/playwright-core';
+import { chromium } from 'playwright';
 
 const OUT = `${import.meta.dir}/../../build/bake/things`;
 /** How many pixels wide and high each layer is. */

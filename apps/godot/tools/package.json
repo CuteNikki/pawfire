@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "typecheck": "bun --bun tsc && bun --bun tsc -p bakery/original"
+  },
   "dependencies": {
     "livekit-client": "^2.26.3"
   },
@@ -10,7 +13,9 @@
     "@campfire/shared": "workspace:*",
     "@fontsource-variable/fredoka": "^5.3.1",
     "@types/three": "^0.188.0",
+    "livekit-server-sdk": "^2.21.0",
     "lucide-react": "^1.96.0",
+    "playwright": "1.66.1",
     "three": "^0.188.0"
   }
 }

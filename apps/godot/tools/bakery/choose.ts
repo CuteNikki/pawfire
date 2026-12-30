@@ -11,12 +11,12 @@ import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { SOUND_NAMES } from './original/sound/recipes';
 import { master } from './mastering';
 import { snake, variantsOf, wavOf } from './sounds';
+import { GODOT } from '../godot';
 
 const ROOT = `${import.meta.dir}/../..`;
 const OWN = `${import.meta.dir}/own-sounds`;
 const OUT = `${ROOT}/build/sounds`;
 const README = `${import.meta.dir}/recordings/README.md`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How well what's from the game itself is kept, as the sets are. */
 const QUALITY = 5;
 const NOW = 'now';

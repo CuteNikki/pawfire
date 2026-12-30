@@ -121,7 +121,7 @@ function setBots(count: number) {
 
 interface Link {
   up: WebSocket;
-  waiting: (string | Buffer)[];
+  waiting: (string | Buffer<ArrayBuffer>)[];
   /** Where voices are reached from that page. */
   voice: string;
 }
@@ -135,7 +135,8 @@ const websocket: Bun.WebSocketHandler<Link> = {
       void socket.send(typeof data === 'string' ? data.replace('"url":"ws://voice"', `"url":"${voice}"`) : (data as ArrayBuffer));
     up.onclose = ({ code, reason }) => socket.close(code >= 4000 ? code : 1011, reason);
   },
-  message({ data: { up, waiting } }, message) {
+  message({ data: { up, waiting } }, given) {
+    const message = given as string | Buffer<ArrayBuffer>;
     if (up.readyState === WebSocket.OPEN) up.send(message);
     else waiting.push(message);
   },
@@ -151,9 +152,11 @@ async function fetchFor(request: Request, self: Bun.Server<Link>) {
     // For voices, browsers say who they are in the address, and the program in a header
     const Authorization = request.headers.get('Authorization');
     const game = server.headersFor(request);
-    const up = new WebSocket(`ws://127.0.0.1:${isVoice ? VOICE.signals : GAME}${pathname}${search}`, {
+    // Bun takes headers here, which browsers don't
+    const options: Bun.WebSocketOptions = {
       headers: isVoice ? (Authorization ? { Authorization } : {}) : { Origin: game.get('Origin') ?? '', Cookie: game.get('Cookie') ?? '' },
-    });
+    };
+    const up = new WebSocket(`ws://127.0.0.1:${isVoice ? VOICE.signals : GAME}${pathname}${search}`, options as never);
     up.binaryType = 'arraybuffer';
     if (self.upgrade(request, { data: { up, waiting: [], voice: `${protocol === 'https:' ? 'wss' : 'ws'}://${host}` } })) return;
     up.close();
