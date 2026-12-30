@@ -112,7 +112,8 @@ func is_for(who: Dictionary) -> bool:
 		OWNER: return who.owns or ask.is_valid()
 	return true
 
-func is_offered(who: Dictionary) -> bool: return is_for(who) and (in_menu or not who.inMenu) and (not when.is_valid() or when.call(who))
+# What everyone reads doesn't work while someone is picked, see ChatTalk.send
+func is_offered(who: Dictionary) -> bool: return is_for(who) and (in_menu or not who.inMenu) and not (is_public and who.isPrivate) and (not when.is_valid() or when.call(who))
 
 # Why the player can't change that, or ""
 func refusal() -> String:

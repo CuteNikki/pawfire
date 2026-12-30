@@ -335,7 +335,7 @@ func _submit() -> void:
 	var kept := ChatTalk.sent(line) if line.strip_edges() else {}
 	var next := ChatTalk.send(line)
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
-	if kept and not next.has("is_shown") and not ChatTalk.is_asking() and not _has_failed_in_private(line, next.text): _sent.add(kept)
+	if kept and not next.has("is_shown") and not ChatTalk.is_asking() and not _has_failed_in_private(line, kept.text, next.text): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
 	# What's wrong with a line that stays is said where the suggestions for it would be
@@ -343,8 +343,8 @@ func _submit() -> void:
 
 # Such a line isn't kept: whoever brings it back when that one is gone, and takes the command away, would tell everyone. It's still in the
 # field, to be corrected.
-func _has_failed_in_private(line: String, left: String) -> bool:
-	if left != line: return false
+func _has_failed_in_private(line: String, message: String, left: String) -> bool:
+	if not left in [line, message]: return false
 	var who := ChatTalk.circle()
 	return Commands.is_private(line, who) or Commands.is_lost(line, who) or ChatTalk.is_private() and (Commands.is_public(line, who) or not Commands.is_command(line))
 

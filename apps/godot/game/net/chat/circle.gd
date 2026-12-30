@@ -15,10 +15,11 @@ class_name Circle
 #   isPublic: whether anyone can join their party
 #   inMenu: whether they aren't at a camp yet
 #   last: who whispered to them last
+#   isPrivate: whether what they write is only for someone, or for the party
 #   meant: whom they picked for the line they write, as others may have the same name. Without an id, it isn't clear yet which one.
 #   seen: whom they could pick while they wrote it, as some of them may have left
 
-const NOBODY := { here = [], friends = [], asking = [], blocked = [], elsewhere = [], invites = [], party = [], role = "", staff = "", owns = false, isPublic = false, inMenu = false, last = {}, meant = {}, seen = [] }
+const NOBODY := { here = [], friends = [], asking = [], blocked = [], elsewhere = [], invites = [], party = [], role = "", staff = "", owns = false, isPublic = false, inMenu = false, isPrivate = false, last = {}, meant = {}, seen = [] }
 
 # What someone goes by: at the camp, as a friend, or in a list of the server's
 static func ids_of(one: Dictionary) -> Array: return [one.get("id"), one.get("player"), one.get("friend"), one.get("member")].filter(func(id: Variant) -> bool: return id != null and id != "")

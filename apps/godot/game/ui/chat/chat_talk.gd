@@ -6,7 +6,6 @@ const BLOCKED := "You blocked {name}. Unblock them first"
 const BLOCKING := "You're blocking someone right now. Send it again in a moment"
 const OTHER_PARTY := "You're in another party now. Send it again if they should read this"
 const SIGNED_OUT := "You're signed out now. Send it again if everyone should read this"
-const ONLY_FOR := "Everyone would read that, not only %s. Write to everyone first"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 # Several lines that the player asked for, to read in the open chat: its `tone`
 const LIST := "list"
@@ -73,7 +72,7 @@ static func circle() -> Dictionary:
 		meant = meant, seen = seen,
 		last = answers if answers != null else wrote[0] if wrote else {},
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
-		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),
+		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(), isPrivate = is_private(),
 		role = "" if not state.party else "leader" if state.party.leader == state.party.you else "member",
 	}, true)
 
@@ -175,8 +174,8 @@ static func with_readers(line: String) -> Dictionary:
 	return { text = line, to = UiState.the.whisper_to, is_party = UiState.the.to_party, begun_in = begun_in, answers = answers, meant = meant, seen = seen }
 
 # The same for one that's sent now, to send it again later. Of a command such as /w, only the message is left, as whoever it writes to is
-# picked then, but not if that would be a command by itself. Other commands have no `to`: they aren't for whoever is picked. Nothing if
-# there's no message, or if nobody has said yet whom it's for.
+# picked then. Other commands have no `to`: they aren't for whoever is picked. Nothing if there's no message, or if nobody has said yet whom
+# it's for.
 static func sent(line: String) -> Dictionary:
 	var kept := with_readers(line)
 	var asked := _read(line)
@@ -185,8 +184,9 @@ static func sent(line: String) -> Dictionary:
 	var command: Command = asked.get("command")
 	if command and command.writes:
 		if not asked.text: return {}
+		if Commands.is_command(asked.text): return sent(asked.text)
 		if answers != null: kept.answers = asked.to
-		return kept.merged({ text = line if Commands.is_command(asked.text) else asked.text, to = asked.get("to", {}), is_party = command.writes == Command.PARTY }, true)
+		return kept.merged({ text = asked.text, to = asked.get("to", {}), is_party = command.writes == Command.PARTY }, true)
 	kept.erase("to")
 	return kept
 
@@ -252,7 +252,7 @@ static func send(line: String) -> Dictionary:
 	if asked and asked.command.is_shown: return { text = line if " " in line else line + " ", closes = false, is_shown = true }
 	# Whatever happened to the line since it was begun, nothing that's typed while the chat shows only someone, or the party, gets to everyone
 	if asked and asked.command.is_public and is_private():
-		tell(ONLY_FOR % (UiState.the.whisper_to.name if UiState.the.whisper_to else "your party"), "error")
+		tell(Commands.EVERYONE_READS, "error")
 		return stays
 	if _is_lost(asked, line):
 		tell(UNHEARD, "error")
@@ -290,6 +290,9 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not UiState.the.party:
 		tell(Command.NO_PARTY, "error")
 		return { text = line, closes = false }
+	if Commands.is_command(typed):
+		pick({}, true)
+		return send(typed)
 	var message := Texts.clean_text(typed, Protocol.MAX_CHAT_LENGTH)
 	if not message:
 		pick({}, true)
@@ -313,6 +316,8 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 	if to and not state.players.has(to.id) and not to.get("friend"):
 		Ui.game.add_about(to.id, to.name, "{name} isn't here anymore", "error")
 		return keep
+	# A command after someone's name is one all the same, as it is if whoever types waits until they are picked
+	if is_asked and Commands.is_command(typed): return send(typed)
 	if not to and state.is_in_menu():
 		tell("Pick who that is for first", "error")
 		return keep

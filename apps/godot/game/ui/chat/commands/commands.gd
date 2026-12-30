@@ -21,6 +21,7 @@ static var _optional: Array[Command] = []
 
 const SLASH := "/"
 const AT_CAMP := "That only works at a camp"
+const EVERYONE_READS := "Everyone would read that. Write to everyone first, with the x next to the name"
 
 # What a command is, and nothing else decides that: a line whose first letter that can be seen is a slash, also the wide one of Japanese and
 # Chinese keyboards. Gaps, marks and signs without a picture, some of which count as letters, can be in front of it.
@@ -207,8 +208,7 @@ static func message_from(line: String, at: int, who: Dictionary) -> int:
 		from += length
 	if at <= from: return -1
 	while from < line.length() and not line[from].strip_edges(): from += 1
-	# That would be a command by itself, without what's in front of it
-	return -1 if is_command(line.substr(from)) else from
+	return from
 
 # --- Suggesting
 
@@ -221,6 +221,8 @@ static func message_from(line: String, at: int, who: Dictionary) -> int:
 #   icon, also, leads_on: what's in front of it, its other names, and whether it's a list of its own, for those that HelpOption has
 static func suggest(typed: String, who: Dictionary) -> Array[Dictionary]:
 	if not typed.begins_with(SLASH): return mentions(typed, who)
+	# There's only a hint that this doesn't work now
+	if who.isPrivate and is_public(typed, who): return []
 	var here := _at_cursor(typed, who)
 	return mentions(typed, who) if here.get("option") is MessageOption else here.ways
 
@@ -301,6 +303,7 @@ static func _of_option(command: Command, option: CommandOption, part: String, be
 # What comes next, or what's wrong, where there's nothing to pick from: { title: how the command is written, about }, or nothing
 static func hint(typed: String, who: Dictionary) -> Dictionary:
 	if not typed.begins_with(SLASH): return {}
+	if who.isPrivate and is_public(typed, who): return { title = in_line(typed, who).usage(), about = EVERYONE_READS }
 	var here := _at_cursor(typed, who)
 	if here.ways: return {}
 	var command: Command = here.get("command")
