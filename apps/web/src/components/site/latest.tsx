@@ -9,7 +9,7 @@ import { SectionTitle } from './section';
 /** The newest things players got. */
 export const Latest = () => (
   <section className='shell part'>
-    <SectionTitle lines={["What's new"]} more={{ href: '/news', title: 'All news' }} />
+    <SectionTitle lines={["What's new?"]} more={{ href: '/news', title: 'All news' }} />
     <Arrives as='ul' turn={1} className='grid gap-4 lg:grid-cols-3'>
       {NEWS.slice(0, 3).map(({ id, date, title, text }) => (
         <li key={id} className='flex'>

@@ -129,7 +129,7 @@ const PAGES: Record<string, () => Promise<string>> = {
       key('D', 252, 356),
       key('Space', 392, 356, 220),
     ].join(''),
-  news: async () => behind(await picture('dock')) + title("What's new"),
+  news: async () => behind(await picture('dock')) + title("What's new?"),
   help: async () =>
     [
       '<div class="glow"></div>',
