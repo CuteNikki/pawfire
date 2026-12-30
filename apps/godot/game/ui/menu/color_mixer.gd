@@ -11,7 +11,8 @@ const SWATCH := 36.0
 
 # Out of 360, and of 100. They stay what they were for black, white and gray, which could be of any color.
 var _mixed := Vector3.ZERO
-var _typed := ""
+# Null if it is as the sliders say
+var _typed: Variant = null
 
 func mounted() -> void: watch(&"look")
 
@@ -34,7 +35,7 @@ func _follow_color(color: Color) -> void:
 
 func _mix(axis: int, to: float) -> void:
 	_mixed[axis] = to
-	_typed = ""
+	_typed = null
 	props.on_pick.call(number_of(mixed(_mixed)))
 	rerender()
 
@@ -42,6 +43,12 @@ func _type(text: String) -> void:
 	_typed = text
 	var color := read(text)
 	if color: props.on_pick.call(color)
+	rerender()
+
+# With all of it taken out, it says which color it is again
+func _leave() -> void:
+	if not _typed is String or _typed: return
+	_typed = null
 	rerender()
 
 func _slider(label: String, axis: int, limits: Dictionary) -> Dictionary:
@@ -63,6 +70,6 @@ func render() -> Variant:
 		_slider("Color", 0, AROUND), _slider("Strength", 1, PART), _slider("Brightness", 2, PART),
 		H.row([
 			H.of(UiRound, { &"paint": color, &"custom_minimum_size": Vector2(SWATCH, SWATCH), &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN, &"size_flags_vertical": H.MIDDLE, &"disabled": true, &"focus_mode": Control.FOCUS_NONE }),
-			H.of(UiField, { &"shown": _typed if _typed else number_of(color), &"max_length": 7, &"accessibility_name": "Color code" }, null, { &"typed": _type }),
+			H.of(UiField, { &"shown": number_of(color) if _typed == null else _typed, &"max_length": 7, &"accessibility_name": "Color code" }, null, { &"typed": _type, &"focus_exited": _leave }),
 		], 12),
 	], 10), { &"size_flags_horizontal": H.FILL })

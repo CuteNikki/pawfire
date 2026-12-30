@@ -100,6 +100,20 @@ func _character() -> void:
 	UiState.the.change({ &"my_name": "Hazel" })
 	await _settle()
 	is_equal([field.text, field.caret_column], ["Hazel ", 6], "the same for one's own name")
+	# The code of a color
+	var mixer := ColorMixer.new()
+	mixer.props = { &"value": func() -> String: return "#336699", &"on_pick": func(_picked: String) -> void: pass }
+	root.add_child(mixer)
+	await _settle()
+	var code: UiField = mixer.find_children("*", "UiField", true, false)[0]
+	code.grab_focus()
+	_type(code, "")
+	await _settle()
+	is_equal(code.text, "", "a color can be taken out to type another one")
+	code.release_focus()
+	await _settle()
+	is_equal(code.text, "#336699", "and is back if they don't")
+	mixer.queue_free()
 
 func _type(field: UiField, text: String) -> void:
 	field.text = text
