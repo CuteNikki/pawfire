@@ -38,6 +38,8 @@ export interface Taken extends Whom, Because {
   at: Date;
   /** Null if it's for good. */
   until: Date | null;
+  /** What they tried to write, if that's what it's for by itself. */
+  tried?: string | null;
 }
 
 /** What someone who looks after the game did, besides measures and reports. */
@@ -86,6 +88,7 @@ interface MeasureRow extends WhomRow {
   lifted_by: string | null;
   created_at: Date;
   until: Date | null;
+  tried: string | null;
   is_on: boolean;
 }
 interface ReportRow extends WhomRow {
@@ -130,6 +133,7 @@ const takenOf = (row: MeasureRow): Taken => ({
   by: row.taken_by,
   at: row.created_at,
   until: row.until,
+  tried: row.tried,
 });
 
 function soundOf({ reason, has_sound, created_at }: ReportRow): Report['sound'] {
@@ -174,15 +178,15 @@ export class ModerationStore {
 
   /** Says whom it's about in the end: they may have connected the other one of Discord and Steam just now. */
   async add(taken: Taken): Promise<Ids> {
-    const { id, measure, browser, name, look, reason, note, by, at, until } = taken;
+    const { id, measure, browser, name, look, reason, note, by, at, until, tried = null } = taken;
     const sql = await this.database.get();
     return sql.begin(async (step) => {
       await holdIds(step);
       const ids = await wholeIds(step, taken);
       await step`
-        INSERT INTO measures (id, measure, discord_id, steam_id, browser, name, look, reason, note, taken_by, created_at, until)
+        INSERT INTO measures (id, measure, discord_id, steam_id, browser, name, look, reason, note, taken_by, created_at, until, tried)
         VALUES (${id}, ${measure}, ${ids.discordId}, ${ids.steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb,
-          ${reason}, ${note}, ${by}, ${at}, ${until})`;
+          ${reason}, ${note}, ${by}, ${at}, ${until}, ${tried})`;
       return ids;
     });
   }
@@ -217,6 +221,7 @@ export class ModerationStore {
         isGuest: isGuest(taken),
         liftedBy: row.lifted_by,
         isOn: isBan(measure) && row.is_on,
+        tried: row.tried,
       };
     });
   }

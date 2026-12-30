@@ -52,7 +52,7 @@ func hear(event: Dictionary) -> void:
 	match event.type:
 		"follow": if session.phase == "menu": session.follow(event, true)
 		"go": session.camp_calls.go(event)
-		"party-chat", "friend-chat", "friend-missed", "bars":
+		"party-chat", "friend-chat", "friend-missed", "bars", "announcement":
 			session.play_sound_of(event)
 			session.apply(event)
 		# Whoever can't play hears that once they try

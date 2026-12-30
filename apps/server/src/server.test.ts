@@ -254,6 +254,80 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [annas, again, cleos]) close();
   });
 
+  test('nobody gets a line with a hateful word, wherever it was written, and whoever wrote it hears why', async () => {
+    const [dev, anna, ben, cleo] = [
+      await person('dev'),
+      await person('anna'),
+      await person('ben'),
+      await person('cleo'),
+    ];
+    await sql`INSERT INTO friends (asked_by, asked, state) VALUES (${anna.id}, ${ben.id}, 'friends')`;
+    const { friends } = (await ask(ben, 'GET', 'friends')).body as { friends: { id: string }[] };
+    const friend = friends[0]?.id ?? '';
+    const annas = await connect(anna);
+    const she = await annas.join(null);
+    await Bun.sleep(MOMENT);
+    const told = "That message wasn't sent, as it has a word that isn't allowed here.";
+    const bans: string[] = [];
+    /** Has the ban of whoever wrote it end again, as it's for this address too. */
+    const forgive = async () => {
+      const { measures } = (await ask(dev, 'GET', 'moderation')).body as {
+        measures: { id: string; isOn: boolean; tried: string; by: string }[];
+      };
+      for (const { id, tried, by, isOn } of measures) {
+        if (!isOn) continue;
+        expect(by).toBe('Automatic');
+        bans.push(tried);
+        await ask(dev, 'DELETE', `moderation/measures/${id}`);
+      }
+    };
+    const lines: ClientEvent[] = [
+      { type: 'chat', text: 'n1gger 1' },
+      { type: 'chat', text: 'n1gger 2', action: true },
+      { type: 'chat', text: 'n1gger 3', to: she },
+      { type: 'friend-chat', text: 'n1gger 4', to: friend },
+      { type: 'party-chat', text: 'n1gger 5' },
+    ];
+    for (const isInMenu of [false, true]) {
+      for (const line of lines.slice(isInMenu ? 3 : 0)) {
+        const bens = await connect(ben);
+        if (isInMenu) bens.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
+        else await bens.join(null);
+        await Bun.sleep(MOMENT);
+        bens.does(line);
+        bens.does({ type: 'chat', text: 'and something else' });
+        await until(() => bens.get('measure').length > 0);
+        expect(bens.get('announcement').map(({ text }) => text)).toEqual([told]);
+        expect(bens.get('measure')[0]).toMatchObject({ measure: 'chat', lifted: false, reason: 'other' });
+        expect([bens.get('chat'), bens.get('friend-chat'), bens.get('party-chat')]).toEqual([[], [], []]);
+        expect(bens.seen.closed).toBeNull();
+        await Bun.sleep(50);
+        await forgive();
+        bens.close();
+      }
+    }
+    expect(bans).toEqual(['n1gger 1', 'n1gger 2', 'n1gger 3', 'n1gger 4', 'n1gger 5', 'n1gger 4', 'n1gger 5']);
+    // It may be a coincidence, so it only isn't sent
+    const cleos = await connect(cleo);
+    await cleos.join(null);
+    await Bun.sleep(MOMENT);
+    for (const text of ['n i g g a', 'nig', 'ger', 'sorry']) cleos.does({ type: 'chat', text });
+    await until(() => annas.get('chat').length === 2);
+    expect(annas.get('chat').map(({ text }) => text)).toEqual(['nig', 'sorry']);
+    expect(cleos.get('announcement').map(({ text }) => text)).toEqual([told, told]);
+    expect(cleos.get('measure')).toEqual([]);
+    // Also not from a developer, who may quote it but not to everyone
+    const devs = await connect(dev);
+    await devs.join(null);
+    await Bun.sleep(MOMENT);
+    devs.does({ type: 'announce', text: 'nigger' });
+    devs.does({ type: 'announce', text: 'all is well' });
+    await until(() => annas.get('announcement').length > 0);
+    expect(annas.get('announcement').map(({ text }) => text)).toEqual(['all is well']);
+    expect([devs.get('measure'), annas.get('friend-chat')]).toEqual([[], []]);
+    for (const { close } of [annas, cleos, devs]) close();
+  });
+
   test('nobody gets out of a report by coming back again and again', async () => {
     const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
     const [annas, theirs] = [await connect(anna), await connect(null, 'elsewhere')];

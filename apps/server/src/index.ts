@@ -45,6 +45,7 @@ import { RateLimit } from './rate-limit';
 import { Recorder } from './recorder/recorder';
 import { Seats } from './seats';
 import { campRoom, partyRoom, setUpVoice } from './voice';
+import { Talk } from './words/talk';
 
 interface SocketData {
   id: string;
@@ -70,6 +71,8 @@ interface SocketData {
   /** For those in the menu: how often they can change who they are, and whether they have been let in there. */
   menu: RateLimit | null;
   waits: boolean;
+  /** What they wrote last. */
+  talk: Talk;
   /** How much of what they sent waits until it's clear who they are. */
   unsettled: number;
   /** When they were told what was done about them, or -Infinity. */
@@ -94,6 +97,9 @@ const MOST_UNSETTLED = 5;
 
 /** How long someone has to read why they are sent out, in ms. The game loses what comes right before the end of its connection. */
 const READS = 1000;
+
+/** What someone hears in the chat about a word that isn't allowed. Older games don't show it in the menu that they open with. */
+const NOT_SENT = "That message wasn't sent, as it has a word that isn't allowed here.";
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
@@ -395,6 +401,19 @@ async function wait(socket: Socket, { name, look, program }: Extract<ClientEvent
   if (partyOf) parties?.wait(partyOf);
 }
 
+type Words = Extract<ClientEvent, { type: 'chat' | 'party-chat' | 'friend-chat' | 'announce' }>;
+
+/** Whether nobody gets what someone writes, as it has a hateful word. They hear why, and can't write for a while if it's one for sure. */
+function isHateful(socket: Socket, event: Words) {
+  const { data } = socket;
+  const to = `${event.type} ${'to' in event ? (event.to ?? '') : ''}`;
+  const found = data.talk.find(event.text, to, performance.now());
+  if (!found) return false;
+  tell(socket, { type: 'announcement', text: NOT_SENT });
+  if (found === 'clear') moderation?.silence(data.id, event.text);
+  return true;
+}
+
 /** Someone writes to a friend or their party, which works from anywhere. */
 function write(data: SocketData, event: Extract<ClientEvent, { type: 'friend-chat' | 'party-chat' }>) {
   const { text } = event;
@@ -450,6 +469,7 @@ const server = Bun.serve<SocketData>({
         passedAs: null,
         menu: null,
         waits: false,
+        talk: new Talk(),
         unsettled: 0,
         toldAt: -Infinity,
         isGone: false,
@@ -496,11 +516,13 @@ const server = Bun.serve<SocketData>({
         }
         // Everything else is only for those at a camp
         const isLetter = event.type === 'friend-chat' || event.type === 'party-chat';
-        if (isLetter && data.waits && moderation?.mayWrite(data.id) !== false) write(data, event);
+        if (isLetter && data.waits && moderation?.mayWrite(data.id) !== false && !isHateful(socket, event))
+          write(data, event);
         return;
       }
       if (event.type !== 'join') {
         if (event.type === 'ghost' || event.type === 'go-to' || event.type === 'bring' || event.type === 'announce') {
+          if (event.type === 'announce' && isHateful(socket, event)) return;
           moderation?.handle(data.id, event);
           if (event.type === 'ghost') vanish(data);
           return;
@@ -521,6 +543,7 @@ const server = Bun.serve<SocketData>({
         const act = () => {
           // They know, as the game tells them when they try
           if (writes && moderation?.mayWrite(data.id) === false) return;
+          if (writes && isHateful(socket, event)) return;
           // What a party writes isn't kept for reports
           if (writes && event.type !== 'party-chat' && moderation?.hasRoomFor(data.id) === false) {
             moderation.tellFull(data.id);

@@ -60,6 +60,13 @@ const TOO_MUCH = {
   guest: 'Too many messages come from your network right now. Try again in a few minutes, or sign in.',
   account: 'You wrote too many messages. Try again in a few minutes.',
 };
+/** What someone gets by itself who writes a hateful word, and by whom that is for the others. Every game knows the reason. */
+const AUTOMATIC = {
+  measure: 'chat',
+  reason: 'other',
+  note: "a word that isn't allowed here",
+  by: 'Automatic',
+} as const;
 /** How often they hear it at most, in ms. */
 const TELLS = 5000;
 
@@ -526,6 +533,15 @@ export class Moderation {
       at,
       until,
     };
+    this.begin(taken, visits);
+    this.fillIn(await this.store.add(taken));
+    if ('report' in target) await this.handleReport(by, target.report);
+    return 'done';
+  }
+
+  /** From now on it counts for them, wherever they are. They hear about it. */
+  private begin(taken: Taken, visits: readonly Visit[]) {
+    const { measure, reason, note, until } = taken;
     if (isBan(measure)) {
       this.bans.set(taken.id, taken);
       for (const visit of visits)
@@ -539,15 +555,34 @@ export class Moderation {
     }
     // A warning or being sent out is about what they did at a camp
     for (const one of isBan(measure) ? this.waiting.values() : []) {
-      if (!this.isWhom(one, whom)) continue;
+      if (!this.isWhom(one, taken)) continue;
       one.send({ type: 'measure', measure, reason, note, until: until?.getTime() ?? null, lifted: false });
       if (measure === 'game') one.close(CLOSE_BANNED, 'They are banned');
       else one.send({ type: 'bars', bars: this.barsOf(one) });
     }
     if (measure === 'voice') this.renewVoice(visits);
-    this.fillIn(await this.store.add(taken));
-    if ('report' in target) await this.handleReport(by, target.report);
-    return 'done';
+  }
+
+  /**
+   * Someone tried to write a hateful word, so they can't write for an hour, also if it's not the first time. More is for people to decide,
+   * who see what it was and can end it. Those who look after the game may well quote someone.
+   */
+  silence(player: string, tried: string) {
+    const me = this.visits.get(player) ?? this.waiting.get(player);
+    if (!me || me.visitor?.role) return;
+    const at = new Date(this.now());
+    const until = new Date(at.getTime() + HOUR);
+    const taken: Taken = { ...whomOf(me), ...AUTOMATIC, id: crypto.randomUUID(), at, until, tried };
+    // Before anything else they write is looked at. Also from the menu, they may come back as another guest.
+    this.passing.add(taken.id, { ...tracesOf(me), name: me.name, look: me.look }, this.here);
+    const here = this.visits.get(player);
+    const visits = this.visitsOf(taken);
+    // Without anything to know them by, they are still there
+    this.begin(taken, here && !visits.includes(here) ? [here] : visits);
+    this.store
+      .add(taken)
+      .then((ids) => this.fillIn(ids))
+      .catch((error: unknown) => console.error('Writing down an automatic ban:', error));
   }
 
   private async roleFor(whom: Ids): Promise<Role | null> {

@@ -34,6 +34,8 @@ func run() -> void:
 	await is_shown("have_a_camp")
 	await make_friends()
 	await is_shown("make_friends")
+	await write_hateful_words()
+	await is_shown("write_hateful_words")
 	await have_a_party()
 	await is_shown("have_a_party")
 	await sign_out_at_a_camp()
@@ -289,6 +291,28 @@ func make_friends() -> void:
 	await until(func() -> bool: return bee.friends.friends[0].invites, "which she sees")
 	bee.voices.set_volume(bee.friends.friends[0].id, 60)
 	is_equal(Storage.new("user://test-accounts/bee").read_part(Storage.VOLUMES).values(), [60], "how loud a friend is, is kept")
+
+# Which ones those are only the server knows. Bee is in the menu.
+func write_hateful_words() -> void:
+	const NOT_SENT := "That message wasn't sent, as it has a word that isn't allowed here."
+	type(cat, "n i g g e r")
+	await says(cat, NOT_SENT)
+	type(bee, "/w ada n i g g e r")
+	await says(bee, NOT_SENT)
+	is_equal([cat.bars, bee.bars], [{}, {}], "which may be a coincidence")
+	type(cat, "you nigger")
+	await until(func() -> bool: return cat.bars.get("chat") != null, "this one isn't")
+	is_equal(lines_of(cat).count(NOT_SENT), 2, "not sent either")
+	is_true(lines_of(cat)[-1].begins_with("You can't write until ") and lines_of(cat)[-1].ends_with("Reason: a word that isn't allowed here"), "and why nothing else is: " + lines_of(cat)[-1])
+	type(cat, "hello")
+	for session: Session in [ada, bee, cat]: is_equal(lines_of(session).filter(func(line: String) -> bool: return "g g e r" in line or "nigger" in line or line == "hello"), [], "nobody reads any of it, also not who wrote it")
+	dev.join()
+	await until(func() -> bool: return dev.my_role() == "developer", "someone looks at it")
+	var known: Dictionary = (await dev.moderation.read()).measures[0]
+	is_equal([known.name, known.by, known.reason, known.tried, known.isOn], ["Cat", "Automatic", "other", "you nigger", true], "what it was")
+	await dev.moderation.lift_measure(known.id)
+	await says(cat, "You can write again")
+	dev.leave()
 
 func have_a_party() -> void:
 	is_equal(await ada.party_calls.invite(ada.friends.friends[0].id, "Bee"), true, "invites a friend")
