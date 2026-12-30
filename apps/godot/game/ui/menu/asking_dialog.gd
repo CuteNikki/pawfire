@@ -81,10 +81,11 @@ func _pick(name: StringName, value: Variant) -> void:
 	set(name, value)
 	rerender()
 
-func _why() -> Array:
+# `about` is what to know before writing down what happened
+func _why(about := "") -> Array:
 	return [
 		Rows.pick_row("Reason", ModerationCalls.REASON_NAMES, Moderation.REASONS, _reason, func(to: String) -> void: _pick(&"_reason", to)),
-		Rows.wide_row("What happened", H.of(UiField, { &"shown": _note, &"max_length": Moderation.MAX_NOTE_LENGTH, &"placeholder_text": "Optional", &"accessibility_name": "What happened" }, null, { &"typed": func(text: String) -> void: _note = text })),
+		Rows.wide_row("What happened", H.of(UiField, { &"shown": _note, &"max_length": Moderation.MAX_NOTE_LENGTH, &"placeholder_text": "Optional", &"accessibility_name": "What happened" }, null, { &"typed": func(text: String) -> void: _note = text }), about),
 	]
 
 func _take_measure() -> void:
@@ -169,8 +170,7 @@ func render() -> Variant:
 			Rows.group("", [
 				Rows.pick_row("What", ModerationCalls.MEASURE_NAMES, Moderation.MEASURES, _measure, func(to: String) -> void: _pick(&"_measure", to)),
 				Rows.pick_row("How long", HOURS, Moderation.BAN_HOURS, _hours, func(to: Variant) -> void: _pick(&"_hours", to), "", not Moderation.is_ban(_measure)),
-			] + _why()),
-			H.text("They get to read the reason and what happened, but not who did it.", &"Muted"),
+			] + _why("They get to read this and the reason, but not who did it.")),
 		]
 	elif asking.about == "report":
 		title = "Report " + name

@@ -15,6 +15,7 @@ func run() -> void:
 		root.size = size
 		await _home(size)
 		await _playing(size)
+		await _measures(size)
 
 func _start(phase: StringName) -> void:
 	game.fill("signed-in", phase)
@@ -45,6 +46,18 @@ func _playing(size: Vector2i) -> void:
 		ui.show_page(&"list")
 		await _settle()
 		for words: String in ["Keep playing", "Settings", "nikki", "Back to the fire", "Leave the camp", "Quit the game"]: is_true(_is_seen(_button(words)), "%s, playing, controller %s, %s: %s is in sight" % [size, has_pad, role, words])
+	ui.free()
+
+func _measures(size: Vector2i) -> void:
+	await _start(&"playing")
+	for measure: String in Moderation.MEASURES:
+		UiState.the.change({ &"asking": { about = "measure", target = { player = "p2" }, name = "Biscuit", measure = measure } })
+		await _settle()
+		var notes := ui.asking.find_children("*", "Label", true, false).filter(func(one: Label) -> bool: return "not who did it" in one.text.replace(EvenLines.UNBROKEN, " "))
+		is_true(notes.size() == 1 and _is_seen(notes[0]), "%s, %s: what they get to read is said in sight" % [size, measure])
+		is_true(_is_seen(ui.asking.find_children("*", "LineEdit", true, false)[0]), "%s, %s: right above what to write" % [size, measure])
+		UiState.the.change({ &"asking": {} })
+		await _settle()
 	ui.free()
 
 func _button(words: String) -> UiButton:
