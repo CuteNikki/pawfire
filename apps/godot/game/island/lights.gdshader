@@ -17,6 +17,9 @@ const float BENDS = 4.0;
 // other there would be one white spot.
 const float BY_CAMERA = 0.12;
 const float ALL_FROM = 4.0;
+// How much of what's behind it a glow covers, as a share of how bright it is. If it were only added to that, all of those on a string that's
+// seen along its way would be one white spot.
+const float COVERS = 0.6;
 // Bulbs are a little taller than wide
 const float TALL = 1.25;
 
@@ -70,5 +73,5 @@ void fragment() {
 	float inside = 1.0 - smoothstep(core - soft, core + soft, length(spot * vec2(1.0, 1.0 / tall)));
 	inside *= core > 0.0 ? left_there : 0.0;
 	ALBEDO = unlit(min(around + screen(bulb) * inside, 1.0) * left);
-	ALPHA = inside * left;
+	ALPHA = max(inside, max(around.r, max(around.g, around.b)) * COVERS) * left;
 }

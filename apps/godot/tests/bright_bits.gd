@@ -26,6 +26,7 @@ func run() -> void:
 	_snow_stays_white()
 	_from_all_sides()
 	_grass_stays_green()
+	_on_a_string()
 
 # At night they'd be dark specks in front of a fire that only the ground knows about. Once for each corner is enough for them, and for
 # each pixel would cost too much.
@@ -115,3 +116,18 @@ func _snow() -> void:
 		is_true(particles.colors.size() > 20, "%s throws up snow" % what)
 		is_true(particles.colors.all(func(color: Color) -> bool: return color.r > lies.r and color.g > lies.g and color.b > lies.b), "what %s throws up isn't gray in front of the snow" % what)
 	particles.free()
+
+# Lights on a string that's seen along its way are all in one place, and were one white spot. The same sum as in the shader again, with
+# the brightest that a glow is.
+func _on_a_string() -> void:
+	var code := FileAccess.get_file_as_string("res://game/island/lights.gdshader")
+	var covers := _number(code, "COVERS") if "const float COVERS" in code else 0.0
+	is_true(code.contains("max(around.r, max(around.g, around.b)) * COVERS"), "a glow covers some of what's behind it")
+	for name in ["#ff8a2b", "#a865ff", "#5ad1ff"]:
+		var glow := (Color(name).srgb_to_linear() * 0.5).linear_to_srgb()
+		var seen := Color(0.05, 0.07, 0.2)
+		var most := maxf(glow.r, maxf(glow.g, glow.b)) * covers
+		for i in 20:
+			seen = Color(glow.r + seen.r * (1.0 - most), glow.g + seen.g * (1.0 - most), glow.b + seen.b * (1.0 - most)).clamp(Color.BLACK, Color.WHITE)
+			if i == 0: is_true(seen.s > 0.35, "one light of %s has its color" % name)
+		is_true(seen.s > 0.2, "20 of them in one place still do, and aren't white: %s" % seen)
