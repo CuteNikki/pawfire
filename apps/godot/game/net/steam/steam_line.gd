@@ -6,6 +6,8 @@ extends RefCounted
 signal asked_to_join(link: String)
 # Steam was closed, which ends all of this
 signal ended
+# The keyboard on the screen
+signal closed_keyboard
 
 const LIBRARY := "res://tools/steam/godotsteam.gdextension"
 const CLASS := &"Steam"
@@ -42,6 +44,7 @@ func open(given: Object = null) -> void:
 	steam.join_game_requested.connect(func(_friend: int, link: String) -> void: asked_to_join.emit(link))
 	steam.new_launch_url_parameters.connect(func() -> void: asked_to_join.emit(launched_with()))
 	steam.get_ticket_for_web_api.connect(_hear_ticket)
+	steam.floating_gamepad_text_input_dismissed.connect(closed_keyboard.emit)
 	steam.steam_shutdown.connect(func() -> void:
 		steam = null
 		ended.emit())
@@ -92,7 +95,8 @@ func _hear_ticket(number: int, result: int, size: int, buffer: PackedByteArray) 
 func tell(about: Dictionary[String, String]) -> void: for key in about: if steam: steam.setRichPresence(key, about[key])
 
 # Whether there may be no keyboard, and nothing else on the screen: on a Steam Deck, or with Steam's own interface for a television
-func is_big() -> bool: return steam != null and (steam.isSteamInBigPictureMode() or OS.get_environment(DECK) == "1")
+func is_big() -> bool: return steam != null and (steam.isSteamInBigPictureMode() or is_deck())
+func is_deck() -> bool: return steam != null and OS.get_environment(DECK) == "1"
 
 # Steam's own keyboard, next to where on the screen the text is. It types as if it was a real one.
 func show_keyboard(beside: Rect2i, is_number: bool) -> void:

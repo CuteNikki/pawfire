@@ -54,6 +54,8 @@ func layer() -> Control:
 	if instead: return instead
 	if UiState.the.asking: return asking
 	if UiPopover.opened: return UiPopover.opened
+	# Others have a keyboard for the chat, and can go on walking meanwhile
+	if chat.is_open and Ui.device == &"pad" and Ui.game.has_screen_keyboard(): return chat
 	return menu if menu.page or UiState.the.is_in_menu() else null
 
 # Whether the keys are for something else than playing

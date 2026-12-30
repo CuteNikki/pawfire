@@ -5,6 +5,7 @@ extends Node
 const SteamLine := preload("res://game/net/steam/steam_line.gd")
 const SteamSignIn := preload("res://game/net/steam/steam_sign_in.gd")
 const SteamStatus := preload("res://game/net/steam/steam_status.gd")
+const SteamKeyboard := preload("res://game/net/steam/steam_keyboard.gd")
 # Each player has a folder of their own, as several can take turns on one computer or Steam Deck. The first one goes on with what the
 # usual program has saved there.
 const FOLDER := "user://steam"
@@ -15,6 +16,7 @@ var line := SteamLine.new()
 var session: Session
 var sign_in: SteamSignIn
 var status: SteamStatus
+var keyboard := SteamKeyboard.new(line)
 # The camp of a friend they want to join, until the game can go there
 var _asked := ""
 
@@ -50,6 +52,7 @@ func invited_to() -> String: return SteamStatus.asked_for(line.launched_with())
 
 func _process(_delta: float) -> void:
 	line.step()
+	keyboard.step()
 	if not session: return
 	sign_in.step(ServerClock.here())
 	# As for Discord, nobody's friends see someone trying something

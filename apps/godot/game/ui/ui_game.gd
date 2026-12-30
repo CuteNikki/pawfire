@@ -70,6 +70,8 @@ func cancel_sign_in() -> void: pass
 func has_steam() -> bool: return false
 # Whether Steam runs, even if they can't sign in with it
 func is_on_steam() -> bool: return false
+# Whether there's a keyboard on the screen for whoever has only a controller
+func has_screen_keyboard() -> bool: return false
 func steam_name() -> String: return ""
 func sign_in_with_steam() -> void: pass
 func connect_steam() -> void: pass
