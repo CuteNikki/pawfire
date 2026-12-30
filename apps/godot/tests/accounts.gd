@@ -302,6 +302,17 @@ func have_a_party() -> void:
 	type(bee, "/party disband")
 	await until(func() -> bool: return bee.party.is_empty(), "it's over")
 
+const PRIVATE := "that's only between us"
+
+# What someone who uses an account leaves behind in the game. What the server has a say in as well is tried for real further down.
+func use(session: Session) -> void:
+	session.chat.add({ name = "Ada", player = "", look = {} }, "whispers to you", "whisper", PRIVATE)
+	session.update({ whisper_to = { id = "a", name = "Ada", friend = "a" }, to_party = true, last_whisper = "a", muted = { a = true }, asking = { about = "block", id = "a", name = "Ada" } })
+
+func is_nobodys(session: Session, after: String) -> void:
+	is_true(PRIVATE not in lines_of(session), "nobody reads what was said to her, %s" % after)
+	is_equal([session.whisper_to, session.to_party, session.last_whisper, session.muted, session.asking, session.party, session.party_invites, session.friends], [{}, false, "", {}, {}, {}, [], {}], "nor knows her friends, %s" % after)
+
 # Somebody else may sit at the same device by then, so they aren't the account anymore for anyone, but they are still there
 func sign_out_at_a_camp() -> void:
 	var eve := new_player("eve", "eve")
@@ -326,6 +337,17 @@ func sign_out_at_a_camp() -> void:
 	await until(func() -> bool: return eve.party_invites.size() == 1, "she hears it")
 	type(eve, "/party join Ada")
 	await until(func() -> bool: return eve.party.get("members", []).size() == 2, "a party")
+	# Losing the connection takes nothing away
+	type(ada, "/pc before that")
+	type(ada, "/w evelyn psst")
+	await says(eve, "psst")
+	use(eve)
+	var first := eve.you
+	eve.connection.line.close()
+	eve.connection.closed(-1)
+	await until(func() -> bool: return eve.you != first and eve.phase == "playing" and ada.players.has(eve.you), "loses the connection and is back")
+	is_true([PRIVATE, "before that", "psst", "Back online"].all(func(line: String) -> bool: return line in lines_of(eve)), "with all that was said")
+	is_equal([eve.whisper_to.get("id"), eve.last_whisper], ["a", "a"], "and to whom she writes")
 	var chats := []
 	eve.voice_left.connect(func(chat: StringName) -> void: chats.append(chat))
 	var before := eve.you
@@ -342,7 +364,8 @@ func sign_out_at_a_camp() -> void:
 	ada.friend_calls.ask(eve.you, "Eve")
 	await says(ada, "Eve plays without an account, and needs one to be friends")
 	is_true(not ada.players.has(before), "and nobody else")
-	is_true("Back online" not in lines_of(eve), "nothing was lost")
+	is_nobodys(eve, "at a camp")
+	is_equal(lines_of(eve), [], "and nothing was lost")
 	var friend: Dictionary = ada.friends.friends.filter(func(one: Dictionary) -> bool: return one.name == "Evelyn")[0]
 	is_equal(FriendCalls.status_of(friend), "In the menu", "her account is only where her phone is")
 	await until(func() -> bool: return eve.party.is_empty() and &"party" in chats, "nor is she in the party, or in its voice chat")
@@ -382,6 +405,7 @@ func end_it_elsewhere() -> void:
 		if way != "deleted in the menu":
 			eve.join({})
 			await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
+		use(eve)
 		if way == "unheard":
 			var api := eve.api
 			eve.api = Unheard.new(eve.storage, api.origin)
@@ -391,6 +415,7 @@ func end_it_elsewhere() -> void:
 			eve.api = api
 		else: is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
 		await until(func() -> bool: return eve.account == "guest", "a guest, %s" % way)
+		is_nobodys(eve, way)
 		is_equal([eve.my_name, eve.accounts.copy], ["Eve" if way == "unheard" else "Evelyn", {}], "with the name that belongs on this device")
 		if way != "deleted in the menu":
 			await until(func() -> bool: return eve.phase == "playing" and not eve.is_moving and eve.next == null, "still there")
@@ -595,7 +620,9 @@ func end_accounts() -> void:
 	dev.join({})
 	await until(func() -> bool: return ada.phase == "playing" and dev.players.has(ada.you), "at everyone's camp")
 	var before := ada.you
+	use(ada)
 	is_equal(await ada.accounts.delete_account(), true, "deletes the account")
+	is_nobodys(ada, "deleted")
 	await until(func() -> bool: return ada.you != before and ada.phase == "playing" and dev.players.has(ada.you) and not dev.players.has(before), "still there, as a guest")
 	is_true("Back online" not in lines_of(ada), "and nothing was lost")
 	is_equal([ada.account, ada.look, ada.catches.size(), ada.api.cookies], ["guest", look, 1, {}], "with everything still on this device")

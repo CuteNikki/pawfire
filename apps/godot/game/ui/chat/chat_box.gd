@@ -28,16 +28,23 @@ var _panel: Control
 var _wait := Timer.new()
 # What others last knew about the player writing, see _tell_writing
 var _told := []
+var _was_signed_in := false
 
 func mounted() -> void:
 	watch(&"chat", &"players", &"friends", &"party", &"party_invites", &"whisper_to", &"to_party", &"phase", &"bars")
 	watch_screen()
 	_follow(UiState.the.changed, _hear)
+	_was_signed_in = UiState.the.is_signed_in()
 	_wait.one_shot = true
 	_wait.timeout.connect(rerender)
 	add_child(_wait)
 
-func _hear(name: StringName) -> void: if name == &"chat_opened": open()
+func _hear(name: StringName) -> void:
+	if name == &"chat_opened": open()
+	if name != &"account": return
+	# What they were about to write isn't for whoever sits here next either
+	if _was_signed_in and UiState.the.is_guest(): _write({ text = "", closes = false })
+	_was_signed_in = UiState.the.is_signed_in()
 
 # The last lines that are still to be seen while it's closed. Looks again once the first of them has to go.
 func _recent() -> Array:

@@ -55,6 +55,10 @@ func add_parts(from: Dictionary, who: Dictionary, title: String, tone: String, p
 	session.changed.emit(&"chat")
 	if tone == "error": session.sound_wanted.emit(&"wrong", 1.0)
 
+func clear() -> void:
+	lines = []
+	session.changed.emit(&"chat")
+
 # Only what a party and friends wrote goes along to somewhere else, as they do
 func go_along() -> void:
 	lines = lines.filter(func(line: Dictionary) -> bool: return line.tone in ["party", "whisper"])

@@ -49,6 +49,8 @@ func _hear(what: StringName) -> void:
 		return
 	flush()
 	copy([what])
+	# The camp of an account isn't that of whoever plays without it
+	if what == &"account" and UiState.the.is_guest() and UiState.the.camps.get("mine"): UiState.the.change({ &"camps": UiState.the.camps.merged({ mine = null }, true) })
 
 func flush() -> void:
 	var parts := _waiting

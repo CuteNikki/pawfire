@@ -177,6 +177,10 @@ func _tools() -> Array:
 	]
 
 func render() -> Variant:
+	if not UiState.the.my_role():
+		# They don't anymore, or aren't signed in
+		_found = {}
+		return Rows.group("", [People.nobody("Only those who look after the game see this.")])
 	var refresh := H.every(MenuLists.REFRESH, _read)
 	if not _found: return [H.column([problem()]), refresh]
 	var reports := "Reports (%d)" % _found.reports.size() if _found.reports else "Reports"

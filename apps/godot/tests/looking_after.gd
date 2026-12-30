@@ -34,6 +34,7 @@ func run() -> void:
 	await change_the_hub()
 	await ask_before_removing()
 	await know_old_servers()
+	await sign_out_meanwhile()
 	keep_words_apart()
 	there.free()
 	await fit_on_small_phones()
@@ -113,6 +114,32 @@ func know_old_servers() -> void:
 		await press("People")
 		is_equal(asked.said, [] if is_old else ["read camp moderators"], "nor camp moderators")
 		is_equal(there.find_children("*", "KeptOutList", true, false).size(), 1, "but who is kept out")
+
+# While a page is open, or something is about to be written: none of it is for whoever sits there next
+func sign_out_meanwhile() -> void:
+	var become := func(account: StringName) -> void:
+		var state := UiState.the
+		var role: Variant = "developer" if account == &"signed-in" else null
+		state.change({ &"account": account, &"account_role": role if role else "", &"players": state.players.merged({ p1 = state.players.p1.merged({ role = role }, true) }, true) })
+		await settle()
+	await show([H.view(ModerationPage, { &"go": func() -> void: pass }), H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass })])
+	is_true("Grumble" in words() and "RRTTVV" in words(), "who was reported, and the own camp: %s" % [words()])
+	await become.call(&"guest")
+	is_equal(["Grumble" in words(), "RRTTVV" in words()], [false, false], "a guest sees neither")
+	there.find_children("*", "OwnCamp", true, false)[0]._own = {}
+	await become.call(&"signed-in")
+	is_true("Grumble" in words() and "RRTTVV" in words(), "and both are asked for anew")
+	await show(H.view(ChatBox, { &"edges": Vector4.ZERO, &"place": Vector2.ZERO }))
+	var chat: ChatBox = there.find_children("*", "ChatBox", true, false)[0]
+	for is_open: bool in [true, false]:
+		chat.open("a secret for Biscuit")
+		await settle()
+		is_equal([chat._text, chat._field.text], ["a secret for Biscuit", "a secret for Biscuit"], "about to be sent")
+		if not is_open: chat.close()
+		await become.call(&"guest")
+		is_equal([chat._text, chat._field.text if is_open else ""], ["", ""], "isn't there anymore")
+		await become.call(&"signed-in")
+	chat.close()
 
 # Someone can only be picked again while they are there
 func ask_before_removing() -> void:

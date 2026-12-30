@@ -19,6 +19,12 @@ var _line: Array[Array] = []
 
 func mounted() -> void:
 	watch(&"is_moving", &"phase", &"account")
+	_follow(UiState.the.changed, func(name: StringName) -> void:
+		if name != &"account": return
+		# Somebody else's
+		_own = {}
+		_has_none = false
+		_read())
 	_read()
 
 func _now() -> float: return CampTime.calendar() + _ahead

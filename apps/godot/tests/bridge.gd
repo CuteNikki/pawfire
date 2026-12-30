@@ -86,6 +86,7 @@ func run() -> void:
 	game = PawfireGame.new(session, world)
 	is_complete()
 	at_the_start()
+	own_camp_goes()
 	UiState.the.changed.connect(func(name: StringName) -> void: news.append(name))
 	await at_a_camp()
 	both_ways()
@@ -109,6 +110,15 @@ func is_complete() -> void:
 	for property: Dictionary in UiState.the.get_property_list():
 		if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and property.name in known: is_true(StringName(property.name) in copied, "the bridge copies '%s'" % property.name)
 	for name: StringName in copied: is_true(name in session and name in UiState.the, "'%s' is in both" % name)
+
+# With whoever signs out
+func own_camp_goes() -> void:
+	session.update({ account = "signed-in" })
+	UiState.the.change({ &"camps": { camps = [{ code = null, name = "Everyone's camp" }], mine = { code = "BCDFGH", name = "Quiet corner" } } })
+	session.update({ account = "guest" })
+	is_equal([UiState.the.camps.mine, UiState.the.camps.camps.size()], [null, 1], "a guest has no camp")
+	session.update({ account = "" })
+	UiState.the.change({ &"camps": {} })
 
 func at_the_start() -> void:
 	var state := UiState.the

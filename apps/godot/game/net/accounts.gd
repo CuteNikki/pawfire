@@ -184,7 +184,13 @@ func leave_account() -> void:
 	session.storage.write_account({})
 	session.storage.renew_counter()
 	if session.steam: session.steam.sign_in.cancel()
-	session.update({ account = "guest", person = {}, connected = {}, account_role = "", privacy = {} })
+	# Somebody else may sit here by now
+	session.chat.clear()
+	session.voice_left.emit(&"party")
+	session.update({
+		account = "guest", person = {}, connected = {}, account_role = "", privacy = {}, bars = {}, asking = {},
+		party = {}, party_invites = [], muted = {}, whisper_to = {}, to_party = false, last_whisper = "",
+	})
 	show(session.storage.read_guest())
 
 func signed_in(answer: Dictionary) -> void:
