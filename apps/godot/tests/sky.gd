@@ -20,6 +20,12 @@ func run() -> void:
 	for one: Array in wanted.hours: is_near(CampTime.hour_in(one[0], one[1]), one[2], "hour in %s at %s" % [one[0], one[1]], OFF)
 	for one: Array in wanted.rules: is_equal(GameRules.parse_rule(one[0], one[1]), one[2] if one[2] != null else {}, "rule %s %s" % [one[0], one[1]])
 	for story: Dictionary in wanted.stories: tell(story)
+	_moon()
+
+# Its dark part is as solid as the lit one, or stars shine through it
+func _moon() -> void:
+	var code := FileAccess.get_file_as_string("res://game/sky/dome.gdshader")
+	is_true(code.contains("color += stars(look) * (1.0 - full)"), "no stars in front of the moon")
 
 func tell(story: Dictionary) -> void:
 	var sky: Dictionary = story.first
