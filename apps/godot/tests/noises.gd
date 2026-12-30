@@ -143,6 +143,12 @@ func doing() -> void:
 	is_true(not Fish.is_special({ kind = "perch", size = 14 }) and not Fish.is_special({ kind = "boot", size = 31 }, true), "but not every one, and no boot")
 	is_equal(await tell.call({ fishing = &"reel" }), ["reel 1.00"], "again")
 	is_equal(await tell.call({ fishing = &"" }), ["missed 1.00"], "gone")
+	is_equal(await tell.call({ fishing = &"bite" }), ["bite 1.00"], "one more")
+	await create_timer(0.3).timeout
+	is_true(Sounds.the()._fades.is_empty(), "it's as loud as it was")
+	noises.forget("ben")
+	is_true(not Sounds.the()._fades.is_empty(), "the water of the bite is quiet as they leave")
+	is_equal(await tell.call({ fishing = &"" }), [], "and nothing else is heard of that")
 	is_equal(await tell.call({ meal = &"roast" }), ["clothes 0.70"], "over the fire")
 	is_equal(await tell.call({ stage = &"warm", fried = 1 }), ["sear 0.70"], "it fries")
 	is_equal(await tell.call({ stage = &"warm" }), [], "it only gets warmer")

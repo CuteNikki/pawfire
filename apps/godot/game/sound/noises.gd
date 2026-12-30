@@ -251,6 +251,12 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 		last.copy(now)
 	_torch.set_volume(torch * 0.4, torch_at)
 
+# Nothing of what they do is heard to end: for whoever leaves
+func forget(id: String) -> void:
+	var last: Audible = _before.get(id)
+	if last and last.fishing == &"bite": Sounds.fade_out(&"bite", last._bite, CALMS)
+	_before.erase(id)
+
 func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	last._gurgles -= seconds
 	# Nobody counts them for those who are quiet
