@@ -26,7 +26,7 @@ import {
 import type { Ids, Visitor } from '../accounts/accounts';
 import type { Camp } from '../camps/camp';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
-import { Kept, MOST_OF_ADDRESS, placeOf, sizeOf, type Line, type Lines } from './kept';
+import { Kept, MOST_OF_ACCOUNT, MOST_OF_ADDRESS, placeOf, sizeOf, type Line, type Lines } from './kept';
 import { isGuest, type Deed, type ModerationStore, type Taken, type Whom } from './moderation-store';
 
 /** Someone who plays, or wants to. */
@@ -360,10 +360,11 @@ export class Moderation {
    * already couldn't be are long gone for everyone.
    */
   private keep(visit: Visit) {
-    const { player, camp, lines, address, from } = visit;
+    const { player, camp, lines, from } = visit;
     if (visit.isDeleted || camp.isHidden(player)) return;
     const [who, whom] = [whoIs(visit), whomOf(visit)];
-    this.left.add({ player, camp, lines, address, who, whom, from, until: this.said, at: this.now() });
+    const place = placeOf(tracesOf(visit));
+    this.left.add({ player, camp, lines, place, who, whom, from, until: this.said, at: this.now() });
     visit.lines = new Map();
   }
 
@@ -407,9 +408,14 @@ export class Moderation {
   hasRoomFor(player: string) {
     const me = this.visits.get(player);
     if (!me) return false;
-    const address = placeOf(me);
-    const here = this.visits.values().reduce((sum, one) => sum + (placeOf(one) === address ? sizeOf(one.lines) : 0), 0);
-    return here + this.left.of(address).many < MOST_OF_ADDRESS;
+    const place = placeOf(tracesOf(me));
+    const { many } = this.left.of(place);
+    // They are only there once, and what they write there pushes out nothing of before
+    if (me.visitor) return many < MOST_OF_ACCOUNT;
+    const here = this.visits
+      .values()
+      .reduce((sum, one) => sum + (placeOf(tracesOf(one)) === place ? sizeOf(one.lines) : 0), 0);
+    return here + many < MOST_OF_ADDRESS;
   }
 
   /** What someone at a camp is to the whole game right now. */

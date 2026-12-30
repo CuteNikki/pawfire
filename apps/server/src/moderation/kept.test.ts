@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { randomLook } from '@campfire/shared';
 
 import { Camp } from '../camps/camp';
-import { Kept, KEPT, MOST_KEPT, MOST_SILENT, SILENT_OF_ADDRESS } from './kept';
+import { Kept, KEPT, MOST_KEPT, MOST_SILENT, SILENT_OF_PLACE } from './kept';
 
 const LINES = 4;
 /** They count as well. */
@@ -12,7 +12,7 @@ const EACH = LINES + 1;
 const leftBy = (player: string, camp: Camp, address: string | null, at = 0) => ({
   player,
   camp,
-  address,
+  place: address ?? player,
   at,
   from: 0,
   until: LINES,
@@ -51,8 +51,8 @@ test('those who wrote nothing never push out a line, and there are only so many 
   const kept = new Kept();
   const silent = (player: string, address: string) => ({ ...leftBy(player, hub, address), lines: new Map() });
   kept.add(leftBy('first', hub, 'theirs'));
-  for (let i = 0; i < 2 * SILENT_OF_ADDRESS; i++) kept.add(silent(`theirs ${i}`, 'theirs'));
-  expect(kept.of('theirs')).toEqual({ many: EACH, silent: SILENT_OF_ADDRESS });
+  for (let i = 0; i < 2 * SILENT_OF_PLACE; i++) kept.add(silent(`theirs ${i}`, 'theirs'));
+  expect(kept.of('theirs')).toEqual({ many: EACH, silent: SILENT_OF_PLACE });
   // Others are still kept
   kept.add(silent('second', 'home'));
   expect(kept.find('second')).toBeDefined();

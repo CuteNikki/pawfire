@@ -20,7 +20,7 @@ import { CampStore } from '../camps/camp-store';
 import { Camps } from '../camps/camps';
 import { Team } from '../camps/team';
 import { openDatabase } from '../database';
-import { KEPT, MOST_KEPT } from './kept';
+import { KEPT, MOST_KEPT, MOST_OF_ACCOUNT, MOST_OF_ADDRESS } from './kept';
 import { Doors } from './kept-out';
 import { Moderation, type Person } from './moderation';
 import { ModerationStore } from './moderation-store';
@@ -498,6 +498,29 @@ describe.skipIf(!url)('moderation', () => {
       clock.now += KEPT;
       moderation.goOn();
       expect(moderation.hasRoomFor('0')).toBe(true);
+    });
+
+    test('with an account can always write, whatever others write from the same address', async () => {
+      visit('anna');
+      const come = (who: Who | 'guest', player: string) => {
+        moderation.enter({ ...person(who, { player, address: 'home' }), camp: hub, send: () => {}, close: () => {} });
+        for (let line = 0; line < 5 && moderation.hasRoomFor(player); line++) moderation.hear(player, 'x', 'anna');
+      };
+      for (let i = 0; i < MOST_OF_ADDRESS / 5; i++) {
+        come('guest', `${i}`);
+        moderation.leave(`${i}`);
+      }
+      come('guest', 'a guest');
+      come('ben', 'ben 0');
+      expect([moderation.hasRoomFor('a guest'), moderation.hasRoomFor('ben 0')]).toEqual([false, true]);
+      // Only by coming back all the time they can't anymore, and that's only up to them
+      for (let i = 0; i < MOST_OF_ACCOUNT / 5; i++) {
+        moderation.leave(`ben ${i}`);
+        come('ben', `ben ${i + 1}`);
+      }
+      expect(moderation.hasRoomFor(`ben ${MOST_OF_ACCOUNT / 5}`)).toBe(false);
+      come('mod', 'mod');
+      expect(moderation.hasRoomFor('mod')).toBe(true);
     });
 
     test('has nothing kept that nobody else could read', async () => {
