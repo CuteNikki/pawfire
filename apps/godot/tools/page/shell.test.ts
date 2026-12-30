@@ -42,7 +42,9 @@ async function load() {
   const page = await Bun.file(`${import.meta.dir}/shell.html`).text();
   const last = page.slice(page.lastIndexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'));
   // What comes after it is for text fields, and starts the game
-  const own = last.slice(0, last.indexOf('// The real text fields')).replace(/\$GODOT_CONFIG|\$GODOT_THREADS_ENABLED/g, '{}');
+  const own = last
+    .slice(0, last.indexOf('// The real text fields'))
+    .replace(/\$GODOT_CONFIG|\$GODOT_THREADS_ENABLED/g, '{}');
   const element = () => {
     const kept: Record<string, unknown> = {};
     const classes = new Set<string>();
@@ -57,8 +59,16 @@ async function load() {
   };
   const paw = element();
   const [words, again] = [element(), element()];
-  const problem = Object.assign(element(), { hidden: true, querySelector: (what: string) => (what === 'p' ? words : again) });
-  const elements: Record<string, ReturnType<typeof element>> = { loading: Object.assign(element(), { querySelector: () => paw }), start: element(), doing: element(), problem };
+  const problem = Object.assign(element(), {
+    hidden: true,
+    querySelector: (what: string) => (what === 'p' ? words : again),
+  });
+  const elements: Record<string, ReturnType<typeof element>> = {
+    loading: Object.assign(element(), { querySelector: () => paw }),
+    start: element(),
+    doing: element(),
+    problem,
+  };
   const shaders = { areComing: false, stops: false, part: 0 };
   let looks: (() => void) | null = null;
   let every = 0;
@@ -75,7 +85,8 @@ async function load() {
       every = after;
     },
     clearInterval: () => (looks = null),
-    setTimeout: (does: (...given: unknown[]) => void, _after: number, ...given: unknown[]) => (runsOut = () => does(...given)),
+    setTimeout: (does: (...given: unknown[]) => void, _after: number, ...given: unknown[]) =>
+      (runsOut = () => does(...given)),
     clearTimeout: () => (runsOut = null),
     console: { error() {} },
     requestAnimationFrame: (draw: (now: number) => void) => (draws = draw),
@@ -83,7 +94,12 @@ async function load() {
   });
   runInContext(`globalThis.window = globalThis;${own};Object.assign(globalThis, { loads, fail })`, window);
   return {
-    game: window as { loads(loaded: number, total: number): void; fail(error: unknown): void; pawfireProgress(doing: string, island: number): void; pawfireWaits(isStill: boolean): void },
+    game: window as {
+      loads(loaded: number, total: number): void;
+      fail(error: unknown): void;
+      pawfireProgress(doing: string, island: number): void;
+      pawfireWaits(isStill: boolean): void;
+    },
     shaders,
     paw,
     look: () => looks?.(),
