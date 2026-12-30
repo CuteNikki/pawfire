@@ -197,7 +197,7 @@ Object.assign(ModerationStore.prototype, {
   async idsOf(account: string) { return { discordId: accounts.get(account)?.discordId ?? null, steamId: accounts.get(account)?.steamId ?? null }; },
   async clean() {},
   async bans() { return measures.filter(isOn); },
-  async add(taken: any) { measures.unshift({ ...taken, liftedBy: null }); },
+  async add(taken: any) { measures.unshift({ ...taken, liftedBy: null }); return { discordId: taken.discordId, steamId: taken.steamId }; },
   async lift(id: string, by: string) { for (const one of measures) if (one.id === id) one.liftedBy ??= (one.liftedAt = Date.now(), by); },
   async measures() {
     return measures.map((one) => {

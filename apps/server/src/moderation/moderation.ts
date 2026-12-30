@@ -217,12 +217,19 @@ export class Moderation {
    */
   connect({ id, discordId, steamId }: Ids & { id: string }) {
     const ids = { discordId, steamId };
-    for (const [number, ban] of this.bans)
-      if (isSame(ban, ids))
-        this.bans.set(number, { ...ban, discordId: ban.discordId ?? discordId, steamId: ban.steamId ?? steamId });
+    this.fillIn(ids);
     for (const one of this.playing(id)) {
       if (one.visitor) one.visitor = { ...one.visitor, ...ids };
       this.check(one);
+    }
+  }
+
+  /** Bans of whom one of these IDs is known are for both of them. */
+  private fillIn(ids: Ids) {
+    for (const [number, ban] of this.bans) {
+      if (!isSame(ban, ids)) continue;
+      const { discordId, steamId } = ban;
+      this.bans.set(number, { ...ban, discordId: discordId ?? ids.discordId, steamId: steamId ?? ids.steamId });
     }
   }
 
@@ -455,7 +462,7 @@ export class Moderation {
       else one.send({ type: 'bars', bars: this.barsOf(one) });
     }
     if (measure === 'voice') this.renewVoice(visits);
-    await this.store.add(taken);
+    this.fillIn(await this.store.add(taken));
     if ('report' in target) await this.handleReport(by, target.report);
     return 'done';
   }

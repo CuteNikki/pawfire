@@ -13,6 +13,7 @@ import {
 import type { Database } from '../database';
 import { dataOf } from './data';
 import { pictureOf, type DiscordUser } from './discord';
+import { holdIds } from './ids';
 
 /** How long someone stays signed in without coming back, in days, and after how many it starts over. */
 export const SESSION_DAYS = 90;
@@ -144,6 +145,7 @@ export class Accounts {
     const sql = await this.database.get();
     try {
       return await sql.begin(async (step) => {
+        await holdIds(step);
         const [other]: unknown[] = await step`
           SELECT 1 FROM accounts WHERE (discord_id = ${discordId} OR steam_id = ${steamId}) AND id <> ${account}`;
         if (other) return { result: 'taken', ids: null };

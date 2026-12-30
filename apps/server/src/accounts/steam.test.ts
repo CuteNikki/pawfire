@@ -8,7 +8,7 @@ import { Camp } from '../camps/camp';
 import { openDatabase } from '../database';
 import { Moderation, type Person } from '../moderation/moderation';
 import { ModerationStore } from '../moderation/moderation-store';
-import type { Ids } from './accounts';
+import { Accounts, type Ids } from './accounts';
 import { Connects } from './connects';
 import { isTicket, steamIdOf } from './steam';
 
@@ -429,6 +429,39 @@ describe.skipIf(!url)('Steam', () => {
       expect((await visit(one, 'ada')).seen.closed).toBe(CLOSE_BANNED);
       await restart();
       expect((await visit(one, 'ada')).seen.closed).toBe(CLOSE_BANNED);
+    });
+
+    test('and reports miss neither of both when someone connects at the same moment', async () => {
+      const store = new ModerationStore(database);
+      const accounts = new Accounts(database);
+      const because = { reason: 'spam', note: '' } as const;
+      const whom = { discordId: '100', steamId: null, browser: null, name: 'ada', look: null };
+      for (let round = 0; round < 40; round++) {
+        await sql`DELETE FROM accounts`;
+        await sql`DELETE FROM measures`;
+        await sql`DELETE FROM reports`;
+        const one = await accounts.find(await accounts.signIn({ id: '100', name: 'ada', avatar: null }));
+        const taken = { ...whom, ...because, id: crypto.randomUUID(), measure: 'game', by: 'Mod' } as const;
+        await Promise.all([
+          accounts.connectSteam(one!.id, ADA),
+          Bun.sleep(round % 4).then(() => store.add({ ...taken, at: new Date(), until: null })),
+          Bun.sleep(round % 4).then(() => store.addReport(whom, because, 'Bee', 'Camp', [])),
+        ]);
+        for (const row of [...(await sql`SELECT * FROM measures`), ...(await sql`SELECT * FROM reports`)])
+          expect(row).toMatchObject({ discord_id: '100', steam_id: ADA });
+      }
+    });
+
+    test('are for both right away, not only after a restart', async () => {
+      const one = program();
+      await one.signInAtDiscord('100');
+      await visit(one, 'ada');
+      // Connected at another server, or just now: nobody has said so to this one yet
+      await sql`UPDATE accounts SET steam_id = ${ADA} WHERE discord_id = '100'`;
+      await ban('ada');
+      await one.go('/api/account', 'DELETE');
+      await one.signIn(ADA);
+      expect((await visit(one, 'as someone new')).seen.closed).toBe(CLOSE_BANNED);
     });
 
     test('come along to where someone plays when they connect who is banned', async () => {

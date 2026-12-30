@@ -18,6 +18,7 @@ import {
 } from '@campfire/shared';
 
 import type { Ids } from '../accounts/accounts';
+import { holdIds, wholeIds } from '../accounts/ids';
 import { AT_IT } from '../camps/camp-history';
 import type { Database } from '../database';
 import { REMEMBERED } from '../recorder/voices';
@@ -162,12 +163,19 @@ export class ModerationStore {
     return rows.map(takenOf);
   }
 
-  async add({ id, measure, discordId, steamId, browser, name, look, reason, note, by, at, until }: Taken) {
+  /** Says whom it's about in the end: they may have connected the other one of Discord and Steam just now. */
+  async add(taken: Taken): Promise<Ids> {
+    const { id, measure, browser, name, look, reason, note, by, at, until } = taken;
     const sql = await this.database.get();
-    await sql`
-      INSERT INTO measures (id, measure, discord_id, steam_id, browser, name, look, reason, note, taken_by, created_at, until)
-      VALUES (${id}, ${measure}, ${discordId}, ${steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb,
-        ${reason}, ${note}, ${by}, ${at}, ${until})`;
+    return sql.begin(async (step) => {
+      await holdIds(step);
+      const ids = await wholeIds(step, taken);
+      await step`
+        INSERT INTO measures (id, measure, discord_id, steam_id, browser, name, look, reason, note, taken_by, created_at, until)
+        VALUES (${id}, ${measure}, ${ids.discordId}, ${ids.steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb,
+          ${reason}, ${note}, ${by}, ${at}, ${until})`;
+      return ids;
+    });
   }
 
   async lift(id: string, by: string) {
@@ -205,18 +213,23 @@ export class ModerationStore {
   }
 
   async addReport(
-    { discordId, steamId, browser, name, look }: Whom,
+    whom: Whom,
     { reason, note }: Because,
     by: string,
     camp: string,
     lines: string[],
   ) {
+    const { browser, name, look } = whom;
     const sql = await this.database.get();
     const id = Bun.randomUUIDv7();
-    await sql`
-      INSERT INTO reports (id, discord_id, steam_id, browser, name, look, reason, note, reported_by, camp, lines)
-      VALUES (${id}, ${discordId}, ${steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb, ${reason}, ${note},
-        ${by}, ${camp}, ${JSON.stringify(lines)}::text::jsonb)`;
+    await sql.begin(async (step) => {
+      await holdIds(step);
+      const { discordId, steamId } = await wholeIds(step, whom);
+      await step`
+        INSERT INTO reports (id, discord_id, steam_id, browser, name, look, reason, note, reported_by, camp, lines)
+        VALUES (${id}, ${discordId}, ${steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb, ${reason}, ${note},
+          ${by}, ${camp}, ${JSON.stringify(lines)}::text::jsonb)`;
+    });
     return id;
   }
 
