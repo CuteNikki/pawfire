@@ -72,11 +72,17 @@ func _boots() -> void:
 		"starting": while boot._says != "Starting the game": await process_frame
 	_close()
 
+# What isn't in the tree itself, but needs the game with every frame, like the plans of animals
+func _plans(scene: Node) -> void:
+	while is_instance_valid(scene): await process_frame
+	_note("goes on without the game")
+
 # What another thread is at needs what's in the tree until it's done, like start.gd with the game
 func _loads() -> void:
 	var scene := Halfway.new()
 	root.add_child(scene)
 	scene.tree_exiting.connect(func() -> void: if _works: _note("was gone too early"))
+	_plans(scene)
 	Aside.run(func() -> void:
 		_works = true
 		OS.delay_msec(500)
