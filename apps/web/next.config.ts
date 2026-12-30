@@ -1,18 +1,18 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import type { NextConfig } from 'next';
 
 /** The repository, whose lockfile and packages this shares. */
 const root = resolve(import.meta.dirname, '../..');
 
 const PICTURES = resolve(import.meta.dirname, 'public/pictures');
-/** Changes with any of the films and the pictures they begin with. */
+/** Changes with any of the films and pictures. */
 function versionOfPictures() {
   const hash = createHash('sha256');
-  const files = readdirSync(PICTURES, { withFileTypes: true }).filter((file) => file.isFile());
-  for (const name of files.map((file) => file.name).toSorted())
-    hash.update(name).update(readFileSync(resolve(PICTURES, name)));
+  const files = readdirSync(PICTURES, { withFileTypes: true, recursive: true }).filter((file) => file.isFile());
+  for (const path of files.map((file) => resolve(file.parentPath, file.name)).toSorted())
+    hash.update(relative(PICTURES, path)).update(readFileSync(path));
   return hash.digest('hex').slice(0, 10);
 }
 const isDevelopment = process.env.NODE_ENV === 'development';
@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
   images: {
     // Flat colors and thin lines show it early when a picture is compressed a lot
     qualities: [88],
+    // Any `search`, as `newest` puts the version there
+    localPatterns: [{ pathname: '/pictures/**' }],
     // Up to what large screens need, which have a place between the usual ones
     deviceSizes: [640, 828, 1080, 1280, 1600, 1920, 2560, 3200],
   },
