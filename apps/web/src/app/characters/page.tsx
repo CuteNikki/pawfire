@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Arrives } from '@/components/site/arrives';
 import { Dresser } from '@/components/site/dresser';
 import { Fact } from '@/components/site/fact';
-import { Moving } from '@/components/site/moving';
+import { MovingInTurn } from '@/components/site/moving';
 import { PageHeader } from '@/components/site/page-header';
 import { SectionTitle } from '@/components/site/section';
 import { Button } from '@/components/ui/button';
@@ -65,9 +65,12 @@ export default function Page() {
               turn={i % 5}
               className='overflow-hidden rounded-xl border bg-card pb-4 text-center'
             >
-              <div className='relative'>
-                <Moving animal={animal} outfit={outfit} sizes={`(min-width: 64rem) ${rems(14)}, 45vw`} />
-              </div>
+              <MovingInTurn
+                animal={animal}
+                outfit={outfit}
+                sizes={`(min-width: 64rem) ${rems(14)}, 45vw`}
+                loading='lazy'
+              />
               <b className='block font-display text-lg leading-snug font-semibold'>{ANIMALS[animal]}</b>
               <span className='text-base text-muted-foreground'>{nameOf(animal, outfit)}</span>
             </Arrives>

@@ -2,44 +2,71 @@
 
 import { cn } from 'cn';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { ANIMALS, filmOf, pictureOf, type Animal } from '@/lib/animals';
-import { useCalm } from '@/lib/use-media';
+import { useCalm, useMedia } from '@/lib/use-media';
+import { MIDDLE, useSeen } from '@/lib/use-seen';
 
 export interface Who {
   animal: Animal;
   outfit: number;
 }
 
-/** Someone who stands there, and moves a little as soon as that's loaded. */
-export function Moving({ animal, outfit, sizes }: Who & { sizes: string }) {
+interface Props extends Who {
+  sizes: string;
+  loading?: 'eager' | 'lazy';
+  isStill?: boolean;
+}
+
+/** Someone who stands there, and moves a little while they're seen. */
+export function Moving({ animal, outfit, sizes, loading = 'eager', isStill = false }: Props) {
+  const picture = useRef<HTMLImageElement>(null);
+  const isSeen = useSeen(picture);
   const isCalm = useCalm();
   const [hasLoaded, setLoaded] = useState(false);
-  const moves = hasLoaded && !isCalm;
+  // Each picture of it is worked out by the processor, which is why it's gone when nobody sees it
+  const moves = Boolean(isSeen) && !isCalm && !isStill;
+  if (hasLoaded && !moves) setLoaded(false);
+
   return (
     <>
       <Image
+        ref={picture}
         {...pictureOf(animal, outfit)}
         sizes={sizes}
         alt={ANIMALS[animal]}
-        loading='eager'
-        className={cn(moves && 'invisible')}
+        loading={loading}
+        className={cn(hasLoaded && 'invisible')}
       />
-      {!isCalm && (
+      {moves && (
         <img
-          // It may be there before anyone listens
-          ref={(film) => {
-            if (film?.complete && film.naturalWidth) setLoaded(true);
-          }}
           src={filmOf(animal, outfit)}
           alt=''
-          loading='lazy'
           decoding='async'
-          className={cn('absolute inset-0 size-full', !moves && 'invisible')}
+          className={cn('absolute inset-0 size-full', !hasLoaded && 'invisible')}
           onLoad={() => setLoaded(true)}
         />
       )}
     </>
+  );
+}
+
+/** One of many, who only moves while the mouse is there, or in the middle of the screen where there's no mouse. */
+export function MovingInTurn(props: Omit<Props, 'isStill'>) {
+  const box = useRef<HTMLDivElement>(null);
+  const [isPointedAt, setPointedAt] = useState(false);
+  const hasMouse = useMedia('(hover: hover)');
+  const isInMiddle = useSeen(box, MIDDLE);
+
+  return (
+    <div
+      ref={box}
+      className='relative'
+      onPointerEnter={() => setPointedAt(true)}
+      onPointerLeave={() => setPointedAt(false)}
+    >
+      <Moving {...props} isStill={!(hasMouse ? isPointedAt : isInMiddle)} />
+    </div>
   );
 }
