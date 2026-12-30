@@ -629,6 +629,43 @@ describe('at a table', () => {
     expect(cleo.at(-1)).toMatchObject({ state: emptyTable('ticTacToe') });
   });
 
+  test('only someone who lost the connection is back, and only as who they were', () => {
+    const { camp, clock, join } = setup();
+    const anna = join('anna');
+    const look = randomLook();
+    let count = 0;
+    /** Ben goes, and comes as another one. Whether the others hear that he is back. */
+    const isBack = (isLost: boolean, more = {}, after = 1000) => {
+      const was = `ben${count++}`;
+      const event = { type: 'join' as const, name: 'ben', look, camp: null, browser: 'browser of ben' };
+      camp.join(was, event, () => {});
+      camp.leave(was, isLost);
+      clock.now += after;
+      camp.join(`ben${count}`, { ...event, was, ...more }, () => {});
+      const last = anna.at(-1);
+      camp.leave(`ben${count++}`);
+      return last?.type === 'joined' && last.isBack === true;
+    };
+    expect(isBack(true)).toBe(true);
+    // Sent out
+    expect(isBack(false)).toBe(false);
+    expect(isBack(true, {}, 60_000)).toBe(false);
+    // Nobody hears who that was
+    expect(isBack(true, { name: 'bert' })).toBe(false);
+    expect(isBack(true, { look: { ...look, fur: '#123456' } })).toBe(false);
+    // Everyone knows his id, but not his browser's
+    expect(isBack(true, { browser: 'browser of eve' })).toBe(false);
+    expect(isBack(true, { browser: null })).toBe(false);
+    expect(isBack(true, { was: undefined })).toBe(false);
+    // Lost once and sent out after that
+    camp.join('b', { type: 'join', name: 'ben', look, camp: null, browser: 'browser of ben' }, () => {});
+    camp.leave('b', true);
+    camp.join('c', { type: 'join', name: 'ben', look, camp: null, browser: 'browser of ben' }, () => {});
+    camp.leave('c');
+    camp.join('d', { type: 'join', name: 'ben', look, camp: null, browser: 'browser of ben', was: 'b' }, () => {});
+    expect(anna.at(-1)).toEqual({ type: 'joined', player: expect.objectContaining({ id: 'd' }) });
+  });
+
   test('someone who lost the connection can go on, but only for a while', () => {
     const { camp, clock, cleo, play } = sitDown();
     /** As someone who says that they were Ben or Anna. */

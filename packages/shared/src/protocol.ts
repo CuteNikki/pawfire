@@ -271,7 +271,8 @@ export type ServerEvent =
     }
   /** The owner changed something about the camp. If it's on another island now, a `table` follows for each of those there. */
   | { type: 'about'; about: CampAbout }
-  | { type: 'joined'; player: Player }
+  /** `isBack` is for someone who lost the connection a moment ago and still looks the same, so that nobody has to read about it. */
+  | { type: 'joined'; player: Player; isBack?: true }
   | { type: 'left'; id: string }
   /** How long it takes to each of them and back, in ms, for those where that's known. */
   | { type: 'pings'; pings: Record<string, number> }

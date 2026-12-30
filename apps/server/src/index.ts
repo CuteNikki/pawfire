@@ -280,14 +280,14 @@ function tell(socket: Socket, event: ServerEvent) {
 
 const isHere = ({ readyState, data }: Socket) => readyState === WebSocket.OPEN && !data.isGone;
 
-/** Everything goes on without them. */
-function forget(data: SocketData) {
+/** Everything goes on without them. `isLost` is for whoever lost the connection and may be back in a moment. */
+function forget(data: SocketData, isLost: boolean) {
   if (data.isGone) return;
   data.isGone = true;
   // First, as the camp still knows whether anyone saw them there
   friends?.leave(data.id).catch(cantTell);
   moderation?.leave(data.id);
-  data.camp?.leave(data.id);
+  data.camp?.leave(data.id, isLost);
   sockets.delete(data.id);
   programs.close(data.id);
   void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
@@ -297,7 +297,8 @@ function forget(data: SocketData) {
 /** Sends someone away for good. They are gone at once, but only hear of it when they had the time to read why. */
 function sendAway(socket: Socket, code: number, reason: string) {
   if (socket.data.isGone) return;
-  forget(socket.data);
+  // Such as the line that broke, once they are here on another one
+  forget(socket.data, code === CLOSE_ELSEWHERE);
   const wait = socket.data.toldAt + READS - performance.now();
   if (wait > 0) setTimeout(() => socket.close(code, reason), wait);
   else socket.close(code, reason);
@@ -720,7 +721,7 @@ const server = Bun.serve<SocketData>({
     },
     close(socket) {
       lines.delete(socket);
-      forget(socket.data);
+      forget(socket.data, true);
     },
   },
 });
