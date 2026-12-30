@@ -12,6 +12,12 @@ export interface NewsEntry {
 /** What players got, the newest first. */
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: 'mac',
+    date: '2026-12-30',
+    title: 'Pawfire for your Mac',
+    text: "There's a program for Macs now, too, with the same camps and friends as everywhere else. It's brand new, so if something doesn't work, write to us and keep playing in your browser until it's fixed. You'll find it on the Download page.",
+  },
+  {
     id: 'discord-status',
     date: '2026-12-30',
     title: 'Hello, Discord',
@@ -54,12 +60,6 @@ export const NEWS: readonly NewsEntry[] = [
     date: '2026-12-28',
     title: 'Help for your camp',
     text: 'You can now pick friends who look after your camp with you. They can send someone out, and change the time and the weather. A history shows you who did what.',
-  },
-  {
-    id: 'same-butterfly',
-    date: '2026-12-27',
-    title: 'Look, a butterfly',
-    text: 'Birds, butterflies and fireflies are now in the same place for everyone, so you can show them to each other. Snowballs fly almost twice as far, and you hear them coming. In Settings > Privacy, you can download your data.',
   },
   {
     id: 'holidays',

@@ -61,8 +61,14 @@ const WAYS: Record<Way, About> = {
   },
   mac: {
     title: 'Mac',
-    about: 'Play it in Safari, Chrome or Firefox. With File > Add to Dock, Safari gives it a window of its own.',
+    about: "Brand new, for macOS 13 and newer, on Macs with Apple's chips or Intel's. It keeps itself up to date.",
     icon: <SystemIcon system='mac' />,
+    steps: [
+      'Open the zip file, and drag Pawfire out of its folder into Applications.',
+      "Start it. Your Mac says that it couldn't check it, as Pawfire isn't registered with Apple. Click Done.",
+      'Open System Settings > Privacy & Security, scroll down and click Open Anyway. You only do this once.',
+    ],
+    file: PROGRAMS.mac,
   },
   phone: {
     title: 'Phone and tablet',

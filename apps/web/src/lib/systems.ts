@@ -7,6 +7,7 @@ export type System = 'windows' | 'linux' | 'mac' | 'phone';
 const fileOf = (name: string) => `${REPOSITORY_URL}/releases/latest/download/${name}`;
 export const PROGRAMS = {
   windows: fileOf('pawfire-windows.zip'),
+  mac: fileOf('pawfire-macos.zip'),
   linux: fileOf('pawfire-linux.tar.gz'),
 } as const;
 

@@ -41,7 +41,7 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
         id: 'devices',
         question: 'What can I play it on?',
         answer:
-          'On computers, phones and tablets, right in the browser. On Windows and Linux, it runs best as a program, which you find on the Download page.',
+          'On computers, phones and tablets, right in the browser. On computers, it runs best as a program for Windows, Mac or Linux, which you find on the Download page.',
       },
       {
         id: 'controller',
@@ -134,7 +134,7 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
       {
         id: 'slow',
         question: 'Why is it so slow?',
-        answer: `Set Settings > Graphics > Quality to Low, and close other tabs. On Windows or Linux, get the program from the Download page, which runs best. If it stays slow, write to ${CONTACT} and tell us which device you have.`,
+        answer: `Set Settings > Graphics > Quality to Low, and close other tabs. On a computer, get the program from the Download page, which runs best. If it stays slow, write to ${CONTACT} and tell us which device you have.`,
       },
       {
         id: 'cannot-talk',
