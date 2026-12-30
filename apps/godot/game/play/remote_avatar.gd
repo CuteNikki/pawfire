@@ -60,6 +60,8 @@ var _patience := randf_range(1.0 - APART, 1.0 + APART)
 # Whether what they hold has no shadow, as they are too far away for that, and when to look for something new among it
 var _is_bare := false
 var _looks_at := 0.0
+# Whether they fade, as the camera is about to be in them
+var _makes_way := false
 # While they come or leave
 var _grows: Tween
 # What they do next: { emote, dance, to, seed, at }
@@ -168,6 +170,11 @@ func show_at(time: float, now: float, seconds: float, view: float, distance: flo
 		_pending = {}
 	update(to, passed, time, view, motion.moment, motion.outing)
 	return has_label
+
+# Has them fade while the camera is within so many metres of them
+func make_way(away: float, within: float, seconds: float) -> void:
+	_makes_way = away < within + (Company.FURTHER if _makes_way else 0.0)
+	animal.fade(move_toward(animal.figure.gone, float(_makes_way), seconds / Company.FADES))
 
 # What they hold only moves along with them, so this is only for those who don't rest
 func use_paws(_seconds: float, time: float, people: Array[Animal], _reaches := true) -> void:

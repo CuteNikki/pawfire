@@ -331,7 +331,7 @@ func _finish(done: StringName) -> void:
 
 
 func _show(seconds: float, out: bool) -> void:
-	var is_seen := _animal.is_visible_in_tree()
+	var is_seen := _animal.is_in_sight()
 	var is_ready := out and _drawn == 1.0
 	var is_back := _returning >= 0.0
 	_rod.visible = is_seen and _drawn > 0.12

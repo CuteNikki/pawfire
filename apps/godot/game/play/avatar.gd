@@ -166,6 +166,7 @@ func _burn() -> void:
 		_tail_fire.light()
 	if not _tail_fire: return
 	_tail_fire.global_position = animal.tail_tip()
+	_tail_fire.layers = 1 if animal.is_in_sight() else 0
 	if _tail_fire.visible: return
 	_tail_fire.queue_free()
 	_tail_fire = null
@@ -243,7 +244,8 @@ func fade_label(away: float, is_crowded: bool, has_bubbles: bool) -> bool:
 	var names: Array = NAMES_CROWDED if is_crowded and not talks else NAMES
 	# Whoever can be heard has a name
 	var until: float = maxf(names[0], hears_until) if talks else names[0]
-	var shown := roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
+	# A name goes along with who it belongs to, but what they say stays
+	var shown := roundf(clampf((until - away) / names[1], 0.0, 1.0) * (1.0 - animal.figure.gone) * PALER) / PALER
 	if shown != _name_shown:
 		_name_shown = shown
 		tag.name_shown = shown

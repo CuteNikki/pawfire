@@ -45,7 +45,7 @@ float in_face(vec3 seen_at, float wider, float high, float faces) {
 }
 
 // With a soft edge of ever fewer dots
-float dots_at(vec2 at) { return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))); }
+#include "res://game/island/dots.gdshaderinc"
 #define SEE_THROUGH(closest, wider) if (!IN_SHADOW_PASS && hidden_at(-VERTEX, closest, wider) > dots_at(FRAGCOORD.xy)) discard
 // The same for what may be right in front of a face. `at` is where it is in the world.
 #define SEE_THROUGH_AT(closest, wider, at) if (!IN_SHADOW_PASS && max(hidden_at(-VERTEX, closest, wider), in_face(-VERTEX, wider, (at).y - (INV_VIEW_MATRIX * vec4(-sight, 1.0)).y, dot(NORMAL, VIEW_MATRIX[1].xyz))) > dots_at(FRAGCOORD.xy)) discard

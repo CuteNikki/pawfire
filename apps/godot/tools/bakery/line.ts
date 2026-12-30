@@ -1,4 +1,4 @@
-// What the drawn line around a character has to know about each corner of a shape: see outline.gdshader.
+// What the drawn line around a character has to know about each corner of a shape: see outline.gdshaderinc.
 type Numbers = ArrayLike<number>;
 /** The roundest that's told apart, in metres. */
 export const ROUNDEST = 0.05;
