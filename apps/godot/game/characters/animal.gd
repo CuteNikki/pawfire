@@ -469,6 +469,7 @@ var _ring_goes := 1.0
 var _has_moved := false
 var _floatie: MeshInstance3D
 var _tries_floatie := false
+var _wears_ring := false
 ## How far it's blown up: 0 for no floatie, 1 once it's whole.
 var _ring := 0.0
 ## How much of the wind gets to it, from 0 to 1.
@@ -657,12 +658,9 @@ func try_floatie(on: bool) -> void:
 	_show_floatie()
 
 
-func _wears_ring() -> bool: return has_floatie or _tries_floatie
-
-
 func _show_floatie() -> void:
-	var shown := _wears_ring()
-	if not shown and not _floatie: return
+	_wears_ring = has_floatie or _tries_floatie
+	if not _wears_ring and not _floatie: return
 	if not _floatie:
 		_floatie = MeshInstance3D.new()
 		_floatie.mesh = SwimRing.shape()
@@ -671,15 +669,15 @@ func _show_floatie() -> void:
 		_floatie.visible = false
 	# Whoever comes with one has it on already
 	if not is_inside_tree():
-		_ring = float(shown)
+		_ring = float(_wears_ring)
 		_tail.under = _ring
-	if shown or _ring == 0.0: _floatie.visible = shown
+	if _wears_ring or _ring == 0.0: _floatie.visible = _wears_ring
 	_bounce = 0.0
 
 
 ## Blows it up around the belly, or lets the air out until it's gone.
 func _blow_up(seconds: float) -> void:
-	_ring = move_toward(_ring, float(_wears_ring()), seconds / (RING_FILLS if _wears_ring() else RING_EMPTIES))
+	_ring = move_toward(_ring, float(_wears_ring), seconds / (RING_FILLS if _wears_ring else RING_EMPTIES))
 	if _ring == 0.0: _floatie.visible = false
 
 
@@ -1084,211 +1082,332 @@ var _take_faces: Array = []
 var _take_of := &""
 var _take_style := -1
 
+
+# What it does in this frame, for all the steps that make a pose out of it. Members, as everything else would be slower to get to.
+
+## What it was told to do, unless that waits for a pat, and what it does then: that, or what it would do by itself.
+var _does := &""
+var _doing := &""
+var _is_walking := false
+## Whether it's on the ground, but doesn't walk there.
+var _is_still := false
+## How low it is of its own will, and how it walks.
+var _low := 0
+var _walks_as := &""
+## Whether it has something in its paws, and how it waits with that.
+var _is_busy := false
+var _waits_with := &""
+## How it sleeps or wakes up, if it dozed off.
+var _sleeps_as := &""
+## Whether it only stands or sits there, so that it does something for a moment now and then.
+var _is_calm := false
+## Whether it lies there, whether its tail burns, and whether something has its attention.
+var _lies := false
+var _burns := false
+var _attends := false
+## How much of a landing the water takes, from 0 to 1.
+var _is_wet := 0.0
+## Which set of ways to do that it takes, which one of them, and with which paw first.
+var _set_name := &""
+var _style := 0
+var _side := 1
+
+
+## How it wants to be in this frame, before that's blended into how it is.
 func _pose(state: State, seconds: float) -> Joints:
-	var speed := state.speed
 	# What it was up to in the last frame is still needed if that changes now
 	var to := _other_target.reset()
 	_other_target = _target
 	_target = to
 	to.squash = sin(_time * 2.2) * 0.012
+	Arms.is_back_free = not _has_back and not _wears_ring
+	_find_out(state, seconds)
+	_choose_set(state, seconds)
+	_choose_style(state)
+	_choose_take()
+	_move_face(to, state)
+	_move_tail(to)
+	_move(to, state, seconds)
+	_scoot(to, state, seconds)
+	if _does == &"pat": patting.play(to, seconds)
+	_turn(to, state)
+	_get_around_in_water(to, state)
+	_use_paws(to, state)
+	if _does == &"hug": _lean_into_hug(to, state.view)
+	_look_around(to, state, seconds)
+	_bow_for_pats(to, seconds)
+	if state.flies and not _does: wings.steer(to, _time)
+	return _change_into(to, state, seconds)
 
-	Arms.is_back_free = not _has_back and not _wears_ring()
-	var walking := state.grounded and speed > 0.1
-	var low := _how_low(state)
-	var gait := Sneaks.action_of(low, true) if low else (&"run" if speed > RUNNING else &"walk")
+
+func _find_out(state: State, seconds: float) -> void:
+	_is_walking = state.grounded and state.speed > 0.1
+	_is_still = state.grounded and not _is_walking
+	_low = _how_low(state)
+	_walks_as = Sneaks.action_of(_low, true) if _low else (&"run" if state.speed > RUNNING else &"walk")
 	# Dancing and waving wait for a pat, and go on after it
-	var still := state.grounded and not walking
-	var does := &"" if _bows() and still and _is_up(emote) else emote
-	var action := does
-	if not action: action = gait if walking else ((Sneaks.action_of(low, false) if low else &"idle") if state.grounded else _in_the_air(state))
-	_get_on_paws(state, action, seconds)
-	if action != &"jump": _pushes = 0.0
-	# What it does there, by where that is. Whoever has something in its paws only does what goes with that.
-	var busy := fishing != null or snacking != null or snowing != null
-	var set_name := action if action != &"jump" else _jumps
-	var sleeps := _doze(state, action, still and not busy, seconds) if state.dozes or _dozing else &""
-	var waits := _waits(state) if (busy or has_lamp) and not sleeps and (action == &"idle" or action == &"sit") else &""
-	if sleeps and sleeps != LIES_THERE: set_name = sleeps
-	elif waits: set_name = Waiting.STANDING[waits] if action == &"idle" else Waiting.SITTING[waits]
-	elif not busy and state.place:
-		if action == &"idle": set_name = Fidgets.standing(state.place)
-		elif action == &"sit": set_name = Fidgets.sitting(state.place)
-		elif walking and not does and not low and state.place in BAD_WEATHER: set_name = StringName(gait + " " + state.place)
-	if set_name == &"walk" or set_name == &"run": set_name = Gaits.of(set_name, look.species)
-	var style := 0
-	var side := 1
+	_does = &"" if _bows() and _is_still and _is_up(emote) else emote
+	if _does: _doing = _does
+	elif _is_walking: _doing = _walks_as
+	elif state.grounded: _doing = Sneaks.action_of(_low, false) if _low else &"idle"
+	else: _doing = _in_the_air(state)
+	_is_calm = _doing == &"idle" or _doing == &"sit" or _doing == &"crouch" or _doing == &"fours"
+	_is_busy = fishing != null or snacking != null or snowing != null
+	_lies = is_lying(_does)
+	_burns = is_burning()
+	_attends = notice and state.grounded and (not _does or _does == &"sit")
+	_is_wet = smoothstep(ANKLE_DEEP, KNEE_DEEP, state.depth)
+	_get_on_paws(state, _doing, seconds)
+	if _doing != &"jump": _pushes = 0.0
+
+
+## What it does there, by where that is. Whoever has something in its paws only does what goes with that.
+func _choose_set(state: State, seconds: float) -> void:
+	var action := _doing
+	_sleeps_as = _doze(state, action, _is_still and not _is_busy, seconds) if state.dozes or _dozing else &""
+	_waits_with = _waits(state) if (_is_busy or has_lamp) and not _sleeps_as and (action == &"idle" or action == &"sit") else &""
+	_set_name = action if action != &"jump" else _jumps
+	if _sleeps_as and _sleeps_as != LIES_THERE: _set_name = _sleeps_as
+	elif _waits_with: _set_name = Waiting.STANDING[_waits_with] if action == &"idle" else Waiting.SITTING[_waits_with]
+	elif not _is_busy and state.place:
+		if action == &"idle": _set_name = Fidgets.standing(state.place)
+		elif action == &"sit": _set_name = Fidgets.sitting(state.place)
+		elif _is_walking and not _does and not _low and state.place in BAD_WEATHER: _set_name = StringName(_walks_as + " " + state.place)
+	if _set_name == &"walk" or _set_name == &"run": _set_name = Gaits.of(_set_name, look.species)
+
+
+func _choose_style(state: State) -> void:
+	var action := _doing
+	_style = 0
+	_side = 1
 	if action == &"dance" and _choreography:
 		_choreography.at(emote_seconds)
-		style = _choreography.style
-		side = _choreography.side
-	elif action == &"hug" and _hug: style = _hug.seed_ % (Poses.POSES[&"hug"] as Array).size()
+		_style = _choreography.style
+		_side = _choreography.side
+	elif action == &"hug" and _hug: _style = _hug.seed_ % (Poses.POSES[&"hug"] as Array).size()
 	else:
-		if not does and (walking or action == &"fly" or action == &"soar"): _takes.go(set_name, state.outing)
-		else: _takes.update(set_name, _seed, _time, _dozing.woke_at if sleeps else (count if does else _jumped))
-		style = _takes.style
-		side = _takes.side if action != &"jump" or _jumps == &"jump" else _leads
+		if not _does and (_is_walking or action == &"fly" or action == &"soar"): _takes.go(_set_name, state.outing)
+		else: _takes.update(_set_name, _seed, _time, _dozing.woke_at if _sleeps_as else (count if _does else _jumped))
+		_style = _takes.style
+		_side = _takes.side if action != &"jump" or _jumps == &"jump" else _leads
 	# Pats with the paw on that side, and does what takes only one with the one that's free
-	if action == &"pat":
-		side = patting.side if patting.side else 1
-	elif has_lamp and (action in Emotes.SETS or action == &"idle" or action == &"sit" or walking): side = 1
+	if action == &"pat": _side = patting.side if patting.side else 1
+	elif has_lamp and (action in Emotes.SETS or action == &"idle" or action == &"sit" or _is_walking): _side = 1
 	# With the paw that's free, as everything but a lamp is in the right one
-	elif waits: side = -1
-	var is_calm := action == &"idle" or action == &"sit" or action == &"crouch" or action == &"fours"
+	elif _waits_with: _side = -1
+	if _is_calm and not _sleeps_as and _misses(state): _style = 0
+
+
+## Whether it only stands or sits there instead of what it would do by itself, as it's busy with something else.
+func _misses(state: State) -> bool:
+	# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
+	var began := _time - _takes.since
+	var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
 	# Whoever swims has all paws in the water
-	if is_calm and not sleeps:
-		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
-		var began := _time - _takes.since
-		var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
-		if notice or (in_water > 0.5 and state.place != &"spring") or (busy and not waits) or state.is_typing or (state.floating and not does) or has_paw_out:
-			style = 0
-			_missed = began
-		elif absf(began - _missed) < SAME_TAKE: style = 0
-	if set_name != _take_of or style != _take_style:
-		_take = Poses.ways_of(set_name)[style]
-		_take_faces = Fidgets.faces_of(_take)
-		_take_of = set_name
-		_take_style = style
-	var take := _take
-	if _take_faces and is_calm and _mood == action:
+	var is_in_water := in_water > 0.5 and state.place != &"spring"
+	if notice or is_in_water or (_is_busy and not _waits_with) or state.is_typing or (state.floating and not _does) or has_paw_out:
+		_missed = began
+		return true
+	return absf(began - _missed) < SAME_TAKE
+
+
+func _choose_take() -> void:
+	if _set_name == _take_of and _style == _take_style: return
+	_take = Poses.ways_of(_set_name)[_style]
+	_take_faces = Fidgets.faces_of(_take)
+	_take_of = _set_name
+	_take_style = _style
+
+
+## The face that goes with that, and how its head goes along.
+func _move_face(to: Joints, state: State) -> void:
+	if _take_faces and _is_calm and _mood == _doing:
 		var its := Fidgets.face_at(_take_faces, _takes.since)
 		if its: _beat = its
-	if state.is_typing and _thinking.is_on() and is_calm: _beat = _thinking.face()
-	if sleeps: _beat = _dozing.face(style, sleeps == LIES_THERE, take in Dozing.SNORING, _seed, _time)
+	if state.is_typing and _thinking.is_on() and _is_calm: _beat = _thinking.face()
+	if _sleeps_as: _beat = _dozing.face(_style, _sleeps_as == LIES_THERE, _take in Dozing.SNORING, _seed, _time)
 	if state.swims and swimming.is_tired(): _beat = swimming.face()
 	to.look_turn = _beat.turn
 	to.look_tilt = _beat.tilt
 	to.look_nod = _beat.nod
-	if is_lying(does): to.tail_roll = sin(_time * 1.7) * 0.16
+
+
+func _move_tail(to: Joints) -> void:
+	var does := _does
+	if _lies: to.tail_roll = sin(_time * 1.7) * 0.16
 	# Emotes move the tail themselves, and those who dance together do so in sync
-	elif not walking and (not does or does == &"sit") and not (sleeps and _dozing.is_dozing()): _takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
+	elif not _is_walking and (not does or does == &"sit") and not (_sleeps_as and _dozing.is_dozing()):
+		_takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
 	if _hurt < HURT_SECONDS: to.tail_puff = 1.0 - _hurt / HURT_SECONDS
 	# Whatever it does, that fire has to go out
-	if is_burning(): to.tail_shake = 0.26
+	if _burns: to.tail_shake = 0.26
 	elif _hurt < HURT_SECONDS: to.tail_shake = 0.08
-	if walking:
-		_stride += seconds * Stride.pace(speed) * lerpf(1.0, Wading.STEPS, in_water)
+
+
+## Walks, or does what it does on the spot.
+func _move(to: Joints, state: State, seconds: float) -> void:
+	if _is_walking:
+		_stride += seconds * Stride.pace(state.speed) * lerpf(1.0, Wading.STEPS, in_water)
 		# Steps don't get tiny in the few frames until it stands
-		var effort := minf(1.0, maxf(speed, _usual_speed * KEEPS_STEPS) / RUN_SPEED)
-		_takes.wag(&"walk" if low else gait, to, _seed, _time, _stride, effort)
-		_walk(take, to, state.outing, effort, seconds)
+		var effort := minf(1.0, maxf(state.speed, _usual_speed * KEEPS_STEPS) / RUN_SPEED)
+		_takes.wag(&"walk" if _low else _walks_as, to, _seed, _time, _stride, effort)
+		_walk(_take, to, state.outing, effort, seconds)
 	else:
-		# Every stop makes the next walk start with either foot
-		_stride = 0.0 if side > 0 else PI
-		# And whoever comes down does so onto the foot that's ahead
-		if action == &"jump": _stride -= LANDS_AHEAD
-		if _gait.is_valid():
-			_gait = Callable()
-			_gait_changes = 0.0
-			_stopped = 0.0
-			_stopped_from = minf(1.0, _usual_speed / RUN_SPEED)
-		if set_name == sleeps: take.call(to, _time, minf(_dozing.dozed, LONG_ASLEEP) if _dozing.is_dozing() else _dozing.awake)
-		elif action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
-		elif not does: take.call(to, _takes.since if is_calm else _time, 0.0)
-	if does and set_name != sleeps: Poses.perform(take, to, _takes.since if does == &"sit" else (_choreography.time if does == &"dance" and _choreography else emote_seconds), is_far)
-	if sleeps == LIES_THERE: Dozing.breathe(to, _time, Dozing.lies(_dozing.dozed))
-	if sleeps: _dozing.dream(to, sleeps == LIES_THERE, _seed, _time)
-	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
-	var scoots := Scoots.push(_turns) if state.grounded and not state.floating and (does == &"sit" or is_lying(does)) else 0.0
+		_stop_walking()
+		if _sleeps_as and _set_name == _sleeps_as: _take.call(to, _time, minf(_dozing.dozed, LONG_ASLEEP) if _dozing.is_dozing() else _dozing.awake)
+		elif _doing == &"jump": _take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
+		elif not _does: _take.call(to, _takes.since if _is_calm else _time, 0.0)
+	if _does and _set_name != _sleeps_as:
+		var since := emote_seconds
+		if _does == &"sit": since = _takes.since
+		elif _does == &"dance" and _choreography: since = _choreography.time
+		Poses.perform(_take, to, since, is_far)
+	if _sleeps_as == LIES_THERE: Dozing.breathe(to, _time, Dozing.lies(_dozing.dozed))
+	if _sleeps_as: _dozing.dream(to, _sleeps_as == LIES_THERE, _seed, _time)
+
+
+func _stop_walking() -> void:
+	# Every stop makes the next walk start with either foot
+	_stride = 0.0 if _side > 0 else PI
+	# And whoever comes down does so onto the foot that's ahead
+	if _doing == &"jump": _stride -= LANDS_AHEAD
+	if not _gait.is_valid(): return
+	_gait = Callable()
+	_gait_changes = 0.0
+	_stopped = 0.0
+	_stopped_from = minf(1.0, _usual_speed / RUN_SPEED)
+
+
+## Whoever sits or lies there and turns around does so bit by bit.
+func _scoot(to: Joints, state: State, seconds: float) -> void:
+	var sits := _does == &"sit"
+	if sits and state.dangling: Poses.dangle(to, _time)
+	var scoots := Scoots.push(_turns) if state.grounded and not state.floating and (sits or _lies) else 0.0
 	_scoots += (scoots - _scoots) * (1.0 - exp(-SCOOTS_BEGIN * seconds))
 	if _scoots < 0.001: _scoots = 0.0
 	elif scoots:
-		if does == &"sit": Scoots.sit(to, _turns * side, _scoots)
-		else: Scoots.lie(to, _turns * side, rotation.y * side, _scoots)
-	if does == &"pat": patting.play(to, seconds)
-	if not does and still and absf(_turning) > 0.4: Poses.shuffle(to, _time, _turning, minf(absf(_turning) / 2.0 - 0.2, 1.0))
-	if walking:
+		if sits: Scoots.sit(to, _turns * _side, _scoots)
+		else: Scoots.lie(to, _turns * _side, rotation.y * _side, _scoots)
+
+
+## Turns on the spot or into a curve, gets going and stops.
+func _turn(to: Joints, state: State) -> void:
+	if not _does and _is_still and absf(_turning) > 0.4: Poses.shuffle(to, _time, _turning, minf(absf(_turning) / 2.0 - 0.2, 1.0))
+	if _is_walking:
 		# Into the curve, with its head first
-		var into := clampf(_turning * speed * BANKS, -BANKS_MOST, BANKS_MOST)
+		var into := clampf(_turning * state.speed * BANKS, -BANKS_MOST, BANKS_MOST)
 		to.sway -= into
 		to.chest_sway -= into * 0.5
 		to.tilt += into * 0.9
 		to.look_turn += clampf(_turning * LOOKS_AHEAD, -LOOKS_AHEAD_MOST, LOOKS_AHEAD_MOST)
-	elif still and not does and _stopped < Poses.SETTLES and not state.floating: Poses.settle(to, _stopped, _stopped_from)
+	elif _is_still and not _does and _stopped < Poses.SETTLES and not state.floating: Poses.settle(to, _stopped, _stopped_from)
 	# Into it to get going, and back to stop
-	if not does and state.grounded: to.lean += clampf((speed - _usual_speed) * 0.05, -0.24, 0.12)
-	var is_wet := smoothstep(ANKLE_DEEP, KNEE_DEEP, state.depth)
-	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
-	if _wears_ring(): Poses.arms_over_ring(to, state.floating and not does, _time, speed, walking and not state.floating)
+	if not _does and state.grounded: to.lean += clampf((state.speed - _usual_speed) * 0.05, -0.24, 0.12)
+
+
+## Swims, wades, and shakes the water off, or flails its arms while its tail burns.
+func _get_around_in_water(to: Joints, state: State) -> void:
+	var does := _does
+	var is_walking := _is_walking
+	if _burns: Poses.flail(to, _time, state.grounded and not is_walking)
+	if _wears_ring: Poses.arms_over_ring(to, state.floating and not does, _time, state.speed, is_walking and not state.floating)
 	if state.floating and does == &"pat" and patting.is_bowed_for: Poses.kick(to, _time, 0.0)
 	elif state.swims: swimming.paddle(to)
-	elif state.floating and does != &"sit": Poses.swim(to, _time, speed)
-	if in_water and not does and state.grounded and not state.floating and not is_burning():
-		if walking: Wading.walk(to, in_water, _time, _stride, minf(1.0, speed / RUN_SPEED), _has_free_paws())
+	elif state.floating and does != &"sit": Poses.swim(to, _time, state.speed)
+	if in_water and not does and state.grounded and not state.floating and not _burns:
+		if is_walking: Wading.walk(to, in_water, _time, _stride, minf(1.0, state.speed / RUN_SPEED), _has_free_paws())
 		else: Wading.stand(to, in_water, _time, _has_free_paws() and not _thinking.is_on())
-	if is_wet and not does and state.grounded and _landed < Poses.PLUNGES: Poses.plunge(to, _landed, _fell, is_wet, state.floating)
+	if _is_wet and not does and state.grounded and _landed < Poses.PLUNGES: Poses.plunge(to, _landed, _fell, _is_wet, state.floating)
 	if state.sinking: Poses.struggle(to, _under)
-	if not wet.is_dry and wet.is_dripping() and _shakes(): wet.shake_off(to, not still or does == &"sit")
-	var free := still and not does and not state.floating
+	if not wet.is_dry and wet.is_dripping() and _shakes(): wet.shake_off(to, not _is_still or does == &"sit")
+
+
+## What it does with whatever it has in its paws, and with the one that's free. Up to there it's done as if that was the right one.
+func _use_paws(to: Joints, state: State) -> void:
+	var free := _is_still and not _does and not state.floating
 	if fishing: fishing.play(to, free)
 	if snacking: snacking.play(to, free)
 	if snowing: snowing.play(to, free)
-	if snow.is_there: snow.flinch(to, still and not is_lying(does))
-	if side < 0 and not walking: to.mirror()
-	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
-	elif has_lamp and (action == &"idle" or action == &"sit"): Poses.rest_left_arm(to)
+	if snow.is_there: snow.flinch(to, _is_still and not _lies)
+	if _side < 0 and not _is_walking: to.mirror()
+	if has_lamp and _does in FREE_ARMS: Poses.arm_out(to)
+	elif has_lamp and (_doing == &"idle" or _doing == &"sit"): Poses.rest_left_arm(to)
 	# Everything else is in the right one
-	if waits and waits != &"lamp": Poses.rest_right_arm(to)
-	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
-	# Cheek to cheek, with their faces to whoever is looking
+	if _waits_with and _waits_with != &"lamp": Poses.rest_right_arm(to)
+	if _beat.scratch and not _lies: Poses.scratch(to, _time)
 	if _thinking.whole: _thinking.play(to)
-	if does == &"hug":
-		to.surge += _hug_steps
-		if _hugs_glasses: Poses.beside_glasses(to)
-		else: to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
-	# Without a start, whatever else changes in that moment
+
+
+## Cheek to cheek, with their faces to whoever is looking.
+func _lean_into_hug(to: Joints, view: float) -> void:
+	to.surge += _hug_steps
+	if _hugs_glasses: Poses.beside_glasses(to)
+	else: to.look_turn = clampf(sin(view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
+
+
+## Turns to what has its attention, and back without a start, whatever else changes in that moment.
+func _look_around(to: Joints, state: State, seconds: float) -> void:
+	if not _attends and not _turned_to: return
 	var before := Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean)
-	var attends := notice and state.grounded and (not does or does == &"sit")
-	if attends: _attend(to, still)
-	if attends or _turned_to:
-		_turned_to += (Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean) - before - _turned_to) * (1.0 - exp(-TURNS_TO * seconds))
-		if not attends and _turned_to.length_squared() < TURNED_BACK: _turned_to = Vector4.ZERO
-		to.chest_twist = before.x + _turned_to.x
-		to.look_turn = before.y + _turned_to.y
-		to.look_nod = before.z + _turned_to.z
-		to.chest_lean = before.w + _turned_to.w
-	if attends: _react(to, still, state.time)
-	var bows := float(_bows() and still)
+	if _attends: _attend(to, _is_still)
+	_turned_to += (Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean) - before - _turned_to) * (1.0 - exp(-TURNS_TO * seconds))
+	if not _attends and _turned_to.length_squared() < TURNED_BACK: _turned_to = Vector4.ZERO
+	to.chest_twist = before.x + _turned_to.x
+	to.look_turn = before.y + _turned_to.y
+	to.look_nod = before.z + _turned_to.z
+	to.chest_lean = before.w + _turned_to.w
+	if _attends: _react(to, _is_still, state.time)
+
+
+func _bow_for_pats(to: Joints, seconds: float) -> void:
+	var bows := float(_bows() and _is_still)
 	# Whoever pats them back keeps its head at that paw until its own one comes up
-	if patting.is_mutual and still and patted.is_offered(): bows = minf(patted.bowed, Pats.BOWS_BACK * (1.0 - maxf(to.left_reach, to.right_reach)))
+	if patting.is_mutual and _is_still and patted.is_offered(): bows = minf(patted.bowed, Pats.BOWS_BACK * (1.0 - maxf(to.left_reach, to.right_reach)))
 	patted.go_down(bows, seconds)
 	if patted.bowed and can_bow():
 		patted.bow(to, _time, emote == &"sit")
-		if _wears_ring(): Poses.arms_over_ring(to, false, _time, 0.0)
+		if _wears_ring: Poses.arms_over_ring(to, false, _time, 0.0)
 	elif patted.bowed: patted.enjoy(to, _time)
-	if state.flies and not does: wings.steer(to, _time)
+
+
+## Gets from what it did to what it does now, over some time.
+func _change_into(to: Joints, state: State, seconds: float) -> Joints:
+	_begin_change(state)
+	var next := to
+	if _change:
+		next = _change.update(to, seconds)
+		# Feet that walk stay where they step, whatever the rest of it does
+		if _is_walking and _change.adapts and not state.floating and not _change.is_about_water: next.copy_legs(to)
+		# Their beat goes on in any case, and each step is heard
+		if _is_walking:
+			next.left_down = to.left_down
+			next.right_down = to.right_down
+		if _change.progress >= 1.0: _change = null
+	# However often it rolled over
+	else: to.roll += floorf((pose.roll - to.roll) / TAU + 0.5) * TAU
+	_catch_itself(next, _does, _is_walking, 1.0 - _is_wet, state.ground, seconds)
+	if _head_room < INF and not _does: _keep_head_back(next, _head_room)
+	return next
+
+
+func _begin_change(state: State) -> void:
 	if _began:
 		_began = false
 		_way_name = &""
-	var now_in := int(state.floating) + int(state.sinking) * 2 + int(_wears_ring()) * 4 + int(has_lamp) * 8 + int(busy) * 16 + int(attends) * 32 + int(walking and does != &"") * 64 + int(state.swims) * 128
-	if set_name != _way_name or style != _way_style or side != _way_side:
+	var now_in := int(state.floating) + int(state.sinking) * 2 + int(_wears_ring) * 4 + int(has_lamp) * 8 + int(_is_busy) * 16 \
+		+ int(_attends) * 32 + int(_is_walking and _does != &"") * 64 + int(state.swims) * 128
+	if _set_name != _way_name or _style != _way_style or _side != _way_side:
 		# From one way to walk into another it just goes on, see `_walk`
-		if not walking or _action not in Change.WALKS or does: _change = Change.new(pose, _action, action, _speed(), _lags)
+		if not _is_walking or _action not in Change.WALKS or _does: _change = Change.new(pose, _action, _doing, _speed(), _lags)
 		if _change and state.floating: _change.steps_home = false
-		_action = action
-		_way_name = set_name
-		_way_style = style
-		_way_side = side
+		_action = _doing
+		_way_name = _set_name
+		_way_style = _style
+		_way_side = _side
 	elif now_in != _is_in:
-		_change = Change.new(pose, action, action, _speed(), _lags, true)
+		_change = Change.new(pose, _doing, _doing, _speed(), _lags, true)
 		_change.is_about_water = (now_in ^ _is_in) & IS_IN_WATER != 0
 	_is_in = now_in
-	if not _change:
-		# However often it rolled over
-		to.roll += floorf((pose.roll - to.roll) / TAU + 0.5) * TAU
-		_catch_itself(to, does, walking, 1.0 - is_wet, state.ground, seconds)
-		if _head_room < INF and not does: _keep_head_back(to, _head_room)
-		return to
-	var next := _change.update(to, seconds)
-	# Feet that walk stay where they step, whatever the rest of it does
-	if walking and _change.adapts and not state.floating and not _change.is_about_water: next.copy_legs(to)
-	# Their beat goes on in any case, and each step is heard
-	if walking:
-		next.left_down = to.left_down
-		next.right_down = to.right_down
-	if _change.progress >= 1.0: _change = null
-	_catch_itself(next, does, walking, 1.0 - is_wet, state.ground, seconds)
-	if _head_room < INF and not does: _keep_head_back(next, _head_room)
-	return next
 
 
 # Whatever it gets into meanwhile, landing comes first
@@ -1306,7 +1425,7 @@ func _get_wet(state: State, lands: bool, seconds: float) -> void:
 	# Whoever got further down than anyone falls in that time was put there
 	var fell := clampf(_was_high - position.y, 0.0, _drops * seconds * FALLS_FURTHER)
 	if is_in and not _was_in and (lands or not state.grounded) and not state.flies and not state.sinking:
-		_plunge.begin(minf(state.depth, fell), _drops, _wears_ring() or state.is_deep)
+		_plunge.begin(minf(state.depth, fell), _drops, _wears_ring or state.is_deep)
 	elif not is_in or is_lying(emote): _plunge.stop()
 	else: _plunge.update(fell if (lands or not state.grounded) and not state.sinking else 0.0, seconds)
 	_was_in = is_in
@@ -1331,7 +1450,7 @@ func _keep_head_back(to: Joints, room: float) -> void:
 	to.nod *= share
 
 
-func _has_free_paws() -> bool: return not (has_lamp or snacking or fishing or snowing or _wears_ring())
+func _has_free_paws() -> bool: return not (has_lamp or snacking or fishing or snowing or _wears_ring)
 
 
 ## How fast each joint goes right now, in radians or metres a second.
@@ -1507,7 +1626,7 @@ static func _slope_for(ground: Vector3, share: float) -> Quaternion: return Quat
 ## How low it is, as far as what it does and what's in its paws allows.
 func _how_low(state: State) -> int:
 	if not state.low or not state.grounded or emote or state.floating or state.sinking or _bows(): return 0
-	return Sneaks.CROUCHES if _wears_ring() or not _has_free_paws() else state.low
+	return Sneaks.CROUCHES if _wears_ring or not _has_free_paws() else state.low
 
 
 ## Down onto its paws, or up from there, and off with them once it walks.
@@ -1633,7 +1752,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_tail.breeze = breeze
 	_tail.clock = _time
 	_tail.held_back = in_water
-	_tail.has_ring = _wears_ring()
+	_tail.has_ring = _wears_ring
 	_tail.ring_up = trunk.ring_up / RING_RISES
 	_tail.update(pose, turning, _rising, seconds)
 
