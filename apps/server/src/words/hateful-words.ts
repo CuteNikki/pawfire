@@ -68,6 +68,8 @@ export const HATEFUL = [
   // Nazi salutes, only as whole words
   'heil hitler',
   'heilhitler',
+  'hail hitler',
+  'hailhitler',
   'sieg heil',
   'siegheil',
 ];
@@ -195,8 +197,8 @@ export const IN_PARTS = ['nigger', 'niggers', 'nigga', 'niggas', 'chingchong'];
  * without the space).
  */
 export const INSULTS = ['scheis', 'drecks'];
-/** After these, it's only not sent, as there are also horses that are called Araber. */
-export const DOUBTFUL_INSULTS = ['dreckige', 'dreckiger', 'dreckigen'];
+/** After these, it's only not sent, as there are also horses that are called Araber, and "Scheiße" can be a sentence of its own. */
+export const DOUBTFUL_INSULTS = ['scheise', 'dreckige', 'dreckiger', 'dreckigen'];
 export const INSULTED = [
   'neger',
   'jude',

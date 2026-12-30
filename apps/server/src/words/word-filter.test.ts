@@ -138,6 +138,8 @@ describe('hateful words', () => {
     );
     all('unclear', 'dreckige Juden', 'dreckiger Türke', 'drecksjudensau', 'scheiß J*de', 'rag heads', 'towel head');
     all('unclear', 'camel jockey', 'camel jockies', 'slant eyed', 'zipper head', 'dune coons');
+    all('unclear', 'scheisse Juden', 'Scheiße Türken');
+    all(null, 'Scheiße, Türken sind doch nett', 'scheiße Türkei', 'Scheiße! Ausländer', 'hail the king', 'hailstorm');
     // Something else about them, or nothing at all
     all(null, 'scheiß Türkei-Urlaub', 'die Scheißtürkei', 'scheiß Ausländer-Hetze', 'scheiß Judenhass', 'Scheiß Judo');
     all(
@@ -166,6 +168,7 @@ describe('hateful words', () => {
       'HEIL HITLER!!',
       'h3il h1tler',
       'heilhitler',
+      'hail Hitler',
       'Sieg Heil',
       'sieg-heil',
       'siegheil',
