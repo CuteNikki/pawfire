@@ -427,7 +427,7 @@ func fail(reason: String, line: int) -> void:
 		tell_followed(text)
 		return
 	if not is_line(connection, line): return
-	if reason in ["gone", "blocked"]: camp_calls.set_target({})
+	if reason in ["gone", "blocked"] and not ghost.hidden: camp_calls.set_target({})
 	leave(text)
 	# With a page open in the menu, nobody sees what went wrong there
 	tell_followed(text)

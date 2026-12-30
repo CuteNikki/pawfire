@@ -83,7 +83,9 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			if not table or not table.match or not table.match.play(event.move): return
 			table.state = table.state.merged({ moves = table.match.moves, until = event.until }, true)
 			session.changed.emit(&"tables")
-		"ghost": session.update({ ghost = { hidden = event.hidden, flying = event.flying } })
+		"ghost":
+			session.update({ ghost = { hidden = event.hidden, flying = event.flying } })
+			if session.camp: session.camp_calls.be_at(session.camp.about)
 		"bars": session.update({ bars = event.bars })
 		"reports":
 			session.update({ reports = int(event.open) })
@@ -191,6 +193,8 @@ func be_welcomed(event: Dictionary, arrived: float) -> void:
 	for fire: float in event.lit: session.lit[int(fire)] = true
 	for at: int in event.tables.size(): set_table(at, event.tables[at])
 	session.last_pose = Pose.from(session.players[session.you].pose).to_message() if session.players.has(session.you) else {}
+	# Whoever doesn't look after the game anymore came like everyone else
+	if session.ghost.hidden and not session.players.get(session.you, {}).get("role"): session.update({ ghost = { hidden = false, flying = false } })
 	session.settle(event.about)
 	# Before the phase, for whoever looks at all of it then
 	for part: StringName in [&"you", &"players", &"lit", &"tables"]: session.changed.emit(part)

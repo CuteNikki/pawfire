@@ -39,6 +39,8 @@ var _is_in_doubt := false
 var _news := 0
 # What the player wants to do with the account, &"leave" or &"delete" it, also if nobody knows yet whether that worked
 var _wants := &""
+# Whether nobody saw them at the camp when they were signed out
+var _was_hidden := false
 
 func _init(its_session: Session) -> void:
 	session = its_session
@@ -157,7 +159,12 @@ func _be_out() -> void:
 	if leaves_it and not is_news(): _be_guest()
 	else: become_guest()
 
-func _come_again() -> void: if session.phase != "menu": session.come_again()
+# Whoever was there without anyone knowing goes back to where they were before that
+func _come_again() -> void:
+	if session.phase == "menu": return
+	if _was_hidden: session.move_to_camp(session.target)
+	else: session.come_again()
+	_was_hidden = false
 
 # Asks for something after which the server ends the connection to the camp. That isn't one that got lost, so until they come again it
 # counts as being on the way there. What the server said, or null when it didn't work.
@@ -196,6 +203,7 @@ func leave_account() -> void:
 	session.chat.clear()
 	session.voice_left.emit(&"party")
 	session.party_calls.run = ""
+	_was_hidden = session.ghost.hidden
 	# Whoever looks after the game doesn't anymore. The server shows them to everyone again, and in the air they come down.
 	if session.ghost.flying: session.flying_wanted.emit(false)
 	session.update({

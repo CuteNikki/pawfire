@@ -31,8 +31,10 @@ func set_target(target: Dictionary) -> void:
 	if target: session.storage.write(Storage.CAMP, target)
 	else: session.storage.erase(Storage.CAMP)
 
-# They are at this camp by now, so the next time it's that one again, by the name it has now
+# They are at this camp by now, so the next time it's that one again, by the name it has now. Not where nobody sees them: going back
+# there from the menu, everyone would.
 func be_at(about: Dictionary) -> void:
+	if session.ghost.hidden: return
 	if about.code != left_behind: left_behind = ""
 	set_target({} if about.code == null or left_behind else { code = about.code, name = about.name })
 
