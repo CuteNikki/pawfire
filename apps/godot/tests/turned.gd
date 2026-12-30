@@ -17,6 +17,7 @@ func run() -> void:
 		var tabs := await _tabs(page)
 		for tab: String in tabs if tabs else [""]: await _both("%s %s" % [page, tab], _open.bind(page, tab))
 	for about: String in QUESTIONS: await _both("asks " + about, func() -> void: UiState.the.change({ &"asking": { about = about, id = "p2", name = "Biscuit", look = UiExample.fox, camp = "Quiet corner", since = null } }))
+	await _newcomer()
 	await _both("players", func() -> void: ui.hud.act(&"players", true))
 
 func _begin(wide: Vector2i) -> void:
@@ -68,6 +69,28 @@ func _both(what: String, open: Callable) -> void:
 		var got: Array = turned[wide]
 		var other := range(mini(got.size(), wanted.size())).filter(func(i: int) -> bool: return got[i] != wanted[i])
 		is_true(wanted.size() > 0 and got.size() == wanted.size() and not other, "%s: %d wide is as if it was opened there: %s" % [what, wide.x, [got[other[0]], wanted[other[0]]] if other else [got.size(), wanted.size()]])
+
+# Beside each other, the buttons above the one to join with only have an icon
+func _newcomer() -> void:
+	const FLAT := Vector2i(844, 390)
+	const HIGH := Vector2i(390, 844)
+	var words := []
+	for sizes: Array in [[HIGH], [FLAT, HIGH]]:
+		await _begin(sizes[0])
+		game.fill("menu", "new")
+		UiState.the.change({ &"phase": &"menu", &"my_name": "" })
+		ui.menu.join({ name = "" })
+		await _settle()
+		for size: Vector2i in sizes:
+			root.size = size
+			await _settle()
+		words.append(_places() + _said())
+		await _end()
+	is_true(words[0].any(func(one: String) -> bool: return one.begins_with("Presets")), "a newcomer picks a character first")
+	is_equal(words[1].filter(func(one: String) -> bool: return one not in words[0]), [], "and turning the phone meanwhile leaves its buttons as they are")
+
+# What buttons say themselves
+func _said() -> Array: return ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.is_visible_in_tree()).map(func(one: UiButton) -> String: return "%s: %s" % [one.accessibility_name, one.text])
 
 # Where all the words are, and what's to type into, which may be a number that's new each time
 func _places() -> Array:
