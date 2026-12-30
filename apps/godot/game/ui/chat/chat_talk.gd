@@ -344,7 +344,6 @@ static func suggest(typed: String) -> Array[Dictionary]:
 
 # Finishes the typed text with one of them: { text, at: where the cursor goes, closes }
 static func complete(picked: Dictionary, typed: String, rest: String) -> Dictionary:
-	if picked.kind in ["person", "mention"]: meant = picked.someone
 	var write := func(text: String, at := -1, closes := false) -> Dictionary: return { text = text, at = text.length() if at < 0 else at, closes = closes }
 	match picked.kind:
 		"whisper":

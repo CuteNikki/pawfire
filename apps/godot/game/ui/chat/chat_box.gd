@@ -20,7 +20,9 @@ signal opened(on: bool)
 
 var is_open := false
 var _text := ""
-var _picked := 0
+# The suggestion that's highlighted, which stays the same one when others come and go, and whether the player went there
+var _choice := {}
+var _has_moved := false
 # The text for which the suggestions were closed
 var _closed_for: Variant = null
 var _field: UiField
@@ -49,7 +51,12 @@ func _recent() -> Array:
 # --- Open and closed
 
 func open(text := "") -> void:
-	if text: _text = text
+	if text and text != _text:
+		_text = text
+		_forget()
+		if is_open:
+			_field.shown = text
+			_field.caret_column = text.length()
 	if not is_open:
 		is_open = true
 		Ui.lend_cursor(self)
@@ -92,11 +99,25 @@ func _tell_writing() -> void:
 	Ui.game.write(seen.on, seen.to)
 
 func _type(text: String) -> void:
-	_text = text
-	if not text: ChatTalk.meant = {}
-	_picked = 0
+	if text != _text:
+		# Whoever writes on after a name still means the same one
+		var meant := _meant() if _text and text.begins_with(_text) else {}
+		_text = text
+		_forget()
+		ChatTalk.meant = meant
 	_closed_for = null
 	rerender()
+
+func _forget() -> void:
+	_choice = {}
+	_has_moved = false
+	ChatTalk.meant = {}
+
+# Whom the line is about: the one who is highlighted once their whole name is there
+func _meant() -> Dictionary: return _choice.someone if _is_whole(_choice) else ChatTalk.meant
+
+# Whether it's about someone whose whole name is typed already
+func _is_whole(one: Dictionary) -> bool: return one.has("someone") and _typed().to_lower().ends_with(one.someone.name.to_lower())
 
 func _write(next: Dictionary) -> void:
 	var is_sent := _text.strip_edges() != ""
@@ -110,20 +131,54 @@ func _typed() -> String: return _text.left(_field.caret_column) if is_instance_v
 
 func _suggested() -> Array[Dictionary]:
 	if not is_open or _closed_for == _text: return []
-	return ChatTalk.suggest(_typed()).slice(0, Suggestions.MOST)
+	var found := ChatTalk.suggest(_typed())
+	# The one that's highlighted stays, also if others come before it
+	var at := found.find_custom(_is_choice)
+	if at >= Suggestions.MOST: found[Suggestions.MOST - 1] = found[at]
+	return found.slice(0, Suggestions.MOST)
+
+func _is_choice(one: Dictionary) -> bool: return Commands.same_person(one.someone, _choice.someone) if one.has("someone") and _choice.has("someone") else one == _choice
+
+# Which of them is highlighted. None if that one is gone, so that it's never suddenly somebody else, or if several have the
+# whole name that is typed and nobody was picked yet.
+func _highlighted(found: Array[Dictionary]) -> int:
+	if not found: return -1
+	if not _choice:
+		var whole := found.filter(_is_whole)
+		var picked := { someone = ChatTalk.meant } if ChatTalk.meant else {}
+		if _is_whole(picked): _choice = picked
+		elif whole.size() > 1 and _text.begins_with("/"): _choice = { someone = { name = whole[0].someone.name } }
+		else: _choice = found[0]
+	var at := found.find_custom(_is_choice)
+	# In a message it's only a name to write
+	if at < 0 and found[0].kind == "mention":
+		_choice = found[0]
+		return 0
+	return at
+
+func _go_to(one: Dictionary) -> void:
+	_choice = one
+	_has_moved = true
 
 # The keyboard of a phone sends no keys, so the suggestions haven't had a say in it there
 func _on_sent() -> void:
 	var found := _suggested()
-	if not found or not _enter(found[mini(_picked, found.size() - 1)]): _submit()
+	var at := _highlighted(found)
+	if at < 0 or not _enter(found[at]): _submit()
 
 func _submit() -> void:
 	var line := _text
+	_highlighted(_suggested())
+	ChatTalk.meant = _meant()
 	_write(ChatTalk.send(line))
 	# What's wrong with a line that stays is said where the suggestions for it would be
 	if line and _text == line: _closed_for = line
 
-func _complete(picked: Dictionary) -> void: _write(ChatTalk.complete(picked, _typed(), _text.substr(_typed().length())))
+func _complete(picked: Dictionary) -> void:
+	_write(ChatTalk.complete(picked, _typed(), _text.substr(_typed().length())))
+	_forget()
+	if picked.kind == "person": ChatTalk.meant = picked.someone
+
 func _to_everyone() -> void: UiState.the.change({ &"whisper_to": {}, &"to_party": false })
 
 func _on_key(event: InputEvent) -> void:
@@ -131,15 +186,16 @@ func _on_key(event: InputEvent) -> void:
 	var key: Key = event.keycode
 	if key == KEY_BACKSPACE and not _text: _to_everyone()
 	var found := _suggested()
+	var at := _highlighted(found)
 	var takes := true
 	if key == KEY_ESCAPE:
 		if found: _closed_for = _text
 		else: close()
 	elif key == KEY_TAB:
-		if found: _complete(found[mini(_picked, found.size() - 1)])
-	elif found and key == KEY_DOWN: _picked = (_picked + 1) % found.size()
-	elif found and key == KEY_UP: _picked = (_picked - 1 + found.size()) % found.size()
-	elif found and key in [KEY_ENTER, KEY_KP_ENTER] and not event.shift_pressed: takes = _enter(found[mini(_picked, found.size() - 1)])
+		if found: _complete(found[maxi(at, 0)])
+	elif found and key == KEY_DOWN: _go_to(found[(at + 1) % found.size()])
+	elif found and key == KEY_UP: _go_to(found[(maxi(at, 0) - 1 + found.size()) % found.size()])
+	elif at >= 0 and key in [KEY_ENTER, KEY_KP_ENTER] and not event.shift_pressed: takes = _enter(found[at])
 	else: takes = false
 	if not takes: return
 	get_viewport().set_input_as_handled()
@@ -148,11 +204,9 @@ func _on_key(event: InputEvent) -> void:
 # Whether it finishes the text with the suggestion, instead of sending it
 func _enter(one: Dictionary) -> bool:
 	# A name that's already there is ready to be sent
-	if one.get("whole", false):
-		if _picked > 0: ChatTalk.meant = one.someone
-		return false
+	if one.get("whole", false): return false
 	# Nothing was picked yet, so it only asks
-	if _picked == 0 and Commands.is_question(_text): return false
+	if not _has_moved and Commands.is_question(_text): return false
 	# Nor is there more to say
 	if one.kind == "command" and Commands.is_whole(one.command, _text): return false
 	_complete(one)
@@ -204,7 +258,7 @@ func render() -> Variant:
 		}), { &"mouse_filter": MOUSE_FILTER_IGNORE })
 	var found := _suggested()
 	var inner: Variant = null
-	if found: inner = H.keyed(&"found", Suggestions.list(found, _picked, _complete))
+	if found: inner = H.keyed(&"found", Suggestions.list(found, _highlighted(found), _complete))
 	elif lines: inner = H.keyed(&"lines", UiScroll.at_end(ChatGroups.group(lines).map(ChatLinesView.in_panel.bind(width - 43)), 12))
 	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, BAR if found.size() == Suggestions.MOST else 6, 6) if found else Vector4(7, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types

@@ -152,7 +152,7 @@ func refused() -> void:
 		is_equal(chat._suggested().size(), 2, "and suggests again once something else is typed")
 	# The second one of those with the same name
 	await _types(chat, "/block @Bee")
-	_press(KEY_DOWN)
+	for i in 2: _press(KEY_DOWN)
 	_press(KEY_ENTER)
 	is_equal(Ui.game.blocked, ["c"], "whoever was picked")
 	is_equal(ChatTalk.meant, {}, "which only counts for that line")
@@ -161,9 +161,56 @@ func refused() -> void:
 	chat._complete(chat._suggested()[1])
 	_press(KEY_ENTER)
 	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
+	await what_is_highlighted(chat)
 	await one_word_or_two(chat)
 	await nothing_sent(chat)
 	ui.free()
+
+# Whoever is highlighted is who is meant, whatever happens to the list meanwhile
+func what_is_highlighted(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := state.players
+	var bees := { b = _one("b", "Bee"), c = _one("c", "Bee") }
+	var highlighted := func() -> String:
+		var found := chat._suggested()
+		var at := chat._highlighted(found)
+		return found[at].someone.id if at >= 0 else ""
+	var blocks := func(who: String, about: String) -> void:
+		Ui.game.blocked.clear()
+		await process_frame
+		is_equal(highlighted.call(), who, about + " is highlighted")
+		_press(KEY_ENTER)
+		is_equal(Ui.game.blocked, [who], about + " is blocked")
+		chat.open()
+	chat.open()
+	state.change({ &"players": bees })
+	await _types(chat, "/block @bee")
+	is_equal(highlighted.call(), "", "nobody yet while two have that name")
+	for key: Key in [KEY_DOWN, KEY_TAB, KEY_DOWN, KEY_UP]:
+		_press(key)
+		await process_frame
+	await blocks.call("b", "the first one after going back to them")
+	# Others come before them
+	await _types(chat, "/block @Bee")
+	_press(KEY_DOWN)
+	state.change({ &"players": { a = _one("a", "Bee") }.merged(bees) })
+	await blocks.call("b", "the one who isn't the first anymore")
+	state.change({ &"players": bees })
+	await _types(chat, "/block @Bee")
+	_press(KEY_DOWN)
+	var many := {}
+	for i in 10: many["n%d" % i] = _one("n%d" % i, "Bee")
+	state.change({ &"players": many.merged(bees) })
+	await blocks.call("b", "the one there's hardly room for")
+	state.change({ &"players": bees })
+	# Whoever writes on still means the same one
+	await _types(chat, "/volume @Bee")
+	for i in 2: _press(KEY_DOWN)
+	await _types(chat, "/volume @Bee 50")
+	_press(KEY_ENTER)
+	is_equal(Ui.game.volumes, { c = 50 }, "whose volume it is")
+	chat.open()
+	state.change({ &"players": before })
 
 # A name that another one begins with stays what it is, however often Enter is pressed
 func one_word_or_two(chat: ChatBox) -> void:
@@ -196,16 +243,20 @@ func nothing_sent(chat: ChatBox) -> void:
 	state.change({ &"phase": &"playing", &"friends": before })
 	await process_frame
 
+# With the cursor at the end, as when someone types
 func _types(chat: ChatBox, text: String) -> void:
-	chat._type(text)
-	await process_frame
+	chat._field.text = text
 	chat._field.caret_column = text.length()
+	chat._field.text_changed.emit(text)
+	await process_frame
 
 class Says:
 	extends UiGame
 	var blocked: Array[String] = []
 	# To be friends, or into the party
 	var asked: Array[String] = []
+	var volumes := {}
+	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
 	func has_parties() -> bool: return true
 	func ask_player(player: String, _name: String) -> void: asked.append(player)
 	func invite_to_party(id: String, _name: String, _look := {}) -> bool:

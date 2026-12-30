@@ -259,11 +259,12 @@ func chat_state() -> Dictionary:
 	var lists: Array[Node] = []
 	if is_open: lists = chat.find_children("*", "UiScroll", true, false)
 	var found := chat._suggested()
+	var highlighted := chat._highlighted(found)
 	var names: Array[String] = []
 	for i in found.size():
 		var one := found[i]
 		var called: String = "/%s %s" % [one.command.name, one.command.needs] if one.kind == "command" else str(one.get("word", one.get("value", one.get("rule", one.get("place", "")))))
-		names.append(called.strip_edges() + ("*" if i == mini(chat._picked, found.size() - 1) else ""))
+		names.append(called.strip_edges() + ("*" if i == highlighted else ""))
 	return {
 		open = is_open, text = chat._text, caret = field.caret_column if field and field.has_focus() else null, held = HeldMouse.is_held(), options = ",".join(names),
 		fromEnd = roundi(lists[0]._room() - lists[0].scroll_vertical) if lists and not found else 0, high = chat._panel.size.y if is_open and is_instance_valid(chat._panel) else null,
