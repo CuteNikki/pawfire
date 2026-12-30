@@ -1,0 +1,73 @@
+import type { Film, Picture } from './facts';
+
+export interface NewsEntry {
+  id: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  title: string;
+  text: string;
+  film?: Film;
+  picture?: Picture;
+}
+
+/** What players got, the newest first. */
+export const NEWS: readonly NewsEntry[] = [
+  {
+    id: 'rebuilt',
+    date: '2026-12-30',
+    title: 'Pawfire, built anew',
+    text: "We built the whole game again. It runs more smoothly, and longer on phones without getting slow. Fire, water and snow look nicer, and your animal swims with real strokes and dozes off if you don't move for a while. Your characters, catches, friends and camp are all still there.",
+    film: 'dock',
+  },
+  {
+    id: 'wardrobe',
+    date: '2026-12-30',
+    title: 'A bigger wardrobe',
+    text: 'New clothes: a hoodie, pajamas, a dress, a festival robe, a dragon onesie and more. You can put on wings, a cape or a backpack, and a sleep mask, a fox mask or a flower on your face. Everything comes in any color.',
+    film: 'dancing',
+  },
+  {
+    id: 'chat-commands',
+    date: '2026-12-30',
+    title: 'More to type',
+    text: "Roll a dice with /roll, flip a coin with /flip, or tell everyone what you're doing with /me. /afk shows that you're away. Every emote works from the chat now, such as /wave.",
+  },
+  {
+    id: 'hats',
+    date: '2026-12-28',
+    title: 'Hats and glasses',
+    text: 'A party hat, a crown, a witch hat, antennae, a little sprout and more, and five pairs of glasses. There are six new mouths, too. And while someone writes, you see three dots above their head.',
+  },
+  {
+    id: 'camp-moderators',
+    date: '2026-12-28',
+    title: 'Help for your camp',
+    text: 'You can now pick friends who look after your camp with you. They can send someone out, and change the time and the weather. A history shows you who did what.',
+  },
+  {
+    id: 'same-butterfly',
+    date: '2026-12-27',
+    title: 'Look, a butterfly',
+    text: 'Birds, butterflies and fireflies are now in the same place for everyone, so you can show them to each other. Snowballs fly almost twice as far, and you hear them coming. In Settings > Privacy, you can download your data.',
+  },
+  {
+    id: 'holidays',
+    date: '2026-12-26',
+    title: 'Holidays all year',
+    text: "Next to Christmas, the island now celebrates Valentine's Day, Easter, Pride, Halloween and New Year. Each comes by itself when it's time. On December 31, look up after dark.",
+    film: 'christmas',
+  },
+  {
+    id: 'your-controls',
+    date: '2026-12-26',
+    title: 'Your keys, your thumbs',
+    text: 'Pick your own keys in Settings > Controls. On a phone, choose which thumb walks and how big the buttons are. You can also test your microphone, and make each player louder or quieter.',
+  },
+  {
+    id: 'online',
+    date: '2026-12-26',
+    title: 'The fire is lit',
+    text: 'Pawfire is online. There are 13 animals, a big island for everyone, camps of your own, fishing, cooking and four board games. Come and sit down.',
+    picture: 'crowd',
+  },
+];
