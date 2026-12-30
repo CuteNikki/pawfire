@@ -16,9 +16,15 @@ test('weather comes and goes, the same for everyone, and it suits the season', (
   for (const share of found) expect(share('clear')).toBeGreaterThan(0.35);
   expect(found.map((share) => share('snow') > 0)).toEqual(isWinter);
   // Much rarer than snow that just falls
-  expect(found.map((share) => share('blizzard') > 0)).toEqual(isWinter);
+  expect(found.map((share) => share('blizzard') > 0)).toEqual(isWinter.map((is, i) => is && SEASONS[i] !== 'newyear'));
   for (const share of found.filter((_, i) => isWinter[i])) expect(share('blizzard')).toBeLessThan(share('snow') / 2);
   expect(found.map((share) => share('rain') > 0)).toEqual(isWinter.map((is) => !is));
+});
+
+test('nothing hides the fireworks at New Year, unless someone picks it', () => {
+  const spells = Array.from({ length: 2000 }, (_, i) => weatherAt(weather, 'newyear', (i + 1) * SPELL));
+  expect([...new Set(spells)].sort()).toEqual(['clear', 'cloudy', 'snow']);
+  expect(weatherAt({ ...weather, picked: 'fog' }, 'newyear', SPELL)).toBe('fog');
 });
 
 test('weather someone has picked stays', () => {

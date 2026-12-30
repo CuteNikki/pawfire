@@ -19,6 +19,8 @@ const CHANCES := {
 	fall = [0.42, 0.22, 0.18, 0.04, 0.14, 0.0, 0.0],
 	winter = [0.42, 0.18, 0.0, 0.0, 0.06, 0.27, 0.07],
 }
+# What nobody would see the fireworks in, so it only comes to New Year if someone picks it
+const HIDES_FIREWORKS: Array[String] = ["fog", "blizzard"]
 # Lightning comes at some time in each of these, or not at all, in ms
 const LIGHTNING := { every = 8000.0, chance = 0.9, latest = 0.85 }
 # How far away lightning may be, from 0 to 1, to strike right off the beach, and to be seen as more than a glow in the clouds
@@ -40,7 +42,7 @@ static func weather_at(weather: Dictionary, season: String, now: float) -> Strin
 	var chances: Array = CHANCES[Season.nature_of(season)]
 	for i in WEATHERS.size():
 		left -= chances[i]
-		if left < 0: return WEATHERS[i]
+		if left < 0: return "clear" if season == "newyear" and WEATHERS[i] in HIDES_FIREWORKS else WEATHERS[i]
 	return "clear"
 
 # Makes its spells longer or shorter, beginning with the current one
