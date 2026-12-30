@@ -2,6 +2,9 @@ extends "res://tests/checks.gd"
 # Answers that come late, or only after nobody answered at first: such as after a computer woke up before its Wi-Fi did
 
 const PERSON := { name = "Ember" }
+const PIXELS := 8
+# How long each wait may take, in ms
+const PATIENCE := 10_000
 
 class FakeApi extends Api:
 	var is_up := false
@@ -33,6 +36,7 @@ func run() -> void:
 	await _knows_the_account()
 	await _comes_as_the_account()
 	await _leaves_the_next_question()
+	await _gets_the_picture()
 
 func _new_session(called: String) -> CountingSession:
 	var folder := "user://test-late-answers/" + called
@@ -102,3 +106,46 @@ func _leaves_the_next_question() -> void:
 	state.change({ &"asking": {}, &"phase": &"menu" })
 	ui.free()
 	Ui.game = UiGame.new()
+
+# Nobody is there to answer the first time. Whoever shows it hears once it's there.
+func _gets_the_picture() -> void:
+	var session := _new_session("picture")
+	var game := PawfireGame.new(session)
+	var door := TCPServer.new()
+	door.listen(0, "127.0.0.1")
+	var address := "http://127.0.0.1:%d/picture.png" % door.get_local_port()
+	var port := door.get_local_port()
+	door.stop()
+	var told := [0, 0]
+	var first := func() -> void:
+		told[0] += 1
+		game.picture_at(address, Callable())
+	var second := func() -> void: told[1] += 1
+	is_equal([game.picture_at(address, first), game.picture_at(address, second)], [null, null], "not there yet")
+	Engine.time_scale = 100.0
+	await _until(func() -> bool: return told == [1, 1], "both hear that it can be asked for again")
+	Engine.time_scale = 1.0
+	is_equal(door.listen(port, "127.0.0.1"), OK, "somebody is there now")
+	var image := Image.create_empty(PIXELS, PIXELS, false, Image.FORMAT_RGBA8)
+	var bytes := image.save_png_to_buffer()
+	_answer(door, "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: %d\r\n\r\n" % bytes.size(), bytes)
+	Engine.time_scale = 100.0
+	await _until(func() -> bool: return game.picture_at(address, Callable()) != null, "and it comes")
+	Engine.time_scale = 1.0
+	door.stop()
+	session.free()
+
+func _answer(door: TCPServer, head: String, body: PackedByteArray) -> void:
+	while door.is_listening():
+		if door.is_connection_available():
+			var line := door.take_connection()
+			line.put_data(head.to_utf8_buffer() + body)
+			_lines.append(line)
+		await process_frame
+
+var _lines: Array[StreamPeerTCP] = []
+
+func _until(is_so: Callable, what: String) -> void:
+	var began := Time.get_ticks_msec()
+	while not is_so.call() and Time.get_ticks_msec() - began < PATIENCE: await process_frame
+	is_true(is_so.call(), what)
