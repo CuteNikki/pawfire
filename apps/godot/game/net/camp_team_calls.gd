@@ -1,6 +1,6 @@
 class_name CampTeamCalls
 extends RefCounted
-# apps/game/src/camp-team.ts: what the owner of a camp and the camp moderators they picked can do there, and what was done. All of
+# What the owner of a camp and the camp moderators they picked can do there, and what was done. All of
 # these can be awaited. `camp` is OWN, or the code of the camp that the player helps with.
 
 const OWN := "mine"

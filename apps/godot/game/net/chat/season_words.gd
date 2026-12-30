@@ -1,5 +1,5 @@
 class_name SeasonWords
-# apps/game/src/season-words.ts: everything the game says about a season.
+# Everything the game says about a season.
 #   name
 #   about: what it's like, for picking it in the chat
 #   turned: what someone did who picked it

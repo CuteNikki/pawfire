@@ -1,6 +1,6 @@
 class_name Session
 extends Node
-# apps/game/src/session.ts and the parts of store.ts that are about the camp: what the game knows about the player, everyone else
+# What the game knows about the player, everyone else
 # and the camp, and everything it can tell the server. It draws nothing. Whoever shows something reads it from here, and hears
 # from `changed` when it's something else now.
 #

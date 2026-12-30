@@ -1,5 +1,5 @@
 class_name HistoryWords
-# apps/game/src/history-words.ts: what is in a camp's history and in that of the game's staff, in words. See CampTeam and
+# What is in a camp's history and in that of the game's staff, in words. See CampTeam and
 # Moderation for what the server says about it.
 
 const PARTS := {

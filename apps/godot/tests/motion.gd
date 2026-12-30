@@ -1,5 +1,5 @@
 extends "res://tests/checks.gd"
-# apps/game/src/game/remote-motion.test.ts
+# How others move here between what the server says of them
 
 func at(x: float, yaw := 0.0, speed := 0.0) -> Pose: return Pose.at(Vector3(x, 0, 0), yaw, speed)
 

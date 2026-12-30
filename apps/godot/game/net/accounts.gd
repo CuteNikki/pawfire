@@ -1,6 +1,6 @@
 class_name Accounts
 extends RefCounted
-# apps/game/src/account.ts and privacy.ts: finds out who plays, and keeps what they make theirs, on the server for those with an
+# Finds out who plays, and keeps what they make theirs, on the server for those with an
 # account, and on this device for everyone else.
 
 const ADDRESS := "/api/account"

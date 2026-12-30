@@ -1,6 +1,6 @@
 class_name ModerationCalls
 extends RefCounted
-# apps/game/src/moderation.ts: reporting someone, and what those who look after the whole game can do. What owners and camp
+# Reporting someone, and what those who look after the whole game can do. What owners and camp
 # moderators do at a camp is in CampTeamCalls. All of these can be awaited.
 
 const ADDRESS := "/api/moderation"

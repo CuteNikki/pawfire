@@ -1,5 +1,5 @@
 class_name Commands
-# apps/game/src/commands.ts: what can be typed into the chat after a slash, and what a line of it could become.
+# What can be typed into the chat after a slash, and what a line of it could become.
 #
 # Someone is { id, name, friend: the id of the friendship, for writing to them wherever they go, if they are a friend }.
 # A circle is those the player has something to do with, wherever they are:

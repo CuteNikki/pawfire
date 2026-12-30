@@ -1,6 +1,6 @@
 class_name Connection
 extends RefCounted
-# apps/game/src/net/connection.ts: the line to the game server, which picks itself up when it breaks. Whoever has one calls
+# The line to the game server, which picks itself up when it breaks. Whoever has one calls
 # `step` every frame, which is when everything below happens.
 
 # The first message of every connection is what `hello` returns, a dictionary, given whether it's back at the same camp

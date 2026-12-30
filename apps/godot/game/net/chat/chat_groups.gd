@@ -1,5 +1,5 @@
 class_name ChatGroups
-# apps/game/src/chat-groups.ts. A group is { key, lines }: what someone wrote in one go, which only needs their name and their
+# A group is { key, lines }: what someone wrote in one go, which only needs their name and their
 # picture once.
 
 static func is_same_sender(a: Dictionary, b: Dictionary) -> bool:

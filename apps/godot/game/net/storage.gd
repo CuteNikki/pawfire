@@ -1,6 +1,6 @@
 class_name Storage
 extends RefCounted
-# apps/game/src/storage.ts: what stays on this device. In the browser it's where Pawfire has always kept it, by the same names, so
+# What stays on this device. In the browser it's where Pawfire has always kept it, by the same names, so
 # that nobody loses their character. The program has a file for each.
 
 # What whoever plays without an account made theirs

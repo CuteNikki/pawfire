@@ -1,5 +1,5 @@
 class_name SoundRecipes
-# What there is to hear: apps/game/src/sound/recipes.ts and kinds.ts
+# What there is to hear
 
 # What the player sets the volume of
 const NATURE := &"nature"

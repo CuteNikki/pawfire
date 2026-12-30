@@ -1,6 +1,6 @@
 class_name ServerClock
 extends RefCounted
-# apps/game/src/game/remote-motion.ts: translates between the server's clock and this device's, both in ms
+# Translates between the server's clock and this device's, both in ms
 
 # How far behind the server other players are shown, in ms, so the next position is usually there already
 const PLAYBACK_DELAY := 150.0

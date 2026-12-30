@@ -1,6 +1,6 @@
 class_name RemoteMotion
 extends RefCounted
-# apps/game/src/game/remote-motion.ts: another player's recent positions, played back smoothly
+# Another player's recent positions, played back smoothly
 
 const INTERVAL := 1000.0 / Protocol.SEND_RATE
 # Nobody walks this far between two messages, in metres, or runs this fast, so they've been put somewhere else. Flying is one and

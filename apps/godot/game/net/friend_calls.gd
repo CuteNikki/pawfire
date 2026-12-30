@@ -1,6 +1,6 @@
 class_name FriendCalls
 extends RefCounted
-# apps/game/src/friends.ts: who the player's friends are, and what can be done about them. All of these can be awaited, and tell
+# Who the player's friends are, and what can be done about them. All of these can be awaited, and tell
 # in the chat how it went where that's said.
 
 const ADDRESS := "/api/friends"

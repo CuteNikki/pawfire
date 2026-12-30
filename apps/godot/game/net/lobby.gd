@@ -1,6 +1,6 @@
 class_name Lobby
 extends RefCounted
-# apps/game/src/lobby.ts: the line to the server from the menu that the game opens with, for the player's friends and party. Camps
+# The line to the server from the menu that the game opens with, for the player's friends and party. Camps
 # have one of their own. Those who haven't said who they are yet have none.
 
 # How long a new name or look has to stay before the others see it, in ms, as finding one takes a few clicks

@@ -1,6 +1,6 @@
 class_name PartyCalls
 extends RefCounted
-# apps/game/src/party.ts: the player's party. All of these can be awaited, say whether it worked, and tell in the chat how it went.
+# The player's party. All of these can be awaited, say whether it worked, and tell in the chat how it went.
 
 const ADDRESS := "/api/party"
 const PARTIES := "/api/parties"

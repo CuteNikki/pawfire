@@ -1,5 +1,5 @@
 class_name Mentions
-# apps/game/src/mentions.ts. A part of a message is { text, mention }: plain text, or someone's name, with an @ in front where
+# A part of a message is { text, mention }: plain text, or someone's name, with an @ in front where
 # someone wrote it.
 
 const NAME := "{name}"

@@ -1,6 +1,6 @@
 class_name CampCalls
 extends RefCounted
-# apps/game/src/camps.ts: which camps there are, the player's own, and which one is next. All that ask the server can be awaited.
+# Which camps there are, the player's own, and which one is next. All that ask the server can be awaited.
 
 const ADDRESS := "/api/camps"
 const OWN := "/api/camps/mine"

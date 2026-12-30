@@ -1,6 +1,6 @@
 class_name VoiceCalls
 extends RefCounted
-# apps/game/src/mutes.ts and volumes.ts: whose voice the player doesn't want to hear, and how loud everyone else's is
+# Whose voice the player doesn't want to hear, and how loud everyone else's is
 
 # How loud voices are, in percent of how they come in. Some microphones are quiet.
 const LEAST := 0

@@ -1,4 +1,4 @@
-/* The same colors and shapes as the game's menus, see apps/game/src/index.css */
+/* The same colors and shapes as the game's menus, see apps/godot/game/ui/base/ui_colors.gd */
 @font-face {
   font-family: 'Fredoka';
   src: url('/link/fredoka.woff2') format('woff2');
