@@ -43,6 +43,15 @@ static var begun_in: Variant = null
 const READING := 1000
 static var _asked_at := -READING
 
+# Whether the line is only something to say, also if it begins with a slash. That's so after a command such as /w has said whom it's for,
+# until it's sent or for someone else: everyone would hear of "/me loves you" otherwise.
+static var is_message := false:
+	set(on):
+		is_message = on
+		_taken = ""
+# What was in front of it then. The page of a phone can still have that when it tells about the next letter.
+static var _taken := ""
+
 # Whether the account ended while the player wrote, or had someone picked. They may still be writing on, for whoever that was.
 static var is_cut_off := false
 
@@ -52,8 +61,13 @@ static func follow(line: String) -> void:
 		begun_in = null
 		_asked_at = -READING
 	elif begun_in == null: begun_in = UiState.the.party.get("id", "")
-	if not Commands.is_reply(line): answers = null
+	if is_message or not Commands.is_reply(line): answers = null
 	elif answers == null: answers = circle().last
+
+# What a line asks for, see Commands.read
+static func read(line: String) -> Dictionary: return {} if is_message else Commands.read(line, others(), circle())
+
+static func is_command(line: String) -> bool: return line.begins_with("/") and not is_message
 
 # Whether they were asked just now, so nothing is sent yet
 static func is_asking() -> bool: return Time.get_ticks_msec() - _asked_at < READING
@@ -299,14 +313,14 @@ static func set_party(action: String, to := {}) -> void:
 
 # A line with whom it's for: who or what is picked, and what counted for it since it was begun
 static func with_readers(line: String) -> Dictionary:
-	return { text = line, to = UiState.the.whisper_to, is_party = UiState.the.to_party, begun_in = begun_in, answers = answers, meant = meant, seen = seen }
+	return { text = line, to = UiState.the.whisper_to, is_party = UiState.the.to_party, begun_in = begun_in, answers = answers, meant = meant, seen = seen, is_message = is_message }
 
 # The same for one that's sent now, to send it again later. Whoever a command such as /w writes to is picked then as well, and `said` is
 # the message without the command. Other commands have no `to`: they aren't for whoever is picked. Nothing for a message of which nobody
 # has said yet whom it's for.
 static func sent(line: String) -> Dictionary:
 	var kept := with_readers(line)
-	var asked := Commands.read(line, others(), circle())
+	var asked := read(line)
 	if asked.has("to"): kept.meant = asked.to
 	match asked.get("name", "" if asked.is_empty() else "error"):
 		"": return {} if needs_reader() else kept
@@ -337,7 +351,8 @@ static func secrecy_of(to: Dictionary, is_party: bool) -> int: return 2 if to el
 # Whoever a line such as "/w @name hello" is for is picked as soon as that's clear, and only the message stays: { text, at: where the
 # cursor goes }, or nothing. Nobody is picked who can't be written to, as the line says why once it's sent.
 static func take_reader(line: String, at: int) -> Dictionary:
-	if not line.begins_with("/"): return {}
+	if _taken and line.begins_with(_taken): return { text = line.substr(_taken.length()), at = maxi(at - _taken.length(), 0) }
+	if not is_command(line): return {}
 	var from := Commands.message_from(line, at, others(), circle())
 	if from < 0: return {}
 	var asked := Commands.read(line, others(), circle())
@@ -345,6 +360,8 @@ static func take_reader(line: String, at: int) -> Dictionary:
 	if not (UiState.the.party if is_party else is_there(asked.to)): return {}
 	# Before the text is another one, so that it's for nobody else at any time
 	UiState.the.change({ &"whisper_to": {} if is_party else asked.to, &"to_party": is_party })
+	is_message = true
+	_taken = line.left(from)
 	return { text = line.substr(from), at = maxi(at - from, 0) }
 
 # Whether others see that the player writes `text`: { on, to: the id of the only one who does, or "" }. Not for commands, nor for
@@ -352,7 +369,7 @@ static func take_reader(line: String, at: int) -> Dictionary:
 static func who_sees(text: String) -> Dictionary:
 	var state := UiState.the
 	var to: String = state.whisper_to.get("id", "")
-	var is_on: bool = text.strip_edges() and not text.begins_with("/") and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to) and Ui.game.relation_to(to) != "blocked")
+	var is_on: bool = text.strip_edges() and not is_command(text) and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to) and Ui.game.relation_to(to) != "blocked")
 	return { on = is_on, to = to if is_on else "" }
 
 # Whether nobody would hear of what was typed, see Commands.read
@@ -365,8 +382,13 @@ static func _is_lost(asked: Dictionary, line: String) -> bool:
 
 # What comes of a typed line: { text: what stays in the field, closes: whether the chat is done }
 static func send(line: String) -> Dictionary:
+	var next := _send(line)
+	if next.closes: is_message = false
+	return next
+
+static func _send(line: String) -> Dictionary:
 	if is_asking(): return { text = line, closes = false }
-	var asked := Commands.read(line, others(), circle())
+	var asked := read(line)
 	if asked.has("error"):
 		tell(asked.error, "error")
 		return { text = line, closes = false }
@@ -466,6 +488,7 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	var message := Texts.clean_text(typed, Protocol.MAX_CHAT_LENGTH)
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
+		is_message = is_message or line != typed
 		return { text = "", closes = false }
 	if Ui.game.is_blocking():
 		tell(BLOCKING, "error")
@@ -491,7 +514,9 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 		return keep
 	var message := Texts.clean_text(typed, Protocol.MAX_CHAT_LENGTH)
 	# Only a name so far, so the message comes next
-	if is_asked and not message: return { text = "", closes = false }
+	if is_asked and not message:
+		is_message = true
+		return { text = "", closes = false }
 	if message and is_cut_off:
 		is_cut_off = false
 		if not to: return _ask_first(SIGNED_OUT, line)
@@ -506,6 +531,7 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 
 # What a line up to the cursor could become, see Commands.suggest
 static func suggest(typed: String) -> Array[Dictionary]:
+	if is_message: return Commands.mentions(typed, others())
 	return Commands.suggest_readers(typed, circle()) if needs_reader() and not typed.begins_with("/") else Commands.suggest(typed, others_for(typed), circle())
 
 # The whole line that one of them stands for if picking it does what it says, or "". Those that only write something don't count.
@@ -528,6 +554,7 @@ static func complete(picked: Dictionary, typed: String, rest: String) -> Diction
 	match picked.kind:
 		"whisper":
 			UiState.the.change({ &"whisper_to": picked.someone, &"to_party": false })
+			is_message = typed.begins_with("/")
 			return write.call(rest.lstrip(" "), 0)
 		"to-party":
 			UiState.the.change({ &"whisper_to": {}, &"to_party": true })

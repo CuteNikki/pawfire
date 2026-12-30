@@ -506,8 +506,7 @@ static func message_from(line: String, at: int, others: Array, circle: Dictionar
 		from += length
 	if at <= from: return -1
 	while from < line.length() and not line[from].strip_edges(): from += 1
-	# That would be a command without what's in front of it
-	return -1 if line.substr(from).begins_with("/") else from
+	return from
 
 # Whether a line is a whole question, such as what time it is, and more would only change that
 static func is_question(line: String) -> bool:
@@ -614,8 +613,12 @@ static func suggest(typed: String, others: Array, circle: Dictionary = NOBODY) -
 		return people_from(found.get_string(1), found.get_string(4), people_for(action.to_lower(), others, circle).people)
 	found = begun_whisper.search(typed)
 	if found: for someone: Dictionary in named(found.get_string(1), people_for("whisper", others, circle).people): ways.append({ kind = "whisper", someone = someone })
-	if ways: return ways
-	found = begun_mention.search(typed)
+	return ways if ways else mentions(typed, others)
+
+# Whose name a message could have there
+static func mentions(typed: String, others: Array) -> Array[Dictionary]:
+	var ways: Array[Dictionary] = []
+	var found := begun_mention.search(typed)
 	if not found: return ways
 	var part := typed.substr(found.get_start() + 1)
 	for someone: Dictionary in named(part, others): ways.append({ kind = "mention", someone = someone, from = found.get_start(), whole = someone.name.to_lower() == part.to_lower() })

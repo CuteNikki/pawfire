@@ -334,6 +334,7 @@ func one_name_in_another(chat: ChatBox) -> void:
 			for left: int in [line.length(), place + names[1].length(), place + names[1].length() - 1, place + names[0].length() + 1, -1]:
 				state.change({ &"players": both, &"chat": [] })
 				Ui.game.set(way[1], {})
+				ChatTalk.write_to_everyone()
 				chat.open()
 				await _types(chat, "")
 				for i in line.length():
@@ -729,6 +730,11 @@ class Says:
 	var to_party: Array[String] = []
 	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}
+	# What everyone hears of that isn't a message
+	var did: Array[String] = []
+	func say_action(text: String) -> void: did.append(text)
+	func roll(of: String) -> void: did.append(of)
+	func change_sky(change: Dictionary) -> void: did.append(change.type)
 	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
 	# What the leader did, and to whom
 	var led: Array[String] = []

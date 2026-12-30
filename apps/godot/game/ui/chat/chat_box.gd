@@ -59,7 +59,9 @@ func mounted() -> void:
 func _hear(name: StringName) -> void:
 	ChatTalk.keep_up(name)
 	if name in [&"players", &"friends", &"party"]: _sent.keep_up(ChatTalk.found_again)
-	if name in [&"whisper_to", &"to_party"] and not _is_putting and not ChatTalk.is_keeping_up: _has_picked()
+	if name in [&"whisper_to", &"to_party"] and not _is_putting and not ChatTalk.is_keeping_up:
+		_has_picked()
+		ChatTalk.is_message = false
 	# The player picked it just now, so what's there already is for this party
 	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
@@ -96,6 +98,7 @@ func open(text := "") -> void:
 	if text and text != _text:
 		_text = text
 		_end_walk()
+		ChatTalk.is_message = false
 		_forget()
 		_seen.clear()
 		if is_open:
@@ -121,6 +124,7 @@ func close(is_sent := false) -> void:
 	if not is_open: return
 	is_open = false
 	_list = -1
+	if not _text: ChatTalk.is_message = false
 	# It's gone with the next frame, unless someone opens the chat again before that
 	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
@@ -141,7 +145,7 @@ func _input(event: InputEvent) -> void:
 # --- Typing
 
 # Whether there's something for whoever is picked, sent or not. Commands say themselves whom they are for.
-func has_message() -> bool: return _text.strip_edges() != "" and not _text.begins_with("/")
+func has_message() -> bool: return _text.strip_edges() != "" and not ChatTalk.is_command(_text)
 
 # Only what the player changes counts as writing, not that something else is drawn anew
 func _tell_writing() -> void:
@@ -251,9 +255,8 @@ func _submit() -> void:
 	var next := ChatTalk.send(line)
 	if next.text != line and kept.has("said"): _has_picked()
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
-	# Those are picked when it's brought back, so only the message is left of it, unless that would be a command then
-	if next.text != line and kept.has("said") and not kept.said.begins_with("/"):
-		kept = kept.merged({ text = kept.said, answers = null }, true) if kept.said else {}
+	# Those are picked when it's brought back, so only the message is left of it
+	if next.text != line and kept.has("said"): kept = kept.merged({ text = kept.said, answers = null, is_message = true }, true) if kept.said else {}
 	if kept and not ChatTalk.is_asking(): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
@@ -295,6 +298,7 @@ func _go_through(way: int) -> bool:
 func _put(line: Dictionary) -> void:
 	var readers := line if line.has("to") and line.text else _sent.picked
 	_pick(readers.to, readers.is_party)
+	ChatTalk.is_message = line.is_message
 	_text = line.text
 	_field.shown = _text
 	_field.caret_column = line.get("at", _text.length())
@@ -308,6 +312,7 @@ func _put(line: Dictionary) -> void:
 	_closed_for = line.get("closed_for", _text)
 
 func _pick(to: Dictionary, is_party: bool) -> void:
+	ChatTalk.is_message = false
 	_is_putting = true
 	UiState.the.change({ &"whisper_to": to, &"to_party": is_party })
 	_is_putting = false
