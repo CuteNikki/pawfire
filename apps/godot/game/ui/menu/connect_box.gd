@@ -40,13 +40,13 @@ func render() -> Variant:
 		return H.column([
 			H.text("Go on in your browser. The Discord you pick there gets connected to the Pawfire account of %s." % Ui.game.steam_name(), &"Large"),
 			H.grid(2, [
-				H.button("Open again", &"Primary", Ui.game.open_connect, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
-				H.button("Cancel", &"Outline", Ui.game.cancel_connect, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
+				H.button("Open again", &"Primary", Ui.game.open_connect, { &"is_rash": true, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
+				H.button("Cancel", &"Outline", Ui.game.cancel_connect, { &"is_rash": true, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 			]),
 		], 16)
 	var problem: String = TAKEN[to] if how == "taken" else PROBLEMS.get(how, "")
 	if "%s" in problem: problem = problem % NAMES[to]
-	var more := { &"least": Vector2(0, 40), &"is_off": how == "starting" }
+	var more := { &"least": Vector2(0, 40), &"is_off": how == "starting", &"is_rash": true }
 	if to == "discord": more[&"icon"] = &"discord"
 	var player := Ui.game.steam_name()
 	return H.column([

@@ -64,8 +64,10 @@ func mounted() -> void:
 	watch_screen()
 	watch_settings(&"keys", &"show_keys")
 	UiState.the.changed.connect(_follow_phase)
+	UiState.the.changed.connect(_follow_account)
 	add_child(_behind)
 	visibility_changed.connect(func() -> void: if not is_visible_in_tree(): _behind.cover(Rect2()))
+	_was_signed_in = UiState.the.is_signed_in()
 	if UiState.the.has_sign_in_failed: page = &"account"
 
 func _is_home() -> bool: return UiState.the.is_in_menu()
@@ -82,8 +84,19 @@ func _follow_phase(what: StringName) -> void:
 	if what != &"phase" or _was_home == _is_home(): return
 	_was_home = _is_home()
 	is_introducing = false
-	is_unasked = _is_home() and page == &""
+	is_unasked = _is_home() and (is_unasked or page == &"")
 	page = &""
+
+# The button to sign out is gone then, and nobody signs in again by pressing the same key a few more times
+var _was_signed_in := false
+func _follow_account(what: StringName) -> void:
+	if what != &"account": return
+	var is_out := _was_signed_in and UiState.the.is_guest()
+	_was_signed_in = UiState.the.is_signed_in()
+	if not is_out or page == &"" and not _is_home(): return
+	is_unasked = true
+	var on := get_viewport().gui_get_focus_owner()
+	if on and is_ancestor_of(on): on.release_focus()
 
 # --- Going from page to page
 
