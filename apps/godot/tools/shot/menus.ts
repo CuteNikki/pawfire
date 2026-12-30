@@ -23,7 +23,7 @@ const screenOf = (size: string) => {
   return { viewport: { width, height }, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone };
 };
 
-const file = (name: string, size: string, theme: string) => `${name.replaceAll(':', '-')}-${size}-${theme}`;
+const file = (name: string, size: string, theme: string) => `${name.replaceAll(/[:/]/g, '-')}-${size}-${theme}`;
 
 async function godot(browser: Browser) {
   if (!process.argv.includes('--no-export')) {
