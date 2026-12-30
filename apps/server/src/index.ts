@@ -425,8 +425,10 @@ const server = Bun.serve<SocketData>({
         }
         // Nobody is told that it did nothing
         if ((event.type === 'touch' || event.type === 'offer') && friends?.areApart(data.id, event.to)) return;
-        const whispersTo = event.type === 'chat' && data.camp?.reaches(data.id, event.to ?? '') ? event.to : undefined;
-        if (whispersTo !== undefined && friends?.hears(whispersTo, data.id) === false) {
+        const whispersTo = event.type === 'chat' ? event.to : undefined;
+        // Someone who has left hears nothing either, and has another id once they are back. It sounds the same for those that nobody sees.
+        const isHeard = (by: string) => data.camp?.reaches(data.id, by) && friends?.hears(by, data.id) !== false;
+        if (whispersTo !== undefined && !isHeard(whispersTo)) {
           const closed: ServerEvent = { type: 'whisper-closed', to: whispersTo };
           socket.send(JSON.stringify(closed));
           return;

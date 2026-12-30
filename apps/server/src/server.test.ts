@@ -246,6 +246,23 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [back, stranger]) close();
   });
 
+  test('a whisper to someone who has come back as someone else reaches nobody, and says so', async () => {
+    const [anna, ben] = [await connect(null), await connect(null)];
+    const [me, was] = [await anna.join(null), await ben.join(null)];
+    anna.does({ type: 'chat', text: 'Psst', to: was });
+    await until(() => ben.get('chat').length > 0);
+    ben.close();
+    await until(() => anna.get('left').some(({ id }) => id === was));
+    const back = await connect(null);
+    await back.join(null);
+    anna.does({ type: 'chat', text: 'Still there?', to: was });
+    await until(() => anna.get('whisper-closed').length > 0);
+    expect(anna.get('whisper-closed')).toEqual([{ type: 'whisper-closed', to: was }]);
+    expect(anna.get('chat')).toMatchObject([{ id: me, text: 'Psst', to: was }]);
+    expect(back.get('chat')).toEqual([]);
+    for (const { close } of [anna, back]) close();
+  });
+
   test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {
     const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
     const [annas, bens] = [await connect(anna), await connect(ben)];
