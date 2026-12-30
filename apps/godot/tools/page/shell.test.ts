@@ -115,3 +115,13 @@ test('one number counts everything while it loads, and never goes back', async (
   game.pawfireWaits(true);
   expect(light()).toBe(1);
 });
+
+test('the paw that waits for a press is drawn picture by picture', async () => {
+  const { game, paw, draw } = await load();
+  game.pawfireWaits(false);
+  const sizes = [0, 600, 1100, 1600, 2600].map((now) => {
+    draw(now);
+    return Number(/scale\((.*)\)/.exec(paw.style.transform)?.[1]);
+  });
+  expect(sizes.map((size) => size.toFixed(2))).toEqual(['1.00', '1.00', '1.05', '1.10', '1.00']);
+});
