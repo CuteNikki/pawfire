@@ -12,7 +12,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _same_names, _another_camp, _in_the_menu, _another_account]:
+	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _same_names, _another_camp, _in_the_menu, _another_account]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -281,6 +281,78 @@ func _back_to_whom() -> void:
 	is_equal([await _goes([KEY_UP]), _reader()], ["/volume @Cat 50", "b"], "a command leaves that alone")
 	await _enter()
 	is_equal(_reader(), "b", "also once it's sent")
+
+const BEE := { id = "b", name = "Bee" }
+const CAT := { id = "c", name = "Cat" }
+
+func _pick(one: Dictionary) -> void: UiState.the.change({ &"whisper_to": one, &"to_party": false })
+
+# Whoever is picked while a line from before is in the field is whom they write to after it
+func _picks_meanwhile() -> void:
+	for line: String in ["hello", "/roll", "/flip"]: await _sends(line)
+	_pick(BEE)
+	await _goes([KEY_UP])
+	_pick(CAT)
+	is_equal([await _goes([KEY_UP]), _reader()], ["/roll", "c"], "Cat stays picked at the next command")
+	is_equal([await _goes([KEY_UP]), _reader()], ["hello", "everyone"], "the line for everyone still is")
+	await _enter()
+	is_equal(_reader(), "c", "and Cat is there again after it")
+	await _letters("psst")
+	await _enter()
+	is_equal(_read(), [["hello", "hello"], { c = "psst" }, {}, []], "so the next one is for Cat")
+	# Nor does what was picked before come back, if that's everyone now
+	_pick(BEE)
+	is_equal([await _goes([KEY_UP]), _reader()], ["psst", "c"], "what Cat got")
+	ChatTalk.write_to_everyone()
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["", "everyone"], "Bee isn't back")
+
+# It's still the same one, also under another name, and that's no reason to forget whom they picked
+func _renamed_meanwhile() -> void:
+	await _sends("hello")
+	_pick(BEE)
+	await _sends("psst")
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), b = _one("b", "Beatrice"), c = _one("c", "Cat") } })
+	is_equal([await _goes([KEY_UP]), _reader()], ["hello", "everyone"], "a line for everyone")
+	await _enter()
+	is_equal(UiState.the.whisper_to, { id = "b", name = "Beatrice" }, "Bee is picked again, as they are called now")
+	await _letters("secret")
+	await _enter()
+	is_equal(_read(), [["hello", "hello"], { b = "secret" }, {}, []], "and only they read the next one")
+	# The same at the next camp
+	await _begin()
+	UiState.the.change({ &"friends": _friend("b") })
+	await _sends("hello")
+	_pick(ChatTalk.whispered("b", "Bee"))
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), n = _one("n", "Bee") } })
+	UiState.the.change({ &"friends": _friend("n") })
+	await _enter()
+	is_equal(_reader(), "n", "whoever is a friend goes by another id there")
+
+# Whom a line from before is for can be picked on purpose
+func _picks_the_same() -> void:
+	for way: String in ["/pc ", "/pc", "/w @Bee ", "/w @Bee"]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p"), &"to_party": way.begins_with("/pc") })
+		if way.begins_with("/w"): _pick(BEE)
+		await _sends("before")
+		_pick(CAT)
+		is_equal([await _goes([KEY_UP]), _reader()], ["before", "party" if way.begins_with("/pc") else "b"], "a line from before")
+		chat._field.select_all()
+		await _letters(way)
+		if not way.ends_with(" "): await _enter()
+		await _letters("secret")
+		Ui.game.whispers.clear()
+		Ui.game.to_party.clear()
+		await _enter()
+		is_equal(_read(), [[], {}, {}, ["secret"]] if way.begins_with("/pc") else [[], { b = "secret" }, {}, []], "'%s' over it, and not Cat again" % way)
+
+# As someone types, a frame for each letter
+func _letters(text: String, waits := true) -> void:
+	for letter in text:
+		_press(KEY_NONE, letter)
+		if waits: await process_frame
 
 # Somebody else may have the name by now
 func _same_names() -> void:

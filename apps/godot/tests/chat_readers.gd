@@ -13,12 +13,6 @@ func run() -> void:
 		await part.call()
 	ui.free()
 
-# As someone types, a frame for each letter
-func _letters(text: String, waits := true) -> void:
-	for letter in text:
-		_press(KEY_NONE, letter)
-		if waits: await process_frame
-
 func _now() -> Array: return [chat._field.text, _reader()]
 
 func _by_keys() -> void:

@@ -21,6 +21,9 @@ const UNHEARD := "You aren't connected right now. Send it again in a moment"
 # The commands that do nothing without a connection. All others work anyway, are told once it's back, or say themselves if they failed.
 const CONNECTED: Array[String] = ["me", "roll", "flip", "announce", "respawn", "snowball", "cook", "pat", "hug", "fly", "vanish", "goto", "bring"]
 
+# Whether whoever is picked changes only in what they go by, and stays the same one
+static var is_keeping_up := false
+
 # Whom the player picked for the line they write, see Commands
 static var meant := {}
 # And everyone who was there to pick from meanwhile
@@ -101,7 +104,9 @@ static func keep_up(what: StringName) -> void:
 		&"players", &"friends", &"party":
 			wrote = found_again(wrote)
 			if answers: answers = found_again(answers)
+			is_keeping_up = true
 			state.change({ &"whisper_to": found_again(state.whisper_to) })
+			is_keeping_up = false
 
 static func _is_last(one: Dictionary) -> bool: return Commands.same_person(one, wrote)
 

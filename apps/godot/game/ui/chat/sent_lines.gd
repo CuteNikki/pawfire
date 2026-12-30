@@ -12,8 +12,8 @@ var _lines: Array[Dictionary] = []
 # The same with what's being typed at its end, while the player goes through them. What they change stays changed until they are done.
 var _walk: Array[Dictionary] = []
 var _at := 0
-# Whether they picked meanwhile whom they write to
-var has_picked := false
+# Whom they picked last, { to, is_party }, which the lines they go through don't change. The next message is for them again.
+var picked := {}
 
 func add(line: Dictionary) -> void:
 	if _lines and _is_same(_lines[-1], line): _lines.pop_back()
@@ -49,7 +49,7 @@ func go(way: int, now: Dictionary, can_go: Callable) -> Dictionary:
 		if _walk and _walk[-1].text == now.text: _walk.pop_back()
 		_walk.append(now)
 		_at = _walk.size() - 1
-		has_picked = false
+		picked = { to = now.to, is_party = now.is_party }
 	elif _walk[_at].has("typed") or _walk[_at].text != now.text: _walk[_at] = now
 	now.typed = true
 	var next := _at + way
@@ -63,6 +63,7 @@ func go(way: int, now: Dictionary, can_go: Callable) -> Dictionary:
 # Everyone goes by another id at another camp
 func keep_up(find: Callable) -> void:
 	var found := {}
+	if picked: picked.to = find.call(picked.to)
 	for line in _lines + _walk:
 		for part: String in ["to", "answers", "meant"]:
 			var one: Variant = line.get(part)

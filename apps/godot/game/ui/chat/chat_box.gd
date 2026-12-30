@@ -59,7 +59,7 @@ func mounted() -> void:
 func _hear(name: StringName) -> void:
 	ChatTalk.keep_up(name)
 	if name in [&"players", &"friends", &"party"]: _sent.keep_up(ChatTalk.found_again)
-	if name in [&"whisper_to", &"to_party"] and not _is_putting: _sent.has_picked = true
+	if name in [&"whisper_to", &"to_party"] and not _is_putting and not ChatTalk.is_keeping_up: _has_picked()
 	# The player picked it just now, so what's there already is for this party
 	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
@@ -169,7 +169,9 @@ func _hear_typed(text: String) -> void:
 	_type(text)
 	ChatTalk.seen = _seen.values()
 	var next := ChatTalk.take_reader(text, _field.caret_column)
-	if next: _write(next.merged({ closes = false }))
+	if not next: return
+	_has_picked()
+	_write(next.merged({ closes = false }))
 
 func _forget() -> void:
 	_choice = {}
@@ -247,6 +249,7 @@ func _submit() -> void:
 	ChatTalk.seen = _seen.values()
 	var kept := ChatTalk.sent(line) if line.strip_edges() else {}
 	var next := ChatTalk.send(line)
+	if next.text != line and kept.has("said"): _has_picked()
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
 	# Those are picked when it's brought back, so only the message is left of it, unless that would be a command then
 	if next.text != line and kept.has("said") and not kept.said.begins_with("/"):
@@ -261,6 +264,7 @@ func _complete(picked: Dictionary) -> void:
 	_list = -1
 	var line := ChatTalk.line_of(picked)
 	var next := ChatTalk.complete(picked, _typed(), _text.substr(_typed().length()))
+	if picked.kind in ["whisper", "to-party"]: _has_picked()
 	if line and not next.text:
 		_sent.add(ChatTalk.sent(line))
 		_end_walk()
@@ -287,9 +291,9 @@ func _go_through(way: int) -> bool:
 	if line: _put(line)
 	return _sent.is_walking()
 
-# Has a line in the field as it was, with whom it's for. Commands are for whoever was picked before.
+# Has a line in the field as it was, with whom it's for. Commands aren't for anyone who is picked, and nor is nothing.
 func _put(line: Dictionary) -> void:
-	var readers := line if line.has("to") else _sent.draft()
+	var readers := line if line.has("to") and line.text else _sent.picked
 	_pick(readers.to, readers.is_party)
 	_text = line.text
 	_field.shown = _text
@@ -310,9 +314,11 @@ func _pick(to: Dictionary, is_party: bool) -> void:
 
 # A line for more to read than those who were picked before doesn't make the next one be for all of them too
 func _pick_back() -> void:
-	var before := _sent.draft()
-	if _sent.has_picked or ChatTalk.secrecy_of(before.to, before.is_party) <= ChatTalk.secrecy_of(UiState.the.whisper_to, UiState.the.to_party): return
-	_pick(before.to, before.is_party)
+	var before := _sent.picked
+	if ChatTalk.secrecy_of(before.to, before.is_party) > ChatTalk.secrecy_of(UiState.the.whisper_to, UiState.the.to_party): _pick(before.to, before.is_party)
+
+# The player says whom they write to, which may be whoever the line in the field is for already
+func _has_picked() -> void: _sent.picked = { to = UiState.the.whisper_to, is_party = UiState.the.to_party }
 
 func _end_walk() -> void:
 	if _sent.is_walking(): _pick_back()
