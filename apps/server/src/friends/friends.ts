@@ -243,6 +243,7 @@ export class Friends {
     if (!visit?.account || isHidden === visit.wasHidden) return;
     visit.wasHidden = isHidden;
     this.hide(visit.account);
+    if (isHidden) this.uninvite(visit.account, visit.camp);
     this.onVanished(visit.account);
     this.warn(visit);
     // Friends elsewhere only knew if they see where they are
@@ -253,6 +254,11 @@ export class Friends {
   /** Whoever someone wrote to doesn't see them because of that anymore. */
   private hide(account: string) {
     for (const pair of this.wrote) if (pair.startsWith(account)) this.wrote.delete(pair);
+  }
+
+  /** Nobody is invited anymore to a camp by someone who isn't there, or whom nobody sees there. */
+  private uninvite(account: string, camp: Camp | null) {
+    for (const [who, where] of this.invites) if (who.startsWith(account) && where === camp) this.invites.delete(who);
   }
 
   private befriend(account: string, other: string) {
@@ -327,9 +333,7 @@ export class Friends {
       this.known.delete(account);
       this.hide(account);
     }
-    if (this.where(account)?.camp !== camp) {
-      for (const [who, where] of this.invites) if (who.startsWith(account) && where === camp) this.invites.delete(who);
-    }
+    if (this.where(account)?.camp !== camp) this.uninvite(account, camp);
     if (seers) for (const other of seers) this.tell(other, null);
     else await this.tellOthers(account, null, isHidden, camp);
   }

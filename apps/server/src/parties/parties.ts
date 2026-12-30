@@ -24,6 +24,8 @@ interface Member {
   /** Since when they don't have the game open, or null while they do. */
   awaySince: number | null;
   chats: RateLimit;
+  /** What they heard last about the party. */
+  told: Party | null;
 }
 
 interface Group {
@@ -77,7 +79,9 @@ export class Parties {
     };
     friends.onVanished = (account) => {
       const mine = this.groupOf(account);
-      if (mine) this.tellInvited(mine.group, account);
+      if (!mine) return;
+      this.tellSeers(mine.group);
+      this.tellInvited(mine.group, account);
     };
     friends.onTie = (account, other) => this.retie(account, other);
     friends.membersWith = (account) => this.groupOf(account)?.group.members ?? [];
@@ -131,13 +135,21 @@ export class Parties {
       invite.told = player;
       return [{ id, name: by.name, look: by.look, player, friend: invite.friend }];
     });
-    const event: ServerEvent = { type: 'party', party: mine && this.describe(mine.group, mine.me), invites, news };
+    const party = mine && this.describe(mine.group, mine.me);
+    if (mine) mine.me.told = party;
+    const event: ServerEvent = { type: 'party', party, invites, news };
     // The menu may be open in another window
     for (const visit of visits) visit.send(event);
   }
 
   private tellAll({ members }: Group, news: PartyNews | null = null, except?: string) {
     for (const { account } of members) this.tell(account, account === except ? null : news);
+  }
+
+  /** Someone vanished or can be seen again. Members who see them just as before would notice by hearing of it. */
+  private tellSeers(group: Group) {
+    for (const member of group.members)
+      if (!Bun.deepEquals(member.told, this.describe(group, member))) this.tell(member.account);
   }
 
   /** Those someone has invited hear by what id they see them now. */
@@ -351,6 +363,7 @@ export class Parties {
       comesAlong: true,
       awaySince: null,
       chats: new RateLimit(5, 5000, this.now()),
+      told: null,
     };
   }
 

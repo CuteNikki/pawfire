@@ -308,6 +308,46 @@ test('nobody is invited who does not want to be, or does not want to be seen', a
   expect(friends.isInParty('anna', 'ben')).toBe(false);
 });
 
+test('a member who vanishes looks just like one who went to another camp', async () => {
+  const [anna, ben] = await together('ben');
+  const ghost = { hidden: false };
+  const cleo = await go('cleo', everyones, undefined, () => ghost.hidden);
+  await parties.invite('anna', 'cleo');
+  parties.join('cleo', cleo.inviteId());
+  const seen = () => [anna, ben].map((visit) => visit.party()?.members.find(({ name }) => name === 'cleo'));
+  expect(seen().map((one) => one?.player)).toEqual([cleo.player, cleo.player]);
+  // Being asked to come there tells no more than that either
+  expect(await friends.invite('cleo', 'anna')).toBe(true);
+  const there = await go('ben', hidden, ben);
+  const [before, bensBefore] = [anna.told(), there.told()];
+  ghost.hidden = true;
+  await friends.vanish(cleo.player);
+  const away = { player: null, camp: null, isOnline: true, inMenu: false };
+  expect(seen()[0]).toMatchObject(away);
+  expect(anna.told()).toBe(before + 1);
+  ghost.hidden = false;
+  await friends.vanish(cleo.player);
+  expect(seen()[0]).toMatchObject({ player: cleo.player });
+  // Ben sees from elsewhere where she is, and no more once she's hidden
+  expect(there.told()).toBe(bensBefore + 2);
+  await go('cleo', hidden, cleo);
+  expect(seen()[0]).toMatchObject(away);
+});
+
+test('nobody in a party hears that someone vanished whom they do not see anyway', async () => {
+  const [anna] = await together('ben');
+  const ghost = { hidden: false };
+  const cleo = await go('cleo', hidden, undefined, () => ghost.hidden);
+  await parties.invite('anna', 'cleo');
+  parties.join('cleo', cleo.inviteId());
+  const before = anna.told();
+  for (const hidden of [true, false]) {
+    ghost.hidden = hidden;
+    await friends.vanish(cleo.player);
+  }
+  expect(anna.told()).toBe(before);
+});
+
 test('an invite says who of those with the same name it is from', async () => {
   const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
   const stranger = await go('stranger', everyones);
