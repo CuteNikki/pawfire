@@ -557,6 +557,7 @@ setInterval(() => {
   camps.goOn();
   moderation?.goOn();
   team?.goOn();
+  friends?.goOn();
   parties?.goOn();
 }, 1000);
 

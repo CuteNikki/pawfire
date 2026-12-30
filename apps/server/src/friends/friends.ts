@@ -64,7 +64,7 @@ export class Friends {
   private visits = new Map<string, Present>();
   /** By who they are, for as long as they play. */
   private known = new Map<string, Known>();
-  /** When accounts were last here. */
+  /** When accounts were last here, for as long as that matters. */
   private left = new Map<string, number>();
   /** The camps people have invited their friends to, by the accounts of both. They count for as long as they stay there. */
   private invites = new Map<string, Camp>();
@@ -296,6 +296,16 @@ export class Friends {
   areApart(player: string, to: string) {
     const [one, other] = [this.visits.get(player), this.visits.get(to)];
     return one !== undefined && other !== undefined && (this.hasBlocked(one, other) || this.hasBlocked(other, one));
+  }
+
+  /** For calling every now and then: nobody has to know longer than that when someone was here. */
+  goOn() {
+    for (const [account, at] of this.left) if (this.now() - at > AWAY) this.left.delete(account);
+  }
+
+  /** How many are remembered who left. */
+  get gone() {
+    return this.left.size;
   }
 
   /** Someone left a camp, maybe for another one. The camp still has to know whether anyone saw them there. */
