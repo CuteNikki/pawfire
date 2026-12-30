@@ -10,8 +10,6 @@
 A cozy little island for you and your friends.<br>
 Go fishing, dance together, or just sit by the fire.
 
-### [pawfire.xyz](https://pawfire.xyz)
-
 [Play now](https://play.pawfire.xyz) &nbsp;·&nbsp; [Download](https://pawfire.xyz/download) &nbsp;·&nbsp; [How to play](https://pawfire.xyz/guide) &nbsp;·&nbsp; [News](https://pawfire.xyz/news)
 
 <a href="https://pawfire.xyz">
