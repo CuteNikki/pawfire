@@ -4,7 +4,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { CLOSE_AGAIN, randomLook, type CampListing, type ClientEvent, type ServerEvent } from '@campfire/shared';
+import {
+  CLOSE_AGAIN,
+  CLOSE_BANNED,
+  CLOSE_KICKED,
+  randomLook,
+  type CampListing,
+  type ClientEvent,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { openDatabase } from './database';
 
@@ -93,7 +101,7 @@ describe.skipIf(!url)('the server', () => {
     return (made.body as CampListing).code ?? '';
   }
   /** Opens a connection, which isn't at a camp until it joins one. */
-  async function connect(who: Someone) {
+  async function connect(who: Someone | null) {
     const socket = new Connection(new URL('/ws', address).href, { headers: headersOf(who) });
     const heard: ServerEvent[] = [];
     const seen: { closed: number | null } = { closed: null };
@@ -107,7 +115,14 @@ describe.skipIf(!url)('the server', () => {
     const get = <Type extends ServerEvent['type']>(type: Type) =>
       heard.filter((event): event is Extract<ServerEvent, { type: Type }> => event.type === type);
     const join = async (camp: string | null, hidden = false) => {
-      does({ type: 'join', name: who.name, look: randomLook(), camp, browser: null, ...(hidden && { hidden }) });
+      does({
+        type: 'join',
+        name: who?.name ?? 'Guest',
+        look: randomLook(),
+        camp,
+        browser: null,
+        ...(hidden && { hidden }),
+      });
       await until(() => get('welcome').length > 0);
       return get('welcome')[0]?.you ?? '';
     };
@@ -207,5 +222,45 @@ describe.skipIf(!url)('the server', () => {
     there.close();
     await Bun.sleep(MOMENT);
     expect((await open(ben, '/join')).to).toBe('/?camp=everyone');
+  });
+
+  test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    await annas.join(null);
+    const player = await bens.join(null);
+    await Bun.sleep(MOMENT);
+    const measure = { player, reason: 'spam', note: 'Too many of them' };
+    const kick = { ...measure, measure: 'kick', hours: null };
+    expect((await ask(dev, 'POST', 'moderation/measures', kick)).body).toEqual({ result: 'done' });
+    await until(() => bens.get('measure').length > 0);
+    await until(() => annas.get('left').some(({ id }) => id === player));
+    bens.does({ type: 'chat', text: 'Still here' });
+    bens.does({ type: 'ping' });
+    annas.does({ type: 'chat', text: 'Is he gone?' });
+    await until(() => annas.get('chat').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(bens.seen.closed).toBeNull();
+    expect(bens.get('measure')).toMatchObject([{ measure: 'kick', reason: 'spam', note: 'Too many of them' }]);
+    expect(annas.get('chat').map(({ text }) => text)).toEqual(['Is he gone?']);
+    expect([bens.get('chat'), bens.get('pong')]).toEqual([[], []]);
+    await until(() => bens.seen.closed === CLOSE_KICKED);
+
+    // The same for those in the menu, and at every new try.
+    const waiting = await connect(ben);
+    waiting.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
+    const back = await connect(ben);
+    const ban = { ...measure, player: await back.join(null), measure: 'game', hours: 1 };
+    await Bun.sleep(MOMENT);
+    expect((await ask(dev, 'POST', 'moderation/measures', ban)).body).toEqual({ result: 'done' });
+    const again = await connect(ben);
+    again.does({ type: 'join', name: 'ben', look: randomLook(), camp: null, browser: null });
+    for (const line of [back, waiting, again]) {
+      await until(() => line.get('measure').length > 0);
+      expect(line.seen.closed).toBeNull();
+    }
+    for (const line of [back, waiting, again]) await until(() => line.seen.closed === CLOSE_BANNED);
+    expect(back.get('measure')).toMatchObject([{ measure: 'game', reason: 'spam', lifted: false }]);
+    annas.close();
   });
 });

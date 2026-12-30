@@ -64,6 +64,10 @@ interface SocketData {
   /** For those in the menu: how often they can change who they are, and whether they have been let in there. */
   menu: RateLimit | null;
   waits: boolean;
+  /** When they were told what was done about them, or -Infinity. */
+  toldAt: number;
+  /** Nobody listens to them anymore, and they hear nothing, even if the connection isn't closed yet. */
+  isGone: boolean;
 }
 type Socket = Bun.ServerWebSocket<SocketData>;
 
@@ -74,6 +78,9 @@ const MENU_CHANGES = [10, 5000] as const;
 const PING = 'ping';
 /** How often it looks how good the connections are, in ms. */
 const PING_EVERY = 3000;
+
+/** How long someone has to read why they are sent out, in ms. The game loses what comes right before the end of its connection. */
+const READS = 1000;
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
@@ -164,10 +171,40 @@ function textOf(event: ServerEvent) {
   return last.text;
 }
 
+function tell(socket: Socket, event: ServerEvent) {
+  if (socket.data.isGone) return;
+  if (event.type === 'measure') socket.data.toldAt = performance.now();
+  socket.send(event.type === 'moves' ? packMoves(event) : textOf(event));
+}
+
+const isHere = ({ readyState, data }: Socket) => readyState === WebSocket.OPEN && !data.isGone;
+
+/** Everything goes on without them. */
+function forget(data: SocketData) {
+  if (data.isGone) return;
+  data.isGone = true;
+  data.camp?.leave(data.id);
+  sockets.delete(data.id);
+  programs.close(data.id);
+  void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
+  moderation?.leave(data.id);
+  friends?.leave(data.id).catch(cantTell);
+  void whoIs(data).then((who) => who && parties?.leave(who));
+}
+
+/** Sends someone away for good. They are gone at once, but only hear of it when they had the time to read why. */
+function sendAway(socket: Socket, code: number, reason: string) {
+  if (socket.data.isGone) return;
+  forget(socket.data);
+  const wait = socket.data.toldAt + READS - performance.now();
+  if (wait > 0) setTimeout(() => socket.close(code, reason), wait);
+  else socket.close(code, reason);
+}
+
 async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }>) {
   const camp = await camps.find(event.camp);
   if (!camp) {
-    socket.close(CLOSE_GONE, 'There is no such camp');
+    sendAway(socket, CLOSE_GONE, 'There is no such camp');
     return;
   }
   const { id, address } = socket.data;
@@ -178,28 +215,28 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   const known: Person = { ...guest, visitor: waits ? await socket.data.visitor : null };
   const account = known.visitor?.id ?? null;
   const role = known.visitor?.role ?? null;
-  const send = (out: ServerEvent) => void socket.send(out.type === 'moves' ? packMoves(out) : textOf(out));
+  const send = (out: ServerEvent) => tell(socket, out);
   if (moderation?.letsIn(known, send) === false) {
-    socket.close(CLOSE_BANNED, 'They are banned');
+    sendAway(socket, CLOSE_BANNED, 'They are banned');
     return;
   }
   if (camp.about.accountsOnly && account === null) {
-    socket.close(CLOSE_GUEST, 'This camp is only for players with an account');
+    sendAway(socket, CLOSE_GUEST, 'This camp is only for players with an account');
     return;
   }
   const who = { player: id, name, look, browser, address };
   // Those who look after the game get in everywhere
   if (!role && ((await friends?.isUnwanted({ ...who, account }, camp)) || (await doors?.isShut(camp, known)))) {
-    socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
+    sendAway(socket, CLOSE_BLOCKED, 'The owner does not want them there');
     return;
   }
   // They may have left while this took its time
-  if (socket.readyState !== WebSocket.OPEN) return;
+  if (!isHere(socket)) return;
   if (!role && !camp.hasRoomFor(account)) {
-    socket.close(CLOSE_FULL, 'The camp is full');
+    sendAway(socket, CLOSE_FULL, 'The camp is full');
     return;
   }
-  const close = (code: number, reason: string) => socket.close(code, reason);
+  const close = (code: number, reason: string) => sendAway(socket, code, reason);
   const sit = (visitor: string) => {
     const isFree = seats.take(visitor, { id, close: () => close(CLOSE_ELSEWHERE, 'They play somewhere else') }, was);
     if (!isFree) close(CLOSE_ELSEWHERE, 'They play somewhere else already');
@@ -213,14 +250,14 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   socket.data.ping.measure();
   // They can already play while they get this
   void socket.data.visitor.then((visitor) => {
-    if (socket.readyState !== WebSocket.OPEN) return;
+    if (!isHere(socket)) return;
     // Where nobody had to wait for it, it's only clear now who they are
     if (visitor && account === null && !sit(visitor.id)) return;
     const person: Person = { ...guest, visitor };
     if (visitor && event.program) programs.open({ id, account: visitor.id, address, send });
     moderation?.enter({ ...person, camp, send, close });
     // It may have been their last visit
-    if (socket.readyState !== WebSocket.OPEN) return;
+    if (!isHere(socket)) return;
     moderation?.arrive(id);
     // Without an account, someone who bothers others would just be the next guest. Where nobody has one, everyone can talk.
     const listensOnly = visitors !== null && visitor === null;
@@ -229,7 +266,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
       if (!camp.about.voice) return;
       const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
       void voice?.passFor(id, campRoom(event.camp), allowed).then((pass) => {
-        if (socket.readyState === WebSocket.OPEN && camp.about.voice) send({ type: 'voice', ...pass });
+        if (isHere(socket) && camp.about.voice) send({ type: 'voice', ...pass });
       });
     };
     giveVoice();
@@ -249,15 +286,15 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
 async function wait(socket: Socket, { name, look, program }: Extract<ClientEvent, { type: 'menu' }>) {
   const { id: player, address, browser } = socket.data;
   const visitor = await socket.data.visitor;
-  const send = (out: ServerEvent) => void socket.send(textOf(out));
+  const send = (out: ServerEvent) => tell(socket, out);
   const who = { player, name, look, browser, address };
   if (moderation?.letsIn({ ...who, visitor }, send) === false) {
-    socket.close(CLOSE_BANNED, 'They are banned');
+    sendAway(socket, CLOSE_BANNED, 'They are banned');
     return;
   }
   // They may have left while this took its time
-  if (socket.readyState !== WebSocket.OPEN) return;
-  moderation?.wait({ ...who, visitor, send, close: (code, reason) => socket.close(code, reason) });
+  if (!isHere(socket)) return;
+  moderation?.wait({ ...who, visitor, send, close: (code, reason) => sendAway(socket, code, reason) });
   socket.data.waits = true;
   if (visitor && program) programs.open({ id: player, account: visitor.id, address, send });
   friends
@@ -322,6 +359,8 @@ const server = Bun.serve<SocketData>({
         giveVoice: null,
         menu: null,
         waits: false,
+        toldAt: -Infinity,
+        isGone: false,
       };
       if (self.upgrade(request, { data })) return;
     }
@@ -332,6 +371,7 @@ const server = Bun.serve<SocketData>({
     idleTimeout: 30,
     maxPayloadLength: 4096,
     message(socket, message) {
+      if (socket.data.isGone) return;
       const event = parseClientEvent(String(message));
       if (!event) return;
       if (event.type === 'ping') {
@@ -342,7 +382,7 @@ const server = Bun.serve<SocketData>({
       const { data } = socket;
       const failed = (error: unknown) => {
         console.error('Letting someone in:', error);
-        socket.close(CLOSE_ERROR, 'Try again later');
+        sendAway(socket, CLOSE_ERROR, 'Try again later');
       };
       if (event.type === 'menu' && !data.joining) {
         data.joining = true;
@@ -407,15 +447,7 @@ const server = Bun.serve<SocketData>({
     pong({ data }, message) {
       if (String(message) === PING) data.ping?.answered();
     },
-    close({ data }) {
-      data.camp?.leave(data.id);
-      sockets.delete(data.id);
-      programs.close(data.id);
-      void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
-      moderation?.leave(data.id);
-      friends?.leave(data.id).catch(cantTell);
-      void whoIs(data).then((who) => who && parties?.leave(who));
-    },
+    close: ({ data }) => forget(data),
   },
 });
 
