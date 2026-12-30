@@ -55,6 +55,12 @@ func run() -> void:
 	await _question()
 	await _comes_back()
 	await _stays()
+	await _never_lost()
+	await _sent_out()
+	await _writes_on()
+	await _stays_in()
+	await _asks_in_sight()
+	await _into_lists()
 	ui.queue_free()
 	await process_frame
 
@@ -122,6 +128,219 @@ func _comes_back() -> void:
 		await _settle()
 		var at := root.gui_get_focus_owner() as UiButton
 		is_equal(at.mark if at else &"", page, "back at what leads to it")
+
+# What was pressed may be gone afterwards, wherever that was. The next key begins anew, and does nothing else.
+func _never_lost() -> void:
+	ui.set_device(&"keys")
+	for page: StringName in PAGES + ([&""] as Array[StringName]):
+		if page in [&"catches", &"own-camp"]: continue
+		UiState.the.change({ &"phase": &"playing" if page else &"menu" })
+		ui.show_page(page)
+		await _settle()
+		var first := _on()
+		for key: Key in [KEY_DOWN, KEY_TAB, KEY_ENTER] if page != &"map" else [KEY_TAB, KEY_ENTER]:
+			root.gui_release_focus()
+			game.did.clear()
+			await _press(key)
+			is_equal([_on(), ui.menu.page, game.did], [first, page, []], "%s goes on where %s begins" % [OS.get_keycode_string(key), page if page else &"home"])
+	UiState.the.change({ &"phase": &"playing" })
+	await _settle()
+	# Nobody wants them while playing
+	for key: Key in [KEY_DOWN, KEY_ENTER]:
+		root.gui_release_focus()
+		await _press(key)
+		is_equal(_on(), "Chat message" if key == KEY_ENTER else "", "no page, nothing to go through")
+	ui.chat.close()
+	# A click shows nothing of it
+	ui.show_page(&"camps")
+	await _settle()
+	root.gui_release_focus()
+	await _settle()
+	is_equal(_on(), "", "nothing comes by itself")
+	ui.menu.close()
+	await _settle()
+
+# Whoever is sent out still types or walks for a moment, and none of that is for the menu that comes up
+func _sent_out() -> void:
+	for device: StringName in [&"keys", &"pad"]:
+		ui.set_device(device)
+		for page: StringName in [&"", &"friends"]:
+			UiState.the.change({ &"phase": &"playing", &"error": "" })
+			await _settle()
+			if page: ui.show_page(page)
+			else:
+				ChatTalk.write_to_everyone()
+				ui.chat.open("I was just")
+			await _settle()
+			game.did.clear()
+			UiState.the.change({ &"phase": &"menu" })
+			UiState.the.change({ &"error": "You were sent out of the camp." })
+			var what := "%s, %s" % [device, page if page else &"typing"]
+			await _press(KEY_SPACE)
+			await _settle()
+			is_equal(_on(), "", "%s: nothing takes the focus" % what)
+			for key: Key in [KEY_SPACE, KEY_ENTER, KEY_W]: await _press(key)
+			await _hold(KEY_DOWN)
+			ui._pad._press_in(ui.menu, &"south")
+			ui._pad._press_in(ui.menu, &"south")
+			await _settle()
+			is_equal([_on(), ui.menu.page, game.did], ["", &"", []], "%s: what they still press does nothing" % what)
+			if device == &"pad": ui._pad._move(ui.menu, Vector2.DOWN)
+			else: await _press(KEY_DOWN if page else KEY_TAB)
+			is_equal([_on(), game.did], ["Play now", []], "%s: until they begin with the menu" % what)
+			if device == &"pad": ui._pad._press_in(ui.menu, &"south")
+			else: await _press(KEY_ENTER)
+			is_equal(game.did, ["join"], "%s: and then it's as usual" % what)
+	ui.set_device(&"keys")
+	UiState.the.change({ &"phase": &"playing", &"error": "" })
+	await _settle()
+	ui.show_page(&"list")
+	await _settle()
+	UiState.the.change({ &"phase": &"menu" })
+	await _settle()
+	is_equal(_on(), "Play now", "whoever leaves goes on from there")
+	UiState.the.change({ &"phase": &"playing" })
+	await _settle()
+
+# However often it's pressed, what's behind a question can't be reached
+func _stays_in() -> void:
+	ui.show_page(&"camp")
+	await _settle()
+	UiState.the.change({ &"asking": { about = "block", id = "someone", name = "Hazel" } })
+	await _settle()
+	for key: Key in [KEY_TAB, KEY_DOWN, KEY_UP, KEY_LEFT, KEY_RIGHT]:
+		var seen := {}
+		for i in 8:
+			await _press(key)
+			seen[root.gui_get_focus_owner()] = ui.asking.is_ancestor_of(root.gui_get_focus_owner())
+		is_true(not seen.values().has(false), "%s stays in the question" % OS.get_keycode_string(key))
+		if key == KEY_TAB: is_equal(seen.size(), 3, "all of it can be reached")
+	UiState.the.change({ &"asking": {} })
+	await _settle()
+	ui.show_page(&"character")
+	await _settle()
+	var presets: UiButton = ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.accessibility_name == "Presets")[0]
+	presets.grab_focus()
+	await _press(KEY_ENTER)
+	for i in 40:
+		await _press(KEY_TAB)
+		if not UiPopover.opened or not UiPopover.opened.is_ancestor_of(root.gui_get_focus_owner()):
+			is_true(false, "Tab stays among the presets, but was on %s" % _on())
+			break
+	is_true(UiPopover.opened != null, "they are still there")
+	UiPopover.opened.close()
+	ui.menu.close()
+	await _settle()
+
+# Asking once more takes more room than the button it was
+func _asks_in_sight() -> void:
+	root.min_size = Vector2i(200, 200)
+	var before := root.size
+	for high: int in [720, 800]:
+		root.size = Vector2i(1280, high)
+		ui.show_page(&"camp")
+		await _settle()
+		_called("Island").pressed.emit()
+		await create_timer(LOOKS).timeout
+		_called("Another one").pressed.emit()
+		await _settle()
+		_called("Use this island").grab_focus()
+		await _press(KEY_ENTER)
+		await _settle()
+		is_equal(_on(), "Cancel", "%d high: it goes on with the question" % high)
+		for called: String in ["Cancel", "Switch"]:
+			var one := _called(called)
+			var box := one.get_global_rect()
+			var node := one.get_parent()
+			while not node is ScrollContainer: node = node.get_parent()
+			is_true((node as Control).get_global_rect().encloses(box), "%d high: %s is in sight, at %s" % [high, called, box])
+		ui.menu.close()
+		await _settle()
+	root.size = before
+
+# Down from the tabs, a controller gets to all there is on the page
+func _into_lists() -> void:
+	var before := root.size
+	root.size = Vector2i(1280, 800)
+	ui.set_device(&"pad")
+	ui.show_page(&"camp")
+	await _settle()
+	_called("Camp").grab_focus()
+	var seen: Array[String] = []
+	for i in 4:
+		ui._pad._move(ui.menu, Vector2.DOWN)
+		await process_frame
+		seen.append(_on())
+	is_equal(seen, ["Copy invite", "Name", "With an invite", "Only players with an account"], "nothing is left out below the tabs")
+	ui.menu.close()
+	await _settle()
+	ui.set_device(&"keys")
+	root.size = before
+
+func _called(words: String) -> UiButton:
+	for one: UiButton in ui.find_children("*", "UiButton", true, false): if one.accessibility_name == words and one.is_visible_in_tree(): return one
+	return null
+
+func _press(key: Key) -> void:
+	for is_down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = is_down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	await process_frame
+
+# The chat stays open for whoever writes to their party or a friend, who go on in the middle of a word
+func _writes_on() -> void:
+	const AT := 5
+	var before := { &"party": UiState.the.party, &"whisper_to": UiState.the.whisper_to, &"to_party": UiState.the.to_party }
+	var friend: Dictionary = UiState.the.friends.friends[0]
+	var whom := {
+		"a party": { &"party": { id = "c", leader = "you", you = "you", members = [], waiting = [], isPublic = false, comesAlong = true }, &"to_party": true, &"whisper_to": {} },
+		"a friend": { &"to_party": false, &"whisper_to": { id = friend.id, friend = friend.id, name = friend.name } },
+	}
+	for what: String in whom:
+		UiState.the.change(whom[what])
+		ui.chat.open("I was just about")
+		var field: UiField = ui.chat._field
+		field.caret_column = AT
+		await _settle()
+		game.did.clear()
+		UiState.the.change({ &"phase": &"menu" })
+		UiState.the.change({ &"error": "You were sent out of the camp." })
+		await _settle()
+		is_equal([_on(), field.caret_column, field.text, field.is_editing()], ["Chat message", AT, "I was just about", true], "%s: the field stays as it was" % what)
+		for key: Key in [KEY_ENTER, KEY_TAB, KEY_DOWN]:
+			root.gui_release_focus()
+			await _press(key)
+			is_equal([_on(), field.caret_column, field.text, field.is_editing(), game.did], ["Chat message", AT, "I was just about", true, []], "%s: %s goes back into it" % [what, OS.get_keycode_string(key)])
+		root.gui_release_focus()
+		await _press(KEY_ESCAPE)
+		await _settle()
+		is_equal([ui.chat.is_open, _on()], [false, ""], "%s: Escape closes it" % what)
+		ui.show_page(&"friends")
+		await _settle()
+		ui.menu.close()
+		ui.chat.open()
+		await _settle()
+		is_equal(_on(), "Chat message", "%s: nor does the menu take it from whoever writes from one of its pages" % what)
+		ui.chat.close()
+		ui.chat._write({ text = "", closes = false })
+		UiState.the.change({ &"phase": &"playing", &"error": "" })
+		await _settle()
+	UiState.the.change(before)
+
+# What's still sent for a key that was down before
+func _hold(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = true
+	event.echo = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
 
 # Somebody was quicker than the page
 func _stays() -> void:

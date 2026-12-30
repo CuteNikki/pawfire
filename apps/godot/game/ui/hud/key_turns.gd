@@ -37,3 +37,6 @@ func counts(least := 0) -> bool:
 	if is_more or time - _since < least: return false
 	_for = _now
 	return true
+
+# Whether it's there for too short a time to be what a button was pressed for that does something else without it
+func is_new() -> bool: return _now != "" and Time.get_ticks_msec() - _since < SEEN

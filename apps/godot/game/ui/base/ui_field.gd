@@ -38,6 +38,8 @@ func _init() -> void:
 	# keys tell about those first. Nobody else has heard of the key by then, as this is the first to listen.
 	gui_input.connect(func(event: InputEvent) -> void: if event is InputEventKey: _tell(text))
 	text_submitted.connect(func(last: String) -> void:
+		# Whoever has keys types on when it led nowhere. With a controller, Steam's keyboard would stay in front of the page.
+		if not keeps_keyboard: keep_editing_on_text_submit = Ui.device == &"keys"
 		_tell(last)
 		sent.emit())
 

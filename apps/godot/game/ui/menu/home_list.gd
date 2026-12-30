@@ -22,7 +22,7 @@ func render() -> Variant:
 	if answer: status = answer.mine.name if answer.get("mine") else "Make one of your own"
 	elif state.is_guest(): status = "Make one of your own"
 	return [H.column([
-		MenuEntries.main("Joining..." if is_joining else "Play now", "%s, %d there now" % [camp, there] if there else camp, func() -> void: props.join.call(target), { &"is_off": is_joining or state.is_unsupported }),
+		MenuEntries.main("Joining..." if is_joining else "Play now", "%s, %d there now" % [camp, there] if there else camp, func() -> void: props.join.call(target), { &"mark": Menu.PLAY, &"is_off": is_joining or state.is_unsupported }),
 		H.text(problem, &"Problem") if problem else null,
 		MenuEntries.entries([
 			MenuEntries.entry(&"signpost", "Camps", MenuEntries.count(answer.camps.size(), "camp") + " to visit" if answer else "", props.open.bind(&"camps"), { &"mark": &"camps" }) if state.account else null,

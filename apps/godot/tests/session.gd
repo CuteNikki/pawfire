@@ -142,7 +142,7 @@ func change_the_sky() -> void:
 	await until(func() -> bool: return last_line(bee) == "Ada set the time to 18:30", "another time")
 	is_near(bee.hour(), 18.5, "the hour", 0.05)
 	type(ada, "/gamerules dayMinutes 40")
-	await until(func() -> bool: return last_line(bee) == "Ada set dayMinutes to 40", "a rule")
+	await until(func() -> bool: return last_line(bee) == "Ada made a day take 40 min", "a rule")
 	is_equal(bee.rules().dayMinutes, 40, "is what was set")
 	type(ada, "/season winter")
 	await until(func() -> bool: return bee.season() == "winter", "winter")

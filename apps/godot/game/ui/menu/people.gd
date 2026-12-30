@@ -72,9 +72,21 @@ static func nobody(words: String) -> Dictionary: return Rows.inset(H.text(words,
 # A few of them, or nothing at all
 static func section(title: String, rows: Array) -> Variant: return Rows.group(title, rows) if rows else null
 
-# Asks once more, in place of what was clicked
+# Asks once more, in place of what was clicked, which it's usually higher than
 static func sure(question: String, action: String, on_yes: Callable, on_no: Callable) -> Dictionary:
-	return H.column([H.text(question), buttons([small("Cancel", on_no), small(action, on_yes, { &"kind": &"Danger" })])])
+	return H.made(H.column([H.text(question), buttons([small("Cancel", on_no), small(action, on_yes, { &"kind": &"Danger" })])]), _show_all)
+
+# Scrolls to all of it, and goes on with its first button for whoever has no mouse
+static func _show_all(asked: Control) -> void:
+	# Until everything has its place
+	const SETTLES := 2
+	var tree := asked.get_tree()
+	for i in SETTLES: await tree.process_frame
+	if not is_instance_valid(asked) or not asked.is_visible_in_tree(): return
+	if Ui.device != &"touch" and not asked.get_viewport().gui_get_focus_owner(): Menu.first_in(asked).grab_focus(Ui.device != &"pad")
+	var node := asked.get_parent()
+	while node and not node is ScrollContainer: node = node.get_parent()
+	if node: (node as ScrollContainer).ensure_control_visible(asked)
 
 static func block_question(name: String) -> String: return BLOCK_QUESTION.replace("{name}", name)
 

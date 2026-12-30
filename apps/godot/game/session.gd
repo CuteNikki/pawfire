@@ -545,6 +545,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 	match event.type:
 		"welcome": be_welcomed(event, arrived)
 		"about":
+			_tell_island(event.about)
 			update({ camp = camp.merged({ about = event.about }, true) })
 			settle(event.about)
 		"pings": update({ pings = event.pings })
@@ -614,7 +615,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			else: chat.add_done(event.id, TURNED[event.change] if TURNED.has(event.change) else SeasonWords.WORDS[event.change].turned)
 		"camp", "rule":
 			update({ camp = camp.merged({ time = event.campTime, weather = event.campWeather, season = event.campSeason }, true) })
-			if event.type == "rule": chat.add_done(event.id, "set %s to %s" % [event.rule, Commands.rule_text(event.value)])
+			if event.type == "rule": chat.add_done(event.id, Commands.rule_done(event.rule, event.value))
 		"role":
 			if event.get("isNew"):
 				var news := "You are a game moderator now, and look after the whole game, at every camp. Look under Menu > Game moderation, or interact with someone"
@@ -694,6 +695,15 @@ func settle(about: Dictionary) -> void:
 	if is_here(about): return
 	storage.write_island(about.island, int(about.seed))
 	update({ island = { size = about.island, seed = int(about.seed) } })
+
+# Everyone stands by the fire of another one all at once. Only the owner can pick it, also from somewhere else.
+func _tell_island(about: Dictionary) -> void:
+	var before: Dictionary = camp.get("about", {})
+	if not before or before.island == about.island and before.seed == about.seed: return
+	for one: Dictionary in players.values(): if one.get("isOwner"):
+		chat.add_done(one.id, "picked another island")
+		return
+	chat.add_line("", "The camp is on another island now")
 
 func add_player(player: Dictionary) -> void:
 	players[player.id] = player

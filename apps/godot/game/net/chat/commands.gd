@@ -154,6 +154,11 @@ const RULES := {
 		values = { rare = "On some clear nights", always = "Every night, in any weather", never = "None at all" },
 	},
 }
+# How long a day, weather and a season can take, as the menu calls it, and what a day of real time is there
+const DAY_NAMES := { "never": "Stopped", "10": "10 min", "20": "20 min", "40": "40 min", "60": "1 hour", "real": "Real time" }
+const SPELL_NAMES := { "never": "Never", "2": "2 min", "5": "5 min", "20": "20 min" }
+const YEAR_NAMES := { "never": "Never", "calendar": "Calendar", "1": "1 day", "3": "3 days", "7": "7 days" }
+const REAL_DAY := 1440
 const RULE_WORDS := { "on": true, "true": true, "off": false, "false": false, "calendar": null }
 
 # The commands that are all there is to say
@@ -224,6 +229,23 @@ static func rule_text(value: Variant) -> String:
 	if value == null: return "calendar"
 	if value is bool: return "on" if value else "off"
 	return Texts.of_number(value) if value is float or value is int else value
+
+# What someone did who changed a rule. A newer server may have some that this game doesn't know.
+static func rule_done(rule: String, value: Variant) -> String:
+	match rule:
+		"timeCycle": return "let time go on" if value else "stopped the time"
+		"dayMinutes": return "made a day go by in %s" % DAY_NAMES.real.to_lower() if value == REAL_DAY else "made a day take " + _long(value, DAY_NAMES, "min")
+		"weatherCycle": return Session.CALLED.go if value else Session.CALLED.stop
+		"weatherMinutes": return "made the weather last " + _long(value, SPELL_NAMES, "min")
+		"seasonCycle": return Session.TURNED.go if value else Session.TURNED.stop
+		"seasonDays": return "let the seasons follow the calendar" if value == null else "made a season last " + _long(value, YEAR_NAMES, "days")
+		"auroras": return { rare = "made northern lights rare", always = "called northern lights for every night", never = "turned off the northern lights" }.get(value, "changed the northern lights")
+	return "changed a rule of the camp"
+
+# The same words as in the menu, which other numbers than those have no name in
+static func _long(value: float, names: Dictionary, unit: String) -> String:
+	var typed := Texts.of_number(value)
+	return names.get(typed, "%s %s" % [typed, unit])
 
 # Those that do something for whoever is in a party, leads one or is in none
 static func party_words_for(circle: Dictionary) -> Array[String]:

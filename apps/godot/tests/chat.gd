@@ -64,6 +64,8 @@ func field() -> void:
 	session.friends = { friends = [], asking = [], asked = [], blocked = [], unheard = { b = "a block" } }
 	session.party_calls.join_party_of("b", "Bee")
 	is_equal("".join(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text)), "You blocked Bee. Unblock them first", "why they can't be joined")
+	rules(session)
+	islands(session)
 	for i in 100: session.chat.add_line("", str(i))
 	is_equal(session.chat.lines.size(), ChatLines.MOST, "no more than it keeps")
 	session.chat.go_along()
@@ -71,6 +73,40 @@ func field() -> void:
 	session.free()
 
 # The field tells about letters a little later than they are in it, and it may be drawn again before that
+# Everyone reads what someone changed, whichever of the ways to do that they took
+func rules(session: Session) -> void:
+	var last := func() -> String: return "".join(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text))
+	var sky := { campTime = {}, campWeather = {}, campSeason = {} }
+	var said := {}
+	for rule: String in GameRules.RULE_NAMES: for typed: String in Commands.RULES[rule].values:
+		var value: Variant = GameRules.parse_rule(rule, Commands.RULE_WORDS.get(typed, typed.to_int() if typed.is_valid_int() else typed)).get("value")
+		session.apply({ type = "rule", id = "b", rule = rule, value = value }.merged(sky))
+		said[last.call()] = true
+		is_true(rule not in last.call(), "'%s' has no names from the code" % last.call())
+	is_equal(said.size(), GameRules.RULE_NAMES.map(func(rule: String) -> int: return Commands.RULES[rule].values.size()).reduce(func(sum: int, one: int) -> int: return sum + one), "and each of them is something else")
+	for one: Array in [
+		["dayMinutes", 10.0, "Bee made a day take 10 min"], ["dayMinutes", 60.0, "Bee made a day take 1 hour"], ["dayMinutes", 1440.0, "Bee made a day go by in real time"], ["dayMinutes", 90.0, "Bee made a day take 90 min"],
+		["weatherMinutes", 5.0, "Bee made the weather last 5 min"], ["seasonDays", 3.0, "Bee made a season last 3 days"], ["seasonDays", 1.0, "Bee made a season last 1 day"], ["gravity", 1.0, "Bee changed a rule of the camp"],
+	]:
+		session.apply({ type = "rule", id = "b", rule = one[0], value = one[1] }.merged(sky))
+		is_equal(last.call(), one[2], one[0])
+
+func islands(session: Session) -> void:
+	var last := func() -> String: return "".join(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text))
+	var before := session.camp
+	var about: Dictionary = Camps.EVERYONES_CAMP.merged({ code = "BCDFGH", name = "Cozy corner", island = "small", seed = 77 }, true)
+	session.camp = before.merged({ about = about }, true)
+	var lines := session.chat.lines.size()
+	session.apply({ type = "about", about = about.merged({ name = "Cozier corner", seed = 77.0 }, true) })
+	is_equal(session.chat.lines.size(), lines, "another name is no other island")
+	session.apply({ type = "about", about = about.merged({ seed = 78.0 }, true) })
+	is_equal(last.call(), "The camp is on another island now", "its owner did that from somewhere else")
+	session.players.b.isOwner = true
+	session.apply({ type = "about", about = about.merged({ island = "large" }, true) })
+	is_equal(last.call(), "Bee picked another island", "who did that")
+	session.players.b.erase("isOwner")
+	session.camp = before
+
 func typed_field() -> void:
 	var typed := UiField.new()
 	root.add_child(typed)
@@ -119,6 +155,14 @@ func picked() -> void:
 	ui.chat._text = ""
 	ui.menu.join({})
 	is_equal(state.to_party, false, "without one, everyone at the camp is there to talk to")
+	# Whoever is sent out while they write
+	for reader: Array in [[{}, false], [{ id = "b", name = "Bee" }, false], [{ id = "c", name = "Cat", friend = "f" }, true]]:
+		ui.chat.close()
+		state.change({ &"phase": &"playing", &"to_party": false })
+		ui.chat.open("not done")
+		state.change({ &"whisper_to": reader[0] })
+		state.change({ &"phase": &"menu" })
+		is_equal([ui.chat.is_open, ui.chat._text], [reader[1], "not done"], "the chat with %s is still there in the menu" % reader[0].get("name", "everyone"))
 	ui.queue_free()
 	await process_frame
 

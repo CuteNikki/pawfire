@@ -133,6 +133,9 @@ static func others_for(typed: String) -> Array:
 # There's nobody around in the menu to talk to, so it has to be clear first who it's for
 static func needs_reader() -> bool: return UiState.the.is_in_menu() and not UiState.the.whisper_to and not UiState.the.to_party
 
+# Whether whoever is picked reads it wherever they and the player are
+static func is_for_anywhere() -> bool: return UiState.the.whisper_to.get("friend") != null or UiState.the.to_party and not UiState.the.party.is_empty()
+
 # Whoever wrote last is who an answer is for, unless there's a message already, which is only for whom it was written to
 static func pick_reader(has_message := false) -> void:
 	var state := UiState.the
