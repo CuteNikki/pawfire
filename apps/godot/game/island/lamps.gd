@@ -42,7 +42,7 @@ const LAMP_REACH := 7.5
 const LAMP_FADES := 0.5
 # How long one takes to light up or to go out if there are more than can be shown, and how long shadows take to do so, in seconds
 const SWITCHES := 0.25
-# Another lamp gets the shadows once it's this much closer, in metres
+# Another one gets the shadows, or is shown instead of one if there's no room for both, once it's this much closer, in metres
 const CLOSER := 1.5
 const MOST := 12
 # How many pixels each has in the picture for the shaders
@@ -177,8 +177,13 @@ class Shadows:
 	extends RefCounted
 	var lamp: Glow
 	var strength := 0.0
+	# Which one is meant to have them, while those of `lamp` may still fade
+	var wanted: Glow
 
-	func follow(wanted: Glow, seconds: float) -> void:
+	# The one that had them, unless `closest` is clearly closer, or two about as far away would take turns
+	func pick(closest: Glow, far: Dictionary) -> Glow: return wanted if wanted and closest and far.has(wanted) and far[wanted] < far[closest] + CLOSER else closest
+	func follow(next: Glow, seconds: float) -> void:
+		wanted = next
 		strength = clampf(strength + (seconds if lamp == wanted and wanted else -seconds) / SWITCHES, 0, 1)
 		# There are none to fade without any light
 		if lamp and lamp.glow <= 0: strength = 0
@@ -196,6 +201,8 @@ var fires: Array[Glow] = []
 var fire_shadows := Shadows.new()
 var lamp_shadows := Shadows.new()
 var slots: Array[Slot] = []
+# Those that were given room the last time
+var chosen: Array[Glow] = []
 var has_shadows := true
 # How dark it is, from 0 to 1
 var dark := 1.0
@@ -275,24 +282,27 @@ func update(seconds: float, eyes: Vector3) -> void:
 	# The closest ones of all lamps and fires, and the closest fire in any case
 	var shining: Array[Glow] = []
 	var far := {}
-	var closest: Glow = null
 	for one in all:
 		if one.glow <= 0: continue
 		var away := one.at.distance_to(eyes)
 		if away - one.reach > SEEN: continue
 		far[one] = away
 		shining.append(one)
-		if not closest or away < far[closest]: closest = one
 	var fire: Glow = null
 	for one in fires:
 		if one.glow <= 0: continue
 		far[one] = one.at.distance_to(eyes)
 		shining.append(one)
 		if not fire or far[one] < far[fire]: fire = one
+	fire = fire_shadows.pick(fire, far)
 	var room := count + 1 if fire else count
 	if shining.size() > room:
-		shining.sort_custom(func(a: Glow, b: Glow) -> bool: return a == fire or (b != fire and far[a] < far[b]))
+		var order := far.duplicate()
+		for one in chosen: if order.has(one): order[one] -= CLOSER
+		if fire: order[fire] = -INF
+		shining.sort_custom(func(a: Glow, b: Glow) -> bool: return order[a] < order[b])
 		shining.resize(room)
+	chosen = shining
 	var taken: Array[Glow] = []
 	for slot in slots: if slot.lamp: taken.append(slot.lamp)
 	var waiting: Array[Glow] = []
@@ -303,8 +313,10 @@ func update(seconds: float, eyes: Vector3) -> void:
 		elif waiting: slot.shine(waiting.pop_front(), seconds)
 
 	# Of both kinds, one has shadows
-	var had := lamp_shadows.lamp
-	if had and closest and far.has(had) and far[had] < far[closest] + CLOSER: closest = had
+	var closest: Glow = null
+	for one in shining: if not one is Fire and (not closest or far[one] < far[closest]): closest = one
+	if not shining.has(lamp_shadows.wanted): lamp_shadows.wanted = null
+	closest = lamp_shadows.pick(closest, far)
 	fire_shadows.follow(fire, seconds)
 	lamp_shadows.follow(closest if closest and far[closest] < SHADOWS_FROM else null, seconds)
 	var shown := smoothstep(DUSK.x, DUSK.y, dark) if has_shadows else 0.0
