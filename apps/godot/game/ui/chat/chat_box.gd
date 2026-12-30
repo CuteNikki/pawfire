@@ -25,6 +25,7 @@ var _picked := 0
 var _closed_for: Variant = null
 var _field: UiField
 var _panel: Control
+var _lines: UiScroll
 var _wait := Timer.new()
 # The newest line there is, and the one that a list begins with that they asked for last, by their keys, or -1
 var _last := -1
@@ -134,6 +135,8 @@ func _on_sent() -> void:
 
 func _submit() -> void:
 	_list = -1
+	# Whoever sends something wants to see what comes of it, wherever they were reading
+	if is_instance_valid(_lines): _lines.go_to_end()
 	_write(ChatTalk.send(_text))
 
 func _complete(picked: Dictionary) -> void:
@@ -228,7 +231,7 @@ func render() -> Variant:
 	var found := _suggested()
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _picked, _complete))
-	elif lines: inner = H.keyed(&"lines", UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 43)), 12))
+	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 43)), 12), func(around: Control) -> void: _lines = around.get_child(0)))
 	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, BAR if found.size() == Suggestions.MOST else 6, 6) if found else Vector4(7, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
 	var most := Vector2(width, Ui.room().y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))

@@ -82,6 +82,12 @@ func start_at(what: Control) -> void:
 	_start = what
 	set_process(true)
 
+# Back to what's last, and on with whatever comes next
+func go_to_end() -> void:
+	_let_go_of_start()
+	_follows = true
+	_go_to_end()
+
 func _let_go_of_start() -> void:
 	if _start: set_process(false)
 	_start = null
