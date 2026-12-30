@@ -8,7 +8,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_by_keys, _picks, _pastes, _waits, _in_the_middle, _party_and_answers, _who_is_not_there, _comes_back, _slashes, _on_a_phone, _at_once]:
+	for part: Callable in [_by_keys, _picks, _pastes, _waits, _in_the_middle, _party_and_answers, _who_is_not_there, _comes_back, _taken_back, _slashes, _on_a_phone, _at_once]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -29,7 +29,11 @@ func _by_keys() -> void:
 		is_equal(_reader(), "b", start + ": and the next one, too")
 		# Back to everyone
 		_press(KEY_BACKSPACE)
-		is_equal(_reader(), "everyone", start + ": until they say so")
+		is_equal(_now(), ["/w @Bee", "everyone"], start + ": until they take the name away as well")
+		for i in "/w @Bee".length(): _press(KEY_BACKSPACE)
+		await _letters("hello")
+		await _enter()
+		is_equal([Ui.game.said, _reader()], [["hello"], "everyone"], start + ": and then it's for everyone")
 
 # From the list, with each way there is
 func _picks() -> void:
@@ -177,6 +181,48 @@ func _comes_back() -> void:
 	await _begin()
 	for line: String in ["/w @Bee", "/pc"]: await _sends(line)
 	is_equal(chat._sent._lines.filter(func(line: Dictionary) -> bool: return line.has("to") and not line.text), [], "nothing is left of a line without a message")
+
+# Whoever only wanted a wrong letter gone presses Backspace once more than they needed to, and still writes to the same one
+func _taken_back() -> void:
+	for way: String in ["/w @Bee ", "/pc ", "picked", "picked party", "/w @B"]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p") })
+		if way == "picked": UiState.the.write_to(BEE)
+		elif way == "picked party": UiState.the.write_to()
+		else: await _letters(way)
+		if way == "/w @B":
+			_press(KEY_TAB)
+			await process_frame
+		var is_party := "p" in way.trim_prefix("picked")
+		await _letters("x")
+		for i in 2: _press(KEY_BACKSPACE)
+		await process_frame
+		is_equal([_now(), chat._field.caret_column], [["/pc" if is_party else "/w @Bee", "everyone"], 3 if is_party else 7], "'%s' is written out" % way)
+		await _letters(" secret")
+		is_equal(_now(), ["secret", "party" if is_party else "b"], "'%s' is for the same ones" % way)
+		await _enter()
+		is_equal(_read(), [[], {}, {}, ["secret"]] if is_party else [[], { b = "secret" }, {}, []], "'%s', and nobody else reads it" % way)
+	# The second one of those with the same name, and nobody else once they are gone
+	for leaves: bool in [false, true]:
+		await _begin_with_two()
+		UiState.the.write_to({ id = "c", name = "Bee" })
+		await process_frame
+		_press(KEY_BACKSPACE)
+		await process_frame
+		if leaves: UiState.the.change({ &"players": { me = _one("me", "Ada"), b = _one("b", "Bee") } })
+		await _letters(" secret")
+		await _enter()
+		is_equal(_read(), [[], {} if leaves else { c = "secret" }, {}, []], "it's the same Bee, %s" % ("who left" if leaves else "of two"))
+	# A friend, from the menu
+	await _begin()
+	UiState.the.change({ &"friends": _friend(null), &"phase": &"menu", &"players": {} })
+	chat.open()
+	await process_frame
+	UiState.the.change({ &"whisper_to": { id = "f", name = "Bee", friend = "f" }, &"to_party": false })
+	_press(KEY_BACKSPACE)
+	await _letters(" secret")
+	await _enter()
+	is_equal(_read(), [[], {}, { f = "secret" }, []], "a friend, from the menu")
 
 # What comes after whom it's for is what someone says, also if it would be a command by itself
 func _slashes() -> void:

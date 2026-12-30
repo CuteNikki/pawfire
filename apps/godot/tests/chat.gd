@@ -408,7 +408,7 @@ func held_keys(chat: ChatBox) -> void:
 	for i in 3: _press(KEY_BACKSPACE, "", true)
 	is_equal([chat._field.text, state.whisper_to], ["", bee], "holding Backspace only takes the text away")
 	_press(KEY_BACKSPACE)
-	is_equal(state.whisper_to, {}, "pressing it once more is for whom it was")
+	is_equal([chat._field.text, state.whisper_to], ["/w @Bee", {}], "pressing it once more is for whom it was")
 
 # The other names of /w
 const WHISPERS: Array[String] = ["whisper", "msg", "tell", "dm", "message", "MSG"]

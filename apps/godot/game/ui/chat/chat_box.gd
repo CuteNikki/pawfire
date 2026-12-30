@@ -333,7 +333,10 @@ func _on_key(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
 	var key: Key = event.keycode
 	# Whoever holds it only wants the text gone
-	if key == KEY_BACKSPACE and not event.echo and not _text: ChatTalk.write_to_everyone()
+	if key == KEY_BACKSPACE and not event.echo and not _text and (UiState.the.whisper_to or UiState.the.to_party):
+		get_viewport().set_input_as_handled()
+		_write_out_reader()
+		return
 	var found := _suggested()
 	var at := _highlighted(found)
 	var takes := true
@@ -348,6 +351,17 @@ func _on_key(event: InputEvent) -> void:
 	if not takes: return
 	get_viewport().set_input_as_handled()
 	rerender()
+
+# Whom it's for is in the field again, so whoever only wanted a wrong letter gone writes on to the same one. It's for everyone once they
+# have taken that away as well.
+func _write_out_reader() -> void:
+	var to := UiState.the.whisper_to
+	ChatTalk.write_to_everyone()
+	_write({ text = "/w @" + to.name if to else "/pc", closes = false })
+	# Others may have the same name
+	if not to: return
+	_seen[to.name] = to
+	ChatTalk.meant = to
 
 # Whether it finishes the text with the suggestion, instead of sending it
 func _enter(one: Dictionary) -> bool:
