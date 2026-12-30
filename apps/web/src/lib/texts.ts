@@ -2,6 +2,7 @@ import 'server-only';
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { cacheLife } from 'next/cache';
 
 /** A new line within a paragraph. */
 const BREAK = '\\\n';
@@ -11,6 +12,10 @@ const BREAK = '\\\n';
  * comes from the settings. The line of a detail that isn't set is left out.
  */
 export async function legalText(name: 'imprint' | 'privacy' | 'terms') {
+  'use cache';
+  // Only a restart changes it, which forgets it
+  cacheLife('max');
+
   const text = await readFile(path.join(process.cwd(), 'legal', `${name}.md`), 'utf8');
   const details = {
     name: process.env['LEGAL_NAME'],

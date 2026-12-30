@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { connection } from 'next/server';
+import { headers } from 'next/headers';
 import { Suspense } from 'react';
 
 import { TextPage } from '@/components/site/text-page';
@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 async function Text() {
-  // Whoever runs the site is only known once it runs
-  await connection();
+  // Whoever runs the site is only known once it runs. Links to here fetch this ahead, unlike after connection()
+  await headers();
   return <TextPage text={await legalText('terms')} />;
 }
 
