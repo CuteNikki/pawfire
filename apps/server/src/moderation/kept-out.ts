@@ -1,8 +1,6 @@
 import {
-  cleanText,
   CLOSE_BLOCKED,
   CLOSE_KICKED,
-  MAX_NAME_LENGTH,
   mayAct,
   parseSavedLook,
   type KeptOut,
@@ -13,6 +11,7 @@ import type { Camp } from '../camps/camp';
 import type { Place, Team } from '../camps/team';
 import type { Database } from '../database';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
+import { nameIn } from '../words/names';
 import type { Moderation, Person } from './moderation';
 
 /** Whom owners don't want at their camp, without having blocked them. Guests stay out for a day. */
@@ -88,7 +87,7 @@ export class Doors {
       ...guests,
       ...rows.map(({ id, name, look }) => ({
         id,
-        name: cleanText(name ?? '', MAX_NAME_LENGTH) || 'Someone',
+        name: nameIn(name),
         look: parseSavedLook(look),
         isGuest: false,
       })),

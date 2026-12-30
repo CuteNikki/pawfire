@@ -109,7 +109,11 @@ func _measure(taken: Dictionary) -> Dictionary:
 	if taken.liftedBy: what.append("ended by " + taken.liftedBy)
 	return People.row(taken, {
 		&"status": ", ".join(what), &"buttons": People.short("End it", _does.bind(Ui.game.lift_measure.bind(taken.id))) if taken.isOn else null,
-		&"below": H.text("%s. By %s, %s" % [_reason(taken), taken.by, ModerationCalls.moment_of(taken.at)], &"Muted"),
+		&"below": H.column([
+			H.text("%s. By %s, %s" % [_reason(taken), taken.by, ModerationCalls.moment_of(taken.at)], &"Muted"),
+			# What got them an automatic ban
+			H.text('"%s"' % taken.tried) if taken.get("tried") else null,
+		], 4),
 	})
 
 func _measures() -> Array:

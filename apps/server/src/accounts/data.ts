@@ -66,7 +66,7 @@ export async function dataOf(sql: SQL, id: string) {
       SELECT other.save->>'name' AS name, kept_out.created_at AS since
       FROM kept_out JOIN accounts other ON other.id = account WHERE owner = ${id} ORDER BY kept_out.created_at`,
       sql`
-      SELECT measure, name, look, reason, note, created_at AS "takenAt", until, lifted_at AS "liftedAt"
+      SELECT measure, name, look, reason, note, tried AS "triedToWrite", created_at AS "takenAt", until, lifted_at AS "liftedAt"
       FROM measures WHERE discord_id = ${discordId} OR steam_id = ${steamId} ORDER BY created_at`,
       sql`SELECT count(*)::int AS count FROM reports WHERE discord_id = ${discordId} OR steam_id = ${steamId}`,
       sql`

@@ -10,7 +10,7 @@ var _popover: UiPopover
 var _field: LineEdit
 
 func mounted() -> void:
-	watch(&"my_name", &"phase", &"target", &"error", &"is_unsupported", &"kept", &"look")
+	watch(&"my_name", &"bad_name", &"phase", &"target", &"error", &"is_unsupported", &"kept", &"look")
 	watch_screen()
 	Ui.game.set_posing(true)
 	tree_exiting.connect(Ui.game.set_posing.bind(false))
@@ -31,6 +31,7 @@ func _name_field() -> Dictionary:
 				_field = field
 				if props.is_introducing and Ui.device != &"touch": field.grab_focus.call_deferred(),
 		}),
+		H.text(NameCalls.PROBLEM, &"Problem") if UiState.the.bad_name and UiState.the.bad_name == UiState.the.called() else null,
 	])
 
 func _open_presets() -> void:

@@ -62,7 +62,7 @@ class_name Protocol
 #   chat { id, name, text, to?, action? }: with `to` it's a whisper, which also goes back to the one who sent it
 #   whisper-closed { to }, whisper-gone { to }, friend-chat { friend, name: always the friend's, text, sent }
 #   friend-missed { friend, why: "away" or "closed" }
-#   friends { news }, party { party, invites, news, run }, party-chat { id, name, text }
+#   friends { news }, party { party, invites, news, run }, party-chat { id, name, text }: without an id the game says it, in the menu
 #   party-voice { party, member, url, token, listensOnly, unseen }, voice { url, token, listensOnly, unseen }
 #   follow { name, look, camp: { code, name } }: the leader of their party went there
 #   go { camp: { code, name } }: they have opened the link of that camp in their browser. Only for the program.

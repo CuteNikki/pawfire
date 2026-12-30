@@ -319,7 +319,9 @@ func pages() -> void:
 	steam.pages.clear()
 	for i in 3: WebPage.open("https://pawfire.xyz/privacy")
 	is_equal(steam.pages, ["https://pawfire.xyz/privacy"], "once for a button that's held or pressed several times")
-	await create_timer(WebPage.PAUSE / 1000.0 + 0.1).timeout
+	# By the same clock, as a timer runs out early after a frame that took long
+	var until := Time.get_ticks_msec() + WebPage.PAUSE + 100
+	while Time.get_ticks_msec() < until: await process_frame
 	WebPage.open("https://pawfire.xyz/privacy")
 	is_equal(steam.pages.size(), 2, "and again for whoever asks for it later")
 	root.add_child(program)

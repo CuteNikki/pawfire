@@ -1,15 +1,7 @@
-import {
-  cleanText,
-  MAX_NAME_LENGTH,
-  MOST_FRIENDS,
-  parsePrivacy,
-  parseSavedLook,
-  type AskResult,
-  type Look,
-  type Privacy,
-} from '@campfire/shared';
+import { MOST_FRIENDS, parsePrivacy, parseSavedLook, type AskResult, type Look, type Privacy } from '@campfire/shared';
 
 import type { Database } from '../database';
+import { nameIn } from '../words/names';
 
 type State = 'asked' | 'friends' | 'declined' | 'dropped';
 
@@ -29,9 +21,6 @@ interface Row {
   look: unknown;
   kind: Tie['kind'];
 }
-
-/** For someone who hasn't saved a character yet. */
-const NAMELESS = 'Someone';
 
 /** Who is friends with whom, in the database. */
 export class FriendStore {
@@ -56,7 +45,7 @@ export class FriendStore {
     return rows.map(({ id, account, name, look, kind }) => ({
       id,
       account,
-      name: cleanText(name ?? '', MAX_NAME_LENGTH) || NAMELESS,
+      name: nameIn(name),
       look: parseSavedLook(look),
       kind,
     }));
@@ -189,6 +178,6 @@ export class FriendStore {
     const sql = await this.database.get();
     const [row]: { name: string | null }[] =
       await sql`SELECT save->>'name' AS name FROM accounts WHERE id = ${account}`;
-    return cleanText(row?.name ?? '', MAX_NAME_LENGTH) || NAMELESS;
+    return nameIn(row?.name);
   }
 }

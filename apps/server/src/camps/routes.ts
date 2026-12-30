@@ -11,6 +11,7 @@ import {
 
 import type { Visitors } from '../accounts/routes';
 import { answer, onlyFrom, parseJson, safely, type Routes } from '../http';
+import { isAllowed } from '../words/names';
 import type { Camps } from './camps';
 
 /** The most a new camp can be, in bytes, and how many changes to its sky are looked at. */
@@ -58,6 +59,7 @@ export function campRoutes(camps: Camps, visitors: Visitors | null): Routes {
         const wanted = await read(request);
         const details = parseDetails(wanted?.details);
         if (!wanted || !details) return answer({ error: 'not a camp' }, 400);
+        if (!isAllowed(details.name)) return answer({ error: 'not a name' }, 422);
         const camp = await camps.create(account, details, wanted.changes);
         return camp ? answer(camp, 201) : answer({ error: 'already has one' }, 409);
       }),
@@ -76,8 +78,11 @@ export function campRoutes(camps: Camps, visitors: Visitors | null): Routes {
         const wanted = await read(request);
         // Without any, only its sky changes
         const details = wanted?.details === undefined ? null : parseDetails(wanted.details);
+        const changed = parseChanged(wanted?.details);
         if (!wanted || (wanted.details !== undefined && !details)) return answer({ error: 'not a camp' }, 400);
-        const own = await camps.own(account, details, wanted.changes, parseChanged(wanted.details));
+        if (details && (changed?.includes('name') ?? true) && !isAllowed(details.name))
+          return answer({ error: 'not a name' }, 422);
+        const own = await camps.own(account, details, wanted.changes, changed);
         return own ? answer(own) : answer({ error: 'has none' }, 404);
       }),
     },

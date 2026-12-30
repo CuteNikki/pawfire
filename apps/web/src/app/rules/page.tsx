@@ -4,7 +4,16 @@ import { WithContents } from '@/components/site/contents';
 import { Fact } from '@/components/site/fact';
 import { More } from '@/components/site/more';
 import { PageHeader } from '@/components/site/page-header';
-import { BAN_LENGTHS, MEASURES, OBJECTION, RULES, RULES_INTRO, SAFETY_TIP, WHAT_YOU_CAN_DO } from '@/content/rules';
+import {
+  AUTOMATIC,
+  BAN_LENGTHS,
+  MEASURES,
+  OBJECTION,
+  RULES,
+  RULES_INTRO,
+  SAFETY_TIP,
+  WHAT_YOU_CAN_DO,
+} from '@/content/rules';
 
 export const metadata: Metadata = {
   title: 'Being kind',
@@ -57,6 +66,7 @@ export default function Page() {
               ))}
             </ol>
             <p>{BAN_LENGTHS}</p>
+            <p>{AUTOMATIC}</p>
             <p>{OBJECTION}</p>
             <More href='/terms'>All of it, in our terms</More>
           </section>
