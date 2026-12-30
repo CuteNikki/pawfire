@@ -18,6 +18,9 @@ export interface SteamApp {
 
 export const isTicket = (value: unknown): value is string => typeof value === 'string' && TICKET.test(value);
 
+/** Steam couldn't be asked, which says nothing about the ticket. Its words are safe to write down. */
+export class SteamProblem extends Error {}
+
 /** Whose ticket it is, by their ID at Steam. Null if it isn't a good one, or not for this game. */
 export async function steamIdOf({ id, key, url }: SteamApp, ticket: string) {
   const address = new URL('/ISteamUserAuth/AuthenticateUserTicket/v1/', url);
@@ -28,11 +31,11 @@ export async function steamIdOf({ id, key, url }: SteamApp, ticket: string) {
     redirect: 'error',
     signal: AbortSignal.timeout(PATIENCE),
   }).catch(() => null);
-  if (!response) throw new Error("Steam didn't answer");
-  if (!response.ok) throw new Error(`Steam answered ${response.status} to a ticket`);
-  const said = (await response.json().catch(() => null)) as {
-    response?: { params?: { result?: unknown; steamid?: unknown } };
-  } | null;
+  if (!response) throw new SteamProblem("Steam didn't answer");
+  if (!response.ok) throw new SteamProblem(`Steam answered ${response.status} to a ticket`);
+  const said = (await response.json().catch(() => {
+    throw new SteamProblem("Steam's answer to a ticket broke off, or wasn't one");
+  })) as { response?: { params?: { result?: unknown; steamid?: unknown } } } | null;
   const about = said?.response?.params;
   // Someone who plays with a game of their family is still themselves: `ownersteamid` would be whose game it is
   const steamId = about?.result === 'OK' ? about.steamid : null;

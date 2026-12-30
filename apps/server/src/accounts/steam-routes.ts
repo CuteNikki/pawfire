@@ -7,7 +7,7 @@ import { isPort } from '../program/sign-ins';
 import { perMinute } from '../rate-limit';
 import type { Accounts, Ids } from './accounts';
 import type { Connects } from './connects';
-import { isTicket, steamIdOf, type SteamApp } from './steam';
+import { isTicket, steamIdOf, SteamProblem, type SteamApp } from './steam';
 
 /** How often those in one home can ask in a minute, as each time Steam or Discord is asked as well. */
 const TRIES = 20;
@@ -56,7 +56,14 @@ export function steamRoutes(setup: SteamSetup): Routes {
   /** Only with a good ticket. */
   const withSteam = (handle: (steamId: string, request: BunRequest) => Promise<Response>) =>
     fromProgram(async ({ ticket }, request) => {
-      const steamId = isTicket(ticket) ? await steamIdOf(steam, ticket) : null;
+      let steamId: string | null = null;
+      try {
+        if (isTicket(ticket)) steamId = await steamIdOf(steam, ticket);
+      } catch (error) {
+        if (!(error instanceof SteamProblem)) throw error;
+        console.error(`${request.method} ${new URL(request.url).pathname}: ${error.message}`);
+        return answer({ error: 'unavailable' }, 503);
+      }
       return steamId === null ? answer({ error: 'not a ticket' }, 400) : handle(steamId, request);
     });
   const connected = (id: string, { result, ids }: Awaited<ReturnType<Accounts['connectSteam']>>) => {

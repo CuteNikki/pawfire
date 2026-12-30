@@ -1,5 +1,5 @@
 import { SQL } from 'bun';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 
 import { CLOSE_BANNED, randomLook, type AccountAnswer, type Save, type ServerEvent } from '@campfire/shared';
 
@@ -21,6 +21,8 @@ const BEE = '76561190000000002';
 
 /** Acts like Valve: a ticket says whose it is, and which app and identity it's for. */
 let isDown = false;
+/** What it says instead of an answer. */
+let nonsense: (() => Response) | null = null;
 const asked: { key: string | null; address: URL }[] = [];
 const steam = Bun.serve({
   port: 0,
@@ -29,6 +31,7 @@ const steam = Bun.serve({
       const address = new URL(request.url);
       asked.push({ key: request.headers.get('x-webapi-key'), address });
       if (isDown) return new Response('no', { status: 503 });
+      if (nonsense) return nonsense();
       if (request.headers.get('x-webapi-key') !== KEY) return new Response('Forbidden', { status: 403 });
       const said = Buffer.from(address.searchParams.get('ticket') ?? '', 'hex').toString();
       const [word, steamid, app, identity] = said.split(' ');
@@ -78,7 +81,14 @@ describe('tickets', () => {
       { ...app, url: 'http://127.0.0.1:1' },
     ])
       await steamIdOf(broken, ticketOf(ADA)).catch((error: unknown) => problems.push(error));
-    expect(problems.length).toBe(2);
+    // Someone who hangs up in the middle of answering
+    const start = 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{"response":';
+    const half = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: (socket) => void socket.end(start) } });
+    await steamIdOf({ ...app, url: `http://127.0.0.1:${half.port}` }, ticketOf(ADA)).catch((error: unknown) =>
+      problems.push(error),
+    );
+    half.stop(true);
+    expect(problems.length).toBe(3);
     for (const word of [KEY, 'wrong', ticketOf(ADA)]) expect(Bun.inspect(problems)).not.toContain(word);
   });
 });
@@ -241,6 +251,26 @@ describe.skipIf(!url)('Steam', () => {
     isDown = false;
     expect(one.cookies.size).toBe(0);
     expect(await sql`SELECT 1 FROM accounts`).toHaveLength(0);
+  });
+
+  test("says that Steam can't be asked when its answer breaks off, in one line without secrets", async () => {
+    const one = program();
+    const said = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      for (nonsense of [() => new Response('{"response":'), () => new Response('<html>busy</html>')]) {
+        said.mockClear();
+        expect((await one.signIn(ADA)).status).toBe(503);
+        // All of it, so neither the key nor the ticket
+        expect(said.mock.calls).toEqual([
+          ["POST /api/steam-sign-in: Steam's answer to a ticket broke off, or wasn't one"],
+        ]);
+      }
+      nonsense = () => Response.json(null);
+      expect((await one.signIn(ADA)).status).toBe(400);
+    } finally {
+      nonsense = null;
+      said.mockRestore();
+    }
   });
 
   test('is off without a key', async () => {
