@@ -246,8 +246,8 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [back, stranger]) close();
   });
 
-  test('a whisper to someone who has come back as someone else reaches nobody, and says so', async () => {
-    const [anna, ben] = [await connect(null), await connect(null)];
+  test('a whisper to someone who has left or whom nobody sees reaches nobody, and says so', async () => {
+    const [anna, ben, dev] = [await connect(null), await connect(null), await connect(await person('dev'))];
     const [me, was] = [await anna.join(null), await ben.join(null)];
     anna.does({ type: 'chat', text: 'Psst', to: was });
     await until(() => ben.get('chat').length > 0);
@@ -256,11 +256,16 @@ describe.skipIf(!url)('the server', () => {
     const back = await connect(null);
     await back.join(null);
     anna.does({ type: 'chat', text: 'Still there?', to: was });
-    await until(() => anna.get('whisper-closed').length > 0);
-    expect(anna.get('whisper-closed')).toEqual([{ type: 'whisper-closed', to: was }]);
+    // The same for both, or it would tell that someone is there
+    const hidden = await dev.join(null, true);
+    anna.does({ type: 'chat', text: 'Anyone there?', to: hidden });
+    await until(() => anna.get('whisper-gone').length > 1);
+    expect(anna.get('whisper-gone')).toEqual([was, hidden].map((to) => ({ type: 'whisper-gone', to })));
+    // Older games send the next line to everyone after this one
+    expect(anna.get('whisper-closed')).toEqual([]);
     expect(anna.get('chat')).toMatchObject([{ id: me, text: 'Psst', to: was }]);
-    expect(back.get('chat')).toEqual([]);
-    for (const { close } of [anna, back]) close();
+    expect([back.get('chat'), dev.get('chat')]).toEqual([[], []]);
+    for (const { close } of [anna, back, dev]) close();
   });
 
   test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {

@@ -426,11 +426,14 @@ const server = Bun.serve<SocketData>({
         // Nobody is told that it did nothing
         if ((event.type === 'touch' || event.type === 'offer') && friends?.areApart(data.id, event.to)) return;
         const whispersTo = event.type === 'chat' ? event.to : undefined;
-        // Someone who has left hears nothing either, and has another id once they are back. It sounds the same for those that nobody sees.
-        const isHeard = (by: string) => data.camp?.reaches(data.id, by) && friends?.hears(by, data.id) !== false;
-        if (whispersTo !== undefined && !isHeard(whispersTo)) {
-          const closed: ServerEvent = { type: 'whisper-closed', to: whispersTo };
-          socket.send(JSON.stringify(closed));
+        // Whoever comes back has another id. Those that nobody sees must sound just like those who left. Older games don't know this
+        // one, and would send the next line to everyone after `whisper-closed`.
+        if (whispersTo !== undefined && !data.camp?.reaches(data.id, whispersTo)) {
+          tell(socket, { type: 'whisper-gone', to: whispersTo });
+          return;
+        }
+        if (whispersTo !== undefined && friends?.hears(whispersTo, data.id) === false) {
+          tell(socket, { type: 'whisper-closed', to: whispersTo });
           return;
         }
         const typesTo = event.type === 'typing' && event.on && (event.to ?? null);

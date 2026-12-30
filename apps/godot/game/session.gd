@@ -478,9 +478,9 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 		"party-voice":
 			voice_entered.emit(&"party", event)
 			return
-		"whisper-closed":
-			if whisper_to.get("id") == event.to: update({ whisper_to = {} })
-			chat.add_done(event.to, "doesn't take whispers right now, so they didn't get that", "error")
+		# It stays whom the player writes to, or the next line would go to everyone
+		"whisper-closed", "whisper-gone":
+			chat.add_missed(event)
 			return
 		"follow":
 			follow(event)
