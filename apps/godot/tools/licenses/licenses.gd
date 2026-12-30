@@ -6,6 +6,7 @@ const LINE := "\n\n-------------------------------------------------------------
 const PARTS: Array[Array] = [
 	["godot-livekit, for voices", "res://addons/godot-livekit/LICENSE"], ["LiveKit, for voices", "res://tools/licenses/livekit.txt"],
 	["WebRTC, for voices", "res://tools/licenses/webrtc.txt"], ["Fredoka, a font", "res://tools/licenses/fredoka.txt"],
+	["MoltenVK, for drawing on Macs with Intel", "res://tools/licenses/moltenvk.txt"],
 	["Nunito, a font", "res://tools/licenses/nunito.txt"], ["Lucide, for icons", "res://tools/licenses/lucide.txt"],
 ]
 
