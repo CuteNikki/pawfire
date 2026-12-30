@@ -212,6 +212,7 @@ func _sounds(game: Game, ui: GameUi) -> void:
 	game.sounds.clear()
 	ui.chat.open()
 	ui.chat.close()
+	await process_frame
 	is_equal(game.sounds, [&"open", &"close"], "the chat opens and closes")
 	ui.chat.open("hi")
 	ui.chat._submit()
