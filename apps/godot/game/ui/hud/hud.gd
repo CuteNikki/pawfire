@@ -245,7 +245,9 @@ func show_players() -> void:
 	Ui.sound(&"open")
 	_players.closed.connect(func() -> void:
 		_players = null
-		Ui.sound(&"close"))
+		Ui.sound(&"close")
+		rerender())
+	rerender()
 
 func _whisper(id: String, name: String) -> void:
 	if _players: _players.close()
@@ -352,7 +354,8 @@ func render() -> Variant:
 			H.row(_row(is_touch), 8 if Ui.size.x > 380 else 5, { &"mouse_filter": MOUSE_FILTER_IGNORE, &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
 			# Small phones have no room for it in the row
 			H.row(_talk_button(&"party"), 0, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }) if is_touch and _has_talk(&"party") else null,
-			H.view(PartyList, {}, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
+			# The list of players lies over it, and bits of it would stick out next to that
+			H.view(PartyList, {}, { &"size_flags_horizontal": Control.SIZE_SHRINK_END, &"visible": _players == null }),
 		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"visible": not (is_typing or is_behind) }),
 		H.made(placed(below, [
 			ghost() if not is_touch else null,
