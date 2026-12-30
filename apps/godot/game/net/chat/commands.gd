@@ -291,12 +291,13 @@ static func and_around(listed: Array, around: Array) -> Array:
 	return listed + around.filter(func(one: Dictionary) -> bool: return not listed.any(func(other: Dictionary) -> bool: return same_person(one, other) or not other.has("player") and one.name == other.name))
 
 # Whom a command can be about, and what to say if it's nobody. Without a word such as "add", it's whom /friend can be about.
+# Nobody else is meant by the name of those `away`.
 static func people_for(command: String, others: Array, circle: Dictionary) -> Dictionary:
 	match command:
 		"": return { people = and_around(circle.asking, others), nobody = AT_CAMP if circle.inMenu else "Nobody else here has that name" }
 		"accept", "decline": return { people = circle.asking, nobody = "Nobody with that name asks" }
 		"remove": return { people = circle.friends, nobody = "You have no friend with that name" }
-		"whisper": return { people = others + circle.elsewhere, nobody = "Nobody here and no friend who is online has that name" }
+		"whisper": return { people = others + circle.elsewhere, away = circle.friends, nobody = "Nobody here and no friend who is online has that name" }
 		"unblock": return { people = circle.blocked, nobody = "You haven't blocked anyone with that name" }
 	return { people = others, nobody = "Nobody else here has that name" }
 
@@ -305,8 +306,9 @@ static func people_for(command: String, others: Array, circle: Dictionary) -> Di
 # those commands it isn't done.
 static func whom(typed: String, asked: Dictionary, circle: Dictionary, after := "") -> Dictionary:
 	var meant: Dictionary = circle.get("meant", {})
-	var to := Mentions.name_at_start(typed, asked.people + ([meant] if meant else []) + circle.get("seen", []))
-	if not to: return { error = asked.nobody }
+	var there: Array = asked.people + ([meant] if meant else []) + circle.get("seen", [])
+	var to := Mentions.name_at_start(typed, there + asked.get("away", []))
+	if not to or not to in there: return { error = asked.nobody }
 	if after and typed.substr(to.name.length()).strip_edges(): return { error = "Write only the name after " + after }
 	var called: Array = asked.people.filter(func(one: Dictionary) -> bool: return one.name.to_lower() == to.name.to_lower())
 	if meant and meant.name.to_lower() == to.name.to_lower():

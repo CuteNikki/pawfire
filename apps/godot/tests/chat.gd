@@ -191,6 +191,7 @@ func refused() -> void:
 	await what_is_highlighted(chat)
 	await one_word_or_two(chat)
 	await held_keys(chat)
+	await whispers_to_whom(chat)
 	await one_name_in_another(chat)
 	only_leaders()
 	await nothing_sent(chat)
@@ -342,6 +343,42 @@ func held_keys(chat: ChatBox) -> void:
 	is_equal([chat._field.text, state.whisper_to], ["", bee], "holding Backspace only takes the text away")
 	_press(KEY_BACKSPACE)
 	is_equal(state.whisper_to, {}, "pressing it once more is for whom it was")
+
+# A whisper only goes to someone if it's clear who that is: nobody comes first for having whispered last, or for being here
+func whispers_to_whom(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := [state.players, state.friends, state.last_whisper]
+	var friend := func(id: String, called: String, is_online: bool) -> Dictionary: return { id = id, name = called, look = null, player = null, isOnline = is_online }
+	var bees := { b = _one("b", "Bee"), c = _one("c", "Bee") }
+	var whispers := func(line: String, wanted: Dictionary, why: String) -> void:
+		Ui.game.whispers = {}
+		chat.open()
+		await _types(chat, "")
+		for i in line.length(): await _types(chat, line.left(i + 1))
+		# The menu takes it when it opens
+		chat._field.grab_focus()
+		_press(KEY_ENTER)
+		is_equal([Ui.game.whispers, state.whisper_to], [wanted, {}] if not wanted else [wanted, state.whisper_to], "%s, %s" % [line, why])
+		await process_frame
+		ChatTalk.write_to_everyone()
+	state.change({ &"players": bees, &"last_whisper": "c" })
+	for line: String in ["/w bee", "/w @bee", "/w bee secret"]: await whispers.call(line, {}, "with two of them")
+	state.change({ &"players": { b = bees.b }, &"friends": { friends = [friend.call("f", "Bee", true)] }, &"last_whisper": "" })
+	for line: String in ["/w bee", "/w bee secret"]: await whispers.call(line, {}, "a stranger here, and a friend elsewhere")
+	state.change({ &"friends": { friends = [friend.call("f", "Bee Two", false)] } })
+	await whispers.call("/w bee two secret", {}, "a friend who isn't online")
+	await whispers.call("/w bee secret", { b = "secret" }, "someone else")
+	# From the menu, where names are enough
+	state.change({ &"phase": &"menu", &"players": {}, &"friends": { friends = [friend.call("f", "Bee", true), friend.call("g", "Bee", true)] } })
+	ChatTalk.write_to_everyone()
+	await whispers.call("bee", {}, "two friends")
+	await _types(chat, "be")
+	await _types(chat, "bee")
+	_press(KEY_DOWN)
+	_press(KEY_ENTER)
+	is_equal(state.whisper_to.get("id"), "f", "until one is picked")
+	state.change({ &"whisper_to": {}, &"phase": &"playing", &"players": before[0], &"friends": before[1], &"last_whisper": before[2] })
+	await _types(chat, "")
 
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
 func nothing_sent(chat: ChatBox) -> void:

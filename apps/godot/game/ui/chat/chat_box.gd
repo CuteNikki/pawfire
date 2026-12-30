@@ -168,7 +168,7 @@ func _highlighted(found: Array[Dictionary]) -> int:
 		var typed := _name_typed(found)
 		var whole := found.filter(func(one: Dictionary) -> bool: return typed and one.has("someone") and one.someone.name.to_lower() == typed)
 		if typed and ChatTalk.meant.get("name", "").to_lower() == typed: _choice = { someone = ChatTalk.meant }
-		elif whole.size() > 1 and _text.begins_with("/"): _choice = { someone = { name = whole[0].someone.name } }
+		elif whole.size() > 1 and found[0].kind != "mention": _choice = { someone = { name = whole[0].someone.name } }
 		else: _choice = found[0]
 	var at := found.find_custom(_is_choice)
 	# In a message it's only a name to write
