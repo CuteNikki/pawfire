@@ -43,6 +43,10 @@ const HOMES = {
   busy: '192.0.2.3',
   guesser: '192.0.2.4',
   school: '192.0.2.5',
+  // Two networks of one home, and what a proxy that hides everyone would say
+  upstairs: '2001:db8:1:200::1',
+  downstairs: '2001:db8:1:2ff::1',
+  hidden: '172.18.0.1',
 };
 
 /** With headers, which only Bun's own has. */
@@ -338,6 +342,30 @@ describe.skipIf(!url)('the server', () => {
     expect(next.you).toBeString();
     for (const { close } of [...there, anna, guest, own, next]) close();
     await Bun.sleep(MOMENT);
+  });
+
+  test('all networks of a home share its places for guests, and nobody shares any where everyone may seem to be', async () => {
+    const come = async (home: keyof typeof HOMES) => {
+      const one = await connect(null, home);
+      const browser = crypto.randomUUID().replaceAll('-', '');
+      one.does({ type: 'join', name: 'Guest', look: randomLook(), camp: null, browser });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return { ...one, isIn: one.get('welcome').length > 0 };
+    };
+    const many = (home: keyof typeof HOMES, count: number) =>
+      Promise.all(Array.from({ length: count }, () => come(home)));
+    const family = [...(await many('upstairs', 15)), ...(await many('downstairs', 15))];
+    const hidden = await many('hidden', 25);
+    expect([family, hidden].map((all) => all.filter(({ isIn }) => isIn).length)).toEqual([20, 25]);
+    for (const { close } of [...family, ...hidden]) close();
+    await Bun.sleep(MOMENT);
+
+    // Nor does someone who tries codes there keep the others from their camps
+    const code = await makeCamp(await person('anna'));
+    const look = async (camp: string) => (await ask(null, 'GET', `camps/${camp}`, undefined, 'hidden')).status;
+    const answers = await Promise.all(Array.from({ length: 40 }, () => look(newCode())));
+    expect(answers.every((status) => status === 404)).toBe(true);
+    expect(await look(code)).toBe(200);
   });
 
   test('what someone writes in the first moment counts like everything else', async () => {

@@ -16,7 +16,7 @@ import {
 
 import { readDevelopers, setUpAccounts } from './accounts';
 import type { Visitor } from './accounts/accounts';
-import { addressOf, networkOf, publicOnly } from './address';
+import { addressOf, publicOnly } from './address';
 import { BenchmarkStore } from './benchmarks/benchmark-store';
 import { benchmarkRoutes } from './benchmarks/routes';
 import type { Camp } from './camps/camp';
@@ -66,8 +66,8 @@ interface SocketData {
   browser: string | null;
   /** Where they connect from, if that can be told. */
   address: string | null;
-  /** The same for their network, which shares the places for guests at a camp. */
-  network: string | null;
+  /** The same if nobody else can seem to be there. Everyone at that home shares the places for guests at a camp. */
+  home: string | null;
   /** Has them hear those at their camp, and talk to them, once it's clear how. */
   giveVoice: (() => void) | null;
   /** How they were there when they last got a pass for that. */
@@ -316,10 +316,10 @@ function turnAway(socket: Socket, note: string) {
   sendAway(socket, CLOSE_BANNED, 'Not right now');
 }
 
-/** Whether as many guests as can be there are at a camp from the same network. */
-function isCrowded(camp: Camp, network: string | null) {
-  if (network === null) return false;
-  const guests = sockets.values().filter(({ data }) => data.camp === camp && data.network === network && data.isGuest);
+/** Whether as many guests as can be there are at a camp from the same home. */
+function isCrowded(camp: Camp, home: string | null) {
+  if (home === null) return false;
+  const guests = sockets.values().filter(({ data }) => data.camp === camp && data.home === home && data.isGuest);
   return guests.reduce((sum) => sum + 1, 0) >= MOST_GUESTS;
 }
 
@@ -379,7 +379,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   }
   await camps.ready(camp);
   // For guests it's too much then, but not for anyone else
-  if (isCrowded(camp, socket.data.network)) await socket.data.visitor;
+  if (isCrowded(camp, socket.data.home)) await socket.data.visitor;
   // They may have left while this took its time
   if (!isHere(socket)) return;
   // Whoever lost the connection may be back before that one is closed, and isn't there twice
@@ -389,7 +389,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     sendAway(socket, CLOSE_FULL, 'The camp is full');
     return;
   }
-  if (socket.data.isGuest && isCrowded(camp, socket.data.network)) {
+  if (socket.data.isGuest && isCrowded(camp, socket.data.home)) {
     turnAway(socket, TOO_MANY_GUESTS);
     return;
   }
@@ -573,7 +573,7 @@ const server = Bun.serve<SocketData>({
         isGuest: true,
         browser: null,
         address: addressOf(...from),
-        network: publicOnly(networkOf(...from)),
+        home: publicOnly(addressOf(...from)),
         joining: false,
         camp: null,
         ping: null,
