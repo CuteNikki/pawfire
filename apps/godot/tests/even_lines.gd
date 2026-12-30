@@ -42,7 +42,7 @@ func _initialize() -> void:
 # Bubbles are as wide as their longest line, and that doesn't cost them another one
 func _fits_bubbles() -> void:
 	var tag := NameTag.new()
-	for text: String in TEXTS:
+	for text: String in TEXTS + [InWater.TIRED_FIRST]:
 		for kind: StringName in NameTag.COLORS:
 			var bubble := tag._bubble([{ text = text, mention = false }], 1.0, kind)
 			var count := bubble.words.get_line_count()

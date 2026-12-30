@@ -101,21 +101,28 @@ func _gets_out_of_the_water() -> void:
 	var deep := _by_the_fire(0.0)
 	while not Movement.is_deep_at(Here.land, deep.x, -Movement.SWIM_DEPTH, deep.z): deep.x += 1.0
 	deep.y = -Movement.SWIM_DEPTH
-	player.move_to(Pose.at(deep, 0.0))
-	swimming.time = Swimming.TIRES + 0.1
-	player.water.swim()
-	is_true(world.me.tag.has_bubbles(), "is told to swim back")
-	player.body.grounded = false
-	player.water.swim()
-	is_true(world.me.tag.has_bubbles(), "still while they jump")
-	player.move_to(Pose.at(_by_the_fire(6.0), 0.0))
-	for i in SOON: player.walk(FRAME)
-	is_true(not world.me.tag.has_bubbles(), "but not on land")
+	_forget_hints()
+	for says: String in [InWater.TIRED_FIRST, InWater.TIRED]:
+		player.move_to(Pose.at(deep, 0.0))
+		swimming.time = Swimming.TIRES + 0.1
+		player.water.swim()
+		is_equal(world.me.tag.remark(), says, "is told to swim back, and only once where the floaties are")
+		player.body.grounded = false
+		player.water.swim()
+		is_true(world.me.tag.has_bubbles(), "still while they jump")
+		player.move_to(Pose.at(_by_the_fire(6.0), 0.0))
+		for i in SOON: player.walk(FRAME)
+		is_true(not world.me.tag.has_bubbles(), "but not on land")
+	_forget_hints()
 	world.me.warn("Something else", 4.0)
 	for i in SOON: player.walk(FRAME)
 	is_true(world.me.tag.has_bubbles(), "where other things stay")
 	world.me.tag.hush()
 	swimming.rest()
+
+func _forget_hints() -> void:
+	DirAccess.remove_absolute(Learned.FILE)
+	Learned.forget_all()
 
 # When both open their arms, one of them goes ahead, and only that one
 func _ask_each_other() -> void:

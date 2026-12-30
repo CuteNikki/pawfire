@@ -145,8 +145,10 @@ func hush() -> void:
 	_remark = null
 	queue_redraw()
 
+func remark() -> String: return _remark.text if _remark else ""
+
 # The same, but only if it's still this one
-func take_back(text: String) -> void: if _remark and _remark.text == text: hush()
+func take_back(text: String) -> void: if _remark and remark() == text: hush()
 
 # What they do right now, in words such as "waves", or nothing for an empty text
 func act(text: String, seconds := 0.0) -> void:
