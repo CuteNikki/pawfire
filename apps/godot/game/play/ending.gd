@@ -9,8 +9,9 @@ class_name Ending
 # How long tasks get at most, in ms, before it ends anyway, and how long it waits for one without going on meanwhile
 const WAITS := 15_000
 const AT_ONCE := 100
-# Ends the program that began this, unless that has ended within ten seconds: it only is the parent of this one until then
-const LOOKS_AFTER := "n=0; while read -r _ _ _ parent _ < /proc/$$/stat && [ \"$parent\" = $PPID ]; do [ $n = 100 ] && kill -9 $PPID; n=$((n + 1)); sleep 0.1; done"
+# Ends the program with this number three seconds later, by when it always has ended by itself. Its own line of /proc comes along, and the
+# start of the program in there has to be the same by then, or someone else has that number by now.
+const LOOKS_AFTER := "started() { set -- ${1##*) }; echo ${20}; }; id=$1; since=$(started \"$2\"); n=0; while now=; read -r now 2> /dev/null < /proc/$id/stat; [ \"$since\" ] && [ \"$(started \"$now\")\" = \"$since\" ]; do [ $n = 30 ] && { kill -9 $id; exit; }; n=$((n + 1)); sleep 0.1; done"
 
 static var _is_ending := false
 
@@ -21,8 +22,12 @@ static func begin(tree: SceneTree) -> void:
 	for part in tree.root.get_children(): part.queue_free()
 	await tree.process_frame
 	if OS.has_feature("threads"): await _finish_tasks(tree)
-	if DisplayServer.get_name() == "Wayland": OS.create_process("/bin/sh", ["-c", LOOKS_AFTER])
+	if DisplayServer.get_name() == "Wayland": look_after(OS.get_process_id(), "/proc/self/stat")
 	tree.quit()
+
+static func look_after(id: int, stat: String) -> void:
+	var line := FileAccess.open(stat, FileAccess.READ)
+	if line: OS.create_process("/bin/sh", ["-c", LOOKS_AFTER, "sh", str(id), line.get_line()])
 
 # They are done in the order that they came in, so it's the turn of a last one once no other waits. Nothing else can have come in after it
 # if the game didn't go on until then.
