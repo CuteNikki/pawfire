@@ -46,7 +46,8 @@ export const Ending = () => (
     <div className='absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-night-deep/75 from-30% to-transparent' />
     <Hills className='-top-px bottom-auto h-(--hills) -scale-y-100' />
     <Waterline />
-    <Arrives className='absolute inset-x-0 top-[calc(var(--hills)+1.5vw)] shell grid justify-items-center gap-5'>
+    {/* In the middle between the edge of the hills and the ears, which are at the same spot of the film at every size */}
+    <Arrives className='absolute inset-x-0 top-[calc(var(--hills)*0.6)] bottom-[max(52%,21.7vw)] shell grid content-center justify-items-center gap-5'>
       <h2 className='text-title leading-[1.1] tracking-tight'>There&apos;s a spot left for you.</h2>
       <Button asChild>
         <a href={GAME_URL}>Play now</a>
