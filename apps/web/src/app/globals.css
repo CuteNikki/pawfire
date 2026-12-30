@@ -36,8 +36,6 @@
 
   /* Words that stand in the sky */
   --sky-foreground: #2b2030;
-  /* Around small words, for when there's a tree behind them */
-  --sky-glow: #fdf3e6;
   /* Until the picture is there */
   --sky-behind: #dcb9a4;
   --header: 3.1rem;
@@ -70,7 +68,6 @@
   --ember: #f59a72;
 
   --sky-foreground: #fff6ea;
-  --sky-glow: #0a1230;
   --sky-behind: #2f2a4d;
 }
 
@@ -139,16 +136,6 @@ html:has([data-night]) footer {
 }
 @utility part {
   padding-block: clamp(3.5rem, 7vw, 6rem);
-}
-@utility glows {
-  text-shadow:
-    0 0 0.25em var(--sky-glow),
-    0 0 0.5em var(--sky-glow),
-    0 0 1em var(--sky-glow);
-  /* The same for icons, which a text's shadow leaves out */
-  & svg {
-    filter: drop-shadow(0 0 0.125rem var(--sky-glow)) drop-shadow(0 0 0.25rem var(--sky-glow));
-  }
 }
 
 /* Everything arrives the same way: a little from below, one after another */

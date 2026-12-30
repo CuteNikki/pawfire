@@ -52,7 +52,7 @@ export function Navbar() {
           'before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-bar before:shadow-float before:transition-opacity before:duration-350 before:ease-out',
           // Ends as far behind the button as above and below it
           'lg:before:right-[calc(--spacing(3)-(var(--header)-(--spacing(9)))/2)]',
-          isAtTop && 'before:opacity-0 in-sky:text-sky in-sky:glows',
+          isAtTop && 'before:opacity-0 in-sky:text-sky',
         )}
       >
         <Link href='/' className='rounded-lg'>
@@ -77,7 +77,7 @@ export function Navbar() {
           <div
             inert={!hasButton}
             className={cn(
-              'grid transition-[grid-template-columns,opacity] duration-500 ease-settle text-shadow-none',
+              'grid transition-[grid-template-columns,opacity] duration-500 ease-settle',
               hasButton ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] opacity-0',
             )}
           >
