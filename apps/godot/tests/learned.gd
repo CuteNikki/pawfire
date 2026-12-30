@@ -24,7 +24,7 @@ func run() -> void:
 	await _first_minutes()
 	await _knows_already()
 	await _snowballs()
-	_gets_up()
+	await _gets_up()
 	await _everywhere()
 	_keeps_it()
 	ui.queue_free()
@@ -43,6 +43,12 @@ func _settle() -> void: for i in 3: await process_frame
 func _pass(seconds: float) -> StringName:
 	for i in roundi(seconds / HintRow.TICK): _row().step(HintRow.TICK)
 	return _row()._shown()
+
+# What's written there
+func _reads() -> String:
+	await _settle()
+	var words := _row().find_children("*", "Label", true, false)
+	return words.back().text if words else ""
 
 func _first_minutes() -> void:
 	is_equal(_pass(0.5), &"", "nothing at once")
@@ -102,7 +108,10 @@ func _snowballs() -> void:
 		await _settle()
 		var is_there := _pass(1) == &"snowball"
 		times += int(is_there)
-		if is_there: is_equal(_pass(HintRow.SNOW_LASTS), &"", "only for a moment")
+		if is_there:
+			is_equal(await _reads(), "Make a snowball", "how to make one")
+			is_equal(_pass(HintRow.SNOW_LASTS), &"", "only for a moment")
+			is_equal(await _reads(), "", "and then it's gone from the screen")
 		_pass(HintRow.SNOW_RESTS)
 		UiState.the.change({ &"snowball": &"" })
 	is_equal(times, Learned.ENOUGH, "a few times, and no more")
@@ -141,7 +150,9 @@ func _gets_up() -> void:
 	is_equal(_pass(9), &"run", "someone new, who only walks")
 	someone.plays = "sit"
 	is_equal(_pass(3), &"up", "getting up comes before running")
+	is_equal(await _reads(), "Get up", "to be read")
 	is_equal(_pass(HintRow.UP_LASTS), &"run", "which is still to come")
+	is_equal(await _reads(), "Run", "and takes its place")
 	someone.plays = ""
 	is_equal(_pass(12), &"run", "for as long as ever")
 	_start_anew(false)

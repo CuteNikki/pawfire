@@ -28,6 +28,8 @@ var _snow_began := -INF
 # When they were last on their feet, and until when it says how to get back up, which it does once each time
 var _stood := 0.0
 var _up_until := 0.0
+# The one that's drawn
+var _drawn := &""
 
 func mounted() -> void:
 	watch(&"snowball")
@@ -40,7 +42,6 @@ func _is_quiet() -> bool: return props.get("is_quiet", false) or HudButton.are_c
 func step(seconds: float) -> void:
 	if _is_quiet(): return
 	_time += seconds
-	var before := _shown()
 	if Learned.is_new(): _follow_first(seconds)
 	# It's also gone from the paw for whoever sits down or goes fishing with it
 	if Ui.game.is_throwing(): Learned.master(&"throw")
@@ -48,7 +49,8 @@ func step(seconds: float) -> void:
 	if UiState.the.snowball == &"near" and not _is_busy_with_first() and not Learned.knows(&"snowball") and _time - _snow_began > SNOW_LASTS + SNOW_RESTS:
 		_snow_began = _time
 		Learned.note(&"snowball")
-	if _shown() != before or not _has_more(): rerender()
+	# Some only end as time goes by
+	if _shown() != _drawn or not _has_more(): rerender()
 
 func _follow_first(seconds: float) -> void:
 	var pace := Ui.game.pace()
@@ -110,6 +112,7 @@ static func words(what: StringName) -> Array:
 
 func render() -> Variant:
 	var what := _shown()
+	_drawn = what
 	var hint: Array = words(what) if what else []
 	return [
 		H.made(H.panel(&"Hint", H.row([H.row(hint[0], 2), H.label(hint[1], &"Bold")]), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })), func(panel: Control) -> void: AboveWorld.hint = panel) if hint else null,
