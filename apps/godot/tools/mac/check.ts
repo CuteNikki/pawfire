@@ -112,6 +112,7 @@ for (const path of files) {
 }
 for (const path of listed.keys()) is(files.includes(path), `${path} is missing`);
 is(files.includes('Resources/Pawfire.pck'), 'the game is missing');
+is(files.includes('Frameworks/libgodot-livekit.macos.dylib'), 'its voice is missing');
 is(((await Bun.file(`${app}/Contents/MacOS/Pawfire`).stat()).mode & 0o111) === 0o111, 'the program may not be started');
 
 for (const what of wrong.slice(0, 10)) console.log(`WRONG in ${app}: ${what}`);

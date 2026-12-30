@@ -9,5 +9,5 @@ Pawfire isn't registered with Apple, which costs money every year, so your Mac a
 
 From then on, it opens like any other app. If you like, move it to your Applications folder first.
 
-It takes macOS 13 or newer on Macs with Apple silicon, and macOS 11 or newer on those with Intel. The first start takes longer than later
-ones. There's no voice chat in this version yet.
+It takes macOS 13 or newer on Macs with Apple silicon, and macOS 12.3 or newer on those with Intel. The first start takes longer than later
+ones.
