@@ -33,9 +33,9 @@ static func _planks(made: ThingBuilder, deck: Deck, random: PawRandom, size: flo
 	for i in count:
 		var along := (i + 0.5) * step
 		var slope := (deck.arch_at(along + 0.05) - deck.arch_at(along - 0.05)) / 0.1
-		var wide := deck.half * 2 + random.between(0, 0.16)
+		var wide := deck.half * 2 + random.between(0, 0.08)
 		var turn := random.between(-0.012, 0.012)
-		var aside := random.between(-0.04, 0.04)
+		var aside := random.between(-0.015, 0.015)
 		var basis := Basis(Vector3.RIGHT, -atan(slope)) * Basis(Vector3.UP, turn)
 		var at := Transform3D(basis, Vector3(aside, deck.top - Deck.PLANK / 2 + deck.arch_at(along), along))
 		made.box(Vector3(wide, Deck.PLANK, step - 0.05), at, light * random.between(0.88, 1.1))
