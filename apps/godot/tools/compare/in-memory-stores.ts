@@ -125,8 +125,8 @@ Object.assign(FriendStore.prototype, {
 
 const withTeam = (camp: any) => camp ? { ...camp, campModerators: campModerators.filter((one) => one.camp === camp.id).map((one) => one.account) } : null;
 Object.assign(CampStore.prototype, {
-  async everyonesSky() { return null; },
-  async saveEveryonesSky() {},
+  async everyones() { return null; },
+  async saveEveryones() {},
   async byCode(code: string) { return withTeam(camps.find((one) => one.about.code === code)); },
   async byOwner(account: string) { return withTeam(camps.find((one) => one.owner === account)); },
   async campModerators(camp: string) {

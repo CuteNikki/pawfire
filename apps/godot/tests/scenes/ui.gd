@@ -14,9 +14,10 @@ func _ready() -> void:
 	var page: PackedStringArray = given.get("page", "home").split(":")
 	var example := UiExample.new()
 	Ui.game = example
-	# home:camps is a page of the menu that the game opens with, and game:camps one while playing
+	# home:camps is a page of the menu that the game opens with, game:camps one while playing, and hub:camp one at everyone's camp
 	var is_home := page[0] == "home"
 	example.fill(given.get("account", "guest" if is_home and page.size() == 1 else "signed-in"), "menu" if is_home else "playing")
+	if page[0] == "hub": example.go_to_hub()
 	if not is_home:
 		# What belongs to a spot in the world
 		var above := AboveWorld.new()

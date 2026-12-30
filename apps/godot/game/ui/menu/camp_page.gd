@@ -1,6 +1,6 @@
 class_name CampPage
 extends UiView
-# About the camp the player is at. Its owner changes it here, and camp moderators some of it.
+# About the camp the player is at. Its owner changes it here, and camp moderators some of it. At everyone's camp, developers do.
 
 var _tab := "Camp"
 
@@ -25,7 +25,10 @@ func render() -> Variant:
 	)])
 	var sky := H.view(SkySettings, { &"sky": camp.sky, &"now": Ui.game.now, &"is_patient": true, &"change": Ui.game.change_sky, &"about": "This is for everyone at the camp. A sky of your own is in Settings > View." })
 	# On a server without accounts, there's only the sky to change
-	if not about.code: return Tabs.of([["Time and weather", sky]], "", _pick)
+	if not about.code: return Tabs.of([
+		["Camp", CampDetails.rows(CampDetails.only(about), Ui.game.change_details, true, true)],
+		["Time and weather", sky],
+	] if state.my_role() == "developer" else [["Time and weather", sky]], _tab, _pick)
 	var address := state.camp_address()
 	# Older servers have neither camp moderators nor a history
 	var is_new: bool = state.players.get(state.you, {}).get("isCampModerator") != null

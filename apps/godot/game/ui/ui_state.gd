@@ -115,6 +115,8 @@ func my_role() -> String:
 	var role: Variant = players.get(you, {}).get("role", account_role)
 	return role if role is String else ""
 func about() -> Dictionary: return camp.get("about", {})
+# What everyone's camp is called, as far as the server has said so: it's the first one
+func hub_name() -> String: return camps.camps[0].name if camps.get("camps") else String(Camps.EVERYONES_CAMP.name)
 # What someone is at this camp, see CampTeam. The player themselves, if nobody else is meant.
 func camp_rank(id := you) -> String: return CampTeam.rank_of(players.get(id, {}))
 # How the camp they are at and look after is called when asking about it, see CampTeamCalls

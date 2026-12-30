@@ -5,6 +5,7 @@ import {
   CAMPFIRE,
   canThrow,
   CAST_REACH,
+  changedAtHub,
   changedByHelper,
   changeSky,
   COOK_REACH,
@@ -18,6 +19,7 @@ import {
   isInFlight,
   isLasting,
   isReachable,
+  isSizeFor,
   KINDLE_REACH,
   Land,
   landOf,
@@ -224,6 +226,11 @@ export class Camp {
     this.broadcast({ type: 'camp', ...this.skyParts });
   }
 
+  /** Makes everyone's camp what a developer wanted before the server started again. */
+  restoreAbout(details: Parameters<typeof changedAtHub>[1]) {
+    this.decide(changedAtHub(this.about, details));
+  }
+
   /** For its owner, who may be somewhere else. */
   change(details: CampDetails | null, changes: readonly SkyChange[]) {
     this.note({ player: null, account: this.ownedBy }, (now) => {
@@ -342,6 +349,11 @@ export class Camp {
   giveUp() {
     this.owner = 'nobody';
     return [...this.campModerators];
+  }
+
+  /** Whether they decide on more than the sky. On a server without accounts, nobody does, as it's not even kept there. */
+  private isDecidedBy({ player, mayChange }: Member) {
+    return player.isOwner || (this.owner === 'nobody' && mayChange);
   }
 
   /** Its owner can change it, and developers can change the one that belongs to nobody. */
@@ -577,11 +589,13 @@ export class Camp {
         });
         return;
       case 'details':
-        // The one that's always there stays what it is
-        if (!(player.isOwner || player.isCampModerator) || !member.emotes.take(this.now())) return;
+        if (!isSizeFor(this.about, event.details.size) || !(this.isDecidedBy(member) || player.isCampModerator)) return;
+        if (!member.emotes.take(this.now())) return;
         this.note({ player: id, account: member.account }, () =>
           this.decide(
-            player.isOwner ? { ...this.about, ...event.details } : changedByHelper(this.about, event.details),
+            player.isOwner
+              ? { ...this.about, ...event.details }
+              : (this.owner === 'nobody' ? changedAtHub : changedByHelper)(this.about, event.details),
           ),
         );
         return;

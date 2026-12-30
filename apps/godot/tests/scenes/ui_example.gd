@@ -81,6 +81,13 @@ func fill(account: String, phase: String) -> void:
 		{ key = 7, at = Time.get_ticks_msec(), from = {}, who = {}, title = "", parts = [{ text = "Nobody here and no friend of yours has that name", mention = false }], tone = "error" },
 	] })
 
+# As a developer, for whom there's the most to see
+func go_to_hub() -> void:
+	var state := UiState.the
+	var players := state.players.duplicate(true)
+	for one: Dictionary in players.values(): one.merge({ isOwner = false, isCampModerator = false }, true)
+	state.change({ &"camp": state.camp.merged({ about = state.camps.camps[0] }, true), &"players": players })
+
 func join(target: Dictionary) -> void:
 	print("asked: join ", target)
 	UiState.the.change({ &"phase": &"joining" })

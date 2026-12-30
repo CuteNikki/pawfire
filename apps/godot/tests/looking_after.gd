@@ -31,6 +31,7 @@ func run() -> void:
 	Ui.is_calm = true
 	await read_what_is_shown()
 	await tell_players_apart()
+	await change_the_hub()
 	await ask_before_removing()
 	await know_old_servers()
 	keep_words_apart()
@@ -74,6 +75,22 @@ func read_what_is_shown() -> void:
 		is_equal(there.find_children("*", "UiEvery", true, false).size(), 0, "and not anymore after that")
 		await press("History")
 		is_equal(asked.said.size(), 2, "but again when it's shown again")
+
+# Developers decide about everyone's camp, but not on who can come or on its island
+func change_the_hub() -> void:
+	await show(H.view(CampPage))
+	asked.go_to_hub()
+	await settle()
+	is_true("Room for" in words() and "Voice chat" in words() and "Tags" in words(), "what developers decide: %s" % [words()])
+	is_equal(["Who can come" in words(), Scene._find(there, "Island") != null, Scene._find(there, "100") != null], [false, false, true], "what they don't, and room for all")
+	is_equal(there.find_children("*", "LineEdit", true, false).map(func(one: LineEdit) -> String: return one.text), ["Everyone's camp"], "what it's called")
+	await press("Weather")
+	is_true("Season" in words(), "and the sky as before")
+	var others := UiState.the.players.duplicate(true)
+	others[UiState.the.you].role = "moderator"
+	UiState.the.change({ &"players": others, &"camp": UiState.the.camp.merged({ mayChange = false }, true) })
+	await settle()
+	is_true(not "Room for" in words() and not "Season" in words(), "nobody else does: %s" % [words()])
 
 func tell_players_apart() -> void:
 	await show([H.view(ModerationPage, { &"go": func() -> void: pass }), H.view(AskingDialog)])

@@ -174,7 +174,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   const { name, look, browser, was } = event;
   const guest: Person = { player: id, visitor: null, name, look, browser, address };
   // Nobody owns everyone's camp, so nearly nobody has to wait there either
-  const waits = event.camp !== null || event.hidden || moderation?.isInDoubt(guest);
+  const waits = event.camp !== null || camp.about.accountsOnly || event.hidden || moderation?.isInDoubt(guest);
   const known: Person = { ...guest, visitor: waits ? await socket.data.visitor : null };
   const account = known.visitor?.id ?? null;
   const role = known.visitor?.role ?? null;

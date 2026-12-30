@@ -10,7 +10,7 @@ func render() -> Variant:
 	var state := UiState.the
 	var target := state.target
 	# Without a name for as long as that isn't known
-	var camp: String = (target.name if target.get("name") else "The camp") if target else Camps.EVERYONES_CAMP.name
+	var camp: String = (target.name if target.get("name") else "The camp") if target else state.hub_name()
 	var answer := state.camps
 	var there := 0
 	if answer:

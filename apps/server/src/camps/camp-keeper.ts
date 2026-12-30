@@ -1,6 +1,7 @@
-import type { Sky } from '@campfire/shared';
-
 import type { Camp } from './camp';
+import type { StoredCamp } from './camp-store';
+
+type Kept = Pick<StoredCamp, 'about' | 'sky'>;
 
 /** After how long it tries again when the database wasn't there, in ms. */
 const RETRY = 10_000;
@@ -15,7 +16,7 @@ export class CampKeeper {
   constructor(
     private camp: Camp,
     private save: (camp: Camp) => Promise<void>,
-    private load: (() => Promise<Partial<Sky> | null>) | null = null,
+    private load: (() => Promise<Kept | null>) | null = null,
   ) {
     this.known = { about: camp.about, sky: camp.sky };
   }
@@ -44,12 +45,13 @@ export class CampKeeper {
     }
   }
 
-  private async restore(load: () => Promise<Partial<Sky> | null>) {
-    const sky = await load();
+  private async restore(load: () => Promise<Kept | null>) {
+    const kept = await load();
     this.load = null;
     // Whoever has changed it in the meantime wants it that way
-    if (!sky || !this.isSaved) return;
-    this.camp.restoreSky(sky);
+    if (!kept || !this.isSaved) return;
+    this.camp.restoreSky(kept.sky);
+    this.camp.restoreAbout(kept.about);
     this.known = { about: this.camp.about, sky: this.camp.sky };
   }
 }

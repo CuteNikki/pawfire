@@ -18,6 +18,12 @@ export const mayAct = (mine: CampRank | null, theirs: CampRank | null) =>
 /** What the owner's helpers can change about a camp. Everything else stays as it is. */
 export const changedByHelper = (about: CampAbout, { name, tags }: CampDetails): CampAbout => ({ ...about, name, tags });
 
+/** What developers can change about everyone's camp. Its island is made for the tables and all that's there, and anyone can come. */
+export const changedAtHub = (
+  about: CampAbout,
+  { name, accountsOnly, voice, size, tags }: Omit<CampDetails, 'isPublic' | 'island' | 'seed'>,
+): CampAbout => ({ ...about, name, accountsOnly, voice, size, tags });
+
 /** What came of picking someone. Guests have no account to remember, and there can be only so many. */
 export type PickResult = 'done' | 'gone' | 'guest' | 'full';
 

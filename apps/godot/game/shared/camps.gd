@@ -5,7 +5,7 @@ class_name Camps
 #   isPublic: whether it's on the list for everyone, or only for those who have its code
 #   accountsOnly: whether guests have to stay out, as they can only be blocked for a day
 #   voice: whether those close to each other can talk there. Parties always can, as only they hear it.
-#   size: one of CAMP_SIZES
+#   size: one of CAMP_SIZES, or of HUB_SIZES at everyone's camp
 #   tags: some of TAGS
 #   island: how big its island is, one of ISLAND_SIZES
 #   seed: what the island is made out of. The same one makes the same island.
@@ -17,6 +17,8 @@ const USUAL_PLAYERS := 12
 const HUB_PLAYERS := 100
 # How many a camp can be made for
 const CAMP_SIZES: Array[int] = [2, 4, 6, 8, USUAL_PLAYERS, 20, 30, 50]
+# The same for everyone's camp, which developers can make smaller for a while
+const HUB_SIZES: Array[int] = [20, 30, 50, HUB_PLAYERS]
 const MAX_CAMP_NAME_LENGTH := 24
 # What kind of camp it is, for others to find the right one
 const TAGS: Array[String] = ["chill", "newcomers", "talkative", "quiet", "fishing", "roleplay"]

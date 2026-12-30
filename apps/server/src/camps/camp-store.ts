@@ -1,6 +1,5 @@
 import {
   cleanText,
-  EVERYONES_CAMP,
   MAX_NAME_LENGTH,
   newCode,
   parseSavedLook,
@@ -79,20 +78,20 @@ const read = ({
 export class CampStore {
   constructor(private database: Database) {}
 
-  async everyonesSky() {
+  async everyones(): Promise<Pick<StoredCamp, 'about' | 'sky'> | null> {
     const sql = await this.database.get();
-    const [row]: Pick<Row, 'sky'>[] = await sql`SELECT sky FROM camps WHERE code = ${EVERYONES}`;
-    return row?.sky ?? null;
+    const [row]: Row[] = await sql`SELECT * FROM camps WHERE code = ${EVERYONES}`;
+    return row ? read(row) : null;
   }
 
-  async saveEveryonesSky(sky: Sky) {
+  async saveEveryones({ name, isPublic, accountsOnly, voice, size, tags, island, seed }: CampDetails, sky: Sky) {
     const sql = await this.database.get();
-    const { name, isPublic, size, tags, island, seed } = EVERYONES_CAMP;
     await sql`
-      INSERT INTO camps (code, name, is_public, size, tags, island, seed, sky)
-      VALUES (${EVERYONES}, ${name}, ${isPublic}, ${size}, ${JSON.stringify(tags)}::text::jsonb, ${island}, ${seed},
-        ${JSON.stringify(sky)}::text::jsonb)
-      ON CONFLICT (code) DO UPDATE SET sky = excluded.sky, saved_at = now()`;
+      INSERT INTO camps (code, name, is_public, accounts_only, voice, size, tags, island, seed, sky)
+      VALUES (${EVERYONES}, ${name}, ${isPublic}, ${accountsOnly}, ${voice}, ${size},
+        ${JSON.stringify(tags)}::text::jsonb, ${island}, ${seed}, ${JSON.stringify(sky)}::text::jsonb)
+      ON CONFLICT (code) DO UPDATE SET name = excluded.name, accounts_only = excluded.accounts_only,
+        voice = excluded.voice, size = excluded.size, tags = excluded.tags, sky = excluded.sky, saved_at = now()`;
   }
 
   async byCode(code: string) {

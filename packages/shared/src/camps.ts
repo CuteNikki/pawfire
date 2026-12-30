@@ -9,6 +9,8 @@ export const HUB_PLAYERS = 100;
 /** How many a camp can be made for. */
 export const CAMP_SIZES = [2, 4, 6, 8, USUAL_PLAYERS, 20, 30, 50] as const;
 export type CampSize = (typeof CAMP_SIZES)[number];
+/** The same for everyone's camp, which developers can make smaller for a while. */
+export const HUB_SIZES = [20, 30, 50, HUB_PLAYERS] as const;
 export const MAX_CAMP_NAME_LENGTH = 24;
 /** What kind of camp it is, for others to find the right one. */
 export const TAGS = ['chill', 'newcomers', 'talkative', 'quiet', 'fishing', 'roleplay'] as const;
@@ -24,7 +26,7 @@ export interface CampDetails {
   accountsOnly: boolean;
   /** Whether those close to each other can talk there. Parties always can, as only they hear it. */
   voice: boolean;
-  /** One of `CAMP_SIZES`. */
+  /** One of `CAMP_SIZES`, or of `HUB_SIZES` at everyone's camp. */
   size: number;
   tags: Tag[];
   /** How big its island is. */
@@ -107,8 +109,12 @@ export function parseCode(value: unknown): string | null {
 
 const isTag = (value: unknown): value is Tag => TAGS.includes(value as Tag);
 
+/** Whether a camp can have room for so many. */
+export const isSizeFor = (about: Pick<CampAbout, 'code'>, size: number) =>
+  (isHub(about) ? HUB_SIZES : CAMP_SIZES).some((one) => one === size);
+
 /** Reads what someone wants their camp to be like, or returns null if something is wrong with it. */
-export function parseDetails(value: unknown): CampDetails | null {
+export function parseDetails(value: unknown, sizes: readonly number[] = CAMP_SIZES): CampDetails | null {
   if (typeof value !== 'object' || value === null) return null;
   const {
     name,
@@ -131,7 +137,7 @@ export function parseDetails(value: unknown): CampDetails | null {
   )
     return null;
   const cleaned = cleanText(name, MAX_CAMP_NAME_LENGTH);
-  if (!cleaned || !CAMP_SIZES.some((one) => one === size)) return null;
+  if (!cleaned || !sizes.some((one) => one === size)) return null;
   // Always in the same order, and none of them twice
   const found = TAGS.filter((tag) => tags.filter(isTag).includes(tag));
   if (found.length > MOST_TAGS) return null;

@@ -33,7 +33,7 @@ const details: CampDetails = {
   isPublic: true,
   accountsOnly: false,
   voice: true,
-  size: 10,
+  size: 12,
   tags: ['chill'],
   island: 'medium',
   seed: 3,

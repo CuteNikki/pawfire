@@ -21,6 +21,7 @@ import {
   TABLES,
   tablesOn,
   THINK_TIME,
+  type CampEdit,
   type Pose,
   type Role,
   type ServerEvent,
@@ -1078,6 +1079,32 @@ describe('those who look after the game', () => {
     clock.now = 1000;
     camp.handle('dev', { type: 'season', change: 'christmas' });
     expect(camp.sky.season.season).toBe('christmas');
+  });
+
+  test('developers decide on everything but the island and who finds the camp that belongs to nobody', () => {
+    const { camp, clock, join } = withRoles();
+    const [dev] = [join('dev', 'developer'), join('mod', 'moderator'), join('anna')];
+    const edits: CampEdit[] = [];
+    camp.onEdit = (_by, all) => void edits.push(...all);
+    const { code: _, ...details } = EVERYONES_CAMP;
+    const wanted = {
+      ...details,
+      name: 'The big fire',
+      size: 50,
+      voice: false,
+      accountsOnly: true,
+      tags: ['chill' as const],
+    };
+    for (const id of ['mod', 'anna']) camp.handle(id, { type: 'details', details: wanted });
+    expect(camp.about).toEqual(EVERYONES_CAMP);
+    camp.handle('dev', { type: 'details', details: { ...wanted, isPublic: false, island: 'small', seed: 7 } });
+    expect(camp.about).toEqual({ ...EVERYONES_CAMP, ...wanted });
+    expect(dev?.at(-1)).toEqual({ type: 'about', about: camp.about });
+    expect(edits.length).toBe(5);
+    // Not for so few that nobody gets in anymore
+    clock.now = 5000;
+    camp.handle('dev', { type: 'details', details: { ...wanted, size: 2 } });
+    expect(camp.about.size).toBe(50);
   });
 
   test('a whisper to someone unseen is like one to someone who left, until they whisper themselves', () => {

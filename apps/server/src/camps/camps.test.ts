@@ -212,6 +212,26 @@ describe.skipIf(!url)('camps in the database', () => {
     await server.stop(true);
   });
 
+  test("what a developer decided about everyone's camp is still there after a restart", async () => {
+    const camps = open();
+    await goOn(camps);
+    const { about } = camps.everyones;
+    camps.everyones.restoreAbout({ ...about, name: 'The big fire', size: 50, voice: false, tags: ['chill'] });
+    await goOn(camps);
+    const restarted = open();
+    await goOn(restarted);
+    expect(restarted.everyones.about).toEqual({
+      ...about,
+      name: 'The big fire',
+      size: 50,
+      voice: false,
+      tags: ['chill'],
+    });
+    expect(restarted.list()[0]?.name).toBe('The big fire');
+    restarted.everyones.restoreAbout(about);
+    await goOn(restarted);
+  });
+
   test("everyone's camp goes on after a restart, and an owner's camp goes with their account", async () => {
     const before = open();
     await goOn(before);

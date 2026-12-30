@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { randomLook, type Sky } from '@campfire/shared';
+import { EVERYONES_CAMP, randomLook, type Sky } from '@campfire/shared';
 
 import { Camp } from './camp';
 import { CampKeeper } from './camp-keeper';
@@ -12,7 +12,7 @@ function open(saved: Partial<Sky> | null) {
   const keeper = new CampKeeper(
     camp,
     async () => void saves.push(camp.savedSky()),
-    async () => saved,
+    async () => saved && { about: EVERYONES_CAMP, sky: saved },
   );
   return { camp, keeper, saves };
 }

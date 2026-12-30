@@ -1,4 +1,4 @@
-import { parseCode, parseDetails, type CampAbout, type CampDetails } from './camps';
+import { CAMP_SIZES, HUB_SIZES, parseCode, parseDetails, type CampAbout, type CampDetails } from './camps';
 import { isFood, type Food, type Snack } from './cooking';
 import type { Catch } from './fish';
 import type { FriendNews } from './friends';
@@ -470,7 +470,8 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'afk':
       return typeof event.on === 'boolean' ? { type: event.type, on: event.on } : null;
     case 'details': {
-      const details = parseDetails(event.details);
+      // Which of the sizes a camp can have, only the camp knows
+      const details = parseDetails(event.details, [...CAMP_SIZES, ...HUB_SIZES]);
       return details && { type: 'details', details };
     }
     case 'time': {

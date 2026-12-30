@@ -66,7 +66,7 @@ func _all_presets() -> Variant:
 
 func render() -> Variant:
 	var state := UiState.the
-	var target: String = "the camp" if state.target and not state.target.name else state.target.get("name", Camps.EVERYONES_CAMP.name)
+	var target: String = "the camp" if state.target and not state.target.name else state.target.get("name", state.hub_name())
 	# On a phone on its side they are next to each other, or there's hardly any room left to pick something
 	var is_flat := Ui.is_flat()
 	var wide := 0 if is_flat and props.is_introducing else H.FILL

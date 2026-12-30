@@ -48,13 +48,14 @@ export class Camps {
   ) {
     const camp = new Camp(undefined, undefined, undefined, undefined, hasAccounts ? 'nobody' : 'anyone');
     camp.onEdit = (by, edits) => this.onEdit(null, by, edits);
+    camp.onVoice = () => this.onVoice(camp);
     this.everyones = camp;
     this.everyonesKeeper =
       store &&
       new CampKeeper(
         camp,
-        () => store.saveEveryonesSky(camp.savedSky()),
-        () => store.everyonesSky(),
+        () => store.saveEveryones(camp.about, camp.savedSky()),
+        () => store.everyones(),
       );
   }
 
