@@ -135,8 +135,10 @@ func _move(layer: Control, way: Vector2, goes_on := false) -> void:
 		if focused is UiSlider: focused.let_go.emit(focused.value)
 		return
 	var controls := _find(layer, func(one: Node) -> bool: return one.focus_mode == Control.FOCUS_ALL and not (one is Button and one.disabled) and not one is ScrollBar and not one is ScrollContainer, [])
-	var next: Control = nearest(focused, controls, way) if focused else (controls[0] if controls else null)
+	var next: Control = next_of(focused, controls, way) if focused else (controls[0] if controls else null)
 	if next: next.grab_focus()
+	# It only passes by: `south` is for typing
+	if next is LineEdit: next.unedit()
 	if way.y and (not next or next == focused): _scroll(layer, way.y)
 
 # How far a slider goes at once: a single step for each press, and more of them while it's held
@@ -146,7 +148,18 @@ static func slides(slider: Range, goes_on: bool) -> float:
 func _scroll(layer: Control, way: float) -> void:
 	for scroll: ScrollContainer in _find(layer, func(one: Node) -> bool: return one is ScrollContainer, []): scroll.scroll_vertical += roundi(way * scroll.size.y * SCROLLED)
 
-# The next one in a direction, or null
+# The next one in a direction, or null. Whoever goes up or down in a list gets to all of it before what's next to that, as what's scrolled away
+# is where something else is seen.
+static func next_of(from: Control, controls: Array[Control], way: Vector2) -> Control:
+	var list := _list_of(from) if way.y else null
+	var inside := nearest(from, controls.filter(func(one: Control) -> bool: return list.is_ancestor_of(one)), way) if list else null
+	return inside if inside else nearest(from, controls, way)
+
+static func _list_of(one: Node) -> ScrollContainer:
+	while one and not one is ScrollContainer: one = one.get_parent()
+	return one
+
+# The one that's the closest in a direction, or null
 static func nearest(from: Control, controls: Array[Control], way: Vector2) -> Control:
 	var turned := func(control: Control) -> Vector4:
 		var box := control.get_global_rect()
