@@ -70,7 +70,8 @@ func is_dressing() -> bool: return not UiState.the.asking and not UiPopover.open
 
 # For a controller, what's on top first. The button for the menu closes all of it.
 func go_back(is_all := false) -> void:
-	if UiState.the.asking: asking.close()
+	if instead: instead.call(&"go_back")
+	elif UiState.the.asking: asking.close()
 	elif UiPopover.opened: UiPopover.opened.close()
 	elif chat.is_open: chat.close()
 	elif is_all and not UiState.the.is_in_menu(): menu.close()

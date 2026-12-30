@@ -67,7 +67,42 @@ func run() -> void:
 	is_true(not ui.hud.has_wheel(), "and is closed without picking anything")
 	await _sounds(game, ui)
 	await _writes(game, ui)
+	await _stops(game, ui)
 	ui.free()
+
+class Run extends Benchmark:
+	var did: Array[String] = []
+	func _enter_tree() -> void: pass
+	func stop() -> void: did.append("stop")
+	func start() -> void: did.append("start")
+	func close() -> void: did.append("close")
+
+# There's a way out of the benchmark, before it, while it runs and after it
+func _stops(game: Game, ui: GameUi) -> void:
+	var benchmark := Run.new()
+	benchmark.page.props = { &"benchmark": benchmark }
+	ui.add_child(benchmark.page)
+	ui.instead = benchmark.page
+	await process_frame
+	for button: JoyButton in [JOY_BUTTON_B, JOY_BUTTON_START]: for is_down: bool in [true, false]: _button(WHICH, button, is_down)
+	is_equal(benchmark.did, ["close", "close"], "back to the game from its first page")
+	benchmark.did.clear()
+	Menu.first_in(benchmark.page).grab_focus()
+	_button(WHICH, JOY_BUTTON_A, true)
+	is_equal(benchmark.did, ["start"], "begins")
+	# With the button still held
+	ui.instead = null
+	benchmark.state = &"running"
+	benchmark.did.clear()
+	game.jumps = 0
+	_button(WHICH, JOY_BUTTON_A, false)
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_X]: for is_down: bool in [true, false]: _button(WHICH, button, is_down)
+	is_equal([benchmark.did, game.jumps, ui.menu.page, Pad.held.values().has(true)], [[], 0, &"", false], "nothing else gets to the game")
+	for button: JoyButton in [JOY_BUTTON_B, JOY_BUTTON_START]: for is_down: bool in [true, false]: _button(WHICH, button, is_down)
+	is_equal([benchmark.did, ui.menu.page], [["stop", "stop"], &""], "it stops")
+	benchmark.page.free()
+	benchmark.free()
+	await process_frame
 
 # With the chat open all buttons are for that, while the stick still walks
 func _writes(game: Game, ui: GameUi) -> void:
