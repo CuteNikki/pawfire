@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 
 const PAWFIRE = `${import.meta.dir}/../../../..`;
-const G = `${PAWFIRE}/apps/game/src/game`;
+const G = `${import.meta.dir}/original/game`;
 const OUT = `${import.meta.dir}/../../build/bake/things`;
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -40,9 +40,9 @@ Reflect.set(globalThis, 'document', {
   createElement: (kind: string) => (kind === 'canvas' ? makeCanvas() : { style: {}, append() {}, classList: { add() {}, toggle() {} } }),
 });
 
-const THREE = await import(`${PAWFIRE}/apps/game/node_modules/three`);
-const { mergeVertices } = await import(`${PAWFIRE}/apps/game/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js`);
-const { MeshoptSimplifier } = await import(`${PAWFIRE}/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const THREE = await import(`${import.meta.dir}/../node_modules/three`);
+const { mergeVertices } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js`);
+const { MeshoptSimplifier } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;
 const shared = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 const { landOf, EVERYONES_CAMP, Land } = shared;

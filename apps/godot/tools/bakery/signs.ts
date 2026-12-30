@@ -4,7 +4,7 @@ import { chromium } from '../../../../branding/src/node_modules/playwright-core'
 import { GOAL_NAMES } from '../../../../packages/shared/src/index.ts';
 
 const OUT = `${import.meta.dir}/../../build/bake/things`;
-const FONT = `${import.meta.dir}/../../../../apps/game/node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2`;
+const FONT = `${import.meta.dir}/../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2`;
 const names = [...new Set(Object.values(GOAL_NAMES))] as string[];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage();

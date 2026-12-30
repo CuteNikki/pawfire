@@ -4,10 +4,10 @@
 import { mkdirSync } from 'node:fs';
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
 const PAWFIRE = `${import.meta.dir}/../../../..`;
-const G = `${PAWFIRE}/apps/game/src/game`;
+const G = `${import.meta.dir}/original/game`;
 const OUT = `${import.meta.dir}/../../raw/doing`;
 mkdirSync(OUT, { recursive: true });
-const three = `${PAWFIRE}/apps/game/node_modules/three`;
+const three = `${import.meta.dir}/../node_modules/three`;
 const THREE = await import(`${three}/build/three.module.js`);
 const { MeshoptSimplifier } = await import(`${three}/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;

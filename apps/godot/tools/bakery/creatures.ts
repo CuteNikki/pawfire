@@ -3,8 +3,8 @@
 import { mkdirSync } from 'node:fs';
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
 const PAWFIRE = `${import.meta.dir}/../../../..`;
-const G = `${PAWFIRE}/apps/game/src/game`;
-const { MeshoptSimplifier } = await import(`${PAWFIRE}/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const G = `${import.meta.dir}/original/game`;
+const { MeshoptSimplifier } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 const { landOf, EVERYONES_CAMP } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 const { moveTo } = await import(`${G}/here.ts`);
 const { Creatures } = await import(`${G}/creatures.ts`);

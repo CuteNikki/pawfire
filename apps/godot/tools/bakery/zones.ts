@@ -1,5 +1,5 @@
 // bun tools/bakery/zones.ts: writes game/shared/zones.gd, as Godot knows nothing about time zones. Every zone there is, how far
-// ahead of UTC it is from when on, and the places that Pawfire's chat finds times by.
+// ahead of UTC it is from when on, and the places that the chat finds times by.
 import { readFileSync } from 'node:fs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
@@ -56,13 +56,34 @@ for (const zone of zones) {
   byZone.set(zone, lists.indexOf(text));
 }
 
-/** The same places as in Pawfire's commands.ts, which doesn't hand them out. */
-const commands = readFileSync(`${PAWFIRE}/apps/game/src/commands.ts`, 'utf8');
-const others = /const OTHER_PLACES: Record<string, string> = (\{[\s\S]*?\n\});/.exec(commands)?.[1];
-if (!others) throw new Error('Pawfire keeps its other places somewhere else now');
+/** Big cities that no time zone is named after, with the one they're in. */
+const OTHER_PLACES: Record<string, string> = {
+  Barcelona: 'Europe/Madrid',
+  Beijing: 'Asia/Shanghai',
+  Boston: 'America/New_York',
+  Cologne: 'Europe/Berlin',
+  Delhi: 'Asia/Kolkata',
+  Edinburgh: 'Europe/London',
+  Frankfurt: 'Europe/Berlin',
+  Hamburg: 'Europe/Berlin',
+  Kyoto: 'Asia/Tokyo',
+  Kyiv: 'Europe/Kiev',
+  'Las Vegas': 'America/Los_Angeles',
+  Manchester: 'Europe/London',
+  Miami: 'America/New_York',
+  Milan: 'Europe/Rome',
+  Montreal: 'America/Toronto',
+  Mumbai: 'Asia/Kolkata',
+  Munich: 'Europe/Berlin',
+  Osaka: 'Asia/Tokyo',
+  'Rio de Janeiro': 'America/Sao_Paulo',
+  'San Francisco': 'America/Los_Angeles',
+  Seattle: 'America/Los_Angeles',
+  Washington: 'America/New_York',
+};
 const places = Object.entries({
   ...Object.fromEntries(known.map((zone) => [placeOf(zone), zone])),
-  ...(new Function(`return ${others}`)() as Record<string, string>),
+  ...OTHER_PLACES,
 }).sort(([a], [b]) => a.localeCompare(b));
 
 const quoted = (text: string) => JSON.stringify(text);

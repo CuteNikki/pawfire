@@ -3,15 +3,15 @@
 import { mkdirSync } from 'node:fs';
 
 const PAWFIRE = `${import.meta.dir}/../../../..`;
-const G = `${PAWFIRE}/apps/game/src/game`;
+const G = `${import.meta.dir}/original/game`;
 const OUT = `${import.meta.dir}/../../build/bake`;
 mkdirSync(OUT, { recursive: true });
 
 // Some of what comes along draws pictures right away, which nobody looks at here
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {} }) });
 
-const THREE = await import(`${PAWFIRE}/apps/game/node_modules/three`);
-const { MeshoptSimplifier } = await import(`${PAWFIRE}/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const THREE = await import(`${import.meta.dir}/../node_modules/three`);
+const { MeshoptSimplifier } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;
 const at = (name: string) => import(`${G}/${name}.ts`);
 const { moveTo } = await at('here');

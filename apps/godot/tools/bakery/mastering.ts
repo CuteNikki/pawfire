@@ -6,7 +6,7 @@
 //     aren't out there.
 //   - All are equally loud, and so are the variants of each. `level` in `SoundRecipes` alone says how loud it is in the game.
 import { createRandom } from '../../../../packages/shared/src';
-import type { Samples } from '../../../../apps/game/src/sound/dsp';
+import type { Samples } from './original/sound/dsp';
 
 /** How loud files are, in LUFS: the loudest 0.4 seconds of those that are heard once, and all of those that go on. Those that are
  *  louder than any others are stored that way, as a volume can't go up to that. */

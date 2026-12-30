@@ -8,7 +8,7 @@
 // again. Landings of single grounds need a few lines in the game as well: they are added if they aren't there.
 // Afterwards: tests/mix.gd, tests/noises.gd, tests/sounds.gd and `python3 tools/check.py game tests`.
 import { cp, mkdir, readdir, rm } from 'node:fs/promises';
-import { SOUND_NAMES } from '../../../../apps/game/src/sound/recipes';
+import { SOUND_NAMES } from './original/sound/recipes';
 import { master } from './mastering';
 import { snake, variantsOf, wavOf } from './sounds';
 
