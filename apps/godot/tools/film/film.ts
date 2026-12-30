@@ -113,10 +113,17 @@ interface Film {
   plays?: string;
   /** `plays` is on a computer instead. */
   computer?: true;
+  /** With what the game sounds like meanwhile, as `<name>.wav` next to it: only for scenes that are cut together afterwards. */
+  heard?: true;
   /** The page of the menu that's open: see menu.gd. */
   page?: string;
   /** The buttons that are pressed there, by what's on them. */
   presses?: string[];
+  /** And those that are pressed during the film, and keys that go down or up then. */
+  clicks?: [at: number, words: string][];
+  keys?: [at: number, key: string, isDown: boolean][];
+  /** What comes out of chance from the beginning of the film on. */
+  luck?: number;
   /** The face of whoever plays, instead of what they feel like. */
   mine?: [eyes: string, mouth: string];
   /** How much further around and up than usual their camera is, in radians, and how much further away. */
@@ -849,6 +856,53 @@ const SHOTS: Record<string, () => Film> = {
   table: () =>
     game(0, ['fox/Red fox', 'sheep/Cloud'], { game: 'chess', moves: [[12, 28], [52, 36], [6, 21], [57, 42], [5, 26], [61, 34], [11, 19]] }),
 };
+/** A beat of the tune, in seconds: the trailer is cut on them. */
+const BEAT = 60 / 72;
+/** The scenes of the trailer, which branding/src/trailer.ts puts together. */
+const CLIPS: Record<string, () => Film> = {
+  dancing: () => SCENES.dancing!(),
+  fishing: () => SCENES.fishing!(),
+  cooking: () => SCENES.cooking!(),
+  hug: () => SCENES.hug!(),
+  // Walks up to them and sits down on the log
+  evening: () => {
+    const film = evening();
+    return {
+      ...film,
+      me: pose({ ...openIsland().fire, rotation: openIsland().fire.rotation + 0.35 }, 1.9, 6.2, PI + 0.1),
+      before: film.before!.filter((cue) => 'event' in cue && cue.event.type === 'snack'),
+      waits: 3,
+      seconds: 5,
+      cues: [says(1.1, 1, 'you made it!'), says(2.4, 3, 'save me a marshmallow'), emote(1.4, 2, 'wave'), emote(3.4, 4, 'cheer')],
+      keys: [
+        [0.2, 'W', true],
+        [1.35, 'W', false],
+        [2.1, 'F', true],
+        [2.2, 'F', false],
+      ],
+      glides: 0,
+    };
+  },
+  characters: () => ({
+    ...SHOTS.characters!(),
+    seconds: 5,
+    glides: 0,
+    clicks: [1, 2, 3, 4].map((i) => [i * BEAT, 'Surprise me']),
+    luck: 4,
+  }),
+  table: () => ({
+    ...SHOTS.table!(),
+    seconds: 5,
+    glides: 0,
+    cues: [{ at: 1.5, who: 1, event: { type: 'played', table: 0, move: { from: 51, to: 43 }, until: 2e6 } }],
+  }),
+  christmas: () => SCENES.christmas!(),
+  crowd: () => SCENES.crowd!(),
+  aurora: () => ({ ...SCENES.dock!(), seconds: 9 }),
+  behind: () => ({ ...shelf('behind'), seconds: 8, glides: 0 }),
+};
+for (const [name, film] of Object.entries(CLIPS))
+  SCENES[`clip-${name}`] = () => ({ ...film(), size: [1920, 1080], trims: [0, 0], heard: true });
 for (const [name, film] of Object.entries(SHOTS)) SCENES[`shot-${name}`] = film;
 /** Each island from high above, which are put together afterwards. */
 for (const [i, { island, share, turn }] of ISLANDS.entries())
@@ -1092,7 +1146,7 @@ async function shoot(name: string, film: Film) {
       '.',
       '--fixed-fps',
       '60',
-    ].concat(['--resolution', `${width}x${height}`, '--script', 'tools/film/film.gd']),
+    ].concat(film.heard ? ['--write-movie', `${DRAFTS}/${name}.avi`] : [], ['--resolution', `${width}x${height}`, '--script', 'tools/film/film.gd']),
     {
       cwd: ROOT,
       env: { ...process.env, FILM: `${DRAFTS}/${name}.json`, XDG_DATA_HOME: own, HIDDEN_SIZE: `${width} ${height}` },
@@ -1103,6 +1157,12 @@ async function shoot(name: string, film: Film) {
   const said = await new Response(run.stdout).text();
   const wrong = said.split('\n').filter((line) => /ERROR|Never came|^SIZE/.test(line));
   if (wrong.length) console.log(name, wrong.slice(0, 12).join('\n'));
+  if (film.heard) {
+    // It has been listening since the program started
+    const since = Number(/^BEGINS (\d+)/m.exec(said)?.[1]) / 60;
+    await convert('-ss', String(since), '-i', `${DRAFTS}/${name}.avi`, '-vn', '-ar', '48000', `${DRAFTS}/${name}.wav`);
+    rmSync(`${DRAFTS}/${name}.avi`);
+  }
   if (!(await Bun.file(file).exists())) throw new Error(`Nothing was filmed of ${name}:\n${said.slice(-3000)}`);
   return file;
 }
@@ -1112,7 +1172,7 @@ async function make(name: string) {
   const width = film.width ?? film.size[0];
   if (film.cutouts) return cutOut(name, file, film);
   if (!film.seconds) return toWebp(['-i', file], name, width);
-  if (name.startsWith('island-')) return;
+  if (name.startsWith('island-') || film.heard) return;
   const seam = film.seam ?? SEAM;
   const start = GLIDES + seam;
   const end = start + Math.round(film.seconds * FPS);

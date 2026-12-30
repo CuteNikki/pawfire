@@ -53,7 +53,8 @@ for (const [name, { size, scene, zoom = 1, around = [50, 50], logo, top }] of Ob
   const behind = scene
     ? `<img src="${await inline(`${FROM}/steam-${scene}.webp`, 'image/webp')}" style="inset:0;width:100%;height:100%;object-fit:cover;object-position:${at};transform:scale(${zoom});transform-origin:${at}">`
     : '';
-  const place = top === undefined ? 'top:50%;transform:translate(-50%,-50%)' : `top:${top}px;transform:translateX(-50%)`;
+  const place =
+    top === undefined ? 'top:50%;transform:translate(-50%,-50%)' : `top:${top}px;transform:translateX(-50%)`;
   const front = logo ? `<img src="${width < height ? STACKED : LOGO}" style="left:50%;width:${logo}px;${place}">` : '';
   await page.setContent(`<style>body{margin:0;overflow:hidden}img{position:absolute}</style>${behind}${front}`);
   await page.evaluate(() => Promise.all([...document.images].map((one) => one.decode())));
@@ -63,7 +64,18 @@ for (const [name, { size, scene, zoom = 1, around = [50, 50], logo, top }] of Ob
 await browser.close();
 
 /** What Steam shows first are the first four, when someone points at the game in a list. */
-const SHOTS = ['evening', 'dancing', 'fishing', 'aurora', 'characters', 'cooking', 'christmas', 'table', 'hug', 'crowd'];
+const SHOTS = [
+  'evening',
+  'dancing',
+  'fishing',
+  'aurora',
+  'characters',
+  'cooking',
+  'christmas',
+  'table',
+  'hug',
+  'crowd',
+];
 mkdirSync(`${TO}/screenshots`, { recursive: true });
 await Promise.all(
   SHOTS.map((name, i) => {

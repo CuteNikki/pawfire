@@ -134,7 +134,7 @@ func _make() -> void:
 	if film.has("page"): main.ui.show_page(StringName(film.page))
 	for words: String in film.get("presses", []):
 		await _wait(STEPS)
-		for button: Button in main.ui.find_children("*", "Button", true, false): if words in [button.text, button.accessibility_name] and button.is_visible_in_tree(): button.pressed.emit()
+		_click(words)
 	var since := 0.0
 	for cue: Dictionary in film.get("before", []):
 		await _wait(roundi((cue.at - since) * STEPS))
@@ -149,6 +149,8 @@ func _make() -> void:
 	else:
 		if film.has("mine"): root.add_child(Last.new(func() -> void: world.me.animal._face.wear(StringName(film.mine[0]), StringName(film.mine[1]))))
 		await _shoot()
+	# What was heard gets to its file a little later than the pictures
+	if film.has("heard"): await _wait(STEPS)
 	# Nothing has to be put away, and quitting takes a while
 	OS.kill(OS.get_process_id())
 
@@ -173,6 +175,7 @@ func _aim() -> void:
 	# Those who hug turn their faces to whoever is looking, and hearts do too
 	var back := orbit.held[0] - orbit.held[1]
 	orbit.yaw = atan2(back.x, back.z)
+	Sounds.listen(orbit.held[0], orbit.yaw)
 	camera.fov = view.get("fov", FIELD)
 	camera.near = view.get("near", 0.1)
 	var heaven := world.heaven
@@ -268,10 +271,16 @@ func _shoot() -> void:
 	_step = int(film.get("begins", 0)) * skips - 1
 	_is_on = true
 	var cues: Array = film.get("cues", [])
+	var clicks: Array = film.get("clicks", [])
+	var keys: Array = film.get("keys", [])
+	if film.has("luck"): seed(int(film.luck))
+	print("BEGINS ", Engine.get_process_frames())
 	var ffmpeg := OS.execute_with_pipe("ffmpeg", film.ffmpeg) if film.has("ffmpeg") else {}
 	for i in range(int(film.get("begins", 0)), int(film.ends)):
 		_at = i
 		while cues and cues[0].at <= i / float(film.fps): stage.play(cues.pop_front())
+		while clicks and clicks[0][0] <= i / float(film.fps): _click(clicks.pop_front()[1])
+		while keys and keys[0][0] <= i / float(film.fps): _hold(keys.pop_front())
 		for k in skips:
 			for finger: int in film.get("fingers", []).size(): _touch(finger, i / float(film.fps) + k / float(STEPS))
 			await process_frame
@@ -283,6 +292,19 @@ func _shoot() -> void:
 	if ffmpeg:
 		ffmpeg.stdio.close()
 		while OS.is_process_running(ffmpeg.pid): await create_timer(0.05).timeout
+
+# Presses the button with these words
+func _click(words: String) -> void:
+	for button: Button in current_scene.ui.find_children("*", "Button", true, false):
+		if words in [button.text, button.accessibility_name] and button.is_visible_in_tree(): button.pressed.emit()
+
+# A key that goes down or up: [when, which, whether it's down]
+func _hold(key: Array) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = OS.find_keycode_from_string(key[1])
+	event.keycode = event.physical_keycode
+	event.pressed = key[2]
+	Input.parse_input_event(event)
 
 # Where a finger of whoever plays is on the screen by now, and whether it still is
 func _touch(finger: int, now: float) -> void:
