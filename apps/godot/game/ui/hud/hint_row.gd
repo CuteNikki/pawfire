@@ -99,7 +99,8 @@ func _is_busy_with_first() -> bool: return Learned.is_new() and not FIRST.all(Le
 func _shown() -> StringName:
 	if _is_quiet(): return &""
 	if _up_until > _time: return &"up"
-	if _now and not _has_to_wait(): return _now
+	# Whoever just did it knows it already, also before the next step
+	if _now and not Learned.knows(_now) and not _has_to_wait(): return _now
 	if not _wants_snow(): return &""
 	if UiState.the.snowball == &"held": return &"throw"
 	return &"snowball" if UiState.the.snowball and _time - _snow_began < SNOW_LASTS and not _has_to_wait() else &""

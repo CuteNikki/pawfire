@@ -83,7 +83,7 @@ func _first_minutes() -> void:
 	ui.hud.open_wheel(&"emotes")
 	await _settle()
 	ui.hud._wheel.close()
-	await _settle()
+	is_equal(await _reads(), "", "not once more when the wheel closes")
 	is_equal(_pass(60), &"", "that's all of them")
 	someone.goes = &""
 	Learned.master(&"up")
