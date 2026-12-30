@@ -209,6 +209,9 @@ func who_won() -> void:
 	var board := { game = "checkers", outcome = { result = "lost", how = "played" }, wants = { mine = null, theirs = null }, turn = "", other = null }
 	is_equal(TablePanel.describe(board, "", "Ben"), "Ben won", "the winner has got up")
 	is_equal(TablePanel.describe(board, "Ben"), "Ben won", "the winner still sits there")
+	for how: Array in [["left", "Ben left, you won"], ["slow", "Ben took too long, you won"]]:
+		is_equal(TablePanel.describe(board.merged({ outcome = { result = "won", how = how[0] } }, true), "", "Ben"), how[1], "whoever is gone")
+	is_equal(TablePanel.describe(board.merged({ outcome = {}, turn = "theirs", other = "gone" }, true), "", "Ben"), "Ben may come back", "whoever lost the connection")
 
 func settle(seconds: float) -> void:
 	camera.position = boards.views[2].middle() + Vector3(0, 2, 2)

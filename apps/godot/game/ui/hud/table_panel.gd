@@ -48,15 +48,16 @@ static func _left() -> int:
 # What's going on, in a few words
 static func describe(board: Dictionary, name: String, against := name) -> String:
 	var game: String = BoardGames.GAME_NAMES[board.game]
+	var who := against if against else "The other one"
 	if board.outcome:
-		var who := against if against else "The other one"
 		var how: String = board.outcome.how
 		if board.wants.theirs: return "%s wants to play %s" % [name if name else "The other one", "again" if board.wants.theirs == board.game else BoardGames.GAME_NAMES[board.wants.theirs].to_lower()]
 		if board.outcome.result == "draw": return "It's a draw"
-		if board.outcome.result == "won": return { played = "You won!", gaveUp = who + " gave up, you won", left = "They left, you won", slow = "They took too long, you won" }[how]
+		if board.outcome.result == "won": return { played = "You won!", gaveUp = who + " gave up, you won", left = who + " left, you won", slow = who + " took too long, you won" }[how]
 		return "You gave up" if how == "gaveUp" else who + " won"
 	if not board.turn: return game + ": waiting for someone to join"
-	if board.other != null and not name: return "Waiting for them to come back"
+	# Short enough for the longest name on a narrow phone
+	if board.other != null and not name: return who + " may come back"
 	var danger := ", check!" if board.check else ""
 	return ("Your turn" if board.turn == "mine" else name + "'s turn") + danger
 
