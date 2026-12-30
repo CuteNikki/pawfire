@@ -75,8 +75,8 @@ func render() -> Variant:
 	var problem := state.error if state.error else "Can't reach the camps. Check your connection." if state.is_camps_unreachable else ""
 	var own: Variant = null
 	if state.account and props.make.is_valid():
-		var inner := _row(mine, true) if mine else H.button("Sign in to make your own", &"Outline", props.make, { &"least": Vector2(0, 56) }) if state.is_guest() \
-			else H.button("Make your own camp", &"Outline", props.make, { &"icon": &"tent", &"least": Vector2(0, 56), &"is_off": answer.is_empty() })
+		var inner := _row(mine, true) if mine else H.button("Sign in to make your own", &"Outline", props.make, { &"mark": &"new-camp", &"least": Vector2(0, 56) }) if state.is_guest() \
+			else H.button("Make your own camp", &"Outline", props.make, { &"mark": &"new-camp", &"icon": &"tent", &"least": Vector2(0, 56), &"is_off": answer.is_empty() })
 		own = H.column([H.label("Your camp", &"BoldLarge"), inner])
 	var official: Array = answer.get("camps", []).filter(Camps.is_hub)
 	var open: Array = answer.get("camps", []).filter(func(one: Dictionary) -> bool: return not Camps.is_hub(one) and (not mine or one.code != mine.code))
