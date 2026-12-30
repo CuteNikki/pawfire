@@ -57,6 +57,7 @@ func run() -> void:
 	await _stays()
 	await _never_lost()
 	await _stays_in()
+	await _asks_in_sight()
 	ui.queue_free()
 	await process_frame
 
@@ -185,6 +186,36 @@ func _stays_in() -> void:
 	UiPopover.opened.close()
 	ui.menu.close()
 	await _settle()
+
+# Asking once more takes more room than the button it was
+func _asks_in_sight() -> void:
+	root.min_size = Vector2i(200, 200)
+	var before := root.size
+	for high: int in [720, 800]:
+		root.size = Vector2i(1280, high)
+		ui.show_page(&"camp")
+		await _settle()
+		_called("Island").pressed.emit()
+		await create_timer(LOOKS).timeout
+		_called("Another one").pressed.emit()
+		await _settle()
+		_called("Use this island").grab_focus()
+		await _press(KEY_ENTER)
+		await _settle()
+		is_equal(_on(), "Cancel", "%d high: it goes on with the question" % high)
+		for called: String in ["Cancel", "Switch"]:
+			var one := _called(called)
+			var box := one.get_global_rect()
+			var node := one.get_parent()
+			while not node is ScrollContainer: node = node.get_parent()
+			is_true((node as Control).get_global_rect().encloses(box), "%d high: %s is in sight, at %s" % [high, called, box])
+		ui.menu.close()
+		await _settle()
+	root.size = before
+
+func _called(words: String) -> UiButton:
+	for one: UiButton in ui.find_children("*", "UiButton", true, false): if one.accessibility_name == words and one.is_visible_in_tree(): return one
+	return null
 
 func _press(key: Key) -> void:
 	for is_down: bool in [true, false]:
