@@ -64,14 +64,20 @@ interface Film {
   size: [width: number, height: number];
   /** How wide it is for the website, if that's less. */
   width?: number;
+  /** There's another one for phones, `-narrow`, which don't show more than this much of its width. */
+  narrow?: { share: number; width: number };
   island: Record<string, unknown>;
-  /** `low` has northern lights hang lower, as a share of how high they are, and `moon` is where in the picture that is, as shares of it. */
+  /**
+   * `low` has northern lights hang lower, as a share of how high they are, and `later` is for how many seconds more they've been moving, for
+   * another shape. `moon` is where in the picture that is, as shares of it.
+   */
   sky: {
     hour: number;
     season: string;
     weather?: string;
     aurora?: boolean;
     low?: number;
+    later?: number;
     moon?: [x: number, y: number];
   };
   guests: Guest[];
@@ -103,8 +109,11 @@ const pose = (stage: Stage, x: number, z: number, yaw: number): Pose => ({
 });
 const facing = (x: number, z: number, to: Point) => atan2(to.x - x, to.z - z);
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
-/** From where a scene is seen. Heights are above the floor where the stage is. */
-function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number } = {}) {
+/**
+ * From where a scene is seen. Heights are above the floor where the stage is. Everything closer than `near` is cut off, and with `glass` the
+ * water ends there too: see glass.gdshader. `tide` is how much higher than usual the sea is, in metres.
+ */
+function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number; glass?: boolean; tide?: number } = {}) {
   const spot = ([x, y, z]: Spot): Spot => {
     const at = beside(stage, stage.rotation, z, x);
     return [at.x, y, at.z];
@@ -197,7 +206,7 @@ const SEASONS = Object.keys(OPENINGS) as (keyof typeof OPENINGS)[];
 
 /** What the pages of the website begin with: who stands there, how far to the right, what they do, and where around the fire that is. */
 interface Banner {
-  who: [look: string, x: number, z: number, does?: Emote][];
+  who: [look: string, x: number, z: number, does: Emote][];
   /** Which way it looks across the fire, and how far from it they are. */
   turn: number;
   away: number;
@@ -206,14 +215,14 @@ interface Banner {
 }
 const BANNERS: Record<string, Banner> = {
   game: {
-    who: [['fox/Ranger', 1, 0, 'wave'], ['bunny/Strawberry', 2.05, -0.2]],
+    who: [['fox/Ranger', 1, 0, 'wave'], ['bunny/Strawberry', 2.05, -0.2, 'laugh']],
     turn: 0.2,
     away: 5,
     day: { season: 'summer', hour: 9 },
     night: { season: 'summer', hour: 22.5, moon: [0.9, 0.3] },
   },
   characters: {
-    who: [['cat/Blossom', 0.7, -0.1], ['raccoon/Forager', 1.7, 0.1, 'cheer'], ['dog/Puddles', 2.7, -0.1]],
+    who: [['cat/Blossom', 0.7, -0.1, 'shy'], ['raccoon/Forager', 1.7, 0.1, 'cheer'], ['dog/Puddles', 2.7, -0.1, 'wave']],
     turn: 0.9,
     away: 5,
     day: { season: 'spring', hour: 9.5 },
@@ -227,48 +236,53 @@ const BANNERS: Record<string, Banner> = {
     night: { season: 'fall', hour: 21 },
   },
   news: {
-    who: [['otter/Florist', 1.05, 0], ['mouse/Ballerina', 2.05, 0, 'cheer']],
+    who: [['otter/Florist', 1.05, 0, 'gasp'], ['mouse/Ballerina', 2.05, 0, 'cheer']],
     turn: 0.45,
     away: 5,
     day: { season: 'winter', hour: 9.5 },
     night: { season: 'winter', hour: 22 },
   },
   help: {
-    who: [['bear/Forest ranger', 1.05, 0, 'wave'], ['sheep/First day of school', 2.15, 0]],
+    who: [['bear/Forest ranger', 1.05, 0, 'wave'], ['sheep/First day of school', 2.15, 0, 'yes']],
     turn: -1.1,
     away: 5,
     day: { season: 'summer', hour: 17.5 },
     night: { season: 'summer', hour: 22.5, moon: [0.52, 0.24] },
   },
   rules: {
-    who: [['deer/Winter coat', 1.05, 0], ['sheep/Meadow', 2.1, 0, 'wave']],
+    who: [['deer/Winter coat', 1.05, 0, 'bow'], ['sheep/Meadow', 2.1, 0, 'love']],
     turn: 1.15,
     away: 5,
     day: { season: 'summer', hour: 17.5 },
     night: { season: 'summer', hour: 22 },
   },
   download: {
-    who: [['axolotl/Snorkeler', 1, 0, 'cheer'], ['redPanda/Autumn hiker', 2.1, -0.1]],
+    who: [['axolotl/Snorkeler', 1, 0, 'cheer'], ['redPanda/Autumn hiker', 2.1, -0.1, 'stretch']],
     turn: 1.35,
     away: 5,
     day: { season: 'fall', hour: 9 },
     night: { season: 'fall', hour: 21 },
   },
 };
+/** Where they are from the left, as a share of the picture: page-header.tsx */
+const FACES = 0.71;
 function banner({ who, turn, away, ...skies }: Banner, time: 'day' | 'night'): Film {
   const { fire, about } = openIsland();
   const stage: Stage = { ...beside(fire, fire.rotation + turn, away), rotation: fire.rotation + turn };
   const camera = { x: 0, z: 4 };
   return {
     size: [2880, 1200],
+    width: 2560,
+    narrow: { share: 0.625, width: 1200 },
     island: about,
     sky: skies[time],
     guests: who.map(([look, x, z]) => ({ look, ...pose(stage, x, z, facing(x, z, camera) * 0.7) })),
     me: beside(stage, stage.rotation, camera.z + 3, 0),
     view: viewOf(stage, [0, 0.66, camera.z], [0, 1.44, 0], { fov: 49 }),
-    before: who.flatMap(([, , , does], i) => (does ? [emote(5, i, does)] : [])),
-    waits: 0.7,
-    seconds: 0,
+    // For the smoke to be there
+    waits: 5.7,
+    seconds: 10,
+    cues: who.map(([, , , does], i) => emote(1 + i * (who.length > 2 ? 2.7 : 4), i, does)),
   };
 }
 
@@ -463,6 +477,31 @@ const SCENES: Record<string, () => Film> = {
       ],
       me: beside(dock, dock.rotation, z - 5, 0),
       view: viewOf(dock, [0, 1.05, z - 4.6], [0, 1.35, z], { fov: 36 }),
+      waits: 5.5,
+      seconds: 8,
+      // The sea under northern lights moves a lot, but softly
+      seam: 50,
+    };
+  },
+  /** Two on the side of the dock, looking at the northern lights, with the water standing against glass: the website goes on below it. */
+  pier() {
+    const { dock, about } = openIsland();
+    const across = 1.2;
+    const stage: Stage = { ...beside(dock, dock.rotation, -1.7, across), rotation: dock.rotation + 1.48 };
+    const seat = (along: number, turn: number) => ({
+      ...beside(dock, dock.rotation, along, across),
+      yaw: dock.rotation + PI / 2 + turn,
+    });
+    return {
+      size: [2560, 1250],
+      island: about,
+      sky: { season: 'summer', hour: 23, aurora: true, later: 170 },
+      guests: [
+        { look: 'fox/Red fox', emote: 'sit', ...seat(-1.28, 0.12) },
+        { look: 'cat/Rose', emote: 'sit', light: true, ...seat(-2.12, -0.12) },
+      ],
+      me: beside(stage, stage.rotation, -8, 0),
+      view: viewOf(stage, [0, 0.55, -6.4], [0, 0.55, 0], { fov: 52, near: 3.2, glass: true, tide: 0.5 }),
       waits: 5.5,
       seconds: 8,
       // The sea under northern lights moves a lot, but softly
@@ -733,7 +772,6 @@ async function convert(...args: string[]) {
   if (said) console.log(said);
   return out;
 }
-/** What it takes for flat colors and thin lines to stay clean. */
 /** The other encoder makes films of a single picture, which servers don't shrink. */
 const WEBP = ['-c:v', 'libwebp', '-quality', '92'];
 const toWebp = (input: string[], name: string, width: number) =>
@@ -830,7 +868,13 @@ async function make(name: string) {
   const seam = film.seam ?? SEAM;
   const start = GLIDES + seam;
   const end = start + Math.round(film.seconds * FPS);
-  await encode(name, ['-i', file, '-filter_complex', seamless([start - seam], end - start, seam, width)]);
+  const whole = seamless([start - seam], end - start, seam, width);
+  await encode(name, ['-i', file, '-filter_complex', whole]);
+  if (film.narrow) {
+    const { share, width: least } = film.narrow;
+    const cut = `[film]crop=iw*${share}:ih:(iw-ow)*${FACES}:0,scale=${least}:-2:flags=lanczos[film]`;
+    await encode(`${name}-narrow`, ['-i', file, '-filter_complex', `${whole};${cut}`]);
+  }
   // What's there before it plays is where it begins
   await toWebp(['-ss', String(start / FPS), '-i', file], name, width);
   console.log(name, `${((end - start) / FPS).toFixed(1)} s`);

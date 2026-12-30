@@ -45,11 +45,13 @@ var _step := 0
 var _is_on := false
 # What everyone looked like in each step before the beginning: see `_come_back`
 var _before: Dictionary[int, Dictionary] = {}
-# What `_lower_aurora` has changed, as it would be loaded anew otherwise
-var _lowered: Array[Resource] = []
+# What `_lower_aurora` and `_raise_sea` have changed, as it would be loaded anew otherwise
+var _changed: Array[Resource] = []
 # While they glide: how the game last had them, and how they were put instead
 var _own := {}
 var _put := {}
+# What the water does where the picture is cut off, if it is
+var _glass: ShaderMaterial
 var _slow := 0.0
 var _short := 0.0
 
@@ -57,6 +59,7 @@ func _initialize() -> void:
 	film = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("FILM")))
 	ServerClock.film = CLOCK
 	if film.sky.has("low"): _lower_aurora(film.sky.low)
+	if film.view.has("tide"): _raise_sea(film.view.tide)
 	Settings.change(FINEST.merged(film.get("settings", {}), true), false)
 	if film.has("plays"):
 		Ui.is_coarse = true
@@ -75,7 +78,24 @@ func _lower_aurora(share: float) -> void:
 	for file: String in ["aurora.gdshaderinc", "aurora.gdshader"]:
 		var sky: Resource = load("res://game/sky/" + file)
 		sky.code = sky.code.replace("curtain.y", "curtain.y * %f" % share)
-		_lowered.append(sky)
+		_changed.append(sky)
+
+# How deep it is has to go along, or everything that's under water now would be white like a beach. Where it is, is up to `_aim`.
+func _raise_sea(by: float) -> void:
+	var sea: Shader = load("res://game/island/sea.gdshader")
+	for what: String in ["float depth = ", "float beach = "]: sea.code = sea.code.replace(what, what + "%f + " % by)
+	_changed.append(sea)
+
+# Right in front of the camera, where nothing closer is drawn
+func _put_glass() -> void:
+	_glass = ShaderMaterial.new()
+	_glass.shader = load("res://tools/film/glass.gdshader")
+	var pane := ColorRect.new()
+	pane.material = _glass
+	pane.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var layer := CanvasLayer.new()
+	layer.add_child(pane)
+	root.add_child(layer)
 
 func _wait(steps: int) -> void: for i in steps: await process_frame
 
@@ -107,6 +127,7 @@ func _make() -> void:
 	if not film.has("plays"): for one: CanvasLayer in root.find_children("*", "CanvasLayer", true, false): one.visible = false
 	stage.put(FilmStage._pose(film.me))
 	if film.has("plays"): world.orbit.yaw = film.me.yaw + PI
+	if film.view.has("glass"): _put_glass()
 	world.heaven.arrive()
 	world.heaven.season_now = SeasonNow.new()
 	var since := 0.0
@@ -153,6 +174,11 @@ func _aim() -> void:
 		camera.far = maxf(camera.far, view.far * 3.0)
 		heaven.tell("haze_near", view.far * 1.4)
 		heaven.tell("haze_far", view.far * 5.0)
+	if view.has("tide"): world.scene.nature.sea.position.y = view.tide
+	if _glass:
+		var falls: float = (camera.position.y - view.get("tide", 0.0)) / camera.near / tan(deg_to_rad(camera.fov / 2.0))
+		_glass.set_shader_parameter("line", 0.5 + falls / 2.0)
+		_glass.set_shader_parameter("round_now", along / film.loop)
 	if not _is_on:
 		_slow = SharedTime.slow()
 		_short = SharedTime.short()
@@ -161,7 +187,7 @@ func _aim() -> void:
 		var skewer: Skewer = world.others[FilmStage.id_of(int(i))].skewer
 		if skewer._snack: skewer._snack.since = world.session.now() - film.still[i] * SECOND
 	var swing: float = sin(along / film.loop * TAU) * film.loop / 4.0
-	heaven.tell("aurora_time", _slow + swing)
+	heaven.tell("aurora_time", _slow + swing + film.sky.get("later", 0.0))
 	heaven.dome.set_shader_parameter("time", _short + swing)
 	heaven.clouds.material.set_shader_parameter("time", _slow + swing)
 	heaven.clouds.rotation.y = fposmod((_slow + swing) * Clouds.DRIFT, TAU)
