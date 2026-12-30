@@ -30,9 +30,16 @@ static var answers: Variant = null
 # The party they were in when the line was begun, or "". Null while there is none.
 static var begun_in: Variant = null
 
+# How long nobody can send a line again after a question whether it should really go there, in ms. Whoever pressed Enter twice hasn't
+# read that yet.
+const READING := 1000
+static var _asked_at := -READING
+
 # The player has written that much. Whoever whispers from then on isn't meant, nor is a party that they join.
 static func follow(line: String) -> void:
-	if not line: begun_in = null
+	if not line:
+		begun_in = null
+		_asked_at = -READING
 	elif begun_in == null: begun_in = UiState.the.party.get("id", "")
 	if not Commands.is_reply(line): answers = null
 	elif answers == null: answers = circle().last
@@ -250,6 +257,7 @@ static func _is_lost(asked: Dictionary, line: String) -> bool:
 
 # What comes of a typed line: { text: what stays in the field, closes: whether the chat is done }
 static func send(line: String) -> Dictionary:
+	if Time.get_ticks_msec() - _asked_at < READING: return { text = line, closes = false }
 	var asked := Commands.read(line, others(), circle())
 	if asked.has("error"):
 		tell(asked.error, "error")
@@ -336,6 +344,12 @@ static func _do(asked: Dictionary) -> void:
 			state.change({ &"asking": { about = "drop-camp-moderator" if is_helping else "camp-moderator", id = asked.to.id, name = asked.to.name } })
 		"moderate": state.change({ &"asking": { about = "measure", target = { player = asked.to.id }, measure = "warn", name = asked.to.name } })
 
+# Others would read the line than those it was begun for, so it stays until the player sends it once more
+static func _ask_first(question: String, line: String) -> Dictionary:
+	_asked_at = Time.get_ticks_msec()
+	tell(question, "error")
+	return { text = line, closes = false }
+
 # Writes to the party, or has everything go there from now on if there's nothing to write yet
 static func _to_party(typed: String, line: String) -> Dictionary:
 	if not UiState.the.party:
@@ -347,8 +361,7 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 		return { text = "", closes = false }
 	if begun_in != null and begun_in != UiState.the.party.id:
 		begun_in = UiState.the.party.id
-		tell(OTHER_PARTY, "error")
-		return { text = line, closes = false }
+		return _ask_first(OTHER_PARTY, line)
 	if not Ui.game.is_barred("chat"): Ui.game.say_to_party(message)
 	return { text = "", closes = true }
 

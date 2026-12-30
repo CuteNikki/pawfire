@@ -452,6 +452,11 @@ func another_party(chat: ChatBox) -> void:
 		await sends.call([], ChatTalk.OTHER_PARTY, "isn't for the next one")
 		_press(KEY_ENTER, "", true)
 		is_equal(Ui.game.to_party, [], "nor for holding Enter")
+		state.change({ &"chat": [] })
+		_press(KEY_ENTER)
+		for sending: Callable in [chat._on_sent, chat._submit]: for i in 2: sending.call()
+		is_equal([Ui.game.to_party, state.chat, chat._text], [[], [], line], "nor for pressing it twice")
+		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
 		await sends.call(["secret"], "", "until it's sent once more")
 		chat.open()
 		await _types(chat, line)
