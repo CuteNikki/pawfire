@@ -20,7 +20,47 @@ func _init() -> void:
 		if child is Control and not child is ScrollBar: child.minimum_size_changed.connect(_tell))
 
 # Not any earlier, as Godot turns it on right before this
-func _ready() -> void: set_process(false)
+func _ready() -> void:
+	set_process(false)
+	var bar := get_v_scroll_bar()
+	bar.self_modulate.a = 0
+	# New lines at the end of the chat are nothing that anyone scrolls to
+	bar.value_changed.connect(func(value: float) -> void: if not (is_at_end and value >= _room() - CLOSE): _show_bar())
+
+# The bar is only there while someone scrolls or moves the mouse over the list, and for so long after that, in seconds. That there's
+# more is seen without it, see ScrollFade.
+const STAYS := 1.0
+const FADES := 0.25
+var _bar_goes: Tween
+# Not where what's in it reaches nearly to the edge of the panel
+var has_bar := true:
+	set(next):
+		has_bar = next
+		get_v_scroll_bar().mouse_filter = MOUSE_FILTER_STOP if next else MOUSE_FILTER_IGNORE
+		if next: return
+		if _bar_goes: _bar_goes.kill()
+		get_v_scroll_bar().self_modulate.a = 0
+
+func _show_bar() -> void:
+	if not has_bar: return
+	var bar := get_v_scroll_bar()
+	if _bar_goes: _bar_goes.kill()
+	_bar_goes = create_tween()
+	if bar.self_modulate.a < 1: _bar_goes.tween_property(bar, ^"self_modulate:a", 1.0, 0.0 if Ui.is_calm else FADES / 2)
+	_bar_goes.tween_interval(STAYS)
+	_bar_goes.tween_callback(_let_bar_go)
+
+# Not from under the mouse
+func _let_bar_go() -> void:
+	var bar := get_v_scroll_bar()
+	if bar.is_visible_in_tree() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and Rect2(Vector2.ZERO, bar.size).has_point(bar.get_local_mouse_position()):
+		_show_bar()
+		return
+	_bar_goes = create_tween()
+	_bar_goes.tween_property(bar, ^"self_modulate:a", 0.0, 0.0 if Ui.is_calm else FADES)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and _room() > 0 and is_visible_in_tree() and Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position()): _show_bar()
 
 func _enter_tree() -> void: get_window().size_changed.connect(_hold)
 func _exit_tree() -> void: get_window().size_changed.disconnect(_hold)
@@ -167,10 +207,14 @@ func _notice(value: float) -> void:
 	_let_go_of_start()
 	_follows = value >= _last_room - CLOSE
 
+# How far it goes beyond the room it has, at the top and the bottom together
+var beyond := 0.0
+
+# How much higher the menu has to be for all of it to be seen
 func get_wanted() -> float:
 	var wanted := 0.0
 	for child in get_children(): if child is Control and not child is ScrollBar: wanted = maxf(wanted, child.get_combined_minimum_size().y)
-	return maxf(wanted - get_combined_minimum_size().y, 0)
+	return maxf(wanted - beyond - get_combined_minimum_size().y, 0)
 
 func _tell() -> void:
 	var node := get_parent()
@@ -188,10 +232,16 @@ static func let_through(panel: PanelContainer) -> void:
 
 # With room at the edges for the line around what has the focus, and for the bar, which is in the room around the menu
 static func around(children: Variant, gap := 16) -> Dictionary: return beside_bar(H.column(children, gap, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL }))
-static func at_end(children: Variant, gap := 16) -> Dictionary: return beside_bar(H.column(children, gap, { &"size_flags_horizontal": H.FILL }), { &"is_at_end": true })
+static func at_end(children: Variant, gap := 16, is_even := false) -> Dictionary: return beside_bar(H.column(children, gap, { &"size_flags_horizontal": H.FILL }), { &"is_at_end": true }, is_even)
 
-static func beside_bar(inner: Dictionary, set_on := {}) -> Dictionary:
+# How wide the room for the bar is, and how far what's in it stays away from that
+const WIDTH := 8
+const BESIDE_BAR := 4
+# How far it goes into the bar's room for as much room on the right as on the left, in panels that have next to none of their own.
+# There's no bar in those.
+const INTO_BAR := 2
+
+static func beside_bar(inner: Dictionary, set_on := {}, is_even := false) -> Dictionary:
 	const EDGE := 4
-	const BAR := 12
-	const WIDTH := 6
-	return H.room(Vector4(-EDGE, -EDGE, -BAR, -EDGE), H.of(UiScroll, set_on, H.room(Vector4(EDGE, EDGE, BAR - WIDTH, EDGE), inner, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })), { &"size_flags_vertical": H.FILL, &"size_flags_horizontal": H.FILL })
+	var right := -INTO_BAR if is_even else BESIDE_BAR
+	return H.room(Vector4(-EDGE, -EDGE, -BESIDE_BAR - WIDTH, -EDGE), [H.of(UiScroll, { &"beyond": EDGE * 2.0, &"has_bar": not is_even }.merged(set_on), H.room(Vector4(EDGE, EDGE, right, EDGE), inner, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })), H.of(ScrollFade)], { &"size_flags_vertical": H.FILL, &"size_flags_horizontal": H.FILL })

@@ -45,6 +45,7 @@ func _ready() -> void:
 	_panel.theme_type_variation = kind
 	add_child(_panel)
 	_panel.add_child(_scroll)
+	_panel.add_child(ScrollFade.new())
 	anchor.tree_exiting.connect(close, CONNECT_ONE_SHOT)
 	refresh()
 	_place()

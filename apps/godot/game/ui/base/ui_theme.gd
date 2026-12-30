@@ -330,9 +330,16 @@ static func _thumb(is_lit: bool) -> DPITexture:
 	return _svg(26, 26, glow + "<circle cx='13' cy='13' r='9' fill='%s' stroke='%s' stroke-width='2'/>" % [_hex(&"background"), _hex(&"primary")])
 
 static func _scrolls(theme: Theme) -> void:
-	for type: StringName in [&"VScrollBar", &"HScrollBar"]:
-		theme.set_stylebox(&"scroll", type, box(Color.TRANSPARENT, 3, sides(3, 3)))
-		for state: Array in [[&"grabber", &"input"], [&"grabber_highlight", &"muted-foreground"], [&"grabber_pressed", &"muted-foreground"]]: theme.set_stylebox(state[0], type, box(Ui.color(state[1]), 3, sides(3, 3)))
+	# Thin and away from the edge, though there's more of it to take hold of. It ends before round corners begin.
+	const THIN := 3
+	const FROM_EDGE := 2
+	const FROM_CORNER := 16
+	theme.set_stylebox(&"scroll", &"VScrollBar", box(Color.TRANSPARENT, 0, Vector4(UiScroll.WIDTH / 2, FROM_CORNER, UiScroll.WIDTH / 2, FROM_CORNER)))
+	for state: Array in [[&"grabber", &"input"], [&"grabber_highlight", &"muted-foreground"], [&"grabber_pressed", &"muted-foreground"]]:
+		var grabber := box(Ui.color(state[1]), THIN, sides(THIN, THIN))
+		grabber.expand_margin_right = -FROM_EDGE
+		grabber.expand_margin_left = FROM_EDGE + THIN - UiScroll.WIDTH
+		theme.set_stylebox(state[0], &"VScrollBar", grabber)
 	theme.set_stylebox(&"panel", &"ScrollContainer", StyleBoxEmpty.new())
 	theme.set_stylebox(&"focus", &"ScrollContainer", StyleBoxEmpty.new())
 	theme.set_stylebox(&"panel", &"TooltipPanel", box(Ui.color(&"tag"), RADIUS_SMALL, sides(8, 4)))
