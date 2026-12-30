@@ -45,7 +45,8 @@ function setup() {
   /** Everyone starts at the same spot, unless they should get one of the camp's. */
   const join = (id: string, at: Pose | undefined = poseAt(SPAWN.x, SPAWN.z)) => {
     const inbox: ServerEvent[] = [];
-    camp.join(id, { type: 'join', name: id, look: randomLook(), camp: null, browser: null, at }, (event) =>
+    const browser = `browser of ${id}`;
+    camp.join(id, { type: 'join', name: id, look: randomLook(), camp: null, browser, at }, (event) =>
       inbox.push(structuredClone(event)),
     );
     return inbox;
@@ -581,25 +582,33 @@ describe('at a table', () => {
 
   test('someone who lost the connection can go on, but only for a while', () => {
     const { camp, clock, cleo, play } = sitDown();
+    /** As someone who says that they were Ben or Anna. */
+    const comeAs = (id: string, was: string, browser: string | null, more = {}, role: Role | null = null) =>
+      camp.join(
+        id,
+        { type: 'join', name: id, look: randomLook(), camp: null, browser, at: by(1), was, ...more },
+        () => {},
+        null,
+        role,
+      );
     play('anna', 4, 0);
     camp.leave('ben');
     expect(cleo.at(-1)).toEqual({ type: 'left', id: 'ben' });
     clock.now = 5000;
     camp.goOn();
-    camp.join(
-      'ben2',
-      { type: 'join', name: 'ben', look: randomLook(), camp: null, browser: null, at: by(1), was: 'ben' },
-      () => {},
-    );
+    // Everyone at the camp knows who he was, but not his browser's id
+    comeAs('eve', 'ben', 'browser of eve');
+    comeAs('nobody', 'ben', null);
+    // That would tell that he is there
+    comeAs('unseen', 'ben', 'browser of ben', { hidden: true }, 'moderator');
+    expect(camp.isHidden('unseen')).toBe(true);
+    expect(cleo.at(-1)).toMatchObject({ type: 'joined' });
+    comeAs('ben2', 'ben', 'browser of ben');
     expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', 'ben2'], moves: [put(4)], ended: null } });
     play('ben2', 0, 1);
     expect(cleo.at(-1)).toMatchObject({ type: 'played', move: put(0) });
-    // Nobody else can be them
-    camp.join(
-      'eve',
-      { type: 'join', name: 'eve', look: randomLook(), camp: null, browser: null, was: 'anna' },
-      () => {},
-    );
+    // Nor can they be someone who is still there
+    comeAs('anna2', 'anna', 'browser of anna');
     expect(cleo.at(-1)).toMatchObject({ type: 'joined' });
     camp.leave('anna');
     clock.now = 60_000;

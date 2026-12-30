@@ -24,8 +24,8 @@ interface Table {
   state: TableState;
   /** The game, while there is one or the last one still stands there. */
   match: Match | null;
-  /** Who is gone, and since when. */
-  away: { id: string; since: number } | null;
+  /** Who is gone, what they can be told by when they are back, and since when. */
+  away: { id: string; browser: string | null; since: number } | null;
 }
 
 /** Who begins sits on that side, and the other one is the other side of the board. */
@@ -127,18 +127,19 @@ export class Tables {
   }
 
   /** Someone isn't at the camp anymore. They may only have lost the connection. */
-  leave(id: string) {
+  leave(id: string, browser: string | null) {
     const found = this.seatOf(id);
     if (!found) return;
     const { table } = found;
-    if (this.isOn(table) && !table.away) table.away = { id, since: this.now() };
+    if (this.isOn(table) && !table.away) table.away = { id, browser, since: this.now() };
     else this.getUp(id);
   }
 
-  /** Someone is back, with another id than before. */
-  comeBack(was: string, id: string) {
+  /** Someone is back, with another id than before. Everyone knows that one, but nobody else knows their browser's. */
+  comeBack(was: string, id: string, browser: string | null) {
     const found = this.seatOf(was);
-    if (!found || found.table.away?.id !== was) return;
+    const away = found?.table.away;
+    if (!found || away?.id !== was || browser === null || away.browser !== browser) return;
     const { at, table, seat } = found;
     table.away = null;
     this.change(at, table, { ...table.state, seats: this.seated(table, seat, id) });

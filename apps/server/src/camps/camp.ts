@@ -66,6 +66,8 @@ interface Member {
   player: Player;
   /** Their account, as far as it was known when they came. */
   account: string | null;
+  /** The id that their browser made up for itself. */
+  browser: string | null;
   /** Whether they can change what the camp is like. */
   mayChange: boolean;
   /** Whether nobody sees them, and whether they fly, for those who look after the game. */
@@ -399,6 +401,7 @@ export class Camp {
     this.members.set(id, {
       player,
       account,
+      browser: event.browser,
       mayChange,
       hidden,
       whispersTo: new Set(),
@@ -435,7 +438,8 @@ export class Camp {
       lit: [...this.fires.keys()],
       tables: this.tables.states,
     });
-    if (event.was !== undefined) this.tables.comeBack(event.was, id);
+    // Nobody sees who sits there otherwise
+    if (event.was !== undefined && !hidden) this.tables.comeBack(event.was, id, event.browser);
     if (hidden) send({ type: 'ghost', hidden, flying: false });
   }
 
@@ -445,7 +449,7 @@ export class Camp {
     this.members.delete(id);
     for (const { heard } of this.members.values()) heard.delete(id);
     if (!member.hidden) this.broadcast({ type: 'left', id });
-    this.tables.leave(id);
+    this.tables.leave(id, member.browser);
   }
 
   /** For calling every few seconds: tells everyone how good the connections are, and looks at them again. */
