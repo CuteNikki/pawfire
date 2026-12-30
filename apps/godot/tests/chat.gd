@@ -195,6 +195,7 @@ func refused() -> void:
 	await whispers_to_whom(chat)
 	await answers_whom(chat)
 	await another_camp(chat)
+	await faces(chat)
 	await another_party(chat)
 	await signed_out(chat)
 	await one_name_in_another(chat)
@@ -384,6 +385,25 @@ func whispers_to_whom(chat: ChatBox) -> void:
 	is_equal(state.whisper_to.get("id"), "f", "until one is picked")
 	state.change({ &"whisper_to": {}, &"phase": &"playing", &"players": before[0], &"friends": before[1], &"last_whisper": before[2] })
 	await _types(chat, "")
+
+# Names alone don't say which of two it is
+func faces(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := { &"players": state.players, &"whisper_to": state.whisper_to, &"chat": state.chat }
+	var hers := { species = "fox" }
+	state.change({ &"players": { b = _one("b", "Bee"), c = _one("c", "Bee").merged({ look = hers }, true) }, &"chat": [
+		{ key = 1, from = {}, who = { name = "Bee", player = "c", look = hers }, title = "", parts = [{ text = "Bee", mention = true }, { text = ": Here with you", mention = false }], tone = "", at = Time.get_ticks_msec() },
+		{ key = 2, from = {}, who = {}, title = "", parts = [{ text = "It's raining", mention = false }], tone = "", at = Time.get_ticks_msec() },
+	] })
+	var looks := func() -> Array: return chat.find_children("*", "LookPicture", true, false).map(func(one: LookPicture) -> Dictionary: return one.props.look)
+	chat.open()
+	await _types(chat, "")
+	is_equal(looks.call(), [hers], "the one a line is about")
+	state.change({ &"chat": [], &"whisper_to": { id = "c", name = "Bee" } })
+	await process_frame
+	await process_frame
+	is_equal(looks.call(), [hers], "whom the player writes to")
+	state.change(before)
 
 # Everyone goes by another id at another camp, and is still the same one if a friendship or the party says so
 func another_camp(chat: ChatBox) -> void:

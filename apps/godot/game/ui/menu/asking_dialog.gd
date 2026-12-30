@@ -9,6 +9,8 @@ const START := &"start"
 const LONGER := 2.0
 # How large whoever is to look after the whole game is shown
 const PICTURE := 56.0
+# And everyone else, which is as high as the title
+const FACE := 32.0
 const MAKE_CAMP_MODERATOR := "Make {name} a camp moderator of {camp}? Only at {camp}, they can send visitors out and keep them out, and change its name, tags, time, weather and season. They can do nothing at other camps."
 # The title, what the button says, and the question
 const QUESTIONS := {
@@ -26,6 +28,8 @@ var _reason := "insults"
 var _note := ""
 var _hours: Variant = 24
 var _is_busy := false
+# What whoever it's about looks like, also once they've left
+var _look := {}
 # The name of whoever is to look after the whole game, as they typed it
 var _typed := ""
 
@@ -50,6 +54,8 @@ func _start(asking: Dictionary) -> void:
 	_hours = 24
 	_is_busy = false
 	_typed = ""
+	var look: Variant = asking.get("look")
+	_look = look if look else People.look_of(asking.get("id", asking.get("target", {}).get("player", "")))
 	if not asking:
 		Ui.give_back_cursor(self)
 		return
@@ -170,13 +176,15 @@ func render() -> Variant:
 		var question: Array = QUESTIONS[asking.about]
 		title = question[0]
 		action = question[1]
-		if title == QUESTIONS["camp-moderator"][0]: mark = People.camp_badge()
+		# The narrowest phones have no room for it next to a face
+		if title == QUESTIONS["camp-moderator"][0] and not (_look and Ui.is_tiny()): mark = People.camp_badge()
 		content = [H.text(question[2].format({ name = name, camp = _camp() }))]
 	var edge := 8.0 if Ui.is_small() else 24.0
 	return [
 		H.of(ColorRect, { &"color": Color(0, 0, 0, 0.5) }, null, { &"gui_input": func(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close() }),
 		H.keyed(asking.about, H.of(UiSheet, { &"edges": Ui.safe + Vector4(edge, edge, edge, edge), &"most": Vector2(512, 4096) }, H.panel(&"DangerMenu" if is_warning else &"Menu", H.column([
 			H.row([
+				LookPicture.of(_look, FACE) if _look and not is_warning else null,
 				UiSnug.of(H.label(title, &"Title", { &"size_flags_horizontal": H.FILL }), mark),
 				H.button("", &"IconButton", close, { &"icon": &"x", &"tooltip_text": "Close", &"least": Vector2(32, 32), &"accessibility_name": "Close" }),
 			]),
