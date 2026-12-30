@@ -51,8 +51,8 @@ static func _is_answer(line: String) -> bool:
 	var command := Commands.in_line(line, Circle.NOBODY)
 	return command != null and command.options and command.options[0] is LastOption
 
-# What a line asks for, see Commands.read. Whatever nobody can see in front of the slash doesn't make it something to say.
-static func _read(line: String) -> Dictionary: return Commands.read(line if Commands.is_command(line) else Texts.clean_text(line, Protocol.MAX_CHAT_LENGTH), circle())
+# What a line asks for, see Commands.read
+static func _read(line: String) -> Dictionary: return Commands.read(line, circle())
 
 # Whether they were asked just now, so nothing is sent yet
 static func is_asking() -> bool: return Time.get_ticks_msec() - _asked_at < READING
@@ -221,7 +221,7 @@ static func take_reader(line: String, at: int) -> Dictionary:
 
 # Whom a line names is certain once the whole name is there. Whoever else has it by the time it's sent isn't meant.
 static func mean(line: String) -> void:
-	var to: Dictionary = Commands.read(line, circle()).get("to", {}) if line.begins_with("/") else {}
+	var to: Dictionary = Commands.read(line, circle()).get("to", {}) if line.begins_with(Commands.SLASH) else {}
 	if Mentions.is_in(line, to): meant = to
 
 # Whether others see that the player writes `text`: { on, to: the id of the only one who does, or "" }. Not for commands, nor for
@@ -338,7 +338,7 @@ const RECENT := 3
 # them still work, see SentLines.commands.
 static func suggest(typed: String, sent := Callable()) -> Array[Dictionary]:
 	var who := circle()
-	if needs_reader() and not typed.begins_with("/"): return Commands.suggest_readers(typed, who)
+	if needs_reader() and not typed.begins_with(Commands.SLASH): return Commands.suggest_readers(typed, who)
 	var ways := Commands.suggest(typed, who)
 	if typed != Commands.SLASH or not sent.is_valid(): return ways
 	var recent: Array[Dictionary] = []

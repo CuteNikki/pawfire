@@ -22,7 +22,9 @@ static var _optional: Array[Command] = []
 const SLASH := "/"
 const AT_CAMP := "That only works at a camp"
 
-static var slash := RegEx.create_from_string("(?s)^(\\s*/(\\S*)\\s*)(.*)$")
+# What a command is, and nothing else decides that: a line whose first letter that can be seen is a slash, also the wide one of Japanese and
+# Chinese keyboards. Gaps, marks and signs without a picture, some of which count as letters, can be in front of it.
+static var slash := RegEx.create_from_string("(?s)^([\\s\\p{Z}\\p{C}\\p{M}\\x{115f}\\x{1160}\\x{2800}\\x{3164}\\x{ffa0}\\x{fffc}]*[/\\x{ff0f}](\\S*)\\s*)(.*)$")
 static var begun_name := RegEx.create_from_string("^/([\\p{L}-]*)$")
 static var first_word := RegEx.create_from_string("(?s)^(\\S*)(\\s*)(.*)$")
 static var begun_mention := RegEx.create_from_string("(?<!\\S)@[^@]*$")
@@ -44,6 +46,11 @@ static func all() -> Array[Command]:
 static func optional() -> Array[Command]:
 	groups()
 	return _optional
+
+# A line as it's meant: a command begins with its slash
+static func clean(line: String) -> String:
+	var found := slash.search(line)
+	return SLASH + line.substr(found.get_start(2)) if found else line
 
 # All that someone can use where they are
 static func usable(who: Dictionary) -> Array[Command]: return all().filter(func(command: Command) -> bool: return command.is_offered(who))
@@ -151,7 +158,7 @@ static func works(line: String, who: Dictionary) -> bool:
 # Whether a line is a whole question, such as what time it is, and more would only change that. Nobody is asked about before they
 # are picked. /help is one as well: whoever types it and sends it at once wants to see all of it, and not what's first in there.
 static func is_question(line: String, who: Dictionary) -> bool:
-	if not line.begins_with("/"): return false
+	if not line.begins_with(SLASH): return false
 	var command := in_line(line, who)
 	if not command or command.begins_with_name(): return false
 	if command.is_shown: return line == command.path
@@ -166,6 +173,11 @@ static func is_private(line: String, who: Dictionary) -> bool:
 	var command := in_line(line, who)
 	return command != null and command.writes != &""
 
+# Whether there's something in it after a command that isn't there, which could be for someone
+static func is_lost(line: String, who: Dictionary) -> bool:
+	var found := slash.search(line)
+	return found and found.get_string(3) and not find(found.get_string(2), who)
+
 # Whether everyone would read what's in it, whether that worked or not
 static func is_public(line: String, who: Dictionary) -> bool:
 	var command := in_line(line, who)
@@ -179,7 +191,7 @@ static func is_whole(line: String, who: Dictionary) -> bool:
 # Where the message begins in a line that's for someone, or for the party, once it's clear who reads it, or -1. A name that could still
 # become somebody else's isn't clear yet, nor is one that the cursor (`at`) is still in.
 static func message_from(line: String, at: int, who: Dictionary) -> int:
-	var command := in_line(line, who) if line.begins_with("/") else null
+	var command := in_line(line, who) if line.begins_with(SLASH) else null
 	if not command or not command.writes: return -1
 	var asked := read(line, who)
 	if asked.has("error"): return -1
@@ -208,7 +220,7 @@ static func message_from(line: String, at: int, who: Dictionary) -> int:
 #   title, example, about: what it's called, what can come after it and what it does, if it isn't someone
 #   icon, also, leads_on: what's in front of it, its other names, and whether it's a list of its own, for those that HelpOption has
 static func suggest(typed: String, who: Dictionary) -> Array[Dictionary]:
-	if not typed.begins_with("/"): return mentions(typed, who)
+	if not typed.begins_with(SLASH): return mentions(typed, who)
 	var here := _at_cursor(typed, who)
 	return mentions(typed, who) if here.get("option") is MessageOption else here.ways
 

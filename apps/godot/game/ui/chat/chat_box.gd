@@ -187,7 +187,12 @@ func _type(text: String) -> void:
 # to someone else.
 func _hear_typed(text: String) -> void:
 	_has_typed = true
-	_type(text)
+	var typed := Commands.clean(text)
+	if typed != text:
+		var at := maxi(_field.caret_column + typed.length() - text.length(), 0)
+		_field.shown = typed
+		_field.caret_column = at
+	_type(typed)
 	_take_reader()
 
 # Whoever the line is for is picked as soon as that's clear
@@ -341,7 +346,7 @@ func _submit() -> void:
 func _has_failed_in_private(line: String, left: String) -> bool:
 	if left != line: return false
 	var who := ChatTalk.circle()
-	return Commands.is_private(line, who) or ChatTalk.is_private() and (Commands.is_public(line, who) or not Commands.is_command(line))
+	return Commands.is_private(line, who) or Commands.is_lost(line, who) or ChatTalk.is_private() and (Commands.is_public(line, who) or not Commands.is_command(line))
 
 func _complete(picked: Dictionary) -> void:
 	_list = -1
