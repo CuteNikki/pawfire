@@ -108,6 +108,7 @@ func end_party() -> bool: return true
 func set_party_public(_on: bool) -> bool: return true
 func set_comes_along(_on: bool) -> bool: return true
 func call_party() -> bool: return true
+func go_to_leader() -> void: pass
 func promote_member(_id: String) -> bool: return true
 func remove_member(_id: String) -> bool: return true
 func invite_to_party(_id: String, _name: String, _look := {}) -> bool: return true

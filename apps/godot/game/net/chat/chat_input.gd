@@ -269,7 +269,7 @@ func set_party(asked: Dictionary) -> void:
 	if is_alone and asked.action != "create" and not session.party:
 		session.chat.fail(NO_PARTY)
 		return
-	if is_alone and not asked.action in ["create", "leave"] and not calls.is_leader():
+	if is_alone and not asked.action in ["create", "leave", "go"] and not calls.is_leader():
 		session.chat.fail("Only the leader of the party can do that")
 		return
 	match asked.action:
@@ -277,6 +277,7 @@ func set_party(asked: Dictionary) -> void:
 		"leave": calls.leave()
 		"public": calls.set_public(true)
 		"private": calls.set_public(false)
+		"go": calls.go_to_leader()
 		"warp": calls.call_all()
 		"disband": calls.end()
 		"invite": calls.invite(asked.to.id, asked.to.name)

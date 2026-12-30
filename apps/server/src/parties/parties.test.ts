@@ -195,6 +195,41 @@ test('the leader takes along those who want to', async () => {
   expect(names(again)).toEqual(['anna', 'ben', 'cleo']);
 });
 
+test('whoever was called to a private camp sees where that is, for as long as the leader is there', async () => {
+  const [anna, ben, cleo] = await together('ben', 'cleo');
+  const annasCamp = (visit: Visit) => visit.party()?.members.find(({ name }) => name === 'anna')?.camp ?? null;
+  const there = { code: 'BCDFGH', name: 'Cozy corner' };
+  parties.setComesAlong('cleo', false);
+  const ghost = { hidden: false };
+  const led = await go('anna', hidden, anna, () => ghost.hidden);
+  // Cleo wasn't asked
+  expect([annasCamp(ben), annasCamp(cleo)]).toEqual([there, null]);
+  parties.bring('anna');
+  expect([annasCamp(ben), annasCamp(cleo)]).toEqual([there, there]);
+  ghost.hidden = true;
+  await friends.vanish(led.player);
+  expect([annasCamp(ben), annasCamp(cleo)]).toEqual([null, null]);
+  ghost.hidden = false;
+  await friends.vanish(led.player);
+  expect(annasCamp(cleo)).toEqual(there);
+
+  // Once she comes back there without calling, it's as before for Cleo
+  const waiting = await go('anna', null, led);
+  expect([annasCamp(ben), annasCamp(cleo)]).toEqual([null, null]);
+  const told = cleo.told();
+  await go('anna', hidden, waiting);
+  expect([annasCamp(ben), annasCamp(cleo)]).toEqual([there, null]);
+  expect(cleo.told()).toBeGreaterThan(told);
+
+  // Nor does anyone see that of whoever leads next and hasn't called
+  await go('ben', hidden, ben);
+  parties.setComesAlong('cleo', true);
+  parties.bring('anna');
+  expect(annasCamp(cleo)).toEqual(there);
+  parties.promote('anna', memberId(cleo, 'ben'));
+  expect(cleo.party()?.members.map(({ camp }) => camp)).toEqual([null, null, expect.anything()]);
+});
+
 test('only those in the same party know where the others talk', async () => {
   const [anna, ben] = await together('ben');
   await go('cleo', everyones);

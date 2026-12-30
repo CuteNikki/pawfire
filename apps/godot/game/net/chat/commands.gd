@@ -35,6 +35,7 @@ const PARTY_WORDS := {
 	leave = "You go on without them",
 	public = "Anyone can join",
 	private = "Only for those with an invite",
+	go = "Takes you to the leader's camp",
 	warp = "Brings everyone to your camp",
 	promote = "Someone else leads",
 	kick = "Takes someone out",
@@ -42,7 +43,7 @@ const PARTY_WORDS := {
 	list = "Who is in it, and where",
 }
 # Those that aren't about anyone
-const ALONE: Array[String] = ["create", "leave", "public", "private", "warp", "disband", "list"]
+const ALONE: Array[String] = ["create", "leave", "public", "private", "go", "warp", "disband", "list"]
 # Other names for them
 const PARTY_ALIASES := { accept = "join" }
 
@@ -51,7 +52,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "whisper", short = "w", needs = "@name message", about = "Only they can read it, and friends anywhere" },
 	{ name = "reply", short = "r", needs = "message", about = "Answers whoever whispered to you last" },
 	{ name = "friend", short = "friends", needs = "add @name", about = "Who is online, or adds and removes someone" },
-	{ name = "party", short = "p", needs = "invite @name", about = "Stays together, across camps" },
+	{ name = "party", short = "p", needs = "invite @name, go", about = "Stays together, across camps" },
 	{ name = "partychat", short = "pc", needs = "message", about = "Only your party can read it" },
 	{ name = "mute", short = "", needs = "@name", about = "You don't hear their voice" },
 	{ name = "unmute", short = "", needs = "@name", about = "You hear them again" },
@@ -256,7 +257,7 @@ static func party_words_for(circle: Dictionary) -> Array[String]:
 		if not circle.inMenu: words.append("warp")
 		words.append_array(["promote", "kick", "leave", "disband", "list"])
 		return words
-	if circle.role == "member": words.append_array(["invite", "leave"])
+	if circle.role == "member": words.append_array(["invite", "go", "leave"])
 	if is_invited: words.append_array(["join", "decline"])
 	if circle.role == "":
 		words.append_array(["create", "invite"])

@@ -366,6 +366,13 @@ func only_leaders() -> void:
 		state.change({ &"party": party.merged({ leader = "m1" }, true) })
 		ChatTalk.send(line)
 		is_equal(Ui.game.led, [action + " m2"], line + " as the leader")
+	# Going to them says itself that the leader has nowhere to go
+	for one: Array in [[party, ["go"]], [party.merged({ leader = "m1" }, true), ["go"]], [{}, []]]:
+		Ui.game.led.clear()
+		state.change({ &"party": one[0] })
+		ChatTalk.send("/party go")
+		is_equal(Ui.game.led, one[1], "/party go, led by %s" % one[0].get("leader"))
+	is_equal(state.chat[-1].parts[0].text, ChatTalk.NO_PARTY, "without a party there's nobody to go to")
 	state.change({ &"party": before })
 
 # A name that another one begins with stays what it is, however often Enter is pressed
@@ -703,6 +710,7 @@ class Says:
 	func remove_member(id: String) -> bool:
 		led.append("kick " + id)
 		return true
+	func go_to_leader() -> void: led.append("go")
 	func has_parties() -> bool: return true
 	func ask_player(player: String, _name: String) -> void: asked.append(player)
 	func invite_to_party(id: String, _name: String, _look := {}) -> bool:

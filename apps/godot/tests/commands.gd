@@ -96,6 +96,7 @@ func own_ones() -> void:
 	is_true(Commands.read("/hug", others).has("error"), "a hug for nobody")
 	only_names(others)
 	same_names()
+	parties()
 	for typed: String in ["/r hi there", "/reply hi there"]: is_equal(Commands.read(typed, others, answers), { name = "whisper", to = others[1], text = "hi there" }, typed)
 	is_true(Commands.read("/r hi", others).has("error"), "nobody whispered")
 	is_equal(names.call("/r ", answers), ["Mochi"], "who gets the answer")
@@ -134,6 +135,13 @@ func only_names(others: Array) -> void:
 	is_equal(ways.call("/friend @", asked), [cy, others[0], others[1]].map(func(one: Dictionary) -> Array: return ["person", "/friend ", one]), "whom /friend can be about")
 	is_equal(ways.call("/p @", asked), [cy, others[0], others[1], moss].map(func(one: Dictionary) -> Array: return ["person", "/p ", one]), "and /party, also friends elsewhere")
 	is_equal(Commands.read("/party @Moss", others, asked).to, moss, "who can be asked by name")
+
+# Whoever leads has nobody to go to
+func parties() -> void:
+	for role: String in ["", "member", "leader"]:
+		for in_menu: bool in [false, true]:
+			var words := Commands.party_words_for(Commands.NOBODY.merged({ role = role, inMenu = in_menu }, true))
+			is_equal(["go" in words, "warp" in words], [role == "member", role == "leader" and not in_menu], "who goes and who calls, as '%s'%s" % [role, " in the menu" if in_menu else ""])
 
 # It's never up to chance who of them is blocked
 func same_names() -> void:

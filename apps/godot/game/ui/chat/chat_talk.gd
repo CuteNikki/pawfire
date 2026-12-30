@@ -281,6 +281,7 @@ static func set_party(action: String, to := {}) -> void:
 		_:
 			if not party: tell(NO_PARTY, "error")
 			elif action == "leave": Ui.game.leave_party()
+			elif action == "go": Ui.game.go_to_leader()
 			elif party.leader != party.you: tell(ONLY_LEADER, "error")
 			else:
 				match action:

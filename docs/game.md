@@ -106,7 +106,7 @@ everyone, and anyone can join there or with `/party join @name`, except those th
 
 When the leader goes to another camp, or to the first one from the menu, everyone goes along, also to private ones, unless they have turned that off for themselves. The leader
 can call everyone (`/party warp`), have someone else lead (`/party promote @name`), take someone out (`/party kick @name`) and end the party
-(`/party disband`). Hold B to talk only to your party, or write to it with `/pc`, also from the menu
+(`/party disband`). The others go to the leader with `/party go`, or with Join next to them, if they were called there or see where that is. Hold B to talk only to your party, or write to it with `/pc`, also from the menu
 that the game opens with. Parties last as long as their members have the game open.
 
 ## Moderation
