@@ -131,11 +131,9 @@ const CAMP_NOT_NAMED = "The camp can't be called that, as it has a word that isn
  * take everyone's place with nothing but connections.
  */
 const MOST_GUESTS = 20;
-/** Why someone can't join right now, after "You can't play until", and in how many ms to try again. */
-const TOO_MANY_CODES =
-  "Too many camp codes that don't exist were tried from your network. You can join everyone's camp right away.";
-const TOO_MANY_GUESTS =
-  'Many players without an account are at this camp from your network. Sign in to join anyway, or go to another camp.';
+/** Why someone can't join right now, after "You can't play until ... Reason:", and in how many ms to try again. */
+const TOO_MANY_CODES = "too many wrong camp codes from your network. Everyone's camp is open.";
+const TOO_MANY_GUESTS = 'too many guests from your network are at this camp. Sign in, or pick another one.';
 const TRY_AGAIN = 60_000;
 
 /** Close code for something that went wrong here, and may work again later. */
