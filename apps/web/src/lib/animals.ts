@@ -22,11 +22,11 @@ export type Animal = keyof typeof ANIMALS;
 export const OUTFITS = NAMES.cat.map((_, i) => i);
 export const nameOf = (animal: Animal, outfit: number) => NAMES[animal][outfit]!;
 
+const cutOut = (file: string) => ({ src: newest(`${file}.webp`), width: 810, height: 946 });
 const fileOf = (animal: Animal, outfit: number) => `/pictures/animals/${animal}-${outfit}`;
-export const pictureOf = (animal: Animal, outfit: number) => ({
-  src: newest(`${fileOf(animal, outfit)}.webp`),
-  width: 810,
-  height: 946,
-});
+export const pictureOf = (animal: Animal, outfit: number) => cutOut(fileOf(animal, outfit));
 /** The same, but moving, over and over. It begins with that picture. */
 export const filmOf = (animal: Animal, outfit: number) => newest(`${fileOf(animal, outfit)}.avif`);
+
+/** The raccoon who can't find a page either. */
+export const LOST = { picture: cutOut('/pictures/nothing-here'), film: newest('/pictures/nothing-here.avif') };

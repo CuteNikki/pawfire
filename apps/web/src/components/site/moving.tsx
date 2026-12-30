@@ -13,16 +13,24 @@ export interface Who {
   outfit: number;
 }
 
-interface Props extends Who {
+interface Seen {
   sizes: string;
   loading?: 'eager' | 'lazy';
   isStill?: boolean;
 }
+type Props = Who & Seen;
 
-/** Someone who stands there, and moves a little while they're seen. */
-export function Moving({ animal, outfit, sizes, loading = 'eager', isStill = false }: Props) {
-  const picture = useRef<HTMLImageElement>(null);
-  const isSeen = useSeen(picture);
+interface CutOutProps extends Seen {
+  picture: ReturnType<typeof pictureOf>;
+  /** The same, but moving, over and over. */
+  film: string;
+  alt: string;
+}
+
+/** Someone who moves a little while they're seen. */
+export function CutOut({ picture, film, alt, sizes, loading = 'eager', isStill = false }: CutOutProps) {
+  const image = useRef<HTMLImageElement>(null);
+  const isSeen = useSeen(image);
   const isCalm = useCalm();
   const [hasLoaded, setLoaded] = useState(false);
   // Each picture of it is worked out by the processor, which is why it's gone when nobody sees it
@@ -32,16 +40,16 @@ export function Moving({ animal, outfit, sizes, loading = 'eager', isStill = fal
   return (
     <>
       <Image
-        ref={picture}
-        {...pictureOf(animal, outfit)}
+        ref={image}
+        {...picture}
         sizes={sizes}
-        alt={ANIMALS[animal]}
+        alt={alt}
         loading={loading}
         className={cn(hasLoaded && 'invisible')}
       />
       {moves && (
         <img
-          src={filmOf(animal, outfit)}
+          src={film}
           alt=''
           decoding='async'
           className={cn('absolute inset-0 size-full', !hasLoaded && 'invisible')}
@@ -51,6 +59,11 @@ export function Moving({ animal, outfit, sizes, loading = 'eager', isStill = fal
     </>
   );
 }
+
+/** Someone who stands there in one of the outfits. */
+export const Moving = ({ animal, outfit, ...seen }: Props) => (
+  <CutOut picture={pictureOf(animal, outfit)} film={filmOf(animal, outfit)} alt={ANIMALS[animal]} {...seen} />
+);
 
 /** One of many, who only moves while the mouse is there, or in the middle of the screen where there's no mouse. */
 export function MovingInTurn(props: Omit<Props, 'isStill'>) {

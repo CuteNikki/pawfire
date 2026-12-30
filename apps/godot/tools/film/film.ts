@@ -730,25 +730,29 @@ const SHOWN = [
   [17, '_hops'],
 ] as const;
 const CUTOUT = 810;
-/** Every animal in some of its outfits, cut out. */
-for (const [kind, names] of Object.entries(PRESETS))
-  SCENES[`animal-${kind}`] = () => {
-    const { fire, about } = openIsland();
-    // Facing the sun, whichever way the camp looks, and seen a little from the side
-    const at = { ...beside(fire, fire.rotation, 9, 0), yaw: 0 };
-    const camera = beside(at, 0.32, 3.6);
-    return {
-      size: [1080, 1260],
-      island: about,
-      sky: { season: 'summer', hour: 10.5 },
-      guests: [{ look: 'cat/Rose', ...at }],
-      me: camera,
-      view: { floor: [at.x, at.z], from: [camera.x, 0.86, camera.z], to: [at.x, 0.76, at.z], fov: 26 },
-      seconds: 4.4,
-      glides: 10,
-      cutouts: SHOWN.map(([i, does]) => ({ look: `${kind}/${names[i]}`, does })),
-    };
+/** Whoever these are, one after the other at the same spot, cut out. */
+const cutOutOf = (cutouts: NonNullable<Film['cutouts']>) => (): Film => {
+  const { fire, about } = openIsland();
+  // Facing the sun, whichever way the camp looks, and seen a little from the side
+  const at = { ...beside(fire, fire.rotation, 9, 0), yaw: 0 };
+  const camera = beside(at, 0.32, 3.6);
+  return {
+    size: [1080, 1260],
+    island: about,
+    sky: { season: 'summer', hour: 10.5 },
+    guests: [{ look: 'cat/Rose', ...at }],
+    me: camera,
+    view: { floor: [at.x, at.z], from: [camera.x, 0.86, camera.z], to: [at.x, 0.76, at.z], fov: 26 },
+    seconds: 4.4,
+    glides: 10,
+    cutouts,
   };
+};
+/** Every animal in some of its outfits. */
+for (const [kind, names] of Object.entries(PRESETS))
+  SCENES[`animal-${kind}`] = cutOutOf(SHOWN.map(([i, does]) => ({ look: `${kind}/${names[i]}`, does })));
+/** For the page that isn't there. */
+SCENES['nothing-here'] = cutOutOf([{ look: `raccoon/${PRESETS.raccoon![27]}`, does: 'shrug' }]);
 /** Works out how see-through each pixel is from a picture before black and one before white. */
 async function cutOut(name: string, file: string, { size, seconds, cutouts = [] }: Film) {
   mkdirSync(`${OUT}animals`, { recursive: true });
@@ -762,7 +766,7 @@ async function cutOut(name: string, file: string, { size, seconds, cutouts = [] 
   const input = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-framerate', String(FPS), '-i'];
   const scale = `scale=${CUTOUT}:-2:flags=lanczos`;
   for (const i of cutouts.keys()) {
-    const to = `${OUT}animals/${name.replace('animal-', '')}-${i}`;
+    const to = name.startsWith('animal-') ? `${OUT}animals/${name.replace('animal-', '')}-${i}` : `${OUT}${name}`;
     const film = [
       `[0]${scale}:out_color_matrix=bt709:out_range=pc,format=yuva420p,split[seen][all]`,
       '[all]alphaextract[alpha]',
