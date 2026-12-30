@@ -6,7 +6,8 @@ What it takes to get to Steam, and to consoles such as the PlayStation. Looked u
 
 - **Steam and the Steam Deck: built, but not uploaded yet.** Since 2026-12-30, the game is made with Godot, and
   `apps/godot/export-steam.sh` makes a version of it that talks to Steam. What's left is in Steamworks:
-  [apps/godot/tools/steam](../apps/godot/tools/steam/README.md).
+  [apps/godot/tools/steam](../apps/godot/tools/steam/README.md). The website's privacy policy, terms and help have to be live with Steam in them
+  before the server gets its `STEAM_KEY`, as that's what lets people sign in.
 - **PlayStation, Xbox and Switch: the part that players see has to be built again**, in an engine that runs there. The
   server, what it says and hears, the islands, the shapes, the sounds and all the decisions stay.
 - **Not now, though.** The game still changes every day, and doing everything twice from here on would slow it down.

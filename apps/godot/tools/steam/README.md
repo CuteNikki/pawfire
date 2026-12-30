@@ -16,9 +16,11 @@ it still works, just without what Steam adds.
 4. Under Installation > Linux Runtime, pick the newest one. The voice chat needs glibc 2.38, which older ones don't have.
 5. Under Community > Rich Presence, upload `presence.vdf`. Without it, friends see that someone plays, but not where.
    [Steam's test page](https://steamcommunity.com/dev/testrichpresence) says what it makes of your own status.
-6. For signing in, make a Web API key: Users & Permissions > Manage Groups, a group with the app in it, Create WebAPI Key. It goes into the server's
+6. Before anyone can sign in with Steam, the website has to say so: its privacy policy, terms and help have to be live with what they say about Steam
+   and the Steam ID, in `apps/web`. The game links to them right where people sign in.
+7. Only then, for signing in, make a Web API key: Users & Permissions > Manage Groups, a group with the app in it, Create WebAPI Key. It goes into the server's
    `.env` as `STEAM_KEY`, next to `STEAM_APP_ID`, and nowhere else.
-7. Get [steamcmd](https://developer.valvesoftware.com/wiki/SteamCMD) from Valve or your system.
+8. Get [steamcmd](https://developer.valvesoftware.com/wiki/SteamCMD) from Valve or your system.
 
 Each of these settings only counts after Publish in Steamworks.
 
