@@ -9,7 +9,10 @@ func run() -> void:
 	var wanted: Dictionary = kept("commands")
 	for one: Dictionary in wanted.told: for circle_number: int in one.circles:
 		var circle := Commands.NOBODY.merged(wanted.circles[circle_number], true)
-		if one.read != null: is_equal(Commands.read(one.line, wanted.others, circle), one.read, "reads '%s' in circle %s" % [one.line, circle_number])
+		# A name where the first Pawfire wanted a word, see `own_ones`
+		var is_short: bool = one.read != null and str(one.read.get("error", "")).begins_with("Try /") and not Commands.read(one.line, wanted.others, circle) == one.read \
+			and Commands.is_name(Commands.slash.search(one.line).get_string(2), wanted.others + circle.asking + circle.invites + circle.elsewhere)
+		if one.read != null and not is_short: is_equal(Commands.read(one.line, wanted.others, circle), one.read, "reads '%s' in circle %s" % [one.line, circle_number])
 		var known := Commands.suggest(one.line, wanted.others, circle).filter(func(way: Dictionary) -> bool: return way.kind != "emote" and not (way.kind == "command" and way.command.name in NEW))
 		var ways := known.map(func(way: Dictionary) -> Dictionary:
 			if way.kind == "command": return { kind = "command", command = way.command.name }
@@ -84,6 +87,7 @@ func own_ones() -> void:
 	is_equal(Commands.read("/hug @mochi", others), { name = "hug", to = others[1] }, "a hug")
 	is_equal(Commands.read("/pat Mo", others), { name = "pat", to = others[0] }, "a pat")
 	is_true(Commands.read("/hug", others).has("error"), "a hug for nobody")
+	only_names(others)
 	for typed: String in ["/r hi there", "/reply hi there"]: is_equal(Commands.read(typed, others, answers), { name = "whisper", to = others[1], text = "hi there" }, typed)
 	is_true(Commands.read("/r hi", others).has("error"), "nobody whispered")
 	is_equal(names.call("/r ", answers), ["Mochi"], "who gets the answer")
@@ -97,6 +101,19 @@ func own_ones() -> void:
 	is_equal(names.call("/hug mo"), ["Mo", "Mochi"], "whom to hug")
 	var light: Dictionary = Commands.COMMANDS.filter(func(one: Dictionary) -> bool: return one.name == "light")[0]
 	is_equal([Commands.is_whole(light, "/lamp "), Commands.is_whole(light, "/lam")], [true, false], "Enter sends it once it's all there")
+
+# A name alone is enough to ask someone, or to say yes to them
+func only_names(others: Array) -> void:
+	var cy := { id = "3", name = "Cy" }
+	var asked := Commands.NOBODY.merged({ asking = [cy], invites = [cy] }, true)
+	for typed: String in ["@Mochi", "Mochi", "@mochi "]:
+		is_equal(Commands.read("/friend " + typed, others), { name = "friend", action = "add", to = others[1] }, "/friend " + typed)
+		is_equal(Commands.read("/party " + typed, others), { name = "party", action = "invite", to = others[1] }, "/party " + typed)
+	is_equal(Commands.read("/friend @Cy", others, asked), { name = "friend", action = "accept", to = cy }, "yes to a friend")
+	is_equal(Commands.read("/party @Cy", others, asked), { name = "party", action = "join", to = cy }, "yes to a party")
+	is_equal(Commands.read("/friend @Nobody", others), { error = "Nobody else here has that name" }, "/friend and nobody's name")
+	is_equal(Commands.read("/party @Nobody", others), { error = Commands.NOBODY_HERE }, "/party and nobody's name")
+	is_true(Commands.read("/friend nope", others).error.begins_with("Try /friend"), "neither a word nor a name")
 
 func line(from: String, title := "") -> Dictionary:
 	return { key = 0, from = { name = from, player = from, look = {} } if from else {}, who = {}, title = title, parts = [], tone = "" }

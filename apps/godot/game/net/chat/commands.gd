@@ -282,11 +282,16 @@ static func people_for(command: String, others: Array, circle: Dictionary) -> Di
 		"unblock": return { people = circle.blocked, nobody = "You haven't blocked anyone with that name" }
 	return { people = others, nobody = "Nobody else here has that name" }
 
+# Whether someone's name comes where a word such as "invite" would. With an @, it can't be anything else.
+static func is_name(typed: String, people: Array) -> bool: return typed.begins_with("@") or not Mentions.name_at_start(typed, people).is_empty()
+
 static func read_friend(typed: String, others: Array, circle: Dictionary) -> Dictionary:
 	var found := word_and_name.search(typed)
 	var action := found.get_string(1).to_lower()
 	var named := found.get_string(2)
 	if action in ["", "list"]: return { name = "friend", action = "list" }
+	if not FRIEND_WORDS.has(action) and is_name(typed, circle.asking + others):
+		return read_friend(("accept " if Mentions.name_at_start(typed.trim_prefix("@"), circle.asking) else "add ") + typed, others, circle)
 	if not FRIEND_WORDS.has(action): return { error = "Try /friend with one of these: " + one_of_these(FRIEND_WORDS.keys()) }
 	if action == "add" and circle.inMenu: return { error = AT_CAMP }
 	if not named: return { error = "Write it like this: /friend %s @name" % action }
@@ -311,6 +316,8 @@ static func read_party(typed: String, others: Array, circle: Dictionary) -> Dict
 	var named := found.get_string(2)
 	if not said: said = "list"
 	var action: String = PARTY_ALIASES.get(said, said)
+	if not PARTY_WORDS.has(action) and is_name(typed, circle.invites + others + circle.elsewhere):
+		return read_party(("join " if Mentions.name_at_start(typed.trim_prefix("@"), circle.invites) else "invite ") + typed, others, circle)
 	if not PARTY_WORDS.has(action): return { error = "Try /party with one of these: " + one_of_these(PARTY_WORDS.keys()) }
 	if action == "warp" and circle.inMenu: return { error = AT_CAMP }
 	if action in ALONE: return { name = "party", action = action }
