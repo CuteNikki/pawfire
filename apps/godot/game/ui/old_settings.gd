@@ -4,6 +4,10 @@ class_name OldSettings
 
 const SAVED := "campfire:settings"
 const LEARNED := "campfire:threw-snowball"
+# Said that the player picked the graphics, from before that was one of the settings
+const CHOSE := "campfire:graphics-chosen"
+# What's written on the player's keys, by what browsers call them
+const LAYOUT := "campfire:layout"
 const KEYS: Dictionary[String, Key] = {
 	"ShiftLeft": KEY_SHIFT, "Space": KEY_SPACE, "Tab": KEY_TAB, "Enter": KEY_ENTER, "Backspace": KEY_BACKSPACE, "Insert": KEY_INSERT,
 	"Delete": KEY_DELETE, "Home": KEY_HOME, "End": KEY_END, "PageUp": KEY_PAGEUP, "PageDown": KEY_PAGEDOWN, "Backquote": KEY_QUOTELEFT,
@@ -14,11 +18,28 @@ const KEYS: Dictionary[String, Key] = {
 	"NumpadDecimal": KEY_KP_PERIOD, "NumpadEnter": KEY_KP_ENTER,
 }
 
-# Null if there are none, as for everyone outside of a browser
-static func find() -> Variant:
-	if not OS.has_feature("web"): return null
-	var text: Variant = JavaScriptBridge.get_interface("localStorage").getItem(SAVED)
-	return translate(JSON.parse_string(text)) if text is String else null
+# Null if nothing is saved under that, as for everyone outside of a browser
+static func _in_browser(key: String) -> Variant:
+	return JavaScriptBridge.get_interface("localStorage").getItem(key) if OS.has_feature("web") else null
+
+# Null if there are none. `item` says what's saved under a key, which tests answer themselves.
+static func find(item := _in_browser) -> Variant:
+	var saved: Variant = _parse(item.call(SAVED))
+	if saved is Dictionary and not saved.has("autoQuality") and item.call(CHOSE) is String: saved["autoQuality"] = false
+	return translate(saved)
+
+# Without a word about what can't be read
+static func _parse(text: Variant) -> Variant:
+	var json := JSON.new()
+	return json.data if text is String and json.parse(text) == OK else null
+
+# What the first Pawfire knew of the player's keyboard, for theirs to have the right names from the start
+static func written(item := _in_browser) -> Dictionary[int, String]:
+	var keys: Dictionary[int, String] = {}
+	var saved: Variant = _parse(item.call(LAYOUT))
+	if saved is Dictionary: for code: String in saved:
+		if key_of(code) and saved[code] is String and saved[code].length() == 1: keys[key_of(code)] = saved[code]
+	return keys
 
 # What `Settings.read` can read. It looks at all of it, so nothing has to be right here.
 static func translate(saved: Variant) -> Variant:
@@ -42,4 +63,4 @@ static func key_of(code: String) -> int:
 	return KEYS.get(code, 0)
 
 # Whether they have thrown a snowball there, and need nobody to say how
-static func has_thrown() -> bool: return OS.has_feature("web") and JavaScriptBridge.get_interface("localStorage").getItem(LEARNED) is String
+static func has_thrown(item := _in_browser) -> bool: return item.call(LEARNED) is String

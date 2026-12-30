@@ -105,7 +105,7 @@ static func of(action: StringName) -> int: return Settings.of(&"keys")[action]
 static func name_for(action: StringName) -> String: return name_of(of(action))
 
 # What's on the keys as far as the player's typing has told, for browsers, which don't always say
-static var _written: Dictionary[int, String] = {}
+static var _written := OldSettings.written()
 
 static func learn(event: InputEventKey) -> void:
 	if event.shift_pressed or event.ctrl_pressed or event.meta_pressed or event.alt_pressed or event.echo or not event.unicode: return

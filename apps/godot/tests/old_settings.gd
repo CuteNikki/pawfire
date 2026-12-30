@@ -1,21 +1,31 @@
 extends "res://tests/checks.gd"
-# Settings that somebody has from the first Pawfire. What's expected comes from tools/compare/old-settings.ts.
+# Settings that somebody has from the first Pawfire, as they are in their browser, and what they were there
 
 func run() -> void:
-	var cases: Dictionary = expected("old-settings")
+	var from_there: Dictionary = kept("first-pawfire")
 	is_equal(OldSettings.translate(null), null, "nothing")
 	is_equal(OldSettings.translate("no"), null, "or something else")
+	is_equal(OldSettings.find(func(_key: String) -> Variant: return "{oh no"), null, "or something that can't be read")
 	is_equal(Settings.read(OldSettings.translate({})), Settings.usual, "none of them")
-	is_equal(Settings.read(OldSettings.translate(cases.usual)), Settings.usual, "the usual ones stay the usual ones")
-	var changed := Settings.read(OldSettings.translate(cases.changed))
-	for name: String in cases.changed:
-		var mine := StringName(name.to_snake_case())
-		is_true(Settings.OPTIONS.has(mine), "%s is still there" % name)
-		if mine == &"silenced": is_equal(changed[mine].map(func(kind: StringName) -> String: return String(kind)), cases.changed[name], "silenced sounds")
-		elif mine != &"keys": is_equal(str(changed[mine]), str(int(cases.changed[name]) if cases.changed[name] is float else cases.changed[name]), "%s as it was" % name)
-	is_equal(changed[&"keys"], Keys.USUAL.merged({ &"forward": KEY_Z, &"jump": KEY_KP_ENTER, &"map": KEY_LESS, &"chat": KEY_T, &"light": changed[&"keys"][&"light"] }, true), "keys, too")
-	var used: Array = changed[&"keys"].values()
-	is_true(used.all(func(key: int) -> bool: return used.count(key) == 1), "each for one thing only")
-	for code: String in cases.codes: is_true(Keys.is_free(OldSettings.key_of(code)), "%s is a key here" % code)
+	for one: Dictionary in from_there.settings: _is_as_it_was(one)
+	for code: String in from_there.codes: is_true(Keys.is_free(OldSettings.key_of(code)), "%s is a key here" % code)
 	is_equal(OldSettings.key_of("Escape"), 0, "Escape isn't")
-	is_equal(Settings.read(OldSettings.translate(cases.changed.merged({ autoQuality = true }, true)))[&"shadows"], Settings.usual[&"shadows"], "what went up and down by itself doesn't count")
+
+func _is_as_it_was(one: Dictionary) -> void:
+	var mine := Settings.read(OldSettings.find(func(key: String) -> Variant: return one.saved.get(key)))
+	for name: String in one.reads:
+		var setting := StringName(name.to_snake_case())
+		var what := "%s: %s" % [one.about, name]
+		var was: Variant = one.reads[name]
+		is_true(Settings.OPTIONS.has(setting), "%s is still there" % what)
+		# How much there was to draw went along with how well that one ran, unless they chose it
+		if setting in Settings.GRAPHICS and one.reads.autoQuality: is_equal(mine[setting], Settings.usual[setting], what)
+		elif setting == &"silenced": is_equal(mine[setting].map(func(kind: StringName) -> String: return String(kind)), was, what)
+		elif setting == &"keys": _has_keys(mine[setting], was, what)
+		else: is_equal(str(mine[setting]), str(int(was) if was is float else was), what)
+
+# Those that there were. Whatever is new gets one that's left over.
+func _has_keys(mine: Dictionary, was: Dictionary, what: String) -> void:
+	for action: String in was: is_equal(mine[StringName(action)], OldSettings.key_of(was[action]), "%s for %s" % [what, action])
+	var used := mine.values()
+	is_true(used.all(func(key: int) -> bool: return used.count(key) == 1), "%s: each for one thing only" % what)
