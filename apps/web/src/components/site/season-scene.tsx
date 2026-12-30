@@ -78,11 +78,11 @@ function Place({
           className={cn(FILLS, 'transition-opacity duration-600 ease-out')}
         />
       )}
-      {/* Northern lights are bright: a bit of night behind the words */}
+      {/* Northern lights are bright: a bit of night right behind the words, and nowhere else */}
       {season === 'winter' && time !== 'day' && (
         <div
           className={cn(
-            'absolute inset-0 bg-linear-to-b from-night-deep/62 from-38% to-transparent to-62%',
+            'absolute inset-0 bg-radial-[36rem_17rem_at_50%_27%] from-night-deep/60 via-night-deep/42 via-55% to-transparent tall:from-night-deep/42 tall:via-night-deep/30',
             !time && 'not-dark:hidden',
           )}
         />
@@ -169,7 +169,7 @@ export function SeasonScene({ initial, children }: { initial: Season; children: 
   return (
     <section
       id='top'
-      className='relative z-1 h-svh max-h-[62.5vw] min-h-160 bg-(--sky-behind) text-center text-sky transition-colors duration-900 ease-in-out tall:max-h-[200vw]'
+      className='relative z-1 h-[calc(100svh-var(--header))] max-h-[62.5vw] min-h-150 bg-(--sky-behind) text-center text-sky transition-colors duration-900 ease-in-out tall:max-h-[200vw]'
     >
       {/* The camp falls behind while scrolling, but never out of here */}
       <div aria-hidden className='absolute inset-0 -z-1 overflow-clip'>
