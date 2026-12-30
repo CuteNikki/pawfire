@@ -11,6 +11,14 @@ static func _pad_controls() -> Array:
 		[[&"left"], "Talk to your party"], [[&"right"], "Make or throw a snowball"], [[&"view"], "See who is here"],
 	].map(func(one: Array) -> Array: return [one[0].map(func(part: Variant) -> Variant: return KeyCap.button(part) if part is StringName else part), one[1]])
 
+# Which controller they have, or whose buttons they want to see
+static func _button_icons() -> Dictionary:
+	var sets := Prompts.CONTROLLERS.keys().map(func(one: StringName) -> Dictionary: return { id = one, name = Prompts.CONTROLLERS[one].name })
+	return H.view(DeviceRow, {
+		&"label": "Button icons", &"setting": &"button_icons", &"found": sets, &"about": "Pick yours if the game shows the wrong buttons.", &"is_off": false,
+		&"usual": { id = &"auto", name = "Automatic (%s)" % Prompts.CONTROLLERS[Pad.recognized].name },
+	})
+
 static func _touch_controls() -> Array:
 	var thumbs := ["Left thumb", "Right thumb"] if Settings.of(&"walk_side") == &"left" else ["Right thumb", "Left thumb"]
 	return [
@@ -40,6 +48,7 @@ static func rows() -> Array:
 			SettingsPage.switch("Reverse up and down", &"reverse_look", "Moving up looks down, and moving down looks up."),
 		]),
 		Rows.group("Controller", [
+			_button_icons(),
 			SettingsPage.slide("Sensitivity", &"pad_sensitivity", Settings.SPEED, "%"),
 			SettingsPage.slide("Dead zone", &"dead_zone", Settings.DEAD_ZONE, "%", "Ignores small movements of the sticks. More of it helps if you walk or turn without touching them."),
 			SettingsPage.switch("Swap sticks", &"swap_sticks", "Walk with the right one, and look around with the left one."),
