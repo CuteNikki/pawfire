@@ -45,6 +45,8 @@ import { RateLimit } from './rate-limit';
 import { Recorder } from './recorder/recorder';
 import { Seats } from './seats';
 import { campRoom, partyRoom, setUpVoice } from './voice';
+import { isAllowed, nameIn } from './words/names';
+import { nameRoutes } from './words/routes';
 import { Talk } from './words/talk';
 
 interface SocketData {
@@ -100,6 +102,8 @@ const READS = 1000;
 
 /** What someone hears in the chat about a word that isn't allowed. Older games don't show it in the menu that they open with. */
 const NOT_SENT = "That message wasn't sent, as it has a word that isn't allowed here.";
+const NOT_NAMED = "Your name has a word that isn't allowed here, so the others see you as Someone. Pick another one.";
+const CAMP_NOT_NAMED = "The camp can't be called that, as it has a word that isn't allowed here.";
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
@@ -272,7 +276,8 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     return;
   }
   const { id, address } = socket.data;
-  const { name, look, browser, was } = event;
+  const { look, browser, was } = event;
+  const name = nameIn(event.name);
   const guest: Person = { player: id, visitor: null, name, look, browser, address };
   // Nobody owns everyone's camp, so nearly nobody has to wait there either
   const waits = event.camp !== null || camp.about.accountsOnly || event.hidden || moderation?.isInDoubt(guest);
@@ -318,7 +323,8 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   socket.data.camp = camp;
   sockets.set(id, socket);
   socket.data.ping = new Ping(() => void socket.ping(PING));
-  camp.join(id, event, send, account, role, socket.data.ping);
+  camp.join(id, { ...event, name }, send, account, role, socket.data.ping);
+  if (name !== event.name) send({ type: 'announcement', text: NOT_NAMED });
   socket.data.ping.measure();
   // They can already play while they get this
   void socket.data.visitor.then((visitor) => {
@@ -373,7 +379,8 @@ function vanish(data: SocketData | undefined) {
 }
 
 /** Someone is in the menu, where they have their friends and their party, but no camp. */
-async function wait(socket: Socket, { name, look, program }: Extract<ClientEvent, { type: 'menu' }>) {
+async function wait(socket: Socket, { name: called, look, program }: Extract<ClientEvent, { type: 'menu' }>) {
+  const name = nameIn(called);
   const { id: player, address, browser } = socket.data;
   const visitor = await socket.data.visitor;
   const send = (out: ServerEvent) => tell(socket, out);
@@ -433,6 +440,7 @@ const server = Bun.serve<SocketData>({
   routes: {
     ...routes,
     ...campRoutes(camps, visitors),
+    ...nameRoutes(PROXIES),
     ...joinRoutes(camps, programs, visitors, PROXIES),
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
@@ -529,6 +537,10 @@ const server = Bun.serve<SocketData>({
         }
         const { camp } = data;
         if (event.type === 'details' && camp) {
+          if ((event.changed?.includes('name') ?? true) && !isAllowed(event.details.name)) {
+            tell(socket, { type: 'announcement', text: CAMP_NOT_NAMED });
+            return;
+          }
           whenSettled(data, (visitor) => void camps.changeFrom(camp, data.id, visitor?.id ?? null, event));
           return;
         }

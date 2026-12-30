@@ -18,8 +18,10 @@ var _known := {}
 var _where: Variant
 
 func mounted() -> void:
-	watch(&"camp", &"players")
+	watch(&"camp", &"players", &"bad_name")
 	watch_screen()
+
+func seen() -> void: UiState.the.change({ &"bad_name": "" })
 
 func _about() -> Dictionary:
 	var about := UiState.the.about()

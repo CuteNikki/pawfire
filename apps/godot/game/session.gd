@@ -107,6 +107,8 @@ var is_moving := false
 
 # Who the player is. Wardrobe changes these.
 var my_name := ""
+# The last name for them or a camp that the server said no to, see NameCalls
+var bad_name := ""
 var look := {}
 # The characters they saved, to go back to
 var kept := []
@@ -200,6 +202,7 @@ var party_calls: PartyCalls
 var moderation: ModerationCalls
 var benchmarks: BenchmarkCalls
 var camp_calls: CampCalls
+var names: NameCalls
 var camp_team: CampTeamCalls
 var voices: VoiceCalls
 
@@ -240,6 +243,7 @@ func _init(its_storage := Storage.new(), origin := ServerAddress.origin) -> void
 	moderation = ModerationCalls.new(self)
 	benchmarks = BenchmarkCalls.new(self)
 	camp_calls = CampCalls.new(self)
+	names = NameCalls.new(self)
 	camp_team = CampTeamCalls.new(self)
 	voices = VoiceCalls.new(self)
 	lobby = Lobby.new(self)
@@ -265,6 +269,7 @@ func step() -> void:
 	if connection and connection.was_welcomed and now - awake_told_at >= AWAKE_EVERY: tell_awake()
 	if next: next.step()
 	lobby.step(now)
+	names.step(now)
 	accounts.step(now)
 	typing.step(now)
 	if new_year.begins(now) and camp:
@@ -294,6 +299,7 @@ func update(changes: Dictionary) -> void:
 		if &"account" in news: lobby.close()
 		lobby.update()
 	elif &"my_name" in news or &"look" in news: lobby.update_in(Lobby.SETTLED)
+	if &"my_name" in news: names.change()
 	if &"account" in news: friend_calls.check()
 	if &"look" in news: look_due_at = ServerClock.here() + Lobby.SETTLED
 	if &"my_name" in news or &"look" in news or &"kept" in news or &"catches" in news: accounts.keep()
@@ -958,6 +964,7 @@ func change_details(details: Dictionary) -> void:
 	var wanted := details.duplicate()
 	wanted.erase("code")
 	send({ type = "details", details = wanted })
+	if "name" in details.get("changed", []): names.check(details.name)
 
 # Changes the time, the weather, the season or how they go on, for everyone. One of the four events for that, see CampSky.
 func change_sky(event: Dictionary) -> void:

@@ -106,7 +106,16 @@ func read_own() -> Variant: return found(await session.api.ask("GET", OWN))
 func change_own(details: Dictionary, changes: Array) -> bool:
 	var body := { changes = changes }
 	if details: body.details = details
-	return await session.api.change("PUT", OWN, body)
+	return Api.is_fine(await _name_it("PUT", OWN, body))
 
 # Makes the player's own camp, with what they changed about its sky. Empty when it didn't work.
-func make(details: Dictionary, changes: Array) -> Dictionary: return await session.api.send("POST", ADDRESS, { details = details, changes = changes })
+func make(details: Dictionary, changes: Array) -> Dictionary:
+	var answer := await _name_it("POST", ADDRESS, { details = details, changes = changes })
+	return answer.body if Api.is_fine(answer) and answer.body is Dictionary else {}
+
+# A camp can't be called everything
+func _name_it(method: String, path: String, body: Dictionary) -> Dictionary:
+	session.update({ bad_name = "" })
+	var answer := await session.api.ask(method, path, body)
+	if answer.status == NameCalls.REFUSED: session.names.refuse(body.details.name)
+	return answer

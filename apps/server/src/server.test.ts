@@ -328,6 +328,58 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [annas, cleos, devs]) close();
   });
 
+  test('a name with a hateful word is not shown to anyone, and keeps nobody from playing', async () => {
+    const [anna, ben] = [await person('anna'), await person('n1gger')];
+    const isAllowed = async (name: unknown) => (await ask(null, 'POST', 'name', { name })).body;
+    expect([await isAllowed('Nigel'), await isAllowed('N1gger')]).toEqual([{ isAllowed: true }, { isAllowed: false }]);
+    expect((await ask(null, 'POST', 'name', {})).status).toBe(400);
+    // Their account had it before
+    await sql`INSERT INTO friends (asked_by, asked, state) VALUES (${anna.id}, ${ben.id}, 'friends')`;
+    const { friends } = (await ask(anna, 'GET', 'friends')).body as { friends: { name: string }[] };
+    expect(friends[0]?.name).toBe('Someone');
+    const annas = await connect(anna);
+    const code = await makeCamp(anna);
+    await annas.join(code);
+    const bens = await connect(ben);
+    await bens.join(code);
+    expect(
+      bens
+        .get('welcome')[0]
+        ?.players.map(({ name }) => name)
+        .toSorted(),
+    ).toEqual(['Someone', 'anna']);
+    await until(() => bens.get('announcement').length > 0 && annas.get('joined').length > 0);
+    expect(annas.get('joined')[0]?.player.name).toBe('Someone');
+    expect(annas.get('announcement')).toEqual([]);
+
+    // The same for camps
+    const details = {
+      isPublic: true,
+      accountsOnly: false,
+      voice: false,
+      size: 8,
+      tags: [],
+      island: 'medium',
+      seed: 3,
+    } as const;
+    const bad = { ...details, name: 'Nigga camp' };
+    expect((await ask(ben, 'POST', 'camps', { details: bad, changes: [] })).status).toBe(422);
+    expect((await ask(anna, 'PUT', 'camps/mine', { details: bad, changes: [] })).status).toBe(422);
+    await Bun.sleep(MOMENT);
+    annas.does({ type: 'details', details: { ...bad, tags: [] } });
+    annas.does({ type: 'details', details: { ...details, tags: [], name: 'Nigerian camp' } });
+    await until(() => bens.get('about').length > 0);
+    expect(bens.get('about').map(({ about }) => about.name)).toEqual(['Nigerian camp']);
+    expect(annas.get('announcement')).toHaveLength(1);
+    const hers = Bun.randomUUIDv7();
+    await sql`INSERT INTO accounts (id, discord_id) VALUES (${hers}, 'old')`;
+    await sql`
+      INSERT INTO camps (code, owner_id, name, is_public, accounts_only, voice, size, tags, island, seed, sky)
+      SELECT 'BCDFGH', ${hers}, 'nigga', is_public, accounts_only, voice, size, tags, island, seed, sky FROM camps WHERE code = ${code}`;
+    expect((await ask(null, 'GET', 'camps/BCDFGH')).body).toMatchObject({ name: 'Camp' });
+    for (const { close } of [annas, bens]) close();
+  });
+
   test('nobody gets out of a report by coming back again and again', async () => {
     const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
     const [annas, theirs] = [await connect(anna), await connect(null, 'elsewhere')];

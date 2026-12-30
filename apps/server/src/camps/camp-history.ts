@@ -8,7 +8,7 @@ import {
 } from '@campfire/shared';
 
 import type { Database } from '../database';
-import { nameIn } from './camp-store';
+import { nameIn } from '../words/names';
 
 /** Whom something was done about: by their account, or as a guest by what they were called. */
 export interface About {

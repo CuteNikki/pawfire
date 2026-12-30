@@ -313,6 +313,19 @@ func write_hateful_words() -> void:
 	await dev.moderation.lift_measure(known.id)
 	await says(cat, "You can write again")
 	dev.leave()
+	# Names say it where they are typed
+	ada.update({ my_name = "N1gger" })
+	await until(func() -> bool: return ada.bad_name == "N1gger", "a name like that isn't allowed either")
+	ada.update({ my_name = "Ada" })
+	is_equal(ada.bad_name, "", "until there's another one")
+	var details := CampDetails.only(ada.camp.about)
+	is_equal(await ada.camp_calls.change_own(Camps.with_change(details, { name = "Nigger camp" }), []), false, "nor a camp's")
+	is_equal(ada.bad_name, "Nigger camp", "which is said")
+	ada.update({ bad_name = "" })
+	ada.change_details(Camps.with_change(details, { name = "Nigger camp" }))
+	await until(func() -> bool: return ada.bad_name == "Nigger camp", "also of the one they are at")
+	is_equal([await ada.camp_calls.change_own(Camps.with_change(details, { name = "Cozier corner" }), []), ada.camp.about.name], [true, "Cozier corner"], "it's still called the same")
+	ada.update({ bad_name = "" })
 
 func have_a_party() -> void:
 	is_equal(await ada.party_calls.invite(ada.friends.friends[0].id, "Bee"), true, "invites a friend")

@@ -129,6 +129,7 @@ A few hateful words get to nobody, wherever they are written. The server looks f
 write for an hour. That's a ban like any other: it's by "Automatic", has what they tried to write, and can be ended under Escape > Game
 moderation > Bans. If it may be a coincidence, such as with spaces between the letters, the line only isn't sent. The words are in
 `apps/server/src/words/hateful-words.ts`, with what belongs in there and what doesn't. Those who look after the game are never banned by it.
+Names of players and camps can't have them either. Whoever has one like that already is Someone for the others, until they pick another.
 
 Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Join unseen,
 next to a report, takes whoever looks into it right next to that player, wherever they are, without anyone seeing it. If the report is about

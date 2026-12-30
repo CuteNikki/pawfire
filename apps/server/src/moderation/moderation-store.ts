@@ -1,7 +1,5 @@
 import {
-  cleanText,
   isBan,
-  MAX_NAME_LENGTH,
   parseSavedLook,
   STAFF_ACTIONS,
   type Because,
@@ -22,6 +20,7 @@ import { holdIds, wholeIds } from '../accounts/ids';
 import { AT_IT } from '../camps/camp-history';
 import type { Database } from '../database';
 import { REMEMBERED } from '../recorder/voices';
+import { nameIn } from '../words/names';
 
 /** Whom something is about, whether they still play or not. Guests are only known by their browser. */
 export interface Whom extends Ids {
@@ -400,7 +399,7 @@ export class ModerationStore {
     const sql = await this.database.get();
     const rows: { id: string; name: string | null; look: unknown }[] = await sql`
       SELECT id, save->>'name' AS name, save->'look' AS look FROM accounts WHERE is_moderator ORDER BY created_at`;
-    return rows.map(({ id, name, look }) => ({ id, name: cleanName(name), look: parseSavedLook(look) }));
+    return rows.map(({ id, name, look }) => ({ id, name: nameIn(name), look: parseSavedLook(look) }));
   }
 
   /** Whether that changed anything. */
@@ -416,7 +415,7 @@ export class ModerationStore {
     const sql = await this.database.get();
     const [row]: { name: string | null; look: unknown }[] = await sql`
       SELECT save->>'name' AS name, save->'look' AS look FROM accounts WHERE id = ${account}`;
-    return { name: cleanName(row?.name), look: parseSavedLook(row?.look) };
+    return { name: nameIn(row?.name), look: parseSavedLook(row?.look) };
   }
 
   async idsOf(account: string): Promise<Ids> {
@@ -430,8 +429,6 @@ export class ModerationStore {
     const sql = await this.database.get();
     const [row]: { name: string | null }[] =
       await sql`SELECT save->>'name' AS name FROM accounts WHERE id = ${account}`;
-    return cleanName(row?.name);
+    return nameIn(row?.name);
   }
 }
-
-const cleanName = (name: string | null | undefined) => cleanText(name ?? '', MAX_NAME_LENGTH) || 'Someone';
