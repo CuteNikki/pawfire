@@ -25,6 +25,7 @@ func _init(given: Object = null) -> void:
 	name = "Steam"
 	process_mode = PROCESS_MODE_ALWAYS
 	line.open(given)
+	WebPage.shows = line.show_page
 
 # Where this player's things are
 func folder(all := FOLDER, usual := Storage.USUAL) -> String:
@@ -61,4 +62,6 @@ func _process(_delta: float) -> void:
 		session.camp_calls.go_to(_asked)
 		_asked = ""
 
-func _exit_tree() -> void: line.close()
+func _exit_tree() -> void:
+	WebPage.shows = Callable()
+	line.close()

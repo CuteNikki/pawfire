@@ -31,7 +31,7 @@ static func terms() -> Variant:
 	return H.of(RichTextLabel, {
 		&"bbcode_enabled": true, &"fit_content": true, &"theme_type_variation": &"MutedText",
 		&"text": "By signing in, you agree to our [url=%s/terms]terms[/url] and [url=%s/privacy]privacy policy[/url]. Voice chat is recorded for reports." % [website, website],
-	}, null, { &"meta_clicked": func(address: Variant) -> void: OS.shell_open(str(address)) })
+	}, null, { &"meta_clicked": func(address: Variant) -> void: WebPage.open(str(address)) })
 
 # What they can sign in with
 static func ways() -> String:

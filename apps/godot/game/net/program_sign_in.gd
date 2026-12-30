@@ -80,7 +80,7 @@ func start() -> void:
 		open()
 
 # Also when the player has closed the page. Always our own server's, whatever that has said.
-func open() -> void: if is_waiting() and opens: OS.shell_open("%s%s?code=%s" % [session.api.origin, PAGE, session.signing_in.code])
+func open() -> void: if is_waiting() and opens: WebPage.open("%s%s?code=%s" % [session.api.origin, PAGE, session.signing_in.code])
 
 # The page that may still be open doesn't work anymore either
 func cancel() -> void:

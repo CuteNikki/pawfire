@@ -22,13 +22,9 @@ func run() -> void:
 	for folder: String in ["/home/ada/.local/share/pawfire-helpers/0", OWN + "/helpers", "/home/bee/helpers/0"]:
 		is_equal(Arguments.given([helps], true, folder), PackedStringArray(), "which nothing else can be: " + folder)
 	var readers: Array[String] = []
-	for folder: String in ["res://game", "res://boot", "res://addons"]: _find(folder, readers)
+	for folder: String in ["res://game", "res://boot", "res://addons"]: readers.append_array(scripts_with(READS, folder))
 	if READS in FileAccess.get_file_as_string("res://start.gd"): readers.append("res://start.gd")
 	readers.sort()
 	var expected := READERS.duplicate()
 	expected.sort()
 	is_equal(readers, expected, "nothing else reads them")
-
-func _find(folder: String, into: Array[String]) -> void:
-	for name in DirAccess.get_files_at(folder): if name.ends_with(".gd") and READS in FileAccess.get_file_as_string(folder.path_join(name)): into.append(folder.path_join(name))
-	for name in DirAccess.get_directories_at(folder): _find(folder.path_join(name), into)

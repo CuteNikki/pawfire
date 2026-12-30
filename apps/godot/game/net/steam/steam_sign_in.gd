@@ -36,7 +36,7 @@ var asks := 0
 # Counts up with each try, to know when an answer is for an earlier one
 var number := 0
 # Opens a page: tests don't want a browser
-var opens: Callable = _open
+var opens: Callable = WebPage.open
 
 func _init(its_line: SteamLine, its_session: Session) -> void:
 	line = its_line
@@ -88,8 +88,6 @@ func cancel() -> void:
 	number += 1
 	door.close()
 	session.update({ connecting = {} })
-
-func _open(address: String) -> void: if not line.show_page(address): OS.shell_open(address)
 
 func _show(state: String, to: String) -> void: session.update({ connecting = { state = state, to = to } })
 

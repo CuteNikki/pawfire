@@ -31,6 +31,7 @@ func run() -> void:
 	presence()
 	await invitations()
 	await connects()
+	pages()
 
 func clear(folder: String) -> void:
 	for inside in DirAccess.get_directories_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray(): clear(folder.path_join(inside))
@@ -229,6 +230,26 @@ func connects() -> void:
 	api.has_discord = true
 	for i in 5: await process_frame
 	is_equal([later[-1], state.call(), session.connected.get("discord")], [api.origin + "/link/connected", "", true], "canceled when it had just worked")
+	program.free()
+	session.free()
+	steam.free()
+	clear(FOLDER)
+
+# On a Steam Deck, nobody would see a browser behind the game
+func pages() -> void:
+	is_equal(scripts_with("shell_open", "res://game"), ["res://game/net/web_page.gd"], "one place opens pages")
+	var steam := MadeUp.new()
+	steam.is_big = true
+	var program := Program.new(steam)
+	var session := Session.new(Storage.new(FOLDER.path_join("pages")), "http://127.0.0.1:1")
+	program.start(session)
+	WebPage.open("https://pawfire.xyz/terms")
+	session.signing_in = { state = "waiting", code = "ABCD-EFGH" }
+	session.accounts.program.open()
+	is_equal(steam.pages, ["https://pawfire.xyz/terms", "http://127.0.0.1:1/link?code=ABCD-EFGH"], "in Steam's own browser")
+	root.add_child(program)
+	root.remove_child(program)
+	is_equal(WebPage.shows.is_valid(), false, "until Steam is gone")
 	program.free()
 	session.free()
 	steam.free()

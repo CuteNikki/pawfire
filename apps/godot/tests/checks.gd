@@ -52,3 +52,10 @@ func expected(name: String) -> Variant:
 
 # What the first Pawfire said, which was a website and isn't there anymore to ask
 func kept(name: String) -> Variant: return JSON.parse_string(FileAccess.get_file_as_string("res://tests/expected/%s.json" % name))
+
+# The scripts in a folder with these words in them, for what only one place may do
+static func scripts_with(words: String, folder: String) -> Array[String]:
+	var found: Array[String] = []
+	for name in DirAccess.get_files_at(folder): if name.ends_with(".gd") and words in FileAccess.get_file_as_string(folder.path_join(name)): found.append(folder.path_join(name))
+	for name in DirAccess.get_directories_at(folder): found.append_array(scripts_with(words, folder.path_join(name)))
+	return found
