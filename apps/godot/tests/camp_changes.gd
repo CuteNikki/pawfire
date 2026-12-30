@@ -11,7 +11,8 @@ class Far extends UiExample:
 		await Engine.get_main_loop().create_timer(0.1).timeout
 		return true
 	func answer() -> void: news(sent.back())
-	func news(details: Dictionary) -> void: super.change_details(details)
+	# As it comes from a server, where every number has a point
+	func news(details: Dictionary) -> void: super.change_details(JSON.parse_string(JSON.stringify(details)))
 
 var ui: GameUi
 var game := Far.new()
@@ -114,6 +115,19 @@ func _quick() -> void:
 	game.news({ voice = had })
 	await _settle()
 	is_equal(_hears(), had, "also when the server left one out")
+	# The same for a number
+	for size: int in [8, 12]:
+		_press(str(size))
+		await _settle()
+	for i: int in [-2, -1]:
+		game.news(game.sent[i])
+		await _settle()
+	game.news({ size = 20 })
+	await _settle()
+	_press("Voice chat")
+	is_equal(int(game.sent.back().size), 20, "what somebody else makes of the size counts at once")
+	game.answer()
+	await _settle()
 
 func _own() -> void:
 	ui.show_page(&"own-camp")
