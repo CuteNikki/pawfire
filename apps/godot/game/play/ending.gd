@@ -13,12 +13,15 @@ const AT_ONCE := 100
 # start of the program in there has to be the same by then, or someone else has that number by now.
 const LOOKS_AFTER := "started() { set -- ${1##*) }; echo ${20}; }; id=$1; since=$(started \"$2\"); n=0; while now=; read -r now 2> /dev/null < /proc/$id/stat; [ \"$since\" ] && [ \"$(started \"$now\")\" = \"$since\" ]; do [ $n = 30 ] && { kill -9 $id; exit; }; n=$((n + 1)); sleep 0.1; done"
 
-static var _is_ending := false
+# Whoever is at something that nobody needs anymore by then can leave it
+static var is_near := false
 
 static func begin(tree: SceneTree) -> void:
-	if _is_ending: return
-	_is_ending = true
+	if is_near: return
+	is_near = true
 	RenderingServer.render_loop_enabled = false
+	# What another thread is at may need the game, like what start.gd loads, and all of Godot if that's a script
+	while Aside.is_busy(): await tree.process_frame
 	for part in tree.root.get_children(): part.queue_free()
 	await tree.process_frame
 	if OS.has_feature("threads"): await _finish_tasks(tree)

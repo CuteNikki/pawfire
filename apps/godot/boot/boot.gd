@@ -15,6 +15,8 @@ const TRYING: Array[String] = ["--server=", "--scene="]
 const META := &"pack"
 const GOES: Array[StringName] = [&"ui_accept", &"ui_left", &"ui_right", &"ui_up", &"ui_down", &"ui_focus_next", &"ui_focus_prev"]
 const WEBSITE := "https://pawfire.xyz/download"
+# The same as in game/play/ending.gd, which says what it's for
+const LOOKS_AFTER := "started() { set -- ${1##*) }; echo ${20}; }; id=$1; since=$(started \"$2\"); n=0; while now=; read -r now 2> /dev/null < /proc/$id/stat; [ \"$since\" ] && [ \"$(started \"$now\")\" = \"$since\" ]; do [ $n = 30 ] && { kill -9 $id; exit; }; n=$((n + 1)); sleep 0.1; done"
 
 # As on the game's loading screen, so that one goes on where this ends: game/ui/loading_screen.gd
 const WORDS_AT := 0.86
@@ -44,8 +46,10 @@ var _more := ""
 var _buttons := HBoxContainer.new()
 # How much further up everything is in a small window, for the buttons to be in it
 var _rise := 0.0
+var _is_ending := false
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	if OS.has_feature("macos"): _grow()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_font.base_font = load(FONT)
@@ -57,7 +61,25 @@ func _ready() -> void:
 	var pack := _argument(PACK)
 	if pack: ProjectSettings.load_resource_pack(pack)
 	elif _looks(): await _update()
-	get_tree().change_scene_to_file.call_deferred(START)
+	_go.call_deferred()
+
+func _go() -> void: if not _is_ending: get_tree().change_scene_to_file(START)
+
+# When someone closes the window that early, it has to end like the game does later, which can't be used in here: game/play/ending.gd
+func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST and not _is_ending: _end()
+
+func _end() -> void:
+	_is_ending = true
+	RenderingServer.render_loop_enabled = false
+	# What there is of a download goes then
+	_updates.is_stopped = true
+	await get_tree().process_frame
+	var last := WorkerThreadPool.add_task(func() -> void: pass)
+	while not WorkerThreadPool.is_task_completed(last): await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(last)
+	var line := FileAccess.open("/proc/self/stat", FileAccess.READ) if DisplayServer.get_name() == "Wayland" else null
+	if line: OS.create_process("/bin/sh", ["-c", LOOKS_AFTER, "sh", str(OS.get_process_id()), line.get_line()])
+	get_tree().quit()
 
 # Most Macs have two pixels where others have one, so the window that Godot opens is only half as large there, and all words in it. The game
 # sees to that itself once it's there, and keeps it for the next start: UiRoot, WindowMode and ProgramStart.
@@ -88,6 +110,8 @@ func _update() -> void:
 		elif await _bring(newest): version = newest
 	_say("Starting the game")
 	await get_tree().process_frame
+	# It would count as one more start that went wrong
+	if _is_ending: return
 	while version and not await _updates.use(self, version): version = _updates.kept(version.build)
 	if version: Engine.set_meta(META, ProjectSettings.globalize_path(_updates.path_of(version)))
 	_updates.tidy(version)
