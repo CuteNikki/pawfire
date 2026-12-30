@@ -3,8 +3,10 @@
   "jsxSingleQuote": true,
   "printWidth": 120,
   "endOfLine": "lf",
-  "tailwindStylesheet": "./apps/game/src/index.css",
   "plugins": ["@ianvs/prettier-plugin-sort-imports", "prettier-plugin-tailwindcss"],
   "importOrder": ["<BUILTIN_MODULES>", "<THIRD_PARTY_MODULES>", "", "^@campfire/", "^@/", "", "^[./]"],
-  "overrides": [{ "files": "apps/web/**", "options": { "tailwindStylesheet": "./apps/web/src/app/globals.css" } }]
+  "overrides": [
+    { "files": "apps/game/**", "options": { "tailwindStylesheet": "./apps/game/src/index.css" } },
+    { "files": "apps/web/**", "options": { "tailwindStylesheet": "./apps/web/src/app/globals.css" } }
+  ]
 }

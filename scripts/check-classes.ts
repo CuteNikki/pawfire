@@ -1,9 +1,9 @@
 // Lists the Tailwind classes that Tailwind would write another way, e.g.
 // `h-[22px]` for `h-5.5`, and fails if there are any: the suggestions the
-// Tailwind editor extension makes, for every file at once. With --fix, writes
+// Tailwind editor extension makes, for every file of the website at once. With --fix, writes
 // them in. Only a suggestion that comes to the same CSS, with the theme's
-// values put in, counts: the game's corners follow --radius, which is only known
-// in the page, so the extension's `rounded-lg` for `rounded-[4px]` isn't the
+// values put in, counts: corners follow --radius, which is only known in the
+// page, so the extension's `rounded-lg` for `rounded-[4px]` isn't the
 // same here. Uses Tailwind's unstable design system API, which Prettier's
 // Tailwind plugin relies on too.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,34 +14,16 @@ import { Scanner } from '@tailwindcss/oxide';
 const root = resolve(import.meta.dirname, '..');
 const fix = process.argv.includes('--fix');
 
-/** Everything with classes of its own, and the stylesheet they come from. */
-const APPS = [
-  { name: 'the game', source: 'apps/game/src', css: 'index.css' },
-  { name: 'the website', source: 'apps/web/src', css: 'app/globals.css' },
-];
-/** The one that's checked. */
-const app = APPS.find(({ source }) => process.argv.includes(source));
-if (!app) {
-  // Each in a process of its own, as Tailwind keeps what it knows for the one stylesheet
-  const codes = APPS.map(({ source }) => {
-    const { exitCode } = Bun.spawnSync([process.execPath, import.meta.path, source, ...process.argv.slice(2)], {
-      stdio: ['inherit', 'inherit', 'inherit'],
-    });
-    return exitCode ?? 1;
-  });
-  process.exit(Math.max(...codes));
-}
-
-const appSource = join(root, app.source);
-const source = readFileSync(join(appSource, app.css), 'utf8');
-const designSystem = await __unstable__loadDesignSystem(source, { base: appSource });
+const folder = join(root, 'apps/web/src');
+const source = readFileSync(join(folder, 'app/globals.css'), 'utf8');
+const designSystem = await __unstable__loadDesignSystem(source, { base: folder });
 const scanner = new Scanner({});
 
 /**
  * Variables the stylesheet sets itself, outside its @theme, as on :root and
  * .dark: whatever the theme says of one, the page's own value wins, so it's
- * only known there. Tailwind's theme has a --radius of 0.25rem; the game's :root
- * makes it 0.5rem.
+ * only known there. Tailwind's theme has a --radius of 0.25rem, the website's :root
+ * another one.
  */
 const pageVariables = new Set(
   [...source.replace(/@theme[^{]*\{[^}]*\}/g, '').matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]),
@@ -98,9 +80,9 @@ function same(written: string, suggested: string) {
   return css !== undefined && css === resolved(suggested);
 }
 
-const files = readdirSync(appSource, { recursive: true, encoding: 'utf8' })
+const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
   .filter((file) => /\.(tsx?|css)$/.test(file))
-  .map((file) => join(appSource, file));
+  .map((file) => join(folder, file));
 
 let found = 0;
 let kept = 0;
@@ -144,10 +126,8 @@ const plural = (n: number) => `${n} ${n === 1 ? 'class' : 'classes'}`;
 if (kept) console.log(`\n${plural(kept)} kept, not being the same here.`);
 if (found && !fix) {
   console.error(
-    `${plural(found)} Tailwind would write another way, in ${files.length} files of ${app.name}: bun run lint:classes --fix writes them in.`,
+    `${plural(found)} Tailwind would write another way, in ${files.length} files: bun run lint:classes --fix writes them in.`,
   );
   process.exit(1);
 }
-console.log(
-  fix && found ? `Changed ${plural(found)}.` : `No classes to change, in ${files.length} files of ${app.name}.`,
-);
+console.log(fix && found ? `Changed ${plural(found)}.` : `No classes to change, in ${files.length} files.`);

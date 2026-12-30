@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/index.ts",
-    "phone": "bun run dev",
     "start": "bun src/index.ts",
     "typecheck": "bun --bun tsc"
   },
