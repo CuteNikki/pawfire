@@ -14,6 +14,7 @@ var _chat_button := ChatButton.new()
 var instead: Control:
 	set(next):
 		instead = next
+		menu.is_unasked = false
 		for part: Control in [menu, chat, _chat_button]: part.visible = next == null
 
 func _ready() -> void:

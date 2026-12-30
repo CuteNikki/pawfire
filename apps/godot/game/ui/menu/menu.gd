@@ -51,6 +51,9 @@ var page := &"":
 var is_introducing := false
 # Whether the map was opened by its key, so that there's no menu to go back to
 var is_map_only := false
+# Whether it came by itself, over someone who was typing or walking. The keys they are still pressing aren't for it, so nothing has the
+# focus before they press an arrow or Tab: see KeyFocus.
+var is_unasked := false
 # Keeps the world from being drawn where the menu covers it
 var _behind := BehindMenu.new()
 # Which page they were on, to go on from its entry
@@ -79,6 +82,7 @@ func _follow_phase(what: StringName) -> void:
 	if what != &"phase" or _was_home == _is_home(): return
 	_was_home = _is_home()
 	is_introducing = false
+	is_unasked = _is_home() and page == &""
 	page = &""
 
 # --- Going from page to page
@@ -88,6 +92,7 @@ func show_page(next: StringName) -> void:
 	UiState.the.change({ &"error": "" })
 	var led := PLAY if is_introducing else page
 	is_introducing = false
+	is_unasked = false
 	_left = led if next in [&"list", &"", BEFORE.get(page, &"list")] else &""
 	page = &"" if next == &"list" and _is_home() else next
 
@@ -259,6 +264,9 @@ func _focus_soon() -> void:
 	if has_it is LineEdit and is_ancestor_of(has_it) and has_it.is_visible_in_tree():
 		_left = &""
 		return
+	# Whoever was sent out with a page open didn't ask for this one either
+	if _is_home() and page == &"" and UiState.the.error: is_unasked = true
+	if is_unasked: return
 	var from := find_button(self, _left) if _left else null
 	_left = &""
 	if from: _focus_on(from)

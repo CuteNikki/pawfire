@@ -27,6 +27,9 @@ var ui: GameUi
 var _which := 0
 var _way := Vector2.ZERO
 var _wait := 0.0
+# What the stick went through last, or 0 while it was for walking. Whoever still holds it when a menu comes up has to let go of it first.
+var _through := 0
+var _is_from_before := false
 # The buttons that did something while playing, to let go of
 var _down: Dictionary[StringName, StringName] = {}
 var _wheel_button := &""
@@ -89,7 +92,8 @@ func _press(button: StringName) -> void:
 	elif ACTIONS.has(button):
 		if button == &"east" and UiState.the.ghost.flying: return
 		_down[button] = ACTIONS[button]
-		var did := ui.hud.act(ACTIONS[button], true)
+		# Whoever wanted down hasn't seen that yet
+		var did := not (button == &"east" and ui.hud.is_just_invited()) and ui.hud.act(ACTIONS[button], true)
 		# With nothing to accept it's the one for getting down
 		if button == &"east" and not did:
 			_down[button] = &"sink"
@@ -105,7 +109,7 @@ func _press_in(layer: Control, button: StringName) -> void:
 			if focused is Button:
 				if not focused.disabled: focused.pressed.emit()
 			elif focused is LineEdit: focused.edit()
-			else: _move(layer, Vector2.DOWN)
+			elif not (layer == ui.menu and ui.menu.is_unasked): _move(layer, Vector2.DOWN)
 		&"east", &"menu": ui.go_back(button == &"menu")
 		&"view": if layer is UiPopover: layer.close()
 		&"l1": _change_tab(layer, -1)
@@ -133,6 +137,7 @@ func _change_tab(layer: Control, step: int) -> void:
 		return
 
 func _move(layer: Control, way: Vector2, goes_on := false) -> void:
+	ui.menu.is_unasked = false
 	var focused := _focused(layer)
 	if focused is HSlider and way.x:
 		focused.value += slides(focused, goes_on) * way.x
@@ -210,10 +215,17 @@ func _process(seconds: float) -> void:
 	Pad.look = left if is_swapped else right
 	_hold(&"l2", axis.call(JOY_AXIS_TRIGGER_LEFT) > Pad.PULLED)
 	_hold(&"r2", axis.call(JOY_AXIS_TRIGGER_RIGHT) > Pad.PULLED)
-	var before := _way
 	# On the map the stick goes over that
-	_way = _pointed() if layer and not wheel and not (layer == ui.menu and ui.menu.page == &"map") else Vector2.ZERO
-	if not _way: return
+	_go(layer, _pointed() if layer and not wheel and not (layer == ui.menu and ui.menu.page == &"map") else Vector2.ZERO, seconds)
+
+func _go(layer: Control, way: Vector2, seconds: float) -> void:
+	var before := _way
+	_way = way
+	var through := layer.get_instance_id() if layer else 0
+	if through != _through: _is_from_before = not _through or ui.menu.is_unasked
+	_through = through
+	if not _way: _is_from_before = false
+	if not _way or _is_from_before: return
 	_wait -= seconds
 	if _way == before and _wait > 0: return
 	_wait = NEXT if _way == before else FIRST

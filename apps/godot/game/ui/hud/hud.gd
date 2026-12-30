@@ -75,6 +75,9 @@ func _follow_accept() -> void:
 	var asks := NeighborButton.asks()
 	KeyTurns.accept.follow(asks if asks or not is_instance_valid(_party_offer) else _party_offer.asks())
 
+# Whether the key is for a party they were invited to only just now, which comes up whatever they are doing
+func is_just_invited() -> bool: return not NeighborButton.asks() and KeyTurns.accept.is_new()
+
 static func is_playing() -> bool: return not UiState.the.is_in_menu()
 func has_wheel() -> bool: return _wheel != null
 func wheel() -> Wheel: return _wheel

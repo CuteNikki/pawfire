@@ -8,6 +8,10 @@ class Game extends UiGame:
 	var sinks: Array = []
 	var sounds: Array = []
 	var jumps := 0
+	var joined := 0
+	func join_party(_id: String, _name: String, _look := {}) -> bool:
+		joined += 1
+		return true
 	func jump() -> void: jumps += 1
 	func press_talk(channel: StringName, is_down: bool) -> void: talks.append([channel, is_down])
 	func play_sound(sound: StringName) -> void: sounds.append(sound)
@@ -68,6 +72,8 @@ func run() -> void:
 	await _sounds(game, ui)
 	await _writes(game, ui)
 	await _stops(game, ui)
+	await _walks_on(ui)
+	await _crouches(game, ui)
 	ui.free()
 
 class Run extends Benchmark:
@@ -102,6 +108,35 @@ func _stops(game: Game, ui: GameUi) -> void:
 	is_equal([benchmark.did, ui.menu.page], [["stop", "stop"], &""], "it stops")
 	benchmark.page.free()
 	benchmark.free()
+	await process_frame
+
+# The stick was for walking when a menu came up
+func _walks_on(ui: GameUi) -> void:
+	const LONG := 1.0
+	var pad := ui._pad
+	pad._go(null, Vector2.ZERO, LONG)
+	UiState.the.change({ &"phase": &"menu" })
+	for i in 4: await process_frame
+	root.gui_release_focus()
+	for i in 3: pad._go(ui.layer(), Vector2.DOWN, LONG)
+	is_true(root.gui_get_focus_owner() == null, "it doesn't go through that")
+	pad._go(ui.layer(), Vector2.ZERO, LONG)
+	pad._go(ui.layer(), Vector2.DOWN, LONG)
+	is_true(root.gui_get_focus_owner() != null, "but does once it was let go of")
+	UiState.the.change({ &"phase": &"playing" })
+	for i in 4: await process_frame
+
+# The same button gets down and joins a party, and an invitation comes at any time
+func _crouches(game: Game, ui: GameUi) -> void:
+	UiState.the.change({ &"party": {}, &"neighbor": {}, &"party_invites": [{ id = "a", name = "Mochi", look = {} }] })
+	for i in 4: await process_frame
+	game.sinks.clear()
+	for is_down: bool in [true, false]: _button(WHICH, JOY_BUTTON_B, is_down)
+	is_equal([game.joined, game.sinks], [0, [true, false]], "whoever wanted down gets down")
+	await create_timer(KeyTurns.PAUSE * 1.2 / 1000).timeout
+	for is_down: bool in [true, false]: _button(WHICH, JOY_BUTTON_B, is_down)
+	is_equal([game.joined, game.sinks.size()], [1, 2], "and joins once they have seen it")
+	UiState.the.change({ &"party_invites": [] })
 	await process_frame
 
 # With the chat open all buttons are for that, while the stick still walks

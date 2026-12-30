@@ -17,6 +17,9 @@ static func takes(event: InputEvent, ui: GameUi) -> bool:
 	if not key or WAYS.has(key) and layer == ui.menu and ui.menu.page == &"map": return false
 	var focused := layer.get_viewport().gui_get_focus_owner()
 	if not focused or not _is_part(focused, layer, ui):
+		# Nor are those for it that they held or typed when it came by itself
+		if layer == ui.menu and ui.menu.is_unasked and (key == &"ui_accept" or event.echo): return true
+		ui.menu.is_unasked = false
 		var first := Menu.first_in(layer)
 		if first: first.grab_focus()
 		return first != null

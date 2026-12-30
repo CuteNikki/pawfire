@@ -56,6 +56,7 @@ func run() -> void:
 	await _comes_back()
 	await _stays()
 	await _never_lost()
+	await _sent_out()
 	await _stays_in()
 	await _asks_in_sight()
 	await _into_lists()
@@ -158,6 +159,48 @@ func _never_lost() -> void:
 	ui.menu.close()
 	await _settle()
 
+# Whoever is sent out still types or walks for a moment, and none of that is for the menu that comes up
+func _sent_out() -> void:
+	for device: StringName in [&"keys", &"pad"]:
+		ui.set_device(device)
+		for page: StringName in [&"", &"friends"]:
+			UiState.the.change({ &"phase": &"playing", &"error": "" })
+			await _settle()
+			if page: ui.show_page(page)
+			else:
+				ChatTalk.write_to_everyone()
+				ui.chat.open("I was just")
+			await _settle()
+			game.did.clear()
+			UiState.the.change({ &"phase": &"menu" })
+			UiState.the.change({ &"error": "You were sent out of the camp." })
+			var what := "%s, %s" % [device, page if page else &"typing"]
+			await _press(KEY_SPACE)
+			await _settle()
+			is_equal(_on(), "", "%s: nothing takes the focus" % what)
+			for key: Key in [KEY_SPACE, KEY_ENTER, KEY_W]: await _press(key)
+			await _hold(KEY_DOWN)
+			ui._pad._press_in(ui.menu, &"south")
+			ui._pad._press_in(ui.menu, &"south")
+			await _settle()
+			is_equal([_on(), ui.menu.page, game.did], ["", &"", []], "%s: what they still press does nothing" % what)
+			if device == &"pad": ui._pad._move(ui.menu, Vector2.DOWN)
+			else: await _press(KEY_DOWN if page else KEY_TAB)
+			is_equal([_on(), game.did], ["Play now", []], "%s: until they begin with the menu" % what)
+			if device == &"pad": ui._pad._press_in(ui.menu, &"south")
+			else: await _press(KEY_ENTER)
+			is_equal(game.did, ["join"], "%s: and then it's as usual" % what)
+	ui.set_device(&"keys")
+	UiState.the.change({ &"phase": &"playing", &"error": "" })
+	await _settle()
+	ui.show_page(&"list")
+	await _settle()
+	UiState.the.change({ &"phase": &"menu" })
+	await _settle()
+	is_equal(_on(), "Play now", "whoever leaves goes on from there")
+	UiState.the.change({ &"phase": &"playing" })
+	await _settle()
+
 # However often it's pressed, what's behind a question can't be reached
 func _stays_in() -> void:
 	ui.show_page(&"camp")
@@ -245,6 +288,17 @@ func _press(key: Key) -> void:
 		event.pressed = is_down
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
+	await process_frame
+
+# What's still sent for a key that was down before
+func _hold(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = true
+	event.echo = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 	await process_frame
 
 # Somebody was quicker than the page
