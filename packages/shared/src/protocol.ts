@@ -141,12 +141,14 @@ export type ClientEvent =
       hidden?: boolean | undefined;
       /** The id they had until they lost the connection, for those who come back. */
       was?: string | undefined;
+      /** Whether that's the program, which a link in the browser can lead to. */
+      program?: boolean | undefined;
     }
   /**
    * They are in the menu that the game opens with, for their friends and their party to know. It's sent again when they
    * change who they are. Such a connection never gets to a camp.
    */
-  | { type: 'menu'; name: string; look: Look; browser: string | null }
+  | { type: 'menu'; name: string; look: Look; browser: string | null; program?: boolean | undefined }
   | { type: 'move'; pose: Pose }
   /** Null to stop, such as to stand up again. `seed` decides what it looks like, on every screen. For dances it's someone else's to dance along with them. `to` is whom they open their arms for. */
   | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined; to?: string | undefined }
@@ -341,6 +343,8 @@ export type ServerEvent =
   | ({ type: 'party-voice'; party: string; member: string } & VoicePass)
   /** The leader of their party went to another camp, so they go there too. */
   | { type: 'follow'; name: string; look: Look; camp: { code: string | null; name: string } }
+  /** They have opened the link of a camp in their browser, and want to go there with the program. */
+  | { type: 'go'; camp: { code: string | null; name: string } }
   /** What lets them into the camp's voice chat, on servers that have one. */
   | ({ type: 'voice' } & VoicePass)
   /** The server didn't accept a move: go back here. Or someone who looks after the game, `by` name, put them there. */
@@ -434,12 +438,13 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       const hidden = event.hidden === true || undefined;
       const at = parsePose(event.at) ?? undefined;
       const was = typeof event.was === 'string' ? event.was : undefined;
-      return { type: 'join', name, look, camp, browser, at, hidden, was };
+      return { type: 'join', name, look, camp, browser, at, hidden, was, program: event.program === true || undefined };
     }
     case 'menu': {
       const look = parseLook(event.look);
       const name = typeof event.name === 'string' ? cleanText(event.name, MAX_NAME_LENGTH) : '';
-      return name && look ? { type: 'menu', name, look, browser: parseBrowser(event.browser) } : null;
+      const program = event.program === true || undefined;
+      return name && look ? { type: 'menu', name, look, browser: parseBrowser(event.browser), program } : null;
     }
     case 'move': {
       const pose = parsePose(event.pose);

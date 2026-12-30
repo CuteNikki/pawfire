@@ -2,7 +2,7 @@ import type { BunRequest } from 'bun';
 
 import type { Account, Accounts } from '../accounts/accounts';
 import { readBody } from '../accounts/requests';
-import { addressOf } from '../address';
+import { addressOf, areApart } from '../address';
 import { answer, goTo, onlyFrom, safely, type Asked, type Handler, type Routes } from '../http';
 import { LINK, lookRoutes, pages } from './pages';
 import { DEVICES, LASTS, readCode, SignIns, type Device } from './sign-ins';
@@ -49,10 +49,6 @@ function perMinute(most: number) {
 export const JUST_SIGNED_IN = 'signed-in';
 /** Behind the code in the cookie, when it was the program itself that has opened the page. */
 const HERE = '.here';
-
-/** Whether two addresses are of different homes. An old kind of address and a new one can be of the same. */
-const areApart = (one: string | null, other: string | null) =>
-  one !== null && other !== null && one.includes(':') === other.includes(':') && one !== other;
 
 /**
  * Signing in with the program, which never sees the cookies of a browser. It asks for a code, opens LINK with it, and asks

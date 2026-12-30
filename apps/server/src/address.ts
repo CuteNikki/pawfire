@@ -27,3 +27,7 @@ export function addressOf(request: Request, direct: string | undefined, proxies:
   const from = forwarded?.split(',').at(-proxies)?.trim();
   return from ? homeOf(from) : null;
 }
+
+/** Whether two addresses are of different homes. An old kind of address and a new one can be of the same. */
+export const areApart = (one: string | null, other: string | null) =>
+  one !== null && other !== null && one.includes(':') === other.includes(':') && one !== other;

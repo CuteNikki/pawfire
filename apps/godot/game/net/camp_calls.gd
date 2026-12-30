@@ -6,11 +6,17 @@ const ADDRESS := "/api/camps"
 const OWN := "/api/camps/mine"
 # In the address of an invitation, and for the program: -- --camp=BCDFGH
 const PARAMETER := "camp"
+# There, instead of a code
+const EVERYONES := "everyone"
+# What the server does with a link: it leads to the program if that's open, and else to the game's page with the parameter
+const LINK := "/join"
 const NO_SUCH_CAMP := "There's no camp with that code. Codes have six letters and numbers."
 # Instead of an answer
 const UNREACHABLE := "unreachable"
 
 var session: Session
+# Whether an invitation led here, and nobody has gone there yet
+var is_invited := false
 
 func _init(its_session: Session) -> void: session = its_session
 
@@ -32,7 +38,9 @@ func start() -> void:
 	var saved := read_target()
 	var invited := session.browser.take_parameter(PARAMETER)
 	var code := Camps.parse_code(invited)
-	if invited and not code: session.update({ error = NO_SUCH_CAMP })
+	is_invited = code != "" or invited == EVERYONES
+	if invited == EVERYONES: saved = {}
+	elif invited and not code: session.update({ error = NO_SUCH_CAMP })
 	set_target({ code = code, name = "" } if code and code != saved.get("code") else saved)
 	if session.target: check(session.target.code, code != "")
 
@@ -43,8 +51,16 @@ func check(code: String, was_invited: bool) -> void:
 	set_target({ code = code, name = camp.name } if camp else {})
 	if not camp and was_invited: session.update({ error = NO_SUCH_CAMP })
 
-# What to send to others for them to join
-func invite_to(code: String) -> String: return "%s/?%s=%s" % [session.api.origin, PARAMETER, code]
+# From a link that was opened in the browser while the program is there already
+func go(event: Dictionary) -> void:
+	if DisplayServer.get_name() != "headless": DisplayServer.window_move_to_foreground()
+	if session.stand_in: return
+	var to := {} if event.camp.code == null else { code = event.camp.code, name = event.camp.name }
+	if session.is_in_menu(): session.join(to)
+	elif to.get("code") != session.camp.about.code or session.is_moving: session.move_to_camp(to)
+
+# What to send to others for them to join, or for everyone's camp with an empty code
+func invite_to(code: String) -> String: return session.api.origin + LINK + ("?%s=%s" % [PARAMETER, code] if code else "")
 
 # What's in an answer, null if there's no such thing, or UNREACHABLE
 func found(answer: Dictionary) -> Variant:

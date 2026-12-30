@@ -162,4 +162,50 @@ describe.skipIf(!url)('the server', () => {
     expect(cleos.seen.closed).toBeNull();
     for (const { close } of [back, cleos]) close();
   });
+
+  test('the link of a camp leads to the program that its player has open, and else to the game in the browser', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const code = await makeCamp(anna);
+    const open = async (who: Someone | null, path: string) => {
+      const response = await fetch(new URL(path, address), { headers: headersOf(who), redirect: 'manual' });
+      return { to: response.headers.get('Location'), page: await response.text() };
+    };
+    const bens = await connect(ben);
+    const [name, look] = [ben.name, randomLook()];
+    // A browser is the place already
+    bens.does({ type: 'menu', name, look, browser: null });
+    await Bun.sleep(MOMENT);
+    expect((await open(ben, `/join?camp=${code}`)).to).toBe(`/?camp=${code}`);
+    bens.does({ type: 'menu', name, look, browser: null, program: true });
+    await Bun.sleep(MOMENT);
+
+    const { to, page } = await open(ben, `/join?camp=${code.toLowerCase()}`);
+    expect(to).toBeNull();
+    expect(page).toContain('Cozy corner');
+    expect(page).toContain(`href="/?camp=${code}"`);
+    await until(() => bens.get('go').length === 1);
+    expect(bens.get('go')[0]?.camp).toEqual({ code, name: 'Cozy corner' });
+
+    // Nobody else's program goes anywhere, and nobody goes to a camp that isn't there
+    expect((await open(anna, `/join?camp=${code}`)).to).toBe(`/?camp=${code}`);
+    expect((await open(null, `/join?camp=${code}`)).to).toBe(`/?camp=${code}`);
+    expect((await open(null, '/join')).to).toBe('/?camp=everyone');
+    expect((await open(ben, '/join?camp=BBBBBB')).to).toBe('/?camp=BBBBBB');
+    expect((await open(ben, '/join?camp=//evil.test')).to).toBe('/?camp=%2F%2Fevil.test');
+    expect(bens.get('go').length).toBe(1);
+    bens.close();
+    await Bun.sleep(MOMENT);
+
+    // The same from one camp to another, and to everyone's
+    const there = await connect(ben);
+    there.does({ type: 'join', name, look, camp: code, browser: null, program: true });
+    await until(() => there.get('welcome').length > 0);
+    await Bun.sleep(MOMENT);
+    expect((await open(ben, '/join')).to).toBeNull();
+    await until(() => there.get('go').length === 1);
+    expect(there.get('go')[0]?.camp.code).toBeNull();
+    there.close();
+    await Bun.sleep(MOMENT);
+    expect((await open(ben, '/join')).to).toBe('/?camp=everyone');
+  });
 });

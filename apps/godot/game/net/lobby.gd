@@ -18,7 +18,7 @@ func _init(its_session: Session) -> void: session = its_session
 func called() -> String: return Texts.clean_text(session.my_name, Protocol.MAX_NAME_LENGTH)
 
 func hello(_again := false) -> Dictionary:
-	return { type = "menu", name = called(), look = session.look, browser = session.storage.read_browser() }
+	return { type = "menu", name = called(), look = session.look, browser = session.storage.read_browser(), program = not OS.has_feature("web") }
 
 func update_in(wait: float) -> void: due_at = ServerClock.here() + wait
 
@@ -50,6 +50,7 @@ func step(now: float) -> void:
 func hear(event: Dictionary) -> void:
 	match event.type:
 		"follow": if session.phase == "menu": session.follow(event, true)
+		"go": session.camp_calls.go(event)
 		"party-chat", "friend-chat", "friend-missed", "bars":
 			session.play_sound_of(event)
 			session.apply(event)

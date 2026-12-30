@@ -134,7 +134,7 @@ func activity() -> Dictionary:
 	shown.details = _name_of(about) if is_open else INVITE_ONLY
 	shown.state = _does if _does else AT_CAMP
 	shown.party = { id = _party(about.code), size = [here, maxi(here, int(about.size))] }
-	if is_open and Settings.of(&"discord_join") and here < about.size: shown.buttons = [{ label = JOIN, url = _address_of(about) }]
+	if is_open and Settings.of(&"discord_join") and here < about.size: shown.buttons = [{ label = JOIN, url = session.camp_calls.invite_to(about.code if about.code else "") }]
 	return shown
 
 # Never of those who look after the game while they don't want to be seen, or of who doesn't even let their friends see it
@@ -149,5 +149,3 @@ static func _name_of(about: Dictionary) -> String: return about.name if about.na
 func _party(code: Variant) -> String:
 	if not _parties.has(code): _parties[code] = Crypto.new().generate_random_bytes(16).hex_encode()
 	return _parties[code]
-
-func _address_of(about: Dictionary) -> String: return session.camp_calls.invite_to(about.code) if about.code else session.api.origin

@@ -37,6 +37,8 @@ import { moderationRoutes } from './moderation/routes';
 import { Parties } from './parties/parties';
 import { partyRoutes } from './parties/routes';
 import { Ping } from './ping';
+import { joinRoutes } from './program/join';
+import { Programs } from './program/programs';
 import { RateLimit } from './rate-limit';
 import { Recorder } from './recorder/recorder';
 import { Seats } from './seats';
@@ -119,6 +121,8 @@ function forgetAccount(account: string) {
   team?.forgetAccount(account);
   for (const { close } of moderation?.playing(account) ?? []) close(CLOSE_AGAIN, 'Their account is gone');
 }
+
+const programs = new Programs();
 
 /** Everyone at a camp, by their ids. */
 const sockets = new Map<string, Socket>();
@@ -213,6 +217,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     // Where nobody had to wait for it, it's only clear now who they are
     if (visitor && account === null && !sit(visitor.id)) return;
     const person: Person = { ...guest, visitor };
+    if (visitor && event.program) programs.open({ id, account: visitor.id, address, send });
     moderation?.enter({ ...person, camp, send, close });
     // It may have been their last visit
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -241,7 +246,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
 }
 
 /** Someone is in the menu, where they have their friends and their party, but no camp. */
-async function wait(socket: Socket, { name, look }: Extract<ClientEvent, { type: 'menu' }>) {
+async function wait(socket: Socket, { name, look, program }: Extract<ClientEvent, { type: 'menu' }>) {
   const { id: player, address, browser } = socket.data;
   const visitor = await socket.data.visitor;
   const send = (out: ServerEvent) => void socket.send(textOf(out));
@@ -254,6 +259,7 @@ async function wait(socket: Socket, { name, look }: Extract<ClientEvent, { type:
   if (socket.readyState !== WebSocket.OPEN) return;
   moderation?.wait({ ...who, visitor, send, close: (code, reason) => socket.close(code, reason) });
   socket.data.waits = true;
+  if (visitor && program) programs.open({ id: player, account: visitor.id, address, send });
   friends
     ?.enter({
       ...who,
@@ -287,6 +293,7 @@ const server = Bun.serve<SocketData>({
   routes: {
     ...routes,
     ...campRoutes(camps, visitors),
+    ...joinRoutes(camps, programs, visitors, PROXIES),
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
     ...(moderation && doors && team && visitors && moderationRoutes(moderation, doors, team, visitors)),
@@ -403,6 +410,7 @@ const server = Bun.serve<SocketData>({
     close({ data }) {
       data.camp?.leave(data.id);
       sockets.delete(data.id);
+      programs.close(data.id);
       void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
       moderation?.leave(data.id);
       friends?.leave(data.id).catch(cantTell);

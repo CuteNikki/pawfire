@@ -373,7 +373,7 @@ static func is_line(line: Connection, id: int) -> bool: return line != null and 
 func is_ours(id: int) -> bool: return is_line(connection, id) or is_line(next, id)
 
 func hello(again: bool, to: Dictionary, stays := false) -> Dictionary:
-	var event := { type = "join", name = my_name, look = look, camp = to.get("code"), browser = storage.read_browser() }
+	var event := { type = "join", name = my_name, look = look, camp = to.get("code"), browser = storage.read_browser(), program = not OS.has_feature("web") }
 	if ghost.hidden: event.hidden = true
 	if not again and not stays: return event
 	if pose_now.is_valid(): event.at = pose_now.call().to_message()
@@ -484,6 +484,9 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 			return
 		"follow":
 			follow(event)
+			return
+		"go":
+			camp_calls.go(event)
 			return
 	var was_lost := phase == "reconnecting"
 	var me: Dictionary = players.get(you, {})

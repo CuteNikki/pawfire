@@ -65,6 +65,7 @@ class_name Protocol
 #   friends { news }, party { party, invites, news }, party-chat { id, name, text }
 #   party-voice { party, member, url, token, listensOnly, unseen }, voice { url, token, listensOnly, unseen }
 #   follow { name, look, camp: { code, name } }: the leader of their party went there
+#   go { camp: { code, name } }: they have opened the link of that camp in their browser. Only for the program.
 #   correct { pose, by?, look? }: go back here, or `by` put them there
 #   role { id, role, mayChange?, isNew? }, ghost { hidden, flying }, bars { bars }
 #   camp-moderator { id: null if they aren't here, on, camp?: what it's called, only for who it is about }: someone helps with the camp
@@ -101,7 +102,7 @@ const BROWSER_BYTES := 16
 const BROWSER_HEADER := "Pawfire-Browser"
 
 const CLIENT_EVENTS: Array[String] = ["join", "menu", "move", "emote", "touch", "look", "floatie", "light", "afk", "details", "time", "weather", "season", "rule", "cast", "reel", "release", "cook", "kindle", "take", "eat", "offer", "accept", "snowball", "throw", "splat", "sit-down", "get-up", "ping", "awake", "play", "give-up", "next-game", "respawn", "roll", "chat", "party-chat", "friend-chat", "ghost", "go-to", "bring", "look-into", "announce"]
-const SERVER_EVENTS: Array[String] = ["pong", "welcome", "about", "joined", "left", "pings", "moves", "emote", "look", "floatie", "light", "afk", "time", "weather", "season", "camp", "rule", "fishing", "bite", "catch", "release", "snack", "fire", "table", "played", "snowball", "throw", "splat", "offer", "roll", "chat", "whisper-closed", "friend-chat", "friend-missed", "friends", "party", "party-chat", "party-voice", "follow", "voice", "correct", "role", "ghost", "bars", "measure", "reports", "announcement"]
+const SERVER_EVENTS: Array[String] = ["pong", "welcome", "about", "joined", "left", "pings", "moves", "emote", "look", "floatie", "light", "afk", "time", "weather", "season", "camp", "rule", "fishing", "bite", "catch", "release", "snack", "fire", "table", "played", "snowball", "throw", "splat", "offer", "roll", "chat", "whisper-closed", "friend-chat", "friend-missed", "friends", "party", "party-chat", "party-voice", "follow", "go", "voice", "correct", "role", "ghost", "bars", "measure", "reports", "announcement"]
 
 static var browser_pattern := RegEx.create_from_string("^[\\da-f]{%d}$" % (BROWSER_BYTES * 2))
 

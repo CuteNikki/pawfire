@@ -64,7 +64,7 @@ next to you.
 
 Nearly everything can be typed as well: `/wave` and all other emotes, `/dance disco`, `/pat @name`, `/hug @name`, `/light`, `/floatie`,
 `/snowball`, `/cook corn`, `/map`, `/players` and `/photo`. `/me looks at the stars` tells everyone what you do, `/afk` that you're away,
-and `/roll` and `/flip` leave it to luck. `/camp` says which camp this is, `/camp` with a code goes to another one, and `/invite` copies the link.
+and `/roll` and `/flip` leave it to luck. `/camp` says which camp this is, `/camp` with a code goes to another one, and `/invite` copies the link. Whoever opens that is right at the camp, in the program if they have it open.
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
 or `/time go` changes it for everyone there. `/time Tokyo`, or another big city, lets the camp follow the real time there, and `/time here`
@@ -301,7 +301,7 @@ there is always a next position to move towards. Those who are far away are hear
 drawn with fewer details, which is what lets a hundred of them be in one place.
 
 The server listens on `HOST` (`localhost`) and `PORT` (`3002`). With `GAME_FILES` it hands out the version for browsers too, from that folder.
-Otherwise, a reverse proxy has to send `/ws`, `/api` and `/link` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
+Otherwise, a reverse proxy has to send `/ws`, `/api`, `/link` and `/join` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
 that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by the id their game made up.
 
 What it would take to get to consoles is in [docs/platforms.md](docs/platforms.md), which is from before the game was made in Godot.

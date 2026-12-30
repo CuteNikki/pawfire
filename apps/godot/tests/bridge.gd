@@ -182,7 +182,7 @@ func asks_the_session() -> void:
 	game.drop_look(session.look)
 	is_true(not Saves.has_look(UiState.the.kept, session.look), "not kept anymore")
 	game.set_target({ code = "BCDFGH", name = "Cozy corner" })
-	is_equal([UiState.the.target.code, game.invite_to("BCDFGH")], ["BCDFGH", "http://127.0.0.1:1/?camp=BCDFGH"], "where to")
+	is_equal([UiState.the.target.code, game.invite_to("BCDFGH")], ["BCDFGH", "http://127.0.0.1:1/join?camp=BCDFGH"], "where to")
 	game.add_about("b", "Bee", "{name} is nice")
 	bridge.flush()
 	is_equal(UiState.the.chat[-1].parts[0], { text = "Bee", mention = true }, "a line about someone")

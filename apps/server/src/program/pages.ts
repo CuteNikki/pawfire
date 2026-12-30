@@ -177,6 +177,14 @@ export function pages({ website }: { website: string | null }) {
           <p class="muted">Did someone send you here? Then say no, or they get into your account.</p>`,
       ),
 
+    /** `here` is where the same camp is in the browser. */
+    onTheWay: (camp: string, here: string) =>
+      whole(
+        'On your way',
+        html`<p>Pawfire is open on your computer and takes you to <strong>${camp}</strong>. You can close this page.</p>
+          <a class="button" href="${here}">Play in the browser instead</a>`,
+      ),
+
     done: () =>
       whole('You are signed in', html`<p>Go back to the game, it goes on there. You can close this page.</p>`),
     declined: () =>
