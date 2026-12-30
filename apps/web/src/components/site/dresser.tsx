@@ -5,9 +5,11 @@ import { ArrowRight } from 'lucide-react';
 import Image from 'next/image';
 import { useState, type ReactNode } from 'react';
 
-import { ANIMALS, OUTFITS, pictureOf, type Animal, type Outfit } from '@/lib/animals';
+import { ANIMALS, nameOf, OUTFITS, pictureOf, type Animal } from '@/lib/animals';
 import { rems } from '@/lib/pictures';
 import { GAME_URL } from '@/lib/site';
+
+import { Moving, type Who } from './moving';
 
 const NAMES = Object.entries(ANIMALS) as [Animal, string][];
 
@@ -40,30 +42,27 @@ function Choice({
   );
 }
 
+const SIZES = `(min-width: 48rem) ${rems(23)}, 18rem`;
+
 /** Someone in the meadow. The next one steps in where the last one stood, once the picture is there. */
-function Friend({ animal, outfit }: { animal: Animal; outfit: Outfit }) {
+function Friend({ animal, outfit }: Who) {
   const [shown, setShown] = useState({ animal, outfit });
   const [hasChanged, setChanged] = useState(false);
   const isNext = shown.animal !== animal || shown.outfit !== outfit;
-  const picture = (one: { animal: Animal; outfit: Outfit }) => ({
-    ...pictureOf(one.animal, one.outfit),
-    alt: ANIMALS[one.animal],
-    sizes: `(min-width: 48rem) ${rems(23)}, 18rem`,
-  });
 
   return (
     <div className='relative mb-3.5 w-[min(78%,18rem)] md:mb-6.5 md:w-[min(84%,23rem)]'>
-      <Image
+      <div
         key={`${shown.animal}-${shown.outfit}`}
-        {...picture(shown)}
-        alt={ANIMALS[shown.animal]}
-        loading='eager'
-        className={cn(hasChanged && 'motion-safe:animate-[arrive_0.5s_var(--ease-settle)]')}
-      />
+        className={cn('relative', hasChanged && 'motion-safe:animate-[arrive_0.5s_var(--ease-settle)]')}
+      >
+        <Moving {...shown} sizes={SIZES} />
+      </div>
       {isNext && (
         <Image
           key={`${animal}-${outfit}-next`}
-          {...picture({ animal, outfit })}
+          {...pictureOf(animal, outfit)}
+          sizes={SIZES}
           alt=''
           loading='eager'
           className='invisible absolute inset-0'
@@ -80,7 +79,7 @@ function Friend({ animal, outfit }: { animal: Animal; outfit: Outfit }) {
 /** Tries on a few of the game's characters. */
 export function Dresser() {
   const [animal, setAnimal] = useState<Animal>('redPanda');
-  const [outfit, setOutfit] = useState<Outfit>(3);
+  const [outfit, setOutfit] = useState(7);
 
   return (
     <>
@@ -124,18 +123,25 @@ export function Dresser() {
           </div>
         </fieldset>
         <fieldset className='min-w-0'>
-          <legend className='mb-3 font-extrabold'>Outfit</legend>
-          <div className='grid grid-cols-4 gap-2.5'>
+          <legend className='mb-3 font-extrabold'>
+            Outfit <output className='ml-1 font-medium text-muted-foreground'>{nameOf(animal, outfit)}</output>
+          </legend>
+          <div className='grid grid-cols-4 gap-2.5 sm:grid-cols-6'>
             {OUTFITS.map((one) => (
               <Choice
                 key={one}
                 name='outfit'
-                label={`Outfit ${one + 1}`}
+                label={nameOf(animal, one)}
                 checked={one === outfit}
                 onPick={() => setOutfit(one)}
-                className='p-1'
               >
-                <Image {...pictureOf(animal, one)} alt='' sizes={rems(9)} />
+                {/* Without the room that's left for moving */}
+                <Image
+                  {...pictureOf(animal, one)}
+                  alt=''
+                  sizes={rems(9)}
+                  className='mt-[-4%] ml-[-13.5%] w-[125%] max-w-none'
+                />
               </Choice>
             ))}
           </div>
