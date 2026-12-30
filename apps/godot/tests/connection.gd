@@ -25,6 +25,7 @@ var swallows := false
 var connection: Connection
 var lost := 0
 var failures: Array[String] = []
+var unheard: Array[String] = []
 var heard: Array[String] = []
 var time := 0.0
 
@@ -122,6 +123,7 @@ func run() -> void:
 	answers = true
 	await come("join")
 	await write_while_silent()
+	await come("join")
 	await hear_the_last_word()
 	connection.close()
 	ServerClock.film = NAN
@@ -129,18 +131,27 @@ func run() -> void:
 	Line.wait_for_closed()
 
 func texts() -> Array: return told.filter(func(event: Dictionary) -> bool: return event.type == "chat").map(func(event: Dictionary) -> String: return event.text)
+func write(text: String) -> void: connection.send({ type = "chat", text = text })
 
 func write_while_silent() -> void:
 	is_true(connection.is_heard(), "the server listens")
-	connection.send({ type = "chat", text = "Hello" })
+	write("Hello")
 	await until(func() -> bool: return texts() == ["Hello"], "and hears it")
+	await go_on(2000)
 	await go_silent()
 	told = []
 	swallows = true
-	connection.send({ type = "chat", text = "Anyone?" })
+	write("Anyone?")
 	connection.send({ type = "emote", emote = "wave" })
+	# What was on its way already doesn't say that they got it
+	say({ type = "moves", time = 0, moves = [] })
+	await go_on(1000)
+	is_equal(unheard, [], "nobody knows yet")
 	await until(func() -> bool: return lost == 1, "it's silent")
+	is_equal(unheard, ["Anyone?"], "it says what may be lost, and nothing else")
 	is_equal(connection.is_heard(), false, "nobody listens after losing the connection")
+	write("Hey")
+	is_equal(unheard, ["Anyone?", "Hey"], "nor does this get anywhere")
 	swallows = false
 	answers = true
 	await until(func() -> bool: return connection.is_open() and told.any(func(event: Dictionary) -> bool: return event.type == "join"), "comes back")
@@ -148,15 +159,32 @@ func write_while_silent() -> void:
 	welcome()
 	await until(func() -> bool: return connection.is_heard(), "let in")
 	await go_on(2000)
-	is_equal(texts(), ["Anyone?"], "what was lost is said once more, and nothing else")
-	is_true(told.all(func(event: Dictionary) -> bool: return event.type != "emote"), "but nobody waves so late")
-	told = []
+	is_equal(told.filter(func(event: Dictionary) -> bool: return event.type != "join" and event.type != "ping"), [], "nothing is said once more, as the server may have got it")
+	write("Back")
+	await go_on(2000)
 	connection.line.close()
 	await until(func() -> bool: return lost == 2, "lost again")
-	await until(func() -> bool: return told.any(func(event: Dictionary) -> bool: return event.type == "join"), "and back")
+	is_equal(unheard, ["Anyone?", "Hey"], "what was answered did arrive")
+
+	# Whoever leaves in between, or is sent out
+	for code: int in [0, Protocol.CLOSE_AGAIN, Protocol.CLOSE_FULL]:
+		await come("join")
+		await go_silent()
+		write("Bye")
+		if code: connection.closed(code)
+		else: connection.close()
+		is_equal(unheard, ["Bye"], "nor does it vanish with %d" % code)
+		answers = true
+	# A server from before there were answers can't say what it got
+	await come("join", false)
+	answers = false
 	welcome()
-	await go_on(2000)
-	is_equal(texts(), [], "nothing is said twice")
+	await go_on(1000)
+	write("Hello")
+	await go_on(1000)
+	connection.close()
+	is_equal(unheard, [], "so nothing is said about that")
+	answers = true
 
 func hear_the_last_word() -> void:
 	for measure: String in ["warn", "chat", "voice", "game", "kick"]:
@@ -189,10 +217,12 @@ func come(type: String, is_let_in := true) -> void:
 	peer = null
 	told = []
 	failures = []
+	unheard = []
 	lost = 0
 	connection = Connection.new(func(_again: bool) -> Dictionary: return { type = type, name = "Mochi", look = Looks.older_look(Looks.random_look(PawRandom.new(7).next)) }, "ws://127.0.0.1:%d/ws" % listener.get_local_port())
 	connection.lost.connect(func() -> void: lost += 1)
 	connection.heard.connect(func(event: Dictionary, _arrived: float) -> void: heard.append(event.type))
+	connection.unheard.connect(func(text: String) -> void: unheard.append(text))
 	connection.failed.connect(func(reason: String) -> void: failures.append(reason))
 	await until(func() -> bool: return connection.has_greeted and not told.is_empty(), "greeted as " + type)
 	if is_let_in:

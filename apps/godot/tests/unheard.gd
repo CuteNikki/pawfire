@@ -1,5 +1,6 @@
 extends "res://tests/checks.gd"
-# What's typed into the chat while there's no connection: it stays in the field if nobody would hear of it
+# What's typed into the chat while there's no connection: it stays in the field if nobody would hear of it, and if the connection
+# breaks before the server had it, the chat says so
 
 class Game extends UiGame:
 	var hears := false
@@ -21,6 +22,42 @@ const SENT := {
 	"/time night": "time", "/weather rain": "weather", "/season fall": "season", "/gamerules dayMinutes 40": "rule", "/cook corn": "corn",
 }
 const ANYWAY: Array[String] = ["/help", "/time", "/weather", "/gamerules", "/seed", "/w bee", "/pc", "/friend", "/party", "/light", "/wave", "", " "]
+
+# A line to a server that never says anything anymore
+class Silent extends Connection:
+	func _init() -> void:
+		line = SilentLine.new()
+		has_greeted = true
+class SilentLine extends Line:
+	func state() -> WebSocketPeer.State: return WebSocketPeer.STATE_OPEN
+	func send(_text: String) -> void: pass
+	func close() -> void: pass
+
+func _break_off() -> void:
+	var session := Session.new(Storage.new("user://test-unheard"), "http://127.0.0.1:1")
+	root.add_child(session)
+	var game := PawfireGame.new(session)
+	var errors_of := func() -> Array: return session.chat.lines.filter(func(line: Dictionary) -> bool: return line.tone == "error").map(func(line: Dictionary) -> String: return line.parts[0].text)
+	session.lobby.connection = Silent.new()
+	game.say_to_party("Where are you all?")
+	game.say_to_friend("Psst", "f")
+	session.lobby.connection.closed(-1)
+	await process_frame
+	is_equal(errors_of.call(), [PawfireGame.UNHEARD % "Where are you all?", PawfireGame.UNHEARD % "Psst"], "from the menu, into silence")
+	for what: String in ["leave", "move"]:
+		session.chat.lines = []
+		session.connection = Silent.new()
+		session.phase = "playing"
+		game.say("Bye")
+		game.whisper("See you", "x")
+		game.say_action("waves")
+		if what == "leave": session.leave()
+		else:
+			session.next = Silent.new()
+			session.arrive()
+		await process_frame
+		is_equal(errors_of.call(), [PawfireGame.UNHEARD % "Bye", PawfireGame.UNHEARD % "See you", PawfireGame.UNHEARD % "waves"], "to %s takes along what may be lost" % what)
+	session.queue_free()
 
 func run() -> void:
 	var game := Game.new()
@@ -46,4 +83,5 @@ func run() -> void:
 		game.done = []
 		is_equal([ChatTalk.send(line).text, game.done], ["", [SENT[line]]], "'%s' is sent with a connection" % line)
 		state.change({ &"whisper_to": {}, &"to_party": false })
+	await _break_off()
 	Ui.game = UiGame.new()

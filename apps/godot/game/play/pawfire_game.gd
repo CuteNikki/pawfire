@@ -11,6 +11,7 @@ const BUZZ := 180
 const DELAY_EVERY := 2000
 # How long a picture from Discord may take, in seconds
 const TIMEOUT := 20.0
+const UNHEARD := "This may not have arrived: \"%s\""
 
 var session: Session
 # The World. It has a `player`, `controls` and a `table`.
@@ -162,12 +163,29 @@ func announce(text: String) -> void: session.announce(text)
 # --- The chat
 func is_heard() -> bool: return session.line_anywhere() != null and session.line_anywhere().is_heard()
 func write(on: bool, player: String) -> void: session.write(on, player)
-func say(text: String) -> void: session.say(text)
-func whisper(text: String, player: String) -> void: session.say(text, player)
-func say_action(text: String) -> void: session.say_action(text)
+func say(text: String) -> void:
+	_follow_text()
+	session.say(text)
+func whisper(text: String, player: String) -> void:
+	_follow_text()
+	session.say(text, player)
+func say_action(text: String) -> void:
+	_follow_text()
+	session.say_action(text)
 func roll(of: String) -> void: session.roll(of)
-func say_to_friend(text: String, friend: String) -> void: session.say_to_friend(text, friend)
-func say_to_party(text: String) -> void: session.say_to_party(text)
+func say_to_friend(text: String, friend: String) -> void:
+	_follow_text()
+	session.say_to_friend(text, friend)
+func say_to_party(text: String) -> void:
+	_follow_text()
+	session.say_to_party(text)
+
+# Nothing that the player writes vanishes without a word. It's said a moment later, as whoever leaves takes only some of the chat along.
+func _follow_text() -> void:
+	var line := session.line_anywhere()
+	if line and not line.unheard.is_connected(_tell_unheard): line.unheard.connect(_tell_unheard, CONNECT_DEFERRED)
+func _tell_unheard(text: String) -> void: session.chat.fail(UNHEARD % text)
+
 func add_line(title: String, text: String, tone := "") -> void: session.chat.add_line(title, text, tone)
 func add_about(id: String, name: String, text: String, tone := "") -> void: session.chat.add_about(session.chat.who_is(id, name), text, tone)
 func has_account() -> bool: return session.friend_calls.has_account()

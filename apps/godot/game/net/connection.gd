@@ -11,6 +11,8 @@ signal heard(event: Dictionary, arrived: float)
 signal lost
 # It's over: they can't come in, were sent out, or the server can't be reached. One of REASONS, "sent-out" or "unreachable".
 signal failed(reason: String)
+# It ended, and nobody knows whether the server ever got that text
+signal unheard(text: String)
 
 # Waits between tries to reconnect, in ms. After the last one it gives up.
 const RETRIES: Array[float] = [500.0, 1000.0, 2000.0, 4000.0, 8000.0, 8000.0, 8000.0]
@@ -42,7 +44,7 @@ const ENDS := { game = Protocol.CLOSE_BANNED, kick = Protocol.CLOSE_KICKED }
 # so what older servers say about it right before that is never heard.
 const BY_MODERATOR := "They were sent out"
 const SENT_OUT := "sent-out"
-# What is written, which nobody wants to write again
+# What is written, which nobody wants to see vanish without a word
 const WRITTEN: Array[String] = ["chat", "friend-chat", "party-chat"]
 
 var address: String
@@ -62,9 +64,8 @@ var quiet_since := 0.0
 var asked_at := 0.0
 var signs := 0
 var stepped_at := ServerClock.here()
-# What was written since then, which may never have arrived, and what is written once more after coming back
-var unsure: Array[Dictionary] = []
-var unsent: Array[Dictionary] = []
+# What was written and may not have arrived yet: [text, which of the line's answers says that it did]
+var unsure: Array[Array] = []
 # Whether the server is from before there was something that they can wear
 var is_older := false
 
@@ -75,10 +76,12 @@ func _init(says: Callable, its_address := ServerAddress.socket_of(), its_headers
 	open()
 
 func send(event: Dictionary) -> void:
-	if not is_open(): return
-	if event.type in WRITTEN: unsure.append(event)
+	if not is_open():
+		if event.type in WRITTEN: unheard.emit(event.text)
+		return
 	if is_older and event.type == "look": event = event.merged({ look = Looks.older_look(event.look) }, true)
 	line.send(JSON.stringify(event))
+	if event.type in WRITTEN: unsure.append([event.text, line.ask_after()])
 
 # Says who comes. An older server doesn't answer if they wear something that it doesn't know, so it hears about them without that,
 # too: servers go by the first one who joins on a connection, and by the last one in the menu.
@@ -106,6 +109,14 @@ func close() -> void:
 	patience_ends_at = 0
 	if line: line.close()
 	line = null
+	_tell_unheard()
+
+# It isn't sent again: the server may have got it and only been too slow to say so, and whoever a whisper was for, or whoever wrote
+# it, may be someone else by then
+func _tell_unheard() -> void:
+	var texts := unsure.map(func(one: Array) -> String: return one[0])
+	unsure = []
+	for text: String in texts: unheard.emit(text)
 
 func open() -> void:
 	retry_at = 0
@@ -135,7 +146,9 @@ func step() -> void:
 		signs = current.signs()
 		quiet_since = now
 		asked_at = 0
-		unsure.clear()
+		# Servers from before there were answers never say so
+		var answers := current.answers()
+		unsure = unsure.filter(func(one: Array) -> bool: return delay() >= 0 and one[1] > answers)
 	for packet: Array in current.take():
 		if line != current: return
 		hear(Protocol.read(packet[0], packet[1]), packet[2])
@@ -166,11 +179,7 @@ func hear(event: Dictionary, now: float) -> void:
 	# These come all the time, and have none
 	if event.type != "moves": Looks.read_looks(event)
 	heard.emit(event, now)
-	if event.type == "welcome":
-		var again := unsent
-		unsent = []
-		for one in again: send(one)
-	elif event.type == "measure" and not event.lifted and ENDS.has(event.measure) and line: closed(ENDS[event.measure], BY_MODERATOR)
+	if event.type == "measure" and not event.lifted and ENDS.has(event.measure) and line: closed(ENDS[event.measure], BY_MODERATOR)
 
 func closed(code: int, why := "") -> void:
 	patience_ends_at = 0
@@ -181,8 +190,7 @@ func closed(code: int, why := "") -> void:
 		failed.emit(reason)
 		return
 	line = null
-	unsent.append_array(unsure)
-	unsure.clear()
 	retry_at = ServerClock.here() + RETRIES[tries] * randf_range(1 - SPREAD, 1 + SPREAD)
 	tries += 1
 	if tries == 1: lost.emit()
+	_tell_unheard()

@@ -30,6 +30,9 @@ var _asked_at := 0.0
 var _delay := -1.0
 # How often something has arrived, answers included
 var _signs := 0
+# How many questions there were, and how many answers. They come in the same order.
+var _questions := 0
+var _answers := 0
 
 # Returns whether there's a chance that it works
 func open(address: String, headers: PackedStringArray) -> bool:
@@ -87,18 +90,21 @@ func _look() -> void:
 	else: leaving = []
 	_lock.unlock()
 	for text in leaving:
+		# The one before may have shown that nobody is there anymore
+		if _socket.get_ready_state() != WebSocketPeer.STATE_OPEN: return
 		if text == ASKS: _ask(ServerClock.here())
 		_socket.send_text(text)
 
 func _ask(now: float) -> void:
 	_lock.lock()
-	_asked_at = now
+	if _asked_at == 0: _asked_at = now
 	_lock.unlock()
 
 func _answer(now: float) -> void:
 	_lock.lock()
 	if _asked_at > 0: _delay = now - _asked_at
 	_asked_at = 0
+	_answers += 1
 	_lock.unlock()
 
 # --- For the game
@@ -136,7 +142,19 @@ func ask() -> void:
 	_lock.lock()
 	var is_asking := _asked_at > 0 or ASKS in _leaving
 	_lock.unlock()
-	if not is_asking: send(ASKS)
+	if not is_asking: ask_after()
+
+# Asks in any case. Returns which answer it is that says that everything until now has arrived, for `answers` to get there.
+func ask_after() -> int:
+	_questions += 1
+	send(ASKS)
+	return _questions
+
+func answers() -> int:
+	_lock.lock()
+	var now := _answers
+	_lock.unlock()
+	return now
 
 # How long the last answer took, in ms, or how long the next one has been taking if that's more. -1 until that's known.
 func delay() -> float:
