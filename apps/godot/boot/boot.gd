@@ -44,6 +44,7 @@ var _buttons := HBoxContainer.new()
 var _rise := 0.0
 
 func _ready() -> void:
+	if OS.has_feature("macos"): _grow()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_font.base_font = load(FONT)
 	_font.variation_opentype = { TextServerManager.get_primary_interface().name_to_tag("wght"): WEIGHT }
@@ -55,6 +56,16 @@ func _ready() -> void:
 	if pack: ProjectSettings.load_resource_pack(pack)
 	elif _looks(): await _update()
 	get_tree().change_scene_to_file.call_deferred(START)
+
+# Most Macs have two pixels where others have one, so the window that Godot opens is only half as large there, and all words in it. The game
+# sees to that itself once it's there: UiRoot and WindowMode.
+func _grow() -> void:
+	var window := get_window()
+	window.content_scale_factor = DisplayServer.screen_get_scale()
+	# As the player left it: ProgramStart
+	if window.mode != Window.MODE_WINDOWED or ProjectSettings.get_setting("display/window/size/window_width_override", 0): return
+	window.size = Vector2i(window.size * window.content_scale_factor).min(DisplayServer.screen_get_usable_rect(window.current_screen).size)
+	window.move_to_center()
 
 static func _argument(name_: String) -> String:
 	for argument in OS.get_cmdline_user_args(): if argument.begins_with(name_): return argument.trim_prefix(name_)

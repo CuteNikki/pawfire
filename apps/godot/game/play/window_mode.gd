@@ -5,6 +5,7 @@ const MODES: Dictionary[StringName, Window.Mode] = {
 	&"window": Window.MODE_WINDOWED, &"borderless": Window.MODE_FULLSCREEN, &"exclusive": Window.MODE_EXCLUSIVE_FULLSCREEN,
 }
 
+# Both on a screen where a point is one pixel: `_points`
 const SMALLEST := Vector2i(480, 360)
 # Where it opens, as project.godot counts them: right where it's told to, or in the middle of the main screen
 const GIVEN_PLACE := 0
@@ -31,7 +32,7 @@ static func can_pick_screen() -> bool: return can_change() and DisplayServer.get
 # It came up as ProgramStart kept it, or as large as it was told to. Only the screen may be a smaller one by now, or gone.
 static func start(window: Window) -> void:
 	if not can_change() or DisplayServer.get_name() == "headless": return
-	window.min_size = SMALLEST
+	window.min_size = _points(SMALLEST)
 	window.size_changed.connect(_note.bind(window))
 	_note(window)
 	if window.mode != Window.MODE_WINDOWED or "--resolution" in OS.get_cmdline_args(): return
@@ -55,7 +56,10 @@ static func _middle(screen: int, size: Vector2i) -> Vector2i:
 	return place.position + (place.size - size) / 2
 
 static func _own_size() -> Vector2i:
-	return _size if _size != Vector2i.ZERO else Vector2i(ProgramStart.kept(WIDE, USUAL.x), ProgramStart.kept(HIGH, USUAL.y))
+	return _size if _size != Vector2i.ZERO else Vector2i(ProgramStart.kept(WIDE, _points(USUAL).x), ProgramStart.kept(HIGH, _points(USUAL).y))
+
+# Macs count windows in pixels too, but most of their screens have two of those where others have one
+static func _points(size: Vector2i) -> Vector2i: return Vector2i(size * DisplayServer.screen_get_scale()) if OS.has_feature("macos") else size
 
 # The one that the player picked, or -1 for whichever it is, also while that one isn't there
 static func _picked_screen() -> int:
