@@ -73,6 +73,9 @@ interface SocketData {
   /** For those in the menu: how often they can change who they are, and whether they have been let in there. */
   menu: RateLimit | null;
   waits: boolean;
+  /** How much they can send, of anything and of what has words in it. */
+  messages: RateLimit;
+  words: RateLimit;
   /** What they wrote last. */
   talk: Talk;
   /** How much of what they sent waits until it's clear who they are. */
@@ -86,6 +89,15 @@ type Socket = Bun.ServerWebSocket<SocketData>;
 
 /** How often someone in the menu can change who they are, and in how many ms. */
 const MENU_CHANGES = [10, 5000] as const;
+
+/**
+ * How many messages can come from one connection, and in how many ms it gets as many again. Any more aren't even read. A game sends about
+ * 15 in a second, and 23 in its busiest one. When its line was stuck for half a minute, all of them come at once.
+ */
+const MESSAGES = [1500, 15_000] as const;
+/** The same for what is looked through for hateful words, which takes much longer than anything else. A camp takes a line a second. */
+const WORDS = [40, 10_000] as const;
+const HAS_WORDS: readonly ClientEvent['type'][] = ['chat', 'party-chat', 'friend-chat', 'announce', 'details'];
 
 /** What pings of our own say, as Bun sends others by itself. */
 const PING = 'ping';
@@ -479,6 +491,8 @@ const server = Bun.serve<SocketData>({
         passedAs: null,
         menu: null,
         waits: false,
+        messages: new RateLimit(...MESSAGES, performance.now()),
+        words: new RateLimit(...WORDS, performance.now()),
         talk: new Talk(),
         unsettled: 0,
         toldAt: -Infinity,
@@ -496,7 +510,7 @@ const server = Bun.serve<SocketData>({
       lines.add(socket);
     },
     message(socket, message) {
-      if (socket.data.isGone) return;
+      if (socket.data.isGone || !socket.data.messages.take(performance.now())) return;
       const event = parseClientEvent(String(message));
       if (!event) {
         const code = socket.data.joining ? null : refuseJoin(String(message));
@@ -509,6 +523,7 @@ const server = Bun.serve<SocketData>({
         return;
       }
       const { data } = socket;
+      if (HAS_WORDS.includes(event.type) && !data.words.take(performance.now())) return;
       const failed = (error: unknown) => {
         console.error('Letting someone in:', error);
         sendAway(socket, CLOSE_ERROR, 'Try again later');

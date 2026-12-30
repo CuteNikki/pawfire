@@ -27,7 +27,7 @@ const ORIGIN = 'http://game.test';
 const PATIENCE = 5000;
 const MOMENT = 200;
 /** Where players connect from. */
-const HOMES = { home: '192.0.2.1', elsewhere: '192.0.2.2' };
+const HOMES = { home: '192.0.2.1', elsewhere: '192.0.2.2', busy: '192.0.2.3' };
 
 /** With headers, which only Bun's own has. */
 const Connection = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
@@ -456,6 +456,33 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(MOMENT);
     expect(bens.get('whisper-gone')).toHaveLength(6);
     for (const { close } of [annas, bens]) close();
+  });
+
+  test('nobody sends so much that the server only has time for them, and no player gets near that', async () => {
+    const one = await connect(null, 'busy');
+    await one.join(null);
+    // All of what a game sends in half a minute, when its line was stuck
+    for (let i = 0; i < 600; i++) one.does({ type: 'ping' });
+    await until(() => one.get('pong').length === 600);
+    for (let i = 0; i < 5000; i++) one.does({ type: 'ping' });
+    await Bun.sleep(MOMENT * 5);
+    // Those that are earned back meanwhile count as well
+    expect(one.get('pong').length).toBeLessThan(2500);
+
+    const other = await connect(null, 'busy');
+    await other.join(null);
+    for (let i = 0; i < 300; i++) other.does({ type: 'chat', text: 'n i g g a' });
+    other.does({ type: 'ping' });
+    await until(() => other.get('pong').length === 1);
+    // Each one that was looked through is answered
+    expect(other.get('announcement').length).toBeGreaterThanOrEqual(40);
+    expect(other.get('announcement').length).toBeLessThan(60);
+    // They are still there, and heard again after a moment
+    await Bun.sleep(1000);
+    other.does({ type: 'chat', text: 'sorry' });
+    await until(() => other.get('chat').length === 1);
+    expect([one.seen.closed, other.seen.closed]).toEqual([null, null]);
+    for (const { close } of [one, other]) close();
   });
 
   test('whoever signs out is a guest from then on, also on the connection that they had', async () => {
