@@ -473,7 +473,7 @@ func share_benchmarks() -> void:
 
 func look_after_the_game() -> void:
 	for session: Session in [ada, bee, cat, dev]: session.join({})
-	await until(func() -> bool: return dev.players.size() == 4 and cat.players.size() == 4 and ada.phase == "playing" and bee.phase == "playing", "at everyone's camp")
+	await until(func() -> bool: return [dev, cat, ada].all(func(one: Session) -> bool: return one.players.size() == 4) and ada.phase == "playing" and bee.phase == "playing", "at everyone's camp")
 	is_equal([dev.my_role(), ada.my_role(), dev.camp.mayChange, ada.camp.mayChange], ["developer", "", true, false], "who runs it")
 	type(ada, "/block @dev")
 	await says(ada, "Dev looks after the game, so nobody can block them. If they misuse that, report them")
