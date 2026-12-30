@@ -73,5 +73,5 @@ func render() -> Variant:
 	], {
 		# Room for as many lines as it takes, so nothing moves when it says something else
 		&"about": H.text(_news, &"Muted", { &"custom_minimum_size": Vector2(0, 20 if Rows.is_wide() else 40), &"vertical_alignment": VERTICAL_ALIGNMENT_TOP }),
-		&"button": SettingsPage.small_button("Reset", reset, { &"is_off": Keys.USUAL.keys().all(func(action: StringName) -> bool: return keys[action] == Keys.USUAL[action]) }),
+		&"button": SettingsPage.small_button(&"rotate-ccw", "Reset", reset, { &"is_off": Keys.USUAL.keys().all(func(action: StringName) -> bool: return keys[action] == Keys.USUAL[action]) }),
 	})

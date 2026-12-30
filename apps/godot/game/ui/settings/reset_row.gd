@@ -22,4 +22,4 @@ func render() -> Variant:
 		else: props.reset.call()
 		rerender()
 	return Rows.group("", [Rows.button_row("Reset " + props.page, "Sets everything on this page back to how it was at first.",
-		SettingsPage.small_button("Undo" if can_undo else "Reset", press, { &"is_off": props.is_usual and not can_undo }))])
+		SettingsPage.small_button(&"undo-2" if can_undo else &"rotate-ccw", "Undo" if can_undo else "Reset", press, { &"is_off": props.is_usual and not can_undo }))])

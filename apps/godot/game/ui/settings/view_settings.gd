@@ -40,7 +40,7 @@ static func rows() -> Array:
 			SettingsPage.switch("Less motion", &"less_motion", "For when moving pictures make you feel sick. The camera moves calmly, lightning doesn't flicker, and menus open without animations."),
 			# There's nothing to hide before
 			Rows.button_row("Screenshot mode", "Hides all buttons, names and the chat." + how, H.row([
-				KeyCap.key(Keys.name_for(&"photo")) if Ui.device == &"keys" and not Ui.is_coarse else null, SettingsPage.small_button("Hide all", UiState.the.change.bind({ &"is_photo": true })),
+				KeyCap.key(Keys.name_for(&"photo")) if Ui.device == &"keys" and not Ui.is_coarse else null, SettingsPage.small_button(&"eye-off", "Hide all", UiState.the.change.bind({ &"is_photo": true })),
 			], 12)) if not UiState.the.is_in_menu() else null,
 		]),
 		ResetRow.of_page(&"view", "View"),

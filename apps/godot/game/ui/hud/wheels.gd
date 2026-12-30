@@ -15,6 +15,8 @@ const MEASURES := [["warn", "Warn", &"triangle-alert"], ["kick", "Kick", &"door-
 # What someone at the camp can be to the player, and what the button for asking them says then
 const RELATIONS := { "friend": ["Friends", true], "asking": ["Be friends", false], "asked": ["Asked", true], "blocked": ["Add friend", true], "": ["Add friend", false] }
 
+static func icon_of_measure(measure: String) -> StringName: return MEASURES.filter(func(one: Array) -> bool: return one[0] == measure)[0][2]
+
 static func slice(id: String, label: String, icon: StringName, is_off := false) -> Dictionary: return { id = id, label = label, icon = icon, is_off = is_off }
 static func group(label: String, icon: StringName, slices: Array, is_off := false) -> Dictionary: return { id = "group " + label, label = label, icon = icon, slices = slices, is_off = is_off }
 
@@ -89,7 +91,7 @@ static func interactions(id: String, gives: bool, dances: bool) -> Array:
 	# Null on older servers, which have none
 	var is_helping: Variant = state.players.get(id, {}).get("isCampModerator")
 	if rank == CampTeam.OWNER and is_helping != null:
-		camp.append(slice("drop-camp-moderator", "Remove camp moderator", &"tent-tree") if is_helping else slice("camp-moderator", "Make camp moderator", &"tent-tree"))
+		camp.append(slice("drop-camp-moderator", "Remove camp moderator", &"user-minus") if is_helping else slice("camp-moderator", "Make camp moderator", &"tent-tree"))
 	var moderation := []
 	if Moderation.outranks(mine, theirs):
 		moderation = MEASURES.map(func(one: Array) -> Dictionary: return slice("measure " + one[0], one[1], one[2]))

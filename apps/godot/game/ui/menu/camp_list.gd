@@ -75,7 +75,7 @@ func render() -> Variant:
 	var problem := state.error if state.error else "Can't reach the camps. Check your connection." if state.is_camps_unreachable else ""
 	var own: Variant = null
 	if state.account and props.make.is_valid():
-		var inner := _row(mine, true) if mine else H.button("Sign in to make your own", &"Outline", props.make, { &"least": Vector2(0, 56) }) if state.is_guest() \
+		var inner := _row(mine, true) if mine else H.button("Sign in to make your own", &"Outline", props.make, { &"icon": &"tent", &"least": Vector2(0, 56) }) if state.is_guest() \
 			else H.button("Make your own camp", &"Outline", props.make, { &"icon": &"tent", &"least": Vector2(0, 56), &"is_off": answer.is_empty() })
 		own = H.column([H.label("Your camp", &"BoldLarge"), inner])
 	var official: Array = answer.get("camps", []).filter(Camps.is_hub)
@@ -98,7 +98,7 @@ func render() -> Variant:
 			H.label("Join with a code", &"BoldLarge"),
 			H.row([
 				H.of(UiField, { &"shown": _typed, &"placeholder_text": "Code", &"max_length": Camps.CODE_LENGTH * 2, &"accessibility_name": "Join with a code" }, null, { &"typed": _type, &"sent": _join_code }),
-				H.button("Join", &"Outline", _join_code, { &"is_off": state.is_busy() or not _typed.strip_edges() }),
+				H.button("Join", &"Outline", _join_code, { &"icon": &"log-in", &"is_off": state.is_busy() or not _typed.strip_edges() }),
 			]),
 			H.text(NO_SUCH_CAMP, &"Problem") if _is_wrong else null,
 		]),

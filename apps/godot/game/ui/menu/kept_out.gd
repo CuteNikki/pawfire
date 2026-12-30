@@ -20,7 +20,7 @@ func _let_in(id: String) -> bool:
 func render() -> Variant:
 	var rows: Array = [Rows.inset(H.panel(&"MutedBox", null, { &"custom_minimum_size": Vector2(0, 40) }))]
 	if _list != null: rows = _list.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
-		&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short("Let in", run.bind(_let_in.bind(one.id))),
+		&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short(&"door-open", "Let in", run.bind(_let_in.bind(one.id))),
 	})) if _list else [People.nobody("Everyone can come.")]
 	return Rows.group("Kept out", rows, { &"about": H.column([
 		H.text("Whoever bothers you here can be sent out: interact with them, or find them in the list of players.", &"Muted"), problem(),

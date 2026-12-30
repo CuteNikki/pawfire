@@ -70,5 +70,5 @@ func render() -> Variant:
 			["People", [H.view(CampModerators, { &"camp": CampTeamCalls.OWN, &"name": camp.name, &"is_here": false }) if has_team else null, H.view(KeptOutList, { &"camp": CampTeamCalls.OWN })], 24],
 		] + ([["History", H.view(CampHistory, { &"camp": CampTeamCalls.OWN })]] if has_team else []), _tab, _pick),
 		problem,
-		H.button("Join " + camp.name, &"Primary", func() -> void: props.join.call(CampList.target_of(camp)), { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": UiState.the.is_busy() }),
+		H.button("Join " + camp.name, &"Primary", func() -> void: props.join.call(CampList.target_of(camp)), { &"icon": &"log-in", &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": UiState.the.is_busy() }),
 	], 16)

@@ -24,11 +24,11 @@ func render() -> Variant:
 		&"status": "You" if is_you else Status.of_member(member),
 		&"mark": People.badge(&"crown", "Leads the party") if state.party.get("leader") == member.id else null,
 		&"buttons": [
-			People.short("Join", func() -> void: props.join.call(CampList.target_of(member.camp)), state.is_busy()) if not is_you and not member.player and member.camp else null,
+			People.short(&"log-in", "Join", func() -> void: props.join.call(CampList.target_of(member.camp)), state.is_busy()) if not is_you and not member.player and member.camp else null,
 			People.more_button(member.name, _open.bind(not _is_open)) if can_decide or has_voice else null,
 		],
 		&"below": [
 			People.volume(member.id, member.name) if has_voice else null,
-			People.buttons([People.small("Make leader", _promote), People.small("Remove", func() -> void: props.run.call(Ui.game.remove_member.bind(member.id)))]) if can_decide else null,
+			People.buttons([People.small(&"crown", "Make leader", _promote), People.small(&"user-minus", "Remove", func() -> void: props.run.call(Ui.game.remove_member.bind(member.id)))]) if can_decide else null,
 		] if _is_open else null,
 	})

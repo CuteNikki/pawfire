@@ -49,5 +49,5 @@ static func slide(label: String, name: StringName, limits: Dictionary, sign: Str
 	return Rows.slider_row(label, value, limits, "%d%s" % [value, sign], func(next: float) -> void: Settings.change({ name: int(next) }), { &"about": about }.merged(more))
 
 static func note(text: String) -> Dictionary: return H.text(text, &"Muted")
-static func small_button(words: String, on_press: Callable, set_on := {}) -> Dictionary:
-	return H.button(words, &"Outline", on_press, { &"least": Vector2(72, 32), &"size_flags_vertical": H.MIDDLE }.merged(set_on, true))
+static func small_button(icon: StringName, words: String, on_press: Callable, set_on := {}) -> Dictionary:
+	return H.button(words, &"Outline", on_press, { &"icon": icon, &"least": Vector2(72, 32), &"size_flags_vertical": H.MIDDLE }.merged(set_on, true))

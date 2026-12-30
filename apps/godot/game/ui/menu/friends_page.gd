@@ -21,6 +21,6 @@ func render() -> Variant:
 			&"buttons": H.button("", &"IconButton", run.bind(Ui.game.drop_friend.bind(one.id)), { &"icon": &"x", &"tooltip_text": "Take it back", &"accessibility_name": "Don't ask %s anymore" % one.name }),
 		}))),
 		People.section("Blocked", state.friends.blocked.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
-			&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short("Unblock", run.bind(Ui.game.unblock.bind(one.id))),
+			&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short(&"undo-2", "Unblock", run.bind(Ui.game.unblock.bind(one.id))),
 		}))),
 	], 24), refresh]

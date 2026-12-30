@@ -54,6 +54,6 @@ func render() -> Variant:
 		]),
 		null if props.is_new else People.sure(
 			"Everyone at the camp goes to this island right away. To get the one from now back, keep its seed: %d, %s." % [ours.seed, CampList.ISLAND_NAMES[ours.island].to_lower()],
-			"Switch", _switch, _ask.bind(false),
-		) if _is_asking and is_other else button.call("Use this island", _ask.bind(true), { &"kind": &"Primary", &"set": { &"is_off": not is_other } }),
+			&"check", "Switch", _switch, _ask.bind(false),
+		) if _is_asking and is_other else button.call("Use this island", _ask.bind(true), { &"kind": &"Primary", &"set": { &"icon": &"check", &"is_off": not is_other } }),
 	], 16)

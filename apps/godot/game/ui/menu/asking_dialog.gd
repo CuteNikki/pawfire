@@ -10,14 +10,14 @@ const LONGER := 2.0
 # How large whoever is to look after the whole game is shown
 const PICTURE := 56.0
 const MAKE_CAMP_MODERATOR := "Make {name} a camp moderator of {camp}? Only at {camp}, they can send visitors out and keep them out, and change its name, tags, time, weather and season. They can do nothing at other camps."
-# The title, what the button says, and the question
+# The title, what the button says with its icon, and the question
 const QUESTIONS := {
-	"block": ["Block", "Block", People.BLOCK_QUESTION],
-	"send-out": ["Send out", "Send out", "Send {name} out of {camp}? They can come back."],
-	"keep-out": ["Keep out", "Keep out", "Send {name} out of {camp} for good? You can let them in again under Camp > People. Guests stay out for a day."],
-	"camp-moderator": ["Camp moderator", "Make camp moderator", MAKE_CAMP_MODERATOR],
-	"drop-camp-moderator": ["Camp moderator", "Remove", "Remove {name} as a camp moderator of {camp}? To pick them again, both of you have to be there."],
-	"stop-helping": ["Camp moderator", "Stop", "Stop being a camp moderator of {name}? Only its owner can pick you again."],
+	"block": ["Block", "Block", &"ban", People.BLOCK_QUESTION],
+	"send-out": ["Send out", "Send out", &"door-open", "Send {name} out of {camp}? They can come back."],
+	"keep-out": ["Keep out", "Keep out", &"door-closed", "Send {name} out of {camp} for good? You can let them in again under Camp > People. Guests stay out for a day."],
+	"camp-moderator": ["Camp moderator", "Make camp moderator", &"tent-tree", MAKE_CAMP_MODERATOR],
+	"drop-camp-moderator": ["Camp moderator", "Remove", &"user-minus", "Remove {name} as a camp moderator of {camp}? To pick them again, both of you have to be there."],
+	"stop-helping": ["Camp moderator", "Stop", &"user-minus", "Stop being a camp moderator of {name}? Only its owner can pick you again."],
 }
 
 var _asking := {}
@@ -141,12 +141,14 @@ func render() -> Variant:
 	var title := name
 	var content: Array
 	var action: String
+	var icon: StringName
 	var does := _ask
 	var is_warning: bool = asking.about == "game-moderator"
 	var is_good: bool = asking.about == "camp-moderator"
 	var mark: Variant = null
 	if asking.about == "measure":
 		action = ModerationCalls.MEASURE_NAMES[_measure]
+		icon = Wheels.icon_of_measure(_measure)
 		does = _take_measure
 		content = [
 			Rows.group("", [
@@ -158,6 +160,7 @@ func render() -> Variant:
 	elif asking.about == "report":
 		title = "Report " + name
 		action = "Report"
+		icon = &"flag"
 		content = [
 			Rows.group("", _why()),
 			H.text("%s %s isn't told about it." % ["The game moderators also hear what they say now." if _reason == "voice" else "The game moderators also get what they wrote last.", name], &"Muted"),
@@ -170,8 +173,9 @@ func render() -> Variant:
 		var question: Array = QUESTIONS[asking.about]
 		title = question[0]
 		action = question[1]
+		icon = question[2]
 		if title == QUESTIONS["camp-moderator"][0]: mark = People.camp_badge()
-		content = [H.text(question[2].format({ name = name, camp = _camp() }))]
+		content = [H.text(question[3].format({ name = name, camp = _camp() }))]
 	var edge := 8.0 if Ui.is_small() else 24.0
 	return [
 		H.of(ColorRect, { &"color": Color(0, 0, 0, 0.5) }, null, { &"gui_input": func(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close() }),
@@ -182,11 +186,11 @@ func render() -> Variant:
 			]),
 			UiScroll.around(content),
 			H.column([
-				H.button("Cancel", &"Outline", close, { &"size_flags_horizontal": H.FILL, &"mark": START }),
-				H.button("Make game moderator", &"Danger", _make_game_moderator, { &"size_flags_horizontal": H.FILL, &"is_off": _is_busy or not Moderation.is_name_of(name, _typed) }),
+				H.button("Cancel", &"Outline", close, { &"icon": &"x", &"size_flags_horizontal": H.FILL, &"mark": START }),
+				H.button("Make game moderator", &"Danger", _make_game_moderator, { &"icon": &"shield", &"size_flags_horizontal": H.FILL, &"is_off": _is_busy or not Moderation.is_name_of(name, _typed) }),
 			]) if is_warning else H.row([
-				H.button("Cancel", &"Outline", close, { &"size_flags_horizontal": H.FILL }),
-				H.button(action, &"Primary" if is_good else &"Danger", does, { &"size_flags_horizontal": H.FILL, &"size_flags_stretch_ratio": LONGER if is_good and Ui.is_tiny() else 1.0, &"is_off": _is_busy }),
+				H.button("Cancel", &"Outline", close, { &"icon": &"x", &"size_flags_horizontal": H.FILL }),
+				H.button(action, &"Primary" if is_good else &"Danger", does, { &"icon": icon, &"size_flags_horizontal": H.FILL, &"size_flags_stretch_ratio": LONGER if is_good and Ui.is_tiny() else 1.0, &"is_off": _is_busy }),
 			]),
 		], 16)))),
 	]

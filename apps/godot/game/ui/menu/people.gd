@@ -37,11 +37,12 @@ static func camp_badge() -> Dictionary: return badge(&"tent", "Camp moderator, o
 # Shows which camp is the game's own, as every other one can have the same name
 static func official_badge() -> Dictionary: return badge(&"badge-check", "The official camp of Pawfire", &"name-blue")
 
-static func small(words: String, on_press: Callable, more := {}) -> Dictionary:
-	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words) })
+# With an icon, as all buttons with words have: the same one for the same thing everywhere, also in the wheel
+static func small(icon: StringName, words: String, on_press: Callable, more := {}) -> Dictionary:
+	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"icon": icon, &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words) })
 
 # For the end of a row. `label` is what it does to whom, for those who can't see the row.
-static func short(words: String, on_press: Callable, is_off := false, label := words) -> Dictionary: return small(words, on_press, { &"flags": 0, &"is_off": is_off, &"label": label })
+static func short(icon: StringName, words: String, on_press: Callable, is_off := false, label := words) -> Dictionary: return small(icon, words, on_press, { &"flags": 0, &"is_off": is_off, &"label": label })
 
 static func more_button(name: String, on_press: Callable) -> Dictionary:
 	return H.button("", &"IconButton", on_press, { &"icon": &"ellipsis", &"tooltip_text": "More", &"accessibility_name": "More about " + name })
@@ -65,8 +66,8 @@ static func nobody(words: String) -> Dictionary: return Rows.inset(H.text(words,
 static func section(title: String, rows: Array) -> Variant: return Rows.group(title, rows) if rows else null
 
 # Asks once more, in place of what was clicked
-static func sure(question: String, action: String, on_yes: Callable, on_no: Callable) -> Dictionary:
-	return H.column([H.text(question), buttons([small("Cancel", on_no), small(action, on_yes, { &"kind": &"Danger" })])])
+static func sure(question: String, icon: StringName, action: String, on_yes: Callable, on_no: Callable) -> Dictionary:
+	return H.column([H.text(question), buttons([small(&"x", "Cancel", on_no), small(icon, action, on_yes, { &"kind": &"Danger" })])])
 
 static func block_question(name: String) -> String: return BLOCK_QUESTION.replace("{name}", name)
 

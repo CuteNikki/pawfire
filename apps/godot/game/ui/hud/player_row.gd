@@ -31,19 +31,19 @@ func _actions(id: String, name: String) -> Variant:
 	var may_pick := rank == CampTeam.OWNER and is_helping != null
 	return H.column([
 		People.buttons([
-			People.small(Wheels.RELATIONS[relation][0], _does.bind(Ui.game.ask_player.bind(id, name)), { &"is_off": Wheels.RELATIONS[relation][1] }),
-			People.small(asked if asked else "Invite to party", _does.bind(Ui.game.invite_to_party.bind(id, name)), { &"is_off": asked != "" or relation == "blocked" }),
-			People.small("Unblock", _does.bind(Ui.game.unblock_player.bind(id, name))) if relation == "blocked" else null if theirs else People.small("Block", _asks("block", id, name)),
-			People.small("Report", _asks("report", id, name)),
-			People.small("Send out", _asks("send-out", id, name)) if may_send else null,
-			People.small("Keep out", _asks("keep-out", id, name)) if may_send else null,
+			People.small(&"user-plus", Wheels.RELATIONS[relation][0], _does.bind(Ui.game.ask_player.bind(id, name)), { &"is_off": Wheels.RELATIONS[relation][1] }),
+			People.small(&"headset", asked if asked else "Invite to party", _does.bind(Ui.game.invite_to_party.bind(id, name)), { &"is_off": asked != "" or relation == "blocked" }),
+			People.small(&"undo-2", "Unblock", _does.bind(Ui.game.unblock_player.bind(id, name))) if relation == "blocked" else null if theirs else People.small(&"ban", "Block", _asks("block", id, name)),
+			People.small(&"flag", "Report", _asks("report", id, name)),
+			People.small(&"door-open", "Send out", _asks("send-out", id, name)) if may_send else null,
+			People.small(&"door-closed", "Keep out", _asks("keep-out", id, name)) if may_send else null,
 		]),
 		# Too many words for half of the list
-		People.small("Make camp moderator", _asks("camp-moderator", id, name)) if may_pick and not is_helping else null,
-		People.small("Remove as camp moderator", _asks("drop-camp-moderator", id, name)) if may_pick and is_helping else null,
+		People.small(&"tent-tree", "Make camp moderator", _asks("camp-moderator", id, name)) if may_pick and not is_helping else null,
+		People.small(&"user-minus", "Remove as camp moderator", _asks("drop-camp-moderator", id, name)) if may_pick and is_helping else null,
 		People.buttons([
-			People.small("Go to", _does.bind(Ui.game.go_to.bind(id))) if mine else null,
-			People.small("Warn or ban", _does.bind(func() -> void: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = "warn" } }))) if Moderation.outranks(mine, theirs) else null,
+			People.small(&"navigation", "Go to", _does.bind(Ui.game.go_to.bind(id))) if mine else null,
+			People.small(&"gavel", "Warn or ban", _does.bind(func() -> void: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = "warn" } }))) if Moderation.outranks(mine, theirs) else null,
 		]),
 	])
 

@@ -4,12 +4,12 @@ const BRANDING = `${import.meta.dir}/../../../../branding`;
 /** By lucide's names, from A to Z. Another one that the interface needs goes in here. */
 const NAMES = `
   Angry Armchair ArrowLeft ArrowUpDown BadgeCheck Ban BedSingle Candy Cat Check ChessKnight ChevronDown ChevronRight ChevronsDown ChevronsUp
-  Circle CircleQuestionMark CloudRain Coins Copy Croissant Crown Dices Disc3 DoorClosed DoorOpen Download Ear Ellipsis EyeOff
+  Circle CircleQuestionMark CloudRain Coins Copy Croissant Crown Dices Disc3 DoorClosed DoorOpen Download Ear Ellipsis ExternalLink Eye EyeOff
   Feather Fish Flag Flame FlameKindling Flower2 Footprints Gavel Grip Ham Hand HandHeart Headset Heart HeartPulse Laugh Lock LogIn
   LogOut Map Menu MessageCircle MessageCircleOff Mic MicOff Minus Moon MoonStar MoveHorizontal Music Navigation PartyPopper Pause
-  PersonStanding Play Plus Pointer Power SendHorizontal Settings Shield ShieldCheck Shuffle Signal SignalHigh SignalLow SignalMedium
-  Signpost Smile Snowflake Sparkles Sprout Square Tent TentTree Theater TicTacToe Tornado TreePalm Triangle TriangleAlert
-  TriangleExclamationPoint Undo2 User UserPlus UserRound Users UsersRound Utensils Volume2 VolumeX Wheat X Zap
+  Pencil PersonStanding Play Plus Pointer Power RotateCcw SendHorizontal Settings Shield ShieldCheck Shuffle Signal SignalHigh SignalLow SignalMedium
+  Signpost Smile Snowflake Sparkles Sprout Square Tent TentTree Theater TicTacToe Tornado Trash2 TreePalm Triangle TriangleAlert
+  TriangleExclamationPoint Undo2 User UserMinus UserPlus UserRound Users UsersRound Utensils Volume2 VolumeX Wheat X Zap
 `;
 /** Discord's, which lucide doesn't have. */
 const DISCORD =

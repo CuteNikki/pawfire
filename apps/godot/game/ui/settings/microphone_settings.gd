@@ -52,6 +52,6 @@ func render() -> Variant:
 		H.line(),
 		Rows.wide_row("Microphone test", H.row([
 			H.made(H.of(ProgressBar, { &"max_value": 1.0, &"step": 0.0, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 8), &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }), func(bar: ProgressBar) -> void: _bar = bar),
-			SettingsPage.small_button("Stop" if _is_open else "Start", func() -> void: _test(not _is_open), { &"disabled": props.is_off }),
+			SettingsPage.small_button(&"square" if _is_open else &"mic", "Stop" if _is_open else "Start", func() -> void: _test(not _is_open), { &"disabled": props.is_off }),
 		], 12), "There's no microphone, or your %s doesn't let the game use it." % ("browser" if OS.has_feature("web") else "device") if _has_failed else "Talk and watch the bar. The test doesn't send your voice to anyone.", props.is_off),
 	], 0)

@@ -45,12 +45,12 @@ func render() -> Variant:
 			H.text("Of your Discord account, only the ID, name and picture are saved. Pawfire can't see your email address, your messages or your servers.", &"Muted"),
 			terms(),
 		], 16)
-	var button := func(words: String, kind: StringName, does: Callable) -> Dictionary: return H.button(words, kind, does, { &"is_off": _is_busy, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) })
+	var button := func(icon: StringName, words: String, kind: StringName, does: Callable) -> Dictionary: return H.button(words, kind, does, { &"icon": icon, &"is_off": _is_busy, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) })
 	if _is_deleting:
 		return H.column([
 			H.text(delete_question(), &"Large"),
 			# Not where the button before was, for those who click twice
-			H.grid(2, [button.call("Delete", &"Danger", _run.bind(Ui.game.delete_account)), button.call("Cancel", &"Outline", _set_deleting.bind(false))]),
+			H.grid(2, [button.call(&"trash-2", "Delete", &"Danger", _run.bind(Ui.game.delete_account)), button.call(&"x", "Cancel", &"Outline", _set_deleting.bind(false))]),
 			failed if failed else null,
 		], 16)
 	var name: String = UiState.the.person.get("name", "")
@@ -60,6 +60,6 @@ func render() -> Variant:
 			H.column([H.label(name, &"BoldLarge", { &"size_flags_horizontal": H.FILL }) if name else null, H.label("Signed in with Discord", &"Muted" if name else &"Large")], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
 		], 12),
 		H.text("Your name, characters and catches are saved, and come with you to all your devices.", &"Large"),
-		H.grid(2, [button.call("Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call("Delete account", &"Danger", _set_deleting.bind(true))]),
+		H.grid(2, [button.call(&"log-out", "Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call(&"trash-2", "Delete account", &"Danger", _set_deleting.bind(true))]),
 		failed if failed else null,
 	], 16)
