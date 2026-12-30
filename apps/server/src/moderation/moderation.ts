@@ -52,6 +52,14 @@ interface Visit extends Presence {
   /** What they wrote last to each of those they whispered to, and to everyone, which is null. For a report to show it. */
   lines: Map<string | null, Line[]>;
 }
+/** What someone wrote at a camp that they have left. */
+interface Left extends Pick<Visit, 'player' | 'camp' | 'lines'> {
+  /** Their account or browser, if either is known. */
+  who: string | null;
+  whom: Whom;
+  /** When they left. */
+  at: number;
+}
 
 const HOUR = 60 * 60_000;
 /** How often what's long over is deleted, in ms. */
@@ -60,6 +68,10 @@ const CLEAN = HOUR;
 const LINES = 12;
 /** With how many whispers of someone are remembered, which is more than anyone talks to. */
 const WHISPERED = 100;
+/** How long someone can still be reported after they left, in ms. The privacy policy says it, so change it there as well. */
+export const KEPT = 3 * 60_000;
+/** How many lines of all who left are kept until then. */
+export const MOST_KEPT = 10_000;
 /** How long until someone can report the same person again, in ms. */
 const REPORTED = 10 * 60_000;
 /** How long to wait before asking the database again, after it wasn't there, in ms. */
@@ -81,6 +93,7 @@ const whomOf = ({ visitor, browser, name, look }: Person): Whom => ({
   name,
   look,
 });
+const whoIs = ({ visitor, browser }: Person) => visitor?.id ?? browser;
 /** Whether both are the same at Discord or at Steam. */
 const isSame = (one: Ids, other: Ids | null) =>
   other !== null &&
@@ -100,6 +113,8 @@ export class Moderation {
   private passing: PassingBlocks;
   /** When someone was last reported, by who did and who it was. */
   private reported = new Map<string, number>();
+  /** Those who left a while ago or can't be seen anymore, the last one at the end. */
+  private left: Left[] = [];
   /** How many lines there were. */
   private said = 0;
   /** When to load the bans, or null once that's done. */
@@ -147,6 +162,7 @@ export class Moderation {
     for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.end(ban);
     for (const [who, at] of this.reported) if (now - at > REPORTED) this.reported.delete(who);
     for (const [who, at] of this.unseen) if (now - at > SAME_VISIT) this.unseen.delete(who);
+    this.left = this.left.filter(({ at }) => now - at < KEPT);
   }
 
   private isAbout(ban: Taken, who: Person) {
@@ -320,6 +336,7 @@ export class Moderation {
     // Neither may be there anymore, and nobody looks into what is said about themselves
     if (!me?.visitor?.role || !other || other.visitor?.id === me.visitor.id) return false;
     this.noteUnseen(me.visitor, other.camp, { whom: report.whom, note: '' });
+    this.keep(me);
     me.camp.haunt(player, { hidden: true });
     this.listenFor(me.visitor.id, report.reason === 'voice' ? id : null);
     this.goTo(me, other);
@@ -336,9 +353,31 @@ export class Moderation {
     me.send({ type: 'follow', name: other.name, look: other.look, camp: { code, name } });
   }
 
+  /** Someone leaves, whom the camp still has to know: they may be unseen there. */
   leave(player: string) {
+    const visit = this.visits.get(player);
+    if (visit) this.keep(visit);
     this.visits.delete(player);
     this.waiting.delete(player);
+  }
+
+  /**
+   * Whoever is gone can still be reported for a while, so that nobody gets out of it by coming back. It's the same for those who can't be
+   * seen from now on, as nobody may notice a difference. Those who already couldn't be are long gone for everyone.
+   */
+  private keep(visit: Visit) {
+    const { player, camp, lines } = visit;
+    if (!lines.size || camp.isHidden(player)) return;
+    this.left.push({ player, camp, lines, who: whoIs(visit), whom: whomOf(visit), at: this.now() });
+    visit.lines = new Map();
+    let many = this.left.reduce((sum, one) => sum + countLines(one), 0);
+    while (many > MOST_KEPT) many -= countLines(this.left.shift());
+  }
+
+  /** An account is deleted, and with it what was written with it. */
+  forget(account: string) {
+    this.left = this.left.filter(({ who }) => who !== account);
+    for (const visit of this.visits.values()) if (visit.visitor?.id === account) visit.lines = new Map();
   }
 
   /** Sends someone away who can't play, and tells the others what they can't do. */
@@ -380,6 +419,7 @@ export class Moderation {
     switch (event.type) {
       case 'ghost':
         if (event.hidden && !visit.camp.isHidden(player)) this.noteUnseen(visit.visitor, visit.camp);
+        if (event.hidden) this.keep(visit);
         visit.camp.haunt(player, event);
         if (event.hidden === false) this.listenFor(visit.visitor.id, null);
         return;
@@ -529,29 +569,38 @@ export class Moderation {
     return true;
   }
 
-  /** Someone reports a player at the same camp. */
+  /** Someone reports a player at the same camp, or one who was there a moment ago and may be back with another id. */
   async report(from: string, player: string, because: Because): Promise<ReportResult> {
-    const other = this.visits.get(player);
-    const me = this.visits
-      .values()
-      .find(({ visitor, browser, camp }) => (visitor?.id ?? browser) === from && camp === other?.camp);
-    if (!other || !me || other === me || other.camp.isHidden(player)) return 'gone';
-    const whom = whomOf(other);
+    const seen = this.visits.get(player);
+    const gone = this.left.findLast((one) => one.player === player);
+    const camp = seen?.camp ?? gone?.camp;
+    const me = this.visits.values().find((visit) => whoIs(visit) === from && visit.camp === camp);
+    if (!camp || !me) return 'gone';
+    const who = seen ? whoIs(seen) : (gone?.who ?? null);
+    const isThem = (one: { player: string; who: string | null }) =>
+      one.player === player || (who !== null && one.who === who);
+    const other =
+      this.at(camp, player) ??
+      this.visits.values().find((visit) => isThem({ ...visit, who: whoIs(visit) }) && this.at(camp, visit.player));
+    const whom = other ? whomOf(other) : gone?.whom;
+    if (!whom || other === me || (!other && who === from)) return 'gone';
     const pair = `${from} ${whom.discordId ?? whom.steamId ?? whom.browser ?? player}`;
     if (this.reported.has(pair)) return 'often';
     this.reported.set(pair, this.now());
     // Only what they could read themselves
-    const lines = [...(other.lines.get(null) ?? []), ...(other.lines.get(me.player) ?? [])]
+    const visits = [...this.left.filter((one) => one.camp === camp && isThem(one)), ...(other ? [other] : [])];
+    const linesTo = (to: string | null) => visits.flatMap(({ lines }) => lines.get(to) ?? []).slice(-LINES);
+    const lines = [...linesTo(null), ...linesTo(me.player)]
       .toSorted((one, next) => one.number - next.number)
       .map(({ text }) => text);
     try {
-      const id = await this.store.addReport(whom, because, me.name, other.camp.about.name, lines);
-      if (because.reason === 'voice') this.onVoiceReport(id, other, me);
+      const id = await this.store.addReport(whom, because, me.name, camp.about.name, lines);
+      if (because.reason === 'voice' && other) this.onVoiceReport(id, other, me);
     } catch (error) {
       this.reported.delete(pair);
       throw error;
     }
-    await this.tellStaff({ name: other.name, by: me.name, look: me.look });
+    await this.tellStaff({ name: whom.name, by: me.name, look: me.look });
     return 'done';
   }
 
@@ -654,4 +703,5 @@ export class Moderation {
   }
 }
 
+const countLines = (one?: Left) => one?.lines.values().reduce((sum, { length }) => sum + length, 0) ?? 0;
 const cantTell = (error: unknown) => console.error('Telling about reports:', error);

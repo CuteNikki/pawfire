@@ -161,6 +161,7 @@ async function endOldLines() {
 /** An account is gone, and whoever plays with it is a guest. */
 function forgetAccount(account: string) {
   team?.forgetAccount(account);
+  moderation?.forget(account);
   comeAgain(account);
 }
 
@@ -220,11 +221,11 @@ function forget(data: SocketData) {
   data.isGone = true;
   // First, as the camp still knows whether anyone saw them there
   friends?.leave(data.id).catch(cantTell);
+  moderation?.leave(data.id);
   data.camp?.leave(data.id);
   sockets.delete(data.id);
   programs.close(data.id);
   void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
-  moderation?.leave(data.id);
   void whoIs(data).then((who) => who && parties?.leave(who));
 }
 

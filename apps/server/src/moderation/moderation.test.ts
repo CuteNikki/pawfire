@@ -21,7 +21,7 @@ import { Camps } from '../camps/camps';
 import { Team } from '../camps/team';
 import { openDatabase } from '../database';
 import { Doors } from './kept-out';
-import { Moderation, type Person } from './moderation';
+import { KEPT, Moderation, MOST_KEPT, type Person } from './moderation';
 import { ModerationStore } from './moderation-store';
 import { moderationRoutes } from './routes';
 import { sendSlowly } from './slowly';
@@ -120,8 +120,8 @@ describe.skipIf(!url)('moderation', () => {
     camp.join(player, { type: 'join', name: who, look: one.look, camp: null, browser: null }, send);
     const close = (code: number) => {
       seen.closed = code;
-      camp.leave(player);
       moderation.leave(player);
+      camp.leave(player);
     };
     moderation.enter({ ...one, camp, send, close });
     return { heard, seen, types: () => heard.splice(0).map(({ type }) => type) };
@@ -324,6 +324,134 @@ describe.skipIf(!url)('moderation', () => {
     expect((await moderation.answer(visitorOf('dev'))).reports).toMatchObject([
       { by: 'guest', before: 1, player: null },
     ]);
+  });
+
+  describe('someone who left', () => {
+    const because = { reason: 'insults', note: '' } as const;
+    const leave = (player: string, camp = hub) => {
+      moderation.leave(player);
+      camp.leave(player);
+    };
+    const lines = async () => (await moderation.answer(visitorOf('dev'))).reports.map((report) => report.lines);
+
+    test('can be reported by who they were and who they are now, with what they wrote before', async () => {
+      visit('mod');
+      visit('anna');
+      visit('guest', hub, { browser: 'guests' });
+      visit('ben');
+      moderation.hear('ben', 'you smell', 'anna');
+      moderation.hear('ben', 'all of you', null);
+      leave('ben');
+      expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+      visit('ben', hub, { player: 'ben2' });
+      moderation.hear('ben2', 'hello', null);
+      expect(await moderation.report(people.mod, 'ben', because)).toBe('done');
+      expect(await moderation.report('guests', 'ben2', because)).toBe('done');
+      // It's the same person
+      expect(await moderation.report(people.anna, 'ben2', because)).toBe('often');
+      expect(await moderation.report(people.ben, 'ben', because)).toBe('gone');
+      expect(await lines()).toEqual([
+        ['you smell', 'all of you'],
+        ['all of you', 'hello'],
+        ['all of you', 'hello'],
+      ]);
+      const { reports } = await moderation.answer(visitorOf('mod'));
+      expect(reports.map(({ name, player }) => [name, player])).toEqual(Array(3).fill(['ben', 'ben2']));
+    });
+
+    test('is known by their browser without an account, and only by their id without one', async () => {
+      visit('anna');
+      visit('mod');
+      visit('guest', hub, { player: 'one', browser: 'ones' });
+      visit('guest', hub, { player: 'two' });
+      visit('guest', hub, { player: 'three' });
+      for (const player of ['one', 'two', 'three']) moderation.hear(player, `from ${player}`, null);
+      for (const player of ['one', 'two', 'three']) leave(player);
+      visit('guest', hub, { player: 'one again', browser: 'ones' });
+      visit('guest', hub, { player: 'four' });
+      expect(await moderation.report(people.anna, 'one again', because)).toBe('done');
+      expect(await moderation.report(people.anna, 'two', because)).toBe('done');
+      expect(await moderation.report(people.anna, 'four', because)).toBe('done');
+      expect(await lines()).toEqual([['from one'], ['from two'], []]);
+    });
+
+    test('is only reported by those at the camp they were at, with what they wrote there', async () => {
+      visit('anna', annas);
+      visit('mod');
+      visit('ben');
+      moderation.hear('ben', 'at the lake', null);
+      leave('ben');
+      expect(await moderation.report(people.anna, 'ben', because)).toBe('gone');
+      visit('ben', annas, { player: 'ben2' });
+      expect(await moderation.report(people.anna, 'ben2', because)).toBe('done');
+      expect(await moderation.report(people.mod, 'ben', because)).toBe('done');
+      expect(await lines()).toEqual([[], ['at the lake']]);
+    });
+
+    test('is forgotten after a while, and at once with their account', async () => {
+      visit('anna');
+      visit('mod');
+      const comeAndGo = () => {
+        visit('ben');
+        moderation.hear('ben', 'you smell', null);
+        leave('ben');
+      };
+      comeAndGo();
+      clock.now += KEPT - 1;
+      moderation.goOn();
+      expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+      clock.now += 1;
+      moderation.goOn();
+      expect(await moderation.report(people.mod, 'ben', because)).toBe('gone');
+      comeAndGo();
+      moderation.forget(people.ben);
+      expect(await moderation.report(people.mod, 'ben', because)).toBe('gone');
+      // They are still there when that happens
+      visit('ben');
+      moderation.hear('ben', 'you smell', null);
+      moderation.forget(people.ben);
+      leave('ben');
+      expect(await moderation.report(people.mod, 'ben', because)).toBe('gone');
+    });
+
+    test('takes no more memory than there is for all of them, and who left first is forgotten first', async () => {
+      visit('anna');
+      visit('ben');
+      moderation.hear('ben', 'the first', null);
+      leave('ben');
+      const each = 12 * 50;
+      for (let i = 0; i < Math.floor(MOST_KEPT / each); i++) {
+        visit('guest', hub, { browser: `${i}` });
+        for (let line = 0; line < each; line++) moderation.hear('guest', 'x', `${line % 50}`);
+        leave('guest');
+      }
+      expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+      visit('mod');
+      visit('guest', hub, { browser: 'last' });
+      for (let line = 0; line < each; line++) moderation.hear('guest', 'x', `${line % 50}`);
+      leave('guest');
+      expect(await moderation.report(people.mod, 'ben', because)).toBe('gone');
+    });
+
+    test('is no different from someone who looks after the game and cannot be seen anymore', async () => {
+      visit('dev');
+      visit('anna');
+      visit('ben');
+      visit('mod');
+      moderation.handle('mod', { type: 'ghost', hidden: true });
+      expect(await moderation.report(people.anna, 'mod', because)).toBe('gone');
+      moderation.handle('mod', { type: 'ghost', hidden: false });
+      moderation.hear('mod', 'hello', null);
+      moderation.handle('mod', { type: 'ghost', hidden: true });
+      moderation.hear('mod', 'boo', 'ben');
+      expect(await moderation.report(people.anna, 'mod', because)).toBe('done');
+      expect(await moderation.report(people.ben, 'mod', because)).toBe('done');
+      expect(await lines()).toEqual([['hello'], ['hello']]);
+      clock.now += KEPT;
+      moderation.goOn();
+      leave('mod');
+      expect(await moderation.report(people.dev, 'mod', because)).toBe('gone');
+    });
   });
 
   test('what is over is deleted after a year, without a restart', async () => {

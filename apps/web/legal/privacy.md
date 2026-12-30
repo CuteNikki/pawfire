@@ -6,7 +6,7 @@ What the game Pawfire and this website store about you, why, on what legal basis
 
 ## In short
 
-You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. How well the game runs on your device is only sent to us if you press a button for it. There are no ads, no analytics and no trackers, and nothing is sold.
+You can play without an account, and then nothing about you is stored on our server for longer than 3 minutes after you leave, unless something goes wrong, someone blocks or reports you, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. How well the game runs on your device is only sent to us if you press a button for it. There are no ads, no analytics and no trackers, and nothing is sold.
 
 ## Who is responsible
 
@@ -28,7 +28,7 @@ Visits to the website and the game aren't logged. Only when a request fails, the
 
 ## Playing
 
-While you play, the server knows the name and the character you picked, where you are, what you do, what you write and how good your connection is, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last few things you wrote stay in memory while you play, in case someone [reports](#reports-and-bans) you. While the game's menu is open, your friends and your party can see that you're there, and the server knows your name and your character for that. A party is forgotten when everyone in it has closed the game.
+While you play, the server knows the name and the character you picked, where you are, what you do, what you write and how good your connection is, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last things you wrote stay in our server's memory for a bit longer, in case someone [reports](#reports-and-bans) you: each time you're at a camp, that's the last 12 messages you wrote to everyone there and the last 12 you whispered to each player, until 3 minutes after you left. Your name, your character and your account are remembered with them, or without an account, the random number from below. They are only written to a disk if someone does report you. While the game's menu is open, your friends and your party can see that you're there, and the server knows your name and your character for that. A party is forgotten when everyone in it has closed the game.
 
 The game also keeps your IP address in memory while you play, together with a random number your browser made up. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. They are never written to a disk. The same goes for the IP address if you're banned from the game or kept out of a camp.
 
@@ -117,7 +117,7 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 - Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
 - Benchmarks you shared, for 90 days at most.
 - Notes about errors, for 14 days.
-- What the server only has in memory, until you leave, or a day for blocks and bans.
+- What the server only has in memory, until you leave, the last things you wrote until 3 minutes after that, and what's needed for blocks and bans for a day.
 
 ## Your rights
 
