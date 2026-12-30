@@ -279,8 +279,20 @@ export class Camp {
 
   /** What is played there. */
   private get tables() {
-    this.games ??= new Tables(tablesOn(this.land.props), this.now, (event) => this.broadcast(event));
+    this.games ??= new Tables(tablesOn(this.land.props), this.now, (event) => {
+      for (const member of this.members.values()) this.tellTable(member, event);
+    });
     return this.games;
+  }
+
+  /** Those who are hidden don't sit anywhere anymore, though the others may still wait for them. */
+  private tellTable({ player: { id }, hidden, send }: Member, event: ServerEvent) {
+    if (event.type !== 'table' || !hidden) {
+      send(event);
+      return;
+    }
+    const [one, other] = event.state.seats.map((seat) => (seat === id ? null : seat));
+    send({ ...event, state: { ...event.state, seats: [one ?? null, other ?? null] } });
   }
 
   /** What its owner wants it to be like. On another island, everyone starts at the fire. */
@@ -467,8 +479,13 @@ export class Camp {
     if (!member) return;
     this.members.delete(id);
     for (const { heard } of this.members.values()) heard.delete(id);
-    if (!member.hidden) this.broadcast({ type: 'left', id });
-    this.tables.leave(id, member.browser);
+    if (!member.hidden) this.part(member);
+  }
+
+  /** The others don't see someone anymore, who left or vanished. It's the same for both, so that nobody can tell which it was. */
+  private part({ player: { id }, browser }: Member) {
+    this.broadcast({ type: 'left', id }, id);
+    this.tables.leave(id, browser);
   }
 
   /** For calling every few seconds: tells everyone how good the connections are, and looks at them again. */
@@ -499,14 +516,20 @@ export class Camp {
     const member = this.members.get(id);
     if (!member || member.player.role === null) return;
     if (hidden !== undefined && hidden !== member.hidden) {
+      if (hidden) this.part(member);
+      // As with those who left, nobody else hears of what comes with that
+      member.hidden = true;
       this.dropLine(member);
-      this.stopTyping(member);
-      this.tables.getUp(id);
-      if (hidden) this.broadcast({ type: 'left', id }, id);
+      member.typesTo = null;
       member.hidden = hidden;
       member.player.number = this.freeNumber(hidden);
       member.whispersTo.clear();
       if (!hidden) this.broadcast({ type: 'joined', player: member.player }, id);
+      // Their seat was only kept in case they had left. For themselves, they get up right away.
+      if (!hidden) this.tables.giveAway(id);
+      else
+        for (const [table, state] of this.tables.states.entries())
+          if (state.seats.includes(id)) this.tellTable(member, { type: 'table', table, state });
     }
     if (flying !== undefined) member.flies = flying;
     member.send({ type: 'ghost', hidden: member.hidden, flying: member.flies });

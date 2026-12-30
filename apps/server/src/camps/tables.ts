@@ -54,8 +54,14 @@ export class Tables {
     return at !== undefined && Math.hypot(at.x - x, at.y - y, at.z - z) < SEAT_REACH;
   }
 
-  /** Where someone sits. */
+  /** Where someone sits, unless it's only kept for them. */
   seatOf(id: string) {
+    const found = this.placeOf(id);
+    return found?.table.away.has(id) ? null : found;
+  }
+
+  /** The same, also if they are gone. */
+  private placeOf(id: string) {
     for (const [at, table] of this.tables.entries()) {
       const seat = SEATS.find((one) => table.state.seats[one] === id);
       if (seat !== undefined) return { at, table, seat };
@@ -78,10 +84,13 @@ export class Tables {
 
   /** Getting up in the middle of a game loses it. */
   getUp(id: string) {
-    const found = this.seatOf(id);
-    if (!found) return;
-    const { at, table, seat } = found;
-    this.free(at, table, seat, 'left');
+    if (this.seatOf(id)) this.giveAway(id);
+  }
+
+  /** The same for someone who is gone and whom nobody waits for anymore. */
+  giveAway(id: string) {
+    const found = this.placeOf(id);
+    if (found) this.free(found.at, found.table, found.seat, 'left');
   }
 
   play(id: string, move: Move, before: number) {
@@ -137,7 +146,7 @@ export class Tables {
 
   /** Someone is back, with another id than before. Everyone knows that one, but nobody else knows their browser's. */
   comeBack(was: string, id: string, browser: string | null) {
-    const found = this.seatOf(was);
+    const found = this.placeOf(was);
     const away = found?.table.away.get(was);
     if (!found || !away || browser === null || away.browser !== browser) return;
     const { at, table, seat } = found;
@@ -150,7 +159,7 @@ export class Tables {
     const now = this.now();
     for (const [at, table] of this.tables.entries()) {
       const tooLate = [...table.away].filter(([, { since }]) => now > since + COMES_BACK);
-      for (const [id] of tooLate) this.getUp(id);
+      for (const [id] of tooLate) this.giveAway(id);
       const { match, state } = table;
       if (match && this.isOn(table) && now > state.until)
         this.free(at, table, seatOfSide(state, match.position.turn), 'slow');

@@ -676,6 +676,54 @@ describe('at a table', () => {
     expect(cleo.at(-1)).toMatchObject({ state: { seats: [null, 'ben'], ended: { winner: 1, how: 'slow' } } });
   });
 
+  test('someone who vanishes looks just like someone who leaves, whatever they were doing', () => {
+    const sits = (id: string, seat: 0 | 1) =>
+      ({ id, event: { type: 'sit-down', table, seat, game: 'ticTacToe' } }) as const;
+    const plays = (id: string, to: number, at: number) => ({ id, event: { type: 'play', move: put(to), at } }) as const;
+    const pier = along(dock.length - 0.5);
+    const doing = {
+      nothing: [],
+      writing: [{ id: 'ben', event: { type: 'typing', on: true } }],
+      'writing to someone': [{ id: 'ben', event: { type: 'typing', on: true, to: 'anna' } }],
+      fishing: [{ id: 'ben', event: { type: 'cast', at: along(dock.length + 4) } }],
+      waiting: [sits('ben', 1)],
+      playing: [sits('anna', 0), sits('ben', 1), plays('anna', 4, 0)],
+      'done playing': [sits('anna', 0), sits('ben', 1), { id: 'anna', event: { type: 'give-up' } }],
+    } as const;
+    for (const [what, events] of Object.entries(doing)) {
+      const heardBy = (go: (camp: Camp) => void) => {
+        const { camp, clock, join } = setup();
+        camp.prepare(land);
+        const [anna] = [join('anna', by(0)), join('ben', what === 'fishing' ? poseAt(pier.x, pier.z) : by(1))];
+        camp.setRole('ben', 'moderator');
+        for (const { id, event } of events) camp.handle(id, event);
+        anna.length = 0;
+        go(camp);
+        // As if they still sat there, which their game may not know better
+        for (const event of [plays('ben', 0, 1).event, { type: 'give-up' }, { type: 'get-up' }] as const)
+          camp.handle('ben', event);
+        camp.handle('ben', { type: 'move', pose: poseAt(SPAWN.x, SPAWN.z) });
+        for (clock.now = 1000; clock.now < 40_000; clock.now += 1000) camp.goOn();
+        camp.leave('ben');
+        return anna;
+      };
+      const left = heardBy((camp) => camp.leave('ben'));
+      expect([what, ...heardBy((camp) => camp.haunt('ben', { hidden: true }))]).toEqual([what, ...left]);
+      expect(left[0]).toEqual({ type: 'left', id: 'ben' });
+    }
+  });
+
+  test('whoever vanishes in the middle of a game does not sit there anymore, and has lost once they show themselves', () => {
+    const { camp, ben, cleo } = sitDown();
+    camp.setRole('ben', 'moderator');
+    camp.haunt('ben', { hidden: true });
+    expect(ben.at(-2)).toMatchObject({ type: 'table', table, state: { seats: ['anna', null] } });
+    expect(cleo.at(-1)).toEqual({ type: 'left', id: 'ben' });
+    camp.haunt('ben', { hidden: false });
+    expect(cleo.at(-2)).toMatchObject({ type: 'joined', player: { id: 'ben' } });
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', null], ended: { winner: 0, how: 'left' } } });
+  });
+
   test('nobody who is hidden sits down', () => {
     const { camp, join } = setup();
     const cleo = join('cleo');
@@ -1205,11 +1253,12 @@ describe('those who look after the game', () => {
     const typing = (inbox: ServerEvent[]) => inbox.flatMap((event) => (event.type === 'typing' ? [event.on] : []));
     camp.handle('mod', { type: 'typing', on: true });
     camp.haunt('mod', { hidden: true });
-    expect(typing(anna)).toEqual([true, false]);
+    // That they left says it all
+    expect(typing(anna)).toEqual([true]);
     camp.handle('mod', { type: 'typing', on: true });
     camp.handle('mod', { type: 'typing', on: true, to: 'anna' });
     camp.handle('anna', { type: 'typing', on: true, to: 'mod' });
-    expect([typing(mod), typing(anna)]).toEqual([[], [true, false]]);
+    expect([typing(mod), typing(anna)]).toEqual([[], [true]]);
   });
 
   test('a role can come later, and go again', () => {
