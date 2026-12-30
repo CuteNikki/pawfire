@@ -120,6 +120,22 @@ describe.skipIf(!url)('friends', () => {
     expect(anna.heard.at(-1)).toBeNull();
   });
 
+  test('when someone was here is forgotten once it does not matter anymore', async () => {
+    const anna = await visit('anna', everyones);
+    await visit('ben', everyones);
+    await befriend('anna', 'ben');
+    await friends.leave('ben');
+    clock.now += 5 * 60_000;
+    friends.goOn();
+    expect(friends.gone).toBe(1);
+    clock.now += 1;
+    friends.goOn();
+    expect(friends.gone).toBe(0);
+    anna.news();
+    await visit('ben', annas, 'ben 2');
+    expect(anna.news()).toMatchObject([{ kind: 'online', name: 'ben' }]);
+  });
+
   test('both ask, so they are friends', async () => {
     const [anna] = [await visit('anna', everyones), await visit('ben', everyones)];
     await friends.ask(people.anna, 'ben');
