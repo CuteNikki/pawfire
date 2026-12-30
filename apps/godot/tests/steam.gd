@@ -226,11 +226,13 @@ func invitations() -> void:
 	steam.join_game_requested.emit(1, "-- --camp=everyone")
 	program._process(0)
 	is_equal(session.phase, "menu", "waits until there's something to see")
+	session.camp_calls.is_invited = false
 	BrowserPage.is_covered = false
 	var asked := []
 	session.name_wanted.connect(func() -> void: asked.append(session.target))
 	program._process(0)
 	is_equal([session.phase, asked], ["menu", [{}]], "whoever has no name yet is asked for one")
+	is_equal(session.camp_calls.is_invited, true, "also if the game still loads, and only asks later")
 	session.update({ my_name = "Mochi" })
 	steam.join_game_requested.emit(1, "-- --camp=everyone")
 	program._process(0)

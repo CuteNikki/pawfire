@@ -308,6 +308,8 @@ func join(to := target) -> void:
 	# The server lets nobody in without a name. What stands in for it does.
 	if not lobby.called() and not stand_in:
 		camp_calls.set_target(to)
+		# While the game still loads, nobody hears that, and it asks once it's there
+		camp_calls.is_invited = true
 		name_wanted.emit()
 		return
 	disconnect_all()
