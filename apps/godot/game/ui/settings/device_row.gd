@@ -23,7 +23,7 @@ func _open_list() -> void:
 		var pick := func() -> void:
 			Settings.change({ props.setting: one.id })
 			UiPopover.opened.close()
-		return H.button("", &"Item", pick, { &"accessibility_name": one.name }, H.row([H.label(one.name, &"Bold", { &"size_flags_horizontal": H.FILL }), H.icon(&"check", 16, &"primary") if one.id == Settings.of(props.setting) else null]))
+		return H.button("", &"Item", pick, { &"accessibility_name": one.name, &"seen": one.id == Settings.of(props.setting) }, H.row([H.label(one.name, &"Bold", { &"size_flags_horizontal": H.FILL }), H.icon(&"check", 16, &"primary") if one.id == Settings.of(props.setting) else null]))
 	), _button.size.x)
 
 func render() -> Variant:

@@ -1,5 +1,6 @@
-// bun tools/shot/menus.ts home,settings [--sizes=1280x720,402x874] [--themes=light,dark] [--no-export]
+// bun tools/shot/menus.ts home,settings [--sizes=1280x720,402x874] [--themes=light,dark] [--scroll=200] [--no-export]
 // Pages of the interface as build/shots/ui/<page>-<size>-<theme>.png. tests/scenes/ui.gd has them all, with example data.
+// With --scroll the wheel turns so many pixels first, in the middle or at --at=x,y.
 import { mkdirSync } from 'node:fs';
 import { chromium, type Browser, type BrowserContext, type Page } from '../../../../branding/src/node_modules/playwright-core';
 
@@ -12,6 +13,8 @@ const option = (name: string, usual: string) =>
 const names = (process.argv[2] ?? 'home').split(',');
 const sizes = option('sizes', '1280x720');
 const themes = option('themes', 'light');
+const scroll = Number(option('scroll', '0')[0]);
+const at = option('at', '').map(Number);
 mkdirSync(WEB, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
@@ -62,6 +65,12 @@ async function godot(browser: Browser) {
         if (!isReady) console.log(`${name} never said SHOT`);
         // Only the game itself takes this away, not the scenes for tests
         await page.addStyleTag({ content: '#loading { display: none }' });
+        if (scroll) {
+          const [width = 0, height = 0] = size.split('x').map(Number);
+          await page.mouse.move(at[0] || width / 2, at[1] || height / 2);
+          await page.mouse.wheel(0, scroll);
+          await Bun.sleep(600);
+        }
         await page.screenshot({ path: `${OUT}/${file(name, size, theme)}.png` });
         console.log(`build/shots/ui/${file(name, size, theme)}.png`);
         await page.close();
