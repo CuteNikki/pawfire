@@ -83,7 +83,7 @@ func too_quick() -> void:
 	is_equal(ChatTalk.send("one more"), { text = "one more", closes = false }, "the next one stays in the field")
 	is_equal([session.chat.lines[-1].tone, session.chat.lines[-1].parts[0].text], ["error", PawfireGame.TOO_QUICK], "and they are told why")
 	var lines := session.chat.lines.size()
-	ChatTalk.send("/roll")
+	for command: String in ["/roll", "/flip", "/me looks at the stars"]: is_equal(ChatTalk.send(command), { text = command, closes = false }, "%s stays there as well" % command)
 	is_equal(session.chat.lines.size(), lines, "said once")
 	UiState.the.change({ &"phase": "menu", &"you": "", &"players": {} })
 	Ui.game = before
