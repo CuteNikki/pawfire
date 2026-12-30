@@ -789,8 +789,9 @@ func sign_out_while_writing() -> void:
 	var friend: Dictionary = ada.friends.friends[0]
 	UiState.the.write_to({ id = friend.id, name = friend.name, friend = friend.id })
 	is_equal(ChatTalk.send("one last thing"), { text = "", closes = true }, "a last line")
-	is_equal(await ada.accounts.sign_out(), true, "signs out")
+	# On its own, as that's another connection than the one that signs out, and either may be faster
 	await says(bee, "one last thing")
+	is_equal(await ada.accounts.sign_out(), true, "signs out")
 	await until(func() -> bool: return game.is_heard(), "there as a guest")
 	is_equal([ada.phase, UiState.the.whisper_to, ada.whisper_to, ChatTalk.needs_reader()], ["menu", {}, {}, true], "nobody is picked anymore")
 	is_equal(ChatTalk.send("to whom?"), { text = "to whom?", closes = false }, "so the next one stays in the field")
