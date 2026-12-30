@@ -42,6 +42,7 @@ func run() -> void:
 	full_columns()
 	same_column()
 	who_won()
+	await long_names()
 	moves_one_piece()
 	points()
 	is_in_front()
@@ -209,6 +210,42 @@ func who_won() -> void:
 	var board := { game = "checkers", outcome = { result = "lost", how = "played" }, wants = { mine = null, theirs = null }, turn = "", other = null }
 	is_equal(TablePanel.describe(board, "", "Ben"), "Ben won", "the winner has got up")
 	is_equal(TablePanel.describe(board, "Ben"), "Ben won", "the winner still sits there")
+	for how: Array in [["left", "Ben left, you won"], ["slow", "Ben took too long, you won"]]:
+		is_equal(TablePanel.describe(board.merged({ outcome = { result = "won", how = how[0] } }, true), "", "Ben"), how[1], "whoever is gone")
+	is_equal(TablePanel.describe(board.merged({ outcome = {}, turn = "theirs", other = "gone" }, true), "", "Ben"), "Ben may come back", "whoever lost the connection")
+
+# On the narrowest phone, the panel is as wide as ever
+func long_names() -> void:
+	const LONG := "Wilhelmina Moonwhale"
+	var state := UiState.the
+	var before := [Ui.size, Ui.game, state.players, state.board]
+	Ui.game = UiGame.new()
+	var ui := GameUi.new()
+	root.add_child(ui)
+	await process_frame
+	Ui.size = Vector2(320, 640)
+	state.change({ &"players": { w = { id = "w", name = LONG } } })
+	var holder := Control.new()
+	ui.add_child(holder)
+	var board := { game = "connectFour", outcome = {}, wants = { mine = null, theirs = null }, turn = "theirs", other = "w", check = true, until = Ui.game.now() + 20_000, looks = "board" }
+	var over := func(result: String, how: String, wants := {}) -> Dictionary:
+		return board.merged({ turn = "", until = null, outcome = { result = result, how = how }, wants = { mine = null, theirs = null }.merged(wants, true) }, true)
+	var hers := board.merged({ outcome = {} }, true)
+	for one: Array in [[hers, "'s turn, check!"], [over.call("won", "slow"), " took too long, you won"], [over.call("won", "gaveUp"), " gave up, you won"], [over.call("won", "left"), " left, you won"], [over.call("lost", "played"), " won"],
+			[over.call("won", "played", { theirs = "connectFour" }), " wants to play again"], [over.call("won", "played", { theirs = "ticTacToe" }), " wants to play tic-tac-toe"], [over.call("won", "played", { mine = "connectFour" }), "You won!"], [hers.merged({ other = "gone" }, true), " may come back"]]:
+		state.change({ &"board": one[0] })
+		if not holder.get_child_count(): H.fill(holder, H.view(TablePanel, { &"open": func(_wheel: StringName) -> void: pass }))
+		await process_frame
+		await process_frame
+		var labels := holder.find_children("*", "Label", true, false)
+		var said: String = labels[0].text
+		is_true(said.ends_with(one[1]) and (said.begins_with("Wilhelmin") or said == one[1]), "says who it is: " + said)
+		is_equal(holder.find_children("*", "PanelContainer", true, false)[0].get_combined_minimum_size().x, 288.0, "no wider than before for: %s" % [labels.map(func(label: Label) -> String: return label.text)])
+	is_equal(TablePanel.fitting(func(most: int) -> String: return LONG.left(most), 1000), LONG, "all of it where there's room")
+	ui.free()
+	state.change({ &"players": before[2], &"board": before[3] })
+	Ui.size = before[0]
+	Ui.game = before[1]
 
 func settle(seconds: float) -> void:
 	camera.position = boards.views[2].middle() + Vector3(0, 2, 2)

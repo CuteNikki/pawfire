@@ -47,6 +47,10 @@ export interface PartyInvite {
   /** Who asks. */
   name: string;
   look: Look;
+  /** Their id at the camp, while whoever this is for is there too. */
+  player: string | null;
+  /** The id of the friendship, if they are friends. */
+  friend?: string;
 }
 
 /** What came of inviting someone. */

@@ -8,6 +8,13 @@ const HURRY := 30
 # How long it asks whether they really want to give up, in seconds
 const ASKED_FOR := 4.0
 const TICK := 0.25
+# How wide what's in it is, unless the screen has less room
+const WIDTH := 440.0
+const AROUND := 56.0
+# What a button takes besides its words, with a key on it
+const BUTTON := 64.0
+# Between what goes on and the seconds next to it
+const GAP := 4
 
 var _is_asked := false
 var _asked_at := 0
@@ -48,17 +55,29 @@ static func _left() -> int:
 # What's going on, in a few words
 static func describe(board: Dictionary, name: String, against := name) -> String:
 	var game: String = BoardGames.GAME_NAMES[board.game]
+	var who := against if against else "The other one"
 	if board.outcome:
-		var who := against if against else "The other one"
 		var how: String = board.outcome.how
 		if board.wants.theirs: return "%s wants to play %s" % [name if name else "The other one", "again" if board.wants.theirs == board.game else BoardGames.GAME_NAMES[board.wants.theirs].to_lower()]
 		if board.outcome.result == "draw": return "It's a draw"
-		if board.outcome.result == "won": return { played = "You won!", gaveUp = who + " gave up, you won", left = "They left, you won", slow = "They took too long, you won" }[how]
+		if board.outcome.result == "won": return { played = "You won!", gaveUp = who + " gave up, you won", left = who + " left, you won", slow = who + " took too long, you won" }[how]
 		return "You gave up" if how == "gaveUp" else who + " won"
 	if not board.turn: return game + ": waiting for someone to join"
-	if board.other != null and not name: return "Waiting for them to come back"
+	# Short enough for the longest name on a narrow phone
+	if board.other != null and not name: return who + " may come back"
 	var danger := ", check!" if board.check else ""
 	return ("Your turn" if board.turn == "mine" else name + "'s turn") + danger
+
+static func _wide(words: String) -> float: return UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT).x
+
+static func _cut(name: String, most: int) -> String: return name if name.length() <= most else name.left(most).strip_edges() + "..."
+
+# What `says` makes of as many letters of a name as fit into the room, so that the panel stays as wide as it is
+static func fitting(says: Callable, room: float) -> String:
+	for most in range(Protocol.MAX_NAME_LENGTH, 1, -1):
+		var words: String = says.call(most)
+		if _wide(words) <= room: return words
+	return says.call(1)
 
 func _button(words: String, does: Callable, action: StringName, which: StringName, kind := &"Soft", is_off := false) -> Dictionary:
 	var key: Variant = KeyCap.action(action, which) if action else null
@@ -77,6 +96,9 @@ func render() -> Variant:
 	# What they'd play next, and whether they have said so already
 	var next: String = board.wants.theirs if board.wants.theirs else mine if mine else board.game
 	var is_waiting: bool = mine == next
+	var room := minf(Ui.size.x - AROUND, WIDTH)
+	# The seconds come later, and nothing should change for them
+	var beside := _wide("%ds" % HURRY) + GAP if is_on() and board.get("until") != null else 0.0
 	var buttons := []
 	if board.get("promotes"): buttons = PIECES.keys().map(func(piece: String) -> Dictionary: return _button(PIECES[piece], Ui.game.promote_pawn.bind(piece), &"", &"", &"SoftOn" if piece == board.promotes else &"Soft"))
 	elif is_on(): buttons = [
@@ -84,14 +106,14 @@ func render() -> Variant:
 		_button("Sure?" if _is_asked else "Give up", give_up, &"interact", &"north", &"SoftDanger" if _is_asked else &"Soft"),
 	]
 	else: buttons = [
-		_button("Waiting for " + (name if name else "them") if is_waiting else "Play again" if next == board.game else "Play " + BoardGames.GAME_NAMES[next].to_lower(), Ui.game.next_at_table, &"offer", &"west", &"SoftOn", is_waiting) if board.outcome and other != null else null,
+		_button(fitting(func(most: int) -> String: return "Waiting for " + (_cut(name, most) if name else "them"), room - BUTTON) if is_waiting else "Play again" if next == board.game else "Play " + BoardGames.GAME_NAMES[next].to_lower(), Ui.game.next_at_table, &"offer", &"west", &"SoftOn", is_waiting) if board.outcome and other != null else null,
 		_button("Other games", props.open.bind(&"games"), &"interact", &"north"),
 		_button("Get up", Ui.game.jump if Ui.device == &"pad" else Ui.game.get_up, &"jump", &"south"),
 	]
 	return [H.panel(&"Table", H.column([
 		H.row([
-			H.label("What does your pawn become?" if board.get("promotes") else describe(board, name, _against), &"Bold"),
+			H.label("What does your pawn become?" if board.get("promotes") else fitting(func(most: int) -> String: return describe(board, _cut(name, most), _cut(_against, most)), room - beside), &"Bold"),
 			H.label("%ds" % left, &"Problem") if left >= 0 else null,
-		], 4, { &"alignment": BoxContainer.ALIGNMENT_CENTER }),
-		H.of(HFlowContainer, { &"alignment": FlowContainer.ALIGNMENT_CENTER, &"theme_override_constants/h_separation": 8, &"theme_override_constants/v_separation": 8, &"custom_minimum_size": Vector2(minf(Ui.size.x - 56, 440), 0) }, buttons),
+		], GAP, { &"alignment": BoxContainer.ALIGNMENT_CENTER }),
+		H.of(HFlowContainer, { &"alignment": FlowContainer.ALIGNMENT_CENTER, &"theme_override_constants/h_separation": 8, &"theme_override_constants/v_separation": 8, &"custom_minimum_size": Vector2(room, 0) }, buttons),
 	])), H.every(TICK, rerender) if is_on() and board.get("until") != null else null]

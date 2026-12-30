@@ -32,12 +32,21 @@ let voices: string[];
 let everyones: Camp;
 let hidden: Camp;
 
+/** Whom the stranger has become friends with. */
+let strangersFriend: string | null;
+
 /** Everyone but the stranger is friends with everyone, and the friendship goes by the other's name. */
 const store = {
   of: async (account: string) =>
     (account === 'stranger'
-      ? []
-      : ['anna', 'ben', 'cleo', ...Array.from({ length: PARTY_SIZE }, (_, i) => `extra${i}`)]
+      ? [strangersFriend].filter((name) => name !== null)
+      : [
+          'anna',
+          'ben',
+          'cleo',
+          ...Array.from({ length: PARTY_SIZE }, (_, i) => `extra${i}`),
+          ...(account === strangersFriend ? ['stranger'] : []),
+        ]
     ).map((name) => ({
       id: name,
       account: name,
@@ -50,12 +59,22 @@ const store = {
   setMuted: async () => {},
   block: async () => {},
   privacyOf: async () => DEFAULT_PRIVACY,
+  // Those who aren't friends yet become it, and the others stop being friends
+  ask: async () => {
+    strangersFriend = 'anna';
+    return { result: 'friends', heard: true };
+  },
+  drop: async () => {
+    strangersFriend = null;
+    return 'stranger';
+  },
   changePrivacy: async (_: string, changes: Partial<Privacy>) => ({ ...DEFAULT_PRIVACY, ...changes }),
 } as unknown as FriendStore;
 
 beforeEach(() => {
   clock.now = 0;
   voices = [];
+  strangersFriend = null;
   friends = new Friends(store, () => clock.now);
   parties = new Parties(
     friends,
@@ -68,7 +87,7 @@ beforeEach(() => {
 
 let visits = 0;
 /** Goes to a camp, or the menu without one, and leaves where they were before. */
-async function go(name: string, camp: Camp | null, before?: { player: string }) {
+async function go(name: string, camp: Camp | null, before?: { player: string }, isHidden = () => false) {
   const player = `${name}-${visits++}`;
   const inbox: ServerEvent[] = [];
   const entered = friends.enter({
@@ -79,6 +98,7 @@ async function go(name: string, camp: Camp | null, before?: { player: string }) 
     name,
     look: randomLook(),
     camp,
+    isHidden,
     send: (event) => void inbox.push(event),
     remove: () => {},
   });
@@ -91,6 +111,9 @@ async function go(name: string, camp: Camp | null, before?: { player: string }) 
     player,
     party: () => last()?.party ?? null,
     invites: () => last()?.invites.map((invite) => invite.name),
+    /** How often they heard about parties. */
+    told: () => inbox.filter((event) => event.type === 'party').length,
+    inviter: () => last()?.invites.map(({ player, friend }) => ({ player, friend }))[0],
     inviteId: () => last()?.invites[0]?.id ?? '',
     news: () => inbox.flatMap((event) => (event.type === 'party' && event.news ? [event.news.kind] : [])),
     follows: () => inbox.flatMap((event) => (event.type === 'follow' ? [event.camp.code] : [])),
@@ -283,6 +306,47 @@ test('nobody is invited who does not want to be, or does not want to be seen', a
   expect(await parties.invite('anna', 'ben')).toBe('closed');
   expect(await parties.invite('anna', 'cleo')).toBe('gone');
   expect(friends.isInParty('anna', 'ben')).toBe(false);
+});
+
+test('an invite says who of those with the same name it is from', async () => {
+  const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
+  const stranger = await go('stranger', everyones);
+  await parties.invite('ben', anna.player);
+  expect(anna.inviter()).toEqual({ player: ben.player, friend: 'anna' });
+  await go('ben', null, ben);
+  expect(anna.inviter()).toEqual({ player: null, friend: 'anna' });
+  parties.decline('anna', anna.inviteId());
+  await parties.invite('stranger', anna.player);
+  expect(anna.inviter()).toEqual({ player: stranger.player, friend: undefined });
+});
+
+test('an invite goes by the one it is from, whether they are seen or not', async () => {
+  const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
+  const ghost = { hidden: true };
+  const stranger = await go('stranger', everyones, undefined, () => ghost.hidden);
+  await parties.invite('stranger', anna.player);
+  expect(anna.inviter()).toEqual({ player: null, friend: undefined });
+  const bens = ben.told();
+  for (const hidden of [false, true, false]) {
+    ghost.hidden = hidden;
+    await friends.vanish(stranger.player);
+    expect(anna.inviter()).toEqual({ player: hidden ? null : stranger.player, friend: undefined });
+  }
+  // Nobody else hears that they are back, nor someone who isn't invited by them
+  expect(ben.told()).toBe(bens);
+  const annas = anna.told();
+  await friends.vanish(ben.player);
+  expect(anna.told()).toBe(annas);
+});
+
+test('an invite goes by the friendship as soon as there is one, and not for longer', async () => {
+  const [anna, stranger] = [await go('anna', everyones), await go('stranger', everyones)];
+  await parties.invite('stranger', anna.player);
+  expect(anna.inviter()).toEqual({ player: stranger.player, friend: undefined });
+  expect(await friends.ask('anna', stranger.player)).toBe('friends');
+  expect(anna.inviter()).toEqual({ player: stranger.player, friend: 'stranger' });
+  await friends.drop('anna', 'stranger');
+  expect(anna.inviter()).toEqual({ player: stranger.player, friend: undefined });
 });
 
 test('anyone at the same camp can be invited, friend or not', async () => {

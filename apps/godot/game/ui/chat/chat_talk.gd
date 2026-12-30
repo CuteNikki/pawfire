@@ -8,11 +8,17 @@ const NOW := {
 }
 const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
+const ONLY_LEADER := "Only the leader of the party can do that"
 const BLOCKED := "You blocked {name}. Unblock them first"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 const FAILED := "That didn't work. Try again in a moment."
 # The commands that are about someone at the camp
 const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
+
+# Whom the player picked for the line they write, see Commands
+static var meant := {}
+# And everyone who was there to pick from meanwhile
+static var seen := []
 
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
@@ -26,6 +32,7 @@ static func circle() -> Dictionary:
 	for one: Dictionary in friends.get("friends", []): if not one.player and one.isOnline: elsewhere.append({ id = one.id, name = one.name, friend = one.id })
 	var wrote := (others() + elsewhere).filter(_is_last)
 	return Commands.NOBODY.merged({
+		meant = meant, seen = seen,
 		last = wrote[0] if wrote else {},
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
 		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),
@@ -179,6 +186,10 @@ static func set_party(action: String, to := {}) -> void:
 		_show_party()
 		return
 	if not Ui.game.has_parties(): return
+	var party := UiState.the.party
+	if action in ["promote", "kick"] and party.leader != party.you:
+		tell(ONLY_LEADER, "error")
+		return
 	match action:
 		"invite": Ui.game.invite_to_party(to.id, to.name)
 		"join": Ui.game.join_party_of(to.id, to.name)
@@ -187,10 +198,9 @@ static func set_party(action: String, to := {}) -> void:
 		"kick": Ui.game.remove_member(to.id)
 		"create": Ui.game.create_party()
 		_:
-			var party := UiState.the.party
 			if not party: tell(NO_PARTY, "error")
 			elif action == "leave": Ui.game.leave_party()
-			elif party.leader != party.you: tell("Only the leader of the party can do that", "error")
+			elif party.leader != party.you: tell(ONLY_LEADER, "error")
 			else:
 				match action:
 					"public": Ui.game.set_party_public(true)

@@ -4,6 +4,7 @@ extends RefCounted
 
 const ADDRESS := "/api/party"
 const PARTIES := "/api/parties"
+const BLOCKED := "You blocked {name}. Unblock them first"
 
 var session: Session
 
@@ -36,6 +37,11 @@ func party_ask(player: String) -> String:
 	if session.party.get("members", []).any(is_them): return "In your party"
 	return "Invited" if session.party.get("waiting", []).any(is_them) else ""
 
+# Whether someone at the camp, or a friend by the id of the friendship, is in the player's party
+func has_member(id: String) -> bool:
+	var ids := others().map(func(one: Dictionary) -> String: return one.id)
+	return others().any(func(one: Dictionary) -> bool: return one.player == id) or session.friends.get("friends", []).any(func(one: Dictionary) -> bool: return one.id == id and one.get("member") in ids)
+
 # Where someone in the party is, in words
 static func where_is(member: Dictionary) -> String:
 	if not member.isOnline: return "Away for a moment"
@@ -47,13 +53,13 @@ static func where_is(member: Dictionary) -> String:
 # Invites someone at the camp, or a friend by the id of the friendship
 func invite(id: String, called: String, look: Variant = null) -> bool:
 	var who := session.chat.who_is(id, called, look)
-	if session.friend_calls.relation_to(id) == "blocked": return fail("You blocked {name}. Unblock them first", who)
+	if session.friend_calls.relation_to(id) == "blocked": return fail(BLOCKED, who)
 	var result: String = (await send("POST", ADDRESS + "/invites", { who = id })).get("result", "")
 	if result == "invited":
 		session.chat.add_about(who, "You invited {name} to your party")
 		return true
 	var problems := {
-		already = "{name} is in your party already, or hasn't answered yet",
+		already = "{name} is in your party already" if has_member(id) else "{name} hasn't answered yet",
 		full = "There is no room for more in your party",
 		gone = "{name} isn't there right now",
 		closed = "{name} doesn't take invites to parties",
@@ -64,6 +70,8 @@ func joined(who: Dictionary, answer: Dictionary) -> bool:
 	var result: String = answer.get("result", "")
 	if result == "joined":
 		session.chat.add_about(who, "You joined the party of {name}")
+		# As the others hear it
+		session.sound_wanted.emit(&"friendly", 1.0)
 		return true
 	if not result: return fail()
 	return fail("There is no room in that party anymore" if result == "full" else "{name} isn't in a party you can join", who)
@@ -77,6 +85,8 @@ func join(id: String, called: String, look: Variant = null) -> bool:
 func join_party_of(id: String, called: String) -> bool:
 	if session.party_invites.any(func(one: Dictionary) -> bool: return one.id == id): return await join(id, called)
 	var who := session.chat.who_is(id, called)
+	if session.friend_calls.relation_to(id) == "blocked": return fail(BLOCKED, who)
+	if has_member(id): return fail("You are in a party with {name} already", who)
 	return joined(who, await send("POST", PARTIES, { who = id }))
 
 # Those that anyone can join, or null if they can't be read
