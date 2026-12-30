@@ -121,7 +121,7 @@ func _hints() -> void:
 		["/gamerules dayMinutes 3", "It can be from 1 to 1440"], ["/gamerules nothing", "One of these: " + ", ".join(GameRules.RULE_NAMES)],
 		["/camp ", "The code of a camp, such as BCD-FGH"], ["/seed ", "The number of an island, or new"], ["/time 18", "A time such as 18:30, or a big city"],
 		["/me ", "What you do"], ["/me looks", ""], ["/pat @Nobody", PersonOption.HERE], ["/unblock ", PersonOption.NOBODY_NOW], ["/cook nothing", "One of these: marshmallow, bread, sausage, corn, mushroom"],
-		["/party nothing", "One of these: create, invite, join, list"], ["/map ", ""], ["hello", ""], ["", ""], ["/", ""], ["/nothing at all", ""],
+		["/friend @Bee hey", "Write only the name after /friend"], ["/party nothing", "One of these: create, invite, join, list"], ["/map ", ""], ["hello", ""], ["", ""], ["/", ""], ["/nothing at all", ""],
 		["/wether", "Did you mean /weather?"], ["/wether snow", "Did you mean /weather?"],
 	]: is_equal(await _hinted(one[0]), one[1], "'%s' and what comes next" % one[0])
 	await _types(chat, "/volume @Bee 5")

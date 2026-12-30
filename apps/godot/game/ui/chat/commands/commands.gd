@@ -243,7 +243,7 @@ static func _at_cursor(typed: String, who: Dictionary) -> Dictionary:
 		var word := first_word.search(rest)
 		var sub := command.sub(word.get_string(1).to_lower())
 		if not word.get_string(2) or not sub:
-			if rest.begins_with("@") and command.by_name: return _of_option(command, command.by_name, rest, before, written, {}, who)
+			if rest.begins_with("@") and command.by_name: return _of_option(command, command.by_name, rest, before, written, { command = command, called = command.path }, who)
 			for one: Command in offered(command.subs, who): if one.name.begins_with(rest.to_lower()): ways.append(_of_sub(one, who))
 			return { ways = ways, command = command }
 		command = sub
