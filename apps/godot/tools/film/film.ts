@@ -16,11 +16,14 @@ import {
   type Point,
   type Prop,
 } from '../../../../packages/shared/src';
+import { FILMS } from '../../../web/src/content/facts';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const OUT = process.env.PICTURES ?? new URL('../../../web/public/pictures/', import.meta.url).pathname;
 const DRAFTS = `${ROOT}build/film`;
 const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
+/** How wide the smaller ones are, for cards and phones: film.tsx of the website chooses. */
+const SMALL = 1280;
 const { atan2, cos, hypot, PI, sin, tan } = Math;
 const FPS = 30;
 /** How many pictures the end of a film takes to turn into its beginning, and how many everyone has to get back to where they were. */
@@ -877,6 +880,8 @@ async function make(name: string) {
     const cut = `[film]crop=iw*${share}:ih:(iw-ow)*${FACES}:0,scale=${least}:-2:flags=lanczos[film]`;
     await encode(`${name}-narrow`, ['-i', file, '-filter_complex', `${whole};${cut}`]);
   }
+  if (name in FILMS)
+    await encode(`${name}-small`, ['-i', file, '-filter_complex', seamless([start - seam], end - start, seam, SMALL)]);
   // What's there before it plays is where it begins
   await toWebp(['-ss', String(start / FPS), '-i', file], name, width, trimmed);
   console.log(name, `${((end - start) / FPS).toFixed(1)} s`);
@@ -885,16 +890,9 @@ async function joinIslands() {
   const [count, seam] = [FLIGHT.seconds * FPS, FLIGHT.seam];
   const total = ISLANDS.length * count;
   const inputs = ISLANDS.flatMap((_, k) => ['-i', `${DRAFTS}/island-${k}.mkv`]);
-  await encode('islands', [
-    ...inputs,
-    '-filter_complex',
-    seamless(
-      ISLANDS.map(() => 0),
-      count,
-      seam,
-      1440,
-    ),
-  ]);
+  const froms = ISLANDS.map(() => 0);
+  await encode('islands', [...inputs, '-filter_complex', seamless(froms, count, seam, 1440)]);
+  await encode('islands-small', [...inputs, '-filter_complex', seamless(froms, count, seam, SMALL)]);
   await toWebp(['-ss', String(seam / FPS), '-i', `${DRAFTS}/island-0.mkv`], 'islands', 1440);
   console.log('islands', `${(total / FPS).toFixed(1)} s`);
 }
