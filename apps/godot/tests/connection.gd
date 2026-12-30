@@ -1,0 +1,173 @@
+extends "res://tests/checks.gd"
+# A connection that goes silent without closing, and games that stand still, which isn't the same. The server is played by the
+# test itself, and time only goes by when the test says so.
+
+const FRAME := 16.0
+const PATIENCE := 5.0
+# What's on its way for a moment of the real time takes seconds on the clock of the game, in ms
+const LATE := 4000.0
+
+var listener := TCPServer.new()
+var peer: WebSocketPeer
+var told: Array[Dictionary] = []
+# Whether the server answers when it's asked, and what it hasn't answered yet
+var answers := true
+var owed := 0
+var connection: Connection
+var lost := 0
+var failures: Array[String] = []
+var time := 0.0
+
+func run() -> void:
+	listener.listen(0, "127.0.0.1")
+	time = ServerClock.here()
+
+	await come("join")
+	await go_on(60_000)
+	is_equal([lost, failures], [0, []], "nobody says anything for a minute, but the server answers")
+	is_true(asked() > 10 and asked() < 20, "asked now and then, not all the time: %d" % asked())
+
+	told = []
+	var since := time
+	while time - since < 30_000:
+		say({ type = "moves", time = 0, moves = [] })
+		await go_on(1000)
+	is_equal(asked(), 0, "nothing to ask while something arrives")
+
+	answers = false
+	await go_on(Connection.SILENT_FOR - 1000)
+	is_equal(lost, 0, "a moment without an answer is nothing")
+	told = []
+	await until(func() -> bool: return lost == 1, "but silence is")
+	is_true(time - connection.quiet_since < Connection.SILENT_FOR + LATE, "right after that")
+	answers = true
+	await until(func() -> bool: return told.any(func(event: Dictionary) -> bool: return event.type == "join"), "comes back by itself")
+	welcome()
+	await go_on(20_000)
+	is_equal([lost, failures], [1, []], "and stays")
+
+	# A tab that slept, or a computer that did: whatever the server said is only seen a moment later
+	await go_silent()
+	await go_on(Connection.ASKS_AFTER + 500)
+	time += 3_600_000
+	await go_on(3000)
+	is_equal(lost, 1, "nobody could answer a game that slept")
+	answers = true
+	await go_on(30_000)
+	is_equal(lost, 1, "so it goes on once it hears something")
+	# In the background, a browser looks once a second or less
+	await go_silent()
+	for i in 20: await go_on(1000, 1000)
+	is_equal(lost, 1, "nor is anyone cut off who is only seldom looked after")
+	answers = true
+	await go_on(30_000)
+
+	# Waking up without a connection
+	await go_silent()
+	time += 3_600_000
+	await until(func() -> bool: return lost == 2, "but if it's really gone, that's noticed after waking up")
+
+	# Not even a handshake
+	answers = true
+	await until(func() -> bool: return connection.is_open(), "back once more")
+	welcome()
+	await go_on(1000)
+	listener.stop()
+	var deaf := TCPServer.new()
+	deaf.listen(0, "127.0.0.1")
+	connection.address = "ws://127.0.0.1:%d/ws" % deaf.get_local_port()
+	connection.line.close()
+	await until(func() -> bool: return connection.line != null and connection.line.state() == WebSocketPeer.STATE_CONNECTING, "tries where nobody answers the door")
+	var tries := connection.tries
+	await go_on(Connection.ANSWERS_WITHIN + LATE)
+	is_equal(connection.tries, tries + 1, "doesn't wait there forever")
+	deaf.stop()
+	listener.listen(0, "127.0.0.1")
+
+	await come("join", false)
+	await go_on(Connection.ANSWERS_WITHIN - 2000)
+	time += 60_000
+	await go_on(1000)
+	is_equal(failures, [], "loading for long takes nothing from the time to be let in")
+	welcome()
+	await go_on(1000)
+	is_equal(failures, [], "so they get in")
+
+	# From before there were answers
+	answers = false
+	await come("menu", false)
+	await go_on(60_000)
+	is_equal([lost, failures], [0, []], "an older server has nothing to say in the menu, and never answers")
+	answers = true
+	await come("menu", false)
+	await go_on(5000)
+	answers = false
+	await go_on(Connection.SILENT_FOR + LATE)
+	is_equal(failures, ["unreachable"], "silence is noticed in the menu as well")
+
+	connection.close()
+	ServerClock.film = NAN
+	Line.wait_for_closed()
+
+func asked() -> int: return told.filter(func(event: Dictionary) -> bool: return event.type == "ping").size()
+
+func come(type: String, is_let_in := true) -> void:
+	if connection: connection.close()
+	peer = null
+	told = []
+	failures = []
+	lost = 0
+	connection = Connection.new(func(_again: bool) -> Dictionary: return { type = type, name = "Mochi", look = Looks.older_look(Looks.random_look(PawRandom.new(7).next)) }, "ws://127.0.0.1:%d/ws" % listener.get_local_port())
+	connection.lost.connect(func() -> void: lost += 1)
+	connection.failed.connect(func(reason: String) -> void: failures.append(reason))
+	await until(func() -> bool: return connection.has_greeted and not told.is_empty(), "greeted as " + type)
+	if is_let_in:
+		welcome()
+		await go_on(500)
+
+func say(event: Dictionary) -> void: peer.send_text(JSON.stringify(event))
+func welcome() -> void: say({ type = "welcome", players = [] })
+
+# Right after an answer
+func go_silent() -> void:
+	await until(func() -> bool: return time - connection.quiet_since > Connection.ASKS_AFTER, "it's quiet")
+	await until(func() -> bool: return time - connection.quiet_since < FRAME, "until it answers")
+	answers = false
+
+# What the server does, which takes no time on the clock of the game
+func serve() -> void:
+	if listener.is_connection_available():
+		peer = WebSocketPeer.new()
+		peer.accept_stream(listener.take_connection())
+		owed = 0
+	if not peer: return
+	peer.poll()
+	while peer.get_available_packet_count() > 0:
+		var event: Dictionary = JSON.parse_string(peer.get_packet().get_string_from_utf8())
+		told.append(event)
+		if event.type == "ping": owed += 1
+	if not answers or peer.get_ready_state() != WebSocketPeer.STATE_OPEN: return
+	for i in owed: say({ type = "pong" })
+	owed = 0
+
+func step(long := FRAME) -> void:
+	time += long
+	ServerClock.film = time
+	connection.step()
+	serve()
+
+# Lets that much time go by for the game, in ms
+func go_on(lasts: float, long := FRAME) -> void:
+	var ends := time + lasts
+	while time < ends:
+		step(long)
+		# The thread of the line needs a moment of the real time for what goes back and forth
+		OS.delay_usec(300 if long == FRAME else 5000)
+	await process_frame
+
+func until(is_so: Callable, what: String) -> void:
+	var began := Time.get_ticks_msec()
+	while not is_so.call() and Time.get_ticks_msec() - began < PATIENCE * 1000:
+		step()
+		await process_frame
+	is_true(is_so.call(), what)

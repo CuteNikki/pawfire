@@ -28,6 +28,8 @@ var _is_threaded := not OS.has_feature("web")
 # When the question went out that has no answer yet, or 0, and how long the last answer took, in ms
 var _asked_at := 0.0
 var _delay := -1.0
+# How often something has arrived, answers included
+var _signs := 0
 
 # Returns whether there's a chance that it works
 func open(address: String, headers: PackedStringArray) -> bool:
@@ -69,13 +71,16 @@ func _look() -> void:
 	var now := ServerClock.here()
 	var state := _socket.get_ready_state()
 	var news: Array[Array] = []
+	var signs := 0
 	while _socket.get_available_packet_count() > 0:
+		signs += 1
 		var packet := _socket.get_packet()
 		var is_text := _socket.was_string_packet()
 		if is_text and packet.size() == ANSWERS.length() and packet.get_string_from_utf8() == ANSWERS: _answer(now)
 		else: news.append([packet, is_text, now])
 	_lock.lock()
 	_arrived.append_array(news)
+	_signs += signs
 	_state = state
 	var leaving := _leaving
 	if state == WebSocketPeer.STATE_OPEN: _leaving = []
@@ -118,6 +123,13 @@ func take() -> Array[Array]:
 	_arrived = []
 	_lock.unlock()
 	return all
+
+# Another number each time the other side has given a sign of life
+func signs() -> int:
+	_lock.lock()
+	var now := _signs
+	_lock.unlock()
+	return now
 
 # Asks for an answer, unless one is still on its way
 func ask() -> void:

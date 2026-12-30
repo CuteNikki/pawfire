@@ -16,6 +16,13 @@ signal failed(reason: String)
 const RETRIES: Array[float] = [500.0, 1000.0, 2000.0, 4000.0, 8000.0, 8000.0, 8000.0]
 # How long a server can take to let someone in, in ms. One that doesn't understand them never answers.
 const ANSWERS_WITHIN := 15000.0
+# How long it can be quiet until the server is asked whether it's still there, and until the connection counts as lost, in ms.
+# Some just go silent, such as when the Wi-Fi changes, and nothing else would tell for minutes.
+const ASKS_AFTER := 4000.0
+const SILENT_FOR := 10000.0
+# From one step to the next, no more than this counts as waiting, in ms: a tab that slept, a computer that did and a game that
+# stood still while loading heard nothing, whatever the server said
+const LONGEST_STEP := 250.0
 # Why the server doesn't want to go on
 const REASONS := {
 	Protocol.CLOSE_FULL: "full",
@@ -43,6 +50,10 @@ var was_welcomed := false
 var has_greeted := false
 # When to give up on a server that hasn't let the player in, or 0
 var patience_ends_at := 0.0
+# Since when nothing has arrived, and what the line's `signs` were then
+var quiet_since := 0.0
+var signs := 0
+var stepped_at := ServerClock.here()
 # Whether the server is from before there was something that they can wear
 var is_older := false
 
@@ -66,6 +77,7 @@ func greet() -> void:
 	if older.look != event.look: both.insert(1 if event.type == "join" else 0, older)
 	for one in both: send(one)
 	if event.type == "join": patience_ends_at = ServerClock.here() + ANSWERS_WITHIN
+	else: ping()
 
 func is_open() -> bool: return line != null and line.state() == WebSocketPeer.STATE_OPEN
 
@@ -84,10 +96,17 @@ func open() -> void:
 	retry_at = 0
 	has_greeted = false
 	line = Line.new()
+	signs = 0
+	quiet_since = ServerClock.here()
 	if not line.open(address, headers): closed(-1)
 
 func step() -> void:
-	if retry_at > 0 and ServerClock.here() >= retry_at: open()
+	var now := ServerClock.here()
+	var paused := maxf(now - stepped_at - LONGEST_STEP, 0)
+	stepped_at = now
+	quiet_since += paused
+	if patience_ends_at > 0: patience_ends_at += paused
+	if retry_at > 0 and now >= retry_at: open()
 	if not line: return
 	# Whoever hears something may close this, or open it again
 	var current := line
@@ -95,15 +114,24 @@ func step() -> void:
 	if state == WebSocketPeer.STATE_OPEN and not has_greeted:
 		has_greeted = true
 		greet()
+	if current.signs() != signs:
+		signs = current.signs()
+		quiet_since = now
 	for packet: Array in current.take():
 		if line != current: return
 		hear(Protocol.read(packet[0], packet[1]), packet[2])
 	if line == current and state == WebSocketPeer.STATE_CLOSED:
 		var ending := current.ending()
 		closed(ending[0], ending[1])
-	elif line == current and patience_ends_at > 0 and ServerClock.here() > patience_ends_at:
+	elif line == current and (patience_ends_at > 0 and now > patience_ends_at or _is_silent(now - quiet_since)):
 		current.close()
 		closed(-1)
+	elif line == current and now - quiet_since > ASKS_AFTER: ping()
+
+# Whether nobody is there anymore. Servers from before there were answers never give any.
+func _is_silent(quiet: float) -> bool:
+	if quiet <= SILENT_FOR: return false
+	return delay() >= 0 if is_open() else quiet > ANSWERS_WITHIN
 
 func hear(event: Dictionary, now: float) -> void:
 	if event.is_empty(): return
@@ -113,6 +141,7 @@ func hear(event: Dictionary, now: float) -> void:
 		is_older = event.players.any(func(player: Dictionary) -> bool: return not player.look.has("glasses"))
 		was_welcomed = true
 		tries = 0
+		ping()
 	# These come all the time, and have none
 	if event.type != "moves": Looks.read_looks(event)
 	heard.emit(event, now)
