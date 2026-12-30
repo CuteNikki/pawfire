@@ -33,7 +33,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _new_line_for_new_party, _in_any_order]:
+	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _new_line_for_new_party, _replaced_at_once, _wide_slash, _not_kept, _not_offered, _at_the_next_camp, _in_any_order]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -162,7 +162,7 @@ func _to_the_menu() -> void:
 
 # Nobody sees what's in front of the slash
 func _hidden_letters() -> void:
-	for before: String in [" ", "\u00a0", "\u200b", "\u2060 "]:
+	for before: String in [" ", "\u00a0", "\u200b", "\u2060 ", "\u200d", "\ufe0f", "\u034f", "\u180b", "\u3164", "\u2800", "\ufffc", "\u115f", "\uffa0", "\u3000"]:
 		for line: String in ["/w @Bee secret", "/w @Dog secret", "/pc secret", "/r secret", "/msg @Bee secret"]:
 			await _begin()
 			await _types(chat, before + line)
@@ -266,12 +266,95 @@ func _new_line_for_new_party() -> void:
 	await _enter()
 	is_equal(Ui.game.to_party, ["three"], "after one that was taken away again")
 
+# Something else instead of a line from before is for whoever is picked, however that line goes away
+func _replaced_at_once() -> void:
+	var page := func(text: String, what: String) -> void: PhoneFields._change(chat._field, what, text, text.length())
+	var over_all := func(secret: String) -> void:
+		chat._field.select_all()
+		await _letters(secret)
+	# Those that begin as the line before does could also be what's left of it, if nobody says that all of it was replaced
+	for secret: String in ["secret", "hidden", "h"]:
+		for way: Callable in [over_all, page.bind("anew")] + ([page.bind("text")] if secret[0] != "h" else []):
+			await _begin()
+			await _sends("hello all")
+			Ui.game.said.clear()
+			await _letters("/w @Bee ")
+			is_equal([await _goes([KEY_UP]), _reader()], ["hello all", "everyone"], "H: what everyone could read")
+			await way.call(secret)
+			await process_frame
+			is_equal(_now(), [secret, "b"], "H: '%s' instead of it is for Bee" % secret)
+			await _enter()
+			is_equal(_read(), [[], { b = secret }, {}, []], "H: and nobody else reads '%s'" % secret)
+	# What's only changed is still for those who read it
+	await _begin()
+	await _sends("hello all")
+	await _letters("/w @Bee ")
+	await _goes([KEY_UP, KEY_BACKSPACE])
+	is_equal(_now(), ["hello al", "everyone"], "a letter less")
+	PhoneFields._change(chat._field, "text", "hi hello al", 3)
+	is_equal(_reader(), "everyone", "a few in front of it")
+
+# As keyboards for Japanese and Chinese write it
+func _wide_slash() -> void:
+	for all_at_once: bool in [false, true]:
+		await _begin()
+		if all_at_once: await _types(chat, "\uff0fw @Bee secret")
+		else: await _letters("\uff0fw @Bee secret")
+		is_equal(_now(), ["secret", "b"], "I: it's a slash")
+		await _enter()
+		is_equal(_read(), [[], { b = "secret" }, {}, []], "I: Bee reads it")
+	await _begin()
+	await _letters("\uff0f")
+	is_equal([chat._text, chat._field.caret_column, chat._suggested().is_empty()], ["/", 1, false], "I: with everything that there is")
+	is_equal(ChatTalk.send("\uff0ftme").text, "\uff0ftme", "I: it isn't sent as a message either")
+	is_equal(Ui.game.said, [], "I: nobody reads that")
+
+# What could have been for someone isn't brought back once it's gone from the field
+func _not_kept() -> void:
+	for line: String in ["/w@Bee secret", "/ w @Bee secret", "\u200b/w @Dog secret", "/wisper @Bee secret"]:
+		await _begin()
+		await _types(chat, line)
+		await _enter()
+		is_equal(_read(), [[], {}, {}, []], "J: '%s' isn't sent" % line)
+		await _types(chat, "")
+		is_equal(await _goes([KEY_UP]), "", "J: '%s' isn't kept" % line)
+
+# What everyone reads isn't there while only someone can read what's written
+func _not_offered() -> void:
+	var titles := func() -> Array: return chat._suggested().map(func(way: Dictionary) -> String: return way.title)
+	for is_party: bool in [false, true]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p") })
+		await _types(chat, "/")
+		is_true("/roll" in titles.call() and "/me" in titles.call(), "they are there for everyone")
+		await _types(chat, "")
+		ChatTalk.pick({} if is_party else BEE, is_party)
+		await _types(chat, "/")
+		is_true(not "/roll" in titles.call() and not "/me" in titles.call() and "/pat" in titles.call(), "but not here")
+		for typed: String in ["/roll", "/me", "/me waves at @B"]:
+			await _types(chat, typed)
+			is_equal([titles.call(), chat._hint().get("about")], [[], Commands.EVERYONE_READS], "'%s' says why before it's sent" % typed)
+
+# Whoever was picked before a line was looked at is known by another id at the next camp
+func _at_the_next_camp() -> void:
+	UiState.the.change({ &"friends": _friend("b") })
+	await _sends("hello all")
+	await _letters("/w @Bee ")
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), n = _one("n", "Bee") } })
+	UiState.the.change({ &"friends": _friend("n") })
+	await process_frame
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["", "n"], "Bee is picked again, as they are known now")
+
 # --- In any order
 
 var _chance := RandomNumberGenerator.new()
 # Whom each secret may get to: "everyone", "b", "c1" or the id of a party. That's whom it was typed for, and whoever the player picked while
 # it was in the field, as it's still among the lines from before for the others.
 var _for := {}
+# Whom the player picked last, whatever the chat shows. While a line from before is in the field, that's for whomever it was for, but
+# nothing that's written instead of it is for more to read than this one.
+var _picked_last := "everyone"
 var _camp := 0
 var _party_number := 0
 var _did: Array[String] = []
@@ -280,9 +363,10 @@ func _in_any_order() -> void:
 	_chance.seed = SEED
 	_games.append(Ui.game)
 	Ui.game = Hears.new()
+	_picked_last = "everyone"
 	_set_camp()
 	var ways := {
-		_types_secret: 8, _types_whisper: 6, _types_for_party: 4, _types_loud: 5, _types_begun: 3, _looks_back: 9, _looks_on: 6, _presses_enter: 12, _erases: 3, _replaces_all: 3, _escapes: 4,
+		_types_secret: 8, _types_whisper: 6, _types_for_party: 4, _types_loud: 5, _types_over: 3, _types_begun: 3, _looks_back: 9, _looks_on: 6, _presses_enter: 12, _erases: 3, _replaces_all: 3, _escapes: 4,
 		_picks_everyone: 3, _picks_someone: 4, _picks_the_party: 3, _picks_from_list: 3, _goes_on_to_camp: 3, _changes_party: 3, _to_and_from_menu: 2, _opens_with_slash: 1,
 	}
 	var all: Array[Callable] = []
@@ -316,6 +400,13 @@ func _reads() -> String:
 func _party_id() -> String: return UiState.the.party.get("id", "no party")
 func _cat() -> String: return "c%d" % _camp
 
+# Whom something is for that's written instead of what's in the field
+func _reads_anew() -> String:
+	var how_few := func(whom: String) -> int: return 0 if whom == "everyone" else 1 if "party" in whom else 2
+	return _reads() if how_few.call(_reads()) >= how_few.call(_picked_last) else _picked_last
+
+func _picks() -> void: _picked_last = _reads()
+
 # Mostly within one frame, as that's quicker
 func _put(text: String) -> void: await _letters(text, _chance.randf() < 0.1)
 
@@ -330,11 +421,17 @@ func _means(whom: String) -> void: for secret: String in _in_the_field(): _for[s
 # After "/w @Bee" it's for Bee, as it is for whoever a wrong command is
 func _types_secret() -> void:
 	var typed: String = chat._text
-	var whom := _reads()
+	var whom := _reads() if typed else _reads_anew()
 	if typed.begins_with("/w @Bee"): whom = "b"
 	elif typed.begins_with("/w @Cat"): whom = _cat()
 	elif typed.begins_with("/pc"): whom = _party_id()
 	await _put(" " + _secret(whom))
+	if typed.begins_with("/w @") or typed.begins_with("/pc"): _picks()
+
+# All of the line is something else at once, and not a command
+func _types_over() -> void:
+	_anew()
+	await _put(_secret(_reads_anew()))
 
 func _anew() -> void:
 	if chat._text: chat._field.select_all()
@@ -345,18 +442,21 @@ func _types_whisper() -> void:
 	var line := "/w @%s %s%s" % ["Bee" if whom == "b" else "Cat", "/me " if _chance.randf() < 0.3 else "", _secret(whom)]
 	if _chance.randf() < 0.5: await _put(line)
 	else: await _types(chat, line)
+	_picks()
 
 func _types_for_party() -> void:
 	_anew()
 	await _put("/pc " + _secret(_party_id()))
+	_picks()
 
 func _types_loud() -> void:
 	_anew()
-	await _put("/me " + _secret(_reads()))
+	await _put("/me " + _secret(_reads_anew()))
 
 func _types_begun() -> void:
 	_anew()
 	await _put(["/w @Bee ", "/w @Cat ", "/pc ", "/w @Bee", "/"][_chance.randi_range(0, 4)])
+	_picks()
 
 func _looks_back() -> void: _press(KEY_UP)
 func _looks_on() -> void: _press(KEY_DOWN)
@@ -364,13 +464,19 @@ func _escapes() -> void: _press(KEY_ESCAPE)
 
 func _presses_enter() -> void:
 	var before := UiState.the.chat
+	var is_pick: bool = chat._text.begins_with("/w") or chat._text.begins_with("/p")
 	_press(KEY_ENTER)
+	if is_pick: _picks()
 	# They were asked whether the party that they are in now should read it, and the next Enter says yes
 	if UiState.the.chat != before and UiState.the.chat[-1].parts[0].text == ChatTalk.OTHER_PARTY:
 		_means(UiState.the.party.id)
 		ChatTalk._asked_at = -ChatTalk.READING
 
-func _erases() -> void: for i in _chance.randi_range(1, 4): _press(KEY_BACKSPACE)
+func _erases() -> void:
+	for i in _chance.randi_range(1, 4):
+		# Whom it's for is in the field then, and taken away with it
+		if not chat._text: _picked_last = "everyone"
+		_press(KEY_BACKSPACE)
 
 func _replaces_all() -> void:
 	chat._field.select_all()
@@ -379,22 +485,26 @@ func _replaces_all() -> void:
 func _picks_everyone() -> void:
 	chat._write_to_everyone()
 	_means("everyone")
+	_picks()
 
 func _picks_someone() -> void:
 	var id: String = ["b%d" % _camp, _cat()][_chance.randi_range(0, 1)]
 	if not UiState.the.players.has(id): return
 	UiState.the.write_to(ChatTalk.whispered(id, UiState.the.players[id].name))
 	_means(Hears.who(id))
+	_picks()
 
 func _picks_the_party() -> void:
 	if not UiState.the.party: return
 	UiState.the.write_to()
 	_means(UiState.the.party.id)
+	_picks()
 
 func _picks_from_list() -> void:
 	_anew()
 	await _put(["/w @B", "/w @C", "/partyc"][_chance.randi_range(0, 2)])
 	_press(KEY_TAB)
+	_picks()
 
 # Bee comes along, Cat is another one each time
 func _goes_on_to_camp() -> void:
@@ -415,10 +525,13 @@ func _to_and_from_menu() -> void:
 	UiState.the.change({ &"phase": &"menu", &"players": {}, &"friends": _friend(null) })
 	await process_frame
 	chat.open()
+	if not chat._sent.is_walking(): _picks()
 	for i in _chance.randi_range(0, 2):
 		await process_frame
 		_press(KEY_UP)
-	if not chat.has_message(): ChatTalk.write_to_everyone()
+	if not chat.has_message():
+		ChatTalk.write_to_everyone()
+		_picks()
 	_camp += 1
 	UiState.the.change({ &"phase": &"playing" })
 	_set_camp()

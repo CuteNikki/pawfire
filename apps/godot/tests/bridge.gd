@@ -161,6 +161,13 @@ func both_ways() -> void:
 	is_equal([session.whisper_to.name, session.to_party, session.chat_opened], ["Bee", false, 1], "whom the interface writes to")
 	session.write_to_party()
 	is_equal([state.whisper_to, state.to_party, state.chat_opened], [{}, true, 2], "and the session")
+	# Only the player decides that everyone reads what they write, as the session forgets some on the way to another camp
+	for whom: Dictionary in [{ whisper_to = { id = "b", name = "Bee" }, to_party = false }, { whisper_to = {}, to_party = true }]:
+		session.update(whom)
+		session.update({ whisper_to = {}, to_party = false })
+		is_equal([[state.whisper_to, state.to_party], [session.whisper_to, session.to_party]], [whom.values(), whom.values()], "whoever was picked stays that")
+	state.change({ &"to_party": false })
+	is_equal([session.whisper_to, session.to_party], [{}, false], "until the player picks everyone")
 	session.update({ error = "Oh no" })
 	is_equal(state.error, "Oh no", "what went wrong")
 	state.change({ &"error": "", &"asking": { about = "block", id = "b", name = "Bee" } })

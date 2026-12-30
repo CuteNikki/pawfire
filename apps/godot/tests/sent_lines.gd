@@ -153,7 +153,7 @@ func _failed_in_private() -> void:
 	for line: String in ["/w @Dog hi", "  /w @Dog hi", "/msg dog hi", "/pc hi", "/r hi", "/w @Bee hi"]:
 		if "Bee" in line: Ui.game.relations = { b = "blocked" }
 		await _sends(line)
-		is_equal(chat._text, line, line + " is still there to be corrected")
+		is_equal(chat._text, line.strip_edges(), line + " is still there to be corrected")
 		await _types(chat, "")
 		is_equal([await _goes([KEY_UP]), await _goes([KEY_UP]), await _goes([KEY_DOWN])], ["hello", "hello", ""], line + " can't be brought back")
 	# The same if they were picked, and leave

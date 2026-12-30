@@ -267,7 +267,7 @@ func _another_party() -> void:
 func _slashes() -> void:
 	for line: String in ["/w @Bee ", "/r ", "/pc "]:
 		var reader := "party" if line == "/pc " else "b"
-		for message: String in ["/me loves you", "/roll", "/dice", "  /flip"]:
+		for message: String in ["/me loves you", "/roll", "/dice", "/flip"]:
 			await _begin()
 			UiState.the.change({ &"last_whisper": "b", &"party": _party("p") })
 			await _letters(line)
@@ -276,7 +276,7 @@ func _slashes() -> void:
 			is_equal(ChatTalk.who_sees(chat._text).on, false, "which others don't see")
 			await _enter()
 			is_equal([_read(), Ui.game.did, _now()], [[[], {}, {}, []], [], [message, reader]], line + message + " isn't sent to everyone")
-			is_equal(UiState.the.chat[-1].parts[0].text, ChatTalk.ONLY_FOR % ("your party" if reader == "party" else "Bee"), "and it says why")
+			is_equal(UiState.the.chat[-1].parts[0].text, Commands.EVERYONE_READS, "and it says why")
 			await _types(chat, "")
 			is_equal(chat._sent._lines, [], "nor can it come back once somebody else is picked")
 			# The player says that it's for everyone
@@ -292,21 +292,30 @@ func _slashes() -> void:
 		await _letters("/w @Cat hi")
 		await _enter()
 		is_equal(_read(), [[], { c = "hi" }, {}, []], line + "and then someone else")
-	# All of it at once is only a command that whispers, however its message begins
+	# All of it at once is the same as one letter after the other: whoever it's for is picked, and nobody hears what everyone would
 	for line: String in ["/w @Bee /me loves you", "/pc /roll"]:
 		await _begin()
 		UiState.the.change({ &"party": _party("p") })
 		await _types(chat, line)
-		is_equal(_now(), [line, "everyone"], line + " stays as it is")
-		for i in 2:
-			await _enter()
-			var message := line.get_slice(" /", 1)
-			is_equal(_read(), [[], {}, {}, ["/" + message] if i == 0 else ["/" + message, "/" + message]] if "pc" in line else [[], { b = "/" + message }, {}, []], line + " is only for them")
-			ChatTalk.write_to_everyone()
-			is_equal([await _goes([KEY_UP]), _reader()], [line, "party" if "pc" in line else "b"], line + " is brought back whole")
-	# Names can be in it
+		var now := ["/" + line.get_slice(" /", 1), "party" if "pc" in line else "b"]
+		is_equal(_now(), now, line + " is for them")
+		await _enter()
+		is_equal([_read(), Ui.game.did, _now()], [[[], {}, {}, []], [], now], line + " isn't sent, and stays")
+		is_equal(chat._suggested(), [], "nor suggested")
+		await _types(chat, "")
+		is_equal(await _goes([KEY_UP]), "", line + " isn't kept")
+		# The same if it's sent before they could be picked, as the cursor is still in the name
+		ChatTalk.write_to_everyone()
+		chat._text = line
+		await _enter()
+		is_equal([_read(), Ui.game.did, _now()], [[[], {}, {}, []], [], now], line + " isn't sent in one go either")
+		chat._text = line.get_slice(" /", 0) + " /volume @Cat 50"
+		ChatTalk.write_to_everyone()
+		await _enter()
+		is_equal([_read(), Ui.game.volumes, _now()], [[[], {}, {}, []], { c = 50 }, ["", now[1]]], "but other commands work")
+	# Names can be in a message
 	await _begin()
-	await _types(chat, "/w @Bee /me and @C")
+	await _types(chat, "/w @Bee you and @C")
 	is_equal(chat._suggested().map(func(one: Dictionary) -> bool: return one.get("is_mention", false)), [true], "whoever is mentioned")
 
 # The page of a phone has the field, and only hears a little later that something was taken out of it
