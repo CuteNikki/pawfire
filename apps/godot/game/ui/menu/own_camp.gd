@@ -20,7 +20,7 @@ var _line: Array[Array] = []
 var _asked := 0
 
 func mounted() -> void:
-	watch(&"is_moving", &"phase", &"account")
+	watch(&"is_moving", &"phase", &"account", &"bad_name")
 	watch_screen()
 	_follow(UiState.the.changed, func(name: StringName) -> void:
 		if name != &"account": return
@@ -31,6 +31,8 @@ func mounted() -> void:
 		_has_failed = false
 		_read())
 	_read()
+
+func seen() -> void: UiState.the.change({ &"bad_name": "" })
 
 func _now() -> float: return CampTime.calendar() + _ahead
 
@@ -55,9 +57,10 @@ func _send(details: Dictionary, events: Array) -> void:
 		var has_failed: bool = not await Ui.game.change_own_camp(line[0][0], line[0][1])
 		# What was waiting was for a camp of somebody who isn't here anymore
 		if not is_same(line, _line): return
-		_has_failed = has_failed
+		# With a name that isn't allowed, there's nothing wrong with the connection
+		_has_failed = has_failed and not UiState.the.bad_name
 		line.pop_front()
-		if _has_failed: await _read()
+		if has_failed: await _read()
 	rerender()
 
 func _change(part: Dictionary) -> void:

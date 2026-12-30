@@ -5,11 +5,14 @@ extends "res://tests/checks.gd"
 class Far extends UiExample:
 	var sent: Array[Dictionary] = []
 	var own: Array[Dictionary] = []
+	var refused := ""
 	func change_details(details: Dictionary) -> void: sent.append(details.duplicate(true))
 	func change_own_camp(details: Dictionary, _events: Array) -> bool:
 		own.append(details.duplicate(true))
+		UiState.the.change({ &"bad_name": "" })
 		await Engine.get_main_loop().create_timer(0.1).timeout
-		return true
+		if refused and details.get("name") == refused: UiState.the.change({ &"bad_name": refused })
+		return UiState.the.bad_name == ""
 	func answer() -> void: news(sent.back())
 	# As it comes from a server, where every number has a point
 	func news(details: Dictionary) -> void: super.change_details(JSON.parse_string(JSON.stringify(details)))
@@ -136,6 +139,21 @@ func _own() -> void:
 	_press("Voice chat")
 	await create_timer(0.4).timeout
 	is_equal([game.own.size(), game.own.back().name], [2, "Fern Nook"], "the same for one's own from elsewhere")
+	game.refused = "Something bad"
+	_type("Name", "Something bad")
+	_press("Voice chat")
+	await create_timer(0.4).timeout
+	_type("Name", "Something bad")
+	_field("Name").release_focus()
+	await create_timer(0.2).timeout
+	is_equal([_says(NameCalls.PROBLEM), _says(OwnCamp.PROBLEM)], [true, false], "a name that isn't allowed")
+	_press("Voice chat")
+	await _settle()
+	is_equal([_says(NameCalls.PROBLEM), _says(OwnCamp.PROBLEM)], [false, false], "is over with the next change, and never was about the connection")
+	await create_timer(0.4).timeout
+
+func _says(text: String) -> bool:
+	return ui.menu.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.replace(EvenLines.UNBROKEN, " ") == text and label.is_visible_in_tree())
 
 # What the switch says
 func _hears() -> bool:

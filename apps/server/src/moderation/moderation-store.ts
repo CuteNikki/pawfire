@@ -1,7 +1,5 @@
 import {
-  cleanText,
   isBan,
-  MAX_NAME_LENGTH,
   parseSavedLook,
   STAFF_ACTIONS,
   type Because,
@@ -22,6 +20,7 @@ import { holdIds, wholeIds } from '../accounts/ids';
 import { AT_IT } from '../camps/camp-history';
 import type { Database } from '../database';
 import { REMEMBERED } from '../recorder/voices';
+import { nameIn } from '../words/names';
 
 /** Whom something is about, whether they still play or not. Guests are only known by their browser. */
 export interface Whom extends Ids {
@@ -38,6 +37,8 @@ export interface Taken extends Whom, Because {
   at: Date;
   /** Null if it's for good. */
   until: Date | null;
+  /** What they tried to write, if that's what it's for by itself. */
+  tried?: string | null;
 }
 
 /** What someone who looks after the game did, besides measures and reports. */
@@ -86,6 +87,7 @@ interface MeasureRow extends WhomRow {
   lifted_by: string | null;
   created_at: Date;
   until: Date | null;
+  tried: string | null;
   is_on: boolean;
 }
 interface ReportRow extends WhomRow {
@@ -130,6 +132,7 @@ const takenOf = (row: MeasureRow): Taken => ({
   by: row.taken_by,
   at: row.created_at,
   until: row.until,
+  tried: row.tried,
 });
 
 function soundOf({ reason, has_sound, created_at }: ReportRow): Report['sound'] {
@@ -174,15 +177,15 @@ export class ModerationStore {
 
   /** Says whom it's about in the end: they may have connected the other one of Discord and Steam just now. */
   async add(taken: Taken): Promise<Ids> {
-    const { id, measure, browser, name, look, reason, note, by, at, until } = taken;
+    const { id, measure, browser, name, look, reason, note, by, at, until, tried = null } = taken;
     const sql = await this.database.get();
     return sql.begin(async (step) => {
       await holdIds(step);
       const ids = await wholeIds(step, taken);
       await step`
-        INSERT INTO measures (id, measure, discord_id, steam_id, browser, name, look, reason, note, taken_by, created_at, until)
+        INSERT INTO measures (id, measure, discord_id, steam_id, browser, name, look, reason, note, taken_by, created_at, until, tried)
         VALUES (${id}, ${measure}, ${ids.discordId}, ${ids.steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb,
-          ${reason}, ${note}, ${by}, ${at}, ${until})`;
+          ${reason}, ${note}, ${by}, ${at}, ${until}, ${tried})`;
       return ids;
     });
   }
@@ -217,6 +220,7 @@ export class ModerationStore {
         isGuest: isGuest(taken),
         liftedBy: row.lifted_by,
         isOn: isBan(measure) && row.is_on,
+        tried: row.tried,
       };
     });
   }
@@ -395,7 +399,7 @@ export class ModerationStore {
     const sql = await this.database.get();
     const rows: { id: string; name: string | null; look: unknown }[] = await sql`
       SELECT id, save->>'name' AS name, save->'look' AS look FROM accounts WHERE is_moderator ORDER BY created_at`;
-    return rows.map(({ id, name, look }) => ({ id, name: cleanName(name), look: parseSavedLook(look) }));
+    return rows.map(({ id, name, look }) => ({ id, name: nameIn(name), look: parseSavedLook(look) }));
   }
 
   /** Whether that changed anything. */
@@ -411,7 +415,7 @@ export class ModerationStore {
     const sql = await this.database.get();
     const [row]: { name: string | null; look: unknown }[] = await sql`
       SELECT save->>'name' AS name, save->'look' AS look FROM accounts WHERE id = ${account}`;
-    return { name: cleanName(row?.name), look: parseSavedLook(row?.look) };
+    return { name: nameIn(row?.name), look: parseSavedLook(row?.look) };
   }
 
   async idsOf(account: string): Promise<Ids> {
@@ -425,8 +429,6 @@ export class ModerationStore {
     const sql = await this.database.get();
     const [row]: { name: string | null }[] =
       await sql`SELECT save->>'name' AS name FROM accounts WHERE id = ${account}`;
-    return cleanName(row?.name);
+    return nameIn(row?.name);
   }
 }
-
-const cleanName = (name: string | null | undefined) => cleanText(name ?? '', MAX_NAME_LENGTH) || 'Someone';

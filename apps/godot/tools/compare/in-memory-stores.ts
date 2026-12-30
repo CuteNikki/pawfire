@@ -214,8 +214,8 @@ Object.assign(ModerationStore.prototype, {
   async lift(id: string, by: string) { for (const one of measures) if (one.id === id) one.liftedBy ??= (one.liftedAt = Date.now(), by); },
   async measures() {
     return measures.map((one) => {
-      const { id, measure, name, look, reason, note, by, at, until, discordId, steamId, liftedBy } = one;
-      return { id, measure, name, look, reason, note, by, at: at.getTime(), until: until?.getTime() ?? null, isGuest: !discordId && !steamId, liftedBy, isOn: isOn(one) };
+      const { id, measure, name, look, reason, note, by, at, until, discordId, steamId, liftedBy, tried = null } = one;
+      return { id, measure, name, look, reason, note, by, at: at.getTime(), until: until?.getTime() ?? null, isGuest: !discordId && !steamId, liftedBy, isOn: isOn(one), tried };
     });
   },
   async addReport(whom: any, { reason, note }: any, by: string, camp: string, lines: string[]) {

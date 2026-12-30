@@ -60,6 +60,13 @@ const TOO_MUCH = {
   guest: 'Too many messages come from your network right now. Try again in a few minutes, or sign in.',
   account: 'You wrote too many messages. Try again in a few minutes.',
 };
+/** What someone gets by itself who writes a hateful word, and by whom that is for the others. Every game knows the reason. */
+const AUTOMATIC = {
+  measure: 'chat',
+  reason: 'other',
+  note: "a word that isn't allowed here",
+  by: 'Automatic',
+} as const;
 /** How often they hear it at most, in ms. */
 const TELLS = 5000;
 
@@ -97,6 +104,8 @@ const isSame = (one: Ids, other: Ids | null) =>
   other !== null &&
   ((one.discordId !== null && one.discordId === other.discordId) ||
     (one.steamId !== null && one.steamId === other.steamId));
+/** Until when, which can be forever. */
+const lasts = ({ until }: Taken) => until?.getTime() ?? Infinity;
 const barOf = ({ reason, note, until }: Taken): Bar => ({ reason, note, until: until?.getTime() ?? null });
 
 /** Looks after the whole game: who can't play, talk or write, who does something about it, and what gets reported. */
@@ -109,6 +118,8 @@ export class Moderation {
   private bans = new Map<string, Taken>();
   /** What else tells banned players apart, by the ids of their bans. Addresses are never written down. */
   private passing: PassingBlocks;
+  /** From where the automatic bans came that are on, by their ids. Only one from each place is in the list. */
+  private automatic = new Map<string, { place: string; isInList: boolean }>();
   /** When someone was last reported, by who did and who it was. */
   private reported = new Map<string, number>();
   /** Those who left a while ago or can't be seen anymore. */
@@ -157,7 +168,7 @@ export class Moderation {
       this.cleanAt = now + CLEAN;
       this.store.clean().catch((error: unknown) => console.error('Deleting what is long over:', error));
     }
-    for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.end(ban);
+    for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.runOut(ban);
     for (const [who, at] of this.reported) if (now - at > REPORTED) this.reported.delete(who);
     for (const [who, at] of this.unseen) if (now - at > SAME_VISIT) this.unseen.delete(who);
     this.left.goOn(now);
@@ -173,11 +184,10 @@ export class Moderation {
 
   /** What keeps someone from something, if anything does: what lasts the longest. */
   private banOf(who: Person, kind: Ban) {
-    const until = (ban: Taken) => ban.until?.getTime() ?? Infinity;
     return this.bans
       .values()
-      .filter((ban) => ban.measure === kind && until(ban) > this.now() && this.isAbout(ban, who))
-      .reduce<Taken | null>((longest, ban) => (longest && until(longest) >= until(ban) ? longest : ban), null);
+      .filter((ban) => ban.measure === kind && lasts(ban) > this.now() && this.isAbout(ban, who))
+      .reduce<Taken | null>((longest, ban) => (longest && lasts(longest) >= lasts(ban) ? longest : ban), null);
   }
 
   private barsOf(who: Person) {
@@ -189,12 +199,21 @@ export class Moderation {
     return bars;
   }
 
+  /**
+   * What else to tell someone by who is banned. Where they are only counts if a person banned them: others may well be there too, such as
+   * at a school, and nobody has looked at an automatic one.
+   */
+  private remember(ban: Taken, who: Person) {
+    const address = typeof ban.tried === 'string' ? null : who.address;
+    this.passing.add(ban.id, { ...tracesOf(who), address, name: who.name, look: who.look }, this.here);
+  }
+
   /** Whether someone can play. If not, they hear why. */
   letsIn(who: Person, send: (event: ServerEvent) => void) {
     const ban = this.banOf(who, 'game');
     if (!ban) return true;
     // They may try again as a guest, or from somewhere else
-    this.passing.add(ban.id, { ...tracesOf(who), name: who.name, look: who.look }, this.here);
+    this.remember(ban, who);
     send({ type: 'measure', measure: 'game', lifted: false, ...barOf(ban) });
     return false;
   }
@@ -526,10 +545,18 @@ export class Moderation {
       at,
       until,
     };
+    this.begin(taken, visits);
+    this.fillIn(await this.store.add(taken));
+    if ('report' in target) await this.handleReport(by, target.report);
+    return 'done';
+  }
+
+  /** From now on it counts for them, wherever they are. They hear about it. */
+  private begin(taken: Taken, visits: readonly Visit[]) {
+    const { measure, reason, note, until } = taken;
     if (isBan(measure)) {
       this.bans.set(taken.id, taken);
-      for (const visit of visits)
-        this.passing.add(taken.id, { ...tracesOf(visit), name: visit.name, look: visit.look }, this.here);
+      for (const visit of visits) this.remember(taken, visit);
     }
     for (const visit of visits) {
       visit.send({ type: 'measure', measure, reason, note, until: until?.getTime() ?? null, lifted: false });
@@ -539,15 +566,47 @@ export class Moderation {
     }
     // A warning or being sent out is about what they did at a camp
     for (const one of isBan(measure) ? this.waiting.values() : []) {
-      if (!this.isWhom(one, whom)) continue;
+      if (!this.isWhom(one, taken)) continue;
       one.send({ type: 'measure', measure, reason, note, until: until?.getTime() ?? null, lifted: false });
       if (measure === 'game') one.close(CLOSE_BANNED, 'They are banned');
       else one.send({ type: 'bars', bars: this.barsOf(one) });
     }
     if (measure === 'voice') this.renewVoice(visits);
-    this.fillIn(await this.store.add(taken));
-    if ('report' in target) await this.handleReport(by, target.report);
-    return 'done';
+  }
+
+  /**
+   * Someone tried to write a hateful word, so they can't write for an hour, also if it's not the first time. More is for people to decide,
+   * who see what it was and can end it. Those who look after the game may well quote someone.
+   */
+  silence(player: string, tried: string) {
+    const me = this.visits.get(player) ?? this.waiting.get(player);
+    if (!me || me.visitor?.role) return;
+    const at = new Date(this.now());
+    const until = new Date(at.getTime() + HOUR);
+    const taken: Taken = { ...whomOf(me), ...AUTOMATIC, id: crypto.randomUUID(), at, until, tried };
+    // Before anything else they write is looked at. Also from the menu, they may come back as another guest.
+    this.remember(taken, me);
+    const here = this.visits.get(player);
+    const visits = this.visitsOf(taken);
+    // Without anything to know them by, they are still there
+    this.begin(taken, here && !visits.includes(here) ? [here] : visits);
+    // They could come from the same place a hundred times, which would leave no room in the list for anything else
+    const place = placeOf(tracesOf(me));
+    const isInList = this.automaticFrom(place).length === 0;
+    this.automatic.set(taken.id, { place, isInList });
+    if (isInList) this.writeDown(taken);
+  }
+
+  /** The automatic bans that are on for whoever wrote something from there. */
+  private automaticFrom(place: string | undefined) {
+    return [...this.automatic].flatMap(([id, one]) => (one.place === place ? (this.bans.get(id) ?? []) : []));
+  }
+
+  private writeDown(ban: Taken) {
+    this.store
+      .add(ban)
+      .then((ids) => this.fillIn(ids))
+      .catch((error: unknown) => console.error('Writing down an automatic ban:', error));
   }
 
   private async roleFor(whom: Ids): Promise<Role | null> {
@@ -578,11 +637,17 @@ export class Moderation {
   private end(ban: Taken) {
     const those = this.everyone.filter((one) => this.isAbout(ban, one));
     this.bans.delete(ban.id);
+    this.automatic.delete(ban.id);
     this.passing.clear(ban.id);
     const { measure, reason, note } = ban;
     for (const one of those) {
-      // There may be another one
-      if (!isBan(measure) || this.banOf(one, measure)) continue;
+      if (!isBan(measure)) continue;
+      const other = this.banOf(one, measure);
+      if (other) {
+        // They only knew of what lasted the longest
+        if (lasts(ban) >= lasts(other)) one.send({ type: 'bars', bars: this.barsOf(one) });
+        continue;
+      }
       one.send({ type: 'measure', measure, reason, note, until: null, lifted: true });
       one.send({ type: 'bars', bars: this.barsOf(one) });
       const visit = this.visits.get(one.player);
@@ -590,11 +655,23 @@ export class Moderation {
     }
   }
 
-  /** Ends a ban early. */
+  /** The time of a ban is over. If it was in the list for others from the same place, one of them is now, so that they can be ended. */
+  private runOut(ban: Taken) {
+    const { place, isInList } = this.automatic.get(ban.id) ?? {};
+    this.end(ban);
+    const next = isInList && this.automaticFrom(place).find(({ until }) => until && until.getTime() > this.now());
+    if (!place || !next) return;
+    this.automatic.set(next.id, { place, isInList });
+    this.writeDown(next);
+  }
+
+  /** Ends a ban early, and the others that it's in the list for. */
   async lift(by: Visitor, id: string) {
     const ban = this.bans.get(id);
     if (!ban) return false;
+    const others = this.automaticFrom(this.automatic.get(id)?.place);
     this.end(ban);
+    for (const other of others) if (other.id !== id) this.end(other);
     await this.store.lift(id, await this.nameOf(by));
     return true;
   }

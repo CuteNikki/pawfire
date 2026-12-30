@@ -25,8 +25,10 @@ func _init() -> void:
 static func _now() -> float: return Time.get_ticks_msec()
 
 func mounted() -> void:
-	watch(&"error", &"is_moving", &"phase")
+	watch(&"error", &"is_moving", &"phase", &"bad_name")
 	watch_screen()
+
+func seen() -> void: UiState.the.change({ &"bad_name": "" })
 
 func _pick(tab: String) -> void:
 	_tab = tab
@@ -34,6 +36,7 @@ func _pick(tab: String) -> void:
 
 func _change(details: Dictionary) -> void:
 	_details = _details.merged(details, true)
+	if details.has("name"): UiState.the.change({ &"bad_name": "" })
 	rerender()
 
 func _change_sky(event: Dictionary) -> void:
@@ -50,7 +53,8 @@ func _create() -> void:
 	rerender()
 	var camp := await Ui.game.make_camp(_details, _changes)
 	_is_busy = false
-	_has_failed = camp.is_empty()
+	# That says more
+	_has_failed = camp.is_empty() and not UiState.the.bad_name
 	rerender()
 	if camp: props.join.call(CampList.target_of(camp))
 

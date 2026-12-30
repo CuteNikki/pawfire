@@ -125,6 +125,14 @@ who plays (`/announce`), and decide on everyone's camp under Escape > Camp: its 
 Bans are for the account at Discord and at Steam, both if the player has connected them, so deleting the account at Pawfire doesn't end them, and coming back as a guest doesn't either. Guests are
 known by the id their game made up, and by their IP address for a day, which is only kept in memory.
 
+A few hateful words get to nobody, wherever they are written. The server looks for them however they are spelled, and whoever writes one can't
+write for an hour. That's a ban like any other: it's by "Automatic", has what they tried to write, and can be ended under Escape > Game
+moderation > Bans. Unlike those that people give, it's only for the account and the browser, never for the IP address, as others may be there
+who did nothing. Several from one address are one entry in the list, and ending it ends all of them. If it may be a coincidence, such as with
+spaces between the letters, or a word that has another meaning as well, the line only isn't sent. The words are in
+`apps/server/src/words/hateful-words.ts`, with what belongs in there and what doesn't. Those who look after the game are never banned by it.
+Names of players and camps can't have them either, apart from the few that are names, such as Kike. Whoever has one like that already is Someone for the others, until they pick another.
+
 Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Join unseen,
 next to a report, takes whoever looks into it right next to that player, wherever they are, without anyone seeing it. If the report is about
 the voice chat, they also hear those around them, until they show themselves, go somewhere else or the report is done. Otherwise nobody
