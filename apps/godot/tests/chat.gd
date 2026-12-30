@@ -73,6 +73,10 @@ func field() -> void:
 	is_equal(session.chat.lines.size(), 0, "none of it goes along")
 	session.free()
 
+# A game whose server hears everything, as nothing is sent while there's no connection
+class Heard extends PawfireGame:
+	func is_heard() -> bool: return true
+
 # Whoever writes too much at once is told so, and keeps what they wrote. What the server would leave out isn't sent.
 func too_quick() -> void:
 	var pace := ChatPace.new()
@@ -84,7 +88,7 @@ func too_quick() -> void:
 	root.add_child(session)
 	session.update({ phase = "playing", you = "me", camp = { about = Camps.EVERYONES_CAMP, mayChange = false }, players = { me = { id = "me", name = "Ada", look = session.look, role = null, number = 0.0 } } })
 	var before := Ui.game
-	Ui.game = PawfireGame.new(session)
+	Ui.game = Heard.new(session)
 	UiState.the.change({ &"phase": "playing", &"you": "me", &"players": session.players })
 	for i in Protocol.CHATS.most: is_equal(ChatTalk.send("hello %d" % i), { text = "", closes = true }, "message %d goes out" % i)
 	is_equal(ChatTalk.send("one more"), { text = "one more", closes = false }, "the next one stays in the field")
