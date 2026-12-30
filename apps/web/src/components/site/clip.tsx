@@ -21,6 +21,7 @@ export const Clip = ({
 }: { name: Name } & Omit<ComponentProps<typeof Film>, 'wide' | 'poster'>) => (
   <Film
     wide={`/pictures/${name}`}
+    hasSmall
     poster={newest(`/pictures/${name}.webp`)}
     aria-label={FILMS[name]}
     className={cn(className, FACES[name])}

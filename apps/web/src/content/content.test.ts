@@ -65,7 +65,8 @@ test('every icon exists', () => {
 
 test('every film and picture is there', () => {
   for (const film of Object.keys(facts.FILMS)) {
-    for (const ending of ['av1.mp4', 'mp4', 'webp']) expect(existsSync(join(PICTURES, `${film}.${ending}`))).toBe(true);
+    for (const ending of ['.av1.mp4', '.mp4', '.webp', '-small.av1.mp4', '-small.mp4'])
+      expect(existsSync(join(PICTURES, `${film}${ending}`))).toBe(true);
   }
   for (const picture of Object.keys(facts.PICTURES)) expect(existsSync(join(PICTURES, `${picture}.webp`))).toBe(true);
 });

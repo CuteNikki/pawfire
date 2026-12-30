@@ -12,17 +12,28 @@ interface Props extends ComponentProps<'video'> {
   wide: string;
   /** For screens that are higher than wide. */
   tall?: string;
+  /** Whether there's a smaller one of `wide`, with `-small` in its name. */
+  hasSmall?: boolean;
   isPlaying?: boolean;
 }
 
-/** Whether a browser can play the smaller kind of films. */
+/** How wide the smaller ones are. */
+const SMALL = 1280;
+/** Nobody sees more than two points to a pixel in something that moves, or a film that's this little too small. */
+const [SHARPEST, STRETCH] = [2, 1.1];
+/** Whether the smaller one fills its place, which cuts off what sticks out of it. */
+function fitsSmall({ clientWidth, clientHeight }: HTMLVideoElement) {
+  const across = Math.max(clientWidth, (clientHeight * 16) / 9);
+  return across * Math.min(devicePixelRatio, SHARPEST) <= SMALL * STRETCH;
+}
+/** Whether a browser can play the kind of films that takes half as much to load. */
 const playsAv1 = (film: HTMLVideoElement) => film.canPlayType('video/mp4; codecs="av01.0.12M.08"') === 'probably';
 
 /** Waits with the picture, too. React's types don't know yet that films can. */
 const LAZY = { loading: 'lazy' };
 
 /** A film without sound, which only plays in the middle of the screen, and never for those who want less motion. */
-export function Film({ wide, tall, isPlaying = true, className, ...props }: Props) {
+export function Film({ wide, tall, hasSmall = false, isPlaying = true, className, ...props }: Props) {
   const film = useRef<HTMLVideoElement>(null);
   const isNear = useSeen(film, '50% 0px');
   const isInMiddle = useSeen(film, MIDDLE);
@@ -36,7 +47,8 @@ export function Film({ wide, tall, isPlaying = true, className, ...props }: Prop
   useEffect(() => {
     const element = film.current;
     if (!element || !isWanted) return;
-    const file = newest(`${name}${playsAv1(element) ? '.av1' : ''}.mp4`);
+    const size = hasSmall && fitsSmall(element) ? '-small' : '';
+    const file = newest(`${name}${size}${playsAv1(element) ? '.av1' : ''}.mp4`);
     // Only its beginning is loaded until it plays
     if (element.getAttribute('src') !== file) element.src = file;
     if (!plays) return;
@@ -44,7 +56,7 @@ export function Film({ wide, tall, isPlaying = true, className, ...props }: Prop
     element.play().catch(() => {});
     // Also when someone leaves the page, which would go on playing it unseen
     return () => element.pause();
-  }, [isWanted, plays, name]);
+  }, [isWanted, plays, name, hasSmall]);
 
   return (
     <video
