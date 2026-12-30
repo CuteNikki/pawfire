@@ -7,6 +7,7 @@ func run() -> void:
 	field()
 	await typed_field()
 	writing()
+	await picked()
 
 func loudness() -> void:
 	var friend := func(id: String, player: Variant, member: Variant) -> Dictionary: return { id = id, player = player, member = member }
@@ -90,6 +91,31 @@ func typed_field() -> void:
 	await process_frame
 	is_equal(heard.count("/me"), 1, "which is only told once")
 	typed.free()
+
+# Whom the next line is for, in the menu and from there to a camp
+func picked() -> void:
+	var state := UiState.the
+	var bee := { id = "b", name = "Bee" }
+	state.change({ &"phase": &"menu", &"my_name": "Ada", &"party": {}, &"friends": {}, &"whisper_to": bee, &"to_party": false })
+	ChatTalk.pick_reader(true)
+	is_equal(state.whisper_to, bee, "what's written to someone stays theirs")
+	ChatTalk.pick_reader()
+	is_equal([state.whisper_to, ChatTalk.needs_reader()], [{}, true], "but nobody from a camp is there in the menu")
+	state.change({ &"to_party": true })
+	ChatTalk.pick_reader()
+	is_equal(state.to_party, false, "nor a party that ended")
+	Ui.game = UiGame.new()
+	var ui := GameUi.new()
+	root.add_child(ui)
+	state.change({ &"to_party": true })
+	ui.chat.open("only for the party")
+	ui.menu.join({})
+	is_equal(state.to_party, true, "a message that isn't sent yet isn't for the camp")
+	ui.chat._text = ""
+	ui.menu.join({})
+	is_equal(state.to_party, false, "without one, everyone at the camp is there to talk to")
+	ui.queue_free()
+	await process_frame
 
 func _press(key: Key, letter := "") -> void:
 	var event := InputEventKey.new()

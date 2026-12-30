@@ -141,8 +141,6 @@ func block_player(player: String, called: String) -> void:
 	var answer := await session.api.send("POST", BLOCKS, { player = player })
 	read()
 	var result: String = answer.get("result", "")
-	# Whatever they were writing to them
-	if result in ["blocked", "guest"] and session.whisper_to.get("id") == player: session.update({ whisper_to = {} })
 	match result:
 		"blocked": session.chat.add_about(who, "You blocked {name}")
 		"guest": session.chat.add_about(who, "You blocked {name} for a day, as they play without an account")

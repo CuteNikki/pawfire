@@ -56,10 +56,13 @@ static func others() -> Array:
 # There's nobody around in the menu to talk to, so it has to be clear first who it's for
 static func needs_reader() -> bool: return UiState.the.is_in_menu() and not UiState.the.whisper_to and not UiState.the.to_party
 
-# Whoever wrote last is who an answer is for
-static func pick_reader() -> void:
-	if not needs_reader(): return
+# Whoever wrote last is who an answer is for, unless there's a message already, which is only for whom it was written to
+static func pick_reader(has_message := false) -> void:
 	var state := UiState.the
+	# Nobody from the camp that the player left is there to write to, nor is a party that ended
+	var is_gone: bool = state.is_in_menu() and (not state.whisper_to.get("friend") if state.whisper_to else state.to_party and not state.party)
+	if is_gone and not has_message: write_to_everyone()
+	if not needs_reader(): return
 	var known := circle()
 	var tone := ""
 	for line: Dictionary in state.chat: if line.tone in ["party", "whisper"]: tone = line.tone
@@ -67,6 +70,8 @@ static func pick_reader() -> void:
 	for one: Dictionary in known.elsewhere: if not friend and _is_last(one): friend = one
 	var is_for_party: bool = known.party and not (tone == "whisper" and friend)
 	state.change({ &"to_party": is_for_party, &"whisper_to": {} if is_for_party else friend })
+
+static func write_to_everyone() -> void: UiState.the.change({ &"whisper_to": {}, &"to_party": false })
 
 # --- Commands
 

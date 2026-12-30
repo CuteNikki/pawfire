@@ -35,6 +35,8 @@ func run() -> void:
 	await is_shown("make_friends")
 	await have_a_party()
 	await is_shown("have_a_party")
+	await keep_secrets()
+	await is_shown("keep_secrets")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await have_help_with_a_camp()
@@ -297,6 +299,90 @@ func have_a_party() -> void:
 	await until(func() -> bool: return ada.party.is_empty(), "and out")
 	type(bee, "/party disband")
 	await until(func() -> bool: return bee.party.is_empty(), "it's over")
+
+# What's written while someone was picked never goes to everyone by itself, whatever happened to them
+func keep_secrets() -> void:
+	var public := []
+	ada.heard.connect(func(event: Dictionary, _arrived: float) -> void: if event.type == "chat" and not event.has("to"): public.append(event.text))
+	var stays := func(what: String) -> void: is_equal(ChatTalk.send(what), { text = what, closes = false }, "'%s' stays in the field" % what)
+	var goes := func(what: String) -> void: is_equal(ChatTalk.send(what), { text = "", closes = true }, "'%s' is sent" % what)
+	const GONE := "They aren't there anymore, so they didn't get that"
+	const CLOSED := "Bee doesn't take whispers right now, so they didn't get that"
+	const NEWS := "Now everyone may know"
+	await until(func() -> bool: return ada.players.has(cat.you) and ada.players.has(bee.you), "all at everyone's camp")
+
+	# On its way while they leave
+	goes.call("/w cat psst")
+	await says(cat, "psst")
+	var was := cat.you
+	cat.leave()
+	await until(func() -> bool: return not ada.players.has(was), "Cat left")
+	game.whisper("crossed", was)
+	await says(ada, GONE)
+	stays.call("after Cat left")
+	cat.join({})
+	await until(func() -> bool: return cat.phase == "playing" and ada.players.has(cat.you), "Cat is back")
+	stays.call("after Cat came back")
+
+	# Those at the camp who take none
+	await bee.accounts.change_privacy({ whispers = "nobody" })
+	goes.call("/w bee hello")
+	await says(ada, CLOSED)
+	goes.call("hello again")
+	await until(func() -> bool: return lines_of(ada).count(CLOSED) == 1 and ada.chat.lines[-1].tone == "error", "nor this one")
+	await bee.accounts.change_privacy({ whispers = "everyone" })
+
+	# Another camp
+	goes.call("/w cat over here")
+	ada.move_to_camp({ code = (await ada.camp_calls.read_own()).camp.code, name = "" })
+	await until(func() -> bool: return not ada.is_moving and not Camps.is_hub(ada.camp.about), "Ada goes home")
+	stays.call("after moving")
+
+	# A party that takes someone along from the menu, and ends
+	bee.party_calls.create()
+	await until(func() -> bool: return not bee.party.is_empty(), "a party of Bee's")
+	bee.party_calls.invite(bee.friends.friends[0].id, "Ada")
+	await until(func() -> bool: return ada.party_invites.size() == 1, "for Ada")
+	type(ada, "/party join bee")
+	await until(func() -> bool: return bee.party.members.size() == 2, "who joins")
+	await ada.party_calls.set_comes_along(true)
+	ada.leave()
+	await until(func() -> bool: return game.is_heard() and FriendCalls.status_of(bee.friends.friends[0]) == "In the menu", "from the menu")
+	ChatTalk.send("/pc")
+	goes.call("before going along")
+	await says(bee, "before going along")
+	bee.leave()
+	await until(func() -> bool: return bee.phase == "menu" and bee.party.get("members", []).size() == 2, "Bee is in the menu, too")
+	bee.join({})
+	await until(func() -> bool: return ada.phase == "playing", "goes along")
+	goes.call("after going along")
+	await says(bee, "after going along")
+	type(bee, "/party disband")
+	await until(func() -> bool: return ada.party.is_empty(), "over")
+	stays.call("after the party")
+
+	# Someone who isn't a friend anymore, and isn't here
+	await until(func() -> bool: return ada.friends.friends[0].player == bee.you, "known to be here")
+	goes.call("/w bee here")
+	bee.leave()
+	await until(func() -> bool: return FriendCalls.status_of(ada.friends.friends[0]) == "In the menu", "Bee left")
+	goes.call("to the menu")
+	await says(bee, "to the menu")
+	await ada.friend_calls.drop(ada.friends.friends[0].id)
+	await until(func() -> bool: return ada.friends.friends.is_empty(), "no friends")
+	ChatTalk.send("after being friends")
+	await process_frame
+	is_equal([public, UiState.the.whisper_to.name], [[], "Bee"], "nobody else reads any of it")
+
+	ChatTalk.write_to_everyone()
+	goes.call(NEWS)
+	await until(func() -> bool: return public == [NEWS], "until Ada wants that")
+	bee.join({})
+	await until(func() -> bool: return ada.players.has(bee.you), "Bee is here")
+	type(ada, "/friend add @bee")
+	await until(func() -> bool: return bee.friends.get("asking", []).size() == 1, "asked again")
+	type(bee, "/friend accept Ada")
+	await until(func() -> bool: return ada.friends.friends.size() == 1, "friends again")
 
 func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code

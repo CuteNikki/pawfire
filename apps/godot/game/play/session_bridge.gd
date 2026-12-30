@@ -48,12 +48,20 @@ func _hear(what: StringName) -> void:
 		if not what in _waiting: _waiting.append(what)
 		return
 	flush()
+	if what in [&"whisper_to", &"to_party"]: _keep_reader()
 	copy([what])
 
 func flush() -> void:
 	var parts := _waiting
 	_waiting = []
 	copy(parts)
+
+# Only the player decides that everyone reads what they write. Whoever was picked stays that, also when they left, the party ended or
+# it's another camp by now: ChatTalk says then that they can't be written to.
+func _keep_reader() -> void:
+	if session.whisper_to or session.to_party: return
+	session.whisper_to = UiState.the.whisper_to
+	session.to_party = UiState.the.to_party
 
 func _hear_interface(what: StringName) -> void: if what in PICKED: session.update({ what: UiState.the.get(what) })
 
