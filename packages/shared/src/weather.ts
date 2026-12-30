@@ -23,6 +23,9 @@ const CHANCES: Record<Nature, Record<Weather, number>> = {
   winter: { clear: 0.42, cloudy: 0.18, rain: 0, storm: 0, fog: 0.06, snow: 0.27, blizzard: 0.07 },
 };
 
+/** What nobody would see the fireworks in, so it only comes to New Year if someone picks it. */
+const HIDES_FIREWORKS: readonly Weather[] = ['fog', 'blizzard'];
+
 /** Lightning comes at some time in each of these, or not at all, in ms. */
 const LIGHTNING = { every: 8000, chance: 0.9, latest: 0.85 };
 /** How far away lightning may be, from 0 to 1, to strike right off the beach, and to be seen as more than a glow in the clouds. */
@@ -64,7 +67,8 @@ export function weatherAt(weather: CampWeather, season: Season, now: number): We
   if (spell <= 0) return 'clear';
   let left = createRandom(seed + spell)();
   const chances = CHANCES[natureOf(season)];
-  return WEATHERS.find((weather) => (left -= chances[weather]) < 0) ?? 'clear';
+  const found = WEATHERS.find((weather) => (left -= chances[weather]) < 0) ?? 'clear';
+  return season === 'newyear' && HIDES_FIREWORKS.includes(found) ? 'clear' : found;
 }
 
 /** Makes its spells longer or shorter, beginning with the current one. */
