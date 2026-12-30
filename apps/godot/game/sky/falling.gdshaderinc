@@ -1,6 +1,7 @@
 // What rain and snow have in common: a box around the player that repeats, where each drop or flake has its own place, and roofs
 // that keep them out. The rest of the numbers are from precipitation.gd.
 #include "res://game/sky/colors.gdshaderinc"
+#include "res://game/sky/lamplight.gdshaderinc"
 
 global uniform vec3 daylight;
 

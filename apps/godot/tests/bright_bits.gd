@@ -4,6 +4,8 @@ extends "res://tests/checks.gd"
 const GROUND := "res://game/island/settled.gdshaderinc"
 # The ground is up to this much brighter in places, see terrain.gdshader
 const BRIGHTEST := 1.03
+# Small things in the air that aren't lit like the rest
+const UNLIT: Array[String] = ["sky/rain", "sky/snow", "sky/spindrift", "sky/splash", "island/drop", "island/steam"]
 
 # Only writes down their colors
 class Written extends Particles:
@@ -13,6 +15,17 @@ class Written extends Particles:
 
 func run() -> void:
 	_snow()
+	_by_a_fire()
+
+# At night they'd be dark specks in front of a fire that only the ground knows about. Once for each corner is enough for them, and for
+# each pixel would cost too much.
+func _by_a_fire() -> void:
+	for what in UNLIT:
+		var code := FileAccess.get_file_as_string("res://game/%s.gdshader" % what)
+		var corners := code.find("void vertex()")
+		var pixels := code.find("void fragment()")
+		is_true(corners >= 0 and code.substr(corners, pixels - corners).contains("daylight + lamplight("), "%s is lit by a fire as well as by the day" % what)
+		is_true(not code.substr(pixels).contains("lamplight("), "%s doesn't look for fires at every pixel" % what)
 
 func _snow() -> void:
 	var found := RegEx.create_from_string("SNOW = vec3\\((.*?), (.*?), (.*?)\\)").search(FileAccess.get_file_as_string(GROUND))

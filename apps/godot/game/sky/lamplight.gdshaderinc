@@ -1,0 +1,30 @@
+// The light of fires and lamps for what's `unshaded` and only as bright as the day otherwise, such as rain and snow in the air, which
+// would be dark specks in front of a fire at night. The same numbers as in game/light.gdshaderinc, but from all sides alike, as
+// something so small shows no side of its own. For `vertex()`, once for each corner, or with the middle of something.
+global uniform vec4 fire_at;
+global uniform vec4 fire_light;
+global uniform vec4 lamp_at;
+global uniform vec4 lamp_light;
+global uniform sampler2D lamps : filter_nearest, repeat_disable;
+global uniform int lamp_count;
+// From 0 by day, when none of it is seen, to 1 at night
+global uniform float dark;
+
+// What something small gets of the light that something flat would get right in front of a lamp
+const float CATCHES = 0.4;
+// It gets no brighter than this close to the middle of a flame, in metres
+const float CLOSEST = 0.5;
+
+vec3 light_of(vec4 lamp, vec4 light, vec3 spot) {
+	float gone = max(distance(lamp.xyz, spot), CLOSEST);
+	float part = gone / lamp.w;
+	float left = max(1.0 - part * part * part * part, 0.0);
+	return light.rgb * left * left * pow(gone, -light.a);
+}
+
+vec3 lamplight(vec3 spot) {
+	if (dark <= 0.0) return vec3(0.0);
+	vec3 light = light_of(fire_at, fire_light, spot) + light_of(lamp_at, lamp_light, spot);
+	for (int i = 0; i < lamp_count; i++) light += light_of(texelFetch(lamps, ivec2(i * 3, 0), 0), texelFetch(lamps, ivec2(i * 3 + 1, 0), 0), spot);
+	return light * CATCHES * dark;
+}

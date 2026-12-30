@@ -14,6 +14,7 @@ varying flat vec3 tone;
 void vertex() {
 	vec3 seat = INSTANCE_CUSTOM.xyz;
 	vec3 at = fall(seat, vec3(0.0));
+	tone = unlit(screen(mix(WATER * (daylight + lamplight(at)), GRAY, 0.12)));
 	vec3 along = normalize(velocity);
 	vec3 look = at - CAMERA_POSITION_WORLD;
 	float far = length(look);
@@ -23,7 +24,6 @@ void vertex() {
 	vec3 across = normalize(cross(along, look));
 	at += along * VERTEX.y * (0.5 + seat.x * 0.35) + across * VERTEX.x * wide;
 	POSITION = shows > 0.0 ? PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-	tone = unlit(screen(mix(WATER * daylight, GRAY, 0.12)));
 }
 
 void fragment() {
