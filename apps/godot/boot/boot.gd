@@ -40,6 +40,8 @@ var _font := FontVariation.new()
 var _says := ""
 var _more := ""
 var _buttons := HBoxContainer.new()
+# How much further up everything is in a small window, for the buttons to be in it
+var _rise := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -154,7 +156,9 @@ func _input(event: InputEvent) -> void:
 
 func _place() -> void:
 	_buttons.reset_size()
-	_buttons.position = Vector2((size.x - _buttons.size.x) / 2, size.y * WORDS_AT + LINE * (1.5 if _more else 0.7)).round()
+	var under := size.y * WORDS_AT + LINE * (1.5 if _more else 0.7)
+	_rise = roundf(maxf(0, under + _buttons.size.y + GAP - size.y)) if _buttons.get_child_count() else 0.0
+	_buttons.position = Vector2((size.x - _buttons.size.x) / 2, under - _rise).round()
 	queue_redraw()
 
 # The picture that Godot begins with: ProgramStart keeps one of its own
@@ -168,7 +172,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), _back)
 	# That one is as large as the player has everything
 	var paw := _paw.get_size() / get_window().content_scale_factor if _paw else Vector2.ZERO
-	if _paw: draw_texture_rect(_paw, Rect2(((size - paw) / 2).round(), paw), false)
-	var words := roundf(size.y * WORDS_AT)
+	if _paw: draw_texture_rect(_paw, Rect2(((size - paw) / 2).round() - Vector2(0, _rise), paw), false)
+	var words := roundf(size.y * WORDS_AT) - _rise
 	draw_string(_font, Vector2(0, words), _says, HORIZONTAL_ALIGNMENT_CENTER, size.x, WORDS_SIZE, INK[_look])
 	if _more: draw_string(_font, Vector2(0, words + LINE), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, SMALL, Color(INK[_look], FAINT))
