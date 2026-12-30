@@ -11,7 +11,12 @@ var _is_busy := false
 # The file with everything about them, once it's there
 var _saved := ""
 
-func mounted() -> void: watch(&"privacy")
+func mounted() -> void:
+	watch(&"privacy")
+	watch_settings()
+
+# Guests have nothing to do with anyone for longer than they play, other than at Discord
+static func has_any() -> bool: return not UiState.the.privacy.is_empty() or Ui.game.has_discord()
 
 func put_away() -> void:
 	_has_failed = false
@@ -59,9 +64,38 @@ func _senders(label: String, name: String, about: String) -> Dictionary:
 func _switch(label: String, name: String, about: String) -> Dictionary:
 	return Rows.switch_row(label, UiState.the.privacy[name], func(on: bool) -> void: _change({ name: on }), about)
 
+# What their Discord app shows of them, which is up to this device
+static func _discord() -> Dictionary:
+	var is_off: bool = not Settings.of(&"discord")
+	var hides_camp: bool = is_off or not Settings.of(&"discord_camp")
+	var has_no_button: bool = hides_camp or not Settings.of(&"discord_join")
+	var about := "Discord shows this in your profile while it runs on this computer."
+	if UiState.the.privacy: about += " The camp stays hidden if your friends can't see where you are."
+	return Rows.group("Your Discord status", [
+		SettingsPage.switch("Show that you play Pawfire", &"discord"),
+		SettingsPage.switch("Show your animal", &"discord_animal", "", is_off),
+		SettingsPage.switch("Show the camp", &"discord_camp", "What it's called and how many are there. The names of invite-only camps stay secret.", is_off),
+		SettingsPage.switch("Button to join you", &"discord_join", "At camps that everyone can come to.", hides_camp),
+		SettingsPage.switch("Also at your own invite-only camp", &"discord_own", "Everyone who sees your status can come then, and knows its name.", has_no_button),
+	], { &"about": SettingsPage.note(about) })
+
+func _reset() -> Dictionary:
+	var privacy := UiState.the.privacy
+	var is_usual := privacy.keys().all(func(name: String) -> bool: return privacy[name] == Privacy.DEFAULT_PRIVACY[name])
+	return H.view(ResetRow, {
+		&"page": "Privacy", &"values": { &"account": privacy, &"device": Settings.page_of(&"privacy", Settings.the.values) },
+		&"is_usual": is_usual and Settings.is_usual(&"privacy"),
+		&"reset": _set_all.bind({ &"account": Privacy.DEFAULT_PRIVACY, &"device": Settings.page_of(&"privacy", Settings.usual) }), &"undo": _set_all,
+	})
+
+func _set_all(values: Dictionary) -> void:
+	Settings.change(values.device)
+	if UiState.the.privacy: _change(values.account)
+
 func render() -> Variant:
 	var privacy := UiState.the.privacy
-	if not privacy: return null
+	var discord: Variant = _discord() if Ui.game.has_discord() else null
+	if not privacy: return H.column([discord, _reset()], 24) if discord else null
 	return H.column([
 		Rows.group("", [
 			Rows.pick_row("What friends see", { camp = "Where I am", online = "I'm online", nothing = "Nothing" }, Privacy.SEEN, privacy.seen, func(picked: String) -> void: _change({ seen = picked })),
@@ -70,7 +104,8 @@ func render() -> Variant:
 			_switch("Friend requests", "friendRequests", "Other players can ask to be your friend."),
 			_switch("Invites to camps", "campInvites", "Friends can invite you to the camp they are at."),
 		], { &"about": SettingsPage.note("Players at the same camp always see you, and so do friends you invite there. For your party it's the same as for friends, but they always see that you're online.") }),
+		discord,
 		_own_data(),
-		H.view(ResetRow, { &"page": "Privacy", &"values": privacy, &"is_usual": Privacy.DEFAULT_PRIVACY.keys().all(func(name: String) -> bool: return privacy[name] == Privacy.DEFAULT_PRIVACY[name]), &"reset": _change.bind(Privacy.DEFAULT_PRIVACY), &"undo": _change }),
+		_reset(),
 		H.text(ChatTalk.FAILED, &"Problem") if _has_failed else null,
 	], 24)

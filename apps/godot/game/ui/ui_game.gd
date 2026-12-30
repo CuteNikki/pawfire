@@ -203,6 +203,7 @@ func sharpen_island(_size: String, _seed: int, _on: bool) -> void: pass
 
 # --- The voices of others, and the player's own
 func has_voices() -> bool: return true
+func has_discord() -> bool: return true
 func set_muted(_id: String, _name: String, _on: bool) -> void: pass
 func set_volume(_id: String, _percent: int) -> void: pass
 func volume_of(_id: String) -> int: return VoiceLimits.USUAL

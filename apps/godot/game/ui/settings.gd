@@ -171,6 +171,13 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	# Up to where the player hears those close by, and up to where those hear them, in metres
 	&"hears_until": VOICE_DISTANCE,
 	&"heard_until": VOICE_DISTANCE,
+	# What the player's Discord app shows, see DiscordStatus: whether it does, the camp, a button to join them there, also if it's
+	# their own that is only for those with an invite, and which animal they are
+	&"discord": TYPE_BOOL,
+	&"discord_camp": TYPE_BOOL,
+	&"discord_join": TYPE_BOOL,
+	&"discord_own": TYPE_BOOL,
+	&"discord_animal": TYPE_BOOL,
 }
 
 static var defaults: Dictionary[StringName, Variant] = _defaults()
@@ -186,6 +193,7 @@ static func _defaults() -> Dictionary[StringName, Variant]:
 		&"stick_place": &"thumb", &"always_run": false, &"touch_size": &"usual", &"run": &"hold", &"keys": Keys.USUAL.duplicate(),
 		&"background": &"messages", &"speakers_id": "", &"silenced": [], &"voice": true, &"microphone": &"push", &"party_microphone": &"push", &"microphone_id": "",
 		&"noise_suppression": false, &"echo_cancellation": false,
+		&"discord": true, &"discord_camp": true, &"discord_join": true, &"discord_own": false, &"discord_animal": true,
 	}
 	all.merge(QUALITIES[&"high"])
 	for name in OPTIONS:
@@ -314,6 +322,7 @@ const PAGES: Dictionary[StringName, Array] = {
 		&"hears_until", &"heard_until", &"voice_volume", &"party_volume", &"microphone", &"party_microphone", &"microphone_id",
 		&"noise_suppression", &"echo_cancellation",
 	],
+	&"privacy": [&"discord", &"discord_camp", &"discord_join", &"discord_own", &"discord_animal"],
 	&"controls": [
 		&"sensitivity", &"pad_sensitivity", &"zoom_speed", &"field_of_view", &"run", &"reverse_look", &"dead_zone", &"swap_sticks",
 		&"vibration", &"walk_side", &"stick_place", &"touch_size", &"touch_visibility", &"always_run", &"show_keys", &"keys",

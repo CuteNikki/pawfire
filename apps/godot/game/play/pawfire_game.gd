@@ -212,6 +212,7 @@ func set_talking(on: bool, channel := &"near") -> void: world.set_talking(on, ch
 func press_talk(channel: StringName, is_down: bool) -> void: world.voice.press(channel, is_down)
 func loudness_in_party(id: String) -> float: return world.voice.in_party[id].level if id in world.voice.in_party else -1.0
 func has_voices() -> bool: return Voice.is_possible()
+func has_discord() -> bool: return DiscordStatus.is_possible()
 func microphones() -> Array: return world.microphones()
 func try_microphone(on: bool) -> bool: return await world.try_microphone(on)
 func microphone_level() -> float: return world.microphone_level()

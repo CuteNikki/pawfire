@@ -20,8 +20,7 @@ func put_away() -> void: _tab = FIRST
 
 func render() -> Variant:
 	var names := [FIRST, "View", "Audio", "Privacy", "Controls"]
-	# Guests have nothing to do with anyone for longer than they play
-	if not UiState.the.privacy: names.erase("Privacy")
+	if not PrivacySettings.has_any(): names.erase("Privacy")
 	if not _tab in names: _tab = names[0]
 	return Tabs.of(names.map(func(name: String) -> Array: return [name, _content(name) if name == _tab else null]), _tab, open, 24, false, _content)
 

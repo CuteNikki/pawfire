@@ -217,6 +217,12 @@ online, or nothing), who can whisper to them and invite them to parties, and whe
 saved with their account and kept by the server, so a changed game can't get around it. Players at the same camp always see each other, a
 party always knows who of it is playing, and whoever leads a party still takes it along.
 
+The program also tells the Discord app on the same computer that someone plays Pawfire, as which animal, at which camp, how many are
+there, and how to join them. That page has switches for each of it. An invite-only camp keeps its name and its code, unless its owner
+wants others to come. Other servers need another app at Discord for that, whose ID is in
+[discord_status.gd](apps/godot/game/net/discord/discord_status.gd). `bun tools/discord/check.ts` in `apps/godot` tries it with a made-up
+Discord.
+
 ## Voice chat
 
 Players hear those who are close to them: from where they are on the screen, quieter the further away they are, and not at all from 20
