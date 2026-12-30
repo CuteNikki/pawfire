@@ -7,6 +7,9 @@ const BRIGHTEST := 1.03
 # Small things in the air that aren't lit like the rest
 const UNLIT: Array[String] = ["sky/rain", "sky/snow", "sky/spindrift", "sky/splash", "island/drop", "island/steam"]
 const LAMPLIGHT := "res://game/sky/lamplight.gdshaderinc"
+const LIGHT := "res://game/light.gdshaderinc"
+# Small things in the air that are lit like the rest
+const LIT: Array[String] = ["sky/puff", "sky/flake"]
 
 # Only writes down their colors
 class Written extends Particles:
@@ -18,6 +21,7 @@ func run() -> void:
 	_snow()
 	_by_a_fire()
 	_close_to_a_flame()
+	_from_all_sides()
 
 # At night they'd be dark specks in front of a fire that only the ground knows about. Once for each corner is enough for them, and for
 # each pixel would cost too much.
@@ -36,14 +40,29 @@ func _close_to_a_flame() -> void:
 	var most := _number(code, "MOST")
 	var fire := Color(Lamps.FIRE_COLOR).srgb_to_linear()
 	for away: float in [0.0, 0.5, 1.0, 3.0]:
-		var gone := maxf(away, _number(code, "CLOSEST"))
-		var left := maxf(1.0 - pow(gone / Lamps.FIRE_REACH, 4.0), 0.0)
-		var light := fire * (Lamps.FIRE_BRIGHT + 2.0 * Lamps.FIRE_FLICKERS) * left * left * pow(gone, -Lamps.FIRE_FADES) * _number(code, "CATCHES")
+		var light := _firelight(code, away)
 		light /= maxf(maxf(light.r, maxf(light.g, light.b)) / most, 1.0)
 		is_true(light.r > 0.5 and light.r <= most + 1e-5, "a flake %s m from a flame is lit, and not too much: %s" % [away, light.r])
 		is_near(light.g / light.r, fire.g / fire.r, "a flake %s m from a flame has its hue" % away, 1e-5)
 		is_true(light.g < 0.9, "a flake %s m from a flame isn't yellow: %s" % [away, light.g])
 	is_true(code.contains("return light / max(max(light.r, max(light.g, light.b)) / MOST, 1.0);"), "the shader keeps the hue of what it returns")
+
+func _firelight(code: String, away: float) -> Color:
+	var gone := maxf(away, _number(code, "CLOSEST"))
+	var left := maxf(1.0 - pow(gone / Lamps.FIRE_REACH, 4.0), 0.0)
+	var light := Color(Lamps.FIRE_COLOR).srgb_to_linear() * (Lamps.FIRE_BRIGHT + 2.0 * Lamps.FIRE_FLICKERS) * left * left * pow(gone, -Lamps.FIRE_FADES) * _number(code, "CATCHES")
+	return light
+
+# Snow thrown up next to a lantern was dark, as the light came from behind it or from the side
+func _from_all_sides() -> void:
+	var light := FileAccess.get_file_as_string(LIGHT)
+	is_true(light.contains("towards = max(towards, CATCHES * in_air);"), "what's in the air is lit from all sides")
+	is_near(_number(light, "CATCHES"), _number(FileAccess.get_file_as_string(LAMPLIGHT), "CATCHES"), "as much as what isn't lit like the rest", 1e-5)
+	for what in LIT:
+		var code := FileAccess.get_file_as_string("res://game/%s.gdshader" % what)
+		var corners := code.find("void vertex()")
+		is_true(code.contains("#define LAMBERT\n") and code.contains("#define IN_THE_AIR\n"), "%s is in the air" % what)
+		is_true(corners >= 0 and code.substr(corners, code.find("void fragment()") - corners).contains("in_air = 1.0"), "%s says so for each corner" % what)
 
 func _number(code: String, name: String) -> float: return float(RegEx.create_from_string("const float %s = (.*?);" % name).search(code).get_string(1))
 

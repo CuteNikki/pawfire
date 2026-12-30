@@ -15,6 +15,8 @@
 // With `#define ONE_ROUND`, it's drawn only once, with all light on it, but no shadows from the fire and the lamp. Characters are, and
 // everything on the layer `Lamps.ONE_ROUND`.
 // With `#define PLANTS`, it's the same as with ONE_ROUND while `plants_once` is true, see `Lamps.set_shadows`.
+// With `#define IN_THE_AIR` as well as LAMBERT, fires and lamps shine on it from every side, as `in_air` says, from 0 to 1: little things that
+// fly past a lantern would be dark on the side that shows otherwise. It's for `vertex()` to set.
 // With `#define LAMBERT`, light gets weaker evenly the more something turns away from it, instead of in steps: the ground,
 // grass, and what lies on the ground.
 
@@ -77,6 +79,11 @@ varying float is_away;
 varying float sooner;
 #ifdef SOFT
 varying float rim;
+#endif
+#ifdef IN_THE_AIR
+varying flat float in_air;
+// The same share of the light as `CATCHES` of game/sky/lamplight.gdshaderinc
+const float CATCHES = 0.4;
 #endif
 
 vec3 linear(vec3 color) { return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), step(0.04045, color)); }
@@ -173,6 +180,9 @@ vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	float towards = dot(normal, way / max(gone, 0.0001));
 #ifdef LAMBERT
 	towards = max(towards, 0.0);
+#ifdef IN_THE_AIR
+	towards = max(towards, CATCHES * in_air);
+#endif
 #else
 	towards = smoothstep(-0.4, 1.0, towards);
 #endif
