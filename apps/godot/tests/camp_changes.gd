@@ -10,7 +10,8 @@ class Far extends UiExample:
 		own.append(details.duplicate(true))
 		await Engine.get_main_loop().create_timer(0.1).timeout
 		return true
-	func answer() -> void: super.change_details(sent.back())
+	func answer() -> void: news(sent.back())
+	func news(details: Dictionary) -> void: super.change_details(details)
 
 var ui: GameUi
 var game := Far.new()
@@ -26,6 +27,7 @@ func run() -> void:
 	# It arrived there before
 	ui.hud._follow_camp()
 	await _here()
+	await _together()
 	await _own()
 	ui.queue_free()
 	await process_frame
@@ -48,10 +50,38 @@ func _here() -> void:
 	# The server doesn't want it
 	_press("Voice chat")
 	await _settle()
-	ui.menu.find_children("*", "CampPage", true, false)[0]._answered.timeout.emit()
-	await _settle()
+	await create_timer(CampPage.ANSWERED + 0.1).timeout
 	_press("Only players with an account")
 	is_equal([game.sent.back().voice, game.sent.back().name], [not had, "Mossy Hollow"], "what it never took isn't sent again")
+
+# Two who may change the same camp
+func _together() -> void:
+	ui.show_page(&"camp")
+	await _settle()
+	game.answer()
+	await _settle()
+	var had: bool = UiState.the.about().voice
+	_press("Voice chat")
+	game.answer()
+	await _settle()
+	game.news({ voice = had })
+	await _settle()
+	var shown: Array = ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.accessibility_name == "Voice chat" and one.is_visible_in_tree()).map(func(one: UiButton) -> StringName: return one.clicks)
+	is_equal(shown, [&"switch_off" if had else &"switch_on"], "what somebody else changes back is seen")
+	_press("Only players with an account")
+	is_equal(game.sent.back().voice, had, "and stays, whatever is changed next")
+	# Back and forth before the first of it is known
+	game.answer()
+	await _settle()
+	var before := game.sent.size()
+	_press("Voice chat")
+	await _settle()
+	_press("Voice chat")
+	await _settle()
+	game.news(game.sent[before])
+	await _settle()
+	_press("Only players with an account")
+	is_equal(game.sent.back().voice, had, "the last one counts, also while only the first one is known")
 
 func _own() -> void:
 	ui.show_page(&"own-camp")

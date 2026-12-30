@@ -2,29 +2,29 @@ class_name CampPage
 extends UiView
 # About the camp the player is at. Its owner changes it here, and camp moderators some of it. At everyone's camp, developers do.
 
-# How long what they changed counts over what's known about the camp, in seconds. The server has told about it by then, or doesn't
-# want it.
+# How long the server has to take what they changed, in seconds. It doesn't want it after that.
 const ANSWERED := 5.0
 
 var _tab := "Camp"
-# What they changed lately. The server is always told all about a camp, so whatever it hasn't answered yet has to be in there again.
+# What they changed that the server hasn't told about yet. All about a camp is sent each time, so it has to be in there again. Once
+# it's known, others may change it too.
 var _changed := {}
+# When each of it was changed, counted up
+var _since := {}
+var _times := 0
+var _known := {}
 # The code of the camp that this is about
 var _where: Variant
-var _answered := Timer.new()
 
-func mounted() -> void:
-	watch(&"camp", &"players")
-	_answered.one_shot = true
-	_answered.timeout.connect(func() -> void:
-		_changed = {}
-		rerender())
-	add_child(_answered, false, INTERNAL_MODE_BACK)
+func mounted() -> void: watch(&"camp", &"players")
 
 func _about() -> Dictionary:
 	var about := UiState.the.about()
 	if about.get("code") != _where: _changed = {}
 	_where = about.get("code")
+	# Only news count: what's changed back and forth is still the same as before the first of it
+	if about != _known: for name: String in _changed.keys(): if about.get(name) == _changed[name]: _changed.erase(name)
+	_known = about
 	return about.merged(_changed, true)
 
 func _change(part: Dictionary) -> void:
@@ -32,7 +32,13 @@ func _change(part: Dictionary) -> void:
 	if not about: return
 	_changed = _changed.merged(part, true)
 	Ui.game.change_details(CampDetails.only(about).merged(part, true))
-	if _answered.is_inside_tree(): _answered.start(ANSWERED)
+	_times += 1
+	var now := _times
+	for name: String in part: _since[name] = now
+	rerender()
+	if not is_inside_tree(): return
+	await get_tree().create_timer(ANSWERED).timeout
+	for name: String in part: if _since[name] == now: _changed.erase(name)
 	rerender()
 
 func _pick(tab: String) -> void:
