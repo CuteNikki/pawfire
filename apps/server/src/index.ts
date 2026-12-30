@@ -324,7 +324,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   sockets.set(id, socket);
   socket.data.ping = new Ping(() => void socket.ping(PING));
   camp.join(id, { ...event, name }, send, account, role, socket.data.ping);
-  if (name !== event.name) send({ type: 'announcement', text: NOT_NAMED });
+  if (name !== event.name) send({ type: 'announcement', text: NOT_NAMED, failed: true });
   socket.data.ping.measure();
   // They can already play while they get this
   void socket.data.visitor.then((visitor) => {
@@ -418,7 +418,7 @@ function isHateful(socket: Socket, event: Words) {
   if (!found) return false;
   // In the menu, games up to build 2518 don't show an announcement, but they do show what someone writes to the party
   if (data.waits) tell(socket, { type: 'party-chat', id: '', name: 'Pawfire', text: NOT_SENT });
-  else tell(socket, { type: 'announcement', text: NOT_SENT });
+  else tell(socket, { type: 'announcement', text: NOT_SENT, failed: true });
   if (found === 'clear') moderation?.silence(data.id, event.text);
   return true;
 }
@@ -540,7 +540,7 @@ const server = Bun.serve<SocketData>({
         const { camp } = data;
         if (event.type === 'details' && camp) {
           if ((event.changed?.includes('name') ?? true) && !isAllowed(event.details.name)) {
-            tell(socket, { type: 'announcement', text: CAMP_NOT_NAMED });
+            tell(socket, { type: 'announcement', text: CAMP_NOT_NAMED, failed: true });
             return;
           }
           whenSettled(data, (visitor) => void camps.changeFrom(camp, data.id, visitor?.id ?? null, event));

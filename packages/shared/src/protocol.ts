@@ -383,8 +383,8 @@ export type ServerEvent =
   | ({ type: 'measure'; measure: Measure; until: number | null; lifted: boolean } & Because)
   /** For those who look after the game: how many reports there are to look at, and what the new one is. */
   | { type: 'reports'; open: number; news: { name: string; by: string; look: Look } | null }
-  /** From the developers to everyone. */
-  | { type: 'announcement'; text: string };
+  /** From the developers to everyone. Or it `failed`: what the player just did didn't work, and the text says why. */
+  | { type: 'announcement'; text: string; failed?: true };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 

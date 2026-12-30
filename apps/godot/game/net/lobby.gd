@@ -50,7 +50,7 @@ func step(now: float) -> void:
 
 func hear(event: Dictionary) -> void:
 	# Older games only show it like that
-	if event.type == "party-chat" and not event.id: event = { type = "announcement", text = event.text }
+	if event.type == "party-chat" and not event.id: event = { type = "announcement", text = event.text, failed = true }
 	match event.type:
 		"follow": if session.phase == "menu": session.follow(event, true)
 		"go": session.camp_calls.go(event)
@@ -58,7 +58,9 @@ func hear(event: Dictionary) -> void:
 			session.sounds.play_for(event)
 			session.updates.apply(event)
 		# Whoever can't play hears that once they try
-		"measure": if event.measure != "game": session.chat.add_line("", ModerationCalls.describe_event(event), "news" if event.lifted else "error")
+		"measure": if event.measure != "game":
+			session.sounds.play_for(event)
+			session.chat.add_line("", ModerationCalls.describe_event(event), "news" if event.lifted else "error")
 		"friends":
 			session.sounds.play_for(event)
 			session.friend_calls.hear(event.news)

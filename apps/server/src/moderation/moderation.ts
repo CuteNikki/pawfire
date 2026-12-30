@@ -452,7 +452,7 @@ export class Moderation {
     const me = this.visits.get(player);
     if (!me || this.now() - me.toldFull < TELLS) return;
     me.toldFull = this.now();
-    me.send({ type: 'announcement', text: me.visitor ? TOO_MUCH.account : TOO_MUCH.guest });
+    me.send({ type: 'announcement', text: me.visitor ? TOO_MUCH.account : TOO_MUCH.guest, failed: true });
   }
 
   /** What someone at a camp is to the whole game right now. */

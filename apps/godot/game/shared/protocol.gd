@@ -70,7 +70,7 @@ class_name Protocol
 #   role { id, role, mayChange?, isNew? }, ghost { hidden, flying }, bars { bars }
 #   camp-moderator { id: null if they aren't here, on, camp?: what it's called, only for who it is about }: someone helps with the camp
 #   game-moderator { on, name, look, by }: the same for the whole game, for everyone else who looks after that
-#   measure { measure, until, lifted, reason, note }, reports { open, news: { name, by, look } }, announcement { text }
+#   measure { measure, until, lifted, reason, note }, reports { open, news: { name, by, look } }, announcement { text, failed }
 
 const MAX_NAME_LENGTH := 20
 const MAX_CHAT_LENGTH := 160

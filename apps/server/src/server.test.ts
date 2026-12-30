@@ -320,7 +320,9 @@ describe.skipIf(!url)('the server', () => {
     for (const text of ['n i g g a', 'nig', 'ger', 'sorry']) cleos.does({ type: 'chat', text });
     await until(() => annas.get('chat').length === 2);
     expect(annas.get('chat').map(({ text }) => text)).toEqual(['nig', 'sorry']);
-    expect(cleos.get('announcement').map(({ text }) => text)).toEqual([told, told]);
+    // It says so, as a real announcement sounds different
+    const refusal = { type: 'announcement' as const, text: told, failed: true as const };
+    expect(cleos.get('announcement')).toEqual([refusal, refusal]);
     expect(cleos.get('measure')).toEqual([]);
     // Also not from a developer, who may quote it but not to everyone
     const devs = await connect(dev);

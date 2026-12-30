@@ -24,10 +24,10 @@ func run() -> void:
 	is_equal(heard, [&"whisper"], "what someone offers to the player")
 	heard.clear()
 	session.sounds.play_for({ type = "camp-moderator", id = "ben", on = true })
-	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = false, camp = "Cozy" })
-	is_equal(heard, [], "someone else helps the owner, or the player doesn't anymore")
+	is_equal(heard, [], "someone else helps the owner")
 	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = true, camp = "Cozy" })
 	is_equal(heard, [&"friendly"], "the player does")
+	await _hears_the_game(session)
 	Settings.change({ &"menu_volume": 40, &"hears_until": 30, &"silenced": [&"rain"] })
 	await process_frame
 	is_equal([Sounds.the().settings.menu_volume, soundscape.voice._settings.hears_until, Sounds.the().is_silenced(&"rain")], [40, 30, true], "settings")
@@ -38,6 +38,23 @@ func run() -> void:
 	_next_game(session)
 	_hug(session)
 	session.free()
+
+# What the game itself says sounds like what others want or do, and only what the player has to notice
+func _hears_the_game(session: Session) -> void:
+	var news := { name = "Cat", by = "Bee", look = session.look }
+	for one: Array in [
+		[{ type = "reports", open = 1, news = news }, &"asked"], [{ type = "reports", open = 1, news = null }, &""],
+		[{ type = "announcement", text = "Good evening" }, &"asked"], [{ type = "announcement", text = "That message wasn't sent", failed = true }, &"wrong"],
+		[{ type = "role", id = "ada", role = "moderator", isNew = true }, &"friendly"], [{ type = "role", id = "ada", role = null, isNew = true }, &"left"],
+		[{ type = "role", id = "ben", role = "moderator" }, &""], [{ type = "camp-moderator", id = "ada", on = false, camp = "Cozy" }, &"left"],
+		[{ type = "game-moderator", on = true }, &"friendly"], [{ type = "game-moderator", on = false }, &"left"],
+		[{ type = "measure", measure = "chat", lifted = true }, &"friendly"], [{ type = "measure", measure = "chat", lifted = false }, &""],
+	]:
+		await create_timer(0.1).timeout
+		heard.clear()
+		session.sounds.play_for(one[0])
+		is_equal(heard, [one[1]] if one[1] else [], "%s" % one[0])
+	heard.clear()
 
 # Open arms are heard once, whether the "Hug?" that goes with them gets there or not
 func _hug(session: Session) -> void:

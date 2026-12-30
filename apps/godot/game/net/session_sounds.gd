@@ -1,6 +1,8 @@
 class_name SessionSounds
 extends RefCounted
-# When there is something to hear about what others do: a message, or someone who comes, goes or asks for something
+# When there is something to hear about what others do: a message, or someone who comes, goes or asks for something. What the game says
+# itself sounds the same as that: `asked` when it wants something from the player, `friendly` for good news, `left` when something is over.
+# What didn't work is `wrong`, as with every line that says so.
 
 const FRIEND_SOUNDS := { asked = &"asked", invited = &"asked", accepted = &"friendly", online = &"friendly" }
 const PARTY_SOUNDS := { invited = &"asked", called = &"asked", joined = &"friendly", promoted = &"friendly", left = &"left", declined = &"left", removed = &"left", ended = &"left" }
@@ -46,7 +48,12 @@ func play_for(event: Dictionary) -> void:
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)
 		"party": if event.news: sound = PARTY_SOUNDS.get(event.news.kind)
 		# Only who it is about hears what the camp is called
-		"camp-moderator": if event.on and event.has("camp"): sound = &"friendly"
+		"camp-moderator": if event.has("camp"): sound = &"friendly" if event.on else &"left"
+		"role": if event.get("isNew"): sound = &"friendly" if event.role else &"left"
+		"game-moderator": sound = &"friendly" if event.on else &"left"
+		"reports": if event.news: sound = &"asked"
+		"announcement": sound = &"wrong" if event.get("failed") else &"asked"
+		"measure": if event.lifted: sound = &"friendly"
 	if sound != null: session.sound_wanted.emit(sound, pitch)
 
 # Everyone's notes are a little higher or lower than those of others, and always the same
