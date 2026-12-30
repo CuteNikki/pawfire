@@ -1,6 +1,7 @@
 class_name World
 extends Node3D
-# The whole 3D world: the island, the player's own character, and everyone else's : each has a part of its own, see below. `Main` makes one, with a `Session`.
+# The whole 3D world: the island, the player's own character and everyone else's. What goes on there has a part of its own each, see
+# below. `Main` makes one, with a `Session`.
 
 # What nobody can tell from every frame is only done this often, in seconds: always, on a screen that shows 60 of them a second
 const OFTEN := 1.0 / 75

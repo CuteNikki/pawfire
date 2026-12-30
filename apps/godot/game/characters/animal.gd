@@ -464,7 +464,6 @@ var _bounce := 10.0
 var _padding := 0.0
 ## How much of the way to where legs push it the ring gets in this frame, from 0 to 1.
 var _ring_goes := 1.0
-## Which way around the elbows get over it, in radians.
 ## Whether it was updated before.
 var _has_moved := false
 var _floatie: MeshInstance3D
@@ -1737,9 +1736,6 @@ func _lean_into_paw() -> void:
 	trunk.head.origin += Vector3(-sin(tilt), -most * HEAD_SINKS / NECK_LENGTH, sin(nod)) * NECK_LENGTH
 
 
-## How much of the elbow and of the wrist each of `ARM_SPOTS` is, as in `_along_arm`, and how much the middle has to move to move it by 1:
-## the more, the closer it is to one of the ends.
-
 ## Its paws on what it holds.
 func _hold(seconds: float) -> void:
 	var has_left := has_lamp and emote not in FREE_ARMS
@@ -1868,10 +1864,6 @@ func _show_bones() -> void:
 		_head_way_shown = trunk.head_way
 		figure.paint.set_shader_parameter(&"head_turn", trunk.head_way)
 	if _floatie and _floatie.visible: _floatie.transform = trunk.hips * Transform3D(Basis.from_scale(Vector3.ONE * _ring_size()), Vector3(0.0, SwimRing.HEIGHT - Trunk.HIPS_AT.y + trunk.ring_up, 0.0))
-
-
-## How far down the curve each of its parts ends, for the arm that's worked on. One for everyone, as making them takes time.
-## What each part of the curve takes from the elbow, from both and from the wrist, for the square of its length.
 
 
 func _update_face(state: State, seconds: float) -> void:

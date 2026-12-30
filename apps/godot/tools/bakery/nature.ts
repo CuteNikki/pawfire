@@ -146,7 +146,7 @@ await Bun.write(`${RAW}/nature.json`, JSON.stringify(header));
 await Bun.write(`${RAW}/nature.bin`, new Blob(parts as BlobPart[]));
 console.log(Math.round(size / 1000), 'KB');
 
-// With --check, also where all of it stands at everyone's camp, for tests/nature_places.gd
+// With --check, also where all of it stands at everyone's camp
 if (process.argv.includes('--check')) {
   const all: Record<string, any> = {};
   for (const [name, crowd] of Object.entries(crowds)) {
