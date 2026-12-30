@@ -47,6 +47,8 @@ func run() -> void:
 	await is_shown("block_a_reader")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
+	await block_a_friend()
+	await is_shown("block_a_friend")
 	await have_help_with_a_camp()
 	await is_shown("have_help_with_a_camp")
 	await look_after_the_game()
@@ -607,7 +609,9 @@ func keep_someone_out() -> void:
 	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
 	is_equal([kept.size(), kept[0].name, kept[0].isGuest], [1, "Cat", true], "who can't come")
 	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can again")
-	# Also by the friendship, which is what they go by when they are somewhere else
+
+# Also by the friendship, which is what they go by when they are somewhere else
+func block_a_friend() -> void:
 	var friend: String = ada.friends.friends[0].id
 	UiState.the.write_to({ id = friend, name = "Bee", friend = friend })
 	type(ada, "/block @bee")
