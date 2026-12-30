@@ -91,6 +91,7 @@ async function go(name: string, camp: Camp | null, before?: { player: string }) 
     player,
     party: () => last()?.party ?? null,
     invites: () => last()?.invites.map((invite) => invite.name),
+    inviter: () => last()?.invites.map(({ player, friend }) => ({ player, friend }))[0],
     inviteId: () => last()?.invites[0]?.id ?? '',
     news: () => inbox.flatMap((event) => (event.type === 'party' && event.news ? [event.news.kind] : [])),
     follows: () => inbox.flatMap((event) => (event.type === 'follow' ? [event.camp.code] : [])),
@@ -283,6 +284,18 @@ test('nobody is invited who does not want to be, or does not want to be seen', a
   expect(await parties.invite('anna', 'ben')).toBe('closed');
   expect(await parties.invite('anna', 'cleo')).toBe('gone');
   expect(friends.isInParty('anna', 'ben')).toBe(false);
+});
+
+test('an invite says who of those with the same name it is from', async () => {
+  const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
+  const stranger = await go('stranger', everyones);
+  await parties.invite('ben', anna.player);
+  expect(anna.inviter()).toEqual({ player: ben.player, friend: 'anna' });
+  await go('ben', null, ben);
+  expect(anna.inviter()).toEqual({ player: null, friend: 'anna' });
+  parties.decline('anna', anna.inviteId());
+  await parties.invite('stranger', anna.player);
+  expect(anna.inviter()).toEqual({ player: stranger.player, friend: undefined });
 });
 
 test('anyone at the same camp can be invited, friend or not', async () => {

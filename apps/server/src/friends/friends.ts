@@ -415,6 +415,13 @@ export class Friends {
     return ties.find((one) => one.id === id && one.kind === 'friend')?.account ?? null;
   }
 
+  /** The id of the friendship of two accounts, if they are friends. */
+  async friendshipOf(account: string, other: string) {
+    if (isGuest(account)) return undefined;
+    const ties = await this.store.of(account);
+    return ties.find((one) => one.account === other && one.kind === 'friend')?.id;
+  }
+
   /** Someone at the camp that `account` is at, by their id there. Whoever is unseen is as good as gone, also for those who met them before. */
   neighbor(account: string, player: string) {
     const other = this.visits.get(player);

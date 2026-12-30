@@ -30,8 +30,8 @@ interface Group {
   id: string;
   /** The first one leads. */
   members: Member[];
-  /** Who has been invited, by their account, and by which account. */
-  invited: Map<string, { name: string; look: Look; by: string }>;
+  /** Who has been invited, by their account, and by which account, with the id of their friendship. */
+  invited: Map<string, { name: string; look: Look; by: string; friend?: string }>;
   /** The accounts of those the leader took out, who can't come back without an invite. */
   removed: Set<string>;
   /** Whether anyone can join. */
@@ -119,8 +119,12 @@ export class Parties {
     if (!visits.length) return;
     const mine = this.groupOf(account);
     const invites = [...this.groups].flatMap(({ id, members, invited }) => {
-      const by = members.find((member) => member.account === invited.get(account)?.by);
-      return by ? [{ id, name: by.name, look: by.look }] : [];
+      const invite = invited.get(account);
+      const by = members.find((member) => member.account === invite?.by);
+      if (!invite || !by) return [];
+      return [
+        { id, name: by.name, look: by.look, player: this.friends.meets(account, by.account), friend: invite.friend },
+      ];
     });
     const event: ServerEvent = { type: 'party', party: mine && this.describe(mine.group, mine.me), invites, news };
     // The menu may be open in another window
@@ -129,6 +133,11 @@ export class Parties {
 
   private tellAll({ members }: Group, news: PartyNews | null = null, except?: string) {
     for (const { account } of members) this.tell(account, account === except ? null : news);
+  }
+
+  /** Those someone has invited hear by what id they see them now. */
+  private tellInvited({ invited }: Group, account: string) {
+    for (const [other, { by }] of invited) if (by === account) this.tell(other);
   }
 
   /** They only talk while they are at a camp. */
@@ -171,6 +180,7 @@ export class Parties {
     Object.assign(me, { name: visit.name, look: visit.look, awaySince: null });
     this.give(group, me);
     this.tellAll(group);
+    this.tellInvited(group, account);
     if (group.members[0] !== me || group.camp === visit.camp) return;
     group.camp = visit.camp;
     this.call(group);
@@ -189,6 +199,7 @@ export class Parties {
     Object.assign(me, { name: visit.name, look: visit.look, awaySince: null });
     if (group.members[0] === me) group.camp = null;
     this.tellAll(group);
+    this.tellInvited(group, account);
   }
 
   /** Someone left a camp, maybe for another one, or closed the menu. */
@@ -199,6 +210,7 @@ export class Parties {
     // The menu may have been open before this
     if (this.friends.isInMenu(account) && mine.group.members[0] === mine.me) mine.group.camp = null;
     this.tellAll(mine.group);
+    this.tellInvited(mine.group, account);
   }
 
   /** Those who come along follow the leader to where they are. */
@@ -334,6 +346,7 @@ export class Parties {
   async invite(account: string, id: string): Promise<PartyInviteResult> {
     const other = await this.accountOf(account, id);
     if (other === account) return 'already';
+    const friend = other ? await this.friends.friendshipOf(account, other) : undefined;
     const visit = other && this.friends.where(other);
     if (!visit || !this.friends.seesOnline(account, other)) return 'gone';
     let group = this.groupOf(account)?.group;
@@ -344,7 +357,7 @@ export class Parties {
     if (group && group.members.length + group.invited.size >= PARTY_SIZE) return 'full';
     group ??= this.begin(account) ?? undefined;
     if (!group) return 'gone';
-    group.invited.set(other, { name: visit.name, look: visit.look, by: account });
+    group.invited.set(other, { name: visit.name, look: visit.look, by: account, friend });
     this.tellAll(group);
     const by = group.members.find((member) => member.account === account);
     this.tell(other, { kind: 'invited', ...faceOf(by) });
