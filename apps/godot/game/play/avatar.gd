@@ -423,7 +423,8 @@ func _look_around(to: Pose) -> void:
 	elif land.in_spring(to.x, to.y, to.z) > SOAKS_IN: _state.place = &"" if to.speed > STILL else &"spring"
 	else: _state.place = &"" if depth > 0.0 else _what_place(to, _state.sheltered)
 	_state.floating = is_floating or _state.swims
-	_state.ahead = _room_ahead(to) if animal.is_jumping() else INF
+	# Whoever flies goes through everything. A trunk goes all the way up here, so they would stand up in the air above every tree.
+	_state.ahead = _room_ahead(to) if animal.is_jumping() and not to.flies else INF
 
 # How far ahead of their feet their head can get before it's in something
 func _room_ahead(to: Pose) -> float:

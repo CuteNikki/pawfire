@@ -22,6 +22,18 @@ const SUDDEN := 3.5
 const FASTEST := 18.5
 # Falling from there takes less than this, in seconds
 const FALLS := 20.0
+# How fast someone goes for each way to be in the air, in m/s, and for how long each is watched and from when on, in seconds
+const PACES: Dictionary[StringName, float] = { &"hover": 1.2, &"fly": 10.0, &"soar": 30.0 }
+const WATCHED := 7.0
+const WATCHED_FROM := 1.5
+# How high that is, and how far around the middle, in metres: above most trees, and between them
+const HEIGHTS: Array[float] = [22.0, 2.5]
+const WIDE := 45.0
+# The most that a body leans more or less on its way, in radians, how slow all of it is to look as if it stopped, in m/s, and for how
+# long it may, in seconds
+const LEANS := 0.25
+const STILL := 0.025
+const PAUSES := 0.3
 
 var session: Session
 var world: World
@@ -51,6 +63,7 @@ func run() -> void:
 	world.player.is_playing = true
 	nothing_to_sit_on()
 	from_a_bench()
+	never_stops()
 	world.free()
 	session.free()
 
@@ -216,3 +229,69 @@ func from_a_bench() -> void:
 	answer(false, true)
 	walk(0.5)
 	is_equal([world.table.sits, line.all.count("get-up")], [false, 1], "gives the seat back, once")
+
+# Somebody whose way to fly is watched, and how much of them moves
+class Watched:
+	var animal: Animal
+	var least := INF
+	var most := -INF
+	var longest := 0.0
+	var _rests := 0.0
+	var _before: Array[Vector3] = []
+
+	func _init(whom: Animal, style: int) -> void:
+		animal = whom
+		var ways := EveryWay.Fixed.new()
+		ways.its_style = style
+		animal._takes = ways
+
+	func look() -> void:
+		var bones := animal._skeleton
+		var now: Array[Vector3] = []
+		for bone: int in [Animal.HEAD, Animal.LEFT_FOOT, Animal.RIGHT_FOOT, Animal.TAIL + Tail.PARTS - 1]: now.append(bones.get_bone_global_pose(bone).origin)
+		for hangs: Animal.Hanging in [animal._left_hangs, animal._right_hangs]: now.append(animal._chest * hangs.paw)
+		least = minf(least, animal.pose.lean)
+		most = maxf(most, animal.pose.lean)
+		var fastest := 0.0
+		for i in _before.size(): fastest = maxf(fastest, now[i].distance_to(_before[i]) / FRAME)
+		_rests = _rests + FRAME if fastest < STILL and _before else 0.0
+		longest = maxf(longest, _rests)
+		_before = now
+
+# Over trees and between them, in every way there is, for themselves and for others: nobody stands up in the air as if they ran into
+# something, and nobody hangs there without moving
+func never_stops() -> void:
+	var player := world.player
+	var trees := Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind in BenchmarkActor.TREES)
+	trees.sort_custom(func(a: Prop, b: Prop) -> bool: return absf(Vector2(a.x, a.z).length() - WIDE) < absf(Vector2(b.x, b.z).length() - WIDE))
+	var wide := Vector2(trees[0].x, trees[0].z).length()
+	answer(false, true)
+	player.stop_emote()
+	var clock := 1e6
+	for action: StringName in PACES: for style in Airs.SETS[action].size(): for high in HEIGHTS:
+		var turn := Vector2(trees[0].x, trees[0].z).angle() - PACES[action] / wide * WATCHED / 2
+		var other := RemoteAvatar.new({
+			id = "other", name = "Other", look = session.look, pose = player.pose().to_message(), emote = null, dance = null, floatie = false, light = false,
+			fishing = null, carries = null, snack = null, snowball = false,
+		}, RemoteMotion.new(player.pose()))
+		var both: Array[Watched] = [Watched.new(world.me.animal, style), Watched.new(other.animal, style)]
+		for i in roundi(WATCHED / FRAME):
+			clock += FRAME * 1000
+			turn += PACES[action] / wide * FRAME
+			player.body.x = cos(turn) * wide
+			player.body.y = high
+			player.body.z = sin(turn) * wide
+			player._drift = Vector3(-sin(turn), 0, cos(turn)) * PACES[action] * exp(Player.FLIGHT_EASE * FRAME)
+			player.yaw = atan2(-sin(turn), cos(turn))
+			player.walk(FRAME)
+			world.me.update(player.pose(), FRAME, clock, 0.0)
+			if i % 3 == 0: other.motion.add(clock, MovePackets.read_moves(MovePackets.pack_moves(clock, [[1, player.pose()]])).moves[0][1])
+			other.show_at(clock, clock, FRAME, 0.0, 5.0, 5.0, true, true, false)
+			if i > WATCHED_FROM / FRAME: for one in both: one.look()
+		for one in both:
+			var what := "%s, %s at %.1f m" % ["others" if one == both[1] else "the player", Airs.SETS[action][style].get_method(), high]
+			print("  %s: leans %.2f to %.2f, rests for %.2f s" % [what, one.least, one.most, one.longest])
+			is_equal(one.animal._way_name, action, what)
+			is_true(one.most - one.least < LEANS, "%s: leans %.2f to %.2f" % [what, one.least, one.most])
+			is_true(one.longest < PAUSES, "%s: nothing moves for %.2f s" % [what, one.longest])
+		other.free()
