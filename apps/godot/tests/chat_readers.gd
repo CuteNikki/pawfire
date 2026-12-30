@@ -8,7 +8,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_by_keys, _picks, _pastes, _waits, _in_the_middle, _party_and_answers, _who_is_not_there, _comes_back, _taken_back, _slashes, _on_a_phone, _at_once]:
+	for part: Callable in [_by_keys, _picks, _pastes, _waits, _in_the_middle, _party_and_answers, _who_is_not_there, _comes_back, _taken_back, _another_party, _slashes, _on_a_phone, _at_once]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -232,6 +232,33 @@ func _taken_back() -> void:
 	await _letters(" secret")
 	await _enter()
 	is_equal(_read(), [[], {}, { f = "secret" }, []], "a friend, from the menu")
+
+# A party that they come into between /pc and the message isn't the one it's for
+func _another_party() -> void:
+	for way: String in ["/pc ", "/pc"]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p") })
+		await _letters(way)
+		if way == "/pc": await _enter()
+		is_equal(_now(), ["", "party"], "'%s' is for the party" % way)
+		UiState.the.change({ &"party": _party("q") })
+		await _letters("secret")
+		_press(KEY_ENTER)
+		await process_frame
+		is_equal([_read(), chat._text, UiState.the.chat[-1].parts[0].text], [[[], {}, {}, []], "secret", ChatTalk.OTHER_PARTY], "'%s' asks before the next one reads it" % way)
+		while ChatTalk.is_asking(): await process_frame
+		await _enter()
+		is_equal(_read(), [[], {}, {}, ["secret"]], "'%s', until it's sent once more" % way)
+		# What's picked in the new one is for the new one
+		UiState.the.change({ &"party": _party("p") })
+		ChatTalk.write_to_everyone()
+		await _letters("/pc ")
+		ChatTalk.write_to_everyone()
+		UiState.the.change({ &"party": _party("q") })
+		UiState.the.write_to()
+		await _letters("hello")
+		await _enter()
+		is_equal(Ui.game.to_party, ["secret", "hello"], "'%s' asks nothing about the party they are in" % way)
 
 # What comes after whom it's for is what someone says, also if it would be a command by itself
 func _slashes() -> void:

@@ -58,7 +58,8 @@ static var is_cut_off := false
 # The player has written that much. Whoever whispers from then on isn't meant, nor is a party that they join.
 static func follow(line: String) -> void:
 	if not line:
-		begun_in = null
+		# After /pc, it's still for the party that they were in then
+		if not is_message: begun_in = null
 		_asked_at = -READING
 	elif begun_in == null: begun_in = UiState.the.party.get("id", "")
 	if is_message or not Commands.is_reply(line): answers = null
@@ -361,6 +362,7 @@ static func take_reader(line: String, at: int) -> Dictionary:
 	# Before the text is another one, so that it's for nobody else at any time
 	UiState.the.change({ &"whisper_to": {} if is_party else asked.to, &"to_party": is_party })
 	is_message = true
+	if is_party: begun_in = UiState.the.party.id
 	_taken = line.left(from)
 	return { text = line.substr(from), at = maxi(at - from, 0) }
 
@@ -489,6 +491,7 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
 		is_message = is_message or line != typed
+		if is_message: begun_in = UiState.the.party.id
 		return { text = "", closes = false }
 	if Ui.game.is_blocking():
 		tell(BLOCKING, "error")

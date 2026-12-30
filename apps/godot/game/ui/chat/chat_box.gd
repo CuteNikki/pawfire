@@ -61,7 +61,7 @@ func _hear(name: StringName) -> void:
 	if name in [&"players", &"friends", &"party"]: _sent.keep_up(ChatTalk.found_again)
 	if name in [&"whisper_to", &"to_party"] and not _is_putting and not ChatTalk.is_keeping_up:
 		_has_picked()
-		ChatTalk.is_message = false
+		_is_for_other()
 	# The player picked it just now, so what's there already is for this party
 	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
@@ -124,7 +124,7 @@ func close(is_sent := false) -> void:
 	if not is_open: return
 	is_open = false
 	_list = -1
-	if not _text: ChatTalk.is_message = false
+	if not _text: _is_for_other()
 	# It's gone with the next frame, unless someone opens the chat again before that
 	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
@@ -299,6 +299,11 @@ func _go_through(way: int) -> bool:
 	var line := _sent.go(way, ChatTalk.with_readers(_text).merged({ at = _field.caret_column, closed_for = _closed_for }), ChatTalk.can_go_again)
 	if line: _put(line)
 	return _sent.is_walking()
+
+# So what's typed next is a new line, with commands
+func _is_for_other() -> void:
+	ChatTalk.is_message = false
+	if not _text: ChatTalk.begun_in = null
 
 # Has a line in the field as it was, with whom it's for. Commands aren't for anyone who is picked, and nor is nothing.
 func _put(line: Dictionary) -> void:
