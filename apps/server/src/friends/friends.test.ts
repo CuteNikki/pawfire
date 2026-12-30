@@ -578,6 +578,26 @@ describe.skipIf(!url)('friends', () => {
       expect(heard()).toEqual([1, 0]);
     });
 
+    test('someone who is hidden looks just like someone who does not play', async () => {
+      const ghost = { hidden: false };
+      await visit('anna', everyones);
+      const come = (player: string) => visit('ben', everyones, player, {}, () => ghost.hidden);
+      await come('ben');
+      await befriend('anna', 'ben');
+      expect(await benSeen()).toMatchObject({ takesCampInvites: true, takesPartyInvites: true, takesWhispers: true });
+      await friends.leave('ben');
+      const gone = await friends.of(people.anna);
+      ghost.hidden = true;
+      await come('ben 2');
+      expect(await friends.of(people.anna)).toEqual(gone);
+      await friends.leave('ben 2');
+      // Nor do friends learn that someone plays who doesn't want them to see that
+      ghost.hidden = false;
+      await visit('ben', annas, 'ben 3');
+      await friends.changePrivacy(people.ben, { seen: 'nothing' });
+      expect(await friends.of(people.anna)).toEqual(gone);
+    });
+
     test('whoever is invited sees where to, also by someone who is hidden', async () => {
       const [anna] = [await visit('anna', everyones), await visit('ben', everyones)];
       await befriend('anna', 'ben');

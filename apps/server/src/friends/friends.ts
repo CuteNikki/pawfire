@@ -198,13 +198,13 @@ export class Friends {
     return this.campSeen(account, other) !== null || this.isInParty(account, other);
   }
 
-  /** What a friend wants to be invited to, and whether they can be written to. */
-  takes(account: string) {
+  /** What a friend wants to be invited to, and whether they can be written to. Nothing if `account` doesn't see that they are here. */
+  private takes(account: string, friend: string) {
     const {
       campInvites = false,
       partyInvites = 'nobody',
       whispers = 'nobody',
-    } = this.known.get(account)?.privacy ?? {};
+    } = (this.seesOnline(account, friend) && this.known.get(friend)?.privacy) || {};
     return { campInvites, partyInvites: partyInvites !== 'nobody', whispers: whispers !== 'nobody' };
   }
 
@@ -359,7 +359,7 @@ export class Friends {
       if (kind === 'asking' || kind === 'asked') answer[kind].push(one);
       if (kind !== 'friend') continue;
       const { about } = this.campSeen(account, other) ?? {};
-      const takes = this.takes(other);
+      const takes = this.takes(account, other);
       answer.friends.push({
         ...one,
         isOnline: this.seesOnline(account, other),
@@ -454,7 +454,7 @@ export class Friends {
   async invite(account: string, id: string) {
     const me = this.where(account);
     const friend = await this.friendOf(account, id);
-    if (!me?.camp || !friend || !this.seesOnline(account, friend) || !this.takes(friend).campInvites) return false;
+    if (!me?.camp || !friend || !this.takes(account, friend).campInvites) return false;
     this.invites.set(account + friend, me.camp);
     this.tell(friend, { kind: 'invited', name: me.name, look: me.look, camp: me.camp.about.name });
     return true;
@@ -473,7 +473,7 @@ export class Friends {
       me.send({ type: 'friend-missed', friend: id, why: 'away' });
       return null;
     }
-    if (!this.takes(friend).whispers) {
+    if (!this.takes(me.account, friend).whispers) {
       me.send({ type: 'friend-missed', friend: id, why: 'closed' });
       return null;
     }
