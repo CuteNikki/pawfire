@@ -84,7 +84,10 @@ func rules(session: Session) -> void:
 		said[last.call()] = true
 		is_true(rule not in last.call(), "'%s' has no names from the code" % last.call())
 	is_equal(said.size(), GameRules.RULE_NAMES.map(func(rule: String) -> int: return Commands.RULES[rule].values.size()).reduce(func(sum: int, one: int) -> int: return sum + one), "and each of them is something else")
-	for one: Array in [["dayMinutes", 10.0, "Bee made a day take 10 minutes"], ["seasonDays", 1.0, "Bee made a season last 1 day"], ["gravity", 1.0, "Bee changed a rule of the camp"]]:
+	for one: Array in [
+		["dayMinutes", 10.0, "Bee made a day take 10 min"], ["dayMinutes", 60.0, "Bee made a day take 1 hour"], ["dayMinutes", 1440.0, "Bee made a day go by in real time"], ["dayMinutes", 90.0, "Bee made a day take 90 min"],
+		["weatherMinutes", 5.0, "Bee made the weather last 5 min"], ["seasonDays", 3.0, "Bee made a season last 3 days"], ["seasonDays", 1.0, "Bee made a season last 1 day"], ["gravity", 1.0, "Bee changed a rule of the camp"],
+	]:
 		session.apply({ type = "rule", id = "b", rule = one[0], value = one[1] }.merged(sky))
 		is_equal(last.call(), one[2], one[0])
 
