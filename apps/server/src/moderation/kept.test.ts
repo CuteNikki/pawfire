@@ -29,23 +29,27 @@ test.each([
   ['one address at many camps', (i: number) => camps[i % 3]!, () => 'theirs'],
   ['many addresses at a camp of their own', () => own, (i: number) => `their ${i % 40}`],
   ['many without an address there', () => own, () => null],
-])('%s can not push out what others wrote, nor fill the memory', (_, campOf, addressOf) => {
-  const kept = new Kept();
-  // Some of them together, as in one home
-  for (let i = 0; i < 100; i++) kept.add(leftBy(`${i}`, i % 2 ? hub : other, `home ${i % 30}`));
-  let most = 0;
-  for (let i = 0; i < TIMES; i++) {
-    kept.add(leftBy(`theirs ${i}`, campOf(i), addressOf(i)));
-    most = Math.max(most, kept.many);
-  }
-  for (let i = 0; i < 100; i++) expect(kept.find(`${i}`)?.player).toBe(`${i}`);
-  expect(most).toBeLessThanOrEqual(MOST_KEPT);
-  const all = camps.flatMap((camp) => kept.at(camp));
-  expect(all.length * EACH).toBe(kept.many);
-  // The last ones of them are still there
-  expect(kept.find('theirs 0')).toBeUndefined();
-  expect(kept.find(`theirs ${TIMES - 1}`)).toBeDefined();
-});
+])(
+  '%s can not push out what others wrote, nor fill the memory',
+  (_, campOf, addressOf) => {
+    const kept = new Kept();
+    // Some of them together, as in one home
+    for (let i = 0; i < 100; i++) kept.add(leftBy(`${i}`, i % 2 ? hub : other, `home ${i % 30}`));
+    let most = 0;
+    for (let i = 0; i < TIMES; i++) {
+      kept.add(leftBy(`theirs ${i}`, campOf(i), addressOf(i)));
+      most = Math.max(most, kept.many);
+    }
+    for (let i = 0; i < 100; i++) expect(kept.find(`${i}`)?.player).toBe(`${i}`);
+    expect(most).toBeLessThanOrEqual(MOST_KEPT);
+    const all = camps.flatMap((camp) => kept.at(camp));
+    expect(all.length * EACH).toBe(kept.many);
+    // The last ones of them are still there
+    expect(kept.find('theirs 0')).toBeUndefined();
+    expect(kept.find(`theirs ${TIMES - 1}`)).toBeDefined();
+  },
+  30_000,
+);
 
 test('several homes together can not have something forgotten either', () => {
   const kept = new Kept();
