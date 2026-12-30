@@ -75,7 +75,7 @@ func _pick(tab: String) -> void:
 func render() -> Variant:
 	if UiState.the.is_guest(): return sign_in()
 	if _has_none: return H.view(NewCamp, { &"join": props.join })
-	var problem: Variant = H.text(PROBLEM, &"Problem") if _has_failed else null
+	var problem: Variant = H.text(PROBLEM, &"Problem") if _has_failed and not UiState.the.is_lost() else null
 	if not _own: return problem if problem else H.panel(&"MutedBox", null)
 	var camp: Dictionary = _own.camp
 	# Older servers know neither camp moderators nor histories

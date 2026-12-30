@@ -6,6 +6,7 @@ var _list: Variant = null
 
 func mounted() -> void:
 	_read()
+	watch(&"phase")
 	watch_screen()
 
 func _read() -> bool:

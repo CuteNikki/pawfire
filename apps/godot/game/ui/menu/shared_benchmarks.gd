@@ -15,6 +15,7 @@ var _is_deleting := false
 
 func mounted() -> void:
 	_read()
+	watch(&"phase")
 	watch_screen()
 
 func _read() -> void:

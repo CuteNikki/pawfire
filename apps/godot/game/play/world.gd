@@ -185,14 +185,16 @@ func get_ready() -> void:
 	await Later.arrives(Later.THINGS, WAITS)
 	await BrowserPage.prepare_shaders(season_seen(), &"usual")
 
+# An island still grows once the game has ended. Unlike a function that's written where it's needed, one like this isn't valid anymore then.
+func _tell_growing(part: float) -> void: traveled.emit(part * IslandScene.GROWS)
+
 # Goes to an island, with everything on it. What was there before stays until the new one is there.
 func travel(size: String, seed_number: int) -> void:
 	var tell := func(progress: float) -> void: traveled.emit(progress)
 	tell.call(0.0)
 	var before := scene
 	var hurries := before == null
-	var growing := func(part: float) -> void: tell.call(part * IslandScene.GROWS)
-	var land := await Land.found(StringName(size), seed_number, growing, IslandScene.HURRIES if hurries else Land.WORKS)
+	var land := await Land.found(StringName(size), seed_number, _tell_growing, IslandScene.HURRIES if hurries else Land.WORKS)
 	var next := IslandScene.new()
 	next.visible = false
 	add_child(next)
