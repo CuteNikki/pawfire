@@ -37,6 +37,8 @@ func _get_minimum_size() -> Vector2:
 
 func _notification(what: int) -> void: if what in [NOTIFICATION_SORT_CHILDREN, NOTIFICATION_THEME_CHANGED]: _sort()
 
+func open_one() -> UiButton: return get_child(maxi(names.find(picked), 0))
+
 func _kind_of(name: String, is_small: bool) -> StringName: return StringName(("TabOn" if name == picked else "Tab") + ("Small" if is_small else ""))
 
 func _sort() -> void:

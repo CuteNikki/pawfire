@@ -76,10 +76,18 @@ func _on_focus(what: Control) -> void: if (what.has_focus(true) or what is LineE
 
 # Scrolls no further than it has to for all of something to be seen, with nothing fading over it
 func bring_in(what: Control) -> void:
+	scroll_vertical += way_to(what)
+	_goal = scroll_vertical
+
+func way_to(what: Control) -> int:
 	var room := clampf((size.y - what.size.y) / 2, 0, ScrollFade.height_in(size.y) + UiTheme.RING)
 	var from := _place_of(what)
-	scroll_vertical = roundi(minf(maxf(scroll_vertical, from + what.size.y + room - size.y), from - room))
-	_goal = scroll_vertical
+	return roundi(minf(maxf(scroll_vertical, from + what.size.y + room - size.y), from - room)) - scroll_vertical
+
+# Whether something was scrolled away up or down, also right after that, when it hasn't moved yet
+func is_gone(what: Control, way: Vector2) -> bool:
+	var from := _place_of(what) - scroll_vertical
+	return from >= size.y if way == Vector2.DOWN else from + what.size.y <= 0
 
 # Another window size, as when a phone is turned, makes much of the page higher or lower. What was in view stays there: what was at
 # the top, how far below the edge that was, and what has the focus if it was seen as well. For so many frames, until all has its place.

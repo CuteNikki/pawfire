@@ -16,8 +16,10 @@ const FIRST := 0.38
 const NEXT := 0.12
 # How far the stick has to be pushed to go through a menu
 const PUSHED := 0.6
-# How much of what's shown of a list goes by with one step, where there's nothing to pick in it
+# How much of what's shown of a list goes by with one step, where there's nothing to pick in it, and how much may at once on the way to
+# something, for all of it to be seen
 const SCROLLED := 0.3
+const SEEN := 0.75
 # How many of these it takes to go all the way along a slider while a direction is held, if it has more steps than that
 const SLIDES := 40
 # How much worse it is to be off to the side than to be further away
@@ -106,7 +108,9 @@ func _press_in(layer: Control, button: StringName) -> void:
 	var focused := _focused(layer)
 	match button:
 		&"south":
-			if focused is Button:
+			# Nobody presses what they can't see
+			if focused and not is_in_sight(focused): UiScroll.bring_into_view(focused)
+			elif focused is Button:
 				if not focused.disabled: focused.pressed.emit()
 			elif focused is LineEdit: focused.edit()
 			elif not (layer == ui.menu and ui.menu.is_unasked): _move(layer, Vector2.DOWN)
@@ -143,40 +147,91 @@ func _move(layer: Control, way: Vector2, goes_on := false) -> void:
 		focused.value += slides(focused, goes_on) * way.x
 		if focused is UiSlider: focused.let_go.emit(focused.value)
 		return
+	go(layer, focused, way)
+
+# One step from what has the focus, or null. Up and down also read a page: a list has to be at its end before anything beyond it is
+# gone to, and what's far away in it only is once all between has been seen.
+static func go(layer: Control, focused: Control, way: Vector2) -> void:
 	var controls := controls_in(layer)
-	var next: Control = next_of(focused, controls, way) if focused else Menu.first_in(layer)
-	if next: next.grab_focus()
-	# It only passes by: `south` is for typing
-	if next is LineEdit: next.unedit()
-	if way.y and (not next or next == focused): _scroll(layer, way.y)
+	var next: Control = null
+	if not focused: next = Menu.first_in(layer)
+	# What's next to something that was scrolled away isn't in sight either
+	elif way.x: next = next_of(focused, controls, way) if is_in_sight(focused) else focused
+	if next: return _take(next)
+	if not way.y: return
+	var list := _list_of(focused)
+	while list:
+		next = _next_in(list, focused, controls, way)
+		if next: return _go_to(next, way)
+		if _reads_on(list, way): return
+		# Wherever in it they are, what comes now is beyond all of it
+		var end := list.get_global_rect()
+		controls = controls.filter(func(one: Control) -> bool: return list.is_ancestor_of(one) or (one.get_global_rect().get_center().y - end.get_center().y) * way.y >= end.size.y / 2)
+		list = _list_of(list.get_parent())
+	next = next_of(focused, controls, way) if focused else null
+	# A list that's passed on the way is read before that, and one without anything to pick also from the other side of it
+	for one: UiScroll in _find(layer, func(node: Node) -> bool: return node is UiScroll, []):
+		if focused and one.is_ancestor_of(focused) or next and (one.is_ancestor_of(next) or not _is_before(one, next, way)): continue
+		if (not controls.any(one.is_ancestor_of) or _is_before(focused, one, way)) and _reads_on(one, way): return
+	if next: _go_to(next, way)
+
+static func _next_in(list: UiScroll, from: Control, controls: Array[Control], way: Vector2) -> Control:
+	var inside := controls.filter(func(one: Control) -> bool: return list.is_ancestor_of(one))
+	# If that was scrolled away, it's back to it, or on from what can be seen
+	if not is_in_sight(from):
+		if list.is_gone(from, way): return from
+		inside = inside.filter(func(one: Control) -> bool: return not list.is_gone(one, -way))
+	return nearest(from, inside, way)
+
+static func _go_to(next: Control, way: Vector2) -> void:
+	var list := _list_of(next)
+	if not list or list.way_to(next) * way.y <= list.size.y * SEEN or not _reads_on(list, way): _take(next)
+
+static func _take(next: Control) -> void:
+	if next.has_focus(): UiScroll.bring_into_view(next)
+	next.grab_focus()
+	# A controller only passes by: `south` is for typing
+	if next is LineEdit and Ui.device == &"pad": next.unedit()
+
+static func _is_before(one: Control, other: Control, way: Vector2) -> bool: return (one.get_global_rect().get_center() - other.get_global_rect().get_center()).dot(way) < 0
+
+# Scrolls on, unless it's at its end
+static func _reads_on(list: UiScroll, way: Vector2) -> bool:
+	var before := list.scroll_vertical
+	list.scroll_vertical += roundi(way.y * list.size.y * SCROLLED)
+	return list.scroll_vertical != before
+
+# Whether any of it can be seen in the list it's in
+static func is_in_sight(one: Control) -> bool:
+	var list := _list_of(one)
+	return not list or not list.is_gone(one, Vector2.UP) and not list.is_gone(one, Vector2.DOWN)
 
 # All there is to go through
 static func controls_in(layer: Control) -> Array[Control]:
-	return _find(layer, func(one: Node) -> bool: return one.focus_mode == Control.FOCUS_ALL and not (one is Button and one.disabled) and not one is ScrollBar and not one is ScrollContainer, [])
+	return _find(layer, func(one: Node) -> bool: return one.focus_mode == Control.FOCUS_ALL and not (one is Button and one.disabled) and not one is ScrollBar and not one is UiScroll, [])
 
 # How far a slider goes at once: a single step for each press, and more of them while it's held
 static func slides(slider: Range, goes_on: bool) -> float:
 	return maxf(slider.step, snappedf((slider.max_value - slider.min_value) / SLIDES, slider.step)) if goes_on else slider.step
 
-func _scroll(layer: Control, way: float) -> void:
-	for scroll: ScrollContainer in _find(layer, func(one: Node) -> bool: return one is ScrollContainer, []): scroll.scroll_vertical += roundi(way * scroll.size.y * SCROLLED)
-
 # The next one in a direction, or null. Whoever goes up or down in a list gets to all of it before what's next to that, as what's scrolled away
-# is where something else is seen. A list begins with the first thing in it, however far to the side that is.
+# is where something else is seen. A list begins with the first thing in it, however far to the side that is, and tabs with the open one.
 static func next_of(from: Control, controls: Array[Control], way: Vector2) -> Control:
 	var list := _list_of(from) if way.y else null
 	var inside := nearest(from, controls.filter(func(one: Control) -> bool: return list.is_ancestor_of(one)), way) if list else null
 	if inside: return inside
 	var next := nearest(from, controls, way)
+	var tabs := next.get_parent() as Tabs if next and way.y else null
+	if tabs and not tabs.is_ancestor_of(from): return tabs.open_one()
 	var below := _list_of(next) if way == Vector2.DOWN else null
 	if not below or below.is_ancestor_of(from): return next
 	return controls[controls.find_custom(func(one: Control) -> bool: return below.is_ancestor_of(one))]
 
-static func _list_of(one: Node) -> ScrollContainer:
-	while one and not one is ScrollContainer: one = one.get_parent()
+static func _list_of(one: Node) -> UiScroll:
+	while one and not one is UiScroll: one = one.get_parent()
 	return one
 
-# The one that's the closest in a direction, or null
+# The one that's the closest in a direction, or null. Up and down that's one of the next row, however far to the side.
 static func nearest(from: Control, controls: Array[Control], way: Vector2) -> Control:
 	var turned := func(control: Control) -> Vector4:
 		var box := control.get_global_rect()
@@ -186,12 +241,23 @@ static func nearest(from: Control, controls: Array[Control], way: Vector2) -> Co
 		if way == Vector2.DOWN: return Vector4(box.position.y, box.end.y, box.position.x, box.end.x)
 		return Vector4(-box.end.y, -box.position.y, box.position.x, box.end.x)
 	var start: Vector4 = turned.call(from)
-	var best: Control = null
-	var least := INF
+	var boxes: Dictionary[Control, Vector4] = {}
+	# How far away the middle of the first one is that comes
+	var row := INF
+	var begins := INF
 	for control in controls:
 		var box: Vector4 = turned.call(control)
 		# Only what's past the middle of where we are
 		if control == from or box.x + box.y <= start.x + start.y + 1 or box.x < (start.x + start.y) / 2: continue
+		boxes[control] = box
+		if not way.y or box.x >= begins: continue
+		begins = box.x
+		row = (box.x + box.y) / 2
+	var best: Control = null
+	var least := INF
+	for control in boxes:
+		var box := boxes[control]
+		if box.x > row: continue
 		var aside := maxf(0, maxf(box.z - start.w, start.z - box.w))
 		var cost := maxf(0, box.x - start.y) + aside * ASIDE + absf(box.z + box.w - start.z - start.w) * 0.05
 		if cost >= least: continue
