@@ -31,8 +31,10 @@ const TEARS := 2.0
 const PUFF_LASTS := Vector2(0.4, 0.65)
 
 # The dust each kind of ground gives off, and grains. Wet sand has no dust.
-const DUST := { &"snow": "#eef4ff", &"grass": "#c5d894", &"dirt": "#dfb98f", &"sand": "#f7e8c0", &"wood": "#e3cba6", &"hull": "#e3cba6", &"stone": "#c9ccd0" }
-const GRAINS := { &"snow": "#f7faff", &"dirt": "#a87a4c", &"sand": "#e2c583", &"wetSand": "#b89a66" }
+const DUST := { &"grass": "#c5d894", &"dirt": "#dfb98f", &"sand": "#f7e8c0", &"wood": "#e3cba6", &"hull": "#e3cba6", &"stone": "#c9ccd0" }
+const GRAINS := { &"dirt": "#a87a4c", &"sand": "#e2c583", &"wetSand": "#b89a66" }
+# Snow is a little whiter than where it lies (`SNOW` of settled.gdshaderinc), linear, or it would be gray in front of that
+const SNOW := Color(1.00382, 1.05133, 1.12) * 1.1
 # How much dust a step makes at a run, in puffs, and how many grains and blades it throws up. Whoever walks makes less.
 const STEP_DUST := { &"snow": 3.0, &"dirt": 4.0, &"sand": 4.0, &"wood": 1.6, &"hull": 1.6, &"stone": 1.6 }
 const STEP_BITS := { &"snow": 4.0, &"grass": 5.0, &"dirt": 1.0, &"sand": 3.0, &"wetSand": 4.0 }
@@ -268,11 +270,14 @@ func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3, drift: float)
 		ground = other
 	return minf(seconds, LONGEST)
 
+# The color of what comes off the ground, by those of the others
+static func color_of(ground: StringName, others: Dictionary) -> Color: return SNOW if ground == &"snow" else SeasonLook.linear(others[ground])
+
 # What the ground throws up at a spot, besides dust. `out` gives how fast each goes, but for how fast it goes up.
 func bits(at: Vector3, ground: StringName, count: int, up: float, out: Callable) -> void:
-	if not GRAINS.has(ground) and ground != &"grass": return
+	if not GRAINS.has(ground) and not ground in [&"grass", &"snow"]: return
 	var is_grass := ground == &"grass"
-	var color := SeasonLook.linear(BLADE if is_grass else GRAINS[ground])
+	var color := SeasonLook.linear(BLADE) if is_grass else color_of(ground, GRAINS)
 	if is_grass: color = color.lerp(SeasonLook.linear(DRY), fall * 0.8)
 	for i in count:
 		var speed: Vector3 = out.call()
@@ -290,7 +295,7 @@ func step(at: Vector3, yaw: float, speed: float, ground: StringName, amount: flo
 	var foot := at - ahead * 0.06
 	var back := func(strength: float) -> Vector3: return (ahead * -randf_range(0.3, 1) + right * randf_range(-0.4, 0.4)) * strength
 	if STEP_DUST.has(ground):
-		var color := SeasonLook.linear(DUST[ground])
+		var color := color_of(ground, DUST)
 		for i in roughly(STEP_DUST[ground] * effort * amount * (1.0 if ground == &"snow" else dry)):
 			var speed_back: Vector3 = back.call(effort)
 			speed_back.y = randf_range(0.15, 0.4)
@@ -300,8 +305,8 @@ func step(at: Vector3, yaw: float, speed: float, ground: StringName, amount: flo
 # A ring of dust around someone who jumps or lands, up to 1 for the hardest landing
 func thump(at: Vector3, ground: StringName, strength: float) -> void:
 	if not ground or ground == &"puddle": return
-	if DUST.has(ground):
-		var color := SeasonLook.linear(DUST[ground])
+	if DUST.has(ground) or ground == &"snow":
+		var color := color_of(ground, DUST)
 		var count := roundi((3 if ground == &"grass" else 5) + strength * 7)
 		var start := randf() * TAU
 		for i in count:
@@ -314,15 +319,15 @@ func thump(at: Vector3, ground: StringName, strength: float) -> void:
 func burst(at: Vector3, much: float, way := Vector3.ZERO) -> void:
 	var out := func(speed: float, up: float) -> Vector3: return Vector3(randf_range(-1, 1), randf_range(0.1, 1) * up, randf_range(-1, 1)) * speed + way * randf_range(0, 0.16)
 	var spread := func() -> Vector3: return at + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.08
-	for i in roughly(7 * much): puff(spread.call(), SeasonLook.linear(DUST[&"snow"]), 0.12, out.call(1.3, 0.7))
-	for i in roughly(18 * much): flake(&"grain", spread.call(), SeasonLook.linear(GRAINS[&"snow"]), out.call(1.7, 1.5))
+	for i in roughly(7 * much): puff(spread.call(), SNOW, 0.12, out.call(1.3, 0.7))
+	for i in roughly(18 * much): flake(&"grain", spread.call(), SNOW, out.call(1.7, 1.5))
 
 # A snowball hit a tree somewhere, or it was too much for the branches there, `by_itself`: the snow that lies on it slides off, the same
 # for everyone
 func shake_tree(tree: Prop, at: Vector3, snow_cover: float, by_itself := false) -> void:
 	if snow_cover < SNOWED_IN: return
 	var random := Rounds.Chance.new(Rounds.seed_of(["snow", roundi(at.x * 10), roundi(at.y * 10), roundi(at.z * 10)]))
-	var snow := SeasonLook.linear(GRAINS[&"snow"])
+	var snow := SNOW
 	var skirt: Array = SKIRTS.get(tree.kind, [])
 	var side := atan2(at.x - tree.x, at.z - tree.z)
 	var high := (at.y - tree.y) / tree.scale
@@ -344,14 +349,14 @@ func shake_tree(tree: Prop, at: Vector3, snow_cover: float, by_itself := false) 
 		var from := Vector3(tree.x, tree.y, tree.z) + (way * out + Vector3.UP * up) * tree.scale
 		var later := random.next() * SLIDES
 		flake(&"grain", from, snow, way * between(random, 0.1, 0.8) + Vector3.UP * between(random, -0.4, 0.4), Rounds.Chance.new(int(random.next() * Rounds.MASK)), later, false, LUMPS)
-		if i % puff_every == 0: puff(from, SeasonLook.linear(DUST[&"snow"]), puff_size, way * 0.4 + Vector3.DOWN * 1.2, Rounds.Chance.new(int(random.next() * Rounds.MASK)), later if by_itself else 0.0)
+		if i % puff_every == 0: puff(from, SNOW, puff_size, way * 0.4 + Vector3.DOWN * 1.2, Rounds.Chance.new(int(random.next() * Rounds.MASK)), later if by_itself else 0.0)
 
 # Where most of that lands: it's dusted up around there
 func land_snow(at: Vector3) -> void:
 	var random := Rounds.Chance.new(Rounds.seed_of(["lands", roundi(at.x * 10), roundi(at.z * 10)]))
 	for i in LANDS:
 		var way := Vector3(1, 0, 0).rotated(Vector3.UP, random.next() * TAU)
-		puff(at + way * random.next() * LANDS_WIDE, SeasonLook.linear(DUST[&"snow"]), LANDS_SIZE, way * 0.8 + Vector3.UP * between(random, 0.2, 0.8), random)
+		puff(at + way * random.next() * LANDS_WIDE, SNOW, LANDS_SIZE, way * 0.8 + Vector3.UP * between(random, 0.2, 0.8), random)
 
 # Whether any comes off it. The old tree is too thick to shake.
 static func is_shaky(kind: StringName) -> bool: return SKIRTS.has(kind) or kind in SHAKY
@@ -386,7 +391,7 @@ func shake_off(stir: Stirs.Stir, shake: Stirs.Shake, snow_cover: float) -> void:
 		var out := Vector3(1, 0, 0).rotated(Vector3.UP, random.next() * TAU)
 		var from := stir.middle + (out * lerpf(0.3, 0.8, random.next()) + Vector3.UP * 0.6) * bush.radius
 		var leaf := Plants.leaf_color(greens, random.next(), bush.x, bush.z)
-		var color := SeasonLook.linear(GRAINS[&"snow"]) if is_snowed_in else leaf
+		var color := SNOW if is_snowed_in else leaf
 		var speed := out * lerpf(0.3, 1.0, random.next()) + Vector3.UP * lerpf(0.9, 2.0, random.next())
 		flake(&"grain" if is_snowed_in else &"leaf", from, color, speed, Rounds.Chance.new(int(random.next() * Rounds.MASK)))
 

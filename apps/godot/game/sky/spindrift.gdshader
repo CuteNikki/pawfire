@@ -20,7 +20,7 @@ const float COVERS = 0.5;
 
 varying vec2 spot;
 varying flat float beat;
-varying flat vec3 tone;
+varying vec3 tone;
 
 void vertex() {
 	vec3 seat = INSTANCE_CUSTOM.xyz;
@@ -38,7 +38,7 @@ void vertex() {
 	spot = vec2(VERTEX.x * 2.0, VERTEX.y + 0.5);
 	beat = seat.x * 60.0;
 	POSITION = is_gone ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * seen;
-	tone = unlit(screen(mix(daylight, vec3(1.0), 0.14)));
+	tone = unlit(screen(mix(daylight + lamplight(at), vec3(1.0), 0.14)));
 }
 
 
