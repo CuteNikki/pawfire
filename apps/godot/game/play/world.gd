@@ -330,6 +330,9 @@ func whereabouts() -> Dictionary:
 	for id in others: all[id] = { x = others[id].at().x, z = others[id].at().z }
 	return { you = { x = player.body.x, z = player.body.z, facing = me.animal.rotation.y, floor = player.body.y }, others = all }
 
+# Marks someone's name for the player, or nobody's with ""
+func point_out(id: String) -> void: for one in others: others[one].tag.is_pointed_out = one == id
+
 # --- Everyone else
 
 func is_crowded() -> bool: return others.size() >= CROWD
@@ -860,7 +863,7 @@ func _show_others(now: float, seconds: float) -> void:
 		var tag := other.tag
 		if tag.is_nameless != is_nameless: tag.is_nameless = is_nameless
 		var has_label := other.show_at(time, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
-		if has_label or tag.slot: above.place(tag, other.label_spot())
+		if has_label or tag.slot or tag.is_pointed_out: above.place(tag, other.label_spot())
 		else: above.hide_label(tag)
 		if not other.rests: _moved.append(other)
 		# While the player's character poses, nobody stands in front of the camera

@@ -219,6 +219,8 @@ func give_up() -> void: pass
 func get_up() -> void: pass
 # { you: { x, z, facing, floor }, others: { id: { x, z } } }
 func whereabouts() -> Dictionary: return {}
+# Marks who that is in the world, only for the player, or nobody with ""
+func point_out(_id: String) -> void: pass
 # The land that is there, for its map, or of another island
 func picture_of_island(_size: String, _seed: int, _then: Callable) -> Texture2D: return null
 # Has that picture be sharp enough to get closer to, or not anymore

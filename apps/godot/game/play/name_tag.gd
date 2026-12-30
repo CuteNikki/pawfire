@@ -64,6 +64,12 @@ var is_nameless := false:
 		if is_nameless == on: return
 		is_nameless = on
 		queue_redraw()
+# Whether the player is about to pick them from a list, so it's there however far away they are
+var is_pointed_out := false:
+	set(on):
+		if is_pointed_out == on: return
+		is_pointed_out = on
+		queue_redraw()
 # Something to click on that is there instead of the name
 var slot: Control = null:
 	set(to):
@@ -235,13 +241,15 @@ func _draw() -> void:
 		bottom -= _slot_size.y
 		_takes(_slot_size.x, bottom)
 		if level >= 0: _draw_meter(Vector2((slot.get_child(0) as Control).size.x / 2.0 + GAP + METER / 2.0 if slot.get_child_count() else 0.0, bottom / 2.0), METER)
-	elif called and not is_nameless:
+	elif called and (not is_nameless or is_pointed_out):
 		if not _name_size: _shape_name()
-		if name_shown > 0:
+		var shown := 1.0 if is_pointed_out else name_shown
+		if shown > 0:
+			var ink := &"primary-foreground" if is_pointed_out else &"tag-foreground"
 			var at := Vector2(-_name_size.x / 2.0, -_name_size.y).round()
-			draw_style_box(_box(Ui.color(&"tag", 0.75 * name_shown), roundi(_name_size.y / 2.0), false), Rect2(at, _name_size))
-			_name_line.draw(get_canvas_item(), at + NAME_PAD, Ui.color(&"tag-foreground", name_shown))
-			if is_afk: _away_line.draw(get_canvas_item(), at + NAME_PAD + Vector2(_name_line.get_size().x + AWAY_GAP * Ui.text_scale, 0), Ui.color(&"tag-foreground", AWAY_PALE * name_shown))
+			draw_style_box(_box(Ui.color(&"primary") if is_pointed_out else Ui.color(&"tag", 0.75 * shown), roundi(_name_size.y / 2.0), false), Rect2(at, _name_size))
+			_name_line.draw(get_canvas_item(), at + NAME_PAD, Ui.color(ink, shown))
+			if is_afk: _away_line.draw(get_canvas_item(), at + NAME_PAD + Vector2(_name_line.get_size().x + AWAY_GAP * Ui.text_scale, 0), Ui.color(ink, AWAY_PALE * shown))
 			if level >= 0: _draw_meter(Vector2(_name_size.x / 2.0 + GAP + METER / 2.0, -METER / 2.0), METER)
 		bottom -= _name_size.y
 		_takes(_name_size.x, bottom)

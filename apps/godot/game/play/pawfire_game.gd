@@ -241,6 +241,7 @@ func promote_pawn(into: String) -> void: world.table.promote(into)
 func give_up() -> void: session.give_up()
 func get_up() -> void: session.get_up()
 func whereabouts() -> Dictionary: return world.whereabouts()
+func point_out(id: String) -> void: world.point_out(id)
 func picture_of_island(size: String, its_seed: int, then: Callable) -> Texture2D: return world.picture_of_island(size, its_seed, then)
 func sharpen_island(size: String, its_seed: int, on: bool) -> void: world.maps.sharpen(size, its_seed, on)
 

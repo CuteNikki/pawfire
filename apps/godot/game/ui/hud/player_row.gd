@@ -59,12 +59,14 @@ func render() -> Variant:
 	var is_blocked := Ui.game.relation_to(id) == "blocked"
 	var has_voice: bool = not state.channels.near.is_empty()
 	var is_muted := state.muted.has(id)
+	var is_shared: bool = id != state.you and WhoIsWho.is_shared(name, state.players.values().map(func(one: Dictionary) -> String: return one.name))
 	const PICTURE := 48.0
 	return H.room(Vector4(6, 6, 6, 6), H.column([
 		H.row([
 			LookPicture.of(someone.look, PICTURE),
 			H.column([
 				UiSnug.of(People.name_of(name), [People.badge(&"crown", "Owns this camp") if someone.isOwner else null, People.camp_badge() if someone.get("isCampModerator") else null, People.role_badge(someone.role), People.badge(&"moon", "Away for a while", &"muted-foreground") if someone.get("afk") else null]),
+				H.text(WhoIsWho.words({ id = id }, true), &"Small") if is_shared else null,
 				ConnectionSign.of(id),
 			], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
 			H.panel(&"Reader", H.label("You", &"SmallBold"), { &"size_flags_vertical": H.MIDDLE }) if id == state.you else H.row([
@@ -75,4 +77,6 @@ func render() -> Variant:
 		], 12),
 		People.volume(id, name) if _is_open and has_voice else null,
 		_actions(id, name) if _is_open and state.account else null,
+		# They walk around meanwhile
+		H.every(WhoIsWho.AGAIN, rerender) if is_shared else null,
 	]))

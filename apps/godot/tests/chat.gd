@@ -421,7 +421,7 @@ const WHISPERS: Array[String] = ["whisper", "msg", "tell", "dm", "message", "MSG
 func whispers_to_whom(chat: ChatBox) -> void:
 	var state := UiState.the
 	var before := [state.players, state.friends, state.last_whisper]
-	var friend := func(id: String, called: String, is_online: bool) -> Dictionary: return { id = id, name = called, look = null, player = null, isOnline = is_online }
+	var friend := func(id: String, called: String, is_online: bool) -> Dictionary: return { id = id, name = called, look = null, player = null, isOnline = is_online, inMenu = false, camp = null, invites = false }
 	var bees := { b = _one("b", "Bee"), c = _one("c", "Bee") }
 	var whispers := func(line: String, wanted: Dictionary, why: String) -> void:
 		Ui.game.whispers = {}

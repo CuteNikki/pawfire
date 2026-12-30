@@ -65,6 +65,12 @@ func _do(words: String) -> void:
 		Settings.change({ StringName(words.trim_prefix("set=").get_slice("/", 0)): StringName(words.get_slice("/", 1)) })
 		await get_tree().create_timer(0.8).timeout
 		return
+	# Another name for someone, such as name=p3/Biscuit
+	if words.begins_with("name="):
+		var players := UiState.the.players.duplicate(true)
+		players[words.trim_prefix("name=").get_slice("/", 0)].name = words.get_slice("/", 1)
+		UiState.the.change({ &"players": players })
+		return
 	# Something sent in the chat, such as send=/time_night, which stays open
 	if words.begins_with("send="):
 		Ui.root.chat.open(words.trim_prefix("send=").replace("_", " "))

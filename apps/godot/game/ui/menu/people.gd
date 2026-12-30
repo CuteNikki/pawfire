@@ -3,7 +3,7 @@ class_name People
 
 const PICTURE := 40.0
 const BLOCK_QUESTION := "Block {name}? They can't come to your camp, talk to you, pat or hug you, or ask to be friends then. They aren't told."
-const ROLES := { moderator = { name = "Game moderator, for the whole game", icon = &"shield" }, developer = { name = "Developer, for the whole game", icon = &"shield-check" } }
+const ROLES := { moderator = { name = "Game moderator, for the whole game", called = "game moderator", icon = &"shield" }, developer = { name = "Developer, for the whole game", called = "developer", icon = &"shield-check" } }
 
 # What someone looks like, by any id they go by, as others may have the same name. Empty if nobody knows.
 static func look_of(id: String) -> Dictionary:

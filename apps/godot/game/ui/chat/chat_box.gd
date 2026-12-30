@@ -32,6 +32,10 @@ var _room_before := 0.0
 # How many rows of the list are made so far. Those that can be seen come first and the others in the frames after that, so nobody waits
 # for a long list while they type.
 var _made := 0
+# Whoever is in the list, in the order they were in when it came up for this text
+var _order := []
+var _ordered_for := ""
+var _pointed_out := ""
 # Everyone who was in the list for this command, by their names, as they may leave before it's sent
 var _seen := {}
 # What was sent before, to go through with the arrows
@@ -143,6 +147,7 @@ func close(is_sent := false) -> void:
 func _exit_tree() -> void:
 	Ui.give_back_cursor(self)
 	Ui.game.write(false, "")
+	_point_out("")
 
 # Back to the game, which has the same keys. The menu doesn't need them, but phones do need the room.
 func _done(is_sent: bool) -> void: if not UiState.the.is_in_menu() or Ui.device == &"touch": close(is_sent)
@@ -226,7 +231,32 @@ func _suggested() -> Array[Dictionary]:
 	if not is_open or _closed_for == _text: return []
 	var found := ChatTalk.suggest(_typed(), _sent.commands)
 	for one in found: if one.has("someone"): _seen[one.someone.name] = one.someone
+	return _in_order(found)
+
+# Whoever is in the list stays where they are in it for as long as it's about the same text, however far they walk meanwhile
+func _in_order(found: Array[Dictionary]) -> Array[Dictionary]:
+	var is_someone := func(way: Dictionary) -> bool: return way.has("someone")
+	if not found.any(is_someone): return found
+	var people := WhoIsWho.friends_first(found.filter(is_someone).map(func(way: Dictionary) -> Dictionary: return way.someone))
+	if _ordered_for != _typed(): _order = []
+	_ordered_for = _typed()
+	for one: Dictionary in people: if not _order.any(Circle.same_person.bind(one)): _order.append(one)
+	# The party comes before everyone in it
+	var sorted := found.filter(func(way: Dictionary) -> bool: return not is_someone.call(way))
+	for one: Dictionary in _order: sorted.append_array(found.filter(func(way: Dictionary) -> bool: return is_someone.call(way) and Circle.same_person(way.someone, one)))
+	return sorted
+
+# Marks those in the list who have the same name as someone else in it
+static func _with_shared(found: Array[Dictionary]) -> Array[Dictionary]:
+	var names := found.map(func(one: Dictionary) -> String: return one.someone.name if one.has("someone") else "")
+	for one in found: if one.has("someone"): one.is_shared = WhoIsWho.is_shared(one.someone.name, names)
 	return found
+
+# Has the world show which of several with the same name is highlighted, or nobody
+func _point_out(id: String) -> void:
+	if id == _pointed_out: return
+	_pointed_out = id
+	Ui.game.point_out(id)
 
 # What comes next where there's nothing to pick from, see Commands.hint
 func _hint() -> Dictionary: return ChatTalk.hint(_typed()) if is_open and _closed_for != _text else {}
@@ -438,14 +468,19 @@ func _reader() -> Dictionary:
 	var words: String = whom.name if whom else "Party" if state.to_party else "Everyone"
 	var look := People.look_of(whom.id) if whom else {}
 	var face: Variant = LookPicture.of(look, ChatLinesView.FACE_SMALL) if look else null
+	# While someone else has the same name, there's the sign of what this one is to the player
+	var is_shared: bool = whom and WhoIsWho.has_double(whom)
+	var sign: StringName = WhoIsWho.sign_of(whom) if is_shared else &""
 	const GAP := 5
+	const SIGN := 14
 	# With a face, it's as wide as without
-	var longest := 130.0 - (ChatLinesView.FACE_SMALL + GAP if look else 0.0)
+	var longest: float = 130.0 - (ChatLinesView.FACE_SMALL + GAP if look else 0.0) - (SIGN + GAP if sign else 0.0)
 	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, longest)
 	return H.panel(kind, H.row([
 		face,
 		H.icon(&"lock" if whom else &"headset" if state.to_party else &"users-round", 14, ink),
-		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS }),
+		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS, &"tooltip_text": WhoIsWho.words(whom) if is_shared else "" }),
+		H.icon(sign, SIGN, ink) if sign else null,
 		H.button("", &"IconButton", _write_to_everyone, {
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
@@ -481,22 +516,29 @@ func render() -> Variant:
 	var width := minf(WIDTH, Ui.size.x - edges.x - edges.z)
 	var lines := UiState.the.chat
 	if not is_open:
+		_point_out("")
 		var recent := _recent()
 		if not recent: return null
 		return H.room(edges, H.made(H.column(ChatGroups.group(recent).map(ChatLinesView.in_world.bind(width)), 8, {
 			&"alignment": BoxContainer.ALIGNMENT_BEGIN if props.place.y == 0 else BoxContainer.ALIGNMENT_END, &"custom_minimum_size": Vector2(width, 0),
 			&"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN if props.place.x == 0 else Control.SIZE_SHRINK_END, &"mouse_filter": MOUSE_FILTER_IGNORE,
 		}), func(column: Control) -> void: _said = column), { &"mouse_filter": MOUSE_FILTER_IGNORE })
-	var found := _suggested()
+	var found := _with_shared(_suggested())
 	var inner: Variant = null
 	var hint := _hint() if not found else {}
 	if found:
 		var at := _highlighted(found)
 		var room := _room_for_found()
-		inner = H.keyed(&"found", Suggestions.list(_made_by_now(found, at), at, room, _complete, func(rows: Control) -> void: _rows = rows))
+		var has_shared := found.any(func(one: Dictionary) -> bool: return one.get("is_shared", false))
+		inner = [
+			H.keyed(&"found", Suggestions.list(_made_by_now(found, at), at, room, _complete, func(rows: Control) -> void: _rows = rows)),
+			H.keyed(&"again", H.every(WhoIsWho.AGAIN, rerender)) if has_shared else null,
+		]
 		_show_choice(at, room)
+		_point_out(WhoIsWho.id_here(found[at].someone) if at >= 0 and found[at].get("is_shared", false) else "")
 	elif hint: inner = H.keyed(&"hint", Suggestions.hint(hint))
 	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 36)), 12, true), func(around: Control) -> void: _lines = around.get_child(0)))
+	if not found: _point_out("")
 	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found or hint else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
 	var most := Vector2(width, _most_high())

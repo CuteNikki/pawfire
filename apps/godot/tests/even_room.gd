@@ -100,15 +100,18 @@ func _bar_and_fade() -> void:
 	is_equal([scroll.scroll_vertical, scroll.get_v_scroll_bar().self_modulate.a], [40, 0.0], "the chat scrolls without a bar")
 	there.free()
 
-# On a PC, there are only as many as can be seen without scrolling
+# On a PC, those that can be seen without scrolling end with a whole one, and there are more to scroll to
 func _whole_rows(ui: GameUi, size: Vector2i) -> void:
 	for high: int in [900, 700, 560, 480, 360]:
 		root.size = Vector2i(size.x, high)
 		await _settle()
 		await _type(ui, "/")
 		var list: UiScroll = ui.chat._panel.find_children("*", "UiScroll", true, false)[0]
-		var count := list.find_children("*", "UiButton", true, false).size()
-		is_true(list._room() <= 0 and count > 1, "%d high: all %d of them can be seen, %.0f hidden" % [high, count, list._room()])
+		var rows := list.find_children("*", "UiButton", true, false)
+		var edge := list.get_global_rect().end.y
+		var seen := rows.filter(func(row: UiButton) -> bool: return row.get_global_rect().end.y <= edge)
+		var cut := rows.filter(func(row: UiButton) -> bool: return row.get_global_rect().position.y < edge - OFF - UiTheme.RING and row.get_global_rect().end.y > edge + OFF)
+		is_true(list._room() > 0 and seen.size() > 1 and not cut, "%d high: %d of %d can be seen, and %d in part" % [high, seen.size(), rows.size(), cut.size()])
 	root.size = size
 	await _settle()
 

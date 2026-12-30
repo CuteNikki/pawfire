@@ -27,7 +27,10 @@ static func _two_lines(title: String, more: String, about: String, icon := &"") 
 	], 4), H.label(about, &"Small", { &"size_flags_horizontal": H.FILL })], 0)
 
 static func _inner(one: Dictionary) -> Dictionary:
-	if one.has("someone"): return H.row([LookPicture.of(People.look_of(one.someone.id), FACE), H.label("@" + one.someone.name, &"Bold", { &"size_flags_horizontal": H.FILL })])
+	if one.has("someone"): return H.row([LookPicture.of(People.look_of(one.someone.id), FACE), H.column([
+		H.label("@" + one.someone.name, &"Bold", { &"size_flags_horizontal": H.FILL }),
+		H.label(WhoIsWho.words(one.someone), &"Small", { &"size_flags_horizontal": H.FILL }) if one.get("is_shared", false) else null,
+	], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })])
 	if one.has("writes"): return H.row([MenuEntries.circle(H.icon(&"headset"), FACE), H.label("Party", &"Bold")])
 	return _two_lines(one.title, one.example, one.about, &"history" if one.get("is_recent", false) else &"")
 
