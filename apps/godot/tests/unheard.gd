@@ -38,16 +38,18 @@ func _break_off() -> void:
 	root.add_child(session)
 	var game := PawfireGame.new(session)
 	var errors_of := func() -> Array: return session.chat.lines.filter(func(line: Dictionary) -> bool: return line.tone == "error").map(func(line: Dictionary) -> String: return line.parts[0].text)
+	session.friends = { friends = [{ id = "f", name = "Moss", player = null }] }
 	session.lobby.connection = Silent.new()
 	game.say_to_party("Where are you all?")
 	game.say_to_friend("Psst", "f")
 	session.lobby.connection.closed(-1)
 	await process_frame
-	is_equal(errors_of.call(), [PawfireGame.UNHEARD % "Where are you all?", PawfireGame.UNHEARD % "Psst"], "from the menu, into silence")
+	is_equal(errors_of.call(), [PawfireGame.UNHEARD_BY % ["the party", "Where are you all?"], PawfireGame.UNHEARD_BY % ["Moss", "Psst"]], "from the menu, into silence")
 	for what: String in ["leave", "move"]:
 		session.chat.lines = []
 		session.connection = Silent.new()
 		session.phase = "playing"
+		session.players = { x = { name = "Bee" } }
 		game.say("Bye")
 		game.whisper("See you", "x")
 		game.say_action("waves")
@@ -56,7 +58,7 @@ func _break_off() -> void:
 			session.next = Silent.new()
 			session.arrive()
 		await process_frame
-		is_equal(errors_of.call(), [PawfireGame.UNHEARD % "Bye", PawfireGame.UNHEARD % "See you", PawfireGame.UNHEARD % "waves"], "to %s takes along what may be lost" % what)
+		is_equal(errors_of.call(), [PawfireGame.UNHEARD % "Bye", PawfireGame.UNHEARD_BY % ["Bee", "See you"], PawfireGame.UNHEARD % "waves"], "to %s takes along what may be lost" % what)
 	session.queue_free()
 
 func run() -> void:

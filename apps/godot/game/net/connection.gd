@@ -11,8 +11,8 @@ signal heard(event: Dictionary, arrived: float)
 signal lost
 # It's over: they can't come in, were sent out, or the server can't be reached. One of REASONS, "sent-out" or "unreachable".
 signal failed(reason: String)
-# It ended, and nobody knows whether the server ever got that text
-signal unheard(text: String)
+# It ended, and nobody knows whether the server ever got that message
+signal unheard(event: Dictionary)
 
 # Waits between tries to reconnect, in ms. After the last one it gives up.
 const RETRIES: Array[float] = [500.0, 1000.0, 2000.0, 4000.0, 8000.0, 8000.0, 8000.0]
@@ -64,7 +64,7 @@ var quiet_since := 0.0
 var asked_at := 0.0
 var signs := 0
 var stepped_at := ServerClock.here()
-# What was written and may not have arrived yet: [text, which of the line's answers says that it did]
+# What was written and may not have arrived yet: [message, which of the line's answers says that it did]
 var unsure: Array[Array] = []
 # Whether the server is from before there was something that they can wear
 var is_older := false
@@ -77,11 +77,11 @@ func _init(says: Callable, its_address := ServerAddress.socket_of(), its_headers
 
 func send(event: Dictionary) -> void:
 	if not is_open():
-		if event.type in WRITTEN: unheard.emit(event.text)
+		if event.type in WRITTEN: unheard.emit(event)
 		return
 	if is_older and event.type == "look": event = event.merged({ look = Looks.older_look(event.look) }, true)
 	line.send(JSON.stringify(event))
-	if event.type in WRITTEN: unsure.append([event.text, line.ask_after()])
+	if event.type in WRITTEN: unsure.append([event, line.ask_after()])
 
 # Says who comes. An older server doesn't answer if they wear something that it doesn't know, so it hears about them without that,
 # too: servers go by the first one who joins on a connection, and by the last one in the menu.
@@ -114,9 +114,9 @@ func close() -> void:
 # It isn't sent again: the server may have got it and only been too slow to say so, and whoever a whisper was for, or whoever wrote
 # it, may be someone else by then
 func _tell_unheard() -> void:
-	var texts := unsure.map(func(one: Array) -> String: return one[0])
+	var all := unsure
 	unsure = []
-	for text: String in texts: unheard.emit(text)
+	for one in all: unheard.emit(one[0])
 
 func open() -> void:
 	retry_at = 0

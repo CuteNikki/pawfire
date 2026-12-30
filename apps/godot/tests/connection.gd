@@ -222,7 +222,7 @@ func come(type: String, is_let_in := true) -> void:
 	connection = Connection.new(func(_again: bool) -> Dictionary: return { type = type, name = "Mochi", look = Looks.older_look(Looks.random_look(PawRandom.new(7).next)) }, "ws://127.0.0.1:%d/ws" % listener.get_local_port())
 	connection.lost.connect(func() -> void: lost += 1)
 	connection.heard.connect(func(event: Dictionary, _arrived: float) -> void: heard.append(event.type))
-	connection.unheard.connect(func(text: String) -> void: unheard.append(text))
+	connection.unheard.connect(func(event: Dictionary) -> void: unheard.append(event.text))
 	connection.failed.connect(func(reason: String) -> void: failures.append(reason))
 	await until(func() -> bool: return connection.has_greeted and not told.is_empty(), "greeted as " + type)
 	if is_let_in:
