@@ -71,6 +71,7 @@ func run() -> void:
 	is_true(not ui.hud.has_wheel(), "and is closed without picking anything")
 	await _sounds(game, ui)
 	await _writes(game, ui)
+	await _picks_commands(ui)
 	await _stops(game, ui)
 	await _walks_on(ui)
 	await _crouches(game, ui)
@@ -170,6 +171,44 @@ func _writes(game: Game, ui: GameUi) -> void:
 		_button(WHICH, JOY_BUTTON_B, false)
 		is_equal([not UiState.the.asking.is_empty(), ui.chat.is_open], left, "what's on top closes first")
 	UiState.the.change({ &"phase": &"playing" })
+
+# Through what's suggested, as with the arrows, Enter and Escape
+func _picks_commands(ui: GameUi) -> void:
+	var press := func(button: JoyButton) -> void:
+		for is_down: bool in [true, false]: _button(WHICH, button, is_down)
+		await process_frame
+	var picked := func() -> String:
+		var found := ui.chat._suggested()
+		return found[ui.chat._highlighted(found)].title if found else ""
+	ui.chat.open("/help")
+	await process_frame
+	is_equal(ui.layer(), null, "they can still walk")
+	await press.call(JOY_BUTTON_DPAD_DOWN)
+	is_equal(picked.call(), "Fun", "down")
+	await press.call(JOY_BUTTON_DPAD_UP)
+	is_equal(picked.call(), "People", "and up")
+	await press.call(JOY_BUTTON_DPAD_DOWN)
+	await press.call(JOY_BUTTON_A)
+	is_equal(ui.chat._text, "/help fun", "into a group")
+	await press.call(JOY_BUTTON_B)
+	is_equal([ui.chat._text, ui.chat.is_open], ["/help", true], "and back")
+	ui.chat._write({ text = "/help roll", closes = false })
+	await press.call(JOY_BUTTON_A)
+	is_equal([ui.chat._text, ui.chat.is_open], ["/roll ", true], "it's written first")
+	await press.call(JOY_BUTTON_A)
+	is_equal([ui.chat._text, ui.chat.is_open], ["", false], "and then sent")
+	ui.chat.open("/wea")
+	await press.call(JOY_BUTTON_B)
+	is_equal([ui.chat._text, ui.chat._suggested(), ui.chat.is_open], ["/wea", [], true], "out of the suggestions")
+	await press.call(JOY_BUTTON_A)
+	is_equal([ui.chat._text, ui.chat.is_open], ["/wea", true], "it's for typing then")
+	await press.call(JOY_BUTTON_B)
+	is_equal(ui.chat.is_open, false, "and out of the chat")
+	# With a keyboard on the screen, the stick goes through them as well
+	ui.chat.open("/help")
+	ui._pad._move(ui.chat, Vector2.DOWN)
+	is_equal(picked.call(), "Fun", "with the stick")
+	ui.chat._write({ text = "", closes = true })
 
 func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()

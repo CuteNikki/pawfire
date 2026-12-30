@@ -85,7 +85,8 @@ func _press(button: StringName) -> void:
 	var layer := ui.layer()
 	# Whoever writes doesn't jump behind it, but can still talk
 	if not layer and ui.chat.is_open and ACTIONS.get(button, &"") not in TALKS: layer = ui.chat
-	if layer: _press_in(layer, button)
+	if layer == ui.chat and not ui.layer() and WAYS.has(button) and WAYS[button].y: ui.chat.goes_through(roundi(WAYS[button].y))
+	elif layer: _press_in(layer, button)
 	elif button == &"menu": ui.show_page(&"list")
 	elif button == &"south": Ui.game.jump()
 	elif button == &"right": Ui.game.snowball()
@@ -104,6 +105,7 @@ func _press(button: StringName) -> void:
 
 func _press_in(layer: Control, button: StringName) -> void:
 	var focused := _focused(layer)
+	if layer == ui.chat and (button == &"south" and ui.chat.picks() or button == &"east" and ui.chat.steps_back()): return
 	match button:
 		&"south":
 			if focused is Button:
@@ -138,6 +140,7 @@ func _change_tab(layer: Control, step: int) -> void:
 
 func _move(layer: Control, way: Vector2, goes_on := false) -> void:
 	ui.menu.is_unasked = false
+	if layer == ui.chat and way.y and ui.chat.goes_through(roundi(way.y)): return
 	var focused := _focused(layer)
 	if focused is HSlider and way.x:
 		focused.value += slides(focused, goes_on) * way.x

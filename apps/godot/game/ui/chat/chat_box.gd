@@ -468,6 +468,35 @@ func _enter(one: Dictionary) -> bool:
 	_complete(one)
 	return true
 
+# --- With a controller
+
+# Up and down go through the suggestions, and whether there are any
+func goes_through(way: int) -> bool:
+	var found := _suggested()
+	if not found: return false
+	_go(way, found, _highlighted(found))
+	rerender()
+	return true
+
+# Picks the one that's highlighted, or sends a command that there's nothing more to say for. Otherwise that button is for typing.
+func picks() -> bool:
+	var found := _suggested()
+	var at := _highlighted(found)
+	if at < 0 and not Commands.is_whole(_text, ChatTalk.circle()): return false
+	if at >= 0 and found[at].get("is_mention", false) and found[at].whole: return false
+	if at < 0 or not _enter(found[at]): _submit()
+	rerender()
+	return true
+
+# One list back, or out of the suggestions, before the chat closes
+func steps_back() -> bool:
+	var heading := _heading()
+	if heading: _go_back(heading)
+	elif _text and _suggested(): _closed_for = _text
+	else: return false
+	rerender()
+	return true
+
 # --- What it looks like
 
 # Where there's something to read right now, or its panel. The lines are as wide as their words, in a column that's as wide as it gets.
