@@ -12,7 +12,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _same_names, _another_camp, _in_the_menu, _another_account]:
+	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _failed_in_private, _nobody_to_answer, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _isnt_writing, _stays_private, _drafts, _asked_first, _not_there, _seen_before, _same_names, _another_camp, _in_the_menu, _out_of_it, _another_account]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -129,12 +129,12 @@ func _with_suggestions() -> void:
 	is_equal(Ui.game.blocked, ["b"], "and Enter sends it")
 
 func _failed() -> void:
-	await _sends("/w @Dog hi")
-	is_equal([chat._text, await _goes([KEY_UP])], ["/w @Dog hi", "/w @Dog hi"], "it's still there to be corrected")
+	await _sends("/block @Dog")
+	is_equal([chat._text, await _goes([KEY_UP])], ["/block @Dog", "/block @Dog"], "it's still there to be corrected")
 	await _types(chat, "")
-	is_equal(await _goes([KEY_UP]), "/w @Dog hi", "and can be brought back")
+	is_equal(await _goes([KEY_UP]), "/block @Dog", "and can be brought back")
 	await _sends("hello")
-	is_equal(await _goes([KEY_UP, KEY_UP]), "/w @Dog hi", "also later")
+	is_equal(await _goes([KEY_UP, KEY_UP]), "/block @Dog", "also later")
 	# Nor is it there twice when they go on from it
 	await _sends("/tiem")
 	is_equal(await _goes([KEY_UP]), "hello", "the one before the one that's still there")
@@ -142,6 +142,47 @@ func _failed() -> void:
 	await _types(chat, "/tme")
 	await _enter()
 	is_equal([await _goes([KEY_UP]), await _goes([KEY_DOWN, KEY_DOWN])], ["/tiem", ""], "it's the newest one, also after going through them")
+
+# What was only for someone who can't read it isn't there to become a line for everyone
+func _failed_in_private() -> void:
+	await _sends("hello")
+	for line: String in ["/w @Dog hi", "  /w @Dog hi", "/msg dog hi", "/pc hi", "/r hi", "/w @Bee hi"]:
+		if "Bee" in line: Ui.game.relations = { b = "blocked" }
+		await _sends(line)
+		is_equal(chat._text, line, line + " is still there to be corrected")
+		await _types(chat, "")
+		is_equal([await _goes([KEY_UP]), await _goes([KEY_UP]), await _goes([KEY_DOWN])], ["hello", "hello", ""], line + " can't be brought back")
+	# The same if they were picked, and leave
+	Ui.game.relations = {}
+	_pick(BEE)
+	await _types(chat, "secret")
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), c = _one("c", "Cat") } })
+	await _enter()
+	is_equal([chat._text, _reader()], ["secret", "b"], "stays for Bee")
+	await _types(chat, "")
+	is_equal(chat._sent._lines.map(func(line: Dictionary) -> String: return line.text), ["hello"], "nor is that kept")
+	# Other commands are nobody's secret
+	await _sends("/tiem")
+	await _types(chat, "")
+	is_equal(await _goes([KEY_UP]), "/tiem", "but a wrong command is")
+	# A whisper that did work is kept, and stays where it is when it fails later
+	await _begin()
+	await _sends("/w @Bee secret")
+	ChatTalk.write_to_everyone()
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), c = _one("c", "Cat") } })
+	await _enter()
+	is_equal([await _goes([KEY_DOWN, KEY_UP]), _reader()], ["", "everyone"], "it's gone with Bee")
+
+# Once someone has whispered, there's somebody to answer
+func _nobody_to_answer() -> void:
+	await _sends("/r hi")
+	await _types(chat, "")
+	is_equal(await _goes([KEY_UP]), "", "it went to nobody")
+	UiState.the.change({ &"last_whisper": "b" })
+	await _letters("/r hi")
+	await _enter()
+	is_equal(_read(), [[], { b = "hi" }, {}, []], "and now there's somebody")
 
 # What a suggestion does at once was sent as well
 func _picked_ones() -> void:
@@ -255,7 +296,7 @@ func _parties() -> void:
 		Ui.game.to_party.clear()
 		_press(KEY_ENTER)
 		is_equal([_read(), UiState.the.chat[-1].parts[0].text], [[[], {}, {}, []], ChatTalk.OTHER_PARTY], line + " asks first")
-		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		while ChatTalk.is_asking(): await process_frame
 
 # Bringing back what was for everyone doesn't make the next one be for everyone
 func _back_to_whom() -> void:
@@ -281,6 +322,227 @@ func _back_to_whom() -> void:
 	is_equal([await _goes([KEY_UP]), _reader()], ["/volume @Cat 50", "b"], "a command leaves that alone")
 	await _enter()
 	is_equal(_reader(), "b", "also once it's sent")
+
+const BEE := { id = "b", name = "Bee" }
+const CAT := { id = "c", name = "Cat" }
+
+func _pick(one: Dictionary) -> void: UiState.the.change({ &"whisper_to": one, &"to_party": false })
+
+# Whoever is picked while a line from before is in the field is whom they write to after it
+func _picks_meanwhile() -> void:
+	for line: String in ["hello", "/roll", "/flip"]: await _sends(line)
+	_pick(BEE)
+	await _goes([KEY_UP])
+	_pick(CAT)
+	is_equal([await _goes([KEY_UP]), _reader()], ["/roll", "c"], "Cat stays picked at the next command")
+	is_equal([await _goes([KEY_UP]), _reader()], ["hello", "everyone"], "the line for everyone still is")
+	await _enter()
+	is_equal(_reader(), "c", "and Cat is there again after it")
+	await _letters("psst")
+	await _enter()
+	is_equal(_read(), [["hello", "hello"], { c = "psst" }, {}, []], "so the next one is for Cat")
+	# Nor does what was picked before come back, if that's everyone now
+	_pick(BEE)
+	is_equal([await _goes([KEY_UP]), _reader()], ["psst", "c"], "what Cat got")
+	ChatTalk.write_to_everyone()
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["", "everyone"], "Bee isn't back")
+
+# It's still the same one, also under another name, and that's no reason to forget whom they picked
+func _renamed_meanwhile() -> void:
+	await _sends("hello")
+	_pick(BEE)
+	await _sends("psst")
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), b = _one("b", "Beatrice"), c = _one("c", "Cat") } })
+	is_equal([await _goes([KEY_UP]), _reader()], ["hello", "everyone"], "a line for everyone")
+	await _enter()
+	is_equal(UiState.the.whisper_to, { id = "b", name = "Beatrice" }, "Bee is picked again, as they are called now")
+	await _letters("secret")
+	await _enter()
+	is_equal(_read(), [["hello", "hello"], { b = "secret" }, {}, []], "and only they read the next one")
+	# Whoever the line in the field is for isn't picked by being renamed
+	await _begin()
+	await _sends("/w @Bee secret")
+	_pick(CAT)
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), b = _one("b", "Beatrice"), c = _one("c", "Cat") } })
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["", "c"], "Cat still is")
+	# The same at the next camp
+	await _begin()
+	UiState.the.change({ &"friends": _friend("b") })
+	await _sends("hello")
+	_pick(ChatTalk.whispered("b", "Bee"))
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), n = _one("n", "Bee") } })
+	UiState.the.change({ &"friends": _friend("n") })
+	await _enter()
+	is_equal(_reader(), "n", "whoever is a friend goes by another id there")
+
+# A key that opens the chat with something in it, while a line for everyone is in the field
+func _opened_anew() -> void:
+	await _sends("hello")
+	_pick(BEE)
+	Ui.game.said.clear()
+	is_equal([await _goes([KEY_UP]), _reader()], ["hello", "everyone"], "a line for everyone")
+	await _goes([KEY_ESCAPE])
+	chat.open("/")
+	is_equal([await _goes([]), _reader()], ["/", "b"], "Bee is picked again")
+	_press(KEY_BACKSPACE)
+	await _letters("secret")
+	await _enter()
+	is_equal(_read(), [[], { b = "secret" }, {}, []], "and nobody else reads it")
+
+# Nobody writes who only looks at what they sent before
+func _isnt_writing() -> void:
+	await _letters("hello")
+	await _enter()
+	_pick(BEE)
+	await _letters("psst")
+	await _enter()
+	Ui.game.writes.clear()
+	await _goes([KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_UP])
+	is_equal(Ui.game.writes.filter(func(one: Array) -> bool: return one[0]), [], "nobody sees anything")
+	await _letters("!")
+	is_equal([chat._field.text, Ui.game.writes[-1]], ["psst!", [true, "b"]], "Bee does once something is typed")
+	await _goes([KEY_UP])
+	is_equal(Ui.game.writes[-1][0], false, "until they look further")
+
+# Whoever sends a whisper from before goes on writing to the same one, though everyone was picked before it
+func _stays_private() -> void:
+	await _sends("/w @Bee secret")
+	for empties: bool in [false, true]:
+		ChatTalk.write_to_everyone()
+		is_equal([await _goes([KEY_UP]), _reader()], ["secret", "b"], "a whisper from before")
+		if empties: for i in "secret".length(): _press(KEY_BACKSPACE)
+		else: await _enter()
+		await process_frame
+		is_equal([chat._field.text, _reader()], ["", "b"], "the next one is for Bee too, %s" % ("with nothing left of it" if empties else "once it's sent"))
+
+# What they were typing is as it was, and for whom it was, whatever happens while they look at other lines
+func _drafts() -> void:
+	# The party that it's for is another one by then
+	await _sends("hello")
+	UiState.the.change({ &"party": _party("p"), &"to_party": true })
+	await _letters("a draft")
+	await _goes([KEY_UP])
+	UiState.the.change({ &"party": _party("q") })
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["a draft", "party"], "what they were typing")
+	Ui.game.said.clear()
+	_press(KEY_ENTER)
+	await process_frame
+	is_equal([_read(), UiState.the.chat[-1].parts[0].text], [[[], {}, {}, []], ChatTalk.OTHER_PARTY], "it's still for the party before")
+	while ChatTalk.is_asking(): await process_frame
+	# Whoever it's for goes to another camp with them
+	await _begin()
+	UiState.the.change({ &"friends": _friend("b") })
+	await _sends("hello")
+	_pick(ChatTalk.whispered("b", "Bee"))
+	await _letters("a draft")
+	await _goes([KEY_UP])
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), n = _one("n", "Bee") } })
+	UiState.the.change({ &"friends": _friend("n") })
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["a draft", "n"], "Bee has another id there")
+	# Someone else is picked for the same words
+	await _begin()
+	await _sends("hello")
+	await _letters("a draft")
+	await _goes([KEY_UP, KEY_DOWN])
+	_pick(CAT)
+	is_equal([await _goes([KEY_UP, KEY_DOWN]), _reader()], ["a draft", "c"], "it's for Cat now")
+	# Somebody else whispers since an answer was begun
+	await _begin()
+	await _sends("hello")
+	UiState.the.change({ &"last_whisper": "b" })
+	await _letters("/r")
+	await _goes([KEY_ESCAPE, KEY_UP])
+	UiState.the.change({ &"last_whisper": "c" })
+	is_equal(await _goes([KEY_DOWN]), "/r", "the answer that was begun")
+	await _letters(" psst")
+	is_equal([chat._field.text, _reader()], ["psst", "b"], "is still for Bee")
+
+# A line that they are asked about first wasn't sent yet
+func _asked_first() -> void:
+	UiState.the.change({ &"party": _party("p"), &"to_party": true })
+	await _letters("secret")
+	UiState.the.change({ &"party": _party("q") })
+	_press(KEY_ENTER)
+	await process_frame
+	is_equal([chat._text, chat._sent._lines], ["secret", []], "it's only in the field")
+	while ChatTalk.is_asking(): await process_frame
+	# The same if they were writing for an account that's gone by now
+	await _begin()
+	ChatTalk.is_cut_off = true
+	await _letters("the rest")
+	_press(KEY_ENTER)
+	await process_frame
+	is_equal([_read(), chat._text, chat._sent._lines], [[[], {}, {}, []], "the rest", []], "nor is that sent")
+	while ChatTalk.is_asking(): await process_frame
+
+# Lines for those who can't read them now aren't there
+func _not_there() -> void:
+	UiState.the.change({ &"friends": _friend(null), &"players": { me = _one("me", "Ada") } })
+	await _sends("/w @Bee secret")
+	ChatTalk.write_to_everyone()
+	is_equal(await _goes([KEY_UP, KEY_DOWN]), "", "it's there")
+	UiState.the.change({ &"friends": _friend(null, false) })
+	is_equal([await _goes([KEY_UP]), _reader()], ["", "everyone"], "a friend who isn't online anymore")
+	# Friends are blocked by another id than those at the camp
+	await _begin()
+	UiState.the.change({ &"friends": _friend("b") })
+	await _sends("/w @Bee secret")
+	ChatTalk.write_to_everyone()
+	Ui.game.relations = { f = "blocked" }
+	is_equal([await _goes([KEY_UP]), _reader()], ["", "everyone"], "a friend who is blocked")
+
+# Someone with a longer name was there when it was typed
+func _seen_before() -> void:
+	var bee := { me = _one("me", "Ada"), b = _one("b", "Bee") }
+	var two := { t = _one("t", "Bee Two"), u = _one("u", "Bee Two") }
+	UiState.the.change({ &"players": bee.merged(two) })
+	await _letters("/pat @Bee T")
+	UiState.the.change({ &"players": bee })
+	await _letters("wo")
+	await _enter()
+	await _types(chat, "")
+	is_equal(await _goes([KEY_UP]), "/pat @Bee Two", "for someone who has just left")
+	UiState.the.change({ &"chat": [] })
+	await _enter()
+	is_equal(UiState.the.chat.map(func(line: Dictionary) -> String: return line.parts[0].text), ["Bee Two isn't there anymore"], "and it's not about Bee")
+	# They leave while a whisper to them is typed
+	await _begin()
+	ChatTalk.seen = []
+	UiState.the.change({ &"players": bee.merged(two) })
+	await _letters("/w @Bee T")
+	UiState.the.change({ &"players": bee })
+	await _letters("wo secret")
+	is_equal([chat._field.text, _reader()], ["/w @Bee Two secret", "everyone"], "Bee isn't meant")
+	await _enter()
+	is_equal(_read(), [[], {}, {}, []], "and nobody reads it")
+
+# Whom a line from before is for can be picked on purpose
+func _picks_the_same() -> void:
+	for way: String in ["/pc ", "/pc", "/pc without a list", "/w @Bee ", "/w @Bee"]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p"), &"to_party": way.begins_with("/pc") })
+		if way.begins_with("/w"): _pick(BEE)
+		await _sends("before")
+		_pick(CAT)
+		is_equal([await _goes([KEY_UP]), _reader()], ["before", "party" if way.begins_with("/pc") else "b"], "a line from before")
+		chat._field.select_all()
+		await _letters(way.trim_suffix(" without a list"))
+		if way.ends_with("list"): _press(KEY_ESCAPE)
+		if not way.ends_with(" "): await _enter()
+		await _letters("secret")
+		Ui.game.whispers.clear()
+		Ui.game.to_party.clear()
+		await _enter()
+		is_equal(_read(), [[], {}, {}, ["secret"]] if way.begins_with("/pc") else [[], { b = "secret" }, {}, []], "'%s' over it, and not Cat again" % way)
+
+# As someone types, a frame for each letter
+func _letters(text: String, waits := true) -> void:
+	for letter in text:
+		_press(KEY_NONE, letter)
+		if waits: await process_frame
 
 # Somebody else may have the name by now
 func _same_names() -> void:
@@ -335,6 +597,22 @@ func _in_the_menu() -> void:
 	chat._submit()
 	await _types(chat, "")
 	is_equal(await _goes([KEY_UP]), "secret", "what's for nobody yet isn't sent")
+
+# Down leads out of the field to the rest of the menu, also after looking at what was sent before
+func _out_of_it() -> void:
+	await _sends("/help")
+	UiState.the.change({ &"phase": &"menu", &"players": {} }.merged(NOBODY_PICKED))
+	await process_frame
+	chat.open()
+	for i in 2: await process_frame
+	is_equal(chat._suggested(), [], "nobody is there to pick")
+	# A key that the chat has no use for is the menu's, which knows what's below
+	is_equal(chat._go(1, [], -1), false, "without looking at any lines")
+	is_equal([await _goes([KEY_UP, KEY_UP]), chat._field.has_focus()], ["/help", true], "up stays among the lines")
+	is_equal(await _goes([KEY_DOWN]), "", "back to nothing")
+	is_equal(chat._go(1, [], -1), false, "and then on")
+	chat.go_on()
+	is_equal(await _goes([KEY_UP]), "/help", "they are still there")
 
 func _another_account() -> void:
 	for next: StringName in [&"guest", &"signed-in"]:

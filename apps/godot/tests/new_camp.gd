@@ -22,6 +22,16 @@ func run() -> void:
 	if buttons: buttons[0].pressed.emit()
 	for i in 10: await process_frame
 	is_equal(game.made, 1, "one press makes one camp")
+	var says := func(text: String) -> bool: return there.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.replace(EvenLines.UNBROKEN, " ") == text and label.is_visible_in_tree())
+	is_equal([says.call(OwnCamp.PROBLEM), says.call(NameCalls.PROBLEM)], [true, false], "or says that it didn't work")
+	UiState.the.change({ &"bad_name": "Something bad" })
+	if buttons: buttons[0].pressed.emit()
+	for i in 10: await process_frame
+	is_equal([says.call(OwnCamp.PROBLEM), says.call(NameCalls.PROBLEM)], [false, true], "or that it can't be called that")
+	H.fill(there, null)
+	H.fill(there, H.view(NewCamp, { &"join": func(_to: Dictionary) -> void: pass }))
+	for i in 10: await process_frame
+	is_true(not says.call(NameCalls.PROBLEM), "which is over with the next one")
 	there.free()
 	Ui.game = UiGame.new()
 	nobody_replaces_the_drawing()

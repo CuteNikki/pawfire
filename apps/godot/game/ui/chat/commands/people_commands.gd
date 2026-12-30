@@ -37,7 +37,7 @@ static func all() -> Array[Command]: return [
 	# Whoever is in the list first is also offered first, from what someone alone needs to what a leader does
 	Command.new("party", ["p"], "Stays together, across camps", {
 		in_menu = true, example = "invite @name, go", usual = "list", check = func() -> bool: return Ui.game.has_parties(),
-		by_name = _inviter(NO_FRIEND, true), named = _means_by_name,
+		by_name = _friend_or_inviter(), named = _means_by_name,
 		subs = [
 			Command.new("create", [], "Starts one", { when = _is_alone, run = func(_asked: Dictionary) -> void: Ui.game.create_party() }),
 			Command.new("invite", [], "Asks someone here, or a friend", {
@@ -53,9 +53,9 @@ static func all() -> Array[Command]: return [
 			Command.new("disband", [], "Ends it for everyone", { rank = Command.LEADER, when = _leads, run = func(_asked: Dictionary) -> void: Ui.game.end_party() }),
 			Command.new("join", ["accept"], "Goes into someone's party", {
 				when = func(who: Dictionary) -> bool: return _is_alone(who) or _can_answer(who), is_first = _is_asked,
-				options = [_inviter(NO_FRIEND, true)], run = func(asked: Dictionary) -> void: Ui.game.join_party_of(asked.to.id, asked.to.name),
+				options = [_friend_or_inviter({ usual = _only_inviter })], run = func(asked: Dictionary) -> void: Ui.game.join_party_of(asked.to.id, asked.to.name),
 			}),
-			Command.new("decline", [], "Says no to an invitation", { when = _can_answer, is_first = _is_asked, options = [_inviter(NOT_INVITED)], run = func(asked: Dictionary) -> void: Ui.game.decline_party(asked.to.id) }),
+			Command.new("decline", [], "Says no to an invitation", { when = _can_answer, is_first = _is_asked, options = [PersonOption.new({ among = func(who: Dictionary) -> Array: return who.invites, usual = _only_inviter, nobody = NOT_INVITED })], run = func(asked: Dictionary) -> void: Ui.game.decline_party(asked.to.id) }),
 			Command.new("list", [], "Who is in it, and where", { tells = true, run = _show_party }),
 		],
 	}),
@@ -83,11 +83,10 @@ static func _is_asked(who: Dictionary) -> bool: return _is_alone(who) and who.in
 # Whoever leads a party would leave the others alone
 static func _can_answer(who: Dictionary) -> bool: return not _leads(who) and who.invites.size() > 0
 
-# There's mostly only one who invites the player. Others may have a party too, that anyone can join.
-static func _inviter(nobody: String, or_around := false) -> PersonOption: return PersonOption.new({
-	among = func(who: Dictionary) -> Array: return Circle.and_around(who.invites, _around(who)) if or_around else who.invites,
-	usual = func(who: Dictionary) -> Dictionary: return who.invites[0] if who.invites.size() == 1 else {}, nobody = nobody,
-})
+# Others may have a party too, that anyone can join
+static func _friend_or_inviter(more := {}) -> PersonOption: return PersonOption.new({ among = func(who: Dictionary) -> Array: return Circle.and_around(who.invites, _around(who)), nobody = NO_FRIEND }.merged(more))
+# There's mostly only one who invites the player
+static func _only_inviter(who: Dictionary) -> Dictionary: return who.invites[0] if who.invites.size() == 1 else {}
 static func _member() -> PersonOption: return PersonOption.new({ among = func(who: Dictionary) -> Array: return who.party, nobody = NOT_IN_PARTY })
 
 # Nobody leaves the party they are in by only a name

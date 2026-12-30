@@ -105,6 +105,8 @@ export interface MeasureTaken extends Bar {
   liftedBy: string | null;
   /** Whether it still keeps them from something. */
   isOn: boolean;
+  /** What they tried to write, if the server did it by itself for a word that isn't allowed. Nobody got that. */
+  tried: string | null;
 }
 
 /** Someone was reported, and nobody has looked at it yet. */

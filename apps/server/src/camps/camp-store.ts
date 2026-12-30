@@ -1,6 +1,4 @@
 import {
-  cleanText,
-  MAX_NAME_LENGTH,
   newCode,
   parseSavedLook,
   type CampAbout,
@@ -12,6 +10,7 @@ import {
 } from '@campfire/shared';
 
 import type { Database } from '../database';
+import { campNameIn, nameIn } from '../words/names';
 
 /** In place of a code, which can't look like this. */
 const EVERYONES = 'everyone';
@@ -62,7 +61,7 @@ const read = ({
   campModerators: camp_moderators ?? [],
   about: {
     code,
-    name,
+    name: campNameIn(name),
     isPublic: is_public,
     accountsOnly: accounts_only,
     voice,
@@ -170,6 +169,3 @@ export class CampStore {
     return gone.length > 0;
   }
 }
-
-/** What someone is called, whose account may be gone. */
-export const nameIn = (name: string | null | undefined) => cleanText(name ?? '', MAX_NAME_LENGTH) || 'Someone';

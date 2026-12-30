@@ -16,6 +16,8 @@ var is_moving := false
 # This device can't draw the game
 var is_unsupported := false
 var my_name := ""
+# The last name for them or a camp that the server said no to
+var bad_name := ""
 # See Looks
 var look: Dictionary = Looks.random_look()
 # The characters they saved, to go back to

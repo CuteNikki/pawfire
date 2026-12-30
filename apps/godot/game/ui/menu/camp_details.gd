@@ -7,7 +7,7 @@ static func rows(details: Dictionary, change: Callable, is_owner := true, is_hub
 	var sizes := Camps.HUB_SIZES if is_hub else Camps.CAMP_SIZES
 	var name_it := func(name: String) -> void: if name and name != details.name: change.call({ name = name })
 	return Rows.group("", [
-		Rows.wide_row("Name", H.of(SettledField, { &"shown": details.name, &"max_length": Camps.MAX_CAMP_NAME_LENGTH, &"placeholder_text": "What is it called?", &"accessibility_name": "Name", &"cleans": Texts.clean_text.bind(Camps.MAX_CAMP_NAME_LENGTH) }, null, { &"settled": name_it })),
+		Rows.wide_row("Name", [H.of(SettledField, { &"shown": details.name, &"max_length": Camps.MAX_CAMP_NAME_LENGTH, &"placeholder_text": "What is it called?", &"accessibility_name": "Name", &"cleans": Texts.clean_text.bind(Camps.MAX_CAMP_NAME_LENGTH) }, null, { &"settled": name_it }), H.text(NameCalls.PROBLEM, &"Problem") if UiState.the.bad_name else null]),
 		Rows.pick_row("Who can come", { "code": "With an invite", "everyone": "Everyone" }, ["code", "everyone"], "everyone" if details.isPublic else "code", func(who: String) -> void: change.call({ isPublic = who == "everyone" }), "Everyone puts it in the list of open camps.") if is_owner and not is_hub else null,
 		Rows.switch_row("Only players with an account", details.accountsOnly, func(on: bool) -> void: change.call({ accountsOnly = on }), "Keeps guests out, who can only be blocked for a day. Those here can stay.") if is_owner else null,
 		Rows.switch_row("Voice chat", details.voice, func(on: bool) -> void: change.call({ voice = on }), "Those close to each other can talk. Without it, only parties hear each other here.") if is_owner else null,

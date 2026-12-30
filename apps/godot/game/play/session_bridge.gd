@@ -9,7 +9,7 @@ extends RefCounted
 
 # Called the same in both, and never changed in place
 const SAME: Array[StringName] = [
-	&"error", &"is_moving", &"my_name", &"look", &"kept", &"catches", &"person", &"connected", &"takes_steam", &"connecting", &"account_role", &"privacy", &"friends", &"has_sign_in_failed", &"signing_in", &"pings",
+	&"error", &"is_moving", &"my_name", &"bad_name", &"look", &"kept", &"catches", &"person", &"connected", &"takes_steam", &"connecting", &"account_role", &"privacy", &"friends", &"has_sign_in_failed", &"signing_in", &"pings",
 	&"target", &"you", &"light", &"bars", &"ghost", &"reports", &"asking", &"party", &"party_invites", &"muted", &"volumes",
 	&"whisper_to", &"to_party", &"chat_opened", &"last_whisper",
 ]
@@ -17,7 +17,7 @@ const NAMES: Array[StringName] = [&"phase", &"account"]
 # These come in bursts, so they are copied once a frame, or before whatever comes after them
 const OFTEN: Array[StringName] = [&"players", &"chat"]
 # What the interface changes by itself
-const PICKED: Array[StringName] = [&"error", &"asking", &"whisper_to", &"to_party", &"chat_opened"]
+const PICKED: Array[StringName] = [&"error", &"bad_name", &"asking", &"whisper_to", &"to_party", &"chat_opened"]
 # What there is to know about someone in the interface
 const SHOWN: Array[String] = ["name", "look", "isOwner", "isCampModerator", "role", "afk"]
 

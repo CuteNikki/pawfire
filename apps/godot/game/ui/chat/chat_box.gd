@@ -10,7 +10,11 @@ const RECENT_TOUCH := 3
 # shows in the open chat.
 const STAYS := 12_000
 const WIDTH := 384.0
-const HIGHEST := 448.0
+const HIGHEST := 464.0
+# Between the panel and what's in it, how high a line to write in is, and the line around the panel
+const ROOM := 6
+const ONE_LINE := 32
+const BORDER := 1
 # For the bar of what scrolls, at the right
 const BAR := 12
 # How much of a phone its keyboard leaves free
@@ -29,6 +33,8 @@ var _seen := {}
 var _sent := SentLines.new()
 # Whether what's picked changes along with the line in the field, and not because the player picked it
 var _is_putting := false
+# Whether the player has typed something of the text, and not only brought it back
+var _has_typed := false
 # The text for which the suggestions were closed
 var _closed_for: Variant = null
 var _field: UiField
@@ -59,7 +65,9 @@ func mounted() -> void:
 func _hear(name: StringName) -> void:
 	ChatTalk.keep_up(name)
 	if name in [&"players", &"friends", &"party"]: _sent.keep_up(ChatTalk.found_again)
-	if name in [&"whisper_to", &"to_party"] and not _is_putting: _sent.has_picked = true
+	if name in [&"whisper_to", &"to_party"] and not _is_putting and not ChatTalk.is_keeping_up:
+		_has_picked()
+		_is_for_other()
 	# The player picked it just now, so what's there already is for this party
 	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
@@ -95,7 +103,8 @@ func _recent() -> Array:
 func open(text := "") -> void:
 	if text and text != _text:
 		_text = text
-		_sent.end()
+		_end_walk()
+		ChatTalk.is_message = false
 		_forget()
 		_seen.clear()
 		if is_open:
@@ -121,6 +130,7 @@ func close(is_sent := false) -> void:
 	if not is_open: return
 	is_open = false
 	_list = -1
+	if not _text: _is_for_other()
 	# It's gone with the next frame, unless someone opens the chat again before that
 	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
@@ -141,11 +151,11 @@ func _input(event: InputEvent) -> void:
 # --- Typing
 
 # Whether there's something for whoever is picked, sent or not. Commands say themselves whom they are for.
-func has_message() -> bool: return _text.strip_edges() != "" and not _text.begins_with("/")
+func has_message() -> bool: return _text.strip_edges() != "" and not ChatTalk.is_command(_text)
 
-# Only what the player changes counts as writing, not that something else is drawn anew
+# Only what the player types counts as writing, not that they look at what they sent before, nor that something else is drawn anew
 func _tell_writing() -> void:
-	var seen := ChatTalk.who_sees(_text if is_open else "")
+	var seen := ChatTalk.who_sees(_text if is_open and _has_typed else "")
 	var news := [seen.on, seen.to, _text]
 	if news == _told: return
 	_told = news
@@ -166,10 +176,17 @@ func _type(text: String) -> void:
 # What the player types themselves. Everything here happens before the next key, so there's no moment in which Enter would send a whisper
 # to someone else.
 func _hear_typed(text: String) -> void:
+	_has_typed = true
 	_type(text)
+	_take_reader()
+
+# Whoever the line is for is picked as soon as that's clear
+func _take_reader() -> void:
 	ChatTalk.seen = _seen.values()
-	var next := ChatTalk.take_reader(text, _field.caret_column)
-	if next: _write(next.merged({ closes = false }))
+	var next := ChatTalk.take_reader(_text, _field.caret_column)
+	if not next: return
+	_has_picked()
+	_write(next.merged({ closes = false }))
 
 func _forget() -> void:
 	_choice = {}
@@ -205,8 +222,15 @@ func _suggested() -> Array[Dictionary]:
 	for one in found: if one.has("someone"): _seen[one.someone.name] = one.someone
 	# The one that's highlighted stays, also if others come before it
 	var at := found.find_custom(_is_choice)
-	if at >= Suggestions.MOST: found[Suggestions.MOST - 1] = found[at]
-	return found.slice(0, Suggestions.MOST)
+	var most := Suggestions.MOST if Ui.device == &"touch" else Suggestions.fitting(_most_high() - _form_high() - ROOM * 2 - BORDER * 2)
+	if at >= most: found[most - 1] = found[at]
+	return found.slice(0, most)
+
+# How high all of it gets
+func _most_high() -> float: return Ui.room().y * ABOVE_KEYBOARD if Ui.device == &"touch" else minf(HIGHEST, Ui.size.y * 0.7)
+
+# As high as what's in it, which may be several lines
+func _form_high() -> float: return maxf(ONE_LINE, _field.size.y if is_instance_valid(_field) else 0.0) + ROOM * 2
 
 func _is_choice(one: Dictionary) -> bool: return Circle.same_person(one.someone, _choice.someone) if one.has("someone") and _choice.has("someone") else one == _choice
 
@@ -247,25 +271,34 @@ func _submit() -> void:
 	ChatTalk.seen = _seen.values()
 	var kept := ChatTalk.sent(line) if line.strip_edges() else {}
 	var next := ChatTalk.send(line)
+	if next.text != line and kept.has("said"): _has_picked()
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
-	# Those are picked when it's brought back, so only the message is left of it, unless that would be a command then
-	if next.text != line and kept.has("said") and not kept.said.begins_with("/"):
-		kept = kept.merged({ text = kept.said, answers = null }, true) if kept.said else {}
-	if kept and not ChatTalk.is_asking(): _sent.add(kept)
+	# Those are picked when it's brought back, so only the message is left of it
+	if next.text != line and kept.has("said"): kept = kept.merged({ text = kept.said, is_message = true }, true) if kept.said else {}
+	if kept and not ChatTalk.is_asking() and not _has_failed_in_private(line, next.text): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
 	# What's wrong with a line that stays is said where the suggestions for it would be
 	if line and _text == line: _closed_for = line
 
+# Such a line isn't kept: whoever brings it back when that one is gone, and takes the command away, would tell everyone. It's still in the
+# field, to be corrected.
+func _has_failed_in_private(line: String, left: String) -> bool:
+	if left != line: return false
+	return Commands.is_private(line, ChatTalk.circle()) or not ChatTalk.is_command(line) and (UiState.the.whisper_to or UiState.the.to_party)
+
 func _complete(picked: Dictionary) -> void:
 	_list = -1
 	var next := ChatTalk.complete(picked, _typed(), _text.substr(_typed().length()))
+	if picked.has("writes"): _has_picked()
 	if next.has("sent"):
 		_sent.add(ChatTalk.sent(next.sent))
 		_end_walk()
 	_write(next)
 	_forget()
 	if picked.has("someone") and picked.has("line") and not picked.has("is_mention"): ChatTalk.meant = picked.someone
+	# There's nothing to pick after /partychat, nor mostly after /reply
+	if is_open: _take_reader()
 
 # With the arrows, and whether they had somewhere to go
 func _go(way: int, found: Array[Dictionary], at: int) -> bool:
@@ -279,17 +312,24 @@ func _go(way: int, found: Array[Dictionary], at: int) -> bool:
 
 # --- What was sent before
 
-# Whether they are among those lines, also if there's no further one
+# Whether they have somewhere to go there. Before the first line there's nothing, but after the last one, the menu goes on below the chat.
 func _go_through(way: int) -> bool:
 	ChatTalk.seen = _seen.values()
 	var line := _sent.go(way, ChatTalk.with_readers(_text).merged({ at = _field.caret_column, closed_for = _closed_for }), ChatTalk.can_go_again)
 	if line: _put(line)
-	return _sent.is_walking()
+	return not line.is_empty() or way < 0 and _sent.is_walking()
 
-# Has a line in the field as it was, with whom it's for. Commands are for whoever was picked before.
+# So what's typed next is a new line, with commands
+func _is_for_other() -> void:
+	ChatTalk.is_message = false
+	if not _text: ChatTalk.begun_in = null
+
+# Has a line in the field as it was, with whom it's for. Commands aren't for anyone who is picked, and nor is nothing.
 func _put(line: Dictionary) -> void:
-	var readers := line if line.has("to") else _sent.draft()
+	var readers := line if line.has("to") and line.text else _sent.picked
 	_pick(readers.to, readers.is_party)
+	ChatTalk.is_message = line.is_message
+	_has_typed = false
 	_text = line.text
 	_field.shown = _text
 	_field.caret_column = line.get("at", _text.length())
@@ -303,15 +343,18 @@ func _put(line: Dictionary) -> void:
 	_closed_for = line.get("closed_for", _text)
 
 func _pick(to: Dictionary, is_party: bool) -> void:
+	ChatTalk.is_message = false
 	_is_putting = true
 	UiState.the.change({ &"whisper_to": to, &"to_party": is_party })
 	_is_putting = false
 
 # A line for more to read than those who were picked before doesn't make the next one be for all of them too
 func _pick_back() -> void:
-	var before := _sent.draft()
-	if _sent.has_picked or ChatTalk.secrecy_of(before.to, before.is_party) <= ChatTalk.secrecy_of(UiState.the.whisper_to, UiState.the.to_party): return
-	_pick(before.to, before.is_party)
+	var before := _sent.picked
+	if ChatTalk.secrecy_of(before.to, before.is_party) > ChatTalk.secrecy_of(UiState.the.whisper_to, UiState.the.to_party): _pick(before.to, before.is_party)
+
+# The player says whom they write to, which may be whoever the line in the field is for already
+func _has_picked() -> void: _sent.picked = { to = UiState.the.whisper_to, is_party = UiState.the.to_party }
 
 func _end_walk() -> void:
 	if _sent.is_walking(): _pick_back()
@@ -321,7 +364,10 @@ func _on_key(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
 	var key: Key = event.keycode
 	# Whoever holds it only wants the text gone
-	if key == KEY_BACKSPACE and not event.echo and not _text: ChatTalk.write_to_everyone()
+	if key == KEY_BACKSPACE and not event.echo and not _text and (UiState.the.whisper_to or UiState.the.to_party):
+		get_viewport().set_input_as_handled()
+		_write_out_reader()
+		return
 	var found := _suggested()
 	var at := _highlighted(found)
 	var takes := true
@@ -336,6 +382,17 @@ func _on_key(event: InputEvent) -> void:
 	if not takes: return
 	get_viewport().set_input_as_handled()
 	rerender()
+
+# Whom it's for is in the field again, so whoever only wanted a wrong letter gone writes on to the same one. It's for everyone once they
+# have taken that away as well.
+func _write_out_reader() -> void:
+	var to := UiState.the.whisper_to
+	ChatTalk.write_to_everyone()
+	_write({ text = "/w @" + to.name if to else "/pc", closes = false })
+	# Others may have the same name
+	if not to: return
+	_seen[to.name] = to
+	ChatTalk.meant = to
 
 # Whether it finishes the text with the suggestion, instead of sending it
 func _enter(one: Dictionary) -> bool:
@@ -380,7 +437,7 @@ func _reader() -> Dictionary:
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
 		}) if not ChatTalk.answers and (state.whisper_to or state.to_party) else null,
-	], GAP), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
+	], GAP), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, ONE_LINE) })
 
 func _form(is_alone: bool) -> Dictionary:
 	var state := UiState.the
@@ -389,10 +446,10 @@ func _form(is_alone: bool) -> Dictionary:
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
 		_reader() if not needs or ChatTalk.answers else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
-			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
+			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, ONE_LINE), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",
 		}, null, { &"typed": _hear_typed, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
-		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
+		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(ONE_LINE, ONE_LINE), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
 	], 6)))
 
 func _in_panel(group: Dictionary, width: float) -> Dictionary:
@@ -420,9 +477,9 @@ func render() -> Variant:
 	var found := _suggested()
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _highlighted(found), _complete))
-	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 43)), 12), func(around: Control) -> void: _lines = around.get_child(0)))
-	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, BAR, 6) if found else Vector4(7, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
+	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 36)), 12, true), func(around: Control) -> void: _lines = around.get_child(0)))
+	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
-	var most := Vector2(width, Ui.room().y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))
+	var most := Vector2(width, _most_high())
 	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },
 		H.made(H.panel(&"ChatPanel", H.column([_form(not body), body] if is_touch else [body, _form(not body)], 0)), func(panel: Control) -> void: _panel = panel)))

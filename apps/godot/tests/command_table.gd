@@ -6,6 +6,8 @@ extends "res://tests/checks.gd"
 const TABLE := "res://tests/expected/command-table.json"
 # A clock that stands still
 const NOW := 5_000_000.0
+# High enough for as many suggestions as there ever are
+const WINDOW := Vector2i(1280, 900)
 
 const NAMES: Array[String] = [
 	"whisper", "w", "msg", "tell", "dm", "message", "reply", "r", "friend", "friends", "party", "p", "partychat", "pc", "mute", "unmute", "volume", "block", "unblock", "report", "camp", "invite", "camp-moderator",
@@ -175,6 +177,7 @@ func _lines() -> Array[String]:
 
 func run() -> void:
 	Ui.game = game
+	root.size = WINDOW
 	ui = GameUi.new()
 	root.add_child(ui)
 	await process_frame
@@ -208,6 +211,7 @@ func run() -> void:
 
 func _begin(before: Dictionary) -> void:
 	ChatTalk.wrote = {}
+	ChatTalk.write_to_everyone()
 	# So that who whispered last is news again
 	UiState.the.change(before.merged({ &"last_whisper": "" }, true))
 	UiState.the.change(before)

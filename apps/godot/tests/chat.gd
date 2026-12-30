@@ -334,6 +334,7 @@ func one_name_in_another(chat: ChatBox) -> void:
 			for left: int in [line.length(), place + names[1].length(), place + names[1].length() - 1, place + names[0].length() + 1, -1]:
 				state.change({ &"players": both, &"chat": [] })
 				Ui.game.set(way[1], {})
+				ChatTalk.write_to_everyone()
 				chat.open()
 				await _types(chat, "")
 				for i in line.length():
@@ -407,7 +408,7 @@ func held_keys(chat: ChatBox) -> void:
 	for i in 3: _press(KEY_BACKSPACE, "", true)
 	is_equal([chat._field.text, state.whisper_to], ["", bee], "holding Backspace only takes the text away")
 	_press(KEY_BACKSPACE)
-	is_equal(state.whisper_to, {}, "pressing it once more is for whom it was")
+	is_equal([chat._field.text, state.whisper_to], ["/w @Bee", {}], "pressing it once more is for whom it was")
 
 # The other names of /w
 const WHISPERS: Array[String] = ["whisper", "msg", "tell", "dm", "message", "MSG"]
@@ -618,7 +619,7 @@ func another_party(chat: ChatBox) -> void:
 		_press(KEY_ENTER)
 		for sending: Callable in [chat._on_sent, chat._submit]: for i in 2: sending.call()
 		is_equal([Ui.game.to_party, state.chat, chat._text], [[], [], "secret"], "nor for pressing it twice")
-		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		while ChatTalk.is_asking(): await process_frame
 		await sends.call(["secret"], "", "until it's sent once more")
 		chat.open()
 		await _types(chat, line)
@@ -673,7 +674,7 @@ func signed_out(chat: ChatBox) -> void:
 		await _types(chat, "ret")
 		for i in 2: chat._on_sent()
 		is_equal([Ui.game.said, chat._text, state.chat[-1].parts[0].text], [[], "ret", ChatTalk.SIGNED_OUT], "nobody reads the rest, " + way)
-		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		while ChatTalk.is_asking(): await process_frame
 		chat._on_sent()
 		is_equal(Ui.game.said, ["ret"], "until they want that, " + way)
 		chat.open()
@@ -729,6 +730,14 @@ class Says:
 	var to_party: Array[String] = []
 	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}
+	# Whether the others see that the player writes, whenever that changes
+	var writes: Array = []
+	func write(on: bool, to: String) -> void: if not writes or writes[-1] != [on, to]: writes.append([on, to])
+	# What everyone hears of that isn't a message
+	var did: Array[String] = []
+	func say_action(text: String) -> void: did.append(text)
+	func roll(of: String) -> void: did.append(of)
+	func change_sky(change: Dictionary) -> void: did.append(change.type)
 	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
 	# What the leader did, and to whom
 	var led: Array[String] = []

@@ -175,8 +175,156 @@ describe.skipIf(!url)('moderation', () => {
     await start();
     expect(letsIn(person('guest', { browser: 'guests' }))).toBe(false);
     expect(letsIn(person('guest', { browser: 'other', address: '1.2.3.4' }))).toBe(true);
+    // Until they try again from there
+    expect(letsIn(person('guest', { browser: 'guests', address: '1.2.3.4' }))).toBe(false);
+    expect(letsIn(person('guest', { browser: 'other', address: '1.2.3.4' }))).toBe(false);
     const [row] = await sql`SELECT * FROM measures`;
     expect(JSON.stringify(row)).not.toContain('1.2.3.4');
+  });
+
+  test('a hateful word costs an hour by itself, each time, which game moderators see and can end', async () => {
+    const ben = visit('ben');
+    moderation.silence('ben', 'what a word');
+    // Before anything else is looked at
+    expect(moderation.mayWrite('ben')).toBe(false);
+    const until = clock.now + HOUR;
+    const bar = { reason: 'other' as const, note: "a word that isn't allowed here", until };
+    expect(ben.heard.slice(-2)).toEqual([
+      { type: 'measure', measure: 'chat', lifted: false, ...bar },
+      { type: 'bars', bars: { chat: bar } },
+    ]);
+    expect(ben.seen.closed).toBeNull();
+    await Bun.sleep(50);
+    // The server starts again
+    await start();
+    visit('ben');
+    expect(moderation.mayWrite('ben')).toBe(false);
+    const [first] = (await moderation.answer(visitorOf('mod'))).measures;
+    expect(first).toMatchObject({
+      measure: 'chat',
+      name: 'ben',
+      by: 'Automatic',
+      isOn: true,
+      tried: 'what a word',
+      ...bar,
+    });
+    expect(await moderation.lift(visitorOf('mod'), first?.id ?? '')).toBe(true);
+    expect(moderation.mayWrite('ben')).toBe(true);
+    clock.now += 1;
+    moderation.silence('ben', 'again');
+    await Bun.sleep(50);
+    const { measures } = await moderation.answer(visitorOf('mod'));
+    expect(measures.map(({ tried }) => tried)).toEqual(['again', 'what a word']);
+    expect(measures[0]?.until).toBe(clock.now + HOUR);
+    clock.now += HOUR;
+    moderation.goOn();
+    expect(moderation.mayWrite('ben')).toBe(true);
+  });
+
+  test("a guest who wrote a hateful word can't write in the same browser, also from the menu, but everyone else there can", async () => {
+    const heard: ServerEvent[] = [];
+    const them = { browser: 'guests', address: '1.2.3.4' };
+    moderation.wait({
+      ...person('guest', { player: 'menu', ...them }),
+      send: (event) => void heard.push(event),
+      close: () => {},
+    });
+    visit('guest', hub, { player: 'neighbor', browser: 'neighbors', address: '1.2.3.4' });
+    moderation.silence('menu', 'what a word');
+    expect(heard.map(({ type }) => type)).toEqual(['bars', 'measure', 'bars']);
+    expect(moderation.mayWrite('menu')).toBe(false);
+    visit('guest', hub, { player: 'back', ...them });
+    visit('guest', hub, { player: 'elsewhere', browser: 'guests', address: '1.2.3.5' });
+    visit('guest', hub, { player: 'anew', browser: 'new', address: '1.2.3.4' });
+    visit('guest', hub, { player: 'nameless', address: '1.2.3.6' });
+    const mayWrite = ['back', 'elsewhere', 'anew', 'neighbor', 'nameless'].map((one) => moderation.mayWrite(one));
+    expect(mayWrite).toEqual([false, false, true, true, true]);
+    // Nothing tells them apart but that they are still there
+    moderation.silence('nameless', 'what a word');
+    expect(moderation.mayWrite('nameless')).toBe(false);
+    visit('guest', hub, { player: 'also nameless', address: '1.2.3.6' });
+    expect(moderation.mayWrite('also nameless')).toBe(true);
+    // The same with an account, whoever is a guest there
+    visit('ben', hub, { player: 'ben', browser: 'bens', address: '1.2.3.7' });
+    moderation.silence('ben', 'what a word');
+    visit('guest', hub, { player: 'ben as a guest', browser: 'bens', address: '1.2.3.7' });
+    visit('guest', hub, { player: 'brother', browser: 'brothers', address: '1.2.3.7' });
+    expect(['ben', 'ben as a guest', 'brother'].map((one) => moderation.mayWrite(one))).toEqual([false, false, true]);
+    // Someone who looks after the game has seen who it is
+    await act('mod', 'brother', 'chat');
+    visit('guest', hub, { player: 'another', browser: 'another', address: '1.2.3.7' });
+    expect(moderation.mayWrite('another')).toBe(false);
+    await Bun.sleep(50);
+    expect(JSON.stringify(await sql`SELECT * FROM measures`)).not.toContain('1.2.3');
+  });
+
+  test('hateful words from many windows are one line in the list, which stands for all of them', async () => {
+    const windows = ['one', 'two', 'three'];
+    const list = async () => {
+      await Bun.sleep(50);
+      return (await moderation.answer(visitorOf('mod'))).measures;
+    };
+    const tried = async () => (await list()).map((one) => one.tried);
+    const mayWrite = () => windows.map((one) => moderation.mayWrite(one));
+    for (const one of windows) visit('guest', hub, { player: one, browser: one, address: '1.2.3.4' });
+    visit('guest', hub, { player: 'far', browser: 'far', address: '1.2.3.5' });
+    visit('ben', hub, { address: '1.2.3.4' });
+    for (const one of [...windows, 'far', 'ben']) {
+      moderation.silence(one, `from ${one}`);
+      clock.now += 1000;
+    }
+    expect(await tried()).toEqual(['from ben', 'from far', 'from one']);
+    expect(mayWrite()).toEqual([false, false, false]);
+    await moderation.lift(visitorOf('mod'), (await list())[2]?.id ?? '');
+    expect(mayWrite()).toEqual([true, true, true]);
+    expect([moderation.mayWrite('far'), moderation.mayWrite('ben')]).toEqual([false, false]);
+    // After that it's a new one, for an hour each
+    moderation.silence('two', 'two again');
+    moderation.silence('one', 'one again');
+    clock.now += HOUR / 2;
+    moderation.silence('three', 'three again');
+    expect((await tried())[0]).toBe('two again');
+    clock.now += HOUR / 2;
+    moderation.goOn();
+    expect(mayWrite()).toEqual([true, true, false]);
+    // Whoever looks after the game can still end that one
+    const [last] = await list();
+    expect(last?.tried).toBe('three again');
+    await moderation.lift(visitorOf('mod'), last?.id ?? '');
+    expect(mayWrite()).toEqual([true, true, true]);
+    expect(await list()).toHaveLength(5);
+  });
+
+  test('someone hears what still keeps them from writing when something else is over', async () => {
+    visit('mod');
+    const ben = visit('ben');
+    await act('mod', 'ben', 'chat', 24);
+    const [day] = (await moderation.answer(visitorOf('mod'))).measures;
+    moderation.silence('ben', 'what a word');
+    const until = clock.now + HOUR;
+    await Bun.sleep(50);
+    expect(ben.heard.at(-1)).toMatchObject({ type: 'bars', bars: { chat: { until: clock.now + 24 * HOUR } } });
+    const before = ben.heard.length;
+    await moderation.lift(visitorOf('mod'), day?.id ?? '');
+    const bar = { reason: 'other' as const, note: "a word that isn't allowed here", until };
+    expect(ben.heard.slice(before)).toEqual([{ type: 'bars', bars: { chat: bar } }]);
+    // Nothing is new to them if it's the shorter one that is over
+    await act('mod', 'ben', 'chat', 24);
+    const again = ben.heard.length;
+    clock.now += HOUR;
+    moderation.goOn();
+    expect(ben.heard.slice(again)).toEqual([]);
+    expect(moderation.mayWrite('ben')).toBe(false);
+  });
+
+  test('whoever looks after the game can quote someone', async () => {
+    for (const who of ['mod', 'dev'] as const) {
+      visit(who);
+      moderation.silence(who, 'what a word');
+      expect(moderation.mayWrite(who)).toBe(true);
+    }
+    await Bun.sleep(50);
+    expect(await sql`SELECT * FROM measures`).toHaveLength(0);
   });
 
   test('nobody does anything about those who can do as much as they can', async () => {
@@ -248,12 +396,14 @@ describe.skipIf(!url)('moderation', () => {
     visit('mod');
     const ben = visit('ben');
     await act('mod', 'ben', 'chat', 1);
+    // So that it's clear which one is the last
+    clock.now += 1;
     await act('dev', 'ben', 'chat');
     const ids = async () => (await store.measures()).filter(({ isOn }) => isOn).map(({ id }) => id);
     const [last = '', first = ''] = await ids();
     ben.types();
     expect(await moderation.lift(visitorOf('mod'), last)).toBe(true);
-    expect(ben.types()).toEqual([]);
+    expect(ben.types()).toEqual(['bars']);
     expect(moderation.mayWrite('ben')).toBe(false);
     expect(await moderation.lift(visitorOf('mod'), first)).toBe(true);
     expect(ben.types()).toEqual(['measure', 'bars']);

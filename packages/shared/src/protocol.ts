@@ -352,7 +352,7 @@ export type ServerEvent =
    * once the server was started anew, which ends all parties.
    */
   | { type: 'party'; party: Party | null; invites: PartyInvite[]; news: PartyNews | null; run: string }
-  /** Someone in their party wrote to it, who may be themselves. */
+  /** Someone in their party wrote to it, who may be themselves. With an empty `id` it's the game, which has something to say in the menu. */
   | { type: 'party-chat'; id: string; name: string; text: string }
   /** What lets them hear their party and talk to it, on servers with voice chat. */
   | ({ type: 'party-voice'; party: string; member: string } & VoicePass)

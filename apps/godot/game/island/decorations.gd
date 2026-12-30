@@ -77,6 +77,8 @@ var fineness := 1.0:
 		if party:
 			for pair in [party.paints, party.of_tree]: pair.give(&"fineness", value)
 var party: Party
+# The one that isn't there yet, for `Ending` to find
+var _comes: Party
 var shown := &""
 # How often that has changed: whatever was being made for an earlier one isn't wanted anymore, also if it's the same season again
 var _changes := 0
@@ -119,6 +121,7 @@ func _change() -> void:
 	await BrowserPage.prepare_shaders(String(wanted))
 	if change != _changes: return
 	var made := Party.new()
+	_comes = made
 	await _fill(made, wanted, Pause.new(WORKS))
 	# It may have changed again by now
 	if change != _changes or not is_inside_tree():
@@ -146,6 +149,7 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	if pause.is_due(): await pause.over()
 	var together := ThingJoiner.new()
 	var lights := FairyLights.new()
+	made.add_child(lights)
 	var tied: Array[Vector3] = []
 	var poles := 0
 	var casts := ThingJoiner.new()
@@ -195,7 +199,6 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	_cast(made, casts.shape().shadow())
 	if waving.places: _cast(made, waving.shape().mesh(), made.paints.whole)
 	lights.finish()
-	made.add_child(lights)
 	if pause.is_due(): await pause.over()
 	match name:
 		&"valentines": made.add_child(await FestiveSpots.hearts(land, props, shelf, pause))

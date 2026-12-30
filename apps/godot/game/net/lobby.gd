@@ -49,10 +49,12 @@ func step(now: float) -> void:
 	if connection: connection.step()
 
 func hear(event: Dictionary) -> void:
+	# Older games only show it like that
+	if event.type == "party-chat" and not event.id: event = { type = "announcement", text = event.text }
 	match event.type:
 		"follow": if session.phase == "menu": session.follow(event, true)
 		"go": session.camp_calls.go(event)
-		"party-chat", "friend-chat", "friend-missed", "bars":
+		"party-chat", "friend-chat", "friend-missed", "bars", "announcement":
 			session.play_sound_of(event)
 			session.apply(event)
 		# Whoever can't play hears that once they try

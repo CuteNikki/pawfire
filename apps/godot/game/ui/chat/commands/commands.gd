@@ -114,6 +114,11 @@ static func is_question(line: String, who: Dictionary) -> bool:
 	if command.subs: return command.usual != "" and slash.search(line).get_string(3) == ""
 	return command.ask.is_valid() and read(line, who).get("is_question", false)
 
+# Whether a line is for someone, or for the party, whether that worked or not
+static func is_private(line: String, who: Dictionary) -> bool:
+	var command := in_line(line, who)
+	return command != null and command.writes != &""
+
 # Whether a line is all there is to say for the command that it begins with
 static func is_whole(line: String, who: Dictionary) -> bool:
 	var command := in_line(line, who)
@@ -133,14 +138,12 @@ static func message_from(line: String, at: int, who: Dictionary) -> int:
 		if line.substr(from).begins_with("@"): from += 1
 		var typed := line.substr(from).to_lower()
 		var length: int = asked.to.name.length()
-		if not typed.substr(length): return -1
 		for one: Dictionary in who.here + who.elsewhere + who.friends + who.seen:
 			if one.name.length() > length and one.name.to_lower().begins_with(typed): return -1
 		from += length
 	if at <= from: return -1
 	while from < line.length() and not line[from].strip_edges(): from += 1
-	# That would be a command without what's in front of it
-	return -1 if line.substr(from).begins_with("/") else from
+	return from
 
 # --- Suggesting
 
@@ -151,9 +154,9 @@ static func message_from(line: String, at: int, who: Dictionary) -> int:
 #   someone, whole: whether their whole name is typed already, is_mention: whether they are only written about
 #   title, example, about: what it's called, what can come after it and what it does, if it isn't someone
 static func suggest(typed: String, who: Dictionary) -> Array[Dictionary]:
-	var ways: Array[Dictionary] = []
-	if typed.begins_with("/"): ways = _at_cursor(typed, who).ways
-	return ways if ways else _mentions(typed, who)
+	if not typed.begins_with("/"): return mentions(typed, who)
+	var here := _at_cursor(typed, who)
+	return mentions(typed, who) if here.get("option") is MessageOption else here.ways
 
 # Where the cursor is: the `ways` to go on, and the `command` and `option` that it's in if there's one, with the `part` typed of that
 static func _at_cursor(typed: String, who: Dictionary) -> Dictionary:
@@ -224,8 +227,8 @@ static func _of_option(command: Command, option: CommandOption, part: String, be
 		else: ways.append({ line = written + way.word + ("" if is_last else " "), runs = is_last, title = way.word, example = "", about = way.about })
 	return { ways = ways, command = command, option = option, part = part }
 
-# Names in a message
-static func _mentions(typed: String, who: Dictionary) -> Array[Dictionary]:
+# Whose name a message could have there
+static func mentions(typed: String, who: Dictionary) -> Array[Dictionary]:
 	var ways: Array[Dictionary] = []
 	var found := begun_mention.search(typed)
 	if not found: return ways

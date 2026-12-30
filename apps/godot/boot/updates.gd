@@ -205,8 +205,10 @@ func use(host: Node, version: Version) -> bool:
 	if tries > 0 and not await _is_right(host, path_of(version), version):
 		for name in _files(): if name.begins_with(path_of(version).get_file()): DirAccess.remove_absolute(folder.path_join(name))
 		return false
-	# A version that doesn't work would be started for ever if nobody could count that
-	if not _count(version, tries) or not _note(path_of(version) + TRIED, str(tries + 1)): return false
+	# A version that doesn't work would be started for ever if nobody could count that. The note doesn't matter as much: if it can't be
+	# written, a version that works has to start all the same, as its starts would count as failed ones otherwise.
+	if not _count(version, tries): return false
+	_note(path_of(version) + TRIED, str(tries + 1))
 	return ProjectSettings.load_resource_pack(path_of(version))
 
 # All but that one go, and the one before it, for when that doesn't work. What another program may be using stays for now, and what's

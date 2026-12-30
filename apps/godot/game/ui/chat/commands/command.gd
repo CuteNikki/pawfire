@@ -44,8 +44,7 @@ var rank := &""
 # Whether it works in the menu too, as it isn't about a camp. Its subs do as well, but for those that say `at_camp`.
 var in_menu := false
 var at_camp := false
-# Does it, with the values of its options by their names. If something else than nothing should be left in the field, or the chat
-# shouldn't close, it returns { text, closes }.
+# Does it, with the values of its options by their names. Those with `writes` return what stays in the field, see ChatTalk.send.
 var run := Callable()
 # What it tells instead if its last option is left out. That's about the camp, so in the menu it needs that option.
 var ask := Callable()
