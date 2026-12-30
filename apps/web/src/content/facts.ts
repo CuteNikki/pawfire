@@ -33,13 +33,8 @@ export const FILMS = {
   crowd: 'Many animals around a big campfire, sitting on logs, dancing and waving',
   dock: 'A cat with a lantern and a fox sitting at the end of the dock under the northern lights',
   pier: 'A cat with a lantern and a fox sitting on the side of the dock, looking at northern lights over the sea',
+  phone:
+    'The game on a phone: a fox walks up to two friends at the campfire with the stick on the screen, and sits down with them',
 } as const;
 
 export type Film = keyof typeof FILMS;
-
-/** The pictures without a film, as .webp. */
-export const PICTURES = {
-  phone: 'The game on a phone, with a stick for walking and buttons for jumping and crouching',
-} as const;
-
-export type Picture = keyof typeof PICTURES;

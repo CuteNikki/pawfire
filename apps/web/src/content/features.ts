@@ -1,5 +1,5 @@
 import { LIMITS } from './facts';
-import type { Film, Icon, Picture } from './facts';
+import type { Film, Icon } from './facts';
 
 export interface Point {
   title: string;
@@ -13,7 +13,6 @@ export interface Chapter {
   text: string;
   points: readonly Point[];
   film?: Film;
-  picture?: Picture;
 }
 
 /** The page 'The game'. */

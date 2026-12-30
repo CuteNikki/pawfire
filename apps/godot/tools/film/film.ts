@@ -103,6 +103,8 @@ interface Film {
   still?: Record<number, number>;
   /** Seen as whoever plays on a phone sees it, with everything on the screen, and what they look like. */
   plays?: string;
+  /** Their fingers, each from when it touches the screen until it's lifted: when it's where, as shares of the picture. */
+  fingers?: [at: number, x: number, y: number][][];
   /** Films of the first guest in each of these looks instead, cut out, and what they do: see fidgets.gd, or an emote. */
   cutouts?: { look: string; does: string }[];
   /** Instead of GLIDES. */
@@ -569,28 +571,44 @@ const SCENES: Record<string, () => Film> = {
       seam: 50,
     };
   },
-  /** What it looks like on a phone. */
+  /** What it looks like on a phone: someone walks up to two at the fire, and sits down with them. */
   phone() {
     const { fire, about } = openIsland();
-    const me = pose(fire, 0.1, 4.4, PI);
+    // From where nothing is in front of the camera
+    const stage: Stage = { ...fire, rotation: fire.rotation + 0.45 };
     return {
       size: [2220, 1080],
       island: about,
       sky: { season: 'summer', hour: 18.6 },
       guests: [
-        { look: 'cat/Calico', name: 'Mochi', ...pose(fire, -0.7, 2.6, 0.3) },
-        { look: 'raccoon/Camper', name: 'Biscuit', ...pose(fire, 1.25, 2.3, -0.3) },
+        { look: 'cat/Calico', name: 'Mochi', emote: 'sit', ...pose(stage, -0.6, -2.5, 0.2) },
+        { look: 'raccoon/Camper', name: 'Biscuit', ...pose(stage, 1.7, -1.4, -0.9) },
       ],
-      me,
+      me: pose(stage, 0, 6, PI),
       plays: 'fox/Little Red',
       settings: { interface_size: '300' },
       view: viewOf(fire, [0, 0, 0], [0, 0, 0]),
-      before: [
-        { at: 4, who: 1, event: { type: 'emote', emote: 'wave' } },
-        { at: 4, who: 0, event: { type: 'chat', text: 'come sit with us!' } },
+      waits: 2,
+      seconds: 8.5,
+      glides: 0,
+      cues: [
+        { at: 0.9, who: 0, event: { type: 'chat', text: 'come sit with us!' } },
+        { at: 1.2, who: 1, event: { type: 'emote', emote: 'wave' } },
+        { at: 4.7, who: 1, event: { type: 'emote', emote: 'cheer' } },
       ],
-      waits: 0.8,
-      seconds: 0,
+      fingers: [
+        // Walks to the log to the left of the fire
+        [
+          [0.5, 0.13, 0.71],
+          [0.8, 0.106, 0.61],
+          [3, 0.106, 0.61],
+        ],
+        // Presses "Sit"
+        [
+          [3.7, 0.485, 0.32],
+          [3.85, 0.485, 0.32],
+        ],
+      ],
     };
   },
   /** Many of them around the fire of the big island. */

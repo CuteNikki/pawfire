@@ -52,6 +52,8 @@ var _own := {}
 var _put := {}
 var _slow := 0.0
 var _short := 0.0
+# Where fingers were that touch the screen
+var _fingers: Dictionary[int, Vector2] = {}
 
 func _initialize() -> void:
 	film = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("FILM")))
@@ -257,7 +259,9 @@ func _shoot() -> void:
 	for i in range(int(film.get("begins", 0)), int(film.ends)):
 		_at = i
 		while cues and cues[0].at <= i / float(film.fps): stage.play(cues.pop_front())
-		for k in skips: await process_frame
+		for k in skips:
+			for finger: int in film.get("fingers", []).size(): _touch(finger, i / float(film.fps) + k / float(STEPS))
+			await process_frame
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()
 		picture.convert(Image.FORMAT_RGB8)
@@ -266,6 +270,27 @@ func _shoot() -> void:
 	if ffmpeg:
 		ffmpeg.stdio.close()
 		while OS.is_process_running(ffmpeg.pid): await create_timer(0.05).timeout
+
+# Where a finger of whoever plays is on the screen by now, and whether it still is
+func _touch(finger: int, now: float) -> void:
+	var way: Array = film.fingers[finger]
+	var is_down: bool = now >= way[0][0] and now < way[-1][0]
+	if not is_down and not _fingers.has(finger): return
+	var next := clampi(way.find_custom(func(there: Array) -> bool: return there[0] > now), 1, way.size() - 1) if is_down else way.size() - 1
+	var part := clampf((now - way[next - 1][0]) / (way[next][0] - way[next - 1][0]), 0.0, 1.0)
+	var at := Vector2(way[next - 1][1], way[next - 1][2]).lerp(Vector2(way[next][1], way[next][2]), part) * Vector2(root.size)
+	var event: InputEvent
+	if is_down and _fingers.has(finger):
+		event = InputEventScreenDrag.new()
+		event.relative = at - _fingers[finger]
+	else:
+		event = InputEventScreenTouch.new()
+		event.pressed = is_down
+	event.index = finger
+	event.position = at
+	if is_down: _fingers[finger] = at
+	else: _fingers.erase(finger)
+	Input.parse_input_event(event)
 
 # The first one in each of these looks, without anything around, and each does something. Every picture is there once before black and once
 # before white: what differs is see-through.

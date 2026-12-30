@@ -1,10 +1,9 @@
 import { Gamepad2, Monitor, Smartphone } from 'lucide-react';
-import Image from 'next/image';
 
-import { newest, rems } from '@/lib/pictures';
 import { DOWNLOAD_PAGE } from '@/lib/site';
 
 import { Arrives } from './arrives';
+import { Clip } from './clip';
 import { More } from './more';
 import { SectionTitle } from './section';
 
@@ -39,13 +38,6 @@ export const Devices = () => (
 
 const Phone = () => (
   <div className='rounded-3xl bg-[#2b2030] p-1.5 shadow-[0_2rem_3.5rem_-1.5rem_rgb(43_32_48/0.35)] md:rounded-[2.2rem] md:p-2.5 dark:ring-1 dark:ring-border'>
-    <Image
-      src={newest('/pictures/phone.webp')}
-      alt='Pawfire on a phone, with a stick for walking and a button for jumping'
-      width={2220}
-      height={1080}
-      sizes={`(min-width: 64rem) ${rems(44)}, 100vw`}
-      className='rounded-[1.15rem] md:rounded-[1.6rem]'
-    />
+    <Clip name='phone' className='aspect-37/18 w-full rounded-[1.15rem] md:rounded-[1.6rem]' />
   </div>
 );

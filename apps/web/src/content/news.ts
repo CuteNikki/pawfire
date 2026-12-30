@@ -1,4 +1,4 @@
-import type { Film, Picture } from './facts';
+import type { Film } from './facts';
 
 export interface NewsEntry {
   id: string;
@@ -7,7 +7,6 @@ export interface NewsEntry {
   title: string;
   text: string;
   film?: Film;
-  picture?: Picture;
 }
 
 /** What players got, the newest first. */
