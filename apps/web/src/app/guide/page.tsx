@@ -27,7 +27,7 @@ const NUMBER =
 export default function Page() {
   return (
     <>
-      <PageHeader title='How to play' host={{ animal: 'raccoon', outfit: 10 }}>
+      <PageHeader title='How to play' picture='guide'>
         You can&apos;t do anything wrong here. But it helps to know which key hugs someone.
       </PageHeader>
       <WithContents parts={PARTS}>

@@ -14,12 +14,12 @@ export function Menu() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant='ghost' size='icon' aria-label='Menu' className='-mr-2 lg:hidden'>
+        <Button variant='ghost' size='icon' aria-label='Menu' className='-mr-1 ml-1 size-10 lg:hidden'>
           <Lines aria-hidden className='size-6' />
         </Button>
       </SheetTrigger>
       <SheetContent>
-        <div className='flex h-(--header) shrink-0 items-center justify-between px-5'>
+        <div className='flex shrink-0 items-center justify-between px-5 pt-3'>
           <SheetTitle className='text-xl'>Menu</SheetTitle>
           <SheetClose asChild>
             <Button variant='ghost' size='icon' aria-label='Close' className='-mr-2'>

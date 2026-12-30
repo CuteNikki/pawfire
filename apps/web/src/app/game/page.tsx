@@ -6,8 +6,9 @@ import { Clip } from '@/components/site/clip';
 import { Ending } from '@/components/site/ending';
 import { More } from '@/components/site/more';
 import { PageHeader } from '@/components/site/page-header';
-import { Trio } from '@/components/site/trio';
+import { Scene } from '@/components/site/scene';
 import { CHAPTERS, type Chapter } from '@/content/features';
+import { rems } from '@/lib/pictures';
 import { RULES_PAGE } from '@/lib/site';
 
 export const metadata: Metadata = {
@@ -31,7 +32,14 @@ function Part({ chapter: { id, title, text, points, film }, isTurned }: { chapte
   const picture = film ? (
     <Clip name={film} className='aspect-16/10 w-full rounded-xl object-cover' />
   ) : (
-    id === 'character' && <Trio />
+    id === 'character' && (
+      <Scene
+        name='characters'
+        alt='A cat, a raccoon and a dog in clothes, in front of the campfire'
+        sizes={`(min-width: 64rem) ${rems(70)}, 200vw`}
+        className='aspect-16/10 w-full rounded-xl object-[78%_100%]'
+      />
+    )
   );
   return (
     <section id={id} className='shell py-[clamp(2.5rem,5vw,4.5rem)]'>
@@ -65,7 +73,7 @@ function Part({ chapter: { id, title, text, points, film }, isTurned }: { chapte
 export default function Page() {
   return (
     <>
-      <PageHeader title='The game' host={{ animal: 'fox', outfit: 9 }}>
+      <PageHeader title='The game' picture='game'>
         No quests, no levels, nothing to win. An island, a campfire, and whoever sits down next to you.
       </PageHeader>
       {CHAPTERS.map((chapter, i) => (

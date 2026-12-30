@@ -15,7 +15,7 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-13 rounded-full px-7 text-[1.0625rem]',
-        sm: 'h-11 rounded-full px-5 text-base',
+        sm: 'h-9 rounded-full px-4 text-base',
         icon: 'size-11 rounded-full',
       },
     },

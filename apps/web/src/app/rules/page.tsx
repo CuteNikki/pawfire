@@ -22,13 +22,16 @@ const TITLE = 'text-[1.75rem] leading-tight tracking-tight';
 export default function Page() {
   return (
     <>
-      <PageHeader title='Being kind' host={{ animal: 'sheep', outfit: 7 }}>
-        {RULES_INTRO}
+      <PageHeader title='Being kind' picture='rules'>
+        Pawfire is a place to feel at ease, for everyone at the fire.
       </PageHeader>
       <WithContents parts={PARTS}>
         <div className='grid gap-14'>
           <section id='rules' className='grid gap-6'>
-            <h2 className={TITLE}>The rules</h2>
+            <div className='grid gap-3'>
+              <h2 className={TITLE}>The rules</h2>
+              <p className='text-muted-foreground'>{RULES_INTRO}</p>
+            </div>
             <ul className='grid gap-4 sm:grid-cols-2'>
               {RULES.map(({ id, icon, title, text }) => (
                 <Fact key={id} icon={icon} title={title}>

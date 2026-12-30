@@ -40,7 +40,7 @@ const QUESTIONS = [
 export default function Page() {
   return (
     <>
-      <PageHeader title='Download' host={{ animal: 'raccoon', outfit: 3 }}>
+      <PageHeader title='Download' picture='download'>
         Play right here in your browser, or have Pawfire on your computer. It&apos;s free either way.
       </PageHeader>
       <div className='shell grid gap-16 pt-10 pb-24'>

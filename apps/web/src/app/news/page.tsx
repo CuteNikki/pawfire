@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
-      <PageHeader title='News' host={{ animal: 'otter', outfit: 1 }}>
+      <PageHeader title='News' picture='news'>
         What has changed on the islands, the newest first.
       </PageHeader>
       <div className='shell pt-6 pb-24'>

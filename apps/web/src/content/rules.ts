@@ -15,7 +15,7 @@ export interface Measure {
 }
 
 export const RULES_INTRO =
-  'Pawfire is a place to feel at ease, for everyone at the fire. These rules count everywhere: in the chat, with your voice, for your name and at your own camp.';
+  'These rules count everywhere: in the chat, with your voice, for your name and at your own camp.';
 
 /** The community's rules. They say what legal/terms.md says under 'Be kind', in more words. */
 export const RULES: readonly Rule[] = [

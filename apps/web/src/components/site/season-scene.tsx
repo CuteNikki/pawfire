@@ -8,6 +8,7 @@ import { SEASON_NAMES, SEASONS, type Season } from '@/lib/seasons';
 import { useTime, type Time } from '@/lib/use-time';
 
 import { Film } from './film';
+import { Hills } from './hills';
 
 const file = (season: Season, time: Time, shape: 'wide' | 'tall') => `/pictures/hero-${season}-${time}-${shape}`;
 
@@ -168,8 +169,8 @@ export function SeasonScene({ initial, children }: { initial: Season; children: 
 
   return (
     <section
-      id='top'
-      className='relative z-1 h-[calc(100svh-var(--header))] max-h-[62.5vw] min-h-150 bg-(--sky-behind) text-center text-sky transition-colors duration-900 ease-in-out tall:max-h-[200vw]'
+      data-sky
+      className='relative z-1 h-svh max-h-[62.5vw] min-h-160 bg-(--sky-behind) text-center text-sky transition-colors duration-900 ease-in-out tall:max-h-[200vw]'
     >
       {/* The camp falls behind while scrolling, but never out of here */}
       <div aria-hidden className='absolute inset-0 -z-1 overflow-clip'>
@@ -188,15 +189,7 @@ export function SeasonScene({ initial, children }: { initial: Season; children: 
       </div>
       {children}
       <SeasonPicker season={season} onChange={pick} />
-      <svg
-        viewBox='0 0 1440 150'
-        preserveAspectRatio='none'
-        aria-hidden
-        className='absolute inset-x-0 -bottom-px h-(--hills) w-full fill-background'
-      >
-        <path d='M0 62C210 14 420 20 690 62s520 44 750-14v102H0Z' opacity='0.45' />
-        <path d='M0 92c260-44 500-34 760-4s470 22 680-18v80H0Z' />
-      </svg>
+      <Hills className='h-(--hills)' />
     </section>
   );
 }

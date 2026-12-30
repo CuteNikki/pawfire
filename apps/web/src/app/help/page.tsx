@@ -19,7 +19,7 @@ const PARTS = [...QUESTION_GROUPS.map(({ id, title }) => ({ id, title })), { id:
 export default function Page() {
   return (
     <>
-      <PageHeader title='Help' host={{ animal: 'bear', outfit: 4 }}>
+      <PageHeader title='Help' picture='help'>
         Something isn&apos;t clear, or doesn&apos;t work? The answer may be here already.
       </PageHeader>
       <WithContents parts={PARTS}>

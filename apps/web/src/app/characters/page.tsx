@@ -40,9 +40,8 @@ const POINTS = CHAPTERS.find(({ id }) => id === 'character')!.points;
 export default function Page() {
   return (
     <>
-      <PageHeader title='Characters' host={{ animal: 'dog', outfit: 11 }}>
-        Thirteen animals, and hardly two that look the same. Pick one, dress it up, and change your mind as often as you
-        like.
+      <PageHeader title='Characters' picture='characters'>
+        Pick one of thirteen animals, and dress it up as often as you like.
       </PageHeader>
       <section className='shell part'>
         <Arrives className='grid overflow-hidden rounded-xl border bg-card lg:grid-cols-[1fr_1.1fr]'>
