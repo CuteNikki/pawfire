@@ -1,7 +1,8 @@
 /**
  * The few words that nobody can write in Pawfire. Change the lists here, and run `bun test apps/server/src/words` after that.
  *
- * What belongs in here: hate words against groups of people, in English and German, that nobody needs for anything else.
+ * What belongs in here: hate words against groups of people, in English and German, that nobody needs for anything else, and the two
+ * salutes of the Nazis.
  * What doesn't: ordinary swearing, words that are only rude, and words that are something harmless as well, also in another language.
  * If in doubt, leave it out, as a wrong one costs someone an hour. That's why some are missing:
  * - names: "dyke", "Mongo", "wigger"
@@ -68,6 +69,11 @@ export const HATEFUL = [
   'zigeunerpack*',
   // Against Latino people
   'wetback*',
+  // Nazi salutes, only as whole words
+  'heil hitler',
+  'heilhitler',
+  'sieg heil',
+  'siegheil',
 ];
 
 /**

@@ -146,6 +146,24 @@ describe('hateful words', () => {
     all(null, 'big nog', 'nig noggin', 'rag headband', 'camel and a jockey', 'Jude, scheiß drauf');
   });
 
+  test('are also the salutes of the Nazis, but nothing else with these words', () => {
+    all(
+      'clear',
+      'heil hitler',
+      'HEIL HITLER!!',
+      'h3il h1tler',
+      'heilhitler',
+      'Sieg Heil',
+      'sieg-heil',
+      'siegheil',
+      's1eg heiiil',
+    );
+    all('unclear', 'h e i l h i t l e r', 's i e g h e i l', 'sieg h e i l', 'h*il hitler');
+    all(null, 'heil', 'Sieg', 'Hitler', 'Heilbronn', 'Heilbutt', 'Siegfried', 'heile Welt', 'Heilung', 'Siegheilung');
+    all(null, 'der Sieg heilt', 'Sieg, heil angekommen', 'Sieg! Heil angekommen', 'Heil dir', 'Petri Heil', 'Ski Heil');
+    all(null, 'heil, Hitler war böse', 'Sieg heile Welt', 'hitlerheil', 'Sieghart', 'was heißt Heilhitlergruß');
+  });
+
   test('never cost an hour where it may be a slip of a finger or another word', () => {
     all('unclear', 'she kikes fishing', 'Kikes Camp', 'faggots and peas', 'du är nygga', 'det er nygger');
     all('unclear', 'my fish is nigger than yours', 'NIGGER  than');
