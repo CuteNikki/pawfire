@@ -11,8 +11,10 @@ const SteamKeyboard := preload("res://game/net/steam/steam_keyboard.gd")
 const FOLDER := "user://steam"
 # Whoever counts catches under the same in two places would lose some
 const NOT_TWICE: Array[String] = [Storage.COUNTER]
-# What a folder is called until all of it is there
+# What a folder is called until all of it is there, and a file as well: Storage.write
 const UNFINISHED := ".new"
+# An empty file in a player's folder, once nothing of the usual program's can come there anymore
+const SETTLED := "settled"
 
 var line := SteamLine.new()
 var session: Session
@@ -34,10 +36,13 @@ func folder(all := FOLDER, usual := Storage.USUAL) -> String:
 	if not line.is_open(): return usual
 	var own := all.path_join(line.player())
 	var others := Array(DirAccess.get_directories_at(all)) if DirAccess.dir_exists_absolute(all) else []
-	var is_first := others.all(func(name: String) -> bool: return name in [line.player(), line.player() + UNFINISHED])
+	var is_first := others.all(func(name: String) -> bool: return name == line.player() or name.ends_with(UNFINISHED))
 	_remove(own + UNFINISHED)
-	# When that didn't work the last time, such as on a full disk, it's tried again until they have made something of their own here
-	if is_first and _has_anything(usual) and not _has_anything(own): _bring(usual, own)
+	if FileAccess.file_exists(own.path_join(SETTLED)): return own
+	# When that doesn't work, such as on a full disk, it's tried again the next time, until they have made something of their own here.
+	# If there's nothing yet, what comes later may be somebody else's.
+	if is_first and _is_used(usual) and not _has_anything(own): _bring(usual, own)
+	else: _settle(own)
 	DirAccess.make_dir_recursive_absolute(own)
 	return own
 
@@ -45,19 +50,37 @@ static func _has_anything(folder_of: String) -> bool:
 	var saved := Storage.new(folder_of)
 	return not saved.read_part(Storage.GUEST).is_empty() or not saved.read_part(Storage.ACCOUNT).is_empty()
 
+# Also if it can't be read right now
+static func _is_used(folder_of: String) -> bool:
+	var saved := Storage.new(folder_of)
+	return FileAccess.file_exists(saved.path_of(Storage.GUEST)) or FileAccess.file_exists(saved.path_of(Storage.ACCOUNT))
+
+static func _settle(which: String) -> void:
+	DirAccess.make_dir_recursive_absolute(which)
+	FileAccess.open(which.path_join(SETTLED), FileAccess.WRITE)
+
+static func _files_to_bring(usual: String) -> Array:
+	var saved := Storage.new(usual)
+	var others := NOT_TWICE.map(func(key: String) -> String: return saved.path_of(key).get_file())
+	var files := Array(DirAccess.get_files_at(usual)).filter(func(file: String) -> bool: return not file.ends_with(UNFINISHED) and file not in others)
+	files.sort()
+	return files
+
 # Either all of it or nothing
 static func _bring(usual: String, own: String) -> void:
 	var unfinished := own + UNFINISHED
 	DirAccess.make_dir_recursive_absolute(unfinished)
-	var without := Storage.new(usual)
-	for file in DirAccess.get_files_at(usual):
-		if NOT_TWICE.any(func(key: String) -> bool: return without.path_of(key).get_file() == file): continue
+	var files := _files_to_bring(usual)
+	for file: String in files:
 		var from := usual.path_join(file)
 		var to := unfinished.path_join(file)
 		# On a full disk it says that all went well
 		if DirAccess.copy_absolute(from, to, Storage.ONLY_ME) == OK and FileAccess.get_file_as_bytes(to) == FileAccess.get_file_as_bytes(from): continue
 		_remove(unfinished)
 		return
+	# While the usual program writes one of them, that can be missing
+	if not files or files != _files_to_bring(usual): return _remove(unfinished)
+	_settle(unfinished)
 	# What the game has written there by itself meanwhile
 	_remove(own)
 	if DirAccess.rename_absolute(unfinished, own) != OK: _remove(unfinished)
