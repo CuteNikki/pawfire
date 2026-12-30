@@ -163,6 +163,7 @@ func refused() -> void:
 	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
 	await what_is_highlighted(chat)
 	await one_word_or_two(chat)
+	await one_name_in_another(chat)
 	only_leaders()
 	await nothing_sent(chat)
 	ui.free()
@@ -231,6 +232,46 @@ func what_is_highlighted(chat: ChatBox) -> void:
 	chat.open()
 	state.change({ &"players": before })
 
+# A longer name can begin and end with a shorter one, and isn't about them for that, nor after whoever has it left
+func one_name_in_another(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := state.players
+	for names: Array in [["Bee", "Bee Bee"], ["An", "An Ivan"], ["Mo", "Mo Mo Mo"]]:
+		var short := { s = _one("s", names[0]) }
+		var both := short.merged({ l = _one("l", names[1]) })
+		for way: Array in [["/w @%s secret", "whispers", "secret"], ["/volume @%s 50", "volumes", 50]]:
+			var line: String = way[0] % names[1]
+			var gone := [{}, [names[1] + " isn't there anymore"]]
+			var place := line.find(names[1])
+			# How many letters are there when the longer one leaves: all of them, the name, and less than that. Or they stay.
+			for left: int in [line.length(), place + names[1].length(), place + names[1].length() - 1, place + names[0].length() + 1, -1]:
+				state.change({ &"players": both, &"chat": [] })
+				Ui.game.set(way[1], {})
+				chat.open()
+				await _types(chat, "")
+				for i in line.length():
+					await _types(chat, line.left(i + 1))
+					if i + 1 == left: state.change({ &"players": short })
+				_press(KEY_ENTER)
+				is_equal([Ui.game.get(way[1]), state.chat.map(func(said: Dictionary) -> String: return said.parts[0].text)] if left >= 0 else Ui.game.get(way[1]), gone if left >= 0 else { l = way[2] }, "%s after %d letters" % [line, left])
+		# Picked from the list
+		for leaves: bool in [false, true]:
+			state.change({ &"players": both, &"chat": [] })
+			Ui.game.volumes = {}
+			chat.open()
+			await _types(chat, "")
+			await _types(chat, "/volume @" + names[0])
+			_press(KEY_DOWN)
+			_press(KEY_TAB)
+			await process_frame
+			if leaves: state.change({ &"players": short })
+			await _types(chat, chat._text + "50")
+			_press(KEY_ENTER)
+			is_equal(Ui.game.volumes, {} if leaves else { l = 50 }, "%s from the list" % names[1])
+	chat.open()
+	await _types(chat, "")
+	state.change({ &"players": before })
+
 # Someone else leads, or someone is taken out, only if the leader says so
 func only_leaders() -> void:
 	var state := UiState.the
@@ -290,6 +331,8 @@ class Says:
 	var blocked: Array[String] = []
 	# To be friends, or into the party
 	var asked: Array[String] = []
+	var whispers := {}
+	func whisper(text: String, id: String) -> void: whispers[id] = text
 	var volumes := {}
 	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
 	# What the leader did, and to whom

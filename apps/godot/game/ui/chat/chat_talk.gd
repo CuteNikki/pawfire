@@ -17,6 +17,8 @@ const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "volume", "block"
 
 # Whom the player picked for the line they write, see Commands
 static var meant := {}
+# And everyone who was there to pick from meanwhile
+static var seen := []
 
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
@@ -30,7 +32,7 @@ static func circle() -> Dictionary:
 	for one: Dictionary in friends.get("friends", []): if not one.player and one.isOnline: elsewhere.append({ id = one.id, name = one.name, friend = one.id })
 	var wrote := (others() + elsewhere).filter(_is_last)
 	return Commands.NOBODY.merged({
-		meant = meant,
+		meant = meant, seen = seen,
 		last = wrote[0] if wrote else {},
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
 		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),

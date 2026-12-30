@@ -13,8 +13,9 @@ class_name Commands
 #   isPublic: whether anyone can join their party
 #   inMenu: whether they aren't at a camp yet
 #   meant: whom they picked for the line they write, as others may have the same name. Without an id, it isn't clear yet which one.
+#   seen: whom they could pick while they wrote it, as some of them may have left
 
-const NOBODY := { friends = [], asking = [], blocked = [], elsewhere = [], invites = [], party = [], role = "", staff = "", owns = false, isPublic = false, inMenu = false, last = {}, meant = {} }
+const NOBODY := { friends = [], asking = [], blocked = [], elsewhere = [], invites = [], party = [], role = "", staff = "", owns = false, isPublic = false, inMenu = false, last = {}, meant = {}, seen = [] }
 
 # What can be done about friends
 const FRIEND_WORDS := {
@@ -161,6 +162,7 @@ const ALONE_WORDS: Array[String] = ["help", "respawn", "fly", "vanish", "light",
 const GOES_ON: Array[String] = ["whisper", "volume", "report", "moderate"]
 
 const AT_CAMP := "That only works at a camp"
+const GONE := "%s isn't there anymore"
 const NOBODY_HERE := "Nobody here and no friend of yours has that name"
 
 static var number := RegEx.create_from_string("^[+-]?(\\d+\\.?\\d*|\\.\\d+)$")
@@ -303,12 +305,13 @@ static func people_for(command: String, others: Array, circle: Dictionary) -> Di
 # the name of someone who isn't there.
 static func whom(typed: String, asked: Dictionary, circle: Dictionary, goes_on := false) -> Dictionary:
 	var meant: Dictionary = circle.get("meant", {})
-	var to := Mentions.name_at_start(typed, asked.people + ([meant] if meant else []))
+	var to := Mentions.name_at_start(typed, asked.people + ([meant] if meant else []) + circle.get("seen", []))
 	if not to or not goes_on and typed.substr(to.name.length()).strip_edges(): return { error = asked.nobody }
 	var called: Array = asked.people.filter(func(one: Dictionary) -> bool: return one.name.to_lower() == to.name.to_lower())
 	if meant and meant.name.to_lower() == to.name.to_lower():
 		for one: Dictionary in called: if same_person(one, meant): return { to = one }
-		if ids_of(meant): return { error = "%s isn't there anymore" % meant.name }
+		if ids_of(meant): return { error = GONE % meant.name }
+	elif not called: return { error = GONE % to.name }
 	elif called.size() == 1: return { to = to }
 	return { error = "There is more than one %s. Type @ and pick the right one from the list" % to.name }
 

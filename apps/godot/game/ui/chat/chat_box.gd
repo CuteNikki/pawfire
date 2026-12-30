@@ -23,6 +23,8 @@ var _text := ""
 # The suggestion that's highlighted, which stays the same one when others come and go, and whether the player went there
 var _choice := {}
 var _has_moved := false
+# Everyone who was in the list for this command, by their names, as they may leave before it's sent
+var _seen := {}
 # The text for which the suggestions were closed
 var _closed_for: Variant = null
 var _field: UiField
@@ -54,6 +56,7 @@ func open(text := "") -> void:
 	if text and text != _text:
 		_text = text
 		_forget()
+		_seen.clear()
 		if is_open:
 			_field.shown = text
 			_field.caret_column = text.length()
@@ -102,6 +105,7 @@ func _type(text: String) -> void:
 	if text != _text:
 		# Whoever writes on after a name still means the same one
 		var meant := _meant() if _text and text.begins_with(_text) else {}
+		if text.get_slice(" ", 0) != _text.get_slice(" ", 0): _seen.clear()
 		_text = text
 		_forget()
 		ChatTalk.meant = meant
@@ -119,6 +123,12 @@ func _meant() -> Dictionary: return _choice.someone if _is_whole(_choice) else C
 # Whether it's about someone whose whole name is typed already
 func _is_whole(one: Dictionary) -> bool: return one.has("someone") and _typed().to_lower().ends_with(one.someone.name.to_lower())
 
+# How much of a name is typed, which all of those found begin with. "Mo Mo" ends with "Mo" too, but isn't about them.
+func _name_typed(found: Array[Dictionary]) -> String:
+	var name: String = found[0].someone.name.to_lower() if found[0].has("someone") else ""
+	for length in range(name.length(), 0, -1): if _typed().to_lower().ends_with(name.left(length)): return name.left(length)
+	return ""
+
 func _write(next: Dictionary) -> void:
 	var is_sent := _text.strip_edges() != ""
 	_type(next.text)
@@ -132,6 +142,7 @@ func _typed() -> String: return _text.left(_field.caret_column) if is_instance_v
 func _suggested() -> Array[Dictionary]:
 	if not is_open or _closed_for == _text: return []
 	var found := ChatTalk.suggest(_typed())
+	for one in found: if one.has("someone"): _seen[one.someone.name] = one.someone
 	# The one that's highlighted stays, also if others come before it
 	var at := found.find_custom(_is_choice)
 	if at >= Suggestions.MOST: found[Suggestions.MOST - 1] = found[at]
@@ -144,9 +155,9 @@ func _is_choice(one: Dictionary) -> bool: return Commands.same_person(one.someon
 func _highlighted(found: Array[Dictionary]) -> int:
 	if not found: return -1
 	if not _choice:
-		var whole := found.filter(_is_whole)
-		var picked := { someone = ChatTalk.meant } if ChatTalk.meant else {}
-		if _is_whole(picked): _choice = picked
+		var typed := _name_typed(found)
+		var whole := found.filter(func(one: Dictionary) -> bool: return typed and one.has("someone") and one.someone.name.to_lower() == typed)
+		if typed and ChatTalk.meant.get("name", "").to_lower() == typed: _choice = { someone = ChatTalk.meant }
 		elif whole.size() > 1 and _text.begins_with("/"): _choice = { someone = { name = whole[0].someone.name } }
 		else: _choice = found[0]
 	var at := found.find_custom(_is_choice)
@@ -170,6 +181,7 @@ func _submit() -> void:
 	var line := _text
 	_highlighted(_suggested())
 	ChatTalk.meant = _meant()
+	ChatTalk.seen = _seen.values()
 	_write(ChatTalk.send(line))
 	# What's wrong with a line that stays is said where the suggestions for it would be
 	if line and _text == line: _closed_for = line
