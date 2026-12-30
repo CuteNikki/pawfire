@@ -369,6 +369,7 @@ func _follow_plans(goes: Vector2, seconds: float, is_steered: bool) -> Vector2:
 	resting.look_on()
 	resting.give_way(seconds)
 	resting.step_aside(seconds, is_steered)
+	if not is_steered: errands.meet()
 	var back := way_back.go(seconds)
 	errands.hand_on(seconds)
 	hops = 0.0

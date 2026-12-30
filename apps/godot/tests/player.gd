@@ -3,7 +3,9 @@ extends "res://tests/checks.gd"
 # doing once they are somewhere else
 
 const FRAME := 1.0 / 60
+# Whoever comes first by their id goes ahead when both would
 const FIRST := "ann"
+const SECOND := "ben"
 # How long a remark from the water can stay after that, in frames
 const SOON := 3
 
@@ -34,6 +36,7 @@ func run() -> void:
 	_goes_back_to_the_fire()
 	_is_brought()
 	_gets_out_of_the_water()
+	_ask_each_other()
 	world.free()
 	session.free()
 
@@ -106,3 +109,33 @@ func _gets_out_of_the_water() -> void:
 	is_true(world.me.tag.has_bubbles(), "where other things stay")
 	world.me.tag.hush()
 	swimming.rest()
+
+# When both open their arms, one of them goes ahead, and only that one
+func _ask_each_other() -> void:
+	var player := world.player
+	for goes: bool in [true, false]:
+		var you := FIRST if goes else SECOND
+		var them := SECOND if goes else FIRST
+		session.you = you
+		player.move_to(Pose.at(_by_the_fire(6.0), 0.0))
+		_hears({ type = "joined", player = {
+			id = them, number = 1, name = "Other", look = Looks.random_look(PawRandom.new(7).next), pose = _pose_at(_by_the_fire(7.5)), floatie = false,
+			light = false, fishing = null, carries = null, snack = null, snowball = false, emote = null, afk = false,
+		} })
+		var other: RemoteAvatar = world.others[them]
+		world.me.place(player.pose())
+		player.neighbors.find()
+		player.errands.touch(&"hug")
+		is_equal(player.emote_now(), &"openArms", "%s: opens their arms" % you)
+		for i in SOON: player.walk(FRAME)
+		is_true(not player.errands.errand, "%s: and waits" % you)
+		other.animal.play(&"openArms", null, "someone else")
+		player.walk(FRAME)
+		is_true(not player.errands.errand, "%s: also if they open theirs for someone else" % you)
+		other.animal.play(&"openArms", null, you)
+		player.walk(FRAME)
+		is_equal([player.errands.errand.get("touch"), player.emote_now()], [&"hug", &""] if goes else [null, &"openArms"], "%s: when both ask" % you)
+		_sent()
+		for i in 120: player.walk(FRAME)
+		is_equal("touch" in _sent(), goes, "%s: who hugs" % you)
+		_hears({ type = "left", id = them })

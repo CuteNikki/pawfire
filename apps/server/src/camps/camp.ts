@@ -62,6 +62,12 @@ const TYPING = { most: 6, window: 6000 };
 /** How many snowballs someone can make, with the window in ms. It takes them a moment each time. */
 const SNOW = { most: 8, window: 5000 };
 
+/**
+ * How long someone who went up to someone else for a hug waits for them to do the same, in ms. Two who ask each other at
+ * once both close their arms on the way.
+ */
+const HUG_WAITS = 2000;
+
 /** Who changes something: a player who is there, or its owner from somewhere else. */
 export interface Editor {
   player: string | null;
@@ -317,6 +323,7 @@ export class Camp {
       line: null,
       offer: null,
       opensFor: null,
+      hugs: null,
       thrown: [],
       snow: new RateLimit(SNOW.most, SNOW.window, now),
       heardAt: null,
@@ -502,7 +509,7 @@ export class Camp {
         this.snowballs.splat(member, event.to);
         return;
       case 'touch':
-        if (member.emotes.take(this.now())) this.touch(player, event);
+        if (member.emotes.take(this.now())) this.touch(member, event);
         return;
       case 'chat':
         this.talk.stopTyping(member);
@@ -533,7 +540,7 @@ export class Camp {
     }
     player.pose = pose;
     if (distance > 0 || !pose.grounded) {
-      player.emote = player.dance = null;
+      player.emote = player.dance = member.hugs = null;
       this.fishing.drop(member);
       this.meals.takeOff(player);
     }
@@ -674,9 +681,11 @@ export class Camp {
     this.turn++;
   }
 
-  private touch(player: Player, { touch, to, seed }: Extract<ClientEvent, { type: 'touch' }>) {
-    const { player: other, opensFor } = this.crowd.get(to) ?? {};
-    if (!other || other === player || this.crowd.isHidden(player.id) || this.crowd.isHidden(to)) return;
+  private touch(member: Member, { touch, to, seed }: Extract<ClientEvent, { type: 'touch' }>) {
+    const { player } = member;
+    const them = this.crowd.get(to);
+    if (!them || them === member || member.hidden || them.hidden) return;
+    const { player: other } = them;
     const [a, b] = [player.pose, other.pose];
     if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > TOUCH_REACH) return;
     this.snowballs.drop(player);
@@ -686,7 +695,13 @@ export class Camp {
       return;
     }
     // Nobody gets hugged who doesn't want to be, or not by them
-    if (other.emote !== 'openArms' || opensFor !== player.id) return;
+    const isAsked = other.emote === 'openArms' && them.opensFor === player.id;
+    const isMutual = them.hugs?.to === player.id && this.now() <= them.hugs.until;
+    if (!isAsked && !isMutual) {
+      member.hugs = { to, until: this.now() + HUG_WAITS };
+      return;
+    }
+    member.hugs = them.hugs = null;
     const dance = { seed: this.time, since: this.time };
     for (const [one, two] of [
       [player, other],

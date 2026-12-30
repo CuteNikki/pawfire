@@ -34,6 +34,8 @@ export interface Member {
   offer: { to: string; until: number } | null;
   /** Whom they open their arms for. */
   opensFor: string | null;
+  /** Whom they went up to for a hug, who may be on their way to them for the same, and until when that counts. */
+  hugs: { to: string; until: number } | null;
   /** Their snowballs that may still be in the air, and since when. */
   thrown: { ball: Throw; at: number }[];
   snow: RateLimit;

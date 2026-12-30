@@ -86,6 +86,13 @@ func _touch(what: StringName, id: String) -> void:
 		errand.spots = _spots_to_pat(whom)
 		if not _next_spot(whom): player.leave_plans(false, true)
 
+# Two who open their arms for each other at the same moment both mean it, so one of them goes ahead: the same one on both screens
+func meet() -> void:
+	if errand or player.emote_now() != &"openArms": return
+	var id := me.animal.other
+	var other: RemoteAvatar = player.others.get(id)
+	if other and is_open(other) and session.you < id: _touch(&"hug", id)
+
 func go_on(goes: Vector2, seconds: float) -> Vector2:
 	errand.left -= seconds
 	var other: RemoteAvatar = player.others.get(errand.to)
