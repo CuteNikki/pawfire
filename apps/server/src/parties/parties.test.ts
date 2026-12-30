@@ -332,6 +332,13 @@ test('an invite goes by the one it is from, whether they are seen or not', async
     await friends.vanish(stranger.player);
     expect(anna.inviter()).toEqual({ player: hidden ? null : stranger.player, friend: undefined });
   }
+  // Neither do they hear that someone comes or goes whom they don't see
+  ghost.hidden = true;
+  await friends.vanish(stranger.player);
+  const before = anna.told();
+  const again = await go('stranger', everyones, stranger, () => ghost.hidden);
+  await quit('stranger', again);
+  expect(anna.told()).toBe(before);
   // Nobody else hears that they are back, nor someone who isn't invited by them
   expect(ben.told()).toBe(bens);
   const annas = anna.told();

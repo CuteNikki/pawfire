@@ -58,6 +58,8 @@ interface SocketData {
   address: string | null;
   /** Has them hear those at their camp, and talk to them, once it's clear how. */
   giveVoice: (() => void) | null;
+  /** Whether nobody saw them the last time that was looked at. */
+  isHidden: boolean;
   /** Once they have asked to join, and where they then are. */
   joining: boolean;
   camp: Camp | null;
@@ -214,12 +216,13 @@ const isHere = ({ readyState, data }: Socket) => readyState === WebSocket.OPEN &
 function forget(data: SocketData) {
   if (data.isGone) return;
   data.isGone = true;
+  // First, as the camp still knows whether anyone saw them there
+  friends?.leave(data.id).catch(cantTell);
   data.camp?.leave(data.id);
   sockets.delete(data.id);
   programs.close(data.id);
   void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
   moderation?.leave(data.id);
-  friends?.leave(data.id).catch(cantTell);
   void whoIs(data).then((who) => who && parties?.leave(who));
 }
 
@@ -302,13 +305,19 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     const giveVoice = () => {
       // Their game leaves by itself when the owner turns it off
       if (!camp.about.voice) return;
-      const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
+      const allowed = {
+        listensOnly,
+        mayTalk: moderation?.mayTalk(person),
+        unseen: moderation?.listens(id),
+        hidden: camp.isHidden(id),
+      };
       void voice?.passFor(id, campRoom(event.camp), allowed).then((pass) => {
         if (isHere(socket) && camp.about.voice) send({ type: 'voice', ...pass });
       });
     };
     giveVoice();
     socket.data.giveVoice = giveVoice;
+    socket.data.isHidden = camp.isHidden(id);
     const remove = () => {
       if (!moderation?.roleOf(id)) close(CLOSE_BLOCKED, 'The owner does not want them there');
     };
@@ -318,6 +327,14 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     const partyOf = visitor?.id ?? guestOf(browser);
     if (partyOf) parties?.enter(partyOf);
   });
+}
+
+/** Someone may be hidden from now on, or not anymore. Otherwise the voice server would tell the others that they are still there. */
+function vanish(data: SocketData) {
+  friends?.vanish(data.id).catch(cantTell);
+  const isHidden = data.camp?.isHidden(data.id) === true;
+  if (isHidden !== data.isHidden) data.giveVoice?.();
+  data.isHidden = isHidden;
 }
 
 /** Someone is in the menu, where they have their friends and their party, but no camp. */
@@ -401,6 +418,7 @@ const server = Bun.serve<SocketData>({
         camp: null,
         ping: null,
         giveVoice: null,
+        isHidden: false,
         menu: null,
         waits: false,
         toldAt: -Infinity,
@@ -450,7 +468,7 @@ const server = Bun.serve<SocketData>({
       if (event.type !== 'join') {
         if (event.type === 'ghost' || event.type === 'go-to' || event.type === 'bring' || event.type === 'announce') {
           moderation?.handle(data.id, event);
-          if (event.type === 'ghost') friends?.vanish(data.id).catch(cantTell);
+          if (event.type === 'ghost') vanish(data);
           return;
         }
         const { camp } = data;
@@ -461,7 +479,7 @@ const server = Bun.serve<SocketData>({
         if (event.type === 'look-into') {
           void moderation
             ?.lookInto(data.id, event.report)
-            .then((worked) => (worked ? friends?.vanish(data.id) : undefined))
+            .then((worked) => worked && vanish(data))
             .catch(cantTell);
           return;
         }

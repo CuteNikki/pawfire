@@ -380,6 +380,33 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [anna, back, dev]) close();
   });
 
+  test('nobody notices someone unseen who comes, flies and leaves, also not their friends or whoever muted them', async () => {
+    const [dev, anna] = [await person('dev'), await person('anna')];
+    const [annas, before] = [await connect(anna), await connect(dev)];
+    const me = await annas.join(null);
+    const player = await before.join(null);
+    await Bun.sleep(MOMENT);
+    await ask(anna, 'POST', 'friends', { player });
+    expect((await ask(dev, 'POST', 'friends', { player: me })).body).toEqual({ result: 'friends' });
+    expect((await ask(anna, 'PUT', 'mutes', { who: player, muted: true })).body).toEqual({ result: 'done' });
+    before.close();
+    await until(() => annas.get('left').length > 0);
+    await Bun.sleep(MOMENT);
+
+    const heard = () => annas.get('friends').length + annas.get('party').length + annas.get('joined').length;
+    const count = heard();
+    const unseen = await connect(dev);
+    await unseen.join(null, true);
+    unseen.does({ type: 'ghost', flying: true });
+    await Bun.sleep(MOMENT);
+    expect((await ask(anna, 'GET', 'friends')).body).toMatchObject({ muted: [], friends: [{ isOnline: false }] });
+    unseen.close();
+    await Bun.sleep(MOMENT);
+    expect(heard()).toBe(count);
+    expect(annas.get('left').length).toBe(1);
+    annas.close();
+  });
+
   test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {
     const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
     const [annas, bens] = [await connect(anna), await connect(ben)];

@@ -156,6 +156,9 @@ const BESIDE = { away: 1.4, spots: 8 };
 /** What a hidden player does that everyone still hears about, without who it was. */
 const FOR_EVERYONE: readonly ServerEvent['type'][] = ['time', 'weather', 'season', 'rule', 'chat'];
 
+/** From where on the numbers are of those nobody sees, or a missing one would tell. They fit into one byte, and there's never room for as many as this. */
+const UNSEEN = 200;
+
 /** They may have drifted a little further since they were last heard of, in metres. */
 const DRIFTED = 3;
 
@@ -378,7 +381,7 @@ export class Camp {
       event.at && isReachable(this.land, event.at.x, event.at.y, event.at.z) ? onFoot(event.at) : this.spawnPose();
     const player: Player = {
       id,
-      number: this.freeNumber(),
+      number: this.freeNumber(hidden),
       name: event.name,
       isOwner,
       isCampModerator: this.rankOf(account) === 'camp-moderator',
@@ -485,6 +488,7 @@ export class Camp {
       this.tables.getUp(id);
       if (hidden) this.broadcast({ type: 'left', id }, id);
       member.hidden = hidden;
+      member.player.number = this.freeNumber(hidden);
       member.whispersTo.clear();
       if (!hidden) this.broadcast({ type: 'joined', player: member.player }, id);
     }
@@ -856,6 +860,7 @@ export class Camp {
   private accept(player: Player, from: string) {
     const giver = this.members.get(from);
     if (giver?.offer?.to !== player.id || this.now() > giver.offer.until + SLACK) return;
+    if (giver.hidden || this.isHidden(player.id)) return;
     const { snack } = giver.player;
     if (!snack || !this.canHand(giver.player, player)) return;
     this.dropBall(player);
@@ -1043,9 +1048,9 @@ export class Camp {
   }
 
   /** The lowest one that nobody has. */
-  private freeNumber() {
+  private freeNumber(hidden: boolean) {
     const taken = new Set([...this.members.values()].map(({ player }) => player.number));
-    let number = 0;
+    let number = hidden ? UNSEEN : 0;
     while (taken.has(number)) number++;
     return number;
   }

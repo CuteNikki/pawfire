@@ -833,6 +833,20 @@ describe('cooking', () => {
     expect(snacks(ben)).toEqual([]);
   });
 
+  test('what someone offered before they vanished is gone, and so is what they were offered', () => {
+    for (const hides of ['ben', 'anna']) {
+      const { camp, clock, anna, ben } = cook();
+      clock.now += 8000;
+      camp.handle('ben', { type: 'take' });
+      camp.handle('ben', { type: 'offer', to: 'anna' });
+      camp.setRole(hides, 'moderator');
+      camp.haunt(hides, { hidden: true });
+      const before = [snacks(anna).length, snacks(ben).length];
+      camp.handle('anna', { type: 'accept', from: 'ben' });
+      expect([snacks(anna).length, snacks(ben).length]).toEqual(before);
+    }
+  });
+
   test('something cooked can be offered to someone close by whose paws are free, who takes it if they like', () => {
     const { camp, clock, anna, ben } = cook();
     camp.handle('ben', { type: 'offer', to: 'anna' });
@@ -1171,6 +1185,10 @@ describe('those who look after the game', () => {
     expect(dev[0]).toMatchObject({ type: 'welcome', players: [{ id: 'anna' }, { id: 'dev' }] });
     expect(ben[0]).toMatchObject({ type: 'welcome', players: [{ id: 'anna' }, { id: 'ben' }] });
     expect([camp.size, camp.shown]).toEqual([3, 2]);
+    // Nor is there a number missing
+    const numbers = (inbox: ServerEvent[]) =>
+      inbox[0]?.type === 'welcome' && inbox[0].players.map(({ number }) => number);
+    expect(numbers(ben)).toEqual([0, 1]);
 
     camp.handle('dev', { type: 'emote', emote: 'wave' });
     camp.handle('dev', { type: 'light', on: true });
@@ -1189,8 +1207,10 @@ describe('those who look after the game', () => {
 
     camp.haunt('dev', { hidden: false });
     expect(anna.at(-1)).toMatchObject({ type: 'joined', player: { id: 'dev', light: true } });
+    expect(anna.at(-1)).toMatchObject({ player: { number: 2 } });
     camp.haunt('dev', { hidden: true });
     expect(anna.at(-1)).toEqual({ type: 'left', id: 'dev' });
+    expect(numbers(join('cleo'))).toEqual([0, 1, 2]);
     const { length } = anna;
     camp.leave('dev');
     expect(anna.length).toBe(length);

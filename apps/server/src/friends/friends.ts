@@ -39,6 +39,8 @@ interface Present extends Visit {
   blockers: Set<string>;
   /** How much they can write to friends. */
   chats: RateLimit;
+  /** Whether nobody saw them when the others last heard about it. */
+  wasHidden: boolean;
 }
 
 /** What the game has to know about someone without waiting for the database. */
@@ -140,6 +142,7 @@ export class Friends {
       blockers: new Set<string>(),
       // Those who change in the menu who they are can't write more because of that
       chats: this.visits.get(player)?.chats ?? new RateLimit(5, 5000, this.now()),
+      wasHidden: visit.isHidden?.() === true,
     };
     this.visits.set(player, present);
     if (account !== null) {
@@ -232,13 +235,19 @@ export class Friends {
     return privacy;
   }
 
-  /** Someone vanished, or can be seen again. */
+  /** Someone may have vanished, or can be seen again. */
   async vanish(player: string) {
     const visit = this.visits.get(player);
-    if (!visit?.account) return;
+    const isHidden = visit?.isHidden?.() === true;
+    // Whoever only flies or goes on being unseen would be noticed by that
+    if (!visit?.account || isHidden === visit.wasHidden) return;
+    visit.wasHidden = isHidden;
     this.hide(visit.account);
     this.onVanished(visit.account);
-    await this.tellOthers(visit.account, null, false);
+    this.warn(visit);
+    // Friends elsewhere only knew if they see where they are
+    const isPrivate = (this.known.get(visit.account)?.privacy.seen ?? 'nothing') === 'nothing';
+    await this.tellOthers(visit.account, null, isPrivate, visit.camp);
   }
 
   /** Whoever someone wrote to doesn't see them because of that anymore. */
@@ -261,7 +270,7 @@ export class Friends {
 
   /** Those at the camp who have blocked or muted someone hear that they came, to not hear anything else from them. */
   private warn(visit: Present) {
-    if (!visit.camp) return;
+    if (!visit.camp || visit.isHidden?.()) return;
     const others = new Set<string>();
     for (const other of this.visits.values())
       if (
@@ -289,12 +298,15 @@ export class Friends {
     return one !== undefined && other !== undefined && (this.hasBlocked(one, other) || this.hasBlocked(other, one));
   }
 
-  /** Someone left a camp, maybe for another one. */
+  /** Someone left a camp, maybe for another one. The camp still has to know whether anyone saw them there. */
   async leave(player: string) {
     const visit = this.visits.get(player);
     if (!visit) return;
-    this.visits.delete(player);
     const { account, who, camp } = visit;
+    // Only friends whom they wrote to or invited know that they are here
+    const friends = account !== null && visit.isHidden?.() ? (this.known.get(account)?.friends ?? []) : null;
+    const seers = friends && [...friends].filter((other) => this.seesOnline(other, account ?? ''));
+    this.visits.delete(player);
     if (account === null) {
       if (who && !this.where(who)) this.known.delete(who);
       return;
@@ -308,7 +320,8 @@ export class Friends {
     if (this.where(account)?.camp !== camp) {
       for (const [who, where] of this.invites) if (who.startsWith(account) && where === camp) this.invites.delete(who);
     }
-    await this.tellOthers(account, null, isHidden, camp);
+    if (seers) for (const other of seers) this.tell(other, null);
+    else await this.tellOthers(account, null, isHidden, camp);
   }
 
   /**
@@ -366,7 +379,8 @@ export class Friends {
     const muted = this.known.get(account)?.muted;
     for (const { id, account: other } of this.membersWith(account)) if (muted?.has(other)) answer.muted.push(id);
     for (const visit of this.visits.values()) {
-      if (!camp || visit.camp !== camp) continue;
+      // Nobody is told the id of someone they don't see
+      if (!camp || visit.camp !== camp || visit.isHidden?.()) continue;
       if (visit.account !== null && muted?.has(visit.account)) answer.muted.push(visit.player);
       if (visit.isStaff?.()) continue;
       const passing = this.passing.find(account, visit);
