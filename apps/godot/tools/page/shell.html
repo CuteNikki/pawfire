@@ -508,7 +508,10 @@
             settle();
             if (covers.has(id)) report(id, 'blur');
           });
-          element.addEventListener('input', () => report(id, 'text', element.value, element.selectionEnd));
+          // Whether something else comes instead of all of it, which the text alone doesn't say
+          let isAnew = false;
+          element.addEventListener('beforeinput', () => (isAnew = element.value !== '' && element.selectionStart === 0 && element.selectionEnd === element.value.length));
+          element.addEventListener('input', () => report(id, isAnew ? 'anew' : 'text', element.value, element.selectionEnd));
           // Those that aren't for the text, from a keyboard that's plugged in, are for the game
           for (const type of ['keydown', 'keyup'])
             element.addEventListener(type, (event) => {

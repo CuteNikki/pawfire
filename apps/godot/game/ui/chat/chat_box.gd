@@ -187,13 +187,22 @@ func _type(text: String) -> void:
 # to someone else.
 func _hear_typed(text: String) -> void:
 	_has_typed = true
+	var is_anew := _is_anew(text)
 	var typed := Commands.clean(text)
 	if typed != text:
 		var at := maxi(_field.caret_column + typed.length() - text.length(), 0)
 		_field.shown = typed
 		_field.caret_column = at
 	_type(typed)
+	if is_anew and _sent.is_walking(): _pick_back()
 	_take_reader()
+
+# Whether nothing of the line from before is left in it, as something else came instead of all of it at once. It isn't changed then, but
+# another one.
+func _is_anew(text: String) -> bool:
+	if _field.was_all_picked: return true
+	var after := text.substr(_field.caret_column)
+	return not after and _text.left(1) != text.left(1)
 
 # Whoever the line is for is picked as soon as that's clear
 func _take_reader() -> void:

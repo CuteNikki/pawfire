@@ -80,7 +80,8 @@ static func _change(field: UiField, what: String, text: String, at: int) -> void
 			if not field.has_focus(): field.grab_focus()
 			if not field.is_editing(): field.edit()
 		"blur": field.release_focus()
-		"text":
+		"text", "anew":
+			field.was_all_picked = what == "anew"
 			field.text = text
 			field.caret_column = at
 			field.text_changed.emit(text)

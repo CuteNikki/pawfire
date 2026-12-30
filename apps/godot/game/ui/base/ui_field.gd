@@ -13,6 +13,9 @@ var keeps_keyboard := false
 # as the next letters would be somewhere else otherwise.
 var cleans := func(text: String) -> String: return text
 
+# Whether all that was in it was picked before the newest letters came, which are instead of it then
+var was_all_picked := false
+
 var shown := "":
 	set(next):
 		# Drawn again before the field has told about the newest letters, which would take them out
@@ -36,7 +39,10 @@ func _init() -> void:
 	text_changed.connect(_tell)
 	# Letters are only told about with the next frame. When that takes a moment, Enter would be about what was there before them, so
 	# keys tell about those first. Nobody else has heard of the key by then, as this is the first to listen.
-	gui_input.connect(func(event: InputEvent) -> void: if event is InputEventKey: _tell(text))
+	gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseMotion: return
+		_tell(text)
+		was_all_picked = text != "" and get_selected_text() == text)
 	text_submitted.connect(func(last: String) -> void:
 		# Whoever has keys types on when it led nowhere. With a controller, Steam's keyboard would stay in front of the page.
 		if not keeps_keyboard: keep_editing_on_text_submit = Ui.device == &"keys"
@@ -47,3 +53,4 @@ func _tell(newest: String) -> void:
 	if newest == shown: return
 	shown = newest
 	typed.emit(newest)
+	was_all_picked = false
