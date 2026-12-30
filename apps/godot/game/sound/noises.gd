@@ -276,8 +276,9 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 		_play(is_me, &"whip", now.at, USUAL, TAKES_OFF[0], TAKES_OFF[1], 0.0, TAKES_OFF[2])
 		_play(is_me, &"clothes", now.at, STEPS)
 	if now.floatie != last.floatie: _play(is_me, &"floatie" if now.floatie else &"floatie_off", now.at, USUAL)
-	if now.light != last.light: _play(is_me, now.light if now.light else &"out", now.at, USUAL)
-	elif now.light and now.is_light_away != last.is_light_away: _play(is_me, &"out" if now.is_light_away else now.light, now.at, USUAL, LIES_DOWN)
+	# Whoever takes one out or puts it away while they lie there changes nothing until they get up
+	var burns := now.light if not now.is_light_away else &""
+	if burns != (last.light if not last.is_light_away else &""): _play(is_me, burns if burns else &"out", now.at, USUAL, 1.0 if now.is_light_away == last.is_light_away else LIES_DOWN)
 	if now.emote and now.emote != last.emote and now.emote != &"pat":
 		_play(is_me, &"clothes", now.at, STEPS, 1.0 if now.emote == &"hug" else 0.5)
 	_settle(now, last, seconds, is_me)

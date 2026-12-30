@@ -120,6 +120,8 @@ func doing() -> void:
 	is_near(noises._torch._wanted, 0.4, "it crackles", 0.001)
 	is_equal(await tell.call({ is_light_away = true }), ["out 0.50"], "they lie down with it")
 	is_near(noises._torch._wanted, 0.0, "it doesn't crackle then", 0.001)
+	is_equal(await tell.call({ light = &"" }), [], "they put it away while they lie there")
+	is_equal(await tell.call({ light = &"torch" }), [], "and take it out again")
 	is_equal(await tell.call({ is_light_away = false }), ["torch 0.50"], "they get up again")
 	is_equal(await tell.call({ light = &"" }), ["out 1.00"], "it goes out")
 	is_equal(await tell.call({ flies = true }), ["whip 0.90", "clothes 1.00"], "takes off")
