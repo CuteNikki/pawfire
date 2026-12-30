@@ -20,7 +20,7 @@ func render() -> Variant:
 	if how == "waiting": return _waiting(state.signing_in)
 	var has_steam := Ui.game.has_steam()
 	return H.column([
-		H.button("Continue with Steam", &"Primary", Ui.game.sign_in_with_steam, { &"least": Vector2(0, 40), &"is_off": how == "starting" }) if has_steam else null,
+		H.button("Continue with Steam", &"Primary", Ui.game.sign_in_with_steam, { &"icon": &"steam", &"least": Vector2(0, 40), &"is_off": how == "starting" }) if has_steam else null,
 		H.button("Continue with Discord", &"Outline" if has_steam else &"Primary", Ui.game.sign_in, { &"icon": &"discord", &"least": Vector2(0, 40), &"is_off": how == "starting", &"is_rash": true }),
 		H.text(PROBLEMS[how], &"Problem") if how in PROBLEMS else null,
 		H.text("Already playing with Discord? Continue with it, and connect Steam after that.", &"Muted") if has_steam else null,
