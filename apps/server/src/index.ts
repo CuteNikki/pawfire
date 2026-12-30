@@ -46,6 +46,8 @@ import { campRoom, partyRoom, setUpVoice } from './voice';
 
 interface SocketData {
   id: string;
+  /** With which session they came, as `Sessions` tells them apart. */
+  session: string | null;
   /** Looks who it is, if they are signed in, and what they are by then. */
   whoIs: () => Promise<Visitor | null>;
   /** The answer to that from when they said why they are here, and null until then. */
@@ -74,6 +76,8 @@ const MENU_CHANGES = [10, 5000] as const;
 const PING = 'ping';
 /** How often it looks how good the connections are, in ms. */
 const PING_EVERY = 3000;
+/** How often it looks which sessions are over that someone is connected with, in ms. Less in a test. */
+const SESSIONS_EVERY = Number(Bun.env.SESSIONS_EVERY ?? 10 * 60_000);
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
@@ -88,6 +92,7 @@ const { routes, visitors } = setUpAccounts(
   forgetAccount,
   (ids) => moderation?.connect(ids),
   comeAgain,
+  (session) => endLines([session]),
 );
 const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
@@ -125,6 +130,22 @@ if (friends && team) {
 /** Whoever plays with this account comes back as who they are by now, and can do nothing until then. */
 function comeAgain(account: string) {
   for (const { close } of moderation?.playing(account) ?? []) close(CLOSE_AGAIN, 'Their account has changed');
+}
+/** Every connection there is, also of those who haven't said yet why they are here. */
+const lines = new Set<Socket>();
+/**
+ * Whoever came with these sessions isn't that account anymore, wherever they are: somebody else may sit there by now. They come back as a
+ * guest, as after losing the connection. The same account on another device stays what it is.
+ */
+function endLines(sessions: readonly string[]) {
+  for (const socket of lines)
+    if (socket.data.session !== null && sessions.includes(socket.data.session))
+      socket.close(CLOSE_AGAIN, 'They signed out');
+}
+/** Sessions also run out by themselves, or end at another server. */
+async function endOldLines() {
+  const sessions = new Set([...lines].map(({ data }) => data.session).filter((session) => session !== null));
+  if (sessions.size) endLines((await visitors?.ended([...sessions])) ?? []);
 }
 /** An account is gone, and whoever plays with it is a guest. */
 function forgetAccount(account: string) {
@@ -326,6 +347,7 @@ const server = Bun.serve<SocketData>({
       const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
       const data: SocketData = {
         id: crypto.randomUUID(),
+        session: isFromHere ? visitors.sessionOf(request) : null,
         whoIs,
         visitor: Promise.resolve(null),
         browser: null,
@@ -345,6 +367,9 @@ const server = Bun.serve<SocketData>({
     // Bun pings by itself. A browser that stops answering is gone after this many seconds.
     idleTimeout: 30,
     maxPayloadLength: 4096,
+    open(socket) {
+      lines.add(socket);
+    },
     message(socket, message) {
       const event = parseClientEvent(String(message));
       if (!event) return;
@@ -420,7 +445,9 @@ const server = Bun.serve<SocketData>({
     pong({ data }, message) {
       if (String(message) === PING) data.ping?.answered();
     },
-    close({ data }) {
+    close(socket) {
+      const { data } = socket;
+      lines.delete(socket);
       data.camp?.leave(data.id);
       sockets.delete(data.id);
       programs.close(data.id);
@@ -434,6 +461,9 @@ const server = Bun.serve<SocketData>({
 
 setInterval(() => camps.move(), 1000 / SEND_RATE);
 setInterval(() => camps.tellPings(), PING_EVERY);
+setInterval(() => {
+  endOldLines().catch((error: unknown) => console.error('Looking for sessions that are over:', error));
+}, SESSIONS_EVERY);
 camps.goOn();
 moderation?.goOn();
 setInterval(() => {

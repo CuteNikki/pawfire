@@ -130,7 +130,25 @@ func become_guest() -> void:
 			kept = Saves.join_kept(copy.mine.kept, guest.kept).kept,
 			catches = Collection.join_collections(copy.mine.catches, guest.catches),
 		}, true))
+	_be_guest()
+
+# The server doesn't take whoever is at a camp for the account anymore, so they come there once more as the guest that they are by now.
+# Where only accounts may be, that says so.
+func _be_guest() -> void:
 	leave_account()
+	_come_again()
+
+func _come_again() -> void: if session.phase != "menu": session.come_again()
+
+# Asks for something after which the server ends the connection to the camp. That isn't one that got lost, so until they come again it
+# counts as being on the way there.
+func _ask_and_leave(method: String, address: String) -> Dictionary:
+	if session.phase != "menu": session.update({ is_moving = true })
+	var answer := await session.api.ask(method, address)
+	if not Api.is_fine(answer): _stay()
+	return answer
+
+func _stay() -> void: session.update({ is_moving = session.next != null })
 
 # Goes back to what's on this device
 func leave_account() -> void:
@@ -197,22 +215,25 @@ func sign_out() -> bool:
 	# Twice, as something may have changed while it was on its way
 	await send()
 	await send()
-	if not await session.api.change("POST", SIGN_OUT): return false
+	if not Api.is_fine(await _ask_and_leave("POST", SIGN_OUT)): return false
 	# What the account didn't get stays here rather than nowhere
 	if copy and is_news(): become_guest()
-	else: leave_account()
+	else: _be_guest()
 	return true
 
 # Deletes the account everywhere. The characters stay on this device. False when it didn't work.
 func delete_account() -> bool:
-	if not await session.api.change("DELETE", ADDRESS): return false
+	if not Api.is_fine(await _ask_and_leave("DELETE", ADDRESS)): return false
 	become_guest()
 	return true
 
-# Nobody signs in to this account from Discord or Steam anymore, and those who are signed in stay so. Says how it went: "done", "last" if there's no
-# other way into it by now, "banned" while a ban is on, or "" when it didn't work.
+# Nobody signs in to this account from Discord or Steam anymore, and those who are signed in stay so. Says how it went: "done", "last" if
+# there's no other way into it by now, "banned" while a ban is on, or "" when it didn't work.
 func disconnect_from(place: String) -> String:
-	var result: Variant = (await session.api.send("DELETE", PLACES[place])).get("result")
+	var answer := await _ask_and_leave("DELETE", PLACES[place])
+	var result: Variant = answer.body.get("result") if Api.is_fine(answer) and answer.body is Dictionary else null
+	if result == "done": _come_again()
+	else: _stay()
 	if not result is String: return ""
 	await check()
 	return result

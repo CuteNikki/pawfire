@@ -112,6 +112,8 @@ func change(changes: Dictionary) -> void:
 func is_in_menu() -> bool: return phase == &"menu" or phase == &"joining"
 # On the way to a camp, whether it's from another one or not
 func is_busy() -> bool: return is_moving or phase == &"joining"
+# On purpose, there's nothing to say about it
+func is_lost() -> bool: return phase == &"reconnecting" and not is_moving
 func called() -> String: return Texts.clean_text(my_name, Protocol.MAX_NAME_LENGTH)
 func is_guest() -> bool: return account == &"guest"
 func is_signed_in() -> bool: return account == &"signed-in"

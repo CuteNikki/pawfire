@@ -5,7 +5,7 @@ import { parseSave, type AccountAnswer } from '@campfire/shared';
 import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
 import { LINK } from '../program/pages';
 import { JUST_SIGNED_IN, programRoutes } from '../program/routes';
-import { SESSION_DAYS, type Accounts, type Ids, type Visitor } from './accounts';
+import { hash, SESSION_DAYS, type Accounts, type Ids, type Visitor } from './accounts';
 import { Connects, type Nobody } from './connects';
 import { discordUserOf, signInUrl, type DiscordApp, type DiscordUser } from './discord';
 import type { SteamApp } from './steam';
@@ -36,6 +36,8 @@ export interface AccountSetup {
   onConnected?: (ids: Ids & { id: string }) => void;
   /** Hears of an account that Discord or Steam doesn't lead to anymore. */
   onDisconnected?: (account: string) => void;
+  /** Hears of a session that has ended, as `Sessions` calls it. */
+  onSignedOut?: (session: string) => void;
 }
 
 /** Whether there are accounts, for a server that has none. */
@@ -50,6 +52,13 @@ export interface Visitors {
   visitorOf: (request: Request) => Promise<Visitor | null>;
   /** Only their account. */
   accountOf: (request: Request) => Promise<string | null>;
+}
+/** The same for connections, which go on after what they came with. */
+export interface Sessions extends Visitors {
+  /** What tells the session it comes with from all others, also after that has ended. Null without one. */
+  sessionOf: (request: Request) => string | null;
+  /** Which of these have ended. */
+  ended: (sessions: string[]) => Promise<string[]>;
 }
 
 /** Marks the sign-ins of those who go back to LINK after it, to let the program into their account. */
@@ -70,9 +79,10 @@ export function accountRoutes({
   onRemoved = () => {},
   onConnected = () => {},
   onDisconnected = () => {},
+  onSignedOut = () => {},
 }: AccountSetup): {
   routes: Routes;
-  visitors: Visitors;
+  visitors: Sessions;
 } {
   const secure = origin.startsWith('https:');
   // With this prefix, browsers only take it from this very address
@@ -96,8 +106,13 @@ export function accountRoutes({
   }
 
   const fromHere = (handler: Handler) => onlyFrom(origin, handler);
+  const tokenOf = (request: Request) => new Bun.CookieMap(request.headers.get('Cookie') ?? '').get(SESSION);
+  const sessionOf = (request: Request) => {
+    const token = tokenOf(request);
+    return token ? hash(token) : null;
+  };
   const visitorOf = async (request: Request): Promise<Visitor | null> => {
-    const token = new Bun.CookieMap(request.headers.get('Cookie') ?? '').get(SESSION);
+    const token = tokenOf(request);
     const account = token ? await accounts.find(token) : null;
     return account && { id: account.id, discordId: account.discordId, steamId: account.steamId, role: account.role };
   };
@@ -120,11 +135,15 @@ export function accountRoutes({
     request.cookies.set(STATE, state, { ...cookie, maxAge: SIGN_IN_TIME });
     return goTo(signInUrl(discord, state, asks));
   }
+  async function signOut(token: string) {
+    await accounts.signOut(token);
+    onSignedOut(hash(token));
+  }
   /** Has this device signed in from now on, instead of what it was before. */
   async function signIn(request: BunRequest, token: string) {
     const before = request.cookies.get(SESSION);
     remember(request, token);
-    if (before) await accounts.signOut(before);
+    if (before) await signOut(before);
   }
 
   const offers = steam ? ({ steam: true } as const) : {};
@@ -192,7 +211,7 @@ export function accountRoutes({
     '/api/sign-out': {
       POST: fromHere(async (request) => {
         const token = request.cookies.get(SESSION);
-        if (token) await accounts.signOut(token);
+        if (token) await signOut(token);
         forget(request, SESSION);
         return answer({});
       }),
@@ -242,5 +261,8 @@ export function accountRoutes({
     ...programRoutes({ origin, accounts, website, proxies, cookie, prefix, whoIs, signIn }),
   };
 
-  return { routes, visitors: { origin, visitorOf, accountOf } };
+  return {
+    routes,
+    visitors: { origin, visitorOf, accountOf, sessionOf, ended: (sessions) => accounts.ended(sessions) },
+  };
 }

@@ -33,7 +33,7 @@ var _page := BrowserPage.new()
 func mounted() -> void:
 	# Nobody has a name before they have played
 	Learned.begin(UiState.the.called() == "")
-	watch(&"phase", &"players", &"camp", &"friends", &"party", &"party_invites", &"channels", &"light", &"board", &"snowball", &"ghost", &"is_photo")
+	watch(&"phase", &"players", &"camp", &"friends", &"party", &"party_invites", &"channels", &"light", &"board", &"snowball", &"ghost", &"is_photo", &"is_moving")
 	watch_screen()
 	watch_settings(&"keys", &"show_keys", &"performance", &"voice", &"walk_side", &"touch_size", &"touch_visibility")
 	_follow(UiState.the.changed, _hear)
@@ -318,7 +318,7 @@ func render() -> Variant:
 	const EDGE := 12.0
 	var top := edges(EDGE if Ui.is_small() else 16.0, EDGE)
 	var below := top + Vector4(0, ROW + 8, 0, 0)
-	var is_lost := state.phase == &"reconnecting"
+	var is_lost := state.is_lost()
 	return [
 		placed(top, [
 			H.row(_row(is_touch), 8 if Ui.size.x > 380 else 5, { &"mouse_filter": MOUSE_FILTER_IGNORE, &"size_flags_horizontal": Control.SIZE_SHRINK_END }),

@@ -77,6 +77,8 @@ Object.assign(Accounts.prototype, {
     return { written, account: { id, revision: account.revision, save: account.save } };
   },
   async signOut(token: string) { sessions.delete(token); },
+  // They never run out here
+  async ended() { return []; },
   async dataOf(id: string) {
     return accounts.has(id) ? { account: { id } } : null;
   },

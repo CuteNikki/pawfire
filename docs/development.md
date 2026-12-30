@@ -98,6 +98,10 @@ Under Escape > Account, whoever has both can disconnect either of them (`DELETE 
 nobody could get into the account then. Whoever is signed in stays so, on all devices. Bans keep both IDs, and nothing can be disconnected
 while one is on.
 
+Signing out ends the connection of that very session to the camp (`endLines` in `apps/server/src/index.ts`), as somebody else may sit there
+by then. The game comes back to the same camp as a guest. The same account on another device stays signed in. Every ten minutes, the server
+also looks for sessions that have run out meanwhile.
+
 ## Voice chat
 
 It needs a [LiveKit](https://livekit.io) server, which passes the voices on. Without one, there's just no voice chat.

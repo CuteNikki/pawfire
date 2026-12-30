@@ -3,7 +3,7 @@ extends "res://tests/checks.gd"
 
 const PATIENCE := 10.0
 # At a Discord made up by the script, the code is who signs in. The last one runs the game.
-const IDS := { ada = "100", bee = "200", dev = "900" }
+const IDS := { ada = "100", bee = "200", eve = "300", dev = "900" }
 
 var ada: Session
 var bee: Session
@@ -35,6 +35,8 @@ func run() -> void:
 	await is_shown("make_friends")
 	await have_a_party()
 	await is_shown("have_a_party")
+	await sign_out_at_a_camp()
+	await is_shown("sign_out_at_a_camp")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await have_help_with_a_camp()
@@ -298,6 +300,72 @@ func have_a_party() -> void:
 	type(bee, "/party disband")
 	await until(func() -> bool: return bee.party.is_empty(), "it's over")
 
+# Somebody else may sit at the same device by then, so they aren't the account anymore for anyone, but they are still there
+func sign_out_at_a_camp() -> void:
+	var eve := new_player("eve", "eve")
+	var phone := new_player("eve", "eve-phone")
+	await until(func() -> bool: return eve.account == "guest" and phone.account == "guest", "plays as a guest")
+	for session: Session in [eve, phone]:
+		await sign_in(session, IDS.eve)
+		await until(func() -> bool: return not session.accounts.is_news(), "signed in, with all of it saved")
+	var own_look := eve.look
+	eve.update({ my_name = "Evelyn", look = own_look.merged({ species = "fox" if own_look.species != "fox" else "deer" }, true) })
+	await until(func() -> bool: return not eve.accounts.is_news(), "has another name in the account")
+	ada.join({})
+	eve.join({})
+	await until(func() -> bool: return eve.phase == "playing" and ada.phase == "playing" and ada.players.has(eve.you), "at everyone's camp")
+	is_equal([ada.players[eve.you].name, ada.players[eve.you].look], ["Evelyn", eve.look], "with the account")
+	eve.set_light(true)
+	ada.friend_calls.ask(eve.you, "Evelyn")
+	await until(func() -> bool: return eve.friends.get("asking", []).size() == 1, "somebody asks her")
+	await eve.friend_calls.accept(eve.friends.asking[0].id)
+	await until(func() -> bool: return ada.friends.friends.any(func(friend: Dictionary) -> bool: return friend.name == "Evelyn"), "friends")
+	is_equal(await ada.party_calls.invite(ada.friends.friends.filter(func(one: Dictionary) -> bool: return one.name == "Evelyn")[0].id, "Evelyn"), true, "invites her")
+	await until(func() -> bool: return eve.party_invites.size() == 1, "she hears it")
+	type(eve, "/party join Ada")
+	await until(func() -> bool: return eve.party.get("members", []).size() == 2, "a party")
+	var chats := []
+	eve.voice_left.connect(func(chat: StringName) -> void: chats.append(chat))
+	var before := eve.you
+	var ends := []
+	eve.stopped.connect(func() -> void: ends.append(true))
+	var phases := []
+	eve.changed.connect(func(what: StringName) -> void: if what in [&"phase", &"is_moving"]: phases.append("lost" if eve.phase == "reconnecting" and not eve.is_moving else eve.phase))
+	is_equal(await eve.accounts.sign_out(), true, "signs out")
+	await until(func() -> bool: return eve.you != before and eve.phase == "playing" and not eve.is_moving and ada.players.has(eve.you), "comes once more")
+	is_true(["menu", "joining", "lost"].all(func(phase: String) -> bool: return phase not in phases), "without leaving the camp or losing it: %s" % [phases])
+	is_equal([ada.players[eve.you].name, ada.players[eve.you].look], ["Eve", own_look], "as the guest of this device")
+	is_equal(ends.size(), 0, "with nothing that they were doing over, nor the view away from them")
+	await until(func() -> bool: return eve.light and ada.players[eve.you].light, "the lantern is still on")
+	ada.friend_calls.ask(eve.you, "Eve")
+	await says(ada, "Eve plays without an account, and needs one to be friends")
+	is_true(not ada.players.has(before), "and nobody else")
+	is_true("Back online" not in lines_of(eve), "nothing was lost")
+	var friend: Dictionary = ada.friends.friends.filter(func(one: Dictionary) -> bool: return one.name == "Evelyn")[0]
+	is_equal(FriendCalls.status_of(friend), "In the menu", "her account is only where her phone is")
+	await until(func() -> bool: return eve.party.is_empty() and &"party" in chats, "nor is she in the party, or in its voice chat")
+	type(ada, "/pc between us")
+	type(ada, "/w evelyn it's a secret")
+	await create_timer(0.3).timeout
+	is_true(lines_of(eve).all(func(line: String) -> bool: return "secret" not in line and "between us" not in line), "and whoever sits there doesn't hear what her friends say")
+	type(ada, "/party disband")
+	await until(func() -> bool: return ada.party.is_empty(), "no party anymore")
+	is_equal(await ada.friend_calls.drop(friend.id), true, "nor friends")
+	await phone.accounts.check()
+	is_equal(phone.account, "signed-in", "which is still open on her phone")
+	# Where guests may not be
+	var own: Dictionary = (await ada.camp_calls.read_own()).camp
+	var details := { name = own.name, isPublic = own.isPublic, accountsOnly = true, voice = own.voice, size = own.size, tags = own.tags, island = own.island, seed = own.seed }
+	is_equal(await ada.camp_calls.change_own(details, []), true, "a camp for accounts")
+	await sign_in(eve, IDS.eve)
+	eve.join({ code = own.code, name = "" })
+	await until(func() -> bool: return eve.phase == "playing", "goes there")
+	is_equal(await eve.accounts.sign_out(), true, "signs out")
+	await until(func() -> bool: return eve.phase == "menu", "and is in the menu")
+	is_equal(eve.error, Session.ERRORS.guest, "which says why")
+	is_equal(await ada.camp_calls.change_own(details.merged({ accountsOnly = false }, true), []), true, "for everyone again")
+	for session: Session in [eve, phone]: session.queue_free()
+
 func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code
 	for session: Session in [ada, cat, bee]: session.join({ code = code, name = "" })
@@ -475,5 +543,11 @@ func end_accounts() -> void:
 	is_true(data is Dictionary and data.account.id, "with who she is")
 	is_equal(await cat.accounts.download_data(folder), "", "but nothing for guests")
 	var look: Dictionary = ada.look
+	ada.join({})
+	dev.join({})
+	await until(func() -> bool: return ada.phase == "playing" and dev.players.has(ada.you), "at everyone's camp")
+	var before := ada.you
 	is_equal(await ada.accounts.delete_account(), true, "deletes the account")
+	await until(func() -> bool: return ada.you != before and ada.phase == "playing" and dev.players.has(ada.you) and not dev.players.has(before), "still there, as a guest")
+	is_true("Back online" not in lines_of(ada), "and nothing was lost")
 	is_equal([ada.account, ada.look, ada.catches.size(), ada.api.cookies], ["guest", look, 1, {}], "with everything still on this device")

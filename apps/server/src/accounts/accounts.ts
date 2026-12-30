@@ -19,7 +19,8 @@ import { holdIds } from './ids';
 export const SESSION_DAYS = 90;
 const RENEW_AFTER = 7;
 
-const hash = (token: string) => new Bun.CryptoHasher('sha256').update(token).digest('hex');
+/** What a session is kept as, and told apart by, for nobody to get in with it. */
+export const hash = (token: string) => new Bun.CryptoHasher('sha256').update(token).digest('hex');
 const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 
 export interface Account {
@@ -252,6 +253,16 @@ export class Accounts {
   async signOut(token: string) {
     const sql = await this.database.get();
     await sql`DELETE FROM sessions WHERE token_hash = ${hash(token)}`;
+  }
+
+  /** Which of these, by their hashes, nobody is signed in with anymore. */
+  async ended(sessions: string[]) {
+    const sql = await this.database.get();
+    const on: { token_hash: string }[] = await sql`
+      SELECT token_hash FROM sessions
+      WHERE token_hash IN (SELECT jsonb_array_elements_text(${JSON.stringify(sessions)}::text::jsonb)) AND expires_at > now()`;
+    const still = new Set(on.map((row) => row.token_hash));
+    return sessions.filter((session) => !still.has(session));
   }
 
   /** Everything that's stored about whose it is. */

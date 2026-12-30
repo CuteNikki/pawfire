@@ -41,6 +41,7 @@ describe.skipIf(!url)('the server', () => {
         DISCORD_CLIENT_ID: 'app',
         DISCORD_CLIENT_SECRET: 'secret',
         DEVELOPERS: 'dev',
+        SESSIONS_EVERY: String(MOMENT),
       },
       stdin: 'ignore',
       stdout: 'pipe',
@@ -76,10 +77,17 @@ describe.skipIf(!url)('the server', () => {
       VALUES (${id}, ${name}, ${save}::text::jsonb, ${isModerator})`;
     const token = new Bun.CryptoHasher('sha256').update(id).digest('hex');
     await sql`INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (${token}, ${id}, now() + interval '1 day')`;
-    return { id, name };
+    return { id, name, session: id };
+  }
+  /** The same one on another device. */
+  async function elsewhere(one: Someone) {
+    const session = Bun.randomUUIDv7();
+    const hash = new Bun.CryptoHasher('sha256').update(session).digest('hex');
+    await sql`INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (${hash}, ${one.id}, now() + interval '1 day')`;
+    return { ...one, session };
   }
   type Someone = Awaited<ReturnType<typeof person>>;
-  const headersOf = (who: Someone | null) => ({ Origin: ORIGIN, ...(who && { Cookie: `session=${who.id}` }) });
+  const headersOf = (who: Someone | null) => ({ Origin: ORIGIN, ...(who && { Cookie: `session=${who.session}` }) });
   async function ask(who: Someone | null, method: string, path: string, body?: unknown) {
     const response = await fetch(new URL(`/api/${path}`, address), {
       method,
@@ -144,6 +152,56 @@ describe.skipIf(!url)('the server', () => {
     const { reports } = (await ask(dev, 'GET', 'moderation')).body as { reports: { lines: string[] }[] };
     expect(reports[0]?.lines).toEqual(annas.get('chat').map(({ text }) => text));
     for (const { close } of [annas, bens]) close();
+  });
+
+  test('whoever signs out is a guest from then on, also on the connection that they had', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const phone = await elsewhere(ben);
+    const code = await makeCamp(ben);
+    const [annas, bens, benInTheMenu] = [await connect(anna), await connect(ben), await connect(phone)];
+    benInTheMenu.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
+    await annas.join(code);
+    const was = await bens.join(code);
+    await Bun.sleep(MOMENT);
+    expect((await ask(anna, 'POST', 'friends', { player: was })).body).toEqual({ result: 'asked' });
+    await ask(ben, 'POST', 'friends', { player: annas.get('welcome')[0]?.you });
+    const [friend] = ((await ask(anna, 'GET', 'friends')).body as { friends: { id: string }[] }).friends;
+    await Bun.sleep(MOMENT);
+
+    expect((await ask(ben, 'POST', 'sign-out')).status).toBe(200);
+    const heard = bens.get('friend-chat').length;
+    annas.does({ type: 'friend-chat', to: friend?.id ?? '', text: 'only for ben' });
+    annas.does({ type: 'chat', text: 'psst', to: was });
+    await until(() => bens.seen.closed === CLOSE_AGAIN);
+    await until(() => benInTheMenu.get('friend-chat').length === 1);
+    expect([bens.get('friend-chat').length, bens.get('chat')]).toEqual([heard, []]);
+    // The other device is still them
+    expect([benInTheMenu.seen.closed, (await ask(phone, 'GET', 'friends')).status]).toEqual([null, 200]);
+
+    // Coming back, as the game does by itself, it's a guest: nobody's friend, and without a say in what was their camp
+    const back = await connect(ben);
+    const you = await back.join(code);
+    await Bun.sleep(MOMENT);
+    expect(back.get('welcome')[0]?.players.find(({ id }) => id === you)).toMatchObject({ isOwner: false });
+    expect((await ask(anna, 'POST', 'friends', { player: you })).body).toEqual({ result: 'gone' });
+    annas.does({ type: 'friend-chat', to: friend?.id ?? '', text: 'and this' });
+    await until(() => benInTheMenu.get('friend-chat').length === 2);
+    expect(back.get('friend-chat')).toEqual([]);
+    for (const { close } of [annas, benInTheMenu, back]) close();
+  });
+
+  test('a session that has run out, or ended somewhere else, ends for whoever is connected with it', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const phone = await elsewhere(ben);
+    const [annas, bens, benInTheMenu] = [await connect(anna), await connect(ben), await connect(phone)];
+    for (const one of [annas, bens]) await one.join(null);
+    benInTheMenu.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
+    const hash = new Bun.CryptoHasher('sha256').update(ben.session).digest('hex');
+    await sql`UPDATE sessions SET expires_at = now() WHERE token_hash = ${hash}`;
+    await until(() => bens.seen.closed === CLOSE_AGAIN);
+    await Bun.sleep(2 * MOMENT);
+    expect([annas.seen.closed, benInTheMenu.seen.closed]).toEqual([null, null]);
+    for (const { close } of [annas, benInTheMenu]) close();
   });
 
   test('whoever deletes their account has nothing to say anymore, and neither have those they picked', async () => {

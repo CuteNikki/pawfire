@@ -1,7 +1,7 @@
 import type { Database } from '../database';
 import type { Routes } from '../http';
 import { Accounts, type Ids } from './accounts';
-import { accountRoutes, noAccounts, type Visitors } from './routes';
+import { accountRoutes, noAccounts, type Sessions } from './routes';
 
 /** The IDs at Discord of those who run the game, separated by commas or spaces. */
 export const readDevelopers = (list = '') => new Set(list.split(/[\s,]+/).filter(Boolean));
@@ -13,7 +13,8 @@ export function setUpAccounts(
   onRemoved: (account: string) => void = () => {},
   onConnected: (ids: Ids & { id: string }) => void = () => {},
   onDisconnected: (account: string) => void = () => {},
-): { routes: Routes; visitors: Visitors | null } {
+  onSignedOut: (session: string) => void = () => {},
+): { routes: Routes; visitors: Sessions | null } {
   const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL } = env;
   const needed = { DATABASE_URL: database, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL };
   if (!database || !DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET || !PUBLIC_URL) {
@@ -41,5 +42,6 @@ export function setUpAccounts(
     onRemoved,
     onConnected,
     onDisconnected,
+    onSignedOut,
   });
 }
