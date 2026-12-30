@@ -58,12 +58,11 @@ func _ready() -> void:
 	get_tree().change_scene_to_file.call_deferred(START)
 
 # Most Macs have two pixels where others have one, so the window that Godot opens is only half as large there, and all words in it. The game
-# sees to that itself once it's there: UiRoot and WindowMode.
+# sees to that itself once it's there, and keeps it for the next start: UiRoot, WindowMode and ProgramStart.
 func _grow() -> void:
+	if ProjectSettings.get_setting("display/window/size/window_width_override", 0): return
 	var window := get_window()
 	window.content_scale_factor = DisplayServer.screen_get_scale()
-	# As the player left it: ProgramStart
-	if window.mode != Window.MODE_WINDOWED or ProjectSettings.get_setting("display/window/size/window_width_override", 0): return
 	window.size = Vector2i(window.size * window.content_scale_factor).min(DisplayServer.screen_get_usable_rect(window.current_screen).size)
 	window.move_to_center()
 

@@ -87,16 +87,14 @@ func leave() -> void:
 
 func _draw() -> void:
 	if not has_paw: return
-	# As large as Godot has drawn it at the start, whatever the screen and the size of the interface
-	var scaled := get_window().content_scale_factor
-	var paw := PAW[_look].get_size() / scaled
+	var paw := PAW[_look].get_size()
 	var at := ((size - paw) / 2).round()
 	var dark := roundf(paw.y * (1 - _light))
 	var turned := _turned if _look != _first_look else 1.0
 	if turned < 1: draw_texture(PAW[_first_look], at, Color(1, 1, 1, 1 - turned))
 	draw_texture(PAW[_look], at, Color(1, 1, 1, turned))
 	var lit := Rect2(0, dark, paw.x, paw.y - dark)
-	if lit.size.y > 0: draw_texture_rect_region(LIT[_look], Rect2(at + lit.position, lit.size), Rect2(lit.position * scaled, lit.size * scaled))
+	if lit.size.y > 0: draw_texture_rect_region(LIT[_look], Rect2(at + lit.position, lit.size), lit)
 	# Pages say it themselves
 	if OS.has_feature("web"): return
 	var words := roundf(size.y * WORDS_AT)
