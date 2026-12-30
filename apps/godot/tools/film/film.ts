@@ -1034,7 +1034,8 @@ if (wanted.includes('animals')) {
   );
 }
 if (wanted.includes('islands')) await joinIslands();
-if (wanted.includes('share') && !process.env.PICTURES) await Bun.$`bun ${new URL('../../../../branding/src/share.ts', import.meta.url).pathname}`;
+if (wanted.includes('share') && !process.env.PICTURES)
+  for (const one of ['share', 'status']) await Bun.$`bun ${new URL(`../../../../branding/src/${one}.ts`, import.meta.url).pathname}`;
 // They take a lot of room. Islands are still needed until all of them are there.
 if (!process.env.KEEP && !process.env.CUT)
   for (const name of scenes)
