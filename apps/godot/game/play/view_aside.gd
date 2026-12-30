@@ -119,35 +119,55 @@ static func found(orbit: OrbitCamera, eyes: Vector3, spot: Vector3, most: float,
 const COMES_FROM := 0.9
 const COMES_IN := 0.1
 
-# What should be free to both sides of the picture as well: how far beside them and above their eyes, in metres, and how far on the way
-# there from the camera
-const COMES_PAST: Array[Vector3] = [Vector3(2.4, 0.0, 1.0), Vector3(2.4, -0.9, 1.0), Vector3(3.4, -0.9, 0.7), Vector3(3.4, -2.4, 0.5)]
+# What should be free to both sides of the picture as well: how far beside them as a share of half its width, how far above their eyes in
+# metres, and how far on the way there from the camera
+const COMES_PAST: Array[Vector3] = [Vector3(0.56, 0.0, 1.0), Vector3(0.56, -0.9, 1.0), Vector3(0.79, -0.9, 0.7), Vector3(0.79, -2.4, 0.5)]
+# Things further away than that from all it looks at are in the way of nothing, in metres
+const WIDEST := 5.0
 
 # From which side to see someone who has just come somewhere, as straight from behind as there's nothing in the way: the first picture was
-# the back of a tent for some. If it can be, nothing covers one side of it either.
+# the back of a tent for some. If it can be, nothing covers one side of it either, but never at the cost of the fire in it.
 static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others: Array[Prop]) -> float:
+	var fire := Here.land.fire_near(eyes.x, eyes.z)
+	var flames := over_fire(fire, Here.land.floor_height(fire.x, fire.z)) if fire else eyes
+	var reach := maxf(orbit.distance, eyes.distance_to(flames)) + WIDEST
+	var close := others.filter(func(prop: Prop) -> bool: return Vector2(prop.x - eyes.x, prop.z - eyes.z).length() < reach)
 	var best := behind
-	var least := INF
+	var least := COMES_PAST.size() * 2 + 1
+	var is_first := true
+	var keeps_fire := false
 	for i in roundi(COMES_FROM / COMES_IN) + 1:
-		for side: float in [1.0, -1.0]:
+		for side: float in [1.0, -1.0] if i else [1.0]:
 			var way := behind + side * i * COMES_IN
 			var at := orbit.place_at(eyes, way)
-			if not _has_room(at, eyes, others, Land.NOTHING): continue
-			var covered := _covered(at, eyes, others)
-			if covered < least:
-				least = covered
-				best = way
+			if keeps_fire and _beside(orbit, at, eyes, flames) > IN_PICTURE: continue
+			if not _has_room(at, eyes, close, Land.NOTHING): continue
+			var covered := _covered(orbit, at, eyes, close, least)
+			if is_first and not covered: return way
+			if is_first: keeps_fire = fire and _beside(orbit, at, eyes, flames) < 1.0 and _sees(at, flames, close, Land.NOTHING)
+			elif covered >= least or keeps_fire and not _sees(at, flames, close, Land.NOTHING): continue
+			is_first = false
+			least = covered
+			best = way
 			if not covered: return way
 	return best
 
-static func _covered(from: Vector3, eyes: Vector3, others: Array[Prop]) -> int:
-	var right := from.direction_to(eyes).cross(Vector3.UP).normalized()
+# How many of these spots are hidden, up to `most`, as more than that is no better
+static func _covered(orbit: OrbitCamera, from: Vector3, eyes: Vector3, others: Array[Prop], most: int) -> int:
+	var right := from.direction_to(eyes).cross(Vector3.UP).normalized() * _half_wide(orbit) * from.distance_to(eyes)
 	var covered := 0
-	for side: float in [-1.0, 1.0]:
-		for past in COMES_PAST:
+	for past in COMES_PAST:
+		for side: float in [-1.0, 1.0]:
 			var to := from.lerp(eyes + right * side * past.x + Vector3.UP * past.y, past.z)
 			covered += int(not _sees(from, to, others, Land.NOTHING))
+			if covered >= most: return covered
 	return covered
+
+# How far from the middle of the picture a spot is for a camera that looks at `eyes`, where 1 is at its edge
+static func _beside(orbit: OrbitCamera, from: Vector3, eyes: Vector3, spot: Vector3) -> float:
+	var ahead := from.direction_to(eyes)
+	var to := spot - from
+	return absf(to.dot(ahead.cross(Vector3.UP).normalized())) / maxf(to.dot(ahead), 0.01) / _half_wide(orbit)
 
 # Tries one place after the other, the best ones first. That takes a few frames in the middle of trees and tents.
 class Search:
@@ -251,9 +271,12 @@ static func _gone_at(at: Vector3, eyes: Vector3) -> Array[Prop]:
 
 # How far from the middle of the picture something that far ahead of the player is then, where 1 is at its edge
 static func _across(orbit: OrbitCamera, ahead: float, angle: float, away: float) -> float:
+	return ahead * sin(angle) / (away + ahead * cos(angle)) / _half_wide(orbit)
+
+# Half the width of the picture a metre ahead of the camera, in metres
+static func _half_wide(orbit: OrbitCamera) -> float:
 	var size := orbit.get_viewport().get_visible_rect().size
-	var half := tan(deg_to_rad(orbit.camera.fov / 2.0)) * size.x / size.y
-	return ahead * sin(angle) / (away + ahead * cos(angle)) / half
+	return tan(deg_to_rad(orbit.camera.fov / 2.0)) * size.x / size.y
 
 # Whether nothing is between the camera and the spot, up to what the spot itself is in or on
 static func _sees(from: Vector3, spot: Vector3, others: Array[Prop], gone: Array[Prop]) -> bool:
