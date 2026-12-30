@@ -37,7 +37,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 		"pings": session.update({ pings = event.pings })
 		"joined":
 			add_player(event.player)
-			if session.comings.came(event.player): session.arrivals[event.player.id] = arrived
+			if session.comings.came(event.player, event.get("isBack", false)): session.arrivals[event.player.id] = arrived
 			session.sounds.greet()
 			session.changed.emit(&"players")
 		"left":

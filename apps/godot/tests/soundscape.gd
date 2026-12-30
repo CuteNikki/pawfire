@@ -91,8 +91,8 @@ func _company(session: Session) -> void:
 		session.sounds.play_for(event)
 		session.updates.apply(event)
 		return sounds.duplicate()
-	var comes := func(id: String, number: int) -> Array[StringName]:
-		return hear.call({ type = "joined", player = { id = id, number = number, name = id, look = { species = "cat" }, pose = { x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, speed = 0.0, grounded = true, low = 0 } } })
+	var comes := func(id: String, number: int, is_back := false) -> Array[StringName]:
+		return hear.call({ type = "joined", isBack = is_back, player = { id = id, number = number, name = id, look = { species = "cat" }, pose = { x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, speed = 0.0, grounded = true, low = 0 } } })
 	is_equal(comes.call("ben", 1), [], "a stranger comes")
 	is_equal(hear.call({ type = "left", id = "ben" }), [], "and leaves")
 	is_equal(comes.call("cleo", 2), [], "someone else comes")
@@ -119,17 +119,25 @@ func _company(session: Session) -> void:
 	var lines := func() -> Array: return session.chat.lines.slice(-2).map(func(line: Dictionary) -> String: return line.tone)
 	is_equal(lines.call()[-1], "joined", "with a line")
 	session.chat.clear()
-	# A bad connection, or someone who can't decide
+	# A bad connection
 	var all: Array[StringName] = []
 	for i in 14:
 		all += hear.call({ type = "left", id = "eve" })
 		session.comings.step(ServerClock.here() + Comings.BACK_WITHIN / 2)
-		all += comes.call("eve", 4)
+		all += comes.call("eve", 4, true)
 	is_equal([all, stays_away.call(), lines.call()], [[], [], []], "but nobody hears or reads of a moment away")
 	is_equal(hear.call({ type = "left", id = "eve" }), [], "nor right away that they left")
 	is_equal([stays_away.call(), lines.call()], [[&"left"], ["left"]], "only once they stay away")
 	is_equal([comes.call("eve", 4), lines.call()], [[&"joined"], ["left", "joined"]], "and after that, they come anew")
+	# Sent out and back at once, or as someone who looks like them, or with an older server
+	session.chat.clear()
 	hear.call({ type = "left", id = "eve" })
+	is_equal([comes.call("eve", 4), lines.call()], [[&"left", &"joined"], ["left", "joined"]], "whoever didn't lose the connection comes anew, in that order")
+	# With another name, and whoever stays is never the one who left last
+	session.chat.clear()
+	hear.call({ type = "left", id = "eve" })
+	is_equal([comes.call("flo", 5, true), lines.call(), stays_away.call()], [[&"left", &"joined"], ["left", "joined"], []], "nobody left after someone came")
+	hear.call({ type = "left", id = "flo" })
 	session.clear_camp()
 	is_equal(stays_away.call(), [], "at another camp, nobody hears of it")
 

@@ -43,7 +43,7 @@ class_name Protocol
 #   pong
 #   welcome { time, you, players, about: see Camps, mayChange, campTime, campWeather, campSeason, lit: which of the smaller
 #       fires burn, tables: see TableRules }
-#   about { about }: with a `table` for each of its tables after that if it's another island, joined { player }, left { id }, pings { pings: { id: ms } }
+#   about { about }: with a `table` for each of its tables after that if it's another island, joined { player, isBack: whether they only lost the connection }, left { id }, pings { pings: { id: ms } }
 #   moves { time, moves: [[number, Pose]] }: those who are far away aren't in every one of them
 #   emote { id, emote, dance, to?, seed? }: dances also go to the dancer, who learns when theirs began, and hugs to both
 #   look { id, look }, floatie { id, on }, light { id, on }, afk { id, on }
