@@ -31,13 +31,14 @@ static func say_line(key: int, from: String, title: String, text: String, tone :
 # Steam's version for a guest, or with an account that has "discord", "steam" or "both", and how far connecting the other one is
 func use_steam(has: String, connecting: String) -> void:
 	is_steam = true
-	if has == "guest": UiState.the.change({ &"account": &"guest", &"person": {}, &"signing_in": { state = connecting } if connecting else {} })
+	if has == "guest": UiState.the.change({ &"account": &"guest", &"person": {}, &"privacy": {}, &"signing_in": { state = connecting } if connecting else {} })
 	UiState.the.change({ &"takes_steam": true, &"connected": { discord = has != "steam", steam = has != "discord" } if UiState.the.is_signed_in() else {} })
 	if has == "guest": return
 	if has == "steam": UiState.the.change({ &"person": {} })
 	if connecting: UiState.the.change({ &"connecting": { state = connecting, to = "discord" if has == "steam" else "steam" } })
 
 func has_steam() -> bool: return is_steam
+func is_on_steam() -> bool: return is_steam
 func steam_name() -> String: return "Nikki" if is_steam else ""
 
 func fill(account: String, phase: String) -> void:

@@ -78,7 +78,8 @@ func picture_of_find(find: String, is_known: bool, then: Callable) -> Texture2D:
 func sign_in() -> void: session.accounts.sign_in()
 func open_sign_in() -> void: session.accounts.program.open()
 func cancel_sign_in() -> void: session.accounts.program.cancel()
-func has_steam() -> bool: return session.steam != null and session.steam.line.is_open() and session.takes_steam
+func has_steam() -> bool: return is_on_steam() and session.takes_steam
+func is_on_steam() -> bool: return session.steam != null and session.steam.line.is_open()
 func steam_name() -> String: return session.steam.line.name_of_player() if session.steam else ""
 func sign_in_with_steam() -> void: session.steam.sign_in.start()
 func connect_steam() -> void: session.steam.sign_in.connect_steam()

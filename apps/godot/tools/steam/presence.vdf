@@ -1,0 +1,8 @@
+"lang"
+{
+	"Language"	"english"
+	"Tokens"
+	{
+		"#Camp"	"%camp%: %does% (%here%/%size%)"
+	}
+}

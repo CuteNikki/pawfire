@@ -64,16 +64,18 @@ func _senders(label: String, name: String, about: String) -> Dictionary:
 func _switch(label: String, name: String, about: String) -> Dictionary:
 	return Rows.switch_row(label, UiState.the.privacy[name], func(on: bool) -> void: _change({ name: on }), about)
 
-# What their Discord app shows of them, which is up to this device
+# What their Discord app shows of them, and Steam in its version, which is up to this device
 static func _discord() -> Dictionary:
 	var is_off: bool = not Settings.of(&"discord")
 	var hides_camp: bool = is_off or not Settings.of(&"discord_camp")
 	var has_no_button: bool = hides_camp or not Settings.of(&"discord_join")
+	var is_on_steam := Ui.game.is_on_steam()
 	var about := "Discord shows this in your profile while it runs on this computer."
+	if is_on_steam: about = "Discord shows this in your profile, and Steam to your friends. Steam always shows that you play Pawfire, unless you change that there."
 	if UiState.the.privacy: about += " The camp stays hidden if your friends can't see where you are."
-	return Rows.group("Your Discord status", [
+	return Rows.group("Your Discord and Steam status" if is_on_steam else "Your Discord status", [
 		SettingsPage.switch("Show that you play Pawfire", &"discord"),
-		SettingsPage.switch("Show your animal", &"discord_animal", "", is_off),
+		SettingsPage.switch("Show your animal", &"discord_animal", "Only at Discord." if is_on_steam else "", is_off),
 		SettingsPage.switch("Show the camp", &"discord_camp", "What it's called and how many are there. The names of invite-only camps stay secret.", is_off),
 		SettingsPage.switch("Show what you're doing", &"discord_doing", "Such as fishing, or that you're by the lighthouse.", hides_camp),
 		SettingsPage.switch("Button to join you", &"discord_join", "At camps that everyone can come to. Only others see it, never you.", hides_camp),

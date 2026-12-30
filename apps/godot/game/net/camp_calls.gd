@@ -37,6 +37,7 @@ func read_target() -> Dictionary:
 func start() -> void:
 	var saved := read_target()
 	var invited := session.browser.take_parameter(PARAMETER)
+	if not invited and session.steam: invited = session.steam.invited_to()
 	var code := Camps.parse_code(invited)
 	is_invited = code != "" or invited == EVERYONES
 	if invited == EVERYONES: saved = {}
@@ -58,6 +59,14 @@ func go(event: Dictionary) -> void:
 	var to := {} if event.camp.code == null else { code = event.camp.code, name = event.camp.name }
 	if session.is_in_menu(): session.join(to)
 	elif to.get("code") != session.camp.about.code or session.is_moving: session.move_to_camp(to)
+
+# The same with only what's in an invitation, as Steam has it
+func go_to(invited: String) -> void:
+	var code := Camps.parse_code(invited)
+	var camp: Variant = { code = null } if invited == EVERYONES else await find(code) if code else null
+	if camp is String: camp = { code = code, name = "" }
+	if camp: go({ camp = camp })
+	else: session.update({ error = NO_SUCH_CAMP })
 
 # What to send to others for them to join, or for everyone's camp with an empty code
 func invite_to(code: String) -> String: return session.api.origin + LINK + ("?%s=%s" % [PARAMETER, code] if code else "")

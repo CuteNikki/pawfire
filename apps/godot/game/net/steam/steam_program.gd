@@ -3,7 +3,8 @@ extends Node
 # come along, and a controller is enough to type. main.gd makes it, and nothing in here is part of any other version.
 
 const SteamLine := preload("res://game/net/steam/steam_line.gd")
-const SignIn := preload("res://game/net/steam/steam_sign_in.gd")
+const SteamSignIn := preload("res://game/net/steam/steam_sign_in.gd")
+const SteamStatus := preload("res://game/net/steam/steam_status.gd")
 # Each player has a folder of their own, as several can take turns on one computer or Steam Deck. The first one goes on with what the
 # usual program has saved there.
 const FOLDER := "user://steam"
@@ -12,7 +13,10 @@ const NOT_TWICE: Array[String] = [Storage.COUNTER]
 
 var line := SteamLine.new()
 var session: Session
-var sign_in: SignIn
+var sign_in: SteamSignIn
+var status: SteamStatus
+# The camp of a friend they want to join, until the game can go there
+var _asked := ""
 
 # Another one than GodotSteam's is for tests
 func _init(given: Object = null) -> void:
@@ -37,10 +41,21 @@ func folder(all := FOLDER, usual := Storage.USUAL) -> String:
 func start(its_session: Session) -> void:
 	session = its_session
 	session.steam = self
-	sign_in = SignIn.new(line, session)
+	sign_in = SteamSignIn.new(line, session)
+	status = SteamStatus.new(line, session)
+	line.asked_to_join.connect(func(link: String) -> void: _asked = SteamStatus.asked_for(link))
+
+# Where a friend was when the player pressed "Join game", which started the game
+func invited_to() -> String: return SteamStatus.asked_for(line.launched_with())
 
 func _process(_delta: float) -> void:
 	line.step()
-	if session: sign_in.step(ServerClock.here())
+	if not session: return
+	sign_in.step(ServerClock.here())
+	# As for Discord, nobody's friends see someone trying something
+	if ServerAddress.origin == ServerAddress.LIVE: status.step(Time.get_ticks_msec())
+	if _asked and not BrowserPage.is_covered:
+		session.camp_calls.go_to(_asked)
+		_asked = ""
 
 func _exit_tree() -> void: line.close()
