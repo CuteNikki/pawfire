@@ -277,8 +277,11 @@ describe('hateful words', () => {
   });
 
   test('can be what someone is called where that is a name', () => {
+    expect(['Kike 7', 'Kike99', "Kike 7's camp"].map(isAllowed)).not.toContain(false);
     expect(['Kike', 'KIKE', "Kike's camp", 'Kiké', 'Ben1994'].map(isAllowed)).toEqual([true, true, true, false, true]);
-    expect(['dirty kike', 'Kikes', 'Nigger', 'n i g g a', 'nigger1994'].map(isAllowed)).not.toContain(true);
+    expect(['dirty kike', 'Kikes', 'Nigger', 'n i g g a', 'nigger1994', 'dirty kike 7'].map(isAllowed)).not.toContain(
+      true,
+    );
   });
 
   test('are in none of the texts of the game and the website', async () => {

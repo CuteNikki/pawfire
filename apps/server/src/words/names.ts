@@ -16,6 +16,11 @@ export function nameIn(name: string | null | undefined) {
 
 export const campNameIn = (name: string) => (isAllowed(name) ? name : CAMP);
 
-/** Whether a player or a camp can be called like that. */
+/** Whether a player or a camp can be called like that. With a number, such as "Kike 7", it's still a name. */
 export const isAllowed = (name: string) =>
-  NAMES.includes(name.toLowerCase().replace(/'s camp$/, '')) || findHateful(name) === null;
+  NAMES.includes(
+    name
+      .toLowerCase()
+      .replace(/'s camp$/, '')
+      .replace(/ ?\d+$/, ''),
+  ) || findHateful(name) === null;

@@ -253,5 +253,5 @@ export const HARMLESS = [
   'neggers',
 ];
 
-/** These can be what someone is called, and their camp "...'s camp", though nobody can write them. */
+/** These can be what someone is called, also with a number, and their camp "...'s camp", though nobody can write them. */
 export const NAMES = ['kike'];
