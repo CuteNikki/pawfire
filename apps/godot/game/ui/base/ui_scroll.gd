@@ -240,6 +240,12 @@ func _tell() -> void:
 	while node != null and not node is UiSheet: node = node.get_parent()
 	if node: (node as UiSheet).queue_sort()
 
+# Has the list around something scroll to it, if there is one
+static func bring_into_view(what: Control) -> void:
+	var node := what.get_parent()
+	while node and not node is UiScroll: node = node.get_parent()
+	if node and what.is_inside_tree(): (node as UiScroll).bring_in(what)
+
 # Panels keep fingers and the wheel to themselves otherwise, and nothing would scroll there
 static func let_through(panel: PanelContainer) -> void:
 	var node := panel.get_parent()

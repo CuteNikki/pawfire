@@ -84,9 +84,7 @@ static func _show_all(asked: Control) -> void:
 	for i in SETTLES: await tree.process_frame
 	if not is_instance_valid(asked) or not asked.is_visible_in_tree(): return
 	if Ui.device != &"touch" and not asked.get_viewport().gui_get_focus_owner(): Menu.first_in(asked).grab_focus(Ui.device != &"pad")
-	var node := asked.get_parent()
-	while node and not node is ScrollContainer: node = node.get_parent()
-	if node: (node as UiScroll).bring_in(asked)
+	UiScroll.bring_into_view(asked)
 
 static func block_question(name: String) -> String: return BLOCK_QUESTION.replace("{name}", name)
 

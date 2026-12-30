@@ -151,10 +151,10 @@ static func _nothing(room: Vector4) -> StyleBoxEmpty:
 	style.content_margin_bottom = room.w
 	return style
 
-# Around what the keys or the controller are at
-# How far it goes around what has the focus
+# How far the line goes around what has the focus
 const RING := 3
 
+# Around what the keys or the controller are at
 static func _ring(radius: int) -> StyleBoxFlat:
 	var ring := box(Color.TRANSPARENT, radius + RING)
 	ring.draw_center = false

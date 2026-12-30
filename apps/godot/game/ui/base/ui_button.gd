@@ -35,7 +35,7 @@ var is_rash := false
 # Has what it's in scroll to it
 var seen := false:
 	set(next):
-		if next and not seen: _show_me.call_deferred()
+		if next and not seen: UiScroll.bring_into_view.call_deferred(self)
 		seen = next
 
 var _is_accent := false
@@ -56,11 +56,6 @@ func _look_at_color() -> void:
 	if next == _is_accent: return
 	_is_accent = next
 	colored.emit()
-
-func _show_me() -> void:
-	var node := get_parent()
-	while node and not node is ScrollContainer: node = node.get_parent()
-	if node and is_inside_tree(): (node as UiScroll).bring_in(self)
 
 # Before whatever a press does, as that may change what it sounds like
 func _init() -> void: pressed.connect(func() -> void: Ui.sound(clicks))
