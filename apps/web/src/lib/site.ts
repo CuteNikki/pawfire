@@ -2,6 +2,9 @@ export const SITE_NAME = 'Pawfire';
 export const SITE_URL = process.env['NEXT_PUBLIC_SITE_URL'] || 'http://localhost:3001';
 export const SITE_ABOUT =
   'Pawfire is a cozy little island in your browser. Go fishing, dance with your friends, or just sit by the fire together.';
+/** The same for search engines and links, where nothing around it says how to play. */
+export const SITE_DESCRIPTION =
+  'Pawfire is a cozy little island for you and your friends. Go fishing, dance, or just sit by the fire together. Play it in your browser, or get it for Windows and Linux.';
 /** Where the game is. */
 export const GAME_URL = process.env['NEXT_PUBLIC_GAME_URL'] || 'http://localhost:3002';
 export const REPOSITORY_URL = 'https://github.com/CuteNikki/pawfire';

@@ -268,8 +268,9 @@ All of them are the real game, filmed by one command. After it has changed, this
 bun run films all
 ```
 
-`bun run films` lists what there is, and names or how they begin make only those: `bun run films hero phone page-help`. Look at them with
-`bun run dev:web` before committing `apps/web/public/pictures`. The next build of the website has them, and browsers load the new ones right away.
+`bun run films` lists what there is, and names or how they begin make only those: `bun run films hero phone page-help`. The pictures that
+links to the website show are made out of them, next to each page in `apps/web/src/app`, or only those with `bun run films share`. They're drawn in
+[share.ts](branding/src/share.ts), which needs `bun install` in `branding/src` once. Look at all of it with `bun run dev:web` before committing. The next build of the website has them, and browsers load the new ones right away.
 
 Who is in a film, what they do and where the camera is stands in [film.ts](apps/godot/tools/film/film.ts), which also says how to try
 something without replacing what's there. It needs Linux with KDE's `kwin`, a graphics card, `ffmpeg` and Godot, and nothing of it is seen or

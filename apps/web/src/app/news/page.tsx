@@ -8,7 +8,7 @@ import { NEWS } from '@/content/news';
 
 export const metadata: Metadata = {
   title: 'News',
-  description: "What's new in Pawfire.",
+  description: "What's new in Pawfire: every update, with films of it.",
   alternates: { canonical: '/news' },
 };
 

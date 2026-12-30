@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Footer } from '@/components/site/footer';
 import { Navbar } from '@/components/site/navbar';
 import { ThemeProvider } from '@/components/theme/provider';
-import { SITE_ABOUT, SITE_NAME, SITE_URL } from '@/lib/site';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
 
 import './globals.css';
 
@@ -14,8 +14,8 @@ const nunito = Nunito({ variable: '--font-nunito', subsets: ['latin'] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME}: a cozy campfire game in your browser`, template: `%s | ${SITE_NAME}` },
-  description: SITE_ABOUT,
+  title: { default: `${SITE_NAME}: a cozy campfire game`, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: { type: 'website', siteName: SITE_NAME, locale: 'en_US' },
   twitter: { card: 'summary_large_image' },

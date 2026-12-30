@@ -978,8 +978,9 @@ async function joinIslands() {
   console.log('islands', `${(total / FPS).toFixed(1)} s`);
 }
 
-/** What can be asked for: each scene, and the ones that belong together only as a whole. */
-const ALL = [...Object.keys(SCENES).filter((name) => !/^(island|animal)-/.test(name)), 'islands', 'animals'];
+/** What can be asked for: each scene, and the ones that belong together only as a whole. The
+ * pictures of links to the website are made out of the others. */
+const ALL = [...Object.keys(SCENES).filter((name) => !/^(island|animal)-/.test(name)), 'islands', 'animals', 'share'];
 /** How many are filmed at the same time, as each takes a few GB of memory, and how long one may take before something is wrong, in ms. */
 const AT_ONCE = 2;
 const PATIENCE = 180_000;
@@ -1013,11 +1014,12 @@ if (!wanted.length) {
 }
 mkdirSync(OUT, { recursive: true });
 const scenes = wanted.flatMap((one) => {
+  if (one === 'share') return [];
   if (one === 'islands') return ISLANDS.map((_, k) => `island-${k}`);
   return one === 'animals' ? Object.keys(PRESETS).map((kind) => `animal-${kind}`) : one;
 });
 if (scenes.length === 1) await make(scenes[0]!);
-else {
+else if (scenes.length) {
   const failed = await makeAll(scenes);
   if (failed.length) {
     console.error(`These didn't work out: ${failed.join(' ')}`);
@@ -1032,6 +1034,7 @@ if (wanted.includes('animals')) {
   );
 }
 if (wanted.includes('islands')) await joinIslands();
+if (wanted.includes('share') && !process.env.PICTURES) await Bun.$`bun ${new URL('../../../../branding/src/share.ts', import.meta.url).pathname}`;
 // They take a lot of room. Islands are still needed until all of them are there.
 if (!process.env.KEEP && !process.env.CUT)
   for (const name of scenes)
