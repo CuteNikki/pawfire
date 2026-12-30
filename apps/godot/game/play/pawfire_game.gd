@@ -42,7 +42,7 @@ func join(target: Dictionary) -> void: session.join(target)
 func move(target: Dictionary) -> void: session.move_to_camp(target)
 func leave() -> void: session.leave()
 func respawn() -> void: world.respawn()
-func quit() -> void: world.get_tree().quit()
+func quit() -> void: Ending.begin(world.get_tree())
 
 # --- Camps
 func read_camps() -> void:
