@@ -58,6 +58,10 @@ const WHIPS := 0.3
 const LANDS := 0.95
 # How loud it is when a fish gets away by itself, next to someone who reels in nothing
 const GETS_AWAY := 0.6
+# The line comes in when someone walks away from it
+const WALKS_OFF := 0.5
+# A lantern goes out as its owner lies down, and is lit again when they get up
+const LIES_DOWN := 0.5
 # How quickly the water is quiet again after a bite, in seconds
 const CALMS := 0.1
 # Things smaller than this sound like the bobber, where 1 is a cat
@@ -228,8 +232,9 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 			_before.erase(id)
 			continue
 		# A tail that burns crackles as well
-		if now.light == &"torch" or now.burning:
-			var burns := now.light_at if now.light == &"torch" else now.at
+		var has_torch := now.light == &"torch" and not now.is_light_away
+		if has_torch or now.burning:
+			var burns := now.light_at if has_torch else now.at
 			var loud := Sounds.fading(burns.distance_to(ears), TORCH)
 			if loud > torch:
 				torch = loud
@@ -245,6 +250,12 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 			_before[id] = last
 		last.copy(now)
 	_torch.set_volume(torch * 0.4, torch_at)
+
+# Nothing of what they do is heard to end: for whoever leaves
+func forget(id: String) -> void:
+	var last: Audible = _before.get(id)
+	if last and last.fishing == &"bite": Sounds.fade_out(&"bite", last._bite, CALMS)
+	_before.erase(id)
 
 func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 	last._gurgles -= seconds
@@ -271,7 +282,9 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 		_play(is_me, &"whip", now.at, USUAL, TAKES_OFF[0], TAKES_OFF[1], 0.0, TAKES_OFF[2])
 		_play(is_me, &"clothes", now.at, STEPS)
 	if now.floatie != last.floatie: _play(is_me, &"floatie" if now.floatie else &"floatie_off", now.at, USUAL)
-	if now.light != last.light: _play(is_me, now.light if now.light else &"out", now.at, USUAL)
+	# Whoever takes one out or puts it away while they lie there changes nothing until they get up
+	var burns := now.light if not now.is_light_away else &""
+	if burns != (last.light if not last.is_light_away else &""): _play(is_me, burns if burns else &"out", now.at, USUAL, 1.0 if now.is_light_away == last.is_light_away else LIES_DOWN)
 	if now.emote and now.emote != last.emote and now.emote != &"pat":
 		_play(is_me, &"clothes", now.at, STEPS, 1.0 if now.emote == &"hug" else 0.5)
 	_settle(now, last, seconds, is_me)
@@ -344,7 +357,9 @@ func _fish(now: Audible, last: Audible, is_me: bool) -> void:
 		&"toss": _play(is_me, &"whip", now.at, USUAL, 0.6)
 		# Whoever has it for longer already carries it from the start
 		&"carry": if last.fishing == &"pull": _play(is_me, &"special" if now.is_special else &"caught", now.at, STEPS, 1.0 if is_me else 0.6)
-		&"": if last.fishing == &"reel" and is_me: Sounds.play(&"missed")
+		&"":
+			if last.fishing == &"reel" and is_me: Sounds.play(&"missed")
+			elif last.fishing in [&"cast", &"wait", &"bite"]: _play(is_me, &"reel", now.at, USUAL, WALKS_OFF)
 
 func _cook(now: Audible, last: Audible, is_me: bool) -> void:
 	# With the teeth coming together

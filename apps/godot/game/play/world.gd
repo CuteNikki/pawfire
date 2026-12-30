@@ -554,6 +554,7 @@ func stop() -> void:
 	_clear_others()
 	me.animal.has_floatie = false
 	me.lamp.on = false
+	noises.forget(_own_id)
 	me.animal.stop_looping()
 	player.find_neighbor()
 	player.find_offer()

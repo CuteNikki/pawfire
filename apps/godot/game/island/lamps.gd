@@ -34,16 +34,15 @@ const SHADOWS_FROM := 22.0
 const SHADOWS_TO := 28.0
 # Nobody would see them in the sun, which is far brighter: they come and go between these two of how dark it is, from 0 to 1
 const DUSK := Vector2(0.15, 0.5)
-# How long it takes to go out in one fire and to light up in another one, in seconds
-const MOVES := 0.5
 # The same for lamps
 const LAMP_COLOR := "#ffa552"
 const LAMP_BRIGHT := 2.4
 const LAMP_FLICKERS := 0.12
 const LAMP_REACH := 7.5
 const LAMP_FADES := 0.5
+# How long one takes to light up or to go out if there are more than can be shown, and how long shadows take to do so, in seconds
 const SWITCHES := 0.25
-# Another lamp gets the shadows once it's this much closer, in metres
+# Another one gets the shadows, or is shown instead of one if there's no room for both, once it's this much closer, in metres
 const CLOSER := 1.5
 const MOST := 12
 # How many pixels each has in the picture for the shaders
@@ -82,7 +81,7 @@ const PIXELS := { &"simple": 1024, &"fine": 2048 }
 const MOST_ROOM := 4096
 
 
-# Something that shines. Those with `reach` and `fades` of their own can be brighter or smaller than a lamp.
+# Something that shines
 class Glow:
 	extends RefCounted
 	var at := Vector3.ZERO
@@ -96,6 +95,26 @@ class Glow:
 	# from its own lamp.
 	var table := Vector2.ZERO
 	var cast: MeshInstance3D
+
+	# Where its light comes from right now, given how hard it blows there, and how bright that is as a share of `color`. `beat` is for them
+	# not to flicker all at once.
+	func shines_from(_time: float, _blow: Vector2) -> Vector3: return at
+	func flickers(time: float, beat: float, _blow: Vector2) -> float: return 1 + (sin(time * 10.3 + beat) + sin(time * 6.9 + beat)) * LAMP_FLICKERS / LAMP_BRIGHT
+
+
+# A campfire, for `fires`. All of them are as bright and as restless, not only the one with shadows.
+class Fire:
+	extends Glow
+
+	func _init() -> void:
+		color = Color(FIRE_COLOR).srgb_to_linear()
+		reach = FIRE_REACH
+		fades = FIRE_FADES
+
+	func shines_from(time: float, blow: Vector2) -> Vector3:
+		var restless := WANDERS * (1.0 + minf(blow.length(), MOST_BLOW) * RESTLESS)
+		return at + Vector3(sin(time * 8.1), sin(time * 6.7), sin(time * 9.7)) * restless + Vector3(blow.x, 0.0, blow.y) * BLOWN
+	func flickers(time: float, _beat: float, blow: Vector2) -> float: return Lamps.fire_flickers(time, blow.length())
 
 
 # What's close to one of the two lights with shadows. Godot goes by how far a light reaches, and would draw everything up to there once more,
@@ -138,7 +157,7 @@ class Near:
 		if node.layers != layers: node.layers = layers
 
 
-# A light that goes from one lamp to another
+# Room for the light of one of them. It keeps it for as long as that's shown, whichever has shadows, so nothing changes on the ground then.
 class Slot:
 	extends RefCounted
 	var lamp: Glow
@@ -150,22 +169,40 @@ class Slot:
 		strength = clampf(strength + (seconds if stays else -seconds) / SWITCHES, 0, 1)
 		if strength == 0: lamp = wanted
 
-	func bright(time: float) -> float:
-		if not lamp: return 0
-		return lamp.glow * strength * (1 + (sin(time * 10.3 + beat) + sin(time * 6.9 + beat)) * LAMP_FLICKERS / LAMP_BRIGHT)
+	func bright(time: float, blow: Vector2) -> float: return lamp.glow * strength * lamp.flickers(time, beat, blow) if lamp else 0.0
 
 
-# How many lamps give light at once
+# Which one has shadows. They fade out with one before they come with the next, while the light of both stays as it is.
+class Shadows:
+	extends RefCounted
+	var lamp: Glow
+	var strength := 0.0
+	# Which one is meant to have them, while those of `lamp` may still fade
+	var wanted: Glow
+
+	# The one that had them, unless `closest` is clearly closer, or two about as far away would take turns
+	func pick(closest: Glow, far: Dictionary) -> Glow: return wanted if wanted and closest and far.has(wanted) and far[wanted] < far[closest] + CLOSER else closest
+	func follow(next: Glow, seconds: float) -> void:
+		wanted = next
+		strength = clampf(strength + (seconds if lamp == wanted and wanted else -seconds) / SWITCHES, 0, 1)
+		# There are none to fade without any light
+		if lamp and lamp.glow <= 0: strength = 0
+		if strength == 0: lamp = wanted
+
+
+# How many lamps give light at once, next to the closest fire
 var count := MOST:
 	set(value):
 		count = clampi(value, 1, MOST)
-		for i in range(count, MOST): slots[i] = _slot(i)
+		for i in range(count + 1, MOST + 1): slots[i] = _slot(i)
 # Those that are always asked, and the fires, of which the closest one that burns is the brightest thing there is
 var all: Array[Glow] = []
 var fires: Array[Glow] = []
-var fire: Glow
-var fire_strength := 0.0
+var fire_shadows := Shadows.new()
+var lamp_shadows := Shadows.new()
 var slots: Array[Slot] = []
+# Those that were given room the last time
+var chosen: Array[Glow] = []
 var has_shadows := true
 # How dark it is, from 0 to 1
 var dark := 1.0
@@ -175,14 +212,13 @@ var _by_fire := Near.new(BY_FIRE, FIRE_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.P
 var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS | Animal.HAS_LIGHT | OWN_TABLE))
 var picture: ImageTexture
 var numbers := PackedFloat32Array()
-var fire_color := Color(FIRE_COLOR).srgb_to_linear()
 var shown_count := -1
 var _eyes := Vector3.ZERO
 var _left_out: MeshInstance3D
 
 
 func _init() -> void:
-	for i in MOST: slots.append(_slot(i))
+	for i in MOST + 1: slots.append(_slot(i))
 	for light in [fire_light, lamp_light]: add_child(light)
 	numbers.resize((MOST + 1) * PIXELS_EACH * 4)
 	picture = ImageTexture.create_from_image(_image())
@@ -243,78 +279,81 @@ func set_shadows(kind: String) -> void:
 func update(seconds: float, eyes: Vector3) -> void:
 	_eyes = eyes
 	var time := SharedTime.exact
-	var in_picture := 0
-	# The fire
-	var wanted: Glow = null
-	var least := INF
-	for one in fires:
-		var away := one.at.distance_squared_to(eyes)
-		if one.glow > 0 and away < least:
-			least = away
-			wanted = one
-	fire_strength = clampf(fire_strength + (seconds if wanted == fire else -seconds) / MOVES, 0, 1)
-	if fire_strength == 0: fire = wanted
-	var fire_bright := 0.0
-	# Nothing of the wind is in it for those who want less motion
-	var blow := Wind.at(fire.at) if fire and not WeatherNow.less_motion else Vector2.ZERO
-	var restless := 1.0 + minf(blow.length(), MOST_BLOW) * RESTLESS
-	if fire: fire_bright = fire_flickers(time, blow.length()) * fire_strength * fire.glow
-	var at := fire.at + Vector3(sin(time * 8.1), sin(time * 6.7), sin(time * 9.7)) * WANDERS * restless + Vector3(blow.x, 0.0, blow.y) * BLOWN if fire else Vector3.ZERO
-	var shown := smoothstep(DUSK.x, DUSK.y, dark) if has_shadows else 0.0
-	var shadows := shown * (1 - smoothstep(SHADOWS_FROM, SHADOWS_TO, eyes.distance_to(at)))
-	fire_light.visible = fire_bright > 0 and shadows > 0
-	if fire_light.visible:
-		fire_light.position = at
-		fire_light.shadow_opacity = shadows
-		_tell("fire", at, FIRE_REACH, fire_color * fire_bright, FIRE_FADES)
-	else:
-		RenderingServer.global_shader_parameter_set("fire_light", Vector4.ZERO)
-		if fire_bright > 0: in_picture = _put(in_picture, at, FIRE_REACH, fire_color * fire_bright, FIRE_FADES)
-	# Lamps, and the other fires, which only shine like one
+	# The closest ones of all lamps and fires, and the closest fire in any case
 	var shining: Array[Glow] = []
 	var far := {}
-	for list: Array[Glow] in [all, fires]:
-		for one in list:
-			if one.glow <= 0 or one == fire: continue
-			var away := one.at.distance_to(eyes)
-			if away - one.reach > SEEN: continue
-			far[one] = away
-			shining.append(one)
-	shining.sort_custom(func(a: Glow, b: Glow) -> bool: return far[a] < far[b])
-	if shining.size() > count: shining.resize(count)
-	var first := slots[0]
-	var closest: Glow = shining[0] if shining else null
-	var stays: bool = first.lamp and closest and far.has(first.lamp) and far[first.lamp] < far[closest] + CLOSER
-	var shadowed := first.lamp if stays else closest
-	shining.erase(shadowed)
-	first.shine(shadowed, seconds)
+	for one in all:
+		if one.glow <= 0: continue
+		var away := one.at.distance_to(eyes)
+		if away - one.reach > SEEN: continue
+		far[one] = away
+		shining.append(one)
+	var fire: Glow = null
+	for one in fires:
+		if one.glow <= 0: continue
+		far[one] = one.at.distance_to(eyes)
+		shining.append(one)
+		if not fire or far[one] < far[fire]: fire = one
+	fire = fire_shadows.pick(fire, far)
+	var room := count + 1 if fire else count
+	if shining.size() > room:
+		var order := far.duplicate()
+		for one in chosen: if order.has(one): order[one] -= CLOSER
+		if fire: order[fire] = -INF
+		shining.sort_custom(func(a: Glow, b: Glow) -> bool: return order[a] < order[b])
+		shining.resize(room)
+	chosen = shining
 	var taken: Array[Glow] = []
-	for i in range(1, count):
-		if slots[i].lamp: taken.append(slots[i].lamp)
-	var waiting := shining.filter(func(one: Glow) -> bool: return not taken.has(one))
-	for i in range(1, count):
+	for slot in slots: if slot.lamp: taken.append(slot.lamp)
+	var waiting: Array[Glow] = []
+	for one in shining: if not taken.has(one): waiting.append(one)
+	for i in count + 1:
 		var slot := slots[i]
-		slot.shine((slot.lamp if shining.has(slot.lamp) else null) if slot.lamp else (waiting.pop_front() if waiting else null), seconds)
-	lamp_light.visible = false
-	for i in count:
-		var slot := slots[i]
-		var bright := slot.bright(time)
+		if slot.lamp: slot.shine(slot.lamp if shining.has(slot.lamp) else null, seconds)
+		elif waiting: slot.shine(waiting.pop_front(), seconds)
+
+	# Of both kinds, one has shadows
+	var closest: Glow = null
+	for one in shining: if not one is Fire and (not closest or far[one] < far[closest]): closest = one
+	if not shining.has(lamp_shadows.wanted): lamp_shadows.wanted = null
+	closest = lamp_shadows.pick(closest, far)
+	fire_shadows.follow(fire, seconds)
+	lamp_shadows.follow(closest if closest and far[closest] < SHADOWS_FROM else null, seconds)
+	var shown := smoothstep(DUSK.x, DUSK.y, dark) if has_shadows else 0.0
+	var of_fire := shown * fire_shadows.strength
+	if of_fire: of_fire *= 1 - smoothstep(SHADOWS_FROM, SHADOWS_TO, eyes.distance_to(fire_shadows.lamp.at))
+	var of_lamp := shown * lamp_shadows.strength
+
+	var in_picture := 0
+	var fire_casts := false
+	var lamp_casts := false
+	for i in count + 1:
+		var lamp := slots[i].lamp
+		if not lamp: continue
+		# Nothing of the wind is in a fire for those who want less motion
+		var blow := Wind.at(lamp.at) if lamp is Fire and not WeatherNow.less_motion else Vector2.ZERO
+		var bright := slots[i].bright(time, blow)
 		if bright <= 0: continue
-		var lamp := slot.lamp
-		if i == 0 and shown > 0 and lamp.at.distance_to(eyes) < SHADOWS_FROM:
-			lamp_light.visible = true
-			lamp_light.position = lamp.at
-			lamp_light.shadow_opacity = shown
-			lamp_light.omni_range = lamp.reach * MARGIN
-			_tell("lamp", lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
+		var at := lamp.shines_from(time, blow)
+		if lamp == fire_shadows.lamp and of_fire > 0:
+			fire_casts = true
+			_cast(fire_light, at, lamp.reach, of_fire)
+			_tell("fire", at, lamp.reach, lamp.color * bright, lamp.fades)
+		elif lamp == lamp_shadows.lamp and of_lamp > 0:
+			lamp_casts = true
+			_cast(lamp_light, at, lamp.reach, of_lamp)
+			_tell("lamp", at, lamp.reach, lamp.color * bright, lamp.fades)
 			RenderingServer.global_shader_parameter_set("lamp_table", lamp.table)
 			# It goes with its island, which its light outlasts by a moment
 			_leave_out(lamp.cast if is_instance_valid(lamp.cast) else null)
-		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades, lamp.table)
-	if not lamp_light.visible: RenderingServer.global_shader_parameter_set("lamp_light", Vector4.ZERO)
+		else: in_picture = _put(in_picture, at, lamp.reach, lamp.color * bright, lamp.fades, lamp.table)
+	fire_light.visible = fire_casts
+	lamp_light.visible = lamp_casts
+	if not fire_casts: RenderingServer.global_shader_parameter_set("fire_light", Vector4.ZERO)
+	if not lamp_casts: RenderingServer.global_shader_parameter_set("lamp_light", Vector4.ZERO)
 	if is_inside_tree():
-		_by_fire.look(get_world_3d(), fire_light.position, FIRE_REACH * SHADOWS_REACH if fire_light.visible else 0.0)
-		_by_lamp.look(get_world_3d(), lamp_light.position, first.lamp.reach * SHADOWS_REACH if lamp_light.visible else 0.0)
+		_by_fire.look(get_world_3d(), fire_light.position, FIRE_REACH * SHADOWS_REACH if fire_casts else 0.0)
+		_by_lamp.look(get_world_3d(), lamp_light.position, lamp_shadows.lamp.reach * SHADOWS_REACH if lamp_casts else 0.0)
 		Near.is_due = false
 	if in_picture: picture.update(_image())
 	if in_picture != shown_count:
@@ -341,6 +380,12 @@ func _leave_out(cast: MeshInstance3D) -> void:
 	_left_out = cast
 	if cast: cast.layers = OWN_TABLE
 	Near.is_due = true
+
+
+static func _cast(light: OmniLight3D, at: Vector3, reach: float, shadows: float) -> void:
+	light.position = at
+	light.shadow_opacity = shadows
+	light.omni_range = reach * MARGIN
 
 
 # For one of the two with shadows

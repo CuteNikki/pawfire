@@ -7,7 +7,7 @@ extends RefCounted
 var hello: Callable
 # What the server said. `arrived` is when, on this device's clock.
 signal heard(event: Dictionary, arrived: float)
-# The connection was lost, and is being tried again
+# The connection was lost while they were in, and is being tried again
 signal lost
 # The server has them come once more, as something about who they are has changed
 signal sent_back
@@ -188,12 +188,13 @@ func closed(code: int, why := "") -> void:
 	if code == Protocol.CLOSE_AGAIN: sent_back.emit()
 	var reason: String = REASONS.get(code, UNREACHABLE)
 	if reason == "kicked" and why == BY_MODERATOR: reason = SENT_OUT
-	if reason != UNREACHABLE or not was_welcomed or tries >= RETRIES.size():
+	# Whoever is sent back comes again also if they weren't let in yet
+	if reason != UNREACHABLE or not was_welcomed and code != Protocol.CLOSE_AGAIN or tries >= RETRIES.size():
 		close()
 		failed.emit(reason)
 		return
 	line = null
 	retry_at = ServerClock.here() + RETRIES[tries] * randf_range(1 - SPREAD, 1 + SPREAD)
 	tries += 1
-	if tries == 1: lost.emit()
+	if tries == 1 and was_welcomed: lost.emit()
 	_tell_unheard()

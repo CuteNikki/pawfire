@@ -23,6 +23,7 @@ func run() -> void:
 	await someone_comes()
 	await sits_down()
 	await a_game_ends()
+	await leaves()
 	world.free()
 	session.free()
 
@@ -120,3 +121,22 @@ func a_game_ends() -> void:
 		for i in 60: boards.update(FRAME, camera)
 		is_equal(await since(), [&"wood", one[2]] if one[0] == "played" else [one[2]], "%s, %d wins" % [one[0], one[1]])
 		camera.free()
+
+# Out of the middle of everything, back to the menu
+func leaves() -> void:
+	session.was_you = ""
+	session.players[ANN] = { id = ANN, look = Looks.random_look(PawRandom.new(7).next), pose = pose_at(world.player.body.place()), emote = null, fishing = null, carries = null, snack = null }
+	world._be_welcomed({ players = [], tables = [] })
+	world._listen(1.0)
+	world.me.lamp.on = true
+	world.me.angler.phase = &"wait"
+	world.me.animal.has_floatie = true
+	world.me.place(world.player.pose())
+	world._listen(1.0)
+	await create_timer(0.3).timeout
+	is_true(&"lantern" in await since(), "a lantern is lit")
+	world.stop()
+	for i in 3:
+		world._listen(1.0)
+		await create_timer(0.1).timeout
+	is_equal(await since(), [], "nothing is heard to end when they leave")

@@ -24,7 +24,7 @@ void vertex() {
 	float longer = 1.0 + max(0.0, speed - 2.0) * 0.4;
 	seen.xy += (ahead * VERTEX.y * longer + vec2(-ahead.y, ahead.x) * VERTEX.x) * size;
 	POSITION = shows > 0.0 ? PROJECTION_MATRIX * seen : vec4(2.0, 2.0, 2.0, 1.0);
-	tone = unlit(screen(mix(daylight + lamplight(at), vec3(1.0), 0.14)));
+	tone = unlit(screen(mix(daylight + lamplight_in_snow(at), vec3(1.0), 0.14)));
 }
 
 void fragment() {

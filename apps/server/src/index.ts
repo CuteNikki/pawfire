@@ -70,6 +70,8 @@ interface SocketData {
   /** For those in the menu: how often they can change who they are, and whether they have been let in there. */
   menu: RateLimit | null;
   waits: boolean;
+  /** How much of what they sent waits until it's clear who they are. */
+  unsettled: number;
   /** When they were told what was done about them, or -Infinity. */
   toldAt: number;
   /** Nobody listens to them anymore, and they hear nothing, even if the connection isn't closed yet. */
@@ -86,6 +88,9 @@ const PING = 'ping';
 const PING_EVERY = 3000;
 /** How often it looks which sessions are over that someone is connected with, in ms. Less in a test. */
 const SESSIONS_EVERY = Number(Bun.env.SESSIONS_EVERY ?? 10 * 60_000);
+
+/** How much waits at once until it's clear who sent it. Nobody writes more in that moment, and it would all stay in memory. */
+const MOST_UNSETTLED = 5;
 
 /** How long someone has to read why they are sent out, in ms. The game loses what comes right before the end of its connection. */
 const READS = 1000;
@@ -237,6 +242,16 @@ function sendAway(socket: Socket, code: number, reason: string) {
   const wait = socket.data.toldAt + READS - performance.now();
   if (wait > 0) setTimeout(() => socket.close(code, reason), wait);
   else socket.close(code, reason);
+}
+
+/** Does something once it's clear who they are. What's too much until then is left out, and nobody is told. */
+function whenSettled(data: SocketData, act: (visitor: Visitor | null) => unknown) {
+  if (data.unsettled >= MOST_UNSETTLED) return;
+  data.unsettled++;
+  void data.visitor.then((visitor) => {
+    data.unsettled--;
+    act(visitor);
+  });
 }
 
 async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }>) {
@@ -430,6 +445,7 @@ const server = Bun.serve<SocketData>({
         passedAs: null,
         menu: null,
         waits: false,
+        unsettled: 0,
         toldAt: -Infinity,
         isGone: false,
       };
@@ -486,7 +502,7 @@ const server = Bun.serve<SocketData>({
         }
         const { camp } = data;
         if (event.type === 'details' && camp) {
-          void data.visitor.then((visitor) => camps.changeFrom(camp, data.id, visitor?.id ?? null, event));
+          whenSettled(data, (visitor) => void camps.changeFrom(camp, data.id, visitor?.id ?? null, event));
           return;
         }
         if (event.type === 'look-into') {
@@ -521,14 +537,14 @@ const server = Bun.serve<SocketData>({
           }
           const typesTo = event.type === 'typing' && event.on && (event.to ?? null);
           if (typesTo !== false) {
-            if (moderation?.mayWrite(data.id) === false) return;
+            if (moderation?.mayWrite(data.id) === false || moderation?.isHere(data.id) === false) return;
             if (typesTo !== null && friends?.hears(typesTo, data.id) === false) return;
           }
           data.camp?.handle(data.id, event);
         };
         // Before it's clear who they are, nobody knows whether they may write. They are let in first once it is.
         if (writes && moderation?.isHere(data.id) === false)
-          void data.visitor.then(() => !data.isGone && moderation.isHere(data.id) && act());
+          whenSettled(data, () => !data.isGone && moderation.isHere(data.id) && act());
         else act();
         return;
       }

@@ -15,6 +15,8 @@
 // With `#define ONE_ROUND`, it's drawn only once, with all light on it, but no shadows from the fire and the lamp. Characters are, and
 // everything on the layer `Lamps.ONE_ROUND`.
 // With `#define PLANTS`, it's the same as with ONE_ROUND while `plants_once` is true, see `Lamps.set_shadows`.
+// With `#define IN_THE_AIR` as well as LAMBERT, fires and lamps shine on it from every side, as `in_air` says, from 0 to 1: little things that
+// fly past a lantern would be dark on the side that shows otherwise. It's for `vertex()` to set.
 // With `#define LAMBERT`, light gets weaker evenly the more something turns away from it, instead of in steps: the ground,
 // grass, and what lies on the ground.
 
@@ -77,6 +79,17 @@ varying float is_away;
 varying float sooner;
 #ifdef SOFT
 varying float rim;
+#endif
+#ifdef IN_THE_AIR
+varying flat float in_air;
+// The same share of the light as `CATCHES` of game/sky/lamplight.gdshaderinc
+const float CATCHES = 0.4;
+// 1 for what's green and in the air, also for `vertex()` to set: blades and the dust of grass are so light that they'd be beige above dark
+// grass. For them, a lamp as bright has this color. `GREEN` is how much more green than red and blue is enough for that, as a share.
+varying flat float stays_green;
+const vec3 GREEN_LIGHT = vec3(0.9, 1.0, 0.45);
+const float GREEN = 0.12;
+float green_of(vec3 painted) { return clamp((1.0 - max(painted.r, painted.b) / max(painted.g, 0.001)) / GREEN, 0.0, 1.0); }
 #endif
 
 vec3 linear(vec3 color) { return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), step(0.04045, color)); }
@@ -173,10 +186,17 @@ vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	float towards = dot(normal, way / max(gone, 0.0001));
 #ifdef LAMBERT
 	towards = max(towards, 0.0);
+#ifdef IN_THE_AIR
+	towards = max(towards, CATCHES * in_air);
+#endif
 #else
 	towards = smoothstep(-0.4, 1.0, towards);
 #endif
-	return light.rgb * window * window / max(pow(gone, light.a), 0.01) * towards;
+	vec3 falls = light.rgb;
+#ifdef IN_THE_AIR
+	falls = mix(falls, GREEN_LIGHT * dot(falls, vec3(0.3, 0.6, 0.1)), stays_green);
+#endif
+	return falls * window * window / max(pow(gone, light.a), 0.01) * towards;
 }
 
 // A table is so close to its own lantern that its shadow is a soft one, which Godot has none of. It's worked out from where the way to the

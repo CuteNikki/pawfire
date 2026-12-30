@@ -5,6 +5,7 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, depth_draw_
 // ground would cut them off in a straight line.
 #define LAMBERT
 #define ONE_ROUND
+#define IN_THE_AIR
 #include "res://game/light.gdshaderinc"
 
 uniform float time;
@@ -18,6 +19,8 @@ void vertex() {
 	float age = time - when.x;
 	float part = age / when.y;
 	corner = VERTEX.xy * 2.0;
+	in_air = 1.0;
+	stays_green = green_of(COLOR.rgb);
 	if (part < 0.0 || part >= 1.0) POSITION = vec4(0.0, 0.0, 2.0, 1.0);
 	else {
 		vec3 at = MODEL_MATRIX[3].xyz + MODEL_MATRIX[0].xyz * (1.0 - exp(-SLOWS * age)) / SLOWS;
