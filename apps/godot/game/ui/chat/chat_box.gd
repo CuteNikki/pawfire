@@ -116,7 +116,12 @@ func _on_sent() -> void:
 	var found := _suggested()
 	if not found or not _enter(found[mini(_picked, found.size() - 1)]): _submit()
 
-func _submit() -> void: _write(ChatTalk.send(_text))
+func _submit() -> void:
+	var line := _text
+	_write(ChatTalk.send(line))
+	# What's wrong with a line that stays is said where the suggestions for it would be
+	if _text == line: _closed_for = line
+
 func _complete(picked: Dictionary) -> void: _write(ChatTalk.complete(picked, _typed(), _text.substr(_typed().length())))
 func _to_everyone() -> void: UiState.the.change({ &"whisper_to": {}, &"to_party": false })
 

@@ -7,6 +7,7 @@ func run() -> void:
 	field()
 	await typed_field()
 	writing()
+	await refused()
 
 func loudness() -> void:
 	var friend := func(id: String, player: Variant, member: Variant) -> Dictionary: return { id = id, player = player, member = member }
@@ -129,3 +130,32 @@ func writing() -> void:
 	state.phase = "menu"
 	is_equal(ChatTalk.who_sees("hi").on, false, "nor from the menu")
 	for i in 5: state.set([&"phase", &"players", &"whisper_to", &"to_party", &"bars"][i], before[i])
+
+# What's wrong with a line is said where the suggestions for it were
+func refused() -> void:
+	Ui.game = Says.new()
+	var ui := GameUi.new()
+	root.add_child(ui)
+	await process_frame
+	var state := UiState.the
+	state.change({ &"phase": &"playing", &"you": "me", &"players": { me = _one("me", "Ada"), b = _one("b", "Bee"), c = _one("c", "Bee") } })
+	var chat := ui.chat
+	for typed: String in ["/volume @Bee loud", "/nope", "/friend nope", "/friend remove @Bee"]:
+		chat.open(typed)
+		_press(KEY_ENTER)
+		await process_frame
+		is_equal([chat._text, chat._suggested().size(), chat.is_open], [typed, 0, true], typed + " shows why not")
+		await _types(chat, "/block @Be")
+		is_equal(chat._suggested().size(), 2, "and suggests again once something else is typed")
+	ui.free()
+
+func _types(chat: ChatBox, text: String) -> void:
+	chat._type(text)
+	await process_frame
+	chat._field.caret_column = text.length()
+
+class Says:
+	extends UiGame
+	func add_line(title: String, text: String, tone := "") -> void: UiState.the.change({ &"chat": [{ key = 1, from = {}, who = {}, title = title, parts = [{ text = text, mention = false }], tone = tone, at = Time.get_ticks_msec() }] })
+
+func _one(id: String, called: String) -> Dictionary: return { id = id, name = called, look = UiState.the.look, role = null, number = 0.0 }
