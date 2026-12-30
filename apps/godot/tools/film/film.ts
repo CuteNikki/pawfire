@@ -195,7 +195,90 @@ function extentOf(land: Land) {
 }
 const SEASONS = Object.keys(OPENINGS) as (keyof typeof OPENINGS)[];
 
+/** What the pages of the website begin with: who stands there, how far to the right, what they do, and where around the fire that is. */
+interface Banner {
+  who: [look: string, x: number, z: number, does?: Emote][];
+  /** Which way it looks across the fire, and how far from it they are. */
+  turn: number;
+  away: number;
+  day: Film['sky'];
+  night: Film['sky'];
+}
+const BANNERS: Record<string, Banner> = {
+  game: {
+    who: [['fox/Ranger', 1, 0, 'wave'], ['bunny/Strawberry', 2.05, -0.2]],
+    turn: 0.2,
+    away: 5,
+    day: { season: 'summer', hour: 9 },
+    night: { season: 'summer', hour: 22.5, moon: [0.9, 0.3] },
+  },
+  characters: {
+    who: [['cat/Blossom', 0.7, -0.1], ['raccoon/Forager', 1.7, 0.1, 'cheer'], ['dog/Puddles', 2.7, -0.1]],
+    turn: 0.9,
+    away: 5,
+    day: { season: 'spring', hour: 9.5 },
+    night: { season: 'spring', hour: 21 },
+  },
+  guide: {
+    who: [['raccoon/Berry picker', 1.6, 0, 'wave']],
+    turn: 1.75,
+    away: 5,
+    day: { season: 'fall', hour: 10 },
+    night: { season: 'fall', hour: 21 },
+  },
+  news: {
+    who: [['otter/Florist', 1.05, 0], ['mouse/Ballerina', 2.05, 0, 'cheer']],
+    turn: 0.45,
+    away: 5,
+    day: { season: 'winter', hour: 9.5 },
+    night: { season: 'winter', hour: 22 },
+  },
+  help: {
+    who: [['bear/Forest ranger', 1.05, 0, 'wave'], ['sheep/First day of school', 2.15, 0]],
+    turn: -1.1,
+    away: 5,
+    day: { season: 'summer', hour: 17.5 },
+    night: { season: 'summer', hour: 22.5, moon: [0.52, 0.24] },
+  },
+  rules: {
+    who: [['deer/Winter coat', 1.05, 0], ['sheep/Meadow', 2.1, 0, 'wave']],
+    turn: 1.15,
+    away: 5,
+    day: { season: 'summer', hour: 17.5 },
+    night: { season: 'summer', hour: 22 },
+  },
+  download: {
+    who: [['axolotl/Snorkeler', 1, 0, 'cheer'], ['redPanda/Autumn hiker', 2.1, -0.1]],
+    turn: 1.35,
+    away: 5,
+    day: { season: 'fall', hour: 9 },
+    night: { season: 'fall', hour: 21 },
+  },
+};
+function banner({ who, turn, away, ...skies }: Banner, time: 'day' | 'night'): Film {
+  const { fire, about } = openIsland();
+  const stage: Stage = { ...beside(fire, fire.rotation + turn, away), rotation: fire.rotation + turn };
+  const camera = { x: 0, z: 4 };
+  return {
+    size: [2880, 1200],
+    island: about,
+    sky: skies[time],
+    guests: who.map(([look, x, z]) => ({ look, ...pose(stage, x, z, facing(x, z, camera) * 0.7) })),
+    me: beside(stage, stage.rotation, camera.z + 3, 0),
+    view: viewOf(stage, [0, 0.66, camera.z], [0, 1.44, 0], { fov: 49 }),
+    before: who.flatMap(([, , , does], i) => (does ? [emote(5, i, does)] : [])),
+    waits: 0.7,
+    seconds: 0,
+  };
+}
+
 const SCENES: Record<string, () => Film> = {
+  /** `page-guide-day` */
+  ...Object.fromEntries(
+    Object.entries(BANNERS).flatMap(([page, about]) =>
+      (['day', 'night'] as const).map((time) => [`page-${page}-${time}`, () => banner(about, time)]),
+    ),
+  ),
   /** The website's first screen: `hero-spring-day-wide` */
   ...Object.fromEntries(
     SEASONS.flatMap((season) =>
