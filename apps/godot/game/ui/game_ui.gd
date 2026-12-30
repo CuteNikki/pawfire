@@ -40,7 +40,10 @@ func _exit_tree() -> void:
 
 func _follow_state(name: StringName) -> void:
 	if name in [&"phase", &"party"]: place_chat()
-	if name == &"phase" and menu.page and _was_in_menu != UiState.the.is_in_menu(): menu.close()
+	if name == &"phase" and _was_in_menu != UiState.the.is_in_menu():
+		if menu.page: menu.close()
+		# Those at the camp don't read it anymore. What was typed is still there when it's opened again.
+		if not _was_in_menu and not ChatTalk.is_for_anywhere(): chat.close()
 	_was_in_menu = UiState.the.is_in_menu()
 var _was_in_menu := true
 

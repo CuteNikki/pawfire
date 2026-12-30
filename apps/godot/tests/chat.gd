@@ -119,6 +119,14 @@ func picked() -> void:
 	ui.chat._text = ""
 	ui.menu.join({})
 	is_equal(state.to_party, false, "without one, everyone at the camp is there to talk to")
+	# Whoever is sent out while they write
+	for reader: Array in [[{}, false], [{ id = "b", name = "Bee" }, false], [{ id = "c", name = "Cat", friend = "f" }, true]]:
+		ui.chat.close()
+		state.change({ &"phase": &"playing", &"to_party": false })
+		ui.chat.open("not done")
+		state.change({ &"whisper_to": reader[0] })
+		state.change({ &"phase": &"menu" })
+		is_equal([ui.chat.is_open, ui.chat._text], [reader[1], "not done"], "the chat with %s is still there in the menu" % reader[0].get("name", "everyone"))
 	ui.queue_free()
 	await process_frame
 
