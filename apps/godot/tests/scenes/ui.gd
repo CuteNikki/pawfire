@@ -32,7 +32,7 @@ func _ready() -> void:
 	if page.size() > 1 and page[1] == "chat": ui.chat.open(page[2].replace("_", " ") if page.size() > 2 else "")
 	elif page.size() > 1 and page[1]: ui.show_page(StringName(page[1]))
 	await get_tree().create_timer(0.6).timeout
-	for step in page.slice(2) if page.size() > 1 and page[1] != "chat" else PackedStringArray(): await _do(step)
+	for step in page.slice(3 if page.size() > 1 and page[1] == "chat" else 2): await _do(step)
 	print("SHOT")
 
 # Presses the button with these words, for what's further in
@@ -64,6 +64,13 @@ func _do(words: String) -> void:
 	if words.begins_with("set="):
 		Settings.change({ StringName(words.trim_prefix("set=").get_slice("/", 0)): StringName(words.get_slice("/", 1)) })
 		await get_tree().create_timer(0.8).timeout
+		return
+	# Something sent in the chat, such as send=/time_night, which stays open
+	if words.begins_with("send="):
+		Ui.root.chat.open(words.trim_prefix("send=").replace("_", " "))
+		Ui.root.chat._submit()
+		Ui.root.chat.open()
+		await get_tree().process_frame
 		return
 	# A key, such as key=81
 	if words.begins_with("key="):

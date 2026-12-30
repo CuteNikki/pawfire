@@ -25,6 +25,10 @@ var _choice := {}
 var _has_moved := false
 # Everyone who was in the list for this command, by their names, as they may leave before it's sent
 var _seen := {}
+# What was sent before, to go through with the arrows
+var _sent := SentLines.new()
+# Whether what's picked changes along with the line in the field, and not because the player picked it
+var _is_putting := false
 # The text for which the suggestions were closed
 var _closed_for: Variant = null
 var _field: UiField
@@ -54,11 +58,15 @@ func mounted() -> void:
 
 func _hear(name: StringName) -> void:
 	ChatTalk.keep_up(name)
+	if name in [&"players", &"friends", &"party"]: _sent.keep_up(ChatTalk.found_again)
+	if name in [&"whisper_to", &"to_party"] and not _is_putting: _sent.has_picked = true
 	# The player picked it just now, so what's there already is for this party
 	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
 	if name == &"chat": _look_for_list()
 	if name != &"account": return
+	# Nor is anything they sent before for whoever has another account, or none
+	if _was_signed_in != UiState.the.is_signed_in(): _sent.clear()
 	# What they were about to write isn't for whoever sits here next either
 	if _was_signed_in and UiState.the.is_guest():
 		ChatTalk.is_cut_off = is_open or not UiState.the.whisper_to.is_empty() or UiState.the.to_party
@@ -87,6 +95,7 @@ func _recent() -> Array:
 func open(text := "") -> void:
 	if text and text != _text:
 		_text = text
+		_sent.end()
 		_forget()
 		_seen.clear()
 		if is_open:
@@ -150,6 +159,7 @@ func _type(text: String) -> void:
 		_text = text
 		_forget()
 		ChatTalk.meant = meant
+		if not text and _sent.is_walking(): _pick_back()
 	_closed_for = null
 	rerender()
 
@@ -227,15 +237,75 @@ func _submit() -> void:
 	_highlighted(_suggested())
 	ChatTalk.meant = _meant()
 	ChatTalk.seen = _seen.values()
-	_write(ChatTalk.send(line))
+	var kept := ChatTalk.sent(line) if line.strip_edges() else {}
+	var next := ChatTalk.send(line)
+	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
+	if kept and not ChatTalk.is_asking(): _sent.add(kept)
+	if next.text != line: _end_walk()
+	_write(next)
 	# What's wrong with a line that stays is said where the suggestions for it would be
 	if line and _text == line: _closed_for = line
 
 func _complete(picked: Dictionary) -> void:
 	_list = -1
-	_write(ChatTalk.complete(picked, _typed(), _text.substr(_typed().length())))
+	var line := ChatTalk.line_of(picked)
+	var next := ChatTalk.complete(picked, _typed(), _text.substr(_typed().length()))
+	if line and not next.text:
+		_sent.add(ChatTalk.sent(line))
+		_end_walk()
+	_write(next)
 	_forget()
 	if picked.kind == "person": ChatTalk.meant = picked.someone
+
+# With the arrows, and whether they had somewhere to go
+func _go(way: int, found: Array[Dictionary], at: int) -> bool:
+	# In the menu, there's a list before anything is typed. Down is the way into that, and up leads to what was sent before.
+	var has_list := found and (_text or _has_moved or way > 0)
+	if not has_list and _go_through(way): return true
+	# While playing there's nothing else for them to go to
+	if not found: return not UiState.the.is_in_menu()
+	_go_to(found[posmod((at if way > 0 else maxi(at, 0)) + way, found.size())])
+	return true
+
+# --- What was sent before
+
+# Whether they are among those lines, also if there's no further one
+func _go_through(way: int) -> bool:
+	ChatTalk.seen = _seen.values()
+	var line := _sent.go(way, ChatTalk.with_readers(_text).merged({ at = _field.caret_column, closed_for = _closed_for }), ChatTalk.can_go_again)
+	if line: _put(line)
+	return _sent.is_walking()
+
+# Has a line in the field as it was, with whom it's for. Commands are for whoever was picked before.
+func _put(line: Dictionary) -> void:
+	var readers := line if line.has("to") else _sent.draft()
+	_pick(readers.to, readers.is_party)
+	_text = line.text
+	_field.shown = _text
+	_field.caret_column = line.get("at", _text.length())
+	ChatTalk.answers = line.answers
+	_forget()
+	ChatTalk.begun_in = line.begun_in
+	ChatTalk.meant = line.meant
+	_seen.clear()
+	for one: Dictionary in line.seen: _seen[one.name] = one
+	# The arrows go on through the lines until this one is changed
+	_closed_for = line.get("closed_for", _text)
+
+func _pick(to: Dictionary, is_party: bool) -> void:
+	_is_putting = true
+	UiState.the.change({ &"whisper_to": to, &"to_party": is_party })
+	_is_putting = false
+
+# A line for more to read than those who were picked before doesn't make the next one be for all of them too
+func _pick_back() -> void:
+	var before := _sent.draft()
+	if _sent.has_picked or ChatTalk.secrecy_of(before.to, before.is_party) <= ChatTalk.secrecy_of(UiState.the.whisper_to, UiState.the.to_party): return
+	_pick(before.to, before.is_party)
+
+func _end_walk() -> void:
+	if _sent.is_walking(): _pick_back()
+	_sent.end()
 
 func _on_key(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
@@ -250,8 +320,7 @@ func _on_key(event: InputEvent) -> void:
 		else: close()
 	elif key == KEY_TAB:
 		if found: _complete(found[maxi(at, 0)])
-	elif found and key == KEY_DOWN: _go_to(found[(at + 1) % found.size()])
-	elif found and key == KEY_UP: _go_to(found[(maxi(at, 0) - 1 + found.size()) % found.size()])
+	elif key == KEY_UP or key == KEY_DOWN: takes = _go(-1 if key == KEY_UP else 1, found, at)
 	elif at >= 0 and key in [KEY_ENTER, KEY_KP_ENTER] and not event.shift_pressed: takes = _enter(found[at])
 	else: takes = false
 	if not takes: return

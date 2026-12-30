@@ -52,6 +52,9 @@ static func follow(line: String) -> void:
 	if not Commands.is_reply(line): answers = null
 	elif answers == null: answers = circle().last
 
+# Whether they were asked just now, so nothing is sent yet
+static func is_asking() -> bool: return Time.get_ticks_msec() - _asked_at < READING
+
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
 # --- Who there is to write to
@@ -287,6 +290,43 @@ static func set_party(action: String, to := {}) -> void:
 					"warp": Ui.game.call_party()
 					"disband": Ui.game.end_party()
 
+# --- Lines from before, see SentLines
+
+# A line with whom it's for: who or what is picked, and what counted for it since it was begun
+static func with_readers(line: String) -> Dictionary:
+	return { text = line, to = UiState.the.whisper_to, is_party = UiState.the.to_party, begun_in = begun_in, answers = answers, meant = meant, seen = seen }
+
+# The same for one that's sent now, to send it again later. Whoever a command such as /w writes to is picked then as well, so that it's
+# still only for them when the command is taken out of it. Other commands have no `to`: they aren't for whoever is picked. Nothing for
+# a message of which nobody has said yet whom it's for.
+static func sent(line: String) -> Dictionary:
+	var kept := with_readers(line)
+	var asked := Commands.read(line, others(), circle())
+	if asked.has("to"): kept.meant = asked.to
+	match asked.get("name", "" if asked.is_empty() else "error"):
+		"": return {} if needs_reader() else kept
+		"whisper":
+			if answers != null: kept.answers = asked.to
+			return kept.merged({ to = asked.to, is_party = false }, true)
+		"partychat": return kept.merged({ to = {}, is_party = true }, true)
+	kept.erase("to")
+	return kept
+
+# Whether a line from before can still go to whom it was for
+static func can_go_again(line: Dictionary) -> bool:
+	var state := UiState.the
+	if not line.has("to"): return true
+	if line.is_party: return state.party and line.begun_in == state.party.id
+	return is_there(line.to) if line.to else not state.is_in_menu()
+
+# Whether someone can be written to right now
+static func is_there(one: Dictionary) -> bool:
+	if "blocked" in [Ui.game.relation_to(one.id), Ui.game.relation_to(one.get("friend", ""))]: return false
+	return UiState.the.players.has(one.id) or UiState.the.friends.get("friends", []).any(func(known: Dictionary) -> bool: return known.id == one.get("friend") and known.isOnline)
+
+# How few read what's written to whoever is picked: everyone, the party, or only one
+static func secrecy_of(to: Dictionary, is_party: bool) -> int: return 2 if to else 1 if is_party else 0
+
 # --- Sending
 
 # Whether others see that the player writes `text`: { on, to: the id of the only one who does, or "" }. Not for commands, nor for
@@ -307,7 +347,7 @@ static func _is_lost(asked: Dictionary, line: String) -> bool:
 
 # What comes of a typed line: { text: what stays in the field, closes: whether the chat is done }
 static func send(line: String) -> Dictionary:
-	if Time.get_ticks_msec() - _asked_at < READING: return { text = line, closes = false }
+	if is_asking(): return { text = line, closes = false }
 	var asked := Commands.read(line, others(), circle())
 	if asked.has("error"):
 		tell(asked.error, "error")
@@ -449,6 +489,17 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 # What a line up to the cursor could become, see Commands.suggest
 static func suggest(typed: String) -> Array[Dictionary]:
 	return Commands.suggest_readers(typed, circle()) if needs_reader() and not typed.begins_with("/") else Commands.suggest(typed, others_for(typed), circle())
+
+# The whole line that one of them stands for if picking it does what it says, or "". Those that only write something don't count.
+static func line_of(picked: Dictionary) -> String:
+	match picked.kind:
+		"time", "weather", "season", "friend", "party", "dance": return "/%s %s" % [picked.kind, picked.word]
+		"emote": return "/" + picked.word
+		"food": return "/cook " + picked.word
+		"zone": return "/time " + picked.place
+		"value": return "/gamerules %s %s" % [picked.rule, picked.value]
+		"command": return "/" + picked.command.name
+	return ""
 
 # Finishes the typed text with one of them: { text, at: where the cursor goes, closes }
 static func complete(picked: Dictionary, typed: String, rest: String) -> Dictionary:
