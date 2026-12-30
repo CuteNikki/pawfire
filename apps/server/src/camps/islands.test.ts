@@ -29,63 +29,86 @@ function begin() {
   const made: number[] = [];
   const open = () => {
     const camp = new Camp(undefined, undefined, undefined, about, { account: 'anna' });
+    let { seed } = camp.about;
     camp.onEdit = () => {
-      made.push(camp.about.seed);
+      if (camp.about.seed === seed) return;
+      made.push((seed = camp.about.seed));
       clock.now += TAKES;
     };
     return camp;
   };
+  /** As if the owner had picked it at the camp or in the menu. */
+  const pick = (camp: Camp, details: CampDetails) => islands.pick(camp, details, (rest) => camp.change(rest, []));
   const pass = (ms: number) => {
     for (const end = clock.now + ms; clock.now < end; clock.now += TICK) islands.goOn();
   };
-  return { islands, made, open, pass, clock };
+  return { islands, made, open, pick, pass, clock };
 }
 
 test('whoever picks many islands at once gets the last one, and the server goes on meanwhile', () => {
-  const { islands, made, open, pass, clock } = begin();
+  const { islands, made, open, pick, pass, clock } = begin();
   const camp = open();
-  for (let seed = 2; seed <= 41; seed++) expect(islands.pick(camp, withSeed(seed))).toBe(true);
+  for (let seed = 2; seed <= 41; seed++) pick(camp, withSeed(seed));
   expect(made).toEqual([2]);
   expect(clock.now).toBe(TAKES);
-  expect(islands.wantedAt(camp)).toEqual(withSeed(41));
+  expect(islands.wantedAt(camp)).toEqual({ island: 'huge', seed: 41 });
   pass(2000);
   expect(made).toEqual([2, 41]);
   expect(islands.wantedAt(camp)).toBeNull();
 });
 
 test('someone who never stops takes only a part of the time', () => {
-  const { islands, made, open, clock } = begin();
+  const { made, open, pick, clock } = begin();
   const camp = open();
   const minute = 60_000;
-  for (let seed = 2; clock.now < minute; seed++, clock.now += TICK) islands.pick(camp, withSeed(seed));
+  for (let seed = 2; clock.now < minute; seed++, clock.now += TICK) pick(camp, withSeed(seed));
   // Those at once, and then one every three seconds
   expect(made.length).toBeLessThanOrEqual(5 + minute / 3000);
   // Many of them at once don't take more than a third
   const camps = Array.from({ length: 30 }, open);
   const before = made.length;
   for (const end = clock.now + minute; clock.now < end; clock.now += TICK)
-    for (const one of camps) islands.pick(one, withSeed(clock.now + 1));
+    for (const one of camps) pick(one, withSeed(clock.now + 1));
   expect((made.length - before) * TAKES).toBeLessThanOrEqual(minute / 3 + TAKES);
 });
 
 test('an island every few seconds is there right away, for as long as someone likes', () => {
-  const { islands, made, open, pass } = begin();
+  const { made, open, pick, pass } = begin();
   const camp = open();
   for (let seed = 2; seed <= 100; seed++) {
-    islands.pick(camp, withSeed(seed));
+    pick(camp, withSeed(seed));
     expect(made.at(-1)).toBe(seed);
     pass(3000 - TAKES);
   }
 });
 
 test('whoever goes back to the island they are on stays there', () => {
-  const { islands, made, open, pass } = begin();
+  const { made, open, pick, pass } = begin();
   const camp = open();
-  islands.pick(camp, withSeed(2));
-  islands.pick(camp, withSeed(3));
-  expect(islands.pick(camp, withSeed(2))).toBe(false);
+  pick(camp, withSeed(2));
+  pick(camp, withSeed(3));
+  pick(camp, withSeed(2));
   pass(10_000);
   expect(made).toEqual([2]);
+});
+
+test('only the island waits, and nothing else that changes meanwhile is lost', () => {
+  const { islands, made, open, pick, pass } = begin();
+  const camp = open();
+  pick(camp, withSeed(2));
+  // At once, although the island isn't there yet
+  pick(camp, { ...withSeed(3), size: 8 });
+  expect(camp.about).toMatchObject({ seed: 2, size: 8 });
+  // The menu at the camp still says 2 with everything, and the owner's own menu says 3 already
+  pick(camp, { ...withSeed(2), size: 8, name: 'Foxes' });
+  expect(islands.wantedAt(camp)).toEqual({ island: 'huge', seed: 3 });
+  pick(camp, { ...withSeed(3), size: 8, name: 'Foxes', tags: ['chill'] });
+  expect(islands.wantedAt(camp)).toEqual({ island: 'huge', seed: 3 });
+  // As when a camp moderator does it
+  camp.change({ ...camp.about, name: 'Otters' }, []);
+  pass(10_000);
+  expect(made).toEqual([2, 3]);
+  expect(camp.about).toEqual({ ...about, seed: 3, size: 8, name: 'Otters', tags: ['chill'] });
 });
 
 test("a camp's owner gets the last island they picked, from the menu and at the camp, and nobody else picks any", async () => {

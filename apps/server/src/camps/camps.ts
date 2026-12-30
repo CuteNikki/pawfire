@@ -134,7 +134,7 @@ export class Camps {
     const camp = code ? await this.find(code) : null;
     if (!camp) return null;
     camp.change(null, changes);
-    if (details && !this.islands.pick(camp, details)) camp.change(details, []);
+    if (details) this.islands.pick(camp, details, (rest) => camp.change(rest, []));
     // Their own menu goes on with what they picked, also if the camp isn't there yet
     const about = { ...listingOf(camp), ...this.islands.wantedAt(camp) };
     return { camp: about, sky: camp.savedSky(), now: Date.now(), hasTeam: true };
@@ -143,8 +143,9 @@ export class Camps {
   /** Someone at a camp wants it to be different. Only its owner can take it to another island. */
   changeFrom(camp: Camp, player: string, account: string | null, event: Extract<ClientEvent, { type: 'details' }>) {
     const { details } = event;
-    const isOwners = camp.isOwnedBy(account) && isSizeFor(camp.about, details.size);
-    if (!isOwners || !this.islands.pick(camp, details)) camp.handle(player, event);
+    if (camp.isOwnedBy(account) && isSizeFor(camp.about, details.size))
+      this.islands.pick(camp, details, (rest) => camp.handle(player, { ...event, details: rest }));
+    else camp.handle(player, event);
   }
 
   /** Makes someone's camp, with the sky they want. Null if they have one already. */
