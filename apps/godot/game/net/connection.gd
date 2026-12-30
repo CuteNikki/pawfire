@@ -34,8 +34,10 @@ const REASONS := {
 	Protocol.CLOSE_ELSEWHERE: "elsewhere",
 }
 const UNREACHABLE := "unreachable"
+# What is done about someone that sends them out. The server says so and closes a moment later, and doesn't listen until then.
+const ENDS := { game = Protocol.CLOSE_BANNED, kick = Protocol.CLOSE_KICKED }
 # Who sent someone out is only in the server's words. Godot forgets the messages that come together with the end of a connection,
-# so what the server says about it right before that is never heard.
+# so what older servers say about it right before that is never heard.
 const BY_MODERATOR := "They were sent out"
 const SENT_OUT := "sent-out"
 # What is written, which nobody wants to write again
@@ -159,6 +161,7 @@ func hear(event: Dictionary, now: float) -> void:
 		var again := unsent
 		unsent = []
 		for one in again: send(one)
+	elif event.type == "measure" and not event.lifted and ENDS.has(event.measure) and line: closed(ENDS[event.measure], BY_MODERATOR)
 
 func closed(code: int, why := "") -> void:
 	patience_ends_at = 0

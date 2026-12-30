@@ -362,13 +362,15 @@ func look_after_the_game() -> void:
 	await says(ada, "Dev brought you here")
 	is_equal(await dev.moderation.take_measure({ player = cat.you }, "Cat", { measure = "kick", reason = "spam", note = "" }), true, "sent out")
 	await until(func() -> bool: return cat.phase == "menu", "and in the menu")
-	is_equal(cat.error, Session.ERRORS.sent_out, "by a game moderator, and not by an owner")
+	is_equal(cat.error, Session.ERRORS.sent_out + " Reason: Spam", "by a game moderator, and not by an owner, and why")
 	await pick_a_game_moderator()
 	await share_benchmarks()
 	is_equal(await dev.moderation.take_measure({ player = bee.you }, "Bee", { measure = "game", reason = "other", note = "a test", hours = Moderation.BAN_HOURS[0] }), true, "banned")
 	await until(func() -> bool: return bee.phase == "menu", "and gone")
-	# Until when and why comes together with the end of the connection, which Godot hardly ever lets anyone hear
-	is_true(bee.error == Session.ERRORS.banned or bee.error.begins_with("You can't play until"), "and hears that: got %s" % bee.error)
+	is_true(bee.error.begins_with("You can't play until") and bee.error.ends_with("a test"), "and hears until when, and why: got %s" % bee.error)
+	bee.join()
+	await until(func() -> bool: return bee.phase == "menu", "nor gets in again")
+	is_true(bee.error.begins_with("You can't play until") and bee.error.ends_with("a test"), "for the same reason: got %s" % bee.error)
 
 # Bee helps with Ada's camp, and with nothing else
 func have_help_with_a_camp() -> void:

@@ -18,6 +18,7 @@ var swallows := false
 var connection: Connection
 var lost := 0
 var failures: Array[String] = []
+var heard: Array[String] = []
 var time := 0.0
 
 func run() -> void:
@@ -110,6 +111,7 @@ func run() -> void:
 	answers = true
 	await come("join")
 	await write_while_silent()
+	await hear_the_last_word()
 	connection.close()
 	ServerClock.film = NAN
 	Line.wait_for_closed()
@@ -144,6 +146,18 @@ func write_while_silent() -> void:
 	await go_on(2000)
 	is_equal(texts(), [], "nothing is said twice")
 
+func hear_the_last_word() -> void:
+	for measure: String in ["warn", "chat", "voice", "game", "kick"]:
+		if measure in ["game", "kick"]: await come("join")
+		say({ type = "measure", measure = measure, reason = "spam", note = "", until = null, lifted = false })
+		await go_on(2000)
+		var ends: String = { game = "banned", kick = Connection.SENT_OUT }.get(measure, "")
+		is_equal([failures, connection.line == null, heard[-1]], [[ends] if ends else [], ends != "", "measure"], "%s, with the server still holding on" % measure)
+	await come("join")
+	say({ type = "measure", measure = "game", reason = "spam", note = "", until = null, lifted = true })
+	await go_on(1000)
+	is_equal(failures, [], "a ban that's over ends nothing")
+
 func asked() -> int: return told.filter(func(event: Dictionary) -> bool: return event.type == "ping").size()
 
 func come(type: String, is_let_in := true) -> void:
@@ -154,6 +168,7 @@ func come(type: String, is_let_in := true) -> void:
 	lost = 0
 	connection = Connection.new(func(_again: bool) -> Dictionary: return { type = type, name = "Mochi", look = Looks.older_look(Looks.random_look(PawRandom.new(7).next)) }, "ws://127.0.0.1:%d/ws" % listener.get_local_port())
 	connection.lost.connect(func() -> void: lost += 1)
+	connection.heard.connect(func(event: Dictionary, _arrived: float) -> void: heard.append(event.type))
 	connection.failed.connect(func(reason: String) -> void: failures.append(reason))
 	await until(func() -> bool: return connection.has_greeted and not told.is_empty(), "greeted as " + type)
 	if is_let_in:
