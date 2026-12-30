@@ -108,7 +108,8 @@ func _press_in(layer: Control, button: StringName) -> void:
 	var focused := _focused(layer)
 	match button:
 		&"south":
-			# Nobody presses what they can't see
+			# Nobody presses what they can't see, nor what has just taken the place of what they pressed
+			if Time.get_ticks_msec() - _went_on < AccountPage.TWICE: return
 			if focused and not is_in_sight(focused): UiScroll.bring_into_view(focused)
 			elif focused is Button:
 				if not focused.disabled: focused.pressed.emit()
@@ -265,10 +266,56 @@ static func nearest(from: Control, controls: Array[Control], way: Vector2) -> Co
 		best = control
 	return best
 
+# --- What had the focus may go away, by pressing it or by itself. It goes on with what's there instead, as the next press would
+# begin at the top otherwise.
+
+# How many frames it takes until a page has what's new on it, and how many until it's looked for again
+const MADE := 3
+const AGAIN := 30
+var _was_on: Control
+var _was_in: UiScroll
+var _was_at := Rect2()
+var _without := 0
+var _went_on := -AccountPage.TWICE
+
+func _keep_focus(layer: Control) -> void:
+	if layer != _was_on: _without = 0
+	_was_on = layer
+	if Ui.device != &"pad" or not layer or layer == ui.menu and ui.menu.is_unasked: return
+	var on := layer.get_viewport().gui_get_focus_owner()
+	if on:
+		_without = 0
+		_was_at = on.get_global_rect()
+		_was_in = _list_of(on)
+		return
+	_without += 1
+	if _without != MADE and _without % AGAIN: return
+	# What a page begins with, if that doesn't take them away from what they see
+	var first := Menu.first_in(layer)
+	if not first: return
+	var next := first if _list_of(first) != _was_in or is_in_sight(first) else _closest()
+	_went_on = Time.get_ticks_msec()
+	if not next and layer == ui.menu: ui.menu.focus_first()
+	else: _take(next if next else first)
+
+# The closest to where they were that can be seen in the same list and isn't rash, or null
+func _closest() -> Control:
+	var best: Control = null
+	var least := INF
+	for one in controls_in(_was_in):
+		if one is UiButton and one.is_rash or not is_in_sight(one): continue
+		var box := one.get_global_rect()
+		var away := (_was_at.get_center().clamp(box.position, box.end) - _was_at.get_center()).length()
+		if away >= least: continue
+		least = away
+		best = one
+	return best
+
 # --- The sticks
 
 func _process(seconds: float) -> void:
 	var layer := ui.layer()
+	_keep_focus(layer)
 	var wheel := ui.hud.wheel()
 	Pad.mode = &"look" if ui.is_dressing() else &"menu" if layer or wheel else &"play"
 	if not Input.get_connected_joypads(): return

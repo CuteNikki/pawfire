@@ -65,6 +65,7 @@ func run() -> void:
 	await _stays_in()
 	await _asks_in_sight()
 	await _into_lists()
+	await _goes_on()
 	ui.queue_free()
 	await process_frame
 
@@ -332,6 +333,71 @@ func _into_lists() -> void:
 	await _settle()
 	ui.set_device(&"keys")
 	root.size = before
+
+# What a controller was on may be gone by itself or by pressing it. It's never nowhere, and doesn't press what's there now as well.
+func _goes_on() -> void:
+	var before := {}
+	for one: StringName in [&"party", &"party_invites", &"friends"]: before[one] = UiState.the.get(one)
+	ui.set_device(&"pad")
+	UiState.the.change({ &"party": {}, &"party_invites": [], &"phase": &"playing" })
+	ui.show_page(&"party")
+	await create_timer(LOOKS * 2).timeout
+	_called("Create a party").grab_focus()
+	var me := { id = "m1", name = "Shot", look = UiExample.ginger, player = "p1", isOnline = true, inMenu = false, camp = null }
+	UiState.the.change({ &"party": { id = "c", leader = "m1", you = "m1", members = [me], waiting = [], isPublic = false, comesAlong = true } })
+	await _settle()
+	is_true(_on() != "", "after creating a party it's on something")
+	is_true(not root.gui_get_focus_owner().get(&"is_rash"), "which does nothing at once, but was %s" % _on())
+	game.did.clear()
+	_called("Leave party").grab_focus()
+	await _settle()
+	UiState.the.change({ &"party": {} })
+	await _settle()
+	is_equal(_on(), "Create a party", "after leaving it, it's on what's there instead")
+	var pressed := [0]
+	_called("Create a party").pressed.connect(func() -> void: pressed[0] += 1)
+	ui._pad._press_in(ui.menu, &"south")
+	is_equal(pressed[0], 0, "but the same press twice doesn't do that, too")
+	await create_timer(AccountPage.TWICE / 1000.0 + LOOKS).timeout
+	ui._pad._press_in(ui.menu, &"south")
+	is_equal(pressed[0], 1, "and a while later it does")
+	# In the middle of a long list, it stays there
+	var many := range(20).map(func(i: int) -> Dictionary: return UiExample.friend("f%d" % i, "Friend %d" % i, UiExample.fox))
+	UiState.the.change({ &"friends": UiState.the.friends.merged({ friends = many, asking = [], asked = [], blocked = [] }, true) })
+	ui.show_page(&"friends")
+	await _settle()
+	var middle := _called("More about Friend 10")
+	middle.grab_focus()
+	await _settle()
+	var list := PadInput._list_of(middle)
+	var at := list.scroll_vertical
+	is_true(at > 0, "it's in the middle of the list")
+	UiState.the.change({ &"friends": UiState.the.friends.merged({ friends = many.filter(func(one: Dictionary) -> bool: return one.name not in middle.accessibility_name) }, true) })
+	await _settle()
+	var on := root.gui_get_focus_owner()
+	is_true(on != null and on != middle and PadInput.is_in_sight(on) and absi(list.scroll_vertical - at) < list.size.y / 2, "with one of them gone, it goes on next to that: on %s, %d from there" % [_on(), list.scroll_vertical - at])
+	# The benchmark takes the place of the menu, and gives it back
+	ui.menu.close()
+	UiState.the.change({ &"phase": &"menu" })
+	await _settle()
+	for state: Array in [[&"before", "Start"], [&"result", "Copy report"]]:
+		var benchmark := UiExample.benchmark(state[0])
+		ui.add_child(benchmark)
+		ui.instead = benchmark
+		await _settle()
+		is_equal(_on(), state[1], "the benchmark, %s, begins on something" % state[0])
+		ui.instead = null
+		benchmark.queue_free()
+		await _settle()
+		is_equal(_on(), "Play now", "and so does the menu after it")
+	# Those who use keys see nothing by itself
+	ui.set_device(&"keys")
+	root.gui_release_focus()
+	await _settle()
+	is_equal(_on(), "", "nothing comes by itself with keys")
+	ui.menu.close()
+	UiState.the.change(before.merged({ &"phase": &"playing" }))
+	await _settle()
 
 func _called(words: String) -> UiButton:
 	for one: UiButton in ui.find_children("*", "UiButton", true, false): if one.accessibility_name == words and one.is_visible_in_tree(): return one
