@@ -33,6 +33,8 @@ describe.skipIf(!url)('the server', () => {
   const sql = new SQL(url ?? '');
   let folder: string;
   let server: Bun.Subprocess<'ignore', 'pipe', 'inherit'>;
+  /** A voice server where nobody is. */
+  let voices: Bun.Server<undefined>;
   let address: string;
 
   beforeAll(async () => {
@@ -40,6 +42,7 @@ describe.skipIf(!url)('the server', () => {
     await database.get();
     // Where nobody keeps any settings
     folder = await mkdtemp(join(tmpdir(), 'server-'));
+    voices = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => Response.json({ rooms: [] }) });
     server = Bun.spawn([process.execPath, join(import.meta.dir, 'index.ts')], {
       cwd: folder,
       env: {
@@ -51,6 +54,9 @@ describe.skipIf(!url)('the server', () => {
         DISCORD_CLIENT_SECRET: 'secret',
         DEVELOPERS: 'dev',
         SESSIONS_EVERY: String(MOMENT),
+        LIVEKIT_URL: `ws://127.0.0.1:${voices.port}`,
+        LIVEKIT_API_KEY: 'key',
+        LIVEKIT_API_SECRET: 'a-secret-that-is-long-enough-for-it',
       },
       stdin: 'ignore',
       stdout: 'pipe',
@@ -70,7 +76,13 @@ describe.skipIf(!url)('the server', () => {
   });
   afterAll(async () => {
     server.kill();
-    await Promise.all([server.exited, database.close(), sql.close(), rm(folder, { recursive: true })]);
+    await Promise.all([
+      voices.stop(true),
+      server.exited,
+      database.close(),
+      sql.close(),
+      rm(folder, { recursive: true }),
+    ]);
   });
 
   const until = async (is: () => boolean) => {
@@ -405,6 +417,40 @@ describe.skipIf(!url)('the server', () => {
     expect(heard()).toBe(count);
     expect(annas.get('left').length).toBe(1);
     annas.close();
+  });
+
+  test('whoever vanishes, listens or shows themselves gets one pass for that, which says what it is', async () => {
+    const [dev, mod, anna] = [await person('dev'), await person('mod', true), await person('anna')];
+    const [mods, annas] = [await connect(mod), await connect(anna)];
+    await mods.join(null);
+    const player = await annas.join(null);
+    await Bun.sleep(MOMENT);
+    expect((await ask(mod, 'POST', 'reports', { player, reason: 'voice', note: '' })).status).toBe(200);
+    const { reports } = (await ask(mod, 'GET', 'moderation')).body as { reports: { id: string }[] };
+    const passes = async (does: () => unknown) => {
+      const { length } = mods.get('voice');
+      await does();
+      await Bun.sleep(MOMENT);
+      return mods
+        .get('voice')
+        .slice(length)
+        .map((pass) => [pass.listensOnly, pass.unseen]);
+    };
+    const [seen, hidden, listening] = [
+      [false, false],
+      [true, false],
+      [true, true],
+    ];
+    const ghost = (more: { hidden?: boolean; flying?: boolean }) => passes(() => mods.does({ type: 'ghost', ...more }));
+    const listen = () => passes(() => mods.does({ type: 'look-into', report: reports[0]?.id ?? '' }));
+    expect(await ghost({ hidden: true })).toEqual([hidden]);
+    expect(await ghost({ flying: true })).toEqual([]);
+    expect(await listen()).toEqual([listening]);
+    expect(await ghost({ hidden: false })).toEqual([seen]);
+    expect(await listen()).toEqual([listening]);
+    // Nobody goes on being unseen who doesn't look after the game anymore
+    expect(await passes(() => ask(dev, 'DELETE', `moderation/game-moderators/${mod.id}`))).toEqual([seen]);
+    for (const { close } of [mods, annas]) close();
   });
 
   test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {

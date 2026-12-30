@@ -413,7 +413,7 @@ describe.skipIf(!url)('moderation', () => {
 
   test('someone looks into a report without being seen, and only listens if it is about a voice', async () => {
     const given: string[] = [];
-    moderation.onListening = (player) => void given.push(`${player} ${moderation.listens(player)}`);
+    moderation.onUnseen = (player) => void given.push(`${player} ${moderation.listens(player)}`);
     const mod = visit('mod');
     const anna = visit('anna', annas);
     visit('ben', annas);

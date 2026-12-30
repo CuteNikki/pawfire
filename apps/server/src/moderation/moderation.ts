@@ -107,8 +107,8 @@ export class Moderation {
   private cleanAt = 0;
   /** Hears when an account has to be given other passes for the voice chat. */
   onVoice: (account: string) => void = () => {};
-  /** Hears when a player may listen without being seen, or not anymore. */
-  onListening: (player: string) => void = () => {};
+  /** Hears when a player may be unseen or listen that way from now on, or not anymore. */
+  onUnseen: (player: string) => void = () => {};
   /** Hears of reports about what someone says in the voice chat, for that to be kept: whom it's about, and who it's from. */
   onVoiceReport: (report: string, about: Presence, from: Presence) => void = () => {};
   /** The reports about voices that someone looks into, by their accounts. Only then can they listen without being seen. */
@@ -308,7 +308,7 @@ export class Moderation {
     if (report !== null) this.listening.set(account, report);
     else this.listening.delete(account);
     if (listened === (report !== null)) return;
-    for (const { visitor, player } of this.visits.values()) if (visitor?.id === account) this.onListening(player);
+    for (const { visitor, player } of this.visits.values()) if (visitor?.id === account) this.onUnseen(player);
   }
 
   /** Someone who looks after the game goes to whom a report is about, without being seen. False if they aren't there. */
@@ -601,15 +601,16 @@ export class Moderation {
     if (!(await this.store.setGameModerator(account, on))) return;
     const [whom, developer] = await Promise.all([this.store.whoIs(account), this.nameOf(by)]);
     this.note(by, { action: on ? 'pick-game-moderator' : 'drop-game-moderator', whom });
-    if (!on) this.listenFor(account, null);
     const role = on ? 'moderator' : null;
     for (const one of this.everyone)
       if (one.visitor?.id === account && one.visitor.role !== 'developer') one.visitor = { ...one.visitor, role };
     for (const visit of this.visits.values()) {
       if (visit.visitor?.id !== account || visit.visitor.role === 'developer') continue;
       visit.camp.setRole(visit.player, role, true);
+      this.onUnseen(visit.player);
       if (on) visit.send({ type: 'reports', open: await this.store.countReports(), news: null });
     }
+    if (!on) this.listenFor(account, null);
     // The others who look after the game notice at once if that was a mistake
     for (const { visitor, send } of this.everyone)
       if (visitor?.role && visitor.id !== account) send({ type: 'game-moderator', on, ...whom, by: developer });
