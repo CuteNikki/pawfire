@@ -193,6 +193,7 @@ var updates: CampUpdates
 # Those to the camp, to friends elsewhere and to the party are counted apart
 var paces: Dictionary[StringName, ChatPace] = { &"camp": ChatPace.new(), &"friend": ChatPace.new(), &"party": ChatPace.new() }
 var sounds: SessionSounds
+var comings: Comings
 
 var connection: Connection
 # To the camp the player is on their way to, while they are still at another one
@@ -238,6 +239,7 @@ func _init(its_storage := Storage.new(), origin := ServerAddress.origin) -> void
 	voices = VoiceCalls.new(self)
 	updates = CampUpdates.new(self)
 	sounds = SessionSounds.new(self)
+	comings = Comings.new(self)
 	lobby = Lobby.new(self)
 	var first := accounts.first_state()
 	for part: String in first: set(part, first[part])
@@ -264,6 +266,7 @@ func step() -> void:
 	names.step(now)
 	accounts.step(now)
 	typing.step(now)
+	comings.step(now)
 	if new_year.begins(now) and camp:
 		chat.add_line("", "Happy New Year!", "news")
 		year_began.emit(clock.time(), clock.time() - NewYear.since_midnight())
@@ -351,6 +354,7 @@ func leave(why := "") -> void:
 	update({ phase = "menu", error = why, whisper_to = anywhere(whisper_to), camp = {}, light = false, ghost = { hidden = false, flying = false }, reports = 0 })
 
 func clear_camp() -> void:
+	comings.forget()
 	players = {}
 	motions = {}
 	numbered = {}

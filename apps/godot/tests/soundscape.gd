@@ -101,7 +101,12 @@ func _company(session: Session) -> void:
 	session.update({ friends = { friends = [{ id = "f", player = "cleo", isOnline = true }] } })
 	is_equal(sounds, [&"joined"], "which is only heard once")
 	session.update({ friends = { friends = [{ id = "f", player = null }] } })
-	is_equal(hear.call({ type = "left", id = "cleo" }), [&"left"], "and leaves, also if that's known already")
+	var stays_away := func() -> Array[StringName]:
+		sounds.clear()
+		session.comings.step(ServerClock.here() + Comings.BACK_WITHIN)
+		return sounds.duplicate()
+	hear.call({ type = "left", id = "cleo" })
+	is_equal(stays_away.call(), [&"left"], "and leaves, also if that's known already")
 	session.update({ party = { members = [{ id = "m", player = "dan" }] } })
 	is_equal(comes.call("dan", 3), [&"joined"], "someone of the party")
 	session.arrivals = {}
@@ -111,6 +116,22 @@ func _company(session: Session) -> void:
 	is_equal(sounds, [], "whoever was there before the player")
 	session.camp = { about = { code = "abc" } }
 	is_equal(comes.call("eve", 4), [&"joined"], "anyone at a camp of one's own")
+	var lines := func() -> Array: return session.chat.lines.slice(-2).map(func(line: Dictionary) -> String: return line.tone)
+	is_equal(lines.call()[-1], "joined", "with a line")
+	session.chat.clear()
+	# A bad connection, or someone who can't decide
+	var all: Array[StringName] = []
+	for i in 14:
+		all += hear.call({ type = "left", id = "eve" })
+		session.comings.step(ServerClock.here() + Comings.BACK_WITHIN / 2)
+		all += comes.call("eve", 4)
+	is_equal([all, stays_away.call(), lines.call()], [[], [], []], "but nobody hears or reads of a moment away")
+	is_equal(hear.call({ type = "left", id = "eve" }), [], "nor right away that they left")
+	is_equal([stays_away.call(), lines.call()], [[&"left"], ["left"]], "only once they stay away")
+	is_equal([comes.call("eve", 4), lines.call()], [[&"joined"], ["left", "joined"]], "and after that, they come anew")
+	hear.call({ type = "left", id = "eve" })
+	session.clear_camp()
+	is_equal(stays_away.call(), [], "at another camp, nobody hears of it")
 
 func interface() -> void:
 	var after := func(names: Array) -> Array[StringName]:

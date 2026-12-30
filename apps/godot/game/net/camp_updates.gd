@@ -37,13 +37,12 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 		"pings": session.update({ pings = event.pings })
 		"joined":
 			add_player(event.player)
-			session.arrivals[event.player.id] = arrived
+			if session.comings.came(event.player): session.arrivals[event.player.id] = arrived
 			session.sounds.greet()
 			session.changed.emit(&"players")
-			if not session.is_at_hub(): session.chat.add_about(session.chat.who_is(event.player.id, event.player.name, event.player.look), "{name} joined", "joined")
 		"left":
 			if not one: return
-			if not session.is_at_hub(): session.chat.add_about(session.chat.who_is(event.id, one.name), "{name} left", "left")
+			session.comings.left(one)
 			session.players.erase(event.id)
 			session.motions.erase(event.id)
 			session.arrivals.erase(event.id)
@@ -184,6 +183,7 @@ func be_welcomed(event: Dictionary, arrived: float) -> void:
 	session.numbered = {}
 	session.arrivals = {}
 	session.close_here = {}
+	session.comings.forget()
 	session.lit = {}
 	session.tables = []
 	session.clock = ServerClock.new()
