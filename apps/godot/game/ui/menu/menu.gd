@@ -174,7 +174,7 @@ func _gap(which: StringName) -> int:
 	return 16 if which == &"character" else 12 if Ui.is_small() and which == &"list" else 20
 
 func _sheet(which: StringName) -> Array:
-	# The sign at the top lies behind it
+	# The sign at the top would lie behind it
 	var lost: Variant = H.text(Hud.LOST, &"Problem") if UiState.the.is_lost() else null
 	var content := H.column([_heading(which) if which != &"list" else null, lost, _page(which)], _gap(which))
 	if _is_home(): return [_frame(which, content, { &"most": Vector2(4096, Ui.room().y * CHARACTER_HIGH) } if which == &"character" and Ui.is_narrow() else {}, &"MenuPage" if Ui.is_small() and which != &"character" else &"MenuHome")]

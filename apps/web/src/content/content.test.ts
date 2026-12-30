@@ -160,6 +160,28 @@ test('the keyboard has every key of the game', () => {
   }
 });
 
+test("the phone's table has every button of the game", () => {
+  const LOOKS: Record<string, string> = {
+    users: 'Number of players',
+    flame: 'Flame',
+    smile: 'Smiley',
+    'message-circle': 'Speech bubble',
+    menu: 'Three lines',
+    snowflake: 'Snowflake',
+    'chevrons-up': 'Arrow up',
+    'chevrons-down': 'Arrow down',
+  };
+  const icons = [...read('ui/hud/hud.gd').matchAll(/(?:HudButton\.of|button\.call)\(&"([\w-]+)"/g)].map(
+    ([, icon = '']) => icon,
+  );
+  expect(icons.toSorted()).toEqual(Object.keys(LOOKS).toSorted());
+
+  const shown = CONTROLS.find(({ id }) => id === 'phone')?.rows.flatMap(({ keys }) =>
+    keys.map((key) => key.split(',')[0]),
+  );
+  for (const icon of icons) expect(shown).toContain(LOOKS[icon]);
+});
+
 test('the download page knows where the program keeps things', () => {
   const page = readFileSync(join(import.meta.dir, '../app/download/page.tsx'), 'utf8');
   const project = readFileSync(join(GAME, '../project.godot'), 'utf8');

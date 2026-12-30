@@ -90,7 +90,7 @@ declare global {
       areComing: boolean;
       /** Whether pictures may stop for as long as one is made. */
       stops: boolean;
-      /** How far those that are coming are, from 0 to 1, for the loading screen. */
+      /** How far those are that someone waits for before they can start, from 0 to 1, for the loading screen. */
       part: number;
       prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How, samples: number, played: boolean): void;
       made(): number;
@@ -704,6 +704,8 @@ class Warmer {
 /** All that's recorded, and what works on it: null where there's nothing to do that with. */
 let recorded: Promise<{ compiler: Compiler; programs: Program[] } | null> = Promise.resolve(null);
 let round = 0;
+/** How much of the work on each of them is done by now. */
+const worked = new Map<Program, number>();
 window.pawfireShaders = {
   areComing: false,
   stops: false,
@@ -771,6 +773,9 @@ const isFor = ({ season, shadows, scaled, phone, played }: Look, program: Progra
   (program.scaled ?? scaled) === scaled &&
   (program.phone ?? phone) === phone;
 
+/** How long one takes about, for the loading screen: as long to compile as to finish it for each way that it's drawn with. */
+const workOf = ({ draws = [] }: Program, { scaled, phone }: Look) => 1 + draws.filter((kinds, i) => i % 2 === 1 && kinds & kindOf(scaled, phone)).length;
+
 /** Those to make, in groups: what's needed soonest is done with everything before the others begin. */
 function choose(programs: Program[], look: Look, how: How) {
   const inTime = (time: Program['first']) => programs.filter(({ first }) => first === time);
@@ -795,13 +800,21 @@ async function prepare(look: Look, how: How, isAhead = false) {
     let until = from + works;
     const isPhone = isPhoneLike(look);
     const groups = choose(all.programs, look, how);
-    const count = groups.flat().length;
-    // Each has two turns
-    let done = 0;
-    const tell = () => (window.pawfireShaders.part = done++ / (count * 2));
+    // What the menu shows is a part of what most come by, and nobody starts before all of that is there
+    const awaited = new Set((how === 'first' ? choose(all.programs, look, 'usual') : groups).flat());
+    const sum = (count: (program: Program) => number) => [...awaited].reduce((so, program) => so + count(program), 0);
+    const work = sum((program) => workOf(program, look));
+    let done = sum((program) => Math.min(worked.get(program) ?? 0, workOf(program, look)));
+    const tell = (program: Program, now: number) => {
+      const before = worked.get(program) ?? 0;
+      if (before >= now) return;
+      worked.set(program, now);
+      done += now - before;
+      window.pawfireShaders.part = done / work;
+    };
     const make = async (program: Program) => {
-      tell();
       if (all.compiler.begin(program)) await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : program.rare ? AT_ONCE_SELDOM : AT_ONCE);
+      tell(program, 1);
       // Whatever was asked for since then takes these too
       if (mine !== round || performance.now() < until) return;
       await pause();
@@ -824,8 +837,8 @@ async function prepare(look: Look, how: How, isAhead = false) {
       }
       await all.compiler.wait();
       for (const program of group) {
-        tell();
         if (!(await all.compiler.warm(program, look, isWanted))) return;
+        tell(program, workOf(program, look));
       }
     }
     all.compiler.about.took += performance.now() - from;

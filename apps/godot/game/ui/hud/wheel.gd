@@ -207,7 +207,8 @@ func _hear_mouse(event: InputEventMouse) -> void:
 			_point(maxi(on, -1))
 			if on == -2: close()
 		elif on == _pressed_on and on != -2:
-			if slices()[on].get("is_off", false) if on >= 0 else not _group and not middle.has("does"): return
+			# A wheel opens around the mouse, where a click that does nothing should close nothing either. Fingers come there on purpose.
+			if slices()[on].get("is_off", false) if on >= 0 else not _group and not middle.has("does") and Ui.device != &"touch": return
 			# If that closes it, only that is heard
 			Ui.sound(&"click")
 			if on >= 0: _pick(on)

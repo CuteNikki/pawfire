@@ -73,7 +73,7 @@ function Part({ chapter: { id, title, text, points, film }, isTurned }: { chapte
 export default function Page() {
   return (
     <>
-      <PageHeader title='The game' picture='game'>
+      <PageHeader title='The game' picture='game' isCloser>
         No quests, no levels, nothing to win. An island, a campfire, and whoever sits down next to you.
       </PageHeader>
       {CHAPTERS.map((chapter, i) => (
