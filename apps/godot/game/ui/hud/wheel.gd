@@ -48,6 +48,8 @@ var _settled_at := 0
 var _center := Vector2.ZERO
 var _is_in_middle := true
 var _grown := 1.0
+# The fingers that came down on it
+var _fingers: Dictionary[int, bool] = {}
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -150,7 +152,10 @@ func _input(event: InputEvent) -> void:
 	if is_queued_for_deletion(): return
 	if event is InputEventKey: _hear_key(event)
 	elif event is InputEventMouse: _hear_mouse(event)
-	elif event is InputEventScreenTouch or event is InputEventScreenDrag: get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
+		# One that was there before goes on with what it does, such as walking
+		if event is InputEventScreenTouch and event.pressed: _fingers[event.index] = true
+		if event.index in _fingers: get_viewport().set_input_as_handled()
 
 func _hear_key(event: InputEventKey) -> void:
 	var code := Keys.code_of(event)

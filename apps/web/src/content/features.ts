@@ -99,7 +99,7 @@ export const CHAPTERS: readonly Chapter[] = [
     id: 'camp',
     title: 'Your own camp',
     icon: 'Tent',
-    text: 'Sign in with Discord and make a camp, on an island that is only yours. Send your friends the link, and they come straight to your fire.',
+    text: 'Sign in with Discord and make a camp, on an island you like. Send your friends the link, and they come straight to your fire.',
     points: [
       { title: 'Your island', text: 'Small, medium, large or huge. Try new ones until you like what you see.' },
       { title: 'Who can come', text: 'Only those you invite, or everyone.' },

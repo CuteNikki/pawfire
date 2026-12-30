@@ -28,12 +28,13 @@ const QUESTIONS = [
     id: 'updates',
     question: 'How do I get updates?',
     answer:
-      'You just start the game. The browser always has the newest version. The program looks for a new one when it starts, and gets it by itself.',
+      'You just start the game. The browser always has the newest version. The program looks for a new one when it starts, and gets it by itself. Once in a while, it asks you to download it again.',
   },
   {
     id: 'remove',
     question: 'How do I get rid of the program?',
-    answer: "Delete its folder. It doesn't install anything elsewhere, and only keeps your settings.",
+    answer:
+      "Delete the folder you unpacked, or on a Mac, Pawfire in your Applications. The game keeps your settings, your characters and its updates in another folder called Pawfire. On Windows, that's in %APPDATA%\\Godot\\app_userdata, on a Mac in ~/Library/Application Support/Godot/app_userdata, and on Linux in ~/.local/share/godot/app_userdata. Delete that one, too, if you don't want to keep anything.",
   },
 ];
 

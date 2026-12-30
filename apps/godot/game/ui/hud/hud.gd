@@ -54,6 +54,8 @@ func _hear(name: StringName) -> void:
 	if _wheel and not _is_available(_wheel_name): _wheel.close()
 	elif _wheel and _wheel_name == &"interact" and name in [&"neighbor", &"friends", &"party", &"muted", &"players", &"channels"]: _wheel.change(_entries())
 	if name == &"phase" and not is_playing(): close_all()
+	# Without a connection, loading the page again may be just what they want
+	if name == &"phase": BrowserPage.ask_to_leave(UiState.the.phase == &"playing")
 	if name == &"camp": _follow_camp()
 	if name == &"offer": KeyTurns.offer.follow(OfferButton.asks())
 	if name in [&"neighbor", &"friends", &"party", &"party_invites"]: _follow_accept()
@@ -285,7 +287,7 @@ static func ghost() -> Variant:
 	return H.panel(&"Sign", H.row([
 		H.row([H.icon(&"ear" if listens else &"eye-off"), H.label("Listening unseen" if listens else "Nobody sees you", &"Bold")], 6) if state.ghost.hidden else null,
 		H.row([H.icon(&"feather"), H.label("Flying", &"Bold")], 6) if state.ghost.flying else null,
-	], 12), { &"size_flags_horizontal": H.MIDDLE })
+	], 12), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE }))
 
 func _thumbs() -> Array:
 	var is_right: bool = Settings.of(&"walk_side") == &"left"
@@ -312,8 +314,9 @@ func render() -> Variant:
 	var is_quiet := has_menu or _wheel != null
 	# What there is to press in the world would only shine through a wheel
 	for slot: Control in [AboveWorld.neighbor_slot, AboveWorld.offer_slot]: slot.modulate.a = 0.0 if _wheel else 1.0
-	# Pages take all of the screen on phones, and these would peek out behind them
-	var is_behind := has_menu and Ui.is_narrow()
+	# On phones, whichever way they are held, pages and wheels take the room of these, which would peek out behind them or lie in front of
+	# who is dressed there. A phone that's upright has room for them above a wheel.
+	var is_behind := has_menu and Ui.is_small() or _wheel and Ui.is_flat()
 	var is_typing: bool = is_touch and props.ui.chat.is_open
 	const EDGE := 12.0
 	var top := edges(EDGE if Ui.is_small() else 16.0, EDGE)
@@ -325,10 +328,10 @@ func render() -> Variant:
 			# Small phones have no room for it in the row
 			H.row(_talk_button(&"party"), 0, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }) if is_touch and _has_talk(&"party") else null,
 			H.view(PartyList, {}, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
-		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"modulate": Color(1, 1, 1, 0.0 if is_typing or is_behind else 1.0) }),
+		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"visible": not (is_typing or is_behind) }),
 		H.made(placed(below, [
 			ghost() if not is_touch else null,
-			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
+			H.panel(&"Sign", H.label(LOST, &"Bold"), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })) if is_lost else null,
 			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,

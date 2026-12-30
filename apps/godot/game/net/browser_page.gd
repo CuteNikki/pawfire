@@ -15,6 +15,8 @@ static var preparing := 0
 static var is_covered := true
 # Whether the benchmark is open, which draws what nobody comes by otherwise
 static var is_benchmark := false
+# Whether the browser asks before the page is left, such as with its back button
+static var asks := false
 
 var window: JavaScriptObject
 # The browser forgets those that nobody holds on to
@@ -107,7 +109,16 @@ static func show_game() -> void:
 	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
 	if window.pawfireArrived: window.pawfireArrived()
 
-func go_to(path: String) -> void: window.location.assign(path)
+static func ask_to_leave(is_at_camp: bool) -> void:
+	asks = is_at_camp
+	if not OS.has_feature("web"): return
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	if window.pawfireAsks: window.pawfireAsks(is_at_camp)
+
+# Nobody has to be asked when it's what they pressed
+func go_to(path: String) -> void:
+	ask_to_leave(false)
+	window.location.assign(path)
 
 # What the page's address has for something, such as ?camp=BCDFGH, which isn't there anymore after that. The program is told
 # with an argument, such as -- --camp=BCDFGH

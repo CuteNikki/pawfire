@@ -98,7 +98,7 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
         id: 'guest-saves',
         question: 'Is anything saved without an account?',
         answer:
-          'Yes, your characters and your catches, but only in the browser you play in. If you clear its data, they are gone.',
+          'Yes, your characters and your catches, but only in the browser or the program you play with. If you clear the data of your browser, they are gone.',
       },
       {
         id: 'who-sees-me',

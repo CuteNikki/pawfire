@@ -98,7 +98,7 @@ func render() -> Variant:
 	var what := _shown()
 	var hint: Array = words(what) if what else []
 	return [
-		H.made(H.panel(&"Hint", H.row([H.row(hint[0], 2), H.label(hint[1], &"Bold")]), { &"size_flags_horizontal": H.MIDDLE }), func(panel: Control) -> void: AboveWorld.hint = panel) if hint else null,
+		H.made(H.panel(&"Hint", H.row([H.row(hint[0], 2), H.label(hint[1], &"Bold")]), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })), func(panel: Control) -> void: AboveWorld.hint = panel) if hint else null,
 		H.keyed(&"tick", H.every(TICK, step.bind(TICK))) if _has_more() else null,
 	]
 

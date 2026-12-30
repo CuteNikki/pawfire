@@ -160,6 +160,21 @@ test('the keyboard has every key of the game', () => {
   }
 });
 
+test('the download page knows where the program keeps things', () => {
+  const page = readFileSync(join(import.meta.dir, '../app/download/page.tsx'), 'utf8');
+  const project = readFileSync(join(GAME, '../project.godot'), 'utf8');
+  // With another name, or a folder of its own for the program, they would be somewhere else
+  expect(project).toContain('config/name="Pawfire"');
+  expect(project).not.toMatch(/^config\/(use_custom_user_dir|custom_user_dir_name)=/m);
+  expect(readFileSync(join(GAME, '../boot/updates.gd'), 'utf8')).toContain('const FOLDER := "user://updates"');
+  for (const folder of [
+    '%APPDATA%\\\\Godot\\\\app_userdata',
+    '~/Library/Application Support/Godot/app_userdata',
+    '~/.local/share/godot/app_userdata',
+  ])
+    expect(page).toContain(folder);
+});
+
 test('the news have real dates, the newest first', () => {
   const dates = news.NEWS.map(({ date }) => date);
   for (const date of dates) expect(new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10)).toBe(date);

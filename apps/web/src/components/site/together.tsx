@@ -53,7 +53,7 @@ export const Together = () => (
       <Card turn={2} title='Hug your friends' about="Or give them a pat on the head. They'll like it.">
         <Clip name='hug' className={PICTURE} />
       </Card>
-      <Card turn={1} title='An island of your own' about='Every camp gets one that no other camp has.'>
+      <Card turn={1} title='An island of your own' about='Pick one for your camp, from small to huge.'>
         <Clip name='islands' className={PICTURE} />
       </Card>
       <Card

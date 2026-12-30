@@ -20,6 +20,9 @@ func run() -> void:
 		ui.queue_free()
 		await process_frame
 	await _turned()
+	await _row()
+	await _asks_to_leave()
+	await _through()
 	for wide: Vector2i in [Vector2i(375, 667), Vector2i(800, 600), Vector2i(1280, 720)]:
 		await _start(wide, &"keys")
 		await _hint(wide)
@@ -39,6 +42,73 @@ func _turned() -> void:
 	is_true(not AboveWorld.wheel, "nothing is in the way of words anymore")
 	ui.queue_free()
 	await process_frame
+
+# The buttons at the top are neither in front of a page nor of a wheel, nor do they look out from behind one
+func _row() -> void:
+	const SMALL: Array[Vector2i] = [Vector2i(568, 320), Vector2i(640, 360), Vector2i(844, 390), Vector2i(932, 430)]
+	for screen: Array in SMALL.map(func(wide: Vector2i) -> Array: return [wide, &"touch"]) + [[Vector2i(390, 844), &"touch"], [Vector2i(844, 390), &"keys"]]:
+		await _start(screen[0], screen[1])
+		var row: HudButton = ui.hud._players_button
+		for page: StringName in [&"list", &"character", &"camp", &"catches", &"settings", &"map"]:
+			ui.show_page(page)
+			await _settle()
+			is_true(not row.is_visible_in_tree(), "%s: the buttons are gone behind %s" % [screen, page])
+		ui.menu.close()
+		await _settle()
+		is_true(row.is_visible_in_tree(), "%s: and there again after that" % [screen])
+		ui.hud.open_wheel(&"emotes")
+		await _settle()
+		is_true(not row.is_visible_in_tree() or _rect(row).end.y < ui.hud.wheel()._center.y - Wheel.RIM, "%s: no wheel touches them" % [screen])
+		ui.hud.wheel().close()
+		await _settle()
+		is_true(row.is_visible_in_tree(), "%s: nor are they gone after one" % [screen])
+		ui.queue_free()
+		await process_frame
+
+# Only while there's something to lose
+func _asks_to_leave() -> void:
+	await _start(Vector2i(1280, 720), &"keys")
+	for phase: Array in [[&"menu", false], [&"joining", false], [&"playing", true], [&"reconnecting", false], [&"playing", true]]:
+		UiState.the.change({ &"phase": phase[0] })
+		is_equal(BrowserPage.asks, phase[1], "%s: the browser asks before the page is left" % phase[0])
+	ui.queue_free()
+	await process_frame
+
+# Hears of fingers as the world does, after the interface
+class Below extends Node:
+	var count := 0
+	func _unhandled_input(event: InputEvent) -> void: if event is InputEventScreenTouch and event.pressed: count += 1
+
+# What's only there to read leaves its fingers to the world, where they walk
+func _through() -> void:
+	await _start(Vector2i(390, 844), &"touch")
+	_step_hints()
+	await _settle()
+	_lets_through("Hint", "a hint")
+	UiState.the.change({ &"ghost": { hidden = true, flying = true } })
+	await _settle()
+	_lets_through("Sign", "that nobody sees them")
+	UiState.the.change({ &"ghost": { hidden = false, flying = false }, &"phase": &"reconnecting" })
+	await _settle()
+	_lets_through("Sign", "that the connection is gone")
+	UiState.the.change({ &"phase": &"playing" })
+	ui.queue_free()
+	await process_frame
+
+func _lets_through(type: String, what: String) -> void:
+	var signs := ui.find_children("*", "PanelContainer", true, false).filter(func(one: Control) -> bool: return one.theme_type_variation == type and one.is_visible_in_tree())
+	is_true(not signs.is_empty(), "%s is there" % what)
+	var below := Below.new()
+	root.add_child(below)
+	for one: Control in signs:
+		for is_down: bool in [true, false]:
+			var event := InputEventScreenTouch.new()
+			event.position = _rect(one).get_center()
+			event.pressed = is_down
+			Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	is_equal(below.count, signs.size(), "%s: a finger there is for the world" % what)
+	below.free()
 
 func _start(wide: Vector2i, device: StringName) -> void:
 	root.min_size = Vector2i(200, 200)
@@ -85,15 +155,19 @@ static func _is_behind(one: Control, other: Control) -> bool: return one.get_ind
 
 func _hint(wide: Vector2i) -> void:
 	UiState.the.change({ &"chat": [game.say_line(1, HAZEL, "", "one two"), game.say_line(2, HAZEL, "", "three four five six"), game.say_line(3, HAZEL, "", "seven, and so much more that it takes all the room that there is for it")] })
+	var row := _step_hints()
+	await _settle()
+	var hints := row.find_children("*", "PanelContainer", true, false)
+	is_true(not hints.is_empty(), "%d: a hint" % wide.x)
+	if hints: _is_free(_rect(hints[0]), "%d: the hint" % wide.x)
+
+func _step_hints() -> HintRow:
 	DirAccess.remove_absolute(Learned.FILE)
 	Learned.forget_all()
 	Learned.begin(true)
 	var row: HintRow = ui.hud.find_children("*", "HintRow", true, false)[0]
 	for i in 12: row.step(HintRow.TICK)
-	await _settle()
-	var hints := row.find_children("*", "PanelContainer", true, false)
-	is_true(not hints.is_empty(), "%d: a hint" % wide.x)
-	if hints: _is_free(_rect(hints[0]), "%d: the hint" % wide.x)
+	return row
 
 func _lines() -> Array: return ui.chat.find_children("*", "RichTextLabel", true, false).map(_rect)
 static func _rect(one: Control) -> Rect2: return one.get_global_rect()

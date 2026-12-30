@@ -110,6 +110,8 @@ func _init() -> void:
 func input(event: InputEvent) -> void:
 	# What the engine makes of fingers for menus
 	if event.device == InputEvent.DEVICE_ID_EMULATION: return
+	# The stick has it again
+	_fingers.erase(TouchStick.taken)
 	if event is InputEventMouseButton: _press(event)
 	elif event is InputEventMouseMotion: _move(event)
 	elif event is InputEventScreenTouch:
@@ -138,7 +140,10 @@ func _move(event: InputEventMouseMotion) -> void:
 	if _is_dragging and not is_off: _pull(event.relative)
 
 func _drag(event: InputEventScreenDrag) -> void:
-	if is_off or not event.index in _fingers: return
+	if is_off: return
+	# The stick had it until now
+	if event.index == TouchStick.given and not event.index in _fingers: _fingers[event.index] = event.position
+	if not event.index in _fingers: return
 	var apart := _apart()
 	# Two fingers each count for half, and zoom by how much further apart they get
 	var by := (event.position - _fingers[event.index]) / _fingers.size()
