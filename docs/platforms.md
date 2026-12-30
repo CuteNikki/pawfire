@@ -4,8 +4,9 @@ What it takes to get to Steam, and to consoles such as the PlayStation. Looked u
 
 ## In short
 
-- **Steam and the Steam Deck: keep the game as it is.** It goes into a window of its own with Electron, which comes with
-  the same Chromium everywhere. No other engine is needed.
+- **Steam and the Steam Deck: built, but not uploaded yet.** Since 2026-12-30, the game is made with Godot, and
+  `apps/godot/export-steam.sh` makes a version of it that talks to Steam. What's left is in Steamworks:
+  [apps/godot/tools/steam](../apps/godot/tools/steam/README.md).
 - **PlayStation, Xbox and Switch: the part that players see has to be built again**, in an engine that runs there. The
   server, what it says and hears, the islands, the shapes, the sounds and all the decisions stay.
 - **Not now, though.** The game still changes every day, and doing everything twice from here on would slow it down.
@@ -13,23 +14,16 @@ What it takes to get to Steam, and to consoles such as the PlayStation. Looked u
 
 ## Steam
 
-The game runs in Electron, and a library such as [steamworks.js](https://github.com/ceifa/steamworks.js/) or
-[steamworks-ffi-node](https://github.com/ArtyProf/steamworks-ffi-node) connects it to Steam.
+[GodotSteam](https://codeberg.org/godotsteam/godotsteam) connects the game to Steam. It's a library that Godot loads by itself, so the engine
+stays the same, and only Steam's version has it: `game/net/steam` in `apps/godot`. It does nothing without Steam running.
 
-What has to be done:
-
-1. **The app:** a window without the browser around it, full screen, a way to quit in the menu, and builds for Windows and
-   Linux.
-2. **Signing in with Steam.** Accounts only know Discord so far. Steam hands the game a ticket that the server can check,
-   so nobody has to type anything. Players should be able to connect both to one account.
-3. **Invites:** "Join game" in the friends list of Steam leads to a camp or a party, as links to camps do now.
+1. **Updates** come from Steam alone. The program's own are off there, as Steam wants.
+2. **Signing in with Steam** takes one press and nothing to type. An account can have Discord, Steam or both.
+3. **Friends** see in Steam which camp someone is at, and "Join game" leads there. It follows the settings for the Discord status.
 4. **Steam Deck:** it asks for [a controller that can do everything, text of at least 9 pixels at 1280x800, and 30 frames a
-   second](https://partner.steamgames.com/doc/steamdeck/compat). The controller, the hints and the text are there already.
-   Missing is a keyboard on screen for the chat and names, which Steam can open.
-5. **The overlay (Shift + Tab) is the risky part** with Electron: there are open reports about it
-   [not showing](https://github.com/ceifa/steamworks.js/issues/97) or
-   [getting stuck on Linux](https://github.com/ArtyProf/steamworks-ffi-node/issues/86). To be tried first, before anything
-   is built around it.
+   second](https://partner.steamgames.com/doc/steamdeck/compat). `tests/steam_deck.gd` goes through every page of the menu with only a controller,
+   and Steam's keyboard comes up wherever there's something to type into. What only a real one can show is how fast it is there.
+5. **Not there:** inviting friends out of Steam's own list, and achievements.
 
 What it costs: [100 dollars for each game, a page that says "coming soon" for at least two weeks, and 21 days of waiting
 after paying](https://partner.steamgames.com/doc/gettingstarted/onboarding) for the first games. Valve wants the legal name,

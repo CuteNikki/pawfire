@@ -111,6 +111,9 @@ It ends up in `apps/godot/build/web`. For link previews with a picture, make it 
 `apps/godot/export.sh` makes that one and the programs for Linux and Windows, all in `apps/godot/build`. It looks for Godot at
 `~/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`, and stops if shaders have changed since they were last tried.
 
+`apps/godot/export-steam.sh` makes the version for Steam. How it's set up there and uploaded is in
+[apps/godot/tools/steam](apps/godot/tools/steam/README.md).
+
 To try it on a phone in the same network, start `bun apps/godot/tools/serve.ts` after that, which needs Docker, and open port 5174 of your
 computer on it, such as `https://192.168.1.20:5174`. The phone warns about the certificate once, as it's made on your computer: open it anyway,
 and load it again if nothing happens.
