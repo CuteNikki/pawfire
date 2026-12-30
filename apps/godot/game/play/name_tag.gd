@@ -45,6 +45,7 @@ const ICONS := { &"whisper": &"lock", &"warning": &"triangle-alert" }
 const COLORS := { &"usual": [&"card", &"card-foreground"], &"whisper": [&"whisper", &"card-foreground"], &"warning": [&"destructive-fill", &"white"], &"action": [&"card", &"muted-foreground"] }
 
 class Bubble:
+	var text := ""
 	var words: TextParagraph
 	var size: Vector2
 	var kind: StringName
@@ -144,6 +145,9 @@ func hush() -> void:
 	_remark = null
 	queue_redraw()
 
+# The same, but only if it's still this one
+func take_back(text: String) -> void: if _remark and _remark.text == text: hush()
+
 # What they do right now, in words such as "waves", or nothing for an empty text
 func act(text: String, seconds := 0.0) -> void:
 	if not text and _action == null: return
@@ -176,6 +180,7 @@ func update(seconds: float) -> void:
 
 func _bubble(parts: Array, seconds: float, kind: StringName) -> Bubble:
 	var bubble := Bubble.new()
+	bubble.text = "".join(parts.map(func(part: Dictionary) -> String: return part.text))
 	var words := TextParagraph.new()
 	words.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.max_lines_visible = LINES

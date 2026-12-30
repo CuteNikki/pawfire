@@ -11,6 +11,7 @@ const WASHED_UP := 0.5
 # How long they're told that they can't swim for much longer, in seconds, and how hard they still jump in water up to their chin, as a
 # part of the usual speed: about half as high
 const TIRED_SECONDS := 4.0
+const TIRED := "You're getting tired, swim back!"
 const LEAPS_IN_WATER := 0.72
 
 # How long they have been in deep water, in seconds, or below 0
@@ -48,12 +49,14 @@ func swim() -> bool:
 		_swam = true
 		if me.animal.swimming.is_tired() and not _was_warned:
 			_was_warned = true
-			me.warn("You're getting tired, swim back!", TIRED_SECONDS)
+			me.warn(TIRED, TIRED_SECONDS)
 			Sounds.play(&"tired")
 	else:
 		_swam = false
-		# Whoever goes back in while still tired is told again
-		_was_warned = false
+		# A jump doesn't get anyone out of there, but once they are, it's said again when they go back in while still tired
+		if _was_warned and body.grounded:
+			_was_warned = false
+			me.tag.take_back(TIRED)
 	if not Movement.is_deep_at(Here.land, body.x, body.y, body.z) or me.animal.has_floatie or not me.animal.swimming.is_over(): return false
 	sinking = 0.0
 	body.grounded = false

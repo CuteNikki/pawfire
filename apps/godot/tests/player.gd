@@ -2,7 +2,10 @@ extends "res://tests/checks.gd"
 # What the player does on the first island, frame by frame, with someone else beside them: what they say to the server, and what they stop
 # doing once they are somewhere else
 
+const FRAME := 1.0 / 60
 const FIRST := "ann"
+# How long a remark from the water can stay after that, in frames
+const SOON := 3
 
 class Listener extends Connection:
 	var sent: Array[Dictionary] = []
@@ -30,6 +33,7 @@ func run() -> void:
 	world.player.is_playing = true
 	_goes_back_to_the_fire()
 	_is_brought()
+	_gets_out_of_the_water()
 	world.free()
 	session.free()
 
@@ -79,3 +83,26 @@ func _is_brought() -> void:
 	is_equal(player.emote_now(), &"sit", "goes on sitting after a small correction")
 	_hears({ type = "correct", pose = _pose_at(_by_the_fire(7.0)), by = "Dev", look = session.look })
 	is_equal(player.emote_now(), &"", "gets up when someone brings them")
+
+# Being told to swim back ends with being back, and not with a jump
+func _gets_out_of_the_water() -> void:
+	var player := world.player
+	var swimming := world.me.animal.swimming
+	var deep := _by_the_fire(0.0)
+	while not Movement.is_deep_at(Here.land, deep.x, -Movement.SWIM_DEPTH, deep.z): deep.x += 1.0
+	deep.y = -Movement.SWIM_DEPTH
+	player.move_to(Pose.at(deep, 0.0))
+	swimming.time = Swimming.TIRES + 0.1
+	player.water.swim()
+	is_true(world.me.tag.has_bubbles(), "is told to swim back")
+	player.body.grounded = false
+	player.water.swim()
+	is_true(world.me.tag.has_bubbles(), "still while they jump")
+	player.move_to(Pose.at(_by_the_fire(6.0), 0.0))
+	for i in SOON: player.walk(FRAME)
+	is_true(not world.me.tag.has_bubbles(), "but not on land")
+	world.me.warn("Something else", 4.0)
+	for i in SOON: player.walk(FRAME)
+	is_true(world.me.tag.has_bubbles(), "where other things stay")
+	world.me.tag.hush()
+	swimming.rest()
