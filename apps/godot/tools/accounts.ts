@@ -14,7 +14,6 @@ const GODOT = '/godot/';
 const PICKER = '/who-are-you';
 /** Cookies know no ports, so these would be the same as those of a Pawfire that's being worked on. */
 const OURS = 'godot-test-';
-const CAME_FROM = `${OURS}came-from-godot`;
 
 /** Starts it, and says how to get there. What's in it stays for the next time. */
 export async function openDatabase(name: string, port: number) {
@@ -77,19 +76,12 @@ export function ways(server: string, publicUrl: string, discordUrl: string) {
     const headers = new Headers(answer.headers);
     headers.delete('Set-Cookie');
     for (const cookie of answer.headers.getSetCookie()) headers.append('Set-Cookie', OURS + cookie);
-    if (pathname === '/api/auth/discord') {
-      const isGodot = new URL(request.headers.get('Referer') ?? publicUrl).pathname.startsWith(GODOT);
-      headers.append('Set-Cookie', `${CAME_FROM}=${isGodot ? 1 : 0}; Path=/; HttpOnly; SameSite=Lax`);
-    }
     const to = headers.get('Location');
     if (to) {
       const next = new URL(to, publicUrl);
       const own = `${protocol}//${host}`;
       if (next.origin === new URL(discordUrl).origin) headers.set('Location', `${own}${PICKER}${next.search}`);
-      else if (next.origin === publicUrl) {
-        const isBack = next.pathname === '/' && cookiesOf(request).includes(`${CAME_FROM}=1`);
-        headers.set('Location', `${own}${isBack ? GODOT : next.pathname}${next.search}`);
-      }
+      else if (next.origin === publicUrl) headers.set('Location', `${own}${next.pathname === '/' ? GODOT : next.pathname}${next.search}`);
     }
     return new Response(answer.body, { status: answer.status, headers });
   }
