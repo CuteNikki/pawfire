@@ -13,6 +13,8 @@ const TITLES := {
 # How wide they get while playing, and which are always as high as they can be, for tabs to stay where they are
 const WIDTHS := { &"list": 416, &"catches": 768, &"camps": 448, &"friends": 448, &"party": 448, &"camp": 672, &"new-camp": 672, &"own-camp": 672, &"moderation": 672, &"settings": 672, &"character": 384, &"map": 768 }
 const USUAL_WIDTH := 384
+# The mark of what goes to a camp from the menu that the game opens with
+const PLAY := &"play"
 # What leads out of a page, by what it's called for those who can't see it
 const WAYS_OUT: Array[String] = ["Back", "Close"]
 const TALL := [&"new-camp", &"own-camp", &"camp", &"moderation", &"settings"]
@@ -84,8 +86,9 @@ func _follow_phase(what: StringName) -> void:
 func show_page(next: StringName) -> void:
 	# Whatever went wrong before has been read by then
 	UiState.the.change({ &"error": "" })
+	var led := PLAY if is_introducing else page
 	is_introducing = false
-	_left = page if next in [&"list", &"", BEFORE.get(page, &"list")] else &""
+	_left = led if next in [&"list", &"", BEFORE.get(page, &"list")] else &""
 	page = &"" if next == &"list" and _is_home() else next
 
 func close() -> void:

@@ -15,6 +15,7 @@ func run() -> void:
 	root.add_child(ui)
 	for device: StringName in [&"keys", &"touch"]: await _asks(device)
 	await _types_on()
+	await _goes_back()
 	ui.queue_free()
 
 func _asks(device: StringName) -> void:
@@ -66,6 +67,18 @@ func _types_on() -> void:
 	ui.set_device(&"pad")
 	await _press(KEY_ENTER)
 	is_equal([field.has_focus(), field.is_editing()], [true, false], "with a controller, Enter is the end of it")
+
+# Whoever wants to play and changes their mind is where they were
+func _goes_back() -> void:
+	ui.set_device(&"keys")
+	UiState.the.change({ &"my_name": "" })
+	for way: Array in [[ui.menu.join.bind(Camps.EVERYONES_CAMP), "Play now"], [ui.show_page.bind(&"character"), "Character"]]:
+		ui.show_page(&"")
+		await _settle()
+		way[0].call()
+		await _settle()
+		await _press(KEY_ESCAPE)
+		is_equal([ui.menu.page, root.gui_get_focus_owner().accessibility_name], [&"", way[1]], "back at " + way[1])
 
 func _press(code: Key) -> void:
 	var key := InputEventKey.new()
