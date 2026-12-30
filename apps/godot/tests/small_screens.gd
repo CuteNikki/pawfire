@@ -13,6 +13,7 @@ func run() -> void:
 	root.min_size = Vector2i(200, 200)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.add_child(ui)
+	await _suggestions()
 	await _switches()
 
 func _start(wide: Vector2i, device := &"touch") -> void:
@@ -21,6 +22,19 @@ func _start(wide: Vector2i, device := &"touch") -> void:
 	await _settle()
 
 func _settle() -> void: for i in 8: await process_frame
+
+# However few there are, all of them may not fit above a keyboard
+func _suggestions() -> void:
+	for wide: Vector2i in [Vector2i(320, 568), Vector2i(568, 320), Vector2i(844, 390)]:
+		await _start(wide)
+		for text: String in ["/", "/w", "/wa"]:
+			ui.chat.open()
+			ui.chat._write({ text = text, closes = false })
+			await _settle()
+			var scroll: UiScroll = ui.chat._panel.find_children("*", "UiScroll", true, false)[0]
+			var bar := scroll.get_v_scroll_bar()
+			is_true(not bar.visible or ui.chat._panel.get_global_rect().encloses(bar.get_global_rect()), "%s, %s: the bar beside what to finish it with is in the panel" % [wide, text])
+			ui.chat.close()
 
 # Also once the window got that narrow, as browsers have it at first
 func _switches() -> void:
