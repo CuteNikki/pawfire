@@ -403,6 +403,8 @@ func _look_around(to: Pose) -> void:
 	if _is_in_fire: animal.burn()
 	# Once they are, they come up a little now and then, but not out of the water
 	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.SWIM_DEPTH - 0.005)
+	# Whoever swam a moment ago goes under right away, or they would be neither in that moment, with a paw for their torch
+	if _state.swims and to.y <= -Movement.SWIM_DEPTH: is_low = true
 	var is_sinking := not to.grounded and is_low and land.is_deep(to.x, to.z, to.y)
 	var is_floating := animal.has_floatie and to.y <= -Movement.FLOAT_DEPTH and land.terrain_height(to.x, to.z) < -Movement.FLOAT_DEPTH
 	_state.is_deep = not animal.has_floatie and land.is_deep(to.x, to.z, to.y)
@@ -452,7 +454,7 @@ func _is_sheltered(spot: Vector3) -> bool:
 	return _has_roof
 
 # Whether they have no paw left to hold something
-func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
+func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.sinking or _state.swims
 
 # Whether there's nothing to hear of them, and nothing that begins or ends either
 func _is_quiet(before: Audible) -> bool:
