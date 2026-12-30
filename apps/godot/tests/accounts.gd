@@ -131,9 +131,9 @@ func answer_page(browser: Session, code: String, says: String, is_here := false)
 		for header: String in answer[2]: if header.to_lower().begins_with("location:"): return header.substr(header.find(":") + 1).strip_edges()
 		return ""
 	var headers := browser.api.headers()
-	# What the page remembers when the program itself has opened it
+	# What the page remembers when the program itself has opened it, and only shows the code otherwise
 	if is_here: headers[headers.find(Array(headers).filter(func(one: String) -> bool: return one.begins_with("Cookie:"))[0])] += "; program-code=%s.here" % code
-	var to: String = await leads_to.call(browser.api.origin + "/link/answer", headers + PackedStringArray(["Content-Type: application/x-www-form-urlencoded"]), HTTPClient.METHOD_POST, "code=%s&account=%s&answer=%s" % [code, browser.accounts.copy.id, says])
+	var to: String = await leads_to.call(browser.api.origin + "/link/answer", headers + PackedStringArray(["Content-Type: application/x-www-form-urlencoded"]), HTTPClient.METHOD_POST, "code=%s&account=%s&answer=%s%s" % [code, browser.accounts.copy.id, says, "" if is_here else "&compared=yes"])
 	if to.begins_with("http://%s:" % SignInDoor.HERE) and "grant=" in to: to = await leads_to.call(to, PackedStringArray())
 	return to.get_slice("/link/", 1) if "/link/" in to else ""
 
