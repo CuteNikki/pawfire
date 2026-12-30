@@ -42,17 +42,20 @@ func at_the_camp() -> void:
 	is_equal(said.call().size(), 1, "nothing about Christmas")
 	var began: Array[float] = []
 	session.year_began.connect(func(at: float) -> void: began.append(at))
+	var sounds: Array[StringName] = []
+	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds.append(sound))
 	session.step()
 	is_equal(began.size(), 0, "no fireworks of one's own before that")
 	session.new_year = Midnight.new()
 	session.step()
 	is_equal(began.size(), 1, "which goes along with fireworks")
+	is_equal(sounds, [&"won"], "and with a sound")
 	is_true(began[0] <= session.clock.time() and began[0] > session.clock.time() - NewYear.MINUTE - 1000.0, "for a year that just began")
 	is_equal(said.call()[-1], "Happy New Year!", "everyone at a camp is greeted")
 	session.camp = {}
 	session.step()
 	is_equal(said.call().size(), 2, "but not in the menu")
-	is_equal(began.size(), 1, "nor are there fireworks")
+	is_equal([began.size(), sounds.size()], [1, 1], "nor are there fireworks or a sound")
 	is_near(NewYear.since_midnight(moment("2027-01-01T00:00:01")), 1000.0, "how long ago midnight was", 0.01)
 	session.free()
 
