@@ -496,7 +496,7 @@ const SCENES: Record<string, () => Film> = {
     });
     return {
       size: [2560, 1486],
-      trims: [100, 140],
+      trims: [100, 70],
       island: about,
       sky: { season: 'summer', hour: 23, aurora: true, later: 170 },
       guests: [
