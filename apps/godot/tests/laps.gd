@@ -80,7 +80,7 @@ func _moments() -> Array[Moment]:
 				moment.title = "%s%s after %.1f s" % [what[0], " over an edge" if dangles else "", i * STEP]
 				moment.hips = animal.trunk.hips
 				moment.pose = Joints.new().copy(animal.pose)
-				for bind in animal._skin.get_bind_count(): moment.bones.append(animal._skeleton.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+				for bind in animal.figure.skin.get_bind_count(): moment.bones.append(animal.figure.skeleton.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 				all[alike] = moment
 	one.animal.free()
 	return all.values()

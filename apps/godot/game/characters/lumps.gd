@@ -38,5 +38,5 @@ static func drawn(color: Color) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://game/toon.gdshader")
 	paint.set_shader_parameter(&"color", Paints.plain(color))
-	paint.next_pass = Animal.line()
+	paint.next_pass = Figure.line()
 	return paint

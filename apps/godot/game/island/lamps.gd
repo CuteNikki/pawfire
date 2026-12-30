@@ -64,7 +64,7 @@ const BY_LAMP := 1 << 9
 const LAMP_CASTS := 1 << 10
 const NEAR := BY_FIRE | FIRE_CASTS | BY_LAMP | LAMP_CASTS
 # The layers that these two have light on once it's close
-const LIGHTS := ~(Animal.IS_ONE | Animal.HAS_LIGHT | ONE_ROUND | NEAR)
+const LIGHTS := ~(Figure.IS_ONE | Figure.HAS_LIGHT | ONE_ROUND | NEAR)
 # From so far away, in metres, nobody sees what a lamp shines on
 const SEEN := 45.0
 # A little further than the light, for its end to be where the shaders have it
@@ -172,7 +172,7 @@ var dark := 1.0
 var fire_light := make_light(true)
 var lamp_light := make_light(false)
 var _by_fire := Near.new(BY_FIRE, FIRE_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS))
-var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS | Animal.HAS_LIGHT | OWN_TABLE))
+var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS | Figure.HAS_LIGHT | OWN_TABLE))
 var picture: ImageTexture
 var numbers := PackedFloat32Array()
 var fire_color := Color(FIRE_COLOR).srgb_to_linear()

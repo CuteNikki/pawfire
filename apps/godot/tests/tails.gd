@@ -28,7 +28,7 @@ func run() -> void:
 	_measure()
 	var only := OS.get_environment("ONLY").split(",", false)
 	for species: String in CharacterShapes.info.species:
-		if species in Animal.SHORT_TAILS or (only and species not in only): continue
+		if species in Figure.SHORT_TAILS or (only and species not in only): continue
 		worst = { at = -INF, how = "" }
 		if species in DO_ALL: for named: StringName in EveryWay.sets(): for style in EveryWay.styles(named):
 			var its := String(named).get_slice(" ", 1)
@@ -74,7 +74,7 @@ func _jumps(species: String, high: float, speed: float, turns: float) -> void:
 	animal.free()
 
 func _look(animal: Animal, how: String) -> void:
-	var bones := animal._skeleton
+	var bones := animal.figure.skeleton
 	var end: Array = CharacterShapes.species(animal.look.species).tail.end.spot
 	var hips := bones.get_bone_global_pose(Bones.HIPS)
 	var chest := bones.get_bone_global_pose(Bones.CHEST)

@@ -89,9 +89,9 @@ func _sleeve_at_rest(part: CharacterPart) -> float:
 	return long
 
 func _sleeve(animal: Animal, part: CharacterPart) -> float:
-	var bones := animal._skeleton
+	var bones := animal.figure.skeleton
 	var turned: Array[Transform3D] = []
-	for bind in animal._skin.get_bind_count(): turned.append(bones.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+	for bind in animal.figure.skin.get_bind_count(): turned.append(bones.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 	var place := func(corner: int) -> Vector3:
 		var at := Vector3.ZERO
 		for k in range(corner * JOINTS, (corner + 1) * JOINTS): at += turned[part.joints[k]] * part.positions[corner] * part.weights[k]

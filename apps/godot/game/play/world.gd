@@ -99,7 +99,7 @@ var maps := IslandMaps.new()
 var fineness := 1.0:
 	set(value):
 		fineness = value
-		Animal.fineness = value
+		Figure.fineness = value
 		if scene: scene.things.set_fineness(value)
 
 # Those who are here but not to be seen yet, the closest first
@@ -257,7 +257,7 @@ func _follow_setting(name: StringName) -> void:
 		&"particles": heaven.particles = Settings.SHARES[value]
 		&"clouds": heaven.clouds.shown = value
 		&"outlines":
-			Animal.has_lines = value
+			Figure.has_lines = value
 			RenderingServer.global_shader_parameter_set("lines", float(value))
 		&"animals": _show_animals()
 		&"hears_until": Avatar.hears_until = value
@@ -831,7 +831,7 @@ func _show_others(now: float, seconds: float) -> void:
 	var camera := orbit.camera
 	var from := camera.global_position
 	var crowded := is_crowded()
-	Animal.pixel = Animal.usual_pixel * 1080.0 / maxf(1.0, above.size.y) * tan(deg_to_rad(camera.fov / 2)) / tan(deg_to_rad(25.0))
+	Figure.pixel = Figure.usual_pixel * 1080.0 / maxf(1.0, above.size.y) * tan(deg_to_rad(camera.fov / 2)) / tan(deg_to_rad(25.0))
 	# However many there are, the player's own is always one of the first to look at
 	me.animal.set_distance(player.eyes().distance_to(from), false)
 	# Whoever is behind the camera is outside of one of its sides as well

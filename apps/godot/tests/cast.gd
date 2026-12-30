@@ -76,7 +76,7 @@ func numbers() -> Array:
 		var bones := {}
 		var names := { hips = Bones.HIPS, head = Bones.HEAD, leftArm = Bones.LEFT_ARM, rightArm = Bones.RIGHT_ARM, leftLeg = Bones.LEFT_LEG, rightLeg = Bones.RIGHT_LEG, chest = Bones.CHEST, tail3 = Bones.TAIL + 3 }
 		for key: String in names:
-			var place: Transform3D = animal._skeleton.get_bone_global_pose(names[key])
+			var place: Transform3D = animal.figure.skeleton.get_bone_global_pose(names[key])
 			var ahead := place * Vector3(0, 0.1, 0.1)
 			bones[key] = [place.origin.x, place.origin.y, place.origin.z, ahead.x, ahead.y, ahead.z]
 		var ears := []

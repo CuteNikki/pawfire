@@ -37,5 +37,5 @@ func run() -> void:
 
 func _spots(animal: Animal) -> Dictionary:
 	var found := {}
-	for bone: int in NAMES: found[bone] = (animal._skeleton.get_bone_global_pose(bone)).origin
+	for bone: int in NAMES: found[bone] = (animal.figure.skeleton.get_bone_global_pose(bone)).origin
 	return found

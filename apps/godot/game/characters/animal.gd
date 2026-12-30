@@ -19,16 +19,6 @@ const FEELS_SHELTER := 4.0
 const ALMOST := 0.005
 
 
-# What neckwear is made of, from top to bottom, for prints to go around it: how high, how far around, how thick, and how much wider
-# than deep, as in `neckwearField` of Pawfire
-const TUBES := {
-	collar = [Vector4(0.493, 0.139, 0.018, 1.04)],
-	bandana = [Vector4(0.487, 0.158, 0.031, 1.07)],
-	scarf = [Vector4(0.501, 0.158, 0.035, 1.07), Vector4(0.457, 0.17, 0.034, 1.08)],
-	bow = [Vector4(0.487, 0.132, 0.021, 1.04)],
-}
-## Far away from any tail.
-const NOWHERE := Vector4(0, 0, -9, 0)
 ## How much higher up snow lies on something narrow over the head, and on wool, in metres: that would come through it.
 const SNOW_OVER := { headphones = 0.035, earmuffs = 0.025 }
 const WOOL_HIGH := 0.06
@@ -37,12 +27,6 @@ const WOOL_HIGH := 0.06
 const STROKES_FOLLOW := 24.0
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
 const SINK := 0.02
-## The layer of characters. Fires and lamps leave it out of their `light_cull_mask`, as `game/light.gdshaderinc` has their light on
-## characters already: Godot would draw them once more for each, and with their own shadows on them.
-const IS_ONE := 1 << 3
-## The layer of whoever has a lantern or torch. A lamp needs it left out of its `shadow_caster_mask`: so close to it, they would keep
-## its light off half of everything around them, and off themselves.
-const HAS_LIGHT := 1 << 2
 ## How long a blink lasts, in seconds, how long until it blinks again, and so many times until that starts over.
 const BLINK := 0.12
 const BLINK_EVERY := Vector2(1.5, 5.5)
@@ -131,24 +115,6 @@ const FLOATS_UP := 0.35
 ## How much alike two ways to hold a head are that look the same on its face, 1 for each axis: half a degree, and one and a half from far away.
 const FACES_SAME := 3.0 - 0.00008
 const FACES_SAME_FAR := 3.0 - 0.0007
-## By how much its arms or its tail can move before a cape is told, in metres.
-const UNSEEN := 0.0003
-## How long folds take to be closed again, in seconds, and in which steps lines get thicker, as nobody sees less.
-const FOLDS_CLOSE := 1.2
-const LINE_STEP := 0.05
-## A back that's turned by less than this looks the same, as numbers of a quaternion. A cape falls onto someone whose chest points up
-## less than the first of these, and hangs from the second.
-const BACK_UNSEEN := 0.002
-const CAPE_FALLS := Vector2(0.3, 0.75)
-## How thick an arm is without a sleeve, with a little air around it, for a cape to stay behind it, in metres.
-const BEHIND_ARM := 0.082
-## The same for tails that are too short to hang below a cape: where their middle is, seen from their joint, and how thick they are.
-const SHORT_TAILS: Dictionary[String, Vector4] = {
-	bunny = Vector4(0.0, 0.038, -0.1, 0.1), bear = Vector4(0.0, 0.03, -0.077, 0.06),
-	deer = Vector4(0.0, 0.065, -0.105, 0.06), sheep = Vector4(0.0, 0.036, -0.085, 0.085),
-}
-## Where on the lower joint of an arm the elbow is, as a share of the way to the wrist.
-const ELBOW_ON_LOWER := 0.55
 ## How far up raised legs push its swim ring, in metres, from when on and until when they're all up, in radians.
 const RING_RISES := 0.07
 const LEGS_PUSH := Vector2(0.5, 1.4)
@@ -249,32 +215,6 @@ static var JUMP_FACES := [[&"wide", &"oh"], [&"happy", &"grin"], [&"open", &"gri
 ## Nobody gets this far from one picture to the next, in metres, and for each second between them.
 const LEAPS := 2.0
 const LEAPS_FASTER := 50.0
-## How far away the shapes of a level begin, in metres on a usual screen, and which files they are.
-const LEVELS_FROM: Array[float] = [0.0, 4.0, 7.5, 18.0]
-const LEVELS_FILE: Array[int] = [0, 0, 1, 2]
-## From here on it has no lines anymore.
-const LINES_END := 34.0
-## How much closer someone has to come again for more, for nobody to go back and forth, and how much closer all of this is in
-## a crowd.
-const LINGERS := 0.9
-const CROWDED := 0.6
-## The level that whoever just came has, until there was time for a finer shape: it's quick to make.
-const ARRIVES := 3
-## The shape a shadow is made of: nobody can tell from it how fine its owner is, also by a fire that throws it far, but it's drawn once
-## more for every side of every light. It's drawn by itself also where its owner has the same one, whose drawn line would be in there too.
-const SHADOWS_FILE := 2
-## From how many metres away on it's not even that, but the simple one all of them have together: usually, and in a crowd.
-const FAR := 16.0
-const FAR_CROWDED := 10.0
-## How much of the world a pixel covers a metre away from the camera, on a usual screen 1080 pixels high, and on this one.
-static var usual_pixel := 2.0 * tan(deg_to_rad(50.0 / 2.0)) / 1080.0
-static var pixel := usual_pixel
-## How many are drawn for each of them along one side: fewer than one where the picture is only enlarged to that size.
-static var fineness := 1.0
-## Whether there are lines around everything.
-static var has_lines := true
-
-static var _line: ShaderMaterial
 
 ## What a frame is about for a character.
 class State:
@@ -352,7 +292,7 @@ var has_lamp := false:
 	set(value):
 		if value == has_lamp: return
 		has_lamp = value
-		for one: MeshInstance3D in [_mesh, _caster]: one.layers = HAS_LIGHT if value else IS_ONE
+		figure.carry_light(value)
 		Lamps.Near.is_due = true
 ## Whether it's so far away that `FarShadows` has its shadow.
 var is_far := false
@@ -378,23 +318,12 @@ var snow := SnowCap.new()
 ## How fast it swings is 0 for those who have none.
 var bell := Bell.new()
 
-var _skeleton := Skeleton3D.new()
-var _mesh := MeshInstance3D.new()
-## What its shadow is made of, while that's not the same.
-var _caster := MeshInstance3D.new()
-var _skin: Skin
-var _paint := ShaderMaterial.new()
-var _key := ""
-var _level := 0
-var _is_plain := false
-var _wanted_key := ""
-var _caster_key := ""
-var _wanted_caster := ""
 var trunk := Trunk.new()
-var left_arm := Arm.new(true, trunk, _skeleton)
-var right_arm := Arm.new(false, trunk, _skeleton)
-var left_leg := Leg.new(true, trunk, _skeleton)
-var right_leg := Leg.new(false, trunk, _skeleton)
+var figure := Figure.new()
+var left_arm := Arm.new(true, trunk, figure.skeleton)
+var right_arm := Arm.new(false, trunk, figure.skeleton)
+var left_leg := Leg.new(true, trunk, figure.skeleton)
+var right_leg := Leg.new(false, trunk, figure.skeleton)
 var _colors: Dictionary[String, Color] = {}
 var _face: Face
 
@@ -407,15 +336,6 @@ var _ears := Ears.new()
 ## Only for what hangs down, and which clothes it's for, or `ends` for those of what's around the neck.
 var _cloth: Cloth
 var _hangs := ""
-## What the mesh knows about how its back is turned.
-var _back_turned := Vector4.ZERO
-## Only with a cape: where a shoulder, an elbow and a paw are as far as that knows, for both arms.
-var _arms_shown := PackedVector3Array()
-## And where the middle of a short tail is.
-var _tail_shown := Vector4.ZERO
-## How far its legs have moved from how they were made, from 0 to 1, and what the lines know of that.
-var _legs_moved := 0.0
-var _legs_moved_shown := 0.0
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -606,41 +526,18 @@ var _snores: Floating
 
 
 func _init(first_look: Dictionary, level := 0) -> void:
-	_level = level
 	wet = Wet.new(func() -> float: return Rounds.chance_of([_seed, _now()]))
 	var blinks := PackedFloat64Array()
 	blinks.resize(BLINK_TIMES)
 	blinks.fill(BLINK)
 	_blinks = Rounds.new(blinks, BLINK_EVERY)
-	_paint.shader = preload("res://game/characters/character.gdshader")
-	_paint.set_shader_parameter(&"bell_middle", Bell.MIDDLE)
-	_paint.set_shader_parameter(&"soles", CharacterShapes.info.soles)
-	_face = Face.new(_paint)
-	_paint.next_pass = line() if has_lines else null
-	_mesh.material_override = _paint
-	add_child(_skeleton)
-	for one: MeshInstance3D in [_mesh, _caster]:
-		one.layers = IS_ONE
-		# Around it in any pose. Without it that would be worked out anew for every one.
-		one.custom_aabb = AABB(Vector3(-1.4, -0.9, -1.4), Vector3(2.8, 2.9, 2.8))
-		_skeleton.add_child(one)
-	_caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	figure.level = level
+	_face = Face.new(figure.paint)
+	add_child(figure.skeleton)
 	add_child(_shadow)
 	set_look(first_look)
 	_bounce = 10.0
 	_stand_there()
-
-
-## The drawn line around everything about characters, to be drawn after something's paint.
-static func line() -> ShaderMaterial:
-	if not _line:
-		_line = ShaderMaterial.new()
-		_line.shader = preload("res://game/characters/outline.gdshader")
-	return _line
-
-
-## For pictures in the `Studio`, which has a light of its own.
-func set_studio(as_what: int) -> void: _paint.set_shader_parameter(&"studio", as_what)
 
 
 ## Takes a look as the server sends it.
@@ -652,23 +549,20 @@ func set_look(to: Dictionary) -> void:
 	var covered := CharacterShapes.covers(look.hat)
 	_ears.under_hat = covered
 	_colors = Paints.of_coat(look)
+	figure.wear(look, _colors)
 	trunk.hat = CharacterShapes.hat_on(look)
 	trunk.mask = CharacterShapes.out_of_face(look)
-	_padding = maxf(CharacterShapes.info.thickness[look.clothes], _neck_out())
+	_padding = maxf(CharacterShapes.info.thickness[look.clothes], figure.neck_out())
 	trunk.room = CharacterShapes.info.besideArm[look.clothes].body
 	_has_bell = look.neck == "collar"
 	_has_back = look.back != "none"
-	_is_neck_moved = _neck_out() != 0.0
+	_is_neck_moved = figure.neck_out() != 0.0
 	if not _has_bell: bell.speed = 0.0
 	left_arm.forget()
 	right_arm.forget()
 	trunk.sleeve = CharacterShapes.info.besideArm[look.clothes].sleeve
-	_make_room()
 	_wear_cloth()
-	_set_paint()
 	_face.become(look, _colors)
-	_want_shapes()
-	_show_shape(_key == "")
 	if _floatie: _color_floatie()
 	# Not over and over while someone mixes a color
 	if _bounce > BOUNCES: bell.nudge()
@@ -684,78 +578,13 @@ func _stand_there() -> void:
 	_show_bones()
 
 
+## Turns into another kind of animal.
 func _become(species: String) -> void:
 	var known := CharacterShapes.species(species)
 	_tail.short = known.tail.short
-	_tail.end_long = _vector(known.tail.end.spot).length()
+	_tail.end_long = Figure.vector(known.tail.end.spot).length()
 	_ears.become(known.ears)
-	var parts: int = known.ears.size()
-	_skeleton.clear_bones()
-	var add := func(bone_name: String, parent: int, at: Vector3) -> int:
-		var bone := _skeleton.add_bone(bone_name)
-		_skeleton.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
-		_skeleton.set_bone_pose_position(bone, at)
-		if parent >= 0: _skeleton.set_bone_parent.call_deferred(bone, parent) if parent > bone else _skeleton.set_bone_parent(bone, parent)
-		return bone
-	add.call("hips", -1, Trunk.HIPS_AT)
-	# On its own, not on the chest, so it keeps its shape whatever the body does
-	add.call("head", -1, Trunk.HEAD_AT)
-	add.call("left arm", -1, Arm.LEFT_SHOULDER)
-	add.call("right arm", -1, Arm.RIGHT_SHOULDER)
-	add.call("left leg", Bones.HIPS, Trunk.LEG_AT - Trunk.HIPS_AT)
-	add.call("right leg", Bones.HIPS, Vector3(-Trunk.LEG_AT.x, Trunk.LEG_AT.y, Trunk.LEG_AT.z) - Trunk.HIPS_AT)
-	add.call("chest", Bones.HIPS, Trunk.CHEST_AT - Trunk.HIPS_AT)
-	for bone: int in [Bones.LEFT_ARM, Bones.RIGHT_ARM]: _skeleton.set_bone_parent(bone, Bones.CHEST)
-	var spine: Array = CharacterShapes.info.tail
-	for i in Tail.PARTS:
-		add.call("tail %d" % i, Bones.TAIL + i - 1 if i else Bones.HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else Trunk.HIPS_AT))
-	add.call("bell", Bones.CHEST, Bell.AT - Trunk.CHEST_AT)
-	add.call("left upper", Bones.LEFT_ARM, Vector3.ZERO)
-	add.call("left paw", Bones.LEFT_ARM, Vector3.ZERO)
-	add.call("right upper", Bones.RIGHT_ARM, Vector3.ZERO)
-	add.call("right paw", Bones.RIGHT_ARM, Vector3.ZERO)
-	add.call("left lower", Bones.LEFT_ARM, Vector3.ZERO)
-	add.call("right lower", Bones.RIGHT_ARM, Vector3.ZERO)
-	add.call("left foot", Bones.LEFT_LEG, Vector3.ZERO)
-	add.call("right foot", Bones.RIGHT_LEG, Vector3.ZERO)
-	for side: float in [1.0, -1.0]:
-		var before := Vector3.ZERO
-		for i in parts:
-			var at := _vector(known.ears[i].at)
-			at.x *= side
-			var bone := _skeleton.get_bone_count()
-			add.call("ear %d" % bone, bone - 1 if i else Bones.HEAD, at - before)
-			before = at
-	# What the joints of the shapes are, with where they were when those were made. Some are the same ones, but the shape on
-	# them was made around 0, 0, 0.
-	_skin = Skin.new()
-	var bind := func(bone: int, at: Vector3) -> void: _skin.add_bind(bone, Transform3D(Basis.IDENTITY, -at))
-	bind.call(Bones.HIPS, Trunk.HIPS_AT)
-	bind.call(Bones.HEAD, Trunk.HEAD_AT)
-	bind.call(Bones.LEFT_ARM, Arm.AT)
-	bind.call(Bones.RIGHT_ARM, Vector3(-Arm.AT.x, Arm.AT.y, Arm.AT.z))
-	bind.call(Bones.LEFT_LEG, Trunk.LEG_AT)
-	bind.call(Bones.RIGHT_LEG, Vector3(-Trunk.LEG_AT.x, Trunk.LEG_AT.y, Trunk.LEG_AT.z))
-	bind.call(Bones.CHEST, Trunk.CHEST_AT)
-	for i in Tail.PARTS: bind.call(Bones.TAIL + i, _vector(spine[i]))
-	bind.call(Bones.HEAD, Vector3.ZERO)
-	bind.call(Bones.CHEST, Trunk.CHEST_AT)
-	bind.call(Bones.BELL, Vector3.ZERO)
-	for arm: Array in [[Bones.LEFT_ARM, Bones.STRETCH], [Bones.RIGHT_ARM, Bones.STRETCH + 2]]:
-		bind.call(arm[0], Vector3.ZERO)
-		bind.call(arm[1], Vector3.ZERO)
-		bind.call(arm[1] + 1, Vector3.ZERO)
-	bind.call(Bones.LOWER_ARM, Vector3.ZERO)
-	bind.call(Bones.LOWER_ARM + 1, Vector3.ZERO)
-	bind.call(Bones.LEFT_FOOT, Trunk.LEG_AT)
-	bind.call(Bones.RIGHT_FOOT, Vector3(-Trunk.LEG_AT.x, Trunk.LEG_AT.y, Trunk.LEG_AT.z))
-	for side in 2:
-		for i in parts:
-			var at := _vector(known.ears[i].at)
-			bind.call(Bones.EARS + side * parts + i, Vector3(at.x if side == 0 else -at.x, at.y, at.z))
-	for one: MeshInstance3D in [_mesh, _caster]:
-		one.skin = _skin
-		one.skeleton = one.get_path_to(_skeleton) if is_inside_tree() else NodePath("..")
+	figure.become(species)
 	left_arm.start_over()
 	right_arm.start_over()
 	left_leg.start_over()
@@ -769,156 +598,17 @@ func _wear_cloth() -> void:
 	if hangs == _hangs: return
 	_hangs = hangs
 	_cloth = Cloth.new(known.get(hangs, {})) if hangs else null
-	if _cloth: _cloth.put_on([_mesh, _caster])
-	else: Cloth.take_off([_mesh, _caster])
-
-
-## Has clothes let its tail out, and a hat its ears.
-func _make_room() -> void:
-	_skeleton.set_bone_pose_position(Bones.TAIL, _skeleton.get_bone_rest(Bones.TAIL).origin + Vector3.FORWARD * float(CharacterShapes.info.tailOut[look.clothes]))
-	var room := CharacterShapes.ear_room(look)
-	var parts: int = CharacterShapes.species(look.species).ears.size()
-	for ear: int in [Bones.EARS, Bones.EARS + parts]:
-		_skeleton.set_bone_pose_position(ear, _skeleton.get_bone_rest(ear).origin + Vector3.DOWN * float(room.down))
-		_skeleton.set_bone_pose_scale(ear, Vector3.ONE * float(room.size))
-
-
-## How much further out than on fur the band around its neck goes, for clothes and the collar of a cape to be below it, in metres.
-func _neck_out() -> float:
-	if look.neck == "none": return 0.0
-	var known: Dictionary = CharacterShapes.info.neckOut
-	var out: float = known[look.clothes][look.neck]
-	if look.back != "cape" or (out < 0.0): return out
-	return known.cape[look.neck] if look.clothes == "none" or known.cape[look.neck] < 0.0 else maxf(out, known.cape[look.neck])
-
-
-static func _vector(from: Array) -> Vector3: return Vector3(from[0], from[1], from[2])
-
-
-func _set_paint() -> void:
-	var known := CharacterShapes.species(look.species)
-	var soft := Looks.color_of(Looks.NOSE_COLORS, look.beans)
-	var patched: bool = look.pattern == "patches"
-	var one_ear: bool = patched and look.species not in Paints.OWN_EARS
-	var kinds: Array[String] = ["plain", "ringed", "bare", "dappled", "woolly"]
-	var kind: String = known.tail.kind
-	if look.species == "deer" and look.pattern != "tabby": kind = "dappled"
-	elif look.species == "sheep": kind = "woolly"
-	var tip: Variant = known.tail.light
-	var edge: Array = CharacterShapes.info.hats["none" if known.aside else look.hat].edge
-	for part: Array in [
-		[&"coat", _colors.coat], [&"fair", _colors.belly], [&"paws", _colors.paws], [&"beans", soft],
-		[&"inner_ear", Paints.inside_ear(soft, _colors.coat if look.species == "fox" else _colors.ears)],
-		[&"bands", _colors.bands], [&"marks", _colors.marks], [&"spots", _colors.spots],
-		[&"left_ear", _colors.spots if one_ear else _colors.ears], [&"right_ear", _colors.ears],
-		[&"cloth_color", Paints.cloth(look.neckColor)], [&"cloth_mark", Paints.cloth(look.neckMark)],
-		[&"hat_dye", Paints.cloth(look.hatColor)], [&"hat_mark", Paints.cloth(look.hatMark)],
-		[&"glasses_dye", Paints.cloth(look.glassesColor)],
-		[&"face_dye", Paints.cloth(look.get("faceColor", Looks.LATER.faceColor))],
-		[&"clothes_dye", Paints.cloth(look.clothesColor)], [&"clothes_mark", Paints.cloth(look.clothesMark)],
-		[&"back_dye", Paints.cloth(look.backColor)], [&"back_mark", Paints.cloth(look.backMark)],
-	]: _paint.set_shader_parameter(part[0], Paints.linear(part[1]))
-	_paint.set_shader_parameter(&"kind", kinds.find(kind))
-	_paint.set_shader_parameter(&"spotted", patched)
-	_paint.set_shader_parameter(&"hat_line", Vector2(edge[0], edge[1]))
-	_paint.set_shader_parameter(&"tail_end", Vector4(tip.middle[0], tip.middle[1], tip.middle[2], tip.size) if tip else NOWHERE)
-	var tubes: Array = TUBES.get(look.neck, TUBES.bandana)
-	_paint.set_shader_parameter(&"neck_top", tubes[0])
-	_paint.set_shader_parameter(&"neck_bottom", tubes[-1])
-	_paint.set_shader_parameter(&"cloth_print", Paints.PRINTS.find(look.neckPattern))
-	_paint.set_shader_parameter(&"hat_print", Paints.PRINTS.find(look.hatPattern))
-	_paint.set_shader_parameter(&"clothes_print", Paints.PRINTS.find(look.clothesPattern))
-	_paint.set_shader_parameter(&"back_print", Paints.PRINTS.find(look.backPattern))
-	var out: Array = CharacterShapes.info.backOut[look.clothes]
-	var caped: bool = look.back == "cape"
-	var around := _neck_out()
-	# The clasp and the collar of a cape are below what's around the neck. Below a bow, whose band isn't seen, it's only the clasp.
-	var chest: float = out[0]
-	if caped and look.neck != "none": chest = 0.0 if around >= 0.0 else -chest
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector3(chest, out[2 if caped else 1], around))
-	_arms_shown.clear()
-	_tail_shown = Vector4.ZERO
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", _tail_shown)
-	if caped: _arms_shown.resize(6)
-	else: for one: MeshInstance3D in [_mesh, _caster]: for side: String in ["left", "right"]: one.set_instance_shader_parameter(StringName(side + "_shoulder"), Vector4.ZERO)
-
-
-# Shapes by how far away it is
-
-## By what share of it a distance has to be another one to look for a better shape, and what that was the last time, and how it was seen.
-const SAME_DISTANCE := 0.01
-var _seen_from := -1.0
-var _seen_how := Vector4.ZERO
+	if _cloth: _cloth.put_on(figure.both)
+	else: Cloth.take_off(figure.both)
 
 
 ## Leaves out what can't be seen from this far away, in metres.
 func set_distance(distance: float, crowded: bool) -> void:
-	var view := Vector4(pixel, fineness, float(crowded), float(has_lines))
-	# Hardly anyone is so much closer from one frame to the next that it matters
-	if absf(distance - _seen_from) < SAME_DISTANCE * distance and view == _seen_how and _key == _wanted_key and _caster_key == _wanted_caster: return
-	_seen_from = distance
-	_seen_how = view
-	var away := distance / (CROWDED if crowded else 1.0)
-	_is_plain = away * smaller() > LINES_END * (LINGERS if _is_plain else 1.0)
-	# Bigger pixels hide more of a shape, also those that are only drawn that big
-	away *= maxf(1.0, pixel / minf(1.0, fineness) / usual_pixel)
-	var level := _level_at(away)
-	if level < _level: level = mini(_level, _level_at(away / LINGERS))
-	var far := distance > (FAR_CROWDED if crowded else FAR) * (LINGERS if is_far else 1.0)
-	if level != _level or far != is_far:
-		_level = level
-		is_far = far
-		left_arm.is_far = far
-		right_arm.is_far = far
-		_want_shapes()
-		_cast()
-	_paint.next_pass = line() if has_lines and not _is_plain else null
-	if _key != _wanted_key or _caster_key != _wanted_caster: _show_shape(false, away)
-
-
-## How many times smaller everyone looks on this screen than on a usual one, or 1 if they're larger, in its own pixels.
-static func smaller() -> float: return maxf(1.0, pixel / usual_pixel)
-
-
-## Whether it looks like it should by now, or still like before, as its shape is made when there's time.
-func has_its_shape() -> bool:
-	_show_shape(false)
-	return _key == _wanted_key
-
-
-static func _level_at(away: float) -> int:
-	for level in range(LEVELS_FROM.size() - 1, 0, -1): if away >= LEVELS_FROM[level]: return level
-	return 0
-
-
-func _want_shapes() -> void:
-	var file := LEVELS_FILE[_level]
-	_wanted_key = CharacterShapes.key_of(look, file)
-	_wanted_caster = "" if is_far else CharacterShapes.key_of(look, SHADOWS_FILE)
-
-
-## Until there's time to make the right one, it keeps the shape it has.
-func _show_shape(now: bool, away := 0.0) -> void:
-	_key = _change_shape(_mesh, _key, _wanted_key, now, away)
-	_caster_key = _change_shape(_caster, _caster_key, _wanted_caster, now, away)
-	_cast()
-
-
-## Its own shape is good enough until there's one for its shadow.
-func _cast() -> void:
-	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_far or _caster_key else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-
-
-## Returns the key of the shape it has from now on.
-static func _change_shape(node: MeshInstance3D, key: String, wanted: String, now: bool, away: float) -> String:
-	if key == wanted: return key
-	var mesh: ArrayMesh = null
-	if wanted:
-		mesh = CharacterShapes.take(wanted, now, away)
-		if not mesh: return key
-	if key: CharacterShapes.release(key)
-	node.mesh = mesh
-	return wanted
+	figure.set_distance(distance, crowded)
+	if figure.is_far == is_far: return
+	is_far = figure.is_far
+	left_arm.is_far = is_far
+	right_arm.is_far = is_far
 
 
 # What it's told
@@ -1187,13 +877,13 @@ static func head_height() -> float: return Trunk.GAP + Trunk.HEAD_AT.y - float(C
 
 
 ## A bone's place in the world, such as that of the tip of its tail.
-func bone_place(bone: int) -> Transform3D: return global_transform * _skeleton.get_bone_global_pose(bone)
+func bone_place(bone: int) -> Transform3D: return global_transform * figure.skeleton.get_bone_global_pose(bone)
 
 
 ## The spot where its tail ends, in the world.
 func tail_tip() -> Vector3:
 	var end: Dictionary = CharacterShapes.species(look.species).tail.end
-	return bone_place(Bones.TAIL + int(end.bone)) * _vector(end.spot)
+	return bone_place(Bones.TAIL + int(end.bone)) * Figure.vector(end.spot)
 
 
 ## Where something in its left or right paw is, in the world.
@@ -1382,9 +1072,9 @@ func update(state: State, seconds: float) -> void:
 		if _landed == 0.0: bell.land(_drops, in_water)
 		bell.update(pose, _stride, state.speed, state.speed - _usual_speed, in_water, seconds)
 	if _cloth: _swing_cloth(state, seconds)
-	if _has_back or _is_neck_moved: _turn_back()
+	if _has_back or _is_neck_moved: figure.turn_back(trunk.hips_turn * trunk.chest_turn, pose.rest, _ring)
 	_update_face(state, seconds)
-	if not _is_plain: _open_folds(state.grounded and not state.floating, seconds)
+	if not figure.is_plain: _open_folds(state.grounded and not state.floating, seconds)
 	_show_bones()
 	if emote or snacking or state.dozes or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
 	_feel_moves(state, seconds)
@@ -2073,7 +1763,7 @@ func _feel_shelter(state: State, seconds: float) -> void:
 	if now == in_wind: return
 	in_wind += (now - in_wind) * (1.0 - exp(-FEELS_SHELTER * seconds))
 	if absf(now - in_wind) < ALMOST: in_wind = now
-	_mesh.set_instance_shader_parameter(&"in_wind", in_wind)
+	figure.mesh.set_instance_shader_parameter(&"in_wind", in_wind)
 
 
 ## Whether it's suddenly somewhere else, as after a way through a gate: that isn't a movement, so nothing swings from it.
@@ -2132,76 +1822,25 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_nod_before = nod
 
 
-## What's on the back is moved out by what's below it: which way that is depends on how the chest is turned. A cape falls onto someone
-## who lies there, and is held close to the body by a swim ring.
-func _turn_back() -> void:
-	var turn := trunk.hips_turn * trunk.chest_turn
-	if turn.w < 0.0: turn = -turn
-	var lies := pose.rest * (1.0 - smoothstep(CAPE_FALLS.x, CAPE_FALLS.y, (turn * Vector3.UP).y))
-	lies = lerpf(lies, 1.0, _ring)
-	var now := Vector4(turn.x, turn.y, turn.z, lies)
-	if (now - _back_turned).length_squared() < BACK_UNSEEN * BACK_UNSEEN: return
-	_back_turned = now
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_turned", now)
-
-
 ## The hem of a skirt, a coat or a cape trails behind too, and so do the ends of a scarf.
 func _swing_cloth(state: State, seconds: float) -> void:
 	_cloth.low = clampf(_ducks / CROUCH_DUCKS, 0.0, 1.0) * (1.0 - _fours)
 	_cloth.update(pose, state.speed, _turning, _rising, _stride, state.sinking, seconds, trunk.hips)
-	if _cloth.is_new: _cloth.show_on([_mesh, _caster])
+	if _cloth.is_new: _cloth.show_on(figure.both)
 
 
-## Tells a cape where the arms are that it hangs behind.
-func _show_arms_to_cape() -> void:
-	var is_new := false
-	for i in _arms_shown.size():
-		var is_left := i < 3
-		var at := Vector3.ZERO
-		if i % 3 == 0: at = _skeleton.get_bone_global_pose(Bones.LEFT_ARM if is_left else Bones.RIGHT_ARM).origin
-		elif i % 3 == 1: at = _skeleton.get_bone_global_pose(Bones.LOWER_ARM if is_left else Bones.LOWER_ARM + 1) * Vector3(0.0, Arm.WRIST * ELBOW_ON_LOWER, 0.0)
-		else: at = _skeleton.get_bone_global_pose(Bones.STRETCH + 1 if is_left else Bones.STRETCH + 3) * Vector3(0.0, -Arm.LENGTH, 0.0)
-		if at.distance_squared_to(_arms_shown[i]) < UNSEEN * UNSEEN: continue
-		_arms_shown[i] = at
-		is_new = true
-	if not is_new: return
-	var thick: float = BEHIND_ARM + CharacterShapes.info.besideArm[look.clothes].sleeve
-	for one: MeshInstance3D in [_mesh, _caster]:
-		one.set_instance_shader_parameter(&"left_shoulder", Vector4(_arms_shown[0].x, _arms_shown[0].y, _arms_shown[0].z, thick))
-		one.set_instance_shader_parameter(&"left_elbow", _arms_shown[1])
-		one.set_instance_shader_parameter(&"left_paw", _arms_shown[2])
-		one.set_instance_shader_parameter(&"right_shoulder", Vector4(_arms_shown[3].x, _arms_shown[3].y, _arms_shown[3].z, thick))
-		one.set_instance_shader_parameter(&"right_elbow", _arms_shown[4])
-		one.set_instance_shader_parameter(&"right_paw", _arms_shown[5])
-
-
-## And where a short tail is.
-func _show_tail_to_cape() -> void:
-	var tail := SHORT_TAILS[look.species]
-	var at := _skeleton.get_bone_global_pose(Bones.TAIL) * Vector3(tail.x, tail.y, tail.z)
-	var now := Vector4(at.x, at.y, at.z, tail.w)
-	if now.distance_squared_to(_tail_shown) < UNSEEN * UNSEEN: return
-	_tail_shown = now
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", now)
-
-
-## Lines are thinner in folds, and those between the legs are open once those move. They stay as they are for legs that hardly do, and
-## only go back once somebody stands again, not between two steps. In the air and in water nobody stands on them, and no dance keeps them still.
+## Folds are open while legs move, stay as they are for legs that hardly do, and only close once somebody stands again, not between two
+## steps. In the air and in water nobody stands on them, and no dance keeps them still.
 func _open_folds(on_ground: bool, seconds: float) -> void:
 	var dances := emote == &"dance"
 	var stays := dances or _gait.is_valid()
-	if stays and _legs_moved == 1.0: return
-	var is_open := maxf(float(dances or not on_ground), maxf(left_leg.moved(), right_leg.moved()))
-	_legs_moved = maxf(is_open, _legs_moved - (0.0 if stays else seconds / FOLDS_CLOSE))
-	var shown := snappedf(_legs_moved, LINE_STEP)
-	if shown == _legs_moved_shown: return
-	_legs_moved_shown = shown
-	_mesh.set_instance_shader_parameter(&"legs_moved", shown)
+	if stays and figure.legs_moved == 1.0: return
+	figure.open_folds(maxf(float(dances or not on_ground), maxf(left_leg.moved(), right_leg.moved())), 0.0 if stays else seconds)
 
 
 ## Hands all of that to the skeleton.
 func _show_bones() -> void:
-	var bones := _skeleton
+	var bones := figure.skeleton
 	bones.set_bone_pose(Bones.HIPS, trunk.hips)
 	bones.set_bone_pose_rotation(Bones.CHEST, trunk.chest_turn)
 	bones.set_bone_pose(Bones.HEAD, trunk.head)
@@ -2215,13 +1854,11 @@ func _show_bones() -> void:
 		bones.set_bone_pose_rotation(Bones.BELL, Trunk.turned(bell.back, 0.0, bell.aside))
 		bones.set_bone_pose_position(Bones.BELL, Bell.AT - Trunk.CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * Bell.TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(Bones.EARS + i, _ears.turns[i])
-	if _arms_shown:
-		_show_arms_to_cape()
-		if look.species in SHORT_TAILS: _show_tail_to_cape()
+	figure.show_to_cape()
 	# All of its paint is told again to the graphics card for that, which only shades its face
 	if trunk.head_way.x.dot(_head_way_shown.x) + trunk.head_way.y.dot(_head_way_shown.y) + trunk.head_way.z.dot(_head_way_shown.z) < (FACES_SAME_FAR if is_far else FACES_SAME):
 		_head_way_shown = trunk.head_way
-		_paint.set_shader_parameter(&"head_turn", trunk.head_way)
+		figure.paint.set_shader_parameter(&"head_turn", trunk.head_way)
 	if _floatie and _floatie.visible: _floatie.transform = trunk.hips * Transform3D(Basis.from_scale(Vector3.ONE * _ring_size()), Vector3(0.0, SwimRing.HEIGHT - Trunk.HIPS_AT.y + trunk.ring_up, 0.0))
 
 
@@ -2294,8 +1931,8 @@ func _float_up(state: State, seconds: float) -> void:
 
 
 # Skeletons come with something for bodies that fall over, for which they'd copy all of their bones back and forth each time they move
-func _ready() -> void: for one in _skeleton.get_children(true): if one is PhysicalBoneSimulator3D: one.queue_free()
+func _ready() -> void: for one in figure.skeleton.get_children(true): if one is PhysicalBoneSimulator3D: one.queue_free()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE: for key: String in [_key, _caster_key]: if key: CharacterShapes.release(key)
+	if what == NOTIFICATION_PREDELETE: figure.let_go()

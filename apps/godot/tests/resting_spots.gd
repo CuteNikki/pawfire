@@ -126,7 +126,7 @@ func _pose(species: String, hat: String, moment := 0) -> void:
 func _corners(animal: Animal) -> Array:
 	var arrays := CharacterShapes.take(CharacterShapes.key_of(animal.look, 0), true).surface_get_arrays(0)
 	var bones: Array[Transform3D] = []
-	for bind in animal._skin.get_bind_count(): bones.append(animal._skeleton.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+	for bind in animal.figure.skin.get_bind_count(): bones.append(animal.figure.skeleton.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 	var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
@@ -141,7 +141,7 @@ func _corners(animal: Animal) -> Array:
 			at += bones[joints[i * 4 + k]] * places[i] * weight
 			if weight <= most: continue
 			most = weight
-			bone = animal._skin.get_bind_bone(joints[i * 4 + k])
+			bone = animal.figure.skin.get_bind_bone(joints[i * 4 + k])
 		corners.append([at, bone])
 	return corners
 

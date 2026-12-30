@@ -33,7 +33,7 @@ func run() -> void:
 	var before := bare.duplicate()
 	for part: String in Looks.LATER: before.erase(part)
 	var animal := Animal.new(before)
-	is_equal(animal._wanted_key, CharacterShapes.key_of(before.merged(Looks.LATER), 0), "an animal can be drawn without what came later")
+	is_equal(animal.figure._wanted_key, CharacterShapes.key_of(before.merged(Looks.LATER), 0), "an animal can be drawn without what came later")
 	animal.free()
 	say({ type = "welcome", players = [{ id = "a", look = before }, { id = "b", look = before.merged({ species = "yak", neck = "tie" }, true) }] })
 	await until(func() -> bool: return heard.size() == 1, "it lets them in")

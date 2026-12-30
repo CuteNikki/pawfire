@@ -246,7 +246,7 @@ class Watched:
 		animal._takes = ways
 
 	func look() -> void:
-		var bones := animal._skeleton
+		var bones := animal.figure.skeleton
 		var now: Array[Vector3] = []
 		for bone: int in [Bones.HEAD, Bones.LEFT_FOOT, Bones.RIGHT_FOOT, Bones.TAIL + Tail.PARTS - 1]: now.append(bones.get_bone_global_pose(bone).origin)
 		for arm: Arm in [animal.left_arm, animal.right_arm]: now.append(animal.trunk.chest * arm.paw)

@@ -63,14 +63,14 @@ func _stays_whole(species: String) -> void:
 				done += 1
 			var bones: Array[Transform3D] = []
 			var animal := one.animal
-			for bind in animal._skin.get_bind_count(): bones.append(animal._skeleton.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+			for bind in animal.figure.skin.get_bind_count(): bones.append(animal.figure.skeleton.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 			var at := PackedVector3Array()
 			for corner in body.positions.size(): at.append(_placed(body, corner, bones))
 			var faces := PackedVector3Array()
 			for corner in index: faces.append(at[corner])
 			var fur := TriangleMesh.new()
 			fur.create_from_faces(faces)
-			var moved := animal._legs_moved_shown
+			var moved := animal.figure._legs_moved_shown
 			for corner in folds:
 				var out := _faces(body, corner, bones)
 				if not _is_open(fur, at[corner], out): continue
@@ -92,7 +92,7 @@ func _stands_as_before() -> void:
 		var one := EveryWay.new({ species = species, clothes = "none", back = "none" })
 		one.does(&"idle", 0)
 		for i in 60: one.step(i)
-		is_equal(one.animal._legs_moved_shown, 0.0, "%s stands" % species)
+		is_equal(one.animal.figure._legs_moved_shown, 0.0, "%s stands" % species)
 		one.animal.free()
 
 func _fold(body: CharacterPart, corner: int) -> float: return fposmod(body.own.decode_half(corner * 8 + 6) + 0.01, 1.0) / 0.9

@@ -48,7 +48,7 @@ func takes() -> void:
 	kind.is_lit = true
 	kind.layers = 1
 	is_equal(steps.call(), [ShaderGallery.ALONE, ShaderGallery.BY_FIRE, ShaderGallery.BY_BOTH], "what's lit is drawn by lamps too")
-	kind.layers = Animal.IS_ONE
+	kind.layers = Figure.IS_ONE
 	is_equal(steps.call(), [ShaderGallery.ALONE], "characters aren't, as their shader has that light")
 	kind.casts = true
 	is_equal(steps.call(), [ShaderGallery.ALONE, ShaderGallery.WITH_SHADOW, ShaderGallery.BY_FIRE], "but their shadows are")
