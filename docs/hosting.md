@@ -17,6 +17,10 @@ docker compose up -d --build
 `BUILD` is the number that the game shows on its loading screen. The first time takes a while, as it downloads
 [Godot](https://godotengine.org), which makes the version for browsers. That needs nothing else on your machine.
 
+The server changes its tables by itself when it starts with a newer version. An older one still runs on them, but doesn't know accounts from Steam:
+if it bans or reports a player who only has Steam, that has no ID and counts for nobody. So after going back to a version from before signing in with Steam,
+ban them once more with the newer one.
+
 The game is at port 3002 and the website at 3001, both only for this machine: point the reverse proxy there. `/ws` needs
 WebSockets, which some proxies have to be told. With voice chat, port 7880 needs an address as well, and 7881 (TCP) and 7882 (UDP) have to
 be open to the internet.
