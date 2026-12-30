@@ -175,6 +175,9 @@ describe.skipIf(!url)('moderation', () => {
     await start();
     expect(letsIn(person('guest', { browser: 'guests' }))).toBe(false);
     expect(letsIn(person('guest', { browser: 'other', address: '1.2.3.4' }))).toBe(true);
+    // Until they try again from there
+    expect(letsIn(person('guest', { browser: 'guests', address: '1.2.3.4' }))).toBe(false);
+    expect(letsIn(person('guest', { browser: 'other', address: '1.2.3.4' }))).toBe(false);
     const [row] = await sql`SELECT * FROM measures`;
     expect(JSON.stringify(row)).not.toContain('1.2.3.4');
   });
@@ -218,7 +221,7 @@ describe.skipIf(!url)('moderation', () => {
     expect(moderation.mayWrite('ben')).toBe(true);
   });
 
-  test('a guest who wrote a hateful word stays without a voice in the chat, also from the menu', async () => {
+  test("a guest who wrote a hateful word can't write in the same browser, also from the menu, but everyone else there can", async () => {
     const heard: ServerEvent[] = [];
     const them = { browser: 'guests', address: '1.2.3.4' };
     moderation.wait({
@@ -235,10 +238,22 @@ describe.skipIf(!url)('moderation', () => {
     visit('guest', hub, { player: 'anew', browser: 'new', address: '1.2.3.4' });
     visit('guest', hub, { player: 'nameless', address: '1.2.3.6' });
     const mayWrite = ['back', 'elsewhere', 'anew', 'neighbor', 'nameless'].map((one) => moderation.mayWrite(one));
-    expect(mayWrite).toEqual([false, false, false, true, true]);
+    expect(mayWrite).toEqual([false, false, true, true, true]);
     // Nothing tells them apart but that they are still there
     moderation.silence('nameless', 'what a word');
     expect(moderation.mayWrite('nameless')).toBe(false);
+    visit('guest', hub, { player: 'also nameless', address: '1.2.3.6' });
+    expect(moderation.mayWrite('also nameless')).toBe(true);
+    // The same with an account, whoever is a guest there
+    visit('ben', hub, { player: 'ben', browser: 'bens', address: '1.2.3.7' });
+    moderation.silence('ben', 'what a word');
+    visit('guest', hub, { player: 'ben as a guest', browser: 'bens', address: '1.2.3.7' });
+    visit('guest', hub, { player: 'brother', browser: 'brothers', address: '1.2.3.7' });
+    expect(['ben', 'ben as a guest', 'brother'].map((one) => moderation.mayWrite(one))).toEqual([false, false, true]);
+    // Someone who looks after the game has seen who it is
+    await act('mod', 'brother', 'chat');
+    visit('guest', hub, { player: 'another', browser: 'another', address: '1.2.3.7' });
+    expect(moderation.mayWrite('another')).toBe(false);
     await Bun.sleep(50);
     expect(JSON.stringify(await sql`SELECT * FROM measures`)).not.toContain('1.2.3');
   });

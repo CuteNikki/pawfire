@@ -196,12 +196,21 @@ export class Moderation {
     return bars;
   }
 
+  /**
+   * What else to tell someone by who is banned. Where they are only counts if a person banned them: others may well be there too, such as
+   * at a school, and nobody has looked at an automatic one.
+   */
+  private remember(ban: Taken, who: Person) {
+    const address = typeof ban.tried === 'string' ? null : who.address;
+    this.passing.add(ban.id, { ...tracesOf(who), address, name: who.name, look: who.look }, this.here);
+  }
+
   /** Whether someone can play. If not, they hear why. */
   letsIn(who: Person, send: (event: ServerEvent) => void) {
     const ban = this.banOf(who, 'game');
     if (!ban) return true;
     // They may try again as a guest, or from somewhere else
-    this.passing.add(ban.id, { ...tracesOf(who), name: who.name, look: who.look }, this.here);
+    this.remember(ban, who);
     send({ type: 'measure', measure: 'game', lifted: false, ...barOf(ban) });
     return false;
   }
@@ -544,8 +553,7 @@ export class Moderation {
     const { measure, reason, note, until } = taken;
     if (isBan(measure)) {
       this.bans.set(taken.id, taken);
-      for (const visit of visits)
-        this.passing.add(taken.id, { ...tracesOf(visit), name: visit.name, look: visit.look }, this.here);
+      for (const visit of visits) this.remember(taken, visit);
     }
     for (const visit of visits) {
       visit.send({ type: 'measure', measure, reason, note, until: until?.getTime() ?? null, lifted: false });
@@ -574,7 +582,7 @@ export class Moderation {
     const until = new Date(at.getTime() + HOUR);
     const taken: Taken = { ...whomOf(me), ...AUTOMATIC, id: crypto.randomUUID(), at, until, tried };
     // Before anything else they write is looked at. Also from the menu, they may come back as another guest.
-    this.passing.add(taken.id, { ...tracesOf(me), name: me.name, look: me.look }, this.here);
+    this.remember(taken, me);
     const here = this.visits.get(player);
     const visits = this.visitsOf(taken);
     // Without anything to know them by, they are still there
