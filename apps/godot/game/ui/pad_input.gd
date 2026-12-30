@@ -157,11 +157,15 @@ func _scroll(layer: Control, way: float) -> void:
 	for scroll: ScrollContainer in _find(layer, func(one: Node) -> bool: return one is ScrollContainer, []): scroll.scroll_vertical += roundi(way * scroll.size.y * SCROLLED)
 
 # The next one in a direction, or null. Whoever goes up or down in a list gets to all of it before what's next to that, as what's scrolled away
-# is where something else is seen.
+# is where something else is seen. A list begins with the first thing in it, however far to the side that is.
 static func next_of(from: Control, controls: Array[Control], way: Vector2) -> Control:
 	var list := _list_of(from) if way.y else null
 	var inside := nearest(from, controls.filter(func(one: Control) -> bool: return list.is_ancestor_of(one)), way) if list else null
-	return inside if inside else nearest(from, controls, way)
+	if inside: return inside
+	var next := nearest(from, controls, way)
+	var below := _list_of(next) if way == Vector2.DOWN else null
+	if not below or below.is_ancestor_of(from): return next
+	return controls[controls.find_custom(func(one: Control) -> bool: return below.is_ancestor_of(one))]
 
 static func _list_of(one: Node) -> ScrollContainer:
 	while one and not one is ScrollContainer: one = one.get_parent()

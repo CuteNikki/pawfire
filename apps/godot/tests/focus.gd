@@ -58,6 +58,7 @@ func run() -> void:
 	await _never_lost()
 	await _stays_in()
 	await _asks_in_sight()
+	await _into_lists()
 	ui.queue_free()
 	await process_frame
 
@@ -211,6 +212,25 @@ func _asks_in_sight() -> void:
 			is_true((node as Control).get_global_rect().encloses(box), "%d high: %s is in sight, at %s" % [high, called, box])
 		ui.menu.close()
 		await _settle()
+	root.size = before
+
+# Down from the tabs, a controller gets to all there is on the page
+func _into_lists() -> void:
+	var before := root.size
+	root.size = Vector2i(1280, 800)
+	ui.set_device(&"pad")
+	ui.show_page(&"camp")
+	await _settle()
+	_called("Camp").grab_focus()
+	var seen: Array[String] = []
+	for i in 4:
+		ui._pad._move(ui.menu, Vector2.DOWN)
+		await process_frame
+		seen.append(_on())
+	is_equal(seen, ["Copy invite", "Name", "With an invite", "Only players with an account"], "nothing is left out below the tabs")
+	ui.menu.close()
+	await _settle()
+	ui.set_device(&"keys")
 	root.size = before
 
 func _called(words: String) -> UiButton:
