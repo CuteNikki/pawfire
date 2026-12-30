@@ -452,9 +452,9 @@ func arrive() -> void:
 	if connection: connection.close()
 	connection = next
 	next = null
-	stopped.emit()
+	if not _stays: stopped.emit()
 	chat.go_along()
-	update({ phase = "playing", is_moving = false, whisper_to = anywhere(whisper_to), last_whisper = "", light = false })
+	update({ phase = "playing", is_moving = false, whisper_to = anywhere(whisper_to), last_whisper = "", light = light and _stays })
 	tell_followed()
 
 # Tells the player whom they went along with, or why they couldn't
@@ -480,7 +480,11 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 		"friends":
 			friend_calls.hear(event.news)
 			return
-	if is_line(next, line): arrive()
+	# Whoever comes to the same camp once more goes on with what they were doing, as after losing the connection
+	var goes_on := phase == "reconnecting"
+	if is_line(next, line):
+		goes_on = _stays
+		arrive()
 	match event.type:
 		"voice":
 			voice_entered.emit(&"near", event)
@@ -498,21 +502,20 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 		"go":
 			camp_calls.go(event)
 			return
-	var was_lost := phase == "reconnecting"
 	var me: Dictionary = players.get(you, {})
 	apply(event, arrived)
 	match event.type:
 		"party": hear_from_party(event)
 		"welcome", "about":
 			if event.type == "welcome":
-				if was_lost: go_on(me)
+				if goes_on: go_on(me)
 				tell_followed()
 			# The next time it's this one again, by the name it has now
 			camp_calls.set_target({} if event.about.code == null else { code = event.about.code, name = event.about.name })
 			if not event.about.voice: voice_left.emit(&"near")
 	heard.emit(event, arrived)
 
-# After losing the connection, the camp has to hear what the player is still doing
+# The camp has to hear once more what the player is still doing
 func go_on(before: Dictionary) -> void:
 	if before.get("floatie"): set_floatie(true)
 	if light: set_light(true)
