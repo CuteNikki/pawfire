@@ -10,7 +10,11 @@ const RECENT_TOUCH := 3
 # shows in the open chat.
 const STAYS := 12_000
 const WIDTH := 384.0
-const HIGHEST := 448.0
+const HIGHEST := 464.0
+# Between the panel and what's in it, how high a line to write in is, and the line around the panel
+const ROOM := 6
+const ONE_LINE := 32
+const BORDER := 1
 # For the bar of what scrolls, at the right
 const BAR := 12
 # How much of a phone its keyboard leaves free
@@ -187,8 +191,15 @@ func _suggested() -> Array[Dictionary]:
 	for one in found: if one.has("someone"): _seen[one.someone.name] = one.someone
 	# The one that's highlighted stays, also if others come before it
 	var at := found.find_custom(_is_choice)
-	if at >= Suggestions.MOST: found[Suggestions.MOST - 1] = found[at]
-	return found.slice(0, Suggestions.MOST)
+	var most := Suggestions.MOST if Ui.device == &"touch" else Suggestions.fitting(_most_high() - _form_high() - ROOM * 2 - BORDER * 2)
+	if at >= most: found[most - 1] = found[at]
+	return found.slice(0, most)
+
+# How high all of it gets
+func _most_high() -> float: return Ui.room().y * ABOVE_KEYBOARD if Ui.device == &"touch" else minf(HIGHEST, Ui.size.y * 0.7)
+
+# As high as what's in it, which may be several lines
+func _form_high() -> float: return maxf(ONE_LINE, _field.size.y if is_instance_valid(_field) else 0.0) + ROOM * 2
 
 func _is_choice(one: Dictionary) -> bool: return Commands.same_person(one.someone, _choice.someone) if one.has("someone") and _choice.has("someone") else one == _choice
 
@@ -301,7 +312,7 @@ func _reader() -> Dictionary:
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
 		}) if not ChatTalk.answers and (state.whisper_to or state.to_party) else null,
-	], GAP), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
+	], GAP), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, ONE_LINE) })
 
 func _form(is_alone: bool) -> Dictionary:
 	var state := UiState.the
@@ -310,10 +321,10 @@ func _form(is_alone: bool) -> Dictionary:
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
 		_reader() if not needs or ChatTalk.answers else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
-			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
+			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, ONE_LINE), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",
 		}, null, { &"typed": _type, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
-		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
+		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(ONE_LINE, ONE_LINE), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
 	], 6)))
 
 func _in_panel(group: Dictionary, width: float) -> Dictionary:
@@ -341,9 +352,9 @@ func render() -> Variant:
 	var found := _suggested()
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _highlighted(found), _complete))
-	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 43)), 12), func(around: Control) -> void: _lines = around.get_child(0)))
-	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, BAR, 6) if found else Vector4(7, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
+	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 36)), 12, true), func(around: Control) -> void: _lines = around.get_child(0)))
+	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
-	var most := Vector2(width, Ui.room().y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))
+	var most := Vector2(width, _most_high())
 	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },
 		H.made(H.panel(&"ChatPanel", H.column([_form(not body), body] if is_touch else [body, _form(not body)], 0)), func(panel: Control) -> void: _panel = panel)))

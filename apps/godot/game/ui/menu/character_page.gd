@@ -35,7 +35,7 @@ func _name_field() -> Dictionary:
 	])
 
 func _open_presets() -> void:
-	const WIDTH := 304.0
+	const WIDTH := 296.0
 	_species = UiState.the.look.species
 	_popover = UiPopover.open(_presets, _all_presets, WIDTH)
 

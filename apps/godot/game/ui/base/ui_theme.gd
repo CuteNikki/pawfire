@@ -151,12 +151,15 @@ static func _nothing(room: Vector4) -> StyleBoxEmpty:
 	style.content_margin_bottom = room.w
 	return style
 
+# How far the line goes around what has the focus
+const RING := 3
+
 # Around what the keys or the controller are at
 static func _ring(radius: int) -> StyleBoxFlat:
-	var ring := box(Color.TRANSPARENT, radius + 3)
+	var ring := box(Color.TRANSPARENT, radius + RING)
 	ring.draw_center = false
-	ring.set_expand_margin_all(3)
-	return lined(ring, Ui.color(&"ring"), 3)
+	ring.set_expand_margin_all(RING)
+	return lined(ring, Ui.color(&"ring"), RING)
 
 static func _buttons(theme: Theme) -> void:
 	_button(theme, &"Primary", &"primary", [&"primary", 0.9], &"primary-foreground")
@@ -207,8 +210,8 @@ static func _buttons(theme: Theme) -> void:
 		_button(theme, StringName("SoftDanger" + how[0]), &"destructive-fill", [&"destructive-fill", 0.9], &"white", { &"room": how[1] })
 	# In a list that opens
 	_button(theme, &"Item", null, &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
-	_button(theme, &"Suggestion", null, &"accent", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, 5), &"weight": 600 })
-	_button(theme, &"SuggestionOn", &"accent", &"accent", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, 5), &"weight": 600 })
+	_button(theme, &"Suggestion", null, &"muted", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, Suggestions.ROOM), &"weight": 600 })
+	_button(theme, &"SuggestionOn", &"accent", &"accent", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, Suggestions.ROOM), &"weight": 600 })
 	_button(theme, &"ItemOn", &"accent", &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
 	_button(theme, &"Send", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(8, 8) })
 	_button(theme, &"SwitchRow", null, null, &"foreground", { &"radius": RADIUS_PANEL, &"room": sides(Rows.side(), 14) })
@@ -330,9 +333,16 @@ static func _thumb(is_lit: bool) -> DPITexture:
 	return _svg(26, 26, glow + "<circle cx='13' cy='13' r='9' fill='%s' stroke='%s' stroke-width='2'/>" % [_hex(&"background"), _hex(&"primary")])
 
 static func _scrolls(theme: Theme) -> void:
-	for type: StringName in [&"VScrollBar", &"HScrollBar"]:
-		theme.set_stylebox(&"scroll", type, box(Color.TRANSPARENT, 3, sides(3, 3)))
-		for state: Array in [[&"grabber", &"input"], [&"grabber_highlight", &"muted-foreground"], [&"grabber_pressed", &"muted-foreground"]]: theme.set_stylebox(state[0], type, box(Ui.color(state[1]), 3, sides(3, 3)))
+	# Thin and away from the edge, though there's more of it to take hold of. It ends before round corners begin.
+	const THIN := 3
+	const FROM_EDGE := 2
+	const FROM_CORNER := 16
+	theme.set_stylebox(&"scroll", &"VScrollBar", box(Color.TRANSPARENT, 0, Vector4(UiScroll.WIDTH / 2, FROM_CORNER, UiScroll.WIDTH / 2, FROM_CORNER)))
+	for state: Array in [[&"grabber", &"input"], [&"grabber_highlight", &"muted-foreground"], [&"grabber_pressed", &"muted-foreground"]]:
+		var grabber := box(Ui.color(state[1]), THIN, sides(THIN, THIN))
+		grabber.expand_margin_right = -FROM_EDGE
+		grabber.expand_margin_left = FROM_EDGE + THIN - UiScroll.WIDTH
+		theme.set_stylebox(state[0], &"VScrollBar", grabber)
 	theme.set_stylebox(&"panel", &"ScrollContainer", StyleBoxEmpty.new())
 	theme.set_stylebox(&"focus", &"ScrollContainer", StyleBoxEmpty.new())
 	theme.set_stylebox(&"panel", &"TooltipPanel", box(Ui.color(&"tag"), RADIUS_SMALL, sides(8, 4)))
