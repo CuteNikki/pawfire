@@ -302,7 +302,7 @@ func _replaced_at_once() -> void:
 	await _letters("/w @Bee ")
 	await _goes([KEY_UP, KEY_BACKSPACE])
 	is_equal(_now(), ["hello al", "everyone"], "a letter less")
-	PhoneFields._change(chat._field, "text", "hi hello al", 3)
+	PhoneFields._change(chat._field, "text", "so hello al", 3)
 	is_equal(_reader(), "everyone", "a few in front of it")
 
 # As keyboards for Japanese and Chinese write it
