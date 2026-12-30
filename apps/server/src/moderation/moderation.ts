@@ -47,6 +47,8 @@ export interface Presence extends Waiting {
 interface Visit extends Presence {
   /** For a report to show it. */
   lines: Lines;
+  /** The number of the last line before they came, which they couldn't read. */
+  from: number;
 }
 
 const HOUR = 60 * 60_000;
@@ -279,7 +281,7 @@ export class Moderation {
 
   /** Someone came to a camp. */
   enter(presence: Presence) {
-    const visit: Visit = { ...presence, lines: new Map() };
+    const visit: Visit = { ...presence, lines: new Map(), from: this.said };
     this.visits.set(visit.player, visit);
     if (!this.check(visit) || !visit.visitor?.role) return;
     visit.camp.setRole(visit.player, visit.visitor.role);
@@ -573,7 +575,10 @@ export class Moderation {
     // Only what they could read themselves
     const visits = [...this.left.at(camp).filter(isThem), ...(other ? [other] : [])];
     const inOrder = (lines: Line[]) => lines.toSorted((one, next) => one.number - next.number);
-    const linesTo = (to: string | null) => inOrder(visits.flatMap(({ lines }) => lines.get(to) ?? [])).slice(-LINES);
+    const linesTo = (to: string | null) =>
+      inOrder(visits.flatMap(({ lines }) => lines.get(to) ?? []).filter(({ number }) => number > me.from)).slice(
+        -LINES,
+      );
     const lines = inOrder([...linesTo(null), ...linesTo(me.player)]).map(({ text }) => text);
     try {
       const id = await this.store.addReport(whom, because, me.name, camp.about.name, lines);

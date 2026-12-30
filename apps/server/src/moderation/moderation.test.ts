@@ -327,6 +327,23 @@ describe.skipIf(!url)('moderation', () => {
     ]);
   });
 
+  test('a report has nothing that was written before the reporter came', async () => {
+    visit('mod');
+    visit('ben');
+    moderation.hear('ben', 'before', null);
+    moderation.leave('ben');
+    hub.leave('ben');
+    visit('ben', hub, { player: 'ben2' });
+    moderation.hear('ben2', 'also before', null);
+    visit('anna');
+    moderation.hear('ben2', 'after', null);
+    const because = { reason: 'insults', note: '' } as const;
+    expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+    expect(await moderation.report(people.mod, 'ben', because)).toBe('done');
+    const { reports } = await moderation.answer(visitorOf('dev'));
+    expect(reports.map(({ lines }) => lines)).toEqual([['after'], ['before', 'also before', 'after']]);
+  });
+
   describe('someone who left', () => {
     const because = { reason: 'insults', note: '' } as const;
     const leave = (player: string, camp = hub) => {
