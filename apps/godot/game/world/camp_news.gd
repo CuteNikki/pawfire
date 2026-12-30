@@ -2,7 +2,7 @@ class_name CampNews
 extends WorldPart
 # What the server says is going on at the camp, and what that means for the characters and things there
 
-# How long it shows what someone offers, that an empty hook came up, and what a dice or a coin shows, in seconds
+# How long it shows what someone offers, that an empty hook came up, and what a die or a coin shows, in seconds
 const OFFER_SECONDS := 4.0
 const MISSED_SECONDS := 2.0
 const ROLL_SECONDS := 5.0
