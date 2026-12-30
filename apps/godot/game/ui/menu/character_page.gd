@@ -80,10 +80,10 @@ func render() -> Variant:
 	# Without a name there's no going anywhere: the button says so, and goes to where to type one
 	if props.is_introducing: join = H.button("Enter a name to join", &"Soft", func() -> void: if is_instance_valid(_field): _field.edit(), { &"opens_field": true, &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL }) if not state.called() and state.phase == &"menu" \
 		else H.button("Joining..." if state.phase == &"joining" else "Join " + target, &"Primary", _join, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": not _can_join() })
+	var problem := H.text(state.error, &"Problem", { &"visible": props.is_introducing and state.error != "" })
+	var gap := 12 if Ui.is_small() else 16
 	return H.column([
 		_name_field() if props.is_home else null,
 		H.view(LookEditor, {}, { &"size_flags_vertical": H.FILL }),
-		H.row(tools + ([join] if is_flat else [])),
-		H.text(state.error, &"Problem") if props.is_introducing and state.error else null,
-		join if not is_flat else null,
-	], 12 if Ui.is_small() else 16)
+		H.lines(tools + [problem] + ([join] if join else []), ([[0, 1, 3], [2]] if is_flat else [[0, 1], [2], [3]]) if join else [[0, 1]], Vector2(8, gap)),
+	], gap)

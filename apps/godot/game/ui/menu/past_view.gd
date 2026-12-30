@@ -76,7 +76,7 @@ static func entry(by: String, look: Variant, at: float, what: String, edits: Arr
 	return Rows.inset(H.row([
 		H.column(LookPicture.of(look, PICTURE)) if look != null else null,
 		H.column([
-			H.row([People.name_of(by), when]) if Rows.is_wide() else H.column([People.name_of(by), when], 0),
+			H.box(Rows.is_wide(), [People.name_of(by), when], 8 if Rows.is_wide() else 0),
 			H.text(what),
 			H.text(more, &"Muted") if more else null,
 			H.of(RichTextLabel, { &"bbcode_enabled": true, &"fit_content": true, &"scroll_active": false, &"text": lines, &"mouse_filter": MOUSE_FILTER_IGNORE }) if lines else null,

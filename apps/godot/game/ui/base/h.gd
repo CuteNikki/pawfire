@@ -32,6 +32,13 @@ static func row(children: Variant, gap := 8, set_on := {}) -> Dictionary:
 static func grid(columns: int, children: Variant, gap := 8, set_on := {}) -> Dictionary:
 	return of(GridContainer, { &"columns": columns, &"theme_override_constants/h_separation": gap, &"theme_override_constants/v_separation": gap }.merged(set_on), children)
 
+# A row or a column, which can become the other one without anything in it being made anew
+static func box(is_row: bool, children: Variant, gap := 8, set_on := {}) -> Dictionary:
+	return of(BoxContainer, { &"vertical": not is_row, &"theme_override_constants/separation": gap }.merged(set_on), children)
+
+# The same for more lines: `lines` has the numbers of what's in each. Something that isn't always there is hidden instead of null.
+static func lines(children: Array, which: Array, gaps: Vector2) -> Dictionary: return of(UiLines, { &"lines": which, &"gaps": gaps }, children)
+
 # Left, top, right, bottom
 static func room(sides: Vector4, children: Variant, set_on := {}) -> Dictionary:
 	return of(MarginContainer, {
