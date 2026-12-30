@@ -297,7 +297,7 @@ const server = Bun.serve<SocketData>({
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
     ...(moderation && doors && team && visitors && moderationRoutes(moderation, doors, team, visitors)),
-    ...(database && visitors && benchmarkRoutes(new BenchmarkStore(database), visitors)),
+    ...(database && visitors && benchmarkRoutes(new BenchmarkStore(database), visitors, PROXIES)),
   },
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,
