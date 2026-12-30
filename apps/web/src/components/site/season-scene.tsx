@@ -3,6 +3,7 @@
 import { cn } from 'cn';
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 
+import { fallInStep } from '@/lib/in-step';
 import { newest } from '@/lib/pictures';
 import { SEASON_NAMES, SEASONS, type Season } from '@/lib/seasons';
 import { useTime, type Time } from '@/lib/use-time';
@@ -35,30 +36,32 @@ function Place({
   season,
   time,
   isFirst,
-  isOnTop,
   onCovered,
 }: {
   season: Season;
   /** Null for whichever the page is, which its styles know before anything else does. */
   time: Time | null;
   isFirst: boolean;
-  isOnTop: boolean;
   onCovered: () => void;
 }) {
   const [isReady, setReady] = useState(isFirst);
+  const box = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
 
+  // Everyone does the same in all of the films, so this one goes on where the one below it is
   useEffect(() => {
-    let isThere = true;
-    const show = () => isThere && setReady(true);
-    picture.current?.decode().then(show, show);
-    return () => {
-      isThere = false;
-    };
+    const stop = new AbortController();
+    const film = box.current?.querySelector('video');
+    const films = box.current?.parentElement?.querySelectorAll('video') ?? [];
+    const lead = [...films].find((one) => one !== film && !one.paused);
+    const waits = [picture.current?.decode(), film && lead && fallInStep(film, lead, stop)];
+    void Promise.allSettled(waits).then(() => !stop.signal.aborted && setReady(true));
+    return () => stop.abort();
   }, []);
 
   return (
     <div
+      ref={box}
       className={cn('absolute inset-0', isReady ? !isFirst && 'animate-[appear_0.9s_ease-in-out]' : 'invisible')}
       onAnimationEnd={({ target, currentTarget }) => target === currentTarget && onCovered()}
     >
@@ -75,8 +78,7 @@ function Place({
         <Film
           wide={file(season, time, 'wide')}
           tall={file(season, time, 'tall')}
-          isPlaying={isReady && isOnTop}
-          className={cn(FILLS, 'transition-opacity duration-600 ease-out')}
+          className={cn(FILLS, isFirst && 'transition-opacity duration-600 ease-out')}
         />
       )}
       {/* Northern lights are bright: a bit of night right behind the words, and nowhere else */}
@@ -175,13 +177,12 @@ export function SeasonScene({ initial, children }: { initial: Season; children: 
       {/* The camp falls behind while scrolling, but never out of here */}
       <div aria-hidden className='absolute inset-0 -z-1 overflow-clip'>
         <div className='falls-behind absolute inset-x-0 top-[min(0rem,-1*var(--rise))] bottom-(--rise) overflow-clip'>
-          {places.map(({ season: one, time: at, key }, index) => (
+          {places.map(({ season: one, time: at, key }) => (
             <Place
               key={key}
               season={one}
               time={at}
               isFirst={key === 0}
-              isOnTop={index === places.length - 1}
               onCovered={() => setPlaces((now) => now.filter((place) => place.key >= key))}
             />
           ))}
