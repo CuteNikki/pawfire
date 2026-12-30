@@ -58,6 +58,8 @@ const WHIPS := 0.3
 const LANDS := 0.95
 # How loud it is when a fish gets away by itself, next to someone who reels in nothing
 const GETS_AWAY := 0.6
+# The line comes in when someone walks away from it
+const WALKS_OFF := 0.5
 # How quickly the water is quiet again after a bite, in seconds
 const CALMS := 0.1
 # Things smaller than this sound like the bobber, where 1 is a cat
@@ -344,7 +346,9 @@ func _fish(now: Audible, last: Audible, is_me: bool) -> void:
 		&"toss": _play(is_me, &"whip", now.at, USUAL, 0.6)
 		# Whoever has it for longer already carries it from the start
 		&"carry": if last.fishing == &"pull": _play(is_me, &"special" if now.is_special else &"caught", now.at, STEPS, 1.0 if is_me else 0.6)
-		&"": if last.fishing == &"reel" and is_me: Sounds.play(&"missed")
+		&"":
+			if last.fishing == &"reel" and is_me: Sounds.play(&"missed")
+			elif last.fishing in [&"cast", &"wait", &"bite"]: _play(is_me, &"reel", now.at, USUAL, WALKS_OFF)
 
 func _cook(now: Audible, last: Audible, is_me: bool) -> void:
 	# With the teeth coming together
