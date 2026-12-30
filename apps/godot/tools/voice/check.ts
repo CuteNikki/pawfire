@@ -1,5 +1,7 @@
 // bun tools/voice/check.ts [--no-export]: real voices over a LiveKit server of its own, between the program (ada, who sings a tone),
 // and two browsers nobody hears (ben and mia, whose browser beeps). Checks who hears whom, how loud, and on which side.
+// PROGRAM="wine Try.exe" tries another system's engine: one of the export templates, in a folder with links to all that's in this one, as
+// they only run what's next to them.
 import { mkdirSync } from 'node:fs';
 import { AccessToken, TrackSource } from '../../../../apps/server/node_modules/livekit-server-sdk';
 import { exportGame, GODOT, heard as heardOn, launch, open, ROOT, serve } from '../sound/web';
@@ -82,7 +84,9 @@ const lines = (who: string) => (line: string) => {
   if (!/^Godot Engine|OpenGL API|^\s*$|^Build config|404/.test(line)) console.log(`${who}: ${line}`);
 };
 const tellers = `--told-by=${telling.url.href}`;
-const ada = Bun.spawn([GODOT, '--headless', '--audio-driver', 'Dummy', '--path', ROOT, '--', `--scene=${SCENE}`, tellers, '--me=ada'], {
+const program = process.env.PROGRAM?.split(' ') ?? [GODOT];
+const ada = Bun.spawn([...program, '--headless', '--audio-driver', 'Dummy', '--', `--scene=${SCENE}`, tellers, '--me=ada'], {
+  cwd: ROOT,
   stdout: 'pipe',
   stderr: 'inherit',
 });
