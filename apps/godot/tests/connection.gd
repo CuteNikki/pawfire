@@ -3,7 +3,14 @@ extends "res://tests/checks.gd"
 # server is played by the test itself, and time only goes by when the test says so.
 
 const FRAME := 16.0
-const PATIENCE := 5.0
+# What a step takes of the real time, in microseconds
+const REST := 300
+const PATIENCE := 10.0
+# How long the server can be quiet at most, in ms, and how long it can be busy at least, whatever was last heard from it
+const SILENT_FOR := 19_000.0
+const BUSY_FOR := 14_000.0
+# How long it has to let someone in, in ms
+const LETS_IN := 15_000.0
 # What's on its way for a moment of the real time takes seconds on the clock of the game, in ms
 const LATE := 4000.0
 
@@ -37,12 +44,16 @@ func run() -> void:
 		await go_on(1000)
 	is_equal(asked(), 0, "nothing to ask while something arrives")
 
-	answers = false
-	await go_on(Connection.SILENT_FOR - 1000)
-	is_equal(lost, 0, "a moment without an answer is nothing")
+	await go_silent()
+	await go_on(Connection.ASKS_AFTER - 100)
+	await go_on(BUSY_FOR)
+	is_equal(lost, 0, "a server that's busy for a while is still there, also if it was quiet before")
+	answers = true
+	await go_on(5000)
+	await go_silent()
 	told = []
 	await until(func() -> bool: return lost == 1, "but silence is")
-	is_true(time - connection.quiet_since < Connection.SILENT_FOR + LATE, "right after that")
+	is_true(time - connection.quiet_since < SILENT_FOR + LATE, "right after that")
 	answers = true
 	await until(func() -> bool: return told.any(func(event: Dictionary) -> bool: return event.type == "join"), "comes back by itself")
 	welcome()
@@ -82,13 +93,13 @@ func run() -> void:
 	connection.line.close()
 	await until(func() -> bool: return connection.line != null and connection.line.state() == WebSocketPeer.STATE_CONNECTING, "tries where nobody answers the door")
 	var tries := connection.tries
-	await go_on(Connection.ANSWERS_WITHIN + LATE)
+	await go_on(LETS_IN + LATE)
 	is_equal(connection.tries, tries + 1, "doesn't wait there forever")
 	deaf.stop()
 	listener.listen(0, "127.0.0.1")
 
 	await come("join", false)
-	await go_on(Connection.ANSWERS_WITHIN - 2000)
+	await go_on(LETS_IN - 2000)
 	time += 60_000
 	await go_on(1000)
 	is_equal(failures, [], "loading for long takes nothing from the time to be let in")
@@ -105,7 +116,7 @@ func run() -> void:
 	await come("menu", false)
 	await go_on(5000)
 	answers = false
-	await go_on(Connection.SILENT_FOR + LATE)
+	await go_on(SILENT_FOR + LATE)
 	is_equal(failures, ["unreachable"], "silence is noticed in the menu as well")
 
 	answers = true
@@ -114,6 +125,7 @@ func run() -> void:
 	await hear_the_last_word()
 	connection.close()
 	ServerClock.film = NAN
+	spread_out()
 	Line.wait_for_closed()
 
 func texts() -> Array: return told.filter(func(event: Dictionary) -> bool: return event.type == "chat").map(func(event: Dictionary) -> String: return event.text)
@@ -157,6 +169,18 @@ func hear_the_last_word() -> void:
 	say({ type = "measure", measure = "game", reason = "spam", note = "", until = null, lifted = true })
 	await go_on(1000)
 	is_equal(failures, [], "a ban that's over ends nothing")
+
+# Everyone loses the connection at once when the server starts anew
+func spread_out() -> void:
+	var waits: Array[float] = []
+	for i in 40:
+		var one := Connection.new(func(_again: bool) -> Dictionary: return {}, "ws://127.0.0.1:%d/ws" % listener.get_local_port())
+		one.was_welcomed = true
+		one.line.close()
+		one.closed(-1)
+		waits.append(one.retry_at - ServerClock.here())
+	is_true(waits.max() - waits.min() > 250, "but they don't all come back in the same moment: %s to %s ms" % [waits.min(), waits.max()])
+	is_true(waits.min() >= 240 and waits.max() <= 760, "nor much sooner or later")
 
 func asked() -> int: return told.filter(func(event: Dictionary) -> bool: return event.type == "ping").size()
 
@@ -212,15 +236,20 @@ func step(long := FRAME) -> void:
 # Lets that much time go by for the game, in ms
 func go_on(lasts: float, long := FRAME) -> void:
 	var ends := time + lasts
+	var began := Time.get_ticks_msec()
 	while time < ends:
+		if Time.get_ticks_msec() - began > PATIENCE * 1000:
+			is_true(false, "%s ms take forever" % lasts)
+			break
 		step(long)
 		# The thread of the line needs a moment of the real time for what goes back and forth
-		OS.delay_usec(300 if long == FRAME else 5000)
+		OS.delay_usec(REST if long == FRAME else 5000)
 	await process_frame
 
 func until(is_so: Callable, what: String) -> void:
 	var began := Time.get_ticks_msec()
 	while not is_so.call() and Time.get_ticks_msec() - began < PATIENCE * 1000:
 		step()
-		await process_frame
+		OS.delay_usec(REST)
+	await process_frame
 	is_true(is_so.call(), what)

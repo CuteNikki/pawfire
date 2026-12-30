@@ -14,12 +14,14 @@ signal failed(reason: String)
 
 # Waits between tries to reconnect, in ms. After the last one it gives up.
 const RETRIES: Array[float] = [500.0, 1000.0, 2000.0, 4000.0, 8000.0, 8000.0, 8000.0]
-# How long a server can take to let someone in, in ms. One that doesn't understand them never answers.
+# How much sooner or later than that, as a part of it, so that not everyone knocks at once after the server was gone
+const SPREAD := 0.5
+# How long a server can take to let someone in, and to answer at all, in ms. One that doesn't understand them never does, and some
+# connections just go silent, such as when the Wi-Fi changes, which nothing else would tell for minutes. A server that's only busy
+# for a while has time to catch up.
 const ANSWERS_WITHIN := 15000.0
-# How long it can be quiet until the server is asked whether it's still there, and until the connection counts as lost, in ms.
-# Some just go silent, such as when the Wi-Fi changes, and nothing else would tell for minutes.
+# How long it can be quiet until the server is asked whether it's still there, in ms
 const ASKS_AFTER := 4000.0
-const SILENT_FOR := 10000.0
 # From one step to the next, no more than this counts as waiting, in ms: a tab that slept, a computer that did and a game that
 # stood still while loading heard nothing, whatever the server said
 const LONGEST_STEP := 250.0
@@ -56,6 +58,8 @@ var has_greeted := false
 var patience_ends_at := 0.0
 # Since when nothing has arrived, and what the line's `signs` were then
 var quiet_since := 0.0
+# When the server was asked whether it's still there, or 0 if something has arrived since
+var asked_at := 0.0
 var signs := 0
 var stepped_at := ServerClock.here()
 # What was written since then, which may never have arrived, and what is written once more after coming back
@@ -109,6 +113,7 @@ func open() -> void:
 	line = Line.new()
 	signs = 0
 	quiet_since = ServerClock.here()
+	asked_at = 0
 	if not line.open(address, headers): closed(-1)
 
 func step() -> void:
@@ -116,6 +121,7 @@ func step() -> void:
 	var paused := maxf(now - stepped_at - LONGEST_STEP, 0)
 	stepped_at = now
 	quiet_since += paused
+	if asked_at > 0: asked_at += paused
 	if patience_ends_at > 0: patience_ends_at += paused
 	if retry_at > 0 and now >= retry_at: open()
 	if not line: return
@@ -128,6 +134,7 @@ func step() -> void:
 	if current.signs() != signs:
 		signs = current.signs()
 		quiet_since = now
+		asked_at = 0
 		unsure.clear()
 	for packet: Array in current.take():
 		if line != current: return
@@ -135,15 +142,17 @@ func step() -> void:
 	if line == current and state == WebSocketPeer.STATE_CLOSED:
 		var ending := current.ending()
 		closed(ending[0], ending[1])
-	elif line == current and (patience_ends_at > 0 and now > patience_ends_at or _is_silent(now - quiet_since)):
+	elif line == current and (patience_ends_at > 0 and now > patience_ends_at or _is_silent(now)):
 		current.close()
 		closed(-1)
-	elif line == current and now - quiet_since > ASKS_AFTER: ping()
+	elif line == current and asked_at == 0 and is_open() and now - quiet_since > ASKS_AFTER:
+		asked_at = now
+		ping()
 
 # Whether nobody is there anymore. Servers from before there were answers never give any.
-func _is_silent(quiet: float) -> bool:
-	if quiet <= SILENT_FOR: return false
-	return delay() >= 0 if is_open() else quiet > ANSWERS_WITHIN
+func _is_silent(now: float) -> bool:
+	if not is_open(): return now - quiet_since > ANSWERS_WITHIN
+	return asked_at > 0 and now - asked_at > ANSWERS_WITHIN and delay() >= 0
 
 func hear(event: Dictionary, now: float) -> void:
 	if event.is_empty(): return
@@ -174,6 +183,6 @@ func closed(code: int, why := "") -> void:
 	line = null
 	unsent.append_array(unsure)
 	unsure.clear()
-	retry_at = ServerClock.here() + RETRIES[tries]
+	retry_at = ServerClock.here() + RETRIES[tries] * randf_range(1 - SPREAD, 1 + SPREAD)
 	tries += 1
 	if tries == 1: lost.emit()
