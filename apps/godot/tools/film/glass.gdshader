@@ -31,8 +31,8 @@ void fragment() {
 		// Light that falls in at a slant
 		float across = at.x * 1.7 + at.y * 0.55;
 		float rays = (0.5 + 0.5 * wave(across, 3.1, 1.0)) * (0.5 + 0.5 * wave(across, 7.3, -1.0));
-		water += shallow * rays * 0.35 * (1.0 - smoothstep(0.0, 0.8, down));
-		vec3 below = mix(behind * vec3(0.42, 0.95, 1.0), water, mix(0.35, 1.0, smoothstep(0.0, 0.95, down)));
+		water += shallow * rays * 0.2 * (1.0 - smoothstep(0.0, 0.8, down));
+		vec3 below = mix(behind * vec3(0.42, 0.95, 1.0), water, mix(0.3, 1.0, smoothstep(0.0, 0.62, down)));
 		// The surface seen from below, and its rim along the glass
 		below = mix(below, shine, 0.28 * (1.0 - smoothstep(0.0, 0.14, down)));
 		float rim = 1.0 - smoothstep(pixel * 2.5, pixel * 5.0, at.y - edge);
