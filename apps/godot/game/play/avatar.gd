@@ -499,6 +499,7 @@ func hear_all(ears: Vector3) -> void:
 	now.floatie = animal.has_floatie
 	now.afloat = _state.floating
 	now.light = lamp.kind if lamp.on else &""
+	now.is_light_away = lamp.on and has_no_paws()
 	now.bell = animal.bell_speed
 	now.pats = animal.pats() if animal.is_patting() else 0
 	if now.pats: now.head = animal.head_top()

@@ -3,6 +3,10 @@ extends "res://tests/checks.gd"
 
 const STEP := 1.0 / 60
 const EYES := Vector3(0, 0.9, 0)
+# How far a picture that's 1280 wide and 720 high reaches to each side and up, a metre ahead, and how much of it may be covered
+const WIDE := 0.829
+const HIGH := 0.466
+const MOSTLY_FREE := 0.15
 
 func run() -> void:
 	var land := Land.new(&"small", 7)
@@ -16,6 +20,7 @@ func run() -> void:
 	_from_the_front(orbit)
 	_from_docks(orbit)
 	_where_they_begin(orbit)
+	_with_the_fire(orbit)
 	_past_a_friend(orbit)
 	_over_a_rise(orbit)
 	orbit.queue_free()
@@ -190,6 +195,9 @@ func _where_they_begin(orbit: OrbitCamera) -> void:
 	var land := Here.land
 	var none: Array[Prop] = []
 	var turned := 0
+	var begins := 0
+	var hidden := 0
+	root.size = Vector2i(1280, 720)
 	orbit.pitch = MenuView.PLAY_PITCH
 	orbit.distance = MenuView.PLAY_DISTANCE
 	for i in 72:
@@ -200,10 +208,72 @@ func _where_they_begin(orbit: OrbitCamera) -> void:
 			var yaw := ViewAside.on_arrival(orbit, eyes, way, none)
 			turned += int(yaw != way)
 			if not ViewAside._has_room(orbit.place_at(eyes, yaw), eyes, none, none): is_true(false, "something in the way for whoever begins at %s" % eyes)
+			begins += 1
+			hidden += int(_covered(orbit.place_at(eyes, yaw), eyes) > MOSTLY_FREE)
 	is_true(turned > 0 and turned < 50, "straight from behind for nearly everyone, but for %d" % turned)
+	is_true(hidden * 40 < begins, "a tent, a roof or the like covers much of the first picture for %d of %d" % [hidden, begins])
 	var tent := Vector3(-8.7, land.floor_height(-8.7, 6.9), 6.9) + EYES
 	var behind := atan2(tent.x, tent.z)
 	is_true(ViewAside.on_arrival(orbit, tent, behind, none) != behind, "past the tent that was all over the first picture")
+
+# On every shape of screen: whoever would see the fire from straight behind does so, whatever else is covered then
+func _with_the_fire(orbit: OrbitCamera) -> void:
+	var none: Array[Prop] = []
+	orbit.pitch = MenuView.PLAY_PITCH
+	orbit.distance = MenuView.PLAY_DISTANCE
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(390, 844)]:
+		root.size = size
+		var turned := 0
+		var lost := 0
+		for camp in 3:
+			Here.settle(Land.new(&"small", camp + 1))
+			var land := Here.land
+			var fire := land.fires[0]
+			var flames := ViewAside.over_fire(fire, land.floor_height(fire.x, fire.z))
+			for i in 24:
+				var way := i * TAU / 24
+				var out := 4.0 + i % 5 * 2.0
+				var x := fire.x + sin(way) * out
+				var z := fire.z + cos(way) * out
+				if land.is_blocked(x, z): continue
+				var eyes := Vector3(x, land.floor_height(x, z), z) + EYES
+				var straight := way
+				for step in 19:
+					var next := way + ceili(step / 2.0) * ViewAside.COMES_IN * (1 if step % 2 else -1)
+					if not ViewAside._has_room(orbit.place_at(eyes, next), eyes, none, none): continue
+					straight = next
+					break
+				var yaw := ViewAside.on_arrival(orbit, eyes, way, none)
+				turned += int(yaw != straight)
+				lost += int(_is_seen(orbit, eyes, straight, flames) and not _is_seen(orbit, eyes, yaw, flames))
+		is_true(turned > 0, "%s: turned for %d" % [size, turned])
+		is_equal(lost, 0, "%s: nobody loses the fire for that" % size)
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+
+func _is_seen(orbit: OrbitCamera, eyes: Vector3, yaw: float, spot: Vector3) -> bool:
+	var at := orbit.place_at(eyes, yaw)
+	orbit.camera.look_at_from_position(at, eyes)
+	var none: Array[Prop] = []
+	return orbit.camera.is_position_in_frustum(spot) and ViewAside._sees(at, spot, none, none)
+
+# The share of the picture with something else in front of it than the ground, up to about where the player is
+func _covered(at: Vector3, eyes: Vector3) -> float:
+	var ahead := at.direction_to(eyes)
+	var right := ahead.cross(Vector3.UP).normalized() * WIDE
+	var up := right.cross(ahead) / WIDE * HIGH
+	var none: Array[Prop] = []
+	var hits := 0
+	for x in range(-9, 10): for y in range(-9, 6):
+		var to := at + (ahead + right * x / 10.0 + up * y / 10.0) * MenuView.PLAY_DISTANCE * 0.85
+		var before := at
+		for step in range(1, 17):
+			var spot := at.lerp(to, step / 16.0)
+			if spot.y < Here.land.terrain_height(spot.x, spot.z) + 0.05: break
+			if SnowballLanding.is_in_the_way(Here.land, before, spot, none, none):
+				hits += 1
+				break
+			before = spot
+	return hits / 285.0
 
 # From all over every dock: whatever the bobber is thrown past, no post is in front of it then
 func _from_docks(orbit: OrbitCamera) -> void:

@@ -270,7 +270,7 @@ func _cast(joiner: ThingJoiner) -> MeshInstance3D:
 
 
 func _add_fire(prop: Prop, number: int) -> void:
-	var fire := Lamps.Glow.new()
+	var fire := Lamps.Fire.new()
 	fire.at = Vector3(prop.x, prop.y + LIGHT_ABOVE, prop.z)
 	fire.glow = float(Here.is_lit(number))
 	fires.append(fire)

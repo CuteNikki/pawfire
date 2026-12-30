@@ -29,6 +29,8 @@ var afloat := false
 # What's in their hand and burns: 'lantern', 'torch' or nothing, and where it is
 var light := &""
 var light_at := Vector3.ZERO
+# Whether it's out for as long as they have no paw left for it, as when they lie down
+var is_light_away := false
 # How fast the bell on their collar swings, in radians per second, or 0 without one
 var bell := 0.0
 # How often their paw came down on someone's head, whether that's a 'pat' or a 'stroke', and how often they pulled through the
@@ -86,6 +88,7 @@ func copy(from: Audible) -> void:
 	burning = from.burning
 	floatie = from.floatie
 	light = from.light
+	is_light_away = from.is_light_away
 	bell = from.bell
 	pats = from.pats
 	strokes = from.strokes

@@ -5,6 +5,7 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabl
 // how far over it is, how fast it tumbles, and which kind of thing it is with its size.
 #define LAMBERT
 #define ONE_ROUND
+#define IN_THE_AIR
 #include "res://game/light.gdshaderinc"
 
 uniform float time;
@@ -15,6 +16,8 @@ const vec3 SIZES[] = { vec3(0.045, 0.08, 0.045), vec3(0.06, 0.05, 0.24), vec3(0.
 #include "res://game/sky/wind.gdshaderinc"
 const float SHRINKS = 0.6;
 const float GROWS = 0.25;
+// How long it takes until it's as bright as the ground it lies on, in seconds
+const float SETTLES = 0.3;
 // Leaves and petals go from side to side on their way down: how fast, how far in metres, and how far over they lean
 const float SWINGS = 2.6;
 const float ASIDE = 0.24;
@@ -32,6 +35,8 @@ void vertex() {
 	float age = time - when.x;
 	float flown = min(age, when.y);
 	float rested = age - flown;
+	in_air = 1.0 - min(1.0, rested / SETTLES);
+	stays_green = in_air * green_of(COLOR.rgb);
 	float left = min(1.0, 1.0 - (rested - flies.z) / SHRINKS);
 	if (age < 0.0 || left <= 0.0) VERTEX = vec3(0.0, 0.0, 1e4);
 	else {

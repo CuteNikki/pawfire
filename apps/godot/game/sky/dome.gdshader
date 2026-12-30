@@ -86,13 +86,14 @@ void fragment() {
 
 	float night = smoothstep(0.35, 1.0, darkness);
 	if (night > 0.0) {
-		color += stars(look) * night * smoothstep(0.02, 0.3, look.y) * vec3(0.95, 0.97, 1.0);
 		float beside = max(dot(look, moon), 0.0);
 		color += pow(beside, 60.0) * 0.16 * night * vec3(0.75, 0.85, 1.0);
 		// Seen from the moon: to its right, and up
 		vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), moon));
 		vec2 spot = vec2(dot(look, right), dot(look, cross(moon, right))) / 0.055;
 		float full = (1.0 - smoothstep(0.97, 1.0, length(spot))) * step(0.0, dot(look, moon));
+		// None in front of its dark part
+		color += stars(look) * (1.0 - full) * night * smoothstep(0.02, 0.3, look.y) * vec3(0.95, 0.97, 1.0);
 		float shade = 1.0 - smoothstep(0.86, 0.9, length(spot - vec2(0.42, 0.16)));
 		float craters = 1.0 - smoothstep(0.13, 0.15, length(spot + vec2(0.62, 0.1)));
 		craters += 1.0 - smoothstep(0.08, 0.1, length(spot + vec2(0.45, -0.52)));
