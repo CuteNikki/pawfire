@@ -163,6 +163,7 @@ func refused() -> void:
 	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
 	await what_is_highlighted(chat)
 	await one_word_or_two(chat)
+	only_leaders()
 	await nothing_sent(chat)
 	ui.free()
 
@@ -230,6 +231,22 @@ func what_is_highlighted(chat: ChatBox) -> void:
 	chat.open()
 	state.change({ &"players": before })
 
+# Someone else leads, or someone is taken out, only if the leader says so
+func only_leaders() -> void:
+	var state := UiState.the
+	var before := state.party
+	var party := { id = "p", you = "m1", leader = "m2", isPublic = false, members = [_one("m1", "Ada"), _one("m2", "Bee")] }
+	for action: String in ["promote", "kick"]:
+		var line := "/party %s @Bee" % action
+		Ui.game.led.clear()
+		state.change({ &"party": party })
+		ChatTalk.send(line)
+		is_equal([Ui.game.led, state.chat[-1].parts[0].text], [[], ChatTalk.ONLY_LEADER], line + " isn't for the others")
+		state.change({ &"party": party.merged({ leader = "m1" }, true) })
+		ChatTalk.send(line)
+		is_equal(Ui.game.led, [action + " m2"], line + " as the leader")
+	state.change({ &"party": before })
+
 # A name that another one begins with stays what it is, however often Enter is pressed
 func one_word_or_two(chat: ChatBox) -> void:
 	var state := UiState.the
@@ -275,6 +292,14 @@ class Says:
 	var asked: Array[String] = []
 	var volumes := {}
 	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
+	# What the leader did, and to whom
+	var led: Array[String] = []
+	func promote_member(id: String) -> bool:
+		led.append("promote " + id)
+		return true
+	func remove_member(id: String) -> bool:
+		led.append("kick " + id)
+		return true
 	func has_parties() -> bool: return true
 	func ask_player(player: String, _name: String) -> void: asked.append(player)
 	func invite_to_party(id: String, _name: String, _look := {}) -> bool:
