@@ -7,6 +7,8 @@ class Game extends UiGame:
 	var talks: Array = []
 	var sinks: Array = []
 	var sounds: Array = []
+	var jumps := 0
+	func jump() -> void: jumps += 1
 	func press_talk(channel: StringName, is_down: bool) -> void: talks.append([channel, is_down])
 	func play_sound(sound: StringName) -> void: sounds.append(sound)
 	func sink(is_down: bool) -> void: sinks.append(is_down)
@@ -64,7 +66,40 @@ func run() -> void:
 	await process_frame
 	is_true(not ui.hud.has_wheel(), "and is closed without picking anything")
 	await _sounds(game, ui)
+	await _writes(game, ui)
 	ui.free()
+
+# With the chat open all buttons are for that, while the stick still walks
+func _writes(game: Game, ui: GameUi) -> void:
+	ui.chat.open()
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_X, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_BACK, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]: for is_down: bool in [true, false]: _button(WHICH, button, is_down)
+	await process_frame
+	is_equal([game.jumps, ui.hud.has_wheel(), UiPopover.opened, ui.chat.is_open], [0, false, null, true], "nothing happens behind the chat")
+	is_equal([ui.layer(), Pad.mode], [null, &"play"], "whoever writes can walk on")
+	game.talks.clear()
+	UiState.the.change({ &"channels": UiState.the.channels.merged({ &"near": { &"is_connected": true, &"is_on": false, &"listens_only": false } }, true) })
+	for by: float in [1.0, 0.0]:
+		_push(WHICH, JOY_AXIS_TRIGGER_LEFT, by)
+		await process_frame
+		await process_frame
+	for is_down: bool in [true, false]: _button(WHICH, JOY_BUTTON_DPAD_LEFT, is_down)
+	is_equal(game.talks, [[&"near", true], [&"near", false], [&"party", true], [&"party", false]], "and can talk to both meanwhile")
+	_button(WHICH, JOY_BUTTON_B, true)
+	_button(WHICH, JOY_BUTTON_B, false)
+	is_equal([ui.chat.is_open, game.sinks.size()], [false, 2], "and it closes")
+	_button(WHICH, JOY_BUTTON_A, true)
+	is_equal(game.jumps, 1, "then they jump again")
+	_button(WHICH, JOY_BUTTON_A, false)
+	# Next to the menu that the game opens with, where there's nobody to walk
+	UiState.the.change({ &"phase": &"menu" })
+	ui.chat.open()
+	is_equal(ui.layer(), ui.chat, "at home it's what the buttons are for")
+	UiState.the.change({ &"asking": { about = "block", id = "someone", name = "Hazel" } })
+	for left: Array in [[false, true], [false, false]]:
+		_button(WHICH, JOY_BUTTON_B, true)
+		_button(WHICH, JOY_BUTTON_B, false)
+		is_equal([not UiState.the.asking.is_empty(), ui.chat.is_open], left, "what's on top closes first")
+	UiState.the.change({ &"phase": &"playing" })
 
 func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()

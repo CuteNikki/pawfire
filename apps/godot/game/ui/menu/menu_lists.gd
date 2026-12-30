@@ -32,8 +32,9 @@ static func own(open: Callable) -> Array:
 	return [
 		entry.call(&"friends", &"users", "Friends", _friend_status(), { &"asks": state.friends and state.friends.asking.size() > 0 }) if state.account else null,
 		entry.call(&"party", &"headset", "Party", _party_status(), { &"asks": state.party_invites.size() > 0 }) if state.account else null,
-		# No button of a controller is left for it, and only those who can type with one need it here
-		MenuEntries.entry(&"message-circle", "Chat", "Write to others", _open_chat) if Ui.game.has_screen_keyboard() and (not state.is_in_menu() or ChatButton.is_useful()) else null,
+		# No button of a controller is left for these two
+		MenuEntries.entry(&"message-circle", "Chat", "Write to others", _open_chat) if (state.has_pad or Ui.game.has_screen_keyboard()) and (not state.is_in_menu() or ChatButton.is_useful()) else null,
+		MenuEntries.entry(&"camera", "Photo" if Ui.is_tiny() else "Photo mode", "Hide everything else", func() -> void: state.change({ &"is_photo": true })) if state.has_pad and not state.is_in_menu() else null,
 		entry.call(&"character", LookPicture.of(state.look, 24 if Ui.is_small() else 40), "Character", "%s, %s" % [species, state.called()] if state.called() else species),
 		entry.call(&"catches", &"fish", "Catches", "%d of %d found" % [found, Collection.FINDS.size()]),
 		entry.call(&"settings", &"settings", "Settings", "Graphics and controls"),

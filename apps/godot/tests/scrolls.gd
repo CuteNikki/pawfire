@@ -4,6 +4,7 @@ extends "res://tests/checks.gd"
 func run() -> void:
 	Ui.is_calm = true
 	await at_the_end()
+	await from_a_line()
 	await sliders()
 
 func _line(i: int) -> Dictionary: return H.text("Line %d, which is long enough to need a second one at this width, or even a third" % i)
@@ -26,6 +27,34 @@ func at_the_end() -> void:
 	show.call(22)
 	for i in 4: await process_frame
 	is_equal(scroll.scroll_vertical, 40, "but not away from what someone reads")
+	there.free()
+
+# What's long is read from its beginning, also once the lines above it know how high they are
+func from_a_line() -> void:
+	var there := Control.new()
+	there.size = Vector2(400, 300)
+	root.add_child(there)
+	var lines := []
+	var show := func(count: int) -> void:
+		H.fill(there, H.of(UiSheet, { &"most": Vector2(300, 200) }, H.panel(&"ChatPanel", H.column([H.keyed(&"body", H.room(Vector4.ONE, H.keyed(&"lines", UiScroll.at_end(range(count).map(func(i: int) -> Dictionary: return H.made(_line(i), func(line: Control) -> void: lines.append(line))))), { &"size_flags_vertical": H.FILL }))]))))
+	show.call(20)
+	var scroll: UiScroll = there.find_children("*", "UiScroll", true, false)[0]
+	scroll.start_at(lines[8])
+	var off := func(line: Control) -> float: return absf(line.global_position.y - scroll.global_position.y)
+	for i in 4: await process_frame
+	is_true(off.call(lines[8]) <= 1, "begins with a line in the middle: %.0f pixels off" % off.call(lines[8]))
+	lines[2].text += " and so much more than before that it takes a few lines more than it did, which moves all that's below it further down"
+	show.call(21)
+	for i in 4: await process_frame
+	is_true(off.call(lines[8]) <= 1, "and stays there: %.0f pixels off" % off.call(lines[8]))
+	scroll.scroll_vertical += 30
+	var at := scroll.scroll_vertical
+	show.call(22)
+	for i in 4: await process_frame
+	is_equal(scroll.scroll_vertical, at, "until someone scrolls")
+	scroll.start_at(lines[-1])
+	for i in 4: await process_frame
+	is_near(scroll.scroll_vertical, scroll.get_v_scroll_bar().max_value - scroll.get_v_scroll_bar().page, "the last one is at the end", 1.0)
 	there.free()
 
 # A page with a slider and a line in it, on a screen that takes fingers

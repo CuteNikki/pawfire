@@ -34,6 +34,13 @@ static func row(children: Variant, gap := 8, set_on := {}) -> Dictionary:
 static func grid(columns: int, children: Variant, gap := 8, set_on := {}) -> Dictionary:
 	return of(GridContainer, { &"columns": columns, &"theme_override_constants/h_separation": gap, &"theme_override_constants/v_separation": gap }.merged(set_on), children)
 
+# A row or a column, which can become the other one without anything in it being made anew
+static func box(is_row: bool, children: Variant, gap := 8, set_on := {}) -> Dictionary:
+	return of(BoxContainer, { &"vertical": not is_row, &"theme_override_constants/separation": gap }.merged(set_on), children)
+
+# The same for more lines: `lines` has the numbers of what's in each. Something that isn't always there is hidden instead of null.
+static func lines(children: Array, which: Array, gaps: Vector2) -> Dictionary: return of(UiLines, { &"lines": which, &"gaps": gaps }, children)
+
 # Left, top, right, bottom
 static func room(sides: Vector4, children: Variant, set_on := {}) -> Dictionary:
 	return of(MarginContainer, {
@@ -148,13 +155,24 @@ static func _fill_at_once(node: Variant, children: Variant) -> void:
 	later = others
 static func _tell(node: Variant, tell: Callable) -> void: if is_instance_valid(node): tell.call(node)
 
+# What something that's no longer given is without it, for each kind: Godot only knows that of its own ones, and only as long as they
+# don't set it on themselves
+static var _usual := {}
+static func _usual_of(type: Variant, property: StringName) -> Variant:
+	var which := [type, property]
+	if not _usual.has(which):
+		var fresh: Node = type.new()
+		_usual[which] = fresh.get(property)
+		fresh.free()
+	return _usual[which]
+
 static func _set_on(node: Node, element: Dictionary, is_new: bool) -> void:
 	var last: Dictionary = {} if is_new else node.get_meta(&"set", {})
 	var next: Dictionary = element.set
 	for property: StringName in next:
 		if not last.has(property) or typeof(last[property]) != typeof(next[property]) or last[property] != next[property]: node.set(property, next[property])
 	for property: StringName in last:
-		if not next.has(property): node.set(property, node.property_get_revert(property))
+		if not next.has(property): node.set(property, _usual_of(element.type, property))
 	node.set_meta(&"set", next)
 	# Connected once, to whatever is to be done by then
 	if is_new:

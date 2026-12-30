@@ -45,17 +45,19 @@ static func row(label: String, children: Variant) -> Dictionary:
 static func button_row(label: String, about: String, button: Dictionary) -> Dictionary: return inset(H.row([_name(label, about), H.of(VBoxContainer, { &"size_flags_vertical": H.MIDDLE }, button)], 16))
 
 # On or off. All of the row turns it.
-static func switch_row(label: String, value: bool, on_change: Callable, about := "", is_off := false) -> Dictionary:
-	return H.button("", &"SwitchRow", func() -> void: on_change.call(not value), { &"is_off": is_off, &"least": Vector2(0, 48), &"accessibility_name": label, &"clicks": &"switch_off" if value else &"switch_on" }, H.row([
+static func switch_row(label: String, value: bool, on_change: Callable, about := "", is_off := false, is_rash := false) -> Dictionary:
+	return H.button("", &"SwitchRow", func() -> void: on_change.call(not value), { &"is_off": is_off, &"is_rash": is_rash, &"least": Vector2(0, 48), &"accessibility_name": label, &"clicks": &"switch_off" if value else &"switch_on" }, H.row([
 		_name(label, about),
 		H.of(TextureRect, { &"texture": UiTheme.switch_picture(value), &"stretch_mode": TextureRect.STRETCH_KEEP, &"size_flags_vertical": H.MIDDLE }),
 	], 16))
 
 # Anything else to pick from or to do, as wide as in the rows around it
 static func wide_row(label: String, children: Variant, about := "", is_off := false) -> Dictionary:
-	var set_on := { &"modulate": Color(1, 1, 1, 0.4 if is_off else 1.0) }
-	if not is_wide(): return inset(H.column([_name(label, about), children], 8, set_on))
-	return inset(H.row([_name(label, about), H.column(children, 8, { &"custom_minimum_size": Vector2(WIDE, 0), &"size_flags_vertical": H.MIDDLE })], 24, set_on))
+	var is_row := is_wide()
+	return inset(H.box(is_row, [
+		_name(label, about),
+		H.column(children, 8, { &"custom_minimum_size": Vector2(WIDE, 0), &"size_flags_vertical": H.MIDDLE } if is_row else {}),
+	], 24 if is_row else 8, { &"modulate": Color(1, 1, 1, 0.4 if is_off else 1.0) }))
 
 static func _columns(options: Array, names: Dictionary) -> int:
 	# Five long words don't fit next to each other

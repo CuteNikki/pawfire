@@ -16,6 +16,25 @@
     <meta name="theme-color" content="#fbe3c4" />
     <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
     <script>
+      // Browsers can be told to keep nothing of a page. Then only asking for this is an error, or there's none, and what the game and this page
+      // keep is there for as long as the page is.
+      let keeps = false;
+      try {
+        keeps = !!localStorage;
+      } catch {
+        // It stays that way
+      }
+      if (!keeps) {
+        const kept = new Map();
+        const value = {
+          getItem: (key) => kept.get(key) ?? null,
+          setItem: (key, text) => void kept.set(key, String(text)),
+          removeItem: (key) => void kept.delete(key),
+        };
+        Object.defineProperty(window, 'localStorage', { value });
+      }
+    </script>
+    <script>
       // Phones draw the game with two pixels for each one of the page at most, as the first Pawfire does. Three would be more than twice as many to
       // fill in every frame, for text that hardly looks any sharper.
       window.pawfirePixels = devicePixelRatio;

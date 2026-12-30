@@ -7,7 +7,9 @@ const USUAL := { id = "", name = "Your device's default" }
 
 var _button: UiButton
 
-func mounted() -> void: watch_settings()
+func mounted() -> void:
+	watch_settings()
+	watch_screen()
 
 func _options() -> Array:
 	var picked: String = Settings.of(props.setting)

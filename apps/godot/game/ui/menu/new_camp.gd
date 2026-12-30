@@ -24,7 +24,9 @@ func _init() -> void:
 
 static func _now() -> float: return Time.get_ticks_msec()
 
-func mounted() -> void: watch(&"error", &"is_moving", &"phase")
+func mounted() -> void:
+	watch(&"error", &"is_moving", &"phase")
+	watch_screen()
 
 func _pick(tab: String) -> void:
 	_tab = tab

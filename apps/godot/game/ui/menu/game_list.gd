@@ -3,7 +3,7 @@ extends UiView
 # What Escape opens while playing. Props: open(page), close().
 
 func mounted() -> void:
-	watch(&"account", &"camps", &"look", &"my_name", &"friends", &"party", &"party_invites", &"catches", &"person", &"players", &"camp", &"reports", &"account_role")
+	watch(&"account", &"camps", &"look", &"my_name", &"friends", &"party", &"party_invites", &"catches", &"person", &"players", &"camp", &"reports", &"account_role", &"has_pad")
 	watch_screen()
 	watch_settings(&"keys", &"show_keys")
 

@@ -13,6 +13,7 @@ var _saved := ""
 
 func mounted() -> void:
 	watch(&"privacy")
+	watch_screen()
 	watch_settings()
 
 # Guests have nothing to do with anyone for longer than they play, other than at Discord

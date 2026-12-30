@@ -2,7 +2,9 @@ class_name FriendsPage
 extends ActingView
 # Who the player's friends are and where, and who wants to be one. Props: join(target), write()
 
-func mounted() -> void: watch(&"friends", &"account", &"error", &"chat")
+func mounted() -> void:
+	watch(&"friends", &"account", &"error", &"chat")
+	watch_screen()
 
 func render() -> Variant:
 	var state := UiState.the
@@ -18,9 +20,9 @@ func render() -> Variant:
 			else H.text("No friends here yet. Walk up to someone at a camp and interact with them to ask, or find them in the list of players.", &"MutedLarge"),
 		People.section("Asked", state.friends.asked.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
 			&"status": "Hasn't answered yet",
-			&"buttons": H.button("", &"IconButton", run.bind(Ui.game.drop_friend.bind(one.id)), { &"icon": &"x", &"tooltip_text": "Take it back", &"accessibility_name": "Don't ask %s anymore" % one.name }),
+			&"buttons": H.button("", &"IconButton", run.bind(Ui.game.drop_friend.bind(one.id)), { &"icon": &"x", &"tooltip_text": "Take it back", &"accessibility_name": "Don't ask %s anymore" % one.name, &"is_rash": true }),
 		}))),
 		People.section("Blocked", state.friends.blocked.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
-			&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short("Unblock", run.bind(Ui.game.unblock.bind(one.id))),
+			&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short("Unblock", run.bind(Ui.game.unblock.bind(one.id)), false, "Unblock " + one.name, true),
 		}))),
 	], 24), refresh]

@@ -8,7 +8,13 @@ func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_IGNORE
 
-static func of(text: Dictionary, behind: Variant) -> Dictionary: return H.of(UiSnug, {}, [text, behind])
+# What the text says. One that may be cut off is as wide as before for Godot when it changes, so nobody would make room for it.
+var says := "":
+	set(next):
+		says = next
+		queue_sort()
+
+static func of(text: Dictionary, behind: Variant) -> Dictionary: return H.of(UiSnug, { &"says": text.set.text }, [text, behind])
 
 func _get_minimum_size() -> Vector2:
 	var needed := Vector2.ZERO

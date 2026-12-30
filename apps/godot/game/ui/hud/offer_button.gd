@@ -3,7 +3,7 @@ extends Above
 # What there is to do right here, shown where it is. Props: open(wheel)
 
 const LABELS := {
-	&"takeFloatie": "Take a floatie", &"returnFloatie": "Hang it back up", &"cast": "Fish here", &"reel": "Reel in", &"hooked": "Reel in!", &"letGo": "Let it go",
+	&"takeFloatie": "Take a floatie", &"returnFloatie": "Hang it back up", &"cast": "Fish here", &"reel": "Wait for a bite", &"hooked": "Reel in!", &"letGo": "Let it go",
 	&"throwBack": "Throw it back", &"kindle": "Light the fire", &"cook": "Cook something", &"cookCatch": "Cook it", &"takeOff": "Take it off", &"takeOffDone": "Just right!",
 	&"takeOffBurning": "It burns!", &"eat": "Eat it", &"sit": "Sit",
 }
@@ -69,4 +69,5 @@ static func _play(seat: Dictionary) -> String:
 func render() -> Variant:
 	var offer := UiState.the.offer
 	if not offer or (_is_over and _is_brief(offer.kind)): return null
-	return pill(KeyCap.action(&"offer", &"west", &"KeyCapRound"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], take.bind(func() -> void: props.open.call(wheel())))
+	# Without the key for as long as it's too early for it
+	return pill(null if offer.kind == &"reel" else KeyCap.action(&"offer", &"west", &"KeyCapRound"), _play(offer.get("seat", {})) if offer.kind == &"play" else LABELS[StringName(offer.kind)], take.bind(func() -> void: props.open.call(wheel())))

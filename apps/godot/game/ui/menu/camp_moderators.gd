@@ -8,6 +8,7 @@ var _helping := []
 
 func mounted() -> void:
 	watch(&"players")
+	watch_screen()
 	_helping = _here()
 	_follow(UiState.the.changed, func(name: StringName) -> void:
 		var is_answered := name == &"asking" and not UiState.the.asking

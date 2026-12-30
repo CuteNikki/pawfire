@@ -1,7 +1,7 @@
 class_name HintRow
 extends UiView
 # What to press, for those who don't know yet, at the bottom of the screen: three things for someone's first minutes, one after the
-# other, and how to throw a snowball. For fingers it's right above the stick. Each goes away once it's done, or after a while, and doesn't come back for good.
+# other, how to throw a snowball, and how to get up again. For fingers it's right above the stick. Each goes away once it's done, or after a while, and doesn't come back for good.
 # Props: is_quiet, while something else is in front of the world
 
 # In this order, each after so many seconds without one, for whoever finds out by themselves
@@ -11,6 +11,9 @@ const BEFORE: Array[float] = [1.5, 4.0, 8.0]
 const LASTS := 25.0
 const SNOW_LASTS := 8.0
 const SNOW_RESTS := 45.0
+# How long someone has to sit or lie before there's the one for getting up, and how long that's there, in seconds
+const UP_AFTER := 2.0
+const UP_LASTS := 8.0
 const TICK := 0.25
 # How long they have to walk or run for it to be no accident, in seconds
 const MEANT := 0.5
@@ -22,19 +25,14 @@ var _began := 0.0
 var _ended := 0.0
 var _went := { &"walk": 0.0, &"run": 0.0 }
 var _snow_began := -INF
-var _held := false
+# When they were last on their feet, and until when it says how to get back up, which it does once each time
+var _stood := 0.0
+var _up_until := 0.0
 
 func mounted() -> void:
 	watch(&"snowball")
 	watch_screen()
 	watch_settings(&"keys", &"always_run", &"swap_sticks")
-	_follow(UiState.the.changed, _hear)
-
-func _hear(name: StringName) -> void:
-	if name != &"snowball": return
-	var is_held := UiState.the.snowball == &"held"
-	if _held and not is_held: Learned.master(&"throw")
-	_held = is_held
 
 # Nor does the benchmark need any, where nobody plays, and which counts what's drawn
 func _is_quiet() -> bool: return props.get("is_quiet", false) or HudButton.are_covered
@@ -44,6 +42,9 @@ func step(seconds: float) -> void:
 	_time += seconds
 	var before := _shown()
 	if Learned.is_new(): _follow_first(seconds)
+	# It's also gone from the paw for whoever sits down or goes fishing with it
+	if Ui.game.is_throwing(): Learned.master(&"throw")
+	_follow_rest()
 	if UiState.the.snowball == &"near" and not _is_busy_with_first() and not Learned.knows(&"snowball") and _time - _snow_began > SNOW_LASTS + SNOW_RESTS:
 		_snow_began = _time
 		Learned.note(&"snowball")
@@ -54,11 +55,11 @@ func _follow_first(seconds: float) -> void:
 	if pace: _went[&"walk"] += seconds
 	if pace == &"run": _went[&"run"] += seconds
 	for one: StringName in _went: if _went[one] >= MEANT: Learned.master(one)
-	if Ui.game.current_emote(): Learned.master(&"emotes")
 	if _now and (Learned.knows(_now) or _time - _began > LASTS):
 		Learned.master(_now)
 		_now = &""
 		_ended = _time
+	if _up_until > _time: _began += seconds
 	if _now: return
 	for i in FIRST.size():
 		if Learned.knows(FIRST[i]): continue
@@ -67,11 +68,22 @@ func _follow_first(seconds: float) -> void:
 			_began = _time
 		return
 
+func _follow_rest() -> void:
+	var emote := Ui.game.current_emote()
+	if emote != "sit" and not Looks.is_lying(emote):
+		_stood = _time
+		_up_until = 0.0
+	elif not _up_until and _time - _stood > UP_AFTER and not Learned.knows(&"up"):
+		_up_until = _time + UP_LASTS
+		Learned.note(&"up")
+
 func _is_busy_with_first() -> bool: return Learned.is_new() and not FIRST.all(Learned.knows)
 
 # Which one there is right now, or none
 func _shown() -> StringName:
 	if _is_quiet(): return &""
+	# Nobody walks or runs from a log, so that can wait
+	if _up_until > _time: return &"up"
 	if _now: return _now
 	if Ui.device == &"touch" or Learned.knows(&"throw"): return &""
 	if UiState.the.snowball == &"held": return &"throw"
@@ -92,6 +104,8 @@ static func words(what: StringName) -> Array:
 			return [[KeyCap.button(&"r2", &"KeyCapRound") if is_pad else KeyCap.key(Keys.name_for(&"run"), &"KeyCapRound")], "Run"]
 		&"emotes":
 			return [[H.icon(&"smile") if is_touch else KeyCap.action(&"emotes", &"l1", &"KeyCapRound")], "Wave, dance or sit"]
+		&"up":
+			return [[KeyCap.action(&"jump", &"south", &"KeyCapRound")], "Walk to get up" if is_touch else "Get up"]
 	return [[KeyCap.key("Right" if is_pad else Keys.name_for(&"snowball"), &"KeyCapRound")], "Throw it" if what == &"throw" else "Make a snowball"]
 
 func render() -> Variant:
@@ -103,4 +117,4 @@ func render() -> Variant:
 	]
 
 # Nothing has to be looked at anymore by those who know it all
-func _has_more() -> bool: return _is_busy_with_first() or not Learned.knows(&"throw") and (UiState.the.snowball != &"" or _now != &"")
+func _has_more() -> bool: return _is_busy_with_first() or not Learned.knows(&"up") or _up_until > _time or not Learned.knows(&"throw") and (UiState.the.snowball != &"" or _now != &"")

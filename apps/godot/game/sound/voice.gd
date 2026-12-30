@@ -105,7 +105,7 @@ func _may_talk(chat: StringName) -> bool:
 		if chat == NEAR and session.camp and not session.camp.about.voice: session.chat.fail("The owner has turned the voice chat off at this camp")
 		return false
 	if entry.unseen: session.chat.fail("You can't talk while you listen without being seen")
-	elif entry.listensOnly: session.chat.fail("Guests can only listen. Sign in under Menu > Account to talk")
+	elif entry.listensOnly: session.chat.fail("Guests can only listen. Sign in from the menu to talk")
 	else: return not session.moderation.is_barred("voice")
 	return false
 

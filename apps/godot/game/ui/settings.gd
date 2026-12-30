@@ -231,7 +231,8 @@ static func _qualities() -> Dictionary[StringName, Dictionary]:
 	return all
 
 func _init() -> void:
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else OldSettings.find()
+	var text := WholeFile.read_text(FILE)
+	var saved: Variant = JSON.parse_string(text) if text else OldSettings.find()
 	values = read(saved)
 	# Only for this time: -- --settings={"season":"fall"}
 	for argument in Arguments.given():
@@ -265,10 +266,8 @@ static func keep_now() -> void: if _is_kept_soon: _keep()
 
 static func _keep() -> void:
 	_is_kept_soon = false
-	var file := FileAccess.open(FILE, FileAccess.WRITE)
 	# Without a place to keep them, they are only for this time
-	if file: file.store_string(JSON.stringify(the.values))
-	if file: file.close()
+	WholeFile.write(FILE, JSON.stringify(the.values).to_utf8_buffer())
 
 # Whether a setting can be this
 static func allows(name: StringName, value: Variant) -> bool:

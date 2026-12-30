@@ -22,7 +22,8 @@ var _wheel_about := {}
 var _table: TablePanel
 var _players_button: HudButton
 var _players: UiPopover
-var _is_players_held := false
+# Since when, in ms, or 0
+var _players_held_at := 0
 # Which camp they are at, which is null for everyone's camp and in the menu
 var _camp_code: Variant = null
 var _offer := OfferButton.new()
@@ -38,8 +39,8 @@ func mounted() -> void:
 	watch_settings(&"keys", &"show_keys", &"performance", &"voice", &"walk_side", &"touch_size", &"touch_visibility")
 	_follow(UiState.the.changed, _hear)
 	_page.listen("visibilitychange", func(_event: Variant) -> void: Frames.forget())
-	props.ui.chat.opened.connect(func(_on: bool) -> void: rerender())
-	props.ui.menu.page_changed.connect(func(_page: StringName) -> void: rerender())
+	props.ui.chat.opened.connect(_make_room)
+	props.ui.menu.page_changed.connect(func(page: StringName) -> void: _make_room(page != &""))
 	for one: Array in [[_offer, AboveWorld.offer_slot], [_neighbor, AboveWorld.neighbor_slot]]:
 		one[0].props = { &"open": open_wheel }
 		one[1].add_child(one[0])
@@ -78,6 +79,11 @@ static func is_playing() -> bool: return not UiState.the.is_in_menu()
 func has_wheel() -> bool: return _wheel != null
 func wheel() -> Wheel: return _wheel
 
+# The list of players would lie on top of whatever opens next
+func _make_room(is_open: bool) -> void:
+	if is_open and _players: _players.close()
+	rerender()
+
 func close_all() -> void:
 	if _wheel: _wheel.close()
 	if UiPopover.opened: UiPopover.opened.close()
@@ -104,6 +110,7 @@ func _entries() -> Array:
 func open_wheel(name: StringName, action := &"") -> void:
 	if _wheel: _wheel.close()
 	if not _is_available(name): return
+	if _players: _players.close()
 	if name == &"emotes": Learned.master(&"emotes")
 	var neighbor := UiState.the.neighbor
 	_wheel_name = name
@@ -194,7 +201,7 @@ func _notification(what: int) -> void:
 # --- Talking
 
 func _say_why(channel: StringName) -> void:
-	Ui.game.add_line("", "You can't talk while you listen without being seen" if UiState.the.channels[channel].get("unseen") else "Guests can only listen. Sign in under Menu > Account to talk", "error")
+	Ui.game.add_line("", "You can't talk while you listen without being seen" if UiState.the.channels[channel].get("unseen") else "Guests can only listen. Sign in from the menu to talk", "error")
 
 func _has_talk(channel: StringName) -> bool: return Settings.of(&"voice") and not UiState.the.channels[channel].is_empty()
 
@@ -236,13 +243,21 @@ func _whisper(id: String, name: String) -> void:
 	if _players: _players.close()
 	Wheels.write_to(id, name)
 
+# There for as long as it's held, or after a tap until the next one
 func _hold_players(is_down: bool) -> void:
-	if is_down:
-		_is_players_held = _players == null
+	if is_down and _players: _players.close()
+	elif is_down:
+		_players_held_at = Time.get_ticks_msec()
 		show_players()
-	elif _is_players_held:
-		_is_players_held = false
-		if _players: _players.close()
+	elif _players_held_at:
+		if _players and Time.get_ticks_msec() - _players_held_at >= Wheel.TAP: _players.close()
+		_players_held_at = 0
+
+# Keys go to what has the focus in it first, where Tab is for going on to the next
+func _input(event: InputEvent) -> void:
+	if not _players or not event is InputEventKey or not event.pressed or event.echo or Keys.code_of(event) != Keys.of(&"players"): return
+	_players.close()
+	get_viewport().set_input_as_handled()
 
 static func asking() -> int: return UiState.the.friends.get("asking", []).size() + UiState.the.party_invites.size()
 

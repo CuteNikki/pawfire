@@ -1,0 +1,144 @@
+extends "res://tests/checks.gd"
+# Where the keys and a controller begin on a page of the menu or in a question, and that they're back there after what came of it
+
+const PAGES: Array[StringName] = [&"list", &"catches", &"camps", &"friends", &"party", &"camp", &"new-camp", &"own-camp", &"settings", &"character", &"account", &"map"]
+const LOOKS := 0.1
+
+# Whose camp takes a moment to be read
+class Slow extends UiExample:
+	signal answers
+	func read_own_camp() -> Variant:
+		await answers
+		return super()
+	# What nobody should do by pressing the same button twice
+	var did: Array[String] = []
+	func _do(what: String) -> bool:
+		did.append(what)
+		return true
+	func join(_target: Dictionary) -> void: _do("join")
+	func move(_target: Dictionary) -> void: _do("move")
+	func leave() -> void: _do("leave")
+	func drop_friend(_id: String) -> bool: return _do("drop friend")
+	func unblock(_id: String) -> bool: return _do("unblock")
+	func leave_party() -> bool: return _do("leave party")
+	func end_party() -> bool: return _do("end party")
+	func call_party() -> bool: return _do("call party")
+	func set_party_public(_on: bool) -> bool: return _do("party public")
+	func set_comes_along(_on: bool) -> bool: return _do("comes along")
+	func sign_out() -> bool: return _do("sign out")
+
+var ui: GameUi
+var game := Slow.new()
+
+func run() -> void:
+	Ui.is_calm = true
+	Ui.game = game
+	game.fill("signed-in", "playing")
+	ui = GameUi.new()
+	root.add_child(ui)
+	for device: StringName in [&"keys", &"pad"]:
+		ui.set_device(device)
+		for page in PAGES:
+			ui.show_page(page)
+			await _settle()
+			if page == &"own-camp":
+				is_equal(_on(), "Back", "%s: there's nothing else yet" % device)
+				game.answers.emit()
+				await create_timer(LOOKS * 3).timeout
+			# There's nothing to press among the catches
+			if page == &"catches": continue
+			if page == &"account":
+				is_equal(_on(), "Back", "%s: nobody signs out by pressing the same button twice" % device)
+				continue
+			is_true(_on() not in ["Back", "Close", ""], "%s: %s begins on %s" % [device, page, _on()])
+	await _careful()
+	await _question()
+	await _comes_back()
+	await _stays()
+	ui.queue_free()
+	await process_frame
+
+# Pressing the button that led to a page once more does nothing that can't be taken back, whoever is there
+func _careful() -> void:
+	var friends := func(there: Dictionary) -> Dictionary: return { &"friends": UiState.the.friends.merged({ friends = [], asking = [], asked = [], blocked = [] }, true).merged(there, true) }
+	var asked := [UiExample.acquaintance("b1", "Clover", UiExample.bun)]
+	var blocked := [UiExample.acquaintance("c1", "Grumble", UiExample.bear, { isGuest = false })]
+	var me := { id = "m1", name = "Shot", look = UiExample.ginger, player = "p1", isOnline = true, inMenu = false, camp = null }
+	var other := { id = "m2", name = "Biscuit", look = UiExample.fox, player = null, isOnline = true, inMenu = false, camp = { code = "BCDFGH", name = "Mochi's camp" } }
+	var party := func(there: Dictionary) -> Dictionary: return { &"party": UiState.the.party.merged({ you = "m1", leader = "m1", waiting = [], members = [me] }, true).merged(there, true) }
+	var cases := {
+		"friends, only one asked": [&"friends", friends.call({ asked = asked })],
+		"friends, only one blocked": [&"friends", friends.call({ blocked = blocked })],
+		"friends, one asked and one blocked": [&"friends", friends.call({ asked = asked, blocked = blocked })],
+		"alone in a party": [&"party", party.call({})],
+		"leads one that's elsewhere": [&"party", party.call({ members = [me, other] })],
+		"leads one that's offline": [&"party", party.call({ members = [me, other.merged({ isOnline = false, camp = null }, true)] })],
+		"follows someone elsewhere": [&"party", party.call({ leader = "m2", members = [other, me] })],
+		"follows someone offline": [&"party", party.call({ leader = "m2", members = [me, other.merged({ isOnline = false, camp = null }, true)] })],
+		"other camps": [&"camps", {}],
+		"an account": [&"account", {}],
+	}
+	var channels: Dictionary = UiState.the.channels
+	UiState.the.change({ &"channels": channels.merged({ &"party": {} }, true) })
+	for what: String in cases:
+		var before := {}
+		for name: StringName in cases[what][1]: before[name] = UiState.the.get(name)
+		UiState.the.change(cases[what][1])
+		ui.show_page(&"list")
+		await _settle()
+		ui.show_page(cases[what][0])
+		await _settle()
+		game.did.clear()
+		var on := _on()
+		var one := root.gui_get_focus_owner() as UiButton
+		if one: one.pressed.emit()
+		await _settle()
+		is_true(on != "" and game.did.is_empty(), "%s: begins on %s, which does %s" % [what, on, game.did])
+		ui.chat.close()
+		ui.menu.close()
+		UiState.the.change(before)
+		await _settle()
+	UiState.the.change({ &"channels": channels })
+
+func _question() -> void:
+	ui.show_page(&"camp")
+	await _settle()
+	var picked: UiButton = ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.accessibility_name == "Voice chat")[0]
+	picked.grab_focus()
+	UiState.the.change({ &"asking": { about = "block", id = "someone", name = "Hazel" } })
+	await _settle()
+	is_true(_on() not in ["Close", "Back", "", "Voice chat"], "a question begins on %s" % _on())
+	UiState.the.change({ &"asking": {} })
+	await _settle()
+	is_equal(_on(), "Voice chat", "and leads back to where they were")
+
+func _comes_back() -> void:
+	for page: StringName in [&"party", &"settings", &"camps"]:
+		ui.show_page(&"list")
+		await _settle()
+		ui.show_page(page)
+		await _settle()
+		ui.show_page(&"list")
+		await _settle()
+		var at := root.gui_get_focus_owner() as UiButton
+		is_equal(at.mark if at else &"", page, "back at what leads to it")
+
+# Somebody was quicker than the page
+func _stays() -> void:
+	ui.menu.close()
+	await _settle()
+	ui.show_page(&"own-camp")
+	await _settle()
+	ui.menu.close()
+	await _settle()
+	game.answers.emit()
+	await create_timer(LOOKS * 3).timeout
+	is_equal([_on(), ui.menu.page], ["", &""], "nothing happens to a page that's gone")
+
+# What it's called for those who can't see it
+func _on() -> String:
+	var one := root.gui_get_focus_owner()
+	if not one: return ""
+	return one.accessibility_name if one.accessibility_name else String(one.get(&"text")) if one.get(&"text") else String(one.name)
+
+func _settle() -> void: for i in 4: await process_frame

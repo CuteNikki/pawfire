@@ -55,9 +55,7 @@ static func entries(children: Array, columns: int) -> Dictionary:
 	return _in_columns(shown, columns, 6 if Ui.is_tiny() else 8)
 
 static func _in_columns(children: Array, columns: int, gap: int) -> Dictionary:
-	var rows: Array = []
-	for i in range(0, children.size(), columns): rows.append(H.row(children.slice(i, i + columns), gap))
-	return H.column(rows, gap)
+	return H.lines(children, range(0, children.size(), columns).map(func(i: int) -> Array: return range(i, mini(i + columns, children.size()))), Vector2(gap, gap))
 
 # Below the rest, for what isn't about the game. At the very end of a page that's higher than what's on it.
 static func footer(children: Array, is_last := false) -> Dictionary:
@@ -65,7 +63,8 @@ static func footer(children: Array, is_last := false) -> Dictionary:
 	# More than three of them would be too high for a usual window
 	const HIGH := 3
 	var columns := 2 if shown.size() > HIGH and not Ui.is_small() else 1
-	return H.column([H.line(), H.row(shown, 4) if Ui.is_small() and not Ui.size.x < 640 else _in_columns(shown, columns, 4)], 8 if Ui.is_small() else 16, { &"size_flags_vertical": Control.SIZE_EXPAND | Control.SIZE_SHRINK_END } if is_last else {})
+	if Ui.is_small() and not Ui.size.x < 640: columns = shown.size()
+	return H.column([H.line(), _in_columns(shown, columns, 4)], 8 if Ui.is_small() else 16, { &"size_flags_vertical": Control.SIZE_EXPAND | Control.SIZE_SHRINK_END } if is_last else {})
 
 static func footer_entry(icon: Variant, title: String, on_press: Callable, more := {}) -> Dictionary:
 	return H.button("", &"FooterEntry", on_press, { &"least": Vector2(0, 44), &"mark": more.get(&"mark", &""), &"size_flags_horizontal": H.FILL, &"accessibility_name": title }, H.row([

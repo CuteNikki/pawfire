@@ -21,6 +21,8 @@ const QUESTIONS := {
 }
 
 var _asking := {}
+# What they were on before it was asked
+var _before: Control
 var _measure := "warn"
 var _reason := "insults"
 var _note := ""
@@ -43,6 +45,7 @@ func _input(event: InputEvent) -> void:
 	close()
 
 func _start(asking: Dictionary) -> void:
+	if not _asking: _before = get_viewport().gui_get_focus_owner()
 	_asking = asking
 	_measure = asking.get("measure", "warn")
 	_reason = asking.get("reason", "insults")
@@ -52,6 +55,7 @@ func _start(asking: Dictionary) -> void:
 	_typed = ""
 	if not asking:
 		Ui.give_back_cursor(self)
+		_go_back.call_deferred()
 		return
 	# Such as the list of players that it was asked in, which would lie on top
 	if UiPopover.opened: UiPopover.opened.close()
@@ -61,6 +65,12 @@ func _start(asking: Dictionary) -> void:
 	var first := Menu.find_button(self, START)
 	if not first: first = Menu.find_button(self)
 	if first: first.grab_focus(Ui.device != &"pad")
+
+# To what they were on, or to what the page behind it begins with if that's gone
+func _go_back() -> void:
+	if Ui.device == &"touch" or get_viewport().gui_get_focus_owner(): return
+	if is_instance_valid(_before) and _before.is_visible_in_tree(): _before.grab_focus(Ui.device != &"pad")
+	elif Ui.root is GameUi and Ui.root.menu.page: Ui.root.menu.focus_first()
 
 func _pick(name: StringName, value: Variant) -> void:
 	set(name, value)

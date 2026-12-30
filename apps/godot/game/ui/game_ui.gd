@@ -54,8 +54,8 @@ func layer() -> Control:
 	if instead: return instead
 	if UiState.the.asking: return asking
 	if UiPopover.opened: return UiPopover.opened
-	# Others have a keyboard for the chat, and can go on walking meanwhile
-	if chat.is_open and Ui.device == &"pad" and Ui.game.has_screen_keyboard(): return chat
+	# Others have a keyboard for the chat, and can go on walking meanwhile, but only the sticks do that: see PadInput
+	if chat.is_open and Ui.device == &"pad" and (Ui.game.has_screen_keyboard() or UiState.the.is_in_menu()): return chat
 	return menu if menu.page or UiState.the.is_in_menu() else null
 
 # Whether the keys are for something else than playing
@@ -68,11 +68,11 @@ func has_keys() -> bool: return menu.page != &"" or not UiState.the.asking.is_em
 # Whether the player looks at their character
 func is_dressing() -> bool: return not UiState.the.asking and not UiPopover.opened and (menu.page == &"character" or UiState.the.is_in_menu())
 
-# For a controller. The button for the menu closes all of it.
+# For a controller, what's on top first. The button for the menu closes all of it.
 func go_back(is_all := false) -> void:
-	if chat.is_open: chat.close()
-	elif UiState.the.asking: asking.close()
+	if UiState.the.asking: asking.close()
 	elif UiPopover.opened: UiPopover.opened.close()
+	elif chat.is_open: chat.close()
 	elif is_all and not UiState.the.is_in_menu(): menu.close()
 	elif menu.page: menu.back()
 

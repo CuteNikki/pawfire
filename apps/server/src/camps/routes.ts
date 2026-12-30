@@ -1,6 +1,13 @@
 import type { BunRequest } from 'bun';
 
-import { parseCode, parseDetails, readClientEvent, type CampsAnswer, type SkyChange } from '@campfire/shared';
+import {
+  parseChanged,
+  parseCode,
+  parseDetails,
+  readClientEvent,
+  type CampsAnswer,
+  type SkyChange,
+} from '@campfire/shared';
 
 import type { Visitors } from '../accounts/routes';
 import { answer, onlyFrom, parseJson, safely, type Routes } from '../http';
@@ -70,7 +77,7 @@ export function campRoutes(camps: Camps, visitors: Visitors | null): Routes {
         // Without any, only its sky changes
         const details = wanted?.details === undefined ? null : parseDetails(wanted.details);
         if (!wanted || (wanted.details !== undefined && !details)) return answer({ error: 'not a camp' }, 400);
-        const own = await camps.own(account, details, wanted.changes);
+        const own = await camps.own(account, details, wanted.changes, parseChanged(wanted.details));
         return own ? answer(own) : answer({ error: 'has none' }, 404);
       }),
     },

@@ -22,6 +22,19 @@ func _init() -> void:
 # Not any earlier, as Godot turns it on right before this
 func _ready() -> void: set_process(false)
 
+func _enter_tree() -> void: get_window().size_changed.connect(_find_focus)
+func _exit_tree() -> void: get_window().size_changed.disconnect(_find_focus)
+
+# On a phone that's turned, what someone is typing into may be further down than there's room for
+func _find_focus() -> void:
+	# Until everything has its place
+	const SETTLES := 3
+	var tree := get_tree()
+	for i in SETTLES: await tree.process_frame
+	if not is_inside_tree() or not is_visible_in_tree(): return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused and is_ancestor_of(focused): ensure_control_visible(focused)
+
 # Where the wheel is taking it
 var _goal := 0.0
 
@@ -30,6 +43,7 @@ func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: return
 	accept_event()
 	if not event.pressed or event.ctrl_pressed: return
+	_let_go_of_start()
 	if not is_processing(): _goal = scroll_vertical
 	var bar := get_v_scroll_bar()
 	var by: float = notch * (event.factor if event.factor > 0 else 1.0)
@@ -37,6 +51,9 @@ func _gui_input(event: InputEvent) -> void:
 	set_process(true)
 
 func _process(seconds: float) -> void:
+	if _start:
+		_stay()
+		return
 	var next := lerpf(scroll_vertical, _goal, 1 - exp(-GLIDES * seconds))
 	# At least a pixel, as there are no parts of one
 	scroll_vertical = ceili(next) if _goal > scroll_vertical else floori(next)
@@ -69,12 +86,43 @@ var _last_room := 0.0
 
 func _room() -> float: return get_v_scroll_bar().max_value - get_v_scroll_bar().page
 
+# What in it is at the top instead, until someone scrolls, or null: something long that's read from its beginning
+var _start: Control
+var _start_at := -1
+
+# It's looked for in every frame, as all that's above it may still get higher or lower
+func start_at(what: Control) -> void:
+	_start = what
+	set_process(true)
+
+# Back to what's last, and on with whatever comes next
+func go_to_end() -> void:
+	_let_go_of_start()
+	_follows = true
+	_go_to_end()
+
+func _let_go_of_start() -> void:
+	if _start: set_process(false)
+	_start = null
+
+# Where it's to be, once everything has its place
+func _stay() -> void:
+	if _start and is_ancestor_of(_start):
+		_start_at = clampi(floori(_start.global_position.y - global_position.y) + scroll_vertical, 0, ceili(_room()))
+		scroll_vertical = _start_at
+		# If it's gone, nothing glides away from there
+		_goal = _start_at
+	elif _follows: scroll_vertical = ceili(_last_room)
+
 func _go_to_end() -> void:
 	_last_room = _room()
-	if _follows: set_deferred(&"scroll_vertical", ceili(_last_room))
+	_stay.call_deferred()
 
 # Only what the player does counts, not lines that take up more or less room once they know how wide they are
-func _notice(value: float) -> void: if _room() == _last_room: _follows = value >= _last_room - CLOSE
+func _notice(value: float) -> void:
+	if _room() != _last_room or _start and roundi(value) == _start_at: return
+	_let_go_of_start()
+	_follows = value >= _last_room - CLOSE
 
 func get_wanted() -> float:
 	var wanted := 0.0

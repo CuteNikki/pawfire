@@ -9,7 +9,7 @@ extends RefCounted
 #   parts: see Mentions
 #   at: when it was said, in what Time.get_ticks_msec() counts
 #   tone: "whisper", "party", "error", "news", "joined", "left", "dice", "coin", "action" for what
-#       someone does, where the parts begin with their name, or "" for everything else
+#       someone does, where the parts begin with their name, "list" for one of several that the player asked for, or "" for everything else
 
 # How many lines the chat keeps
 const MOST := 60

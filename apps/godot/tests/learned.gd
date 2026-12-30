@@ -4,8 +4,10 @@ extends "res://tests/checks.gd"
 class Someone extends UiExample:
 	var goes := &""
 	var plays := ""
+	var throws := false
 	func pace() -> StringName: return goes
 	func current_emote() -> String: return plays
+	func is_throwing() -> bool: return throws
 
 var ui: GameUi
 var someone := Someone.new()
@@ -22,6 +24,7 @@ func run() -> void:
 	await _first_minutes()
 	await _knows_already()
 	await _snowballs()
+	_gets_up()
 	await _everywhere()
 	_keeps_it()
 	ui.queue_free()
@@ -65,17 +68,21 @@ func _first_minutes() -> void:
 	is_equal(_pass(2), &"", "takes its time for the next one")
 	is_equal(_pass(3), &"run", "how to run")
 	someone.goes = &"run"
+	someone.plays = "sit"
 	is_equal(_pass(1), &"", "done as well")
-	is_equal(_pass(9), &"emotes", "and what else there is")
+	someone.plays = ""
+	is_equal(_pass(9), &"emotes", "and what else there is, also for those who sat down on a log")
 	ui.hud.open_wheel(&"emotes")
 	await _settle()
 	ui.hud._wheel.close()
 	await _settle()
 	is_equal(_pass(60), &"", "that's all of them")
 	someone.goes = &""
+	Learned.master(&"up")
 	is_true(not _row()._has_more(), "nobody waits for more")
 	# Whoever does nothing isn't told for good
 	_start_anew(true)
+	Learned.master(&"up")
 	_row()._went = { &"walk": 0.0, &"run": 0.0 }
 	var seen := {}
 	for i in 600: seen[_pass(0.25)] = true
@@ -103,8 +110,47 @@ func _snowballs() -> void:
 	is_equal(_row()._shown(), &"throw", "how to throw the first one")
 	UiState.the.change({ &"snowball": &"near" })
 	UiState.the.change({ &"snowball": &"held" })
-	is_equal(_row()._shown(), &"", "and then they know")
+	is_equal(_pass(1), &"throw", "still, for those who put it down instead")
+	someone.throws = true
+	is_equal(_pass(HintRow.TICK), &"", "and then they know")
+	someone.throws = false
 	UiState.the.change({ &"snowball": &"" })
+
+# A log or the ground says nothing itself about how to get off it again
+func _gets_up() -> void:
+	_start_anew(false)
+	for time in Learned.ENOUGH:
+		someone.plays = ["sit", "lieLeft", "sleep"][time]
+		is_equal(_pass(1), &"", "not at once, time %d" % (time + 1))
+		is_equal(_pass(2), &"up", "how to get up, time %d" % (time + 1))
+		is_equal(_pass(HintRow.UP_LASTS), &"", "for a moment, time %d" % (time + 1))
+		is_equal(_pass(20), &"", "and only once, time %d" % (time + 1))
+		someone.plays = ""
+		_pass(1)
+	someone.plays = "sit"
+	is_equal(_pass(5), &"", "they know by then")
+	_start_anew(false)
+	is_equal(_pass(5), &"up", "someone else doesn't")
+	someone.plays = "wave"
+	is_equal(_pass(HintRow.TICK), &"", "gone once they are up")
+	someone.plays = ""
+	# The first log is by the fire, where someone new still reads how to run
+	_start_anew(true)
+	_row()._went = { &"walk": 0.0, &"run": 0.0 }
+	Learned.master(&"walk")
+	is_equal(_pass(9), &"run", "someone new, who only walks")
+	someone.plays = "sit"
+	is_equal(_pass(3), &"up", "getting up comes before running")
+	is_equal(_pass(HintRow.UP_LASTS), &"run", "which is still to come")
+	someone.plays = ""
+	is_equal(_pass(12), &"run", "for as long as ever")
+	_start_anew(false)
+	ui.set_device(&"pad")
+	is_equal(HintRow.words(&"up")[1], "Get up", "with a controller")
+	ui.set_device(&"touch")
+	is_equal(HintRow.words(&"up")[1], "Walk to get up", "and for fingers")
+	ui.set_device(&"keys")
+	Learned.master(&"throw")
 
 func _everywhere() -> void:
 	# The world has it otherwise

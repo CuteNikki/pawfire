@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { newCode, parseCode, parseDetails } from './camps';
+import { newCode, parseChanged, parseCode, parseDetails } from './camps';
 
 test('codes are read however they are written', () => {
   const code = newCode();
@@ -52,4 +52,10 @@ test('a camp has a name, a size and a few tags', () => {
   ]) {
     expect(parseDetails({ ...details, ...wrong })).toBeNull();
   }
+});
+
+test('games say which of the details someone changed, and older ones say nothing', () => {
+  expect(parseChanged({ changed: ['voice', 'code', 7, 'voice'] })).toEqual(['voice']);
+  expect(parseChanged({ changed: [] })).toEqual([]);
+  for (const older of [{}, { changed: 'voice' }, null, undefined]) expect(parseChanged(older)).toBeNull();
 });

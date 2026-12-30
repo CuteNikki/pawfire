@@ -13,7 +13,9 @@ var _text := ""
 var _done := ""
 var _is_deleting := false
 
-func mounted() -> void: _read()
+func mounted() -> void:
+	_read()
+	watch_screen()
 
 func _read() -> void:
 	var answer: Variant = await Ui.game.read_benchmarks()

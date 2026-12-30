@@ -264,6 +264,33 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [back, cleos]) close();
   });
 
+  test('an owner who picks many islands at once gets the last one, without making all of them', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const code = await makeCamp(anna);
+    const annas = await connect(anna);
+    await annas.join(code);
+    const bens = await connect(ben);
+    await bens.join(code);
+    const about = annas.get('welcome')[0]?.about;
+    if (!about) throw new Error('There is no camp');
+    const seedsBenSaw = () => bens.get('about').map(({ about: { seed } }) => seed);
+
+    for (let seed = 100; seed <= 107; seed++) annas.does({ type: 'details', details: { ...about, seed } });
+    await until(() => seedsBenSaw().at(-1) === 107);
+    for (let seed = 200; seed <= 220; seed++)
+      expect((await ask(anna, 'PUT', 'camps/mine', { details: { ...about, seed }, changes: [] })).body).toMatchObject({
+        camp: { seed },
+      });
+    await until(() => seedsBenSaw().at(-1) === 220);
+    expect(seedsBenSaw().length).toBeLessThanOrEqual(6);
+
+    // Nobody else takes them anywhere
+    bens.does({ type: 'details', details: { ...about, seed: 5 } });
+    await Bun.sleep(MOMENT);
+    expect(seedsBenSaw().at(-1)).toBe(220);
+    for (const { close } of [annas, bens]) close();
+  }, 15_000);
+
   test('the link of a camp leads to the program that its player has open, and else to the game in the browser', async () => {
     const [anna, ben] = [await person('anna'), await person('ben')];
     const code = await makeCamp(anna);

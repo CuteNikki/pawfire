@@ -38,10 +38,10 @@ static func camp_badge() -> Dictionary: return badge(&"tent", "Camp moderator, o
 static func official_badge() -> Dictionary: return badge(&"badge-check", "The official camp of Pawfire", &"name-blue")
 
 static func small(words: String, on_press: Callable, more := {}) -> Dictionary:
-	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words) })
+	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words), &"is_rash": more.get(&"is_rash", false) })
 
 # For the end of a row. `label` is what it does to whom, for those who can't see the row.
-static func short(words: String, on_press: Callable, is_off := false, label := words) -> Dictionary: return small(words, on_press, { &"flags": 0, &"is_off": is_off, &"label": label })
+static func short(words: String, on_press: Callable, is_off := false, label := words, is_rash := false) -> Dictionary: return small(words, on_press, { &"flags": 0, &"is_off": is_off, &"label": label, &"is_rash": is_rash })
 
 static func more_button(name: String, on_press: Callable) -> Dictionary:
 	return H.button("", &"IconButton", on_press, { &"icon": &"ellipsis", &"tooltip_text": "More", &"accessibility_name": "More about " + name })

@@ -23,7 +23,9 @@ func _init() -> void:
 	_rests.timeout.connect(_send)
 	tree_exiting.connect(func() -> void: if not _rests.is_stopped(): _send())
 
-func mounted() -> void: add_child(_rests, false, INTERNAL_MODE_BACK)
+func mounted() -> void:
+	add_child(_rests, false, INTERNAL_MODE_BACK)
+	watch_screen()
 
 func _send() -> void:
 	_rests.stop()

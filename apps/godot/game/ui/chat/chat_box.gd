@@ -29,7 +29,11 @@ var _seen := {}
 var _closed_for: Variant = null
 var _field: UiField
 var _panel: Control
+var _lines: UiScroll
 var _wait := Timer.new()
+# The newest line there is, and the one that a list begins with that they asked for last, by their keys, or -1
+var _last := -1
+var _list := -1
 # What others last knew about the player writing, see _tell_writing
 var _told := []
 var _was_signed_in := false
@@ -45,15 +49,26 @@ func mounted() -> void:
 
 func _hear(name: StringName) -> void:
 	if name == &"chat_opened": open()
+	if name == &"chat": _look_for_list()
 	if name != &"account": return
 	# What they were about to write isn't for whoever sits here next either
 	if _was_signed_in and UiState.the.is_guest(): _write({ text = "", closes = false })
 	_was_signed_in = UiState.the.is_signed_in()
 
-# The last lines that are still to be seen while it's closed. Looks again once the first of them has to go.
+func _look_for_list() -> void:
+	var before := _last
+	_last = UiState.the.chat[-1].key if UiState.the.chat else -1
+	if _list >= 0: return
+	for line: Dictionary in UiState.the.chat:
+		if line.key <= before or line.tone != ChatTalk.LIST: continue
+		_list = line.key
+		return
+
+# The last lines that are still to be seen while it's closed, without lists, which are read by then. Looks again once the first of
+# them has to go.
 func _recent() -> Array:
 	var now := Time.get_ticks_msec()
-	var recent := UiState.the.chat.slice(-(RECENT_TOUCH if Ui.device == &"touch" else RECENT)).filter(func(line: Dictionary) -> bool: return now < line.at + STAYS)
+	var recent := UiState.the.chat.filter(func(line: Dictionary) -> bool: return now < line.at + STAYS and line.tone != ChatTalk.LIST).slice(-(RECENT_TOUCH if Ui.device == &"touch" else RECENT))
 	if recent: _wait.start((recent[0].at + STAYS - now) / 1000.0 + 0.01)
 	return recent
 
@@ -81,6 +96,7 @@ func open(text := "") -> void:
 func close(is_sent := false) -> void:
 	if not is_open: return
 	is_open = false
+	_list = -1
 	# It's gone with the next frame, unless someone opens the chat again before that
 	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
@@ -189,6 +205,9 @@ func _on_sent() -> void:
 
 func _submit() -> void:
 	var line := _text
+	_list = -1
+	# Whoever sends something wants to see what comes of it, wherever they were reading
+	if is_instance_valid(_lines): _lines.go_to_end()
 	_highlighted(_suggested())
 	ChatTalk.meant = _meant()
 	ChatTalk.seen = _seen.values()
@@ -197,6 +216,7 @@ func _submit() -> void:
 	if line and _text == line: _closed_for = line
 
 func _complete(picked: Dictionary) -> void:
+	_list = -1
 	_write(ChatTalk.complete(picked, _typed(), _text.substr(_typed().length())))
 	_forget()
 	if picked.kind == "person": ChatTalk.meant = picked.someone
@@ -263,6 +283,15 @@ func _form(is_alone: bool) -> Dictionary:
 		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
 	], 6)))
 
+func _in_panel(group: Dictionary, width: float) -> Dictionary:
+	var element := ChatLinesView.in_panel(group, width)
+	return H.made(element, _begin_with) if group.key == _list else element
+
+func _begin_with(line: Control) -> void:
+	var around := line.get_parent()
+	while not around is UiScroll: around = around.get_parent()
+	(around as UiScroll).start_at(line)
+
 func render() -> Variant:
 	_tell_writing()
 	var edges: Vector4 = props.edges
@@ -279,7 +308,7 @@ func render() -> Variant:
 	var found := _suggested()
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _highlighted(found), _complete))
-	elif lines: inner = H.keyed(&"lines", UiScroll.at_end(ChatGroups.group(lines).map(ChatLinesView.in_panel.bind(width - 43)), 12))
+	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 43)), 12), func(around: Control) -> void: _lines = around.get_child(0)))
 	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, BAR if found.size() == Suggestions.MOST else 6, 6) if found else Vector4(7, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
 	var most := Vector2(width, Ui.room().y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))

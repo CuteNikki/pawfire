@@ -220,6 +220,7 @@ func pace() -> StringName:
 func jump() -> void: world.controls.jump()
 func sink(is_down: bool) -> void: world.controls.sink(is_down)
 func snowball() -> void: world.player.snowball()
+func is_throwing() -> bool: return world.me.thrower.phase == &"throw"
 func set_light(on: bool) -> void: world.set_light(on)
 func toggle_floatie() -> void: world.player.toggle_floatie()
 func set_away(on: bool) -> void: world.player.set_away(on)

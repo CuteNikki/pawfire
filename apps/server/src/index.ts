@@ -372,7 +372,7 @@ const server = Bun.serve<SocketData>({
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
     ...(moderation && doors && team && visitors && moderationRoutes(moderation, doors, team, visitors)),
-    ...(database && visitors && benchmarkRoutes(new BenchmarkStore(database), visitors)),
+    ...(database && visitors && benchmarkRoutes(new BenchmarkStore(database), visitors, PROXIES)),
   },
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,
@@ -451,6 +451,11 @@ const server = Bun.serve<SocketData>({
         if (event.type === 'ghost' || event.type === 'go-to' || event.type === 'bring' || event.type === 'announce') {
           moderation?.handle(data.id, event);
           if (event.type === 'ghost') friends?.vanish(data.id).catch(cantTell);
+          return;
+        }
+        const { camp } = data;
+        if (event.type === 'details' && camp) {
+          void data.visitor.then((visitor) => camps.changeFrom(camp, data.id, visitor?.id ?? null, event));
           return;
         }
         if (event.type === 'look-into') {

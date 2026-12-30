@@ -188,6 +188,8 @@ func pace() -> StringName: return &""
 func jump() -> void: pass
 func sink(_is_down: bool) -> void: pass
 func snowball() -> void: pass
+# Whether a snowball leaves their paw right now
+func is_throwing() -> bool: return false
 func set_light(_on: bool) -> void: pass
 # Puts it on, or takes it off
 func toggle_floatie() -> void: pass
