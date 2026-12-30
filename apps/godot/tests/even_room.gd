@@ -1,0 +1,112 @@
+extends "res://tests/checks.gd"
+# Whether what's in the chat is equally far from all sides of its panel, and menus are as high as what's in them needs and no higher
+
+const SIZES: Array[Vector2i] = [Vector2i(1280, 900), Vector2i(320, 640)]
+# Sizes are whole numbers, and a panel may have a border
+const OFF := 1.01
+
+func run() -> void:
+	Ui.is_calm = true
+	await _bar_and_fade()
+	for size in SIZES:
+		root.size = size
+		var example := UiExample.new()
+		Ui.game = example
+		example.fill("signed-in", "playing")
+		var ui := GameUi.new()
+		root.add_child(ui)
+		await _settle()
+		ui.set_device(&"touch" if size.x < 500 else &"keys")
+		await _type(ui, "/w @Bis")
+		var form: Control = ui.chat._panel.find_children("*", "PanelContainer", true, false).filter(func(one: Control) -> bool: return one.theme_type_variation == &"ChatForm")[0]
+		var row := _of_kind(ui, "UiButton", &"SuggestionOn")
+		_is_even(row, _room_beside(ui.chat._panel, form), "%d: the suggestion" % size.x)
+		_is_even(_of_kind(ui, "UiButton", &"Send"), form.get_global_rect(), "%d: sending" % size.x, [SIDE_LEFT])
+		_is_even(_of_kind(ui, "PanelContainer", &"Reader"), form.get_global_rect(), "%d: whom it's for" % size.x, [SIDE_RIGHT])
+		await _type(ui, "/")
+		_is_even(_of_kind(ui, "UiButton", &"SuggestionOn"), _room_beside(ui.chat._panel, form), "%d: one of all commands" % size.x, [SIDE_BOTTOM])
+		if size.x > 500: await _whole_rows(ui, size)
+		ui.chat.close()
+		for page: StringName in [&"list", &"camps", &"friends", &"party", &"account"]:
+			ui.show_page(page)
+			await _settle()
+			for scroll: UiScroll in ui.menu.find_children("*", "UiScroll", true, false):
+				if not scroll.is_visible_in_tree() or scroll._room() > 0: continue
+				var needs: float = (scroll.get_child(0) as Control).get_combined_minimum_size().y
+				is_true(scroll.size.y - needs <= OFF, "%d: %s is as high as it needs, and %d more" % [size.x, page, scroll.size.y - needs])
+		ui.free()
+
+func _type(ui: GameUi, text: String) -> void:
+	ui.chat.open()
+	ui.chat._type(text)
+	if is_instance_valid(ui.chat._field): ui.chat._field.shown = text
+	await _settle()
+	if is_instance_valid(ui.chat._field): ui.chat._field.caret_column = text.length()
+	ui.chat.rerender()
+	await _settle()
+
+func _settle() -> void: for i in 5: await process_frame
+
+func _of_kind(ui: GameUi, type: String, kind: StringName) -> Control:
+	for one: Control in ui.chat._panel.find_children("*", type, true, false): if one.theme_type_variation == kind and one.is_visible_in_tree(): return one
+	return null
+
+# What the panel has above or below the field to write in
+func _room_beside(panel: Control, form: Control) -> Rect2:
+	var all := panel.get_global_rect()
+	var field := form.get_global_rect()
+	if field.position.y - all.position.y > 3: all.end.y = field.position.y
+	else: all = Rect2(all.position.x, field.end.y, all.size.x, all.end.y - field.end.y)
+	return all
+
+func _is_even(what: Control, room: Rect2, name: String, but: Array = []) -> void:
+	if not what: return is_true(false, name + " is there")
+	var rect := what.get_global_rect()
+	var gaps := { SIDE_LEFT: rect.position.x - room.position.x, SIDE_TOP: rect.position.y - room.position.y, SIDE_RIGHT: room.end.x - rect.end.x, SIDE_BOTTOM: room.end.y - rect.end.y }
+	for side: Side in but: gaps.erase(side)
+	is_true(gaps.values().max() - gaps.values().min() <= OFF, "%s is as far from every side: %s" % [name, gaps.values()])
+
+# The bar comes with scrolling and goes again, and words fade out where there's more of them
+func _bar_and_fade() -> void:
+	var there := Control.new()
+	there.size = Vector2(300, 300)
+	root.add_child(there)
+	var show := func(lines: int) -> void: H.fill(there, H.panel(&"ChatPanel", H.room(Vector4.ONE * 10, UiScroll.around(range(lines).map(func(i: int) -> Dictionary: return H.text("Line %d" % i)))), { &"custom_minimum_size": Vector2(300, 300) }))
+	show.call(40)
+	await _settle()
+	var scroll: UiScroll = there.find_children("*", "UiScroll", true, false)[0]
+	var fade: ScrollFade = there.find_children("*", "ScrollFade", true, false)[0]
+	var bar := scroll.get_v_scroll_bar()
+	is_equal(bar.self_modulate.a, 0.0, "no bar before anyone scrolls")
+	is_equal(fade.strengths(), Vector2(0, 1), "more below than can be seen")
+	scroll.scroll_vertical = 3
+	await _settle()
+	is_equal(bar.self_modulate.a, 1.0, "a bar while someone scrolls")
+	is_true(fade.strengths().x > 0 and fade.strengths().x < 1, "a little is hidden at the top, and fades a little: %s" % fade.strengths())
+	scroll.scroll_vertical = 100000
+	await _settle()
+	is_equal(fade.strengths(), Vector2(1, 0), "nothing more below the last line")
+	await create_timer(UiScroll.STAYS + UiScroll.FADES + 0.2).timeout
+	is_equal(bar.self_modulate.a, 0.0, "and gone a while later")
+	show.call(2)
+	await _settle()
+	is_equal(fade.strengths(), Vector2.ZERO, "nothing fades if all of it can be seen")
+	H.fill(there, H.panel(&"ChatPanel", H.room(Vector4.ONE * 6, UiScroll.at_end(range(40).map(func(i: int) -> Dictionary: return H.text("Line %d" % i)), 16, true)), { &"custom_minimum_size": Vector2(300, 300) }))
+	await _settle()
+	scroll = there.find_children("*", "UiScroll", true, false)[0]
+	scroll.scroll_vertical = 40
+	await _settle()
+	is_equal([scroll.scroll_vertical, scroll.get_v_scroll_bar().self_modulate.a], [40, 0.0], "the chat scrolls without a bar")
+	there.free()
+
+# On a PC, there are only as many as can be seen without scrolling
+func _whole_rows(ui: GameUi, size: Vector2i) -> void:
+	for high: int in [900, 700, 560, 480, 360]:
+		root.size = Vector2i(size.x, high)
+		await _settle()
+		await _type(ui, "/")
+		var list: UiScroll = ui.chat._panel.find_children("*", "UiScroll", true, false)[0]
+		var count := list.find_children("*", "UiButton", true, false).size()
+		is_true(list._room() <= 0 and count > 1, "%d high: all %d of them can be seen, %.0f hidden" % [high, count, list._room()])
+	root.size = size
+	await _settle()
