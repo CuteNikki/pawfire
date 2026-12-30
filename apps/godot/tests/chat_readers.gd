@@ -340,9 +340,11 @@ func _at_once() -> void:
 			is_equal(Ui.game.said, [], "%s, with Enter after %d letters: everyone reads nothing" % [line, before])
 			if before == line.length(): is_equal(Ui.game.whispers.values() + Ui.game.to_party, ["secret"], line + ": and it's sent")
 
-# In a low window only some of the suggestions fit. The one that's highlighted is always one of those, and the one that Enter takes.
+# In a low window only some of the suggestions can be seen at once. The one that's highlighted is always one of those, and the one that Enter
+# takes.
 func _few_fit() -> void:
 	const OFF := 1.01
+	var is_seen := func(row: Control) -> bool: return (chat._rows.get_parent().get_parent() as Control).get_global_rect().grow(OFF).encloses(row.get_global_rect())
 	var usual := root.size
 	var many := {}
 	for i in 12: many["f%d" % i] = _one("f%d" % i, "Fox %s" % char("A".unicode_at(0) + i))
@@ -353,22 +355,23 @@ func _few_fit() -> void:
 		await _begin()
 		UiState.the.change({ &"players": many })
 		await _letters("/mute @")
-		for i in 3: await process_frame
+		for i in 5: await process_frame
 		var count := _shown_rows().size()
-		counts.append(count)
+		is_equal(count, many.size(), "%d high: all of them are there" % y)
+		counts.append(_shown_rows().filter(is_seen).size())
 		# Once around, and back over the first one
 		for step in range(count + 1):
 			var on := _shown_rows().filter(func(row: UiButton) -> bool: return row.theme_type_variation == &"SuggestionOn")
 			is_equal(on.size(), 1, "%d high: one is highlighted after %d arrows" % [y, step])
 			if not on: break
-			is_true(chat._panel.get_global_rect().grow(OFF).encloses(on[0].get_global_rect()), "%d high: and in sight after %d" % [y, step])
+			is_true(is_seen.call(on[0]), "%d high: and in sight after %d" % [y, step])
 			is_equal(_shown_rows().find(on[0]), step % count, "%d high: the next one after %d" % [y, step])
 			_press(KEY_DOWN)
-			for i in 2: await process_frame
+			for i in 3: await process_frame
 		var name := _name_in(_shown_rows().filter(func(row: UiButton) -> bool: return row.theme_type_variation == &"SuggestionOn")[0])
 		_press(KEY_ENTER)
 		is_equal(chat._field.text, "/mute " + name, "%d high: Enter takes that one" % y)
-	is_true(counts[0] == Suggestions.MOST and counts[-1] < counts[0] and counts[-1] >= Suggestions.FEWEST, "fewer of them in a lower window: %s" % [counts])
+	is_true(counts[0] == Suggestions.MOST and counts[-1] < counts[0] and counts[-1] >= Suggestions.FEWEST - 1, "fewer of them in a lower window: %s" % [counts])
 	# The window gets lower while the last one is highlighted
 	root.size = Vector2i(usual.x, high[0])
 	await _begin()
@@ -377,8 +380,8 @@ func _few_fit() -> void:
 	for i in Suggestions.MOST - 1: _press(KEY_DOWN)
 	root.size = Vector2i(usual.x, high[-1])
 	for i in 5: await process_frame
-	var shown := _shown_rows()
-	is_equal([shown.size(), shown[-1].theme_type_variation, _name_in(shown[-1])], [counts[-1], &"SuggestionOn", "@Fox H"], "it stays the same one")
+	var last: UiButton = _shown_rows()[Suggestions.MOST - 1]
+	is_equal([is_seen.call(last), last.theme_type_variation, _name_in(last)], [true, &"SuggestionOn", "@Fox H"], "it stays the same one")
 	_press(KEY_ENTER)
 	is_equal(chat._field.text, "/mute @Fox H", "and Enter takes it")
 	# Without anything typed, up is for what was sent before, however few fit

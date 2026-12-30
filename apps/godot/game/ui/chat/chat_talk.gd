@@ -337,9 +337,20 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 
 # --- Suggestions
 
-# What a line up to the cursor could become, see Commands.suggest
-static func suggest(typed: String) -> Array[Dictionary]:
-	return Commands.suggest_readers(typed, circle()) if needs_reader() and not typed.begins_with("/") else Commands.suggest(typed, circle())
+# How many commands from before come first after a slash alone
+const RECENT := 3
+
+# What a line up to the cursor could become, see Commands.suggest. `sent` gets how many commands from before there should be, and which of
+# them still work, see SentLines.commands.
+static func suggest(typed: String, sent := Callable()) -> Array[Dictionary]:
+	var who := circle()
+	if needs_reader() and not typed.begins_with("/"): return Commands.suggest_readers(typed, who)
+	var ways := Commands.suggest(typed, who)
+	if typed != Commands.SLASH or not sent.is_valid(): return ways
+	var recent: Array[Dictionary] = []
+	for line: Dictionary in sent.call(RECENT, func(line: Dictionary) -> bool: return Commands.works(line.text, who.merged({ meant = line.meant }, true))):
+		recent.append({ line = line.text.strip_edges(), runs = false, title = line.text.strip_edges(), example = "", about = Commands.in_line(line.text, who).about, meant = line.meant, is_recent = true })
+	return recent + ways
 
 # Finishes the text with one of them: what's `typed` up to the cursor, and the `rest` after it. Returns { text, at: where the cursor goes,
 # closes, sent: the whole line, if it was sent }.

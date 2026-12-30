@@ -212,8 +212,8 @@ static func _buttons(theme: Theme) -> void:
 		_button(theme, StringName("SoftDanger" + how[0]), &"destructive-fill", [&"destructive-fill", 0.9], &"white", { &"room": how[1] })
 	# In a list that opens
 	_button(theme, &"Item", null, &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
-	_button(theme, &"Suggestion", null, &"muted", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, Suggestions.ROOM), &"weight": 600 })
-	_button(theme, &"SuggestionOn", &"accent", &"accent", &"foreground", { &"radius": IN_CHAT, &"room": sides(10, Suggestions.ROOM), &"weight": 600 })
+	_button(theme, &"Suggestion", null, &"muted", &"foreground", { &"radius": IN_CHAT, &"room": sides(Suggestions.SIDES, Suggestions.ROOM), &"weight": 600 })
+	_button(theme, &"SuggestionOn", &"accent", &"accent", &"foreground", { &"radius": IN_CHAT, &"room": sides(Suggestions.SIDES, Suggestions.ROOM), &"weight": 600 })
 	_button(theme, &"ItemOn", &"accent", &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
 	_button(theme, &"Send", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(8, 8) })
 	_button(theme, &"SwitchRow", null, null, &"foreground", { &"radius": RADIUS_PANEL, &"room": sides(Rows.side(), 14) })

@@ -5,7 +5,7 @@ const BRANDING = `${import.meta.dir}/../../../../branding`;
 const NAMES = `
   Angry Armchair ArrowLeft ArrowUpDown BadgeCheck Ban BedSingle Camera Candy Cat Check ChessKnight ChevronDown ChevronRight ChevronsDown ChevronsUp
   Circle CircleQuestionMark CloudRain Coins Copy Croissant Crown Dices Disc3 DoorClosed DoorOpen Download Ear Ellipsis EyeOff
-  Feather Fish Flag Flame FlameKindling Flower2 Footprints Gavel Grip Ham Hand HandHeart Headset Heart HeartPulse Laugh Lock LogIn
+  Feather Fish Flag Flame FlameKindling Flower2 Footprints Gavel Grip Ham Hand HandHeart Headset Heart HeartPulse History Laugh Lock LogIn
   LogOut Map Menu MessageCircle MessageCircleOff Mic MicOff Minus Moon MoonStar MoveHorizontal Music Navigation PartyPopper Pause
   PersonStanding Play Plus Pointer Power SendHorizontal Settings Shield ShieldCheck Shuffle Signal SignalHigh SignalLow SignalMedium
   Signpost Smile Snowflake Sparkles Sprout Square Tent TentTree Theater TicTacToe Tornado TreePalm Triangle TriangleAlert

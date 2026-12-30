@@ -226,11 +226,14 @@ func _notice(value: float) -> void:
 # How far it goes beyond the room it has, at the top and the bottom together
 var beyond := 0.0
 
+# How high what's in it gets at most, before it scrolls
+var highest := INF
+
 # How much higher the menu has to be for all of it to be seen
 func get_wanted() -> float:
 	var wanted := 0.0
 	for child in get_children(): if child is Control and not child is ScrollBar: wanted = maxf(wanted, child.get_combined_minimum_size().y)
-	return maxf(wanted - beyond - get_combined_minimum_size().y, 0)
+	return maxf(minf(wanted - beyond, highest) - get_combined_minimum_size().y, 0)
 
 static func give_room(to: MarginContainer, room: Vector4) -> void:
 	for i in 4: to.add_theme_constant_override([&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"][i], int(room[i]))

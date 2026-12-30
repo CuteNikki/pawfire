@@ -25,6 +25,17 @@ func add(line: Dictionary) -> void:
 	_walk = _lines + ([draft()] as Array[Dictionary])
 	_at = _walk.size() - 2
 
+# The last few different commands that did something about the camp or someone, the newest one first. Those that write to someone aren't
+# among them, nor what `can_go` says no to.
+func commands(most: int, can_go: Callable) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for i in range(_lines.size() - 1, -1, -1):
+		if found.size() == most: break
+		var line := _lines[i]
+		var is_same := func(one: Dictionary) -> bool: return one.text.strip_edges().to_lower() == line.text.strip_edges().to_lower()
+		if not line.has("to") and not found.any(is_same) and can_go.call(line): found.append(line)
+	return found
+
 func clear() -> void:
 	_lines.clear()
 	end()

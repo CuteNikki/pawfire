@@ -19,6 +19,7 @@ static var _groups: Array[Dictionary] = []
 static var _all: Array[Command] = []
 static var _optional: Array[Command] = []
 
+const SLASH := "/"
 const AT_CAMP := "That only works at a camp"
 
 static var slash := RegEx.create_from_string("(?s)^(\\s*/(\\S*)\\s*)(.*)$")
@@ -105,6 +106,11 @@ static func _read_sub(command: Command, typed: String, who: Dictionary) -> Dicti
 	if who.inMenu and not sub.in_menu: return { error = AT_CAMP }
 	return _read(sub, sub.path if command.is_optional else "%s %s" % [command.path, word], rest, who)
 
+# Whether a command would do something if it was sent, as far as anyone knows before that
+static func works(line: String, who: Dictionary) -> bool:
+	var asked := read(line, who)
+	return asked and not asked.has("error") and asked.command.is_offered(who)
+
 # Whether a line is a whole question, such as what time it is, and more would only change that. Nobody is asked about before they
 # are picked.
 static func is_question(line: String, who: Dictionary) -> bool:
@@ -167,7 +173,8 @@ static func suggest(typed: String, who: Dictionary) -> Array[Dictionary]:
 	var here := _at_cursor(typed, who)
 	return mentions(typed, who) if here.get("option") is MessageOption else here.ways
 
-# Where the cursor is: the `ways` to go on, and the `command` and `option` that it's in if there's one, with the `part` typed of that
+# Where the cursor is: the `ways` to go on, and the `command` and `option` that it's in if there's one, with the `part` typed of that and
+# what was `asked` before it
 static func _at_cursor(typed: String, who: Dictionary) -> Dictionary:
 	var ways: Array[Dictionary] = []
 	var found := begun_name.search(typed)
@@ -234,7 +241,7 @@ static func _of_option(command: Command, option: CommandOption, part: String, be
 		if command.writes: ways.append({ writes = Command.WHISPER, someone = way.someone })
 		elif way.has("someone"): ways.append({ line = "%s@%s%s" % [before, way.someone.name, "" if is_last else " "], runs = false, someone = way.someone, whole = way.whole })
 		else: ways.append({ line = written + way.word + ("" if is_last else " "), runs = is_last, title = way.word, example = "", about = way.about })
-	return { ways = ways, command = command, option = option, part = part }
+	return { ways = ways, command = command, option = option, part = part, asked = asked }
 
 # Whose name a message could have there
 static func mentions(typed: String, who: Dictionary) -> Array[Dictionary]:

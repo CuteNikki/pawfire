@@ -74,7 +74,7 @@ func _take_in(child: Node) -> void:
 	_fit.call_deferred()
 
 # Whatever is in it is part of it for the mouse
-static func _let_through(node: Node) -> void:
+static func _let_through(node: Variant) -> void:
 	if not is_instance_valid(node): return
 	if node is Control: node.mouse_filter = MOUSE_FILTER_IGNORE
 	for child in node.get_children(): _let_through(child)

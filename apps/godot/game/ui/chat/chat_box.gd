@@ -27,6 +27,11 @@ var _text := ""
 # The suggestion that's highlighted, which stays the same one when others come and go, and whether the player went there
 var _choice := {}
 var _has_moved := false
+var _is_choice_new := false
+var _room_before := 0.0
+# How many rows of the list are made so far. Those that can be seen come first and the others in the frames after that, so nobody waits
+# for a long list while they type.
+var _made := 0
 # Everyone who was in the list for this command, by their names, as they may leave before it's sent
 var _seen := {}
 # What was sent before, to go through with the arrows
@@ -38,6 +43,7 @@ var _closed_for: Variant = null
 var _field: UiField
 var _panel: Control
 var _lines: UiScroll
+var _rows: Control
 # What's on top of the world while it's closed
 var _said: Control
 var _wait := Timer.new()
@@ -188,6 +194,8 @@ func _take_reader() -> void:
 
 func _forget() -> void:
 	_choice = {}
+	_is_choice_new = true
+	_made = 0
 	_has_moved = false
 	ChatTalk.meant = {}
 	ChatTalk.follow(_text)
@@ -216,13 +224,27 @@ func _typed() -> String: return _text.left(_field.caret_column) if is_instance_v
 
 func _suggested() -> Array[Dictionary]:
 	if not is_open or _closed_for == _text: return []
-	var found := ChatTalk.suggest(_typed())
+	var found := ChatTalk.suggest(_typed(), _sent.commands)
 	for one in found: if one.has("someone"): _seen[one.someone.name] = one.someone
-	# The one that's highlighted stays, also if others come before it
-	var at := found.find_custom(_is_choice)
-	var most := Suggestions.MOST if Ui.device == &"touch" else Suggestions.fitting(_most_high() - _form_high() - ROOM * 2 - BORDER * 2)
-	if at >= most: found[most - 1] = found[at]
-	return found.slice(0, most)
+	return found
+
+# How much room there is for suggestions
+func _room_for_found() -> float: return _most_high() - _form_high() - ROOM * 2 - BORDER * 2
+
+# The first part of them, and more with each frame
+func _made_by_now(found: Array[Dictionary], at: int) -> Array[Dictionary]:
+	_made = maxi(_made + Suggestions.MOST, at + 1)
+	if _made < found.size() and not get_tree().process_frame.is_connected(rerender): get_tree().process_frame.connect(rerender, CONNECT_ONE_SHOT)
+	return found.slice(0, _made)
+
+# Scrolls to the one that's highlighted once it's another one, or there's more or less room, and not whenever something is drawn anew, as the player may look
+# through them with the wheel or a finger
+func _show_choice(at: int, room: float) -> void:
+	if not _is_choice_new and room == _room_before: return
+	_is_choice_new = false
+	_room_before = room
+	await get_tree().process_frame
+	if is_instance_valid(_rows) and at >= 0 and at < _rows.get_child_count(): UiScroll.bring_into_view(_rows.get_child(at))
 
 # How high all of it gets
 func _most_high() -> float: return Ui.room().y * ABOVE_KEYBOARD if Ui.device == &"touch" else minf(HIGHEST, Ui.size.y * 0.7)
@@ -251,6 +273,7 @@ func _highlighted(found: Array[Dictionary]) -> int:
 
 func _go_to(one: Dictionary) -> void:
 	_choice = one
+	_is_choice_new = true
 	_has_moved = true
 
 # The keyboard of a phone sends no keys, so the suggestions haven't had a say in it there
@@ -292,6 +315,8 @@ func _complete(picked: Dictionary) -> void:
 	_write(next)
 	_forget()
 	if picked.has("someone") and picked.has("line") and not picked.has("is_mention"): ChatTalk.meant = picked.someone
+	# Whoever it was about before is meant again, and nobody else with that name
+	if picked.has("meant"): ChatTalk.meant = picked.meant
 	# There's nothing to pick after /partychat, nor mostly after /reply
 	if is_open: _take_reader()
 
@@ -461,7 +486,11 @@ func render() -> Variant:
 		}), func(column: Control) -> void: _said = column), { &"mouse_filter": MOUSE_FILTER_IGNORE })
 	var found := _suggested()
 	var inner: Variant = null
-	if found: inner = H.keyed(&"found", Suggestions.list(found, _highlighted(found), _complete))
+	if found:
+		var at := _highlighted(found)
+		var room := _room_for_found()
+		inner = H.keyed(&"found", Suggestions.list(_made_by_now(found, at), at, room, _complete, func(rows: Control) -> void: _rows = rows))
+		_show_choice(at, room)
 	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 36)), 12, true), func(around: Control) -> void: _lines = around.get_child(0)))
 	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
