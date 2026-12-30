@@ -165,6 +165,11 @@ func _shows(ui: GameUi) -> void:
 		if not sizes: sizes = { rects = rects }
 		is_equal(rects, sizes.rects, "%s: all in the same place" % controller)
 	Settings.change({ &"button_icons": &"auto" }, false)
+	for controller: StringName in [&"xbox", &"playstation_5"]:
+		Settings.change({ &"button_icons": controller }, false)
+		var said := str(AudioSettings.rows()).replace(EvenLines.UNBROKEN, " ")
+		for which: StringName in [&"l2", &"left"]: is_true("while you hold %s on your controller" % Prompts.CONTROLLERS[controller].buttons[which][0] in said, "%s: what to hold to talk with %s" % [controller, which])
+	Settings.change({ &"button_icons": &"auto" }, false)
 	ui.menu.close()
 	ui.set_device(&"keys")
 

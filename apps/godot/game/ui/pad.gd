@@ -42,6 +42,9 @@ static func follow(device: int) -> void:
 	var picked: StringName = Settings.of(&"button_icons")
 	family = picked if picked in Prompts.CONTROLLERS else recognized
 
+# What one of its buttons is called
+static func name_of(button: StringName) -> String: return Prompts.CONTROLLERS[family].buttons[button][0]
+
 # For whoever knows better which one it is, &"" for not anymore. `Ui.root.look_at_pad()` shows it right away.
 static func tell(device: int, controller: StringName) -> void:
 	if controller: _told[device] = controller

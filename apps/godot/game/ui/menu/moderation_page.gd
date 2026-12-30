@@ -162,7 +162,7 @@ func _tools() -> Array:
 	var is_touch := Ui.device == &"touch"
 	var key := func(name: StringName) -> String: return Keys.name_of(Keys.of(name))
 	var is_pad := Ui.device == &"pad"
-	var press := func(name: StringName, which: StringName) -> String: return Prompts.CONTROLLERS[Pad.family].buttons[which][0] if is_pad else key.call(name)
+	var press := func(name: StringName, which: StringName) -> String: return Pad.name_of(which) if is_pad else key.call(name)
 	var type := func(text: String) -> void:
 		_announced = text
 		rerender()
