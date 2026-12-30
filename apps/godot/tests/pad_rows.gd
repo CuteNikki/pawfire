@@ -6,6 +6,8 @@ func run() -> void:
 	var game := UiExample.new()
 	Ui.game = game
 	game.fill("signed-in", "playing")
+	root.min_size = Vector2i(200, 200)
+	root.size = Vector2i(1280, 720)
 	var ui := GameUi.new()
 	root.add_child(ui)
 	ui.set_device(&"keys")
@@ -37,6 +39,14 @@ func run() -> void:
 	UiState.the.change({ &"phase": &"menu" })
 	await _settle()
 	is_equal(_row(ui, "Photo mode"), null, "there's nothing to take a picture of before the game")
+	# None of it is cut off on the smallest phones
+	UiState.the.change({ &"phase": &"playing" })
+	root.size = Vector2i(320, 568)
+	ui.show_page(&"list")
+	await _settle()
+	for called: String in ["Chat", "Photo"]:
+		var label: Label = _row(ui, called).find_children("*", "Label", true, false)[0]
+		is_true(label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x <= label.size.x, called + " fits")
 	ui.queue_free()
 	await process_frame
 
