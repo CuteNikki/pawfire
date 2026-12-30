@@ -57,9 +57,10 @@ func _send(details: Dictionary, events: Array) -> void:
 		var has_failed: bool = not await Ui.game.change_own_camp(line[0][0], line[0][1])
 		# What was waiting was for a camp of somebody who isn't here anymore
 		if not is_same(line, _line): return
-		_has_failed = has_failed
+		# With a name that isn't allowed, there's nothing wrong with the connection
+		_has_failed = has_failed and not UiState.the.bad_name
 		line.pop_front()
-		if _has_failed: await _read()
+		if has_failed: await _read()
 	rerender()
 
 func _change(part: Dictionary) -> void:
@@ -77,7 +78,7 @@ func _pick(tab: String) -> void:
 func render() -> Variant:
 	if UiState.the.is_guest(): return sign_in()
 	if _has_none: return H.view(NewCamp, { &"join": props.join })
-	var problem: Variant = H.text(PROBLEM, &"Problem") if _has_failed and not UiState.the.bad_name and not UiState.the.is_lost() else null
+	var problem: Variant = H.text(PROBLEM, &"Problem") if _has_failed and not UiState.the.is_lost() else null
 	if not _own: return problem if problem else H.panel(&"MutedBox", null)
 	var camp: Dictionary = _own.camp
 	# Older servers know neither camp moderators nor histories
