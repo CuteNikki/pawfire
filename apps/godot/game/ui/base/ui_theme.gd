@@ -152,11 +152,14 @@ static func _nothing(room: Vector4) -> StyleBoxEmpty:
 	return style
 
 # Around what the keys or the controller are at
+# How far it goes around what has the focus
+const RING := 3
+
 static func _ring(radius: int) -> StyleBoxFlat:
-	var ring := box(Color.TRANSPARENT, radius + 3)
+	var ring := box(Color.TRANSPARENT, radius + RING)
 	ring.draw_center = false
-	ring.set_expand_margin_all(3)
-	return lined(ring, Ui.color(&"ring"), 3)
+	ring.set_expand_margin_all(RING)
+	return lined(ring, Ui.color(&"ring"), RING)
 
 static func _buttons(theme: Theme) -> void:
 	_button(theme, &"Primary", &"primary", [&"primary", 0.9], &"primary-foreground")

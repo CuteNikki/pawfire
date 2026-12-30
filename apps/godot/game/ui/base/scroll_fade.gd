@@ -8,8 +8,6 @@ const HIGH := 28.0
 const MOST := 0.2
 # So much of it hides all there is, at the very edge, or what's cut off there would still be seen
 const SOLID := 0.2
-# It's as strong as it gets once so many pixels are hidden
-const SOON := 6.0
 # How high each of its lines is, in pixels of the screen
 const STEP := 1.0
 
@@ -39,37 +37,40 @@ func _behind() -> StyleBoxFlat:
 
 static func height_in(high: float) -> float: return minf(HIGH, high * MOST)
 
-# How much it hides at the top and at the bottom. It comes and goes along with what's hidden, so that nothing appears at once.
-func strengths() -> Vector2:
+# How high it is at the top and at the bottom. It's never higher than what's hidden there, so that nothing appears at once and what's
+# nearly at its end can be read.
+func heights() -> Vector2:
 	var bar := _scroll().get_v_scroll_bar()
-	var below := bar.max_value - bar.page - bar.value
-	return Vector2(clampf(bar.value / SOON, 0, 1), clampf(below / SOON, 0, 1))
+	return Vector2(clampf(bar.value, 0, height_in(size.y)), clampf(bar.max_value - bar.page - bar.value, 0, height_in(size.y)))
 
 func _draw() -> void:
-	var strong := strengths()
-	if strong == Vector2.ZERO: return
+	var high := heights()
+	if high == Vector2.ZERO: return
 	var box := _behind()
 	if not box: return
-	var room := Rect2(_panel.global_position - global_position, _panel.size)
-	if strong.x > 0: _fade(box, room, height_in(size.y), strong.x, false)
-	if strong.y > 0: _fade(box, room, height_in(size.y), strong.y, true)
+	# Not over the line around the panel
+	var room := Rect2(_panel.global_position - global_position, _panel.size).grow(-box.border_width_left)
+	_fade(box, room, high.x, false)
+	_fade(box, room, high.y, true)
 
-func _fade(box: StyleBoxFlat, room: Rect2, high: float, strength: float, is_low: bool) -> void:
+func _fade(box: StyleBoxFlat, room: Rect2, high: float, is_low: bool) -> void:
 	var step := STEP / Ui.density
-	# Up to the bar
-	var wide := size.x - UiScroll.WIDTH + UiScroll.INTO_BAR
+	# Up to the bar, if there is one
+	var wide := size.x - (UiScroll.WIDTH - UiScroll.INTO_BAR if _scroll().has_bar else 0)
 	for i in ceili(high / step):
 		var from_edge := i * step
 		var y := size.y - from_edge - step if is_low else from_edge
-		var left := maxf(0, room.position.x + _corner(box, y + step / 2 - room.position.y, room.size.y, false))
-		var right := minf(wide, room.end.x - _corner(box, y + step / 2 - room.position.y, room.size.y, true))
+		var from_top := y + step / 2 - room.position.y
+		if from_top < 0 or from_top > room.size.y: continue
+		var left := maxf(0, room.position.x + _corner(box, from_top, room.size.y, false))
+		var right := minf(wide, room.end.x - _corner(box, from_top, room.size.y, true))
 		var color := box.bg_color
-		color.a *= strength * smoothstep(0.0, 1 - SOLID, 1 - from_edge / high)
+		color.a *= smoothstep(0.0, 1 - SOLID, 1 - from_edge / high)
 		draw_rect(Rect2(left, y, right - left, step), color)
 
 # How far in from its side a round corner of the panel is, so far from its top
 static func _corner(box: StyleBoxFlat, from_top: float, high: float, is_right: bool) -> float:
 	var is_top := from_top < high / 2
-	var radius := float(box.get_corner_radius((CORNER_TOP_RIGHT if is_right else CORNER_TOP_LEFT) if is_top else (CORNER_BOTTOM_RIGHT if is_right else CORNER_BOTTOM_LEFT)))
+	var radius := float(box.get_corner_radius((CORNER_TOP_RIGHT if is_right else CORNER_TOP_LEFT) if is_top else (CORNER_BOTTOM_RIGHT if is_right else CORNER_BOTTOM_LEFT)) - box.border_width_left)
 	var into := radius - (from_top if is_top else high - from_top)
 	return radius - sqrt(maxf(0, radius * radius - into * into)) if into > 0 else 0.0

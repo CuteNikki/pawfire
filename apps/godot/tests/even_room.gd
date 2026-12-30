@@ -79,19 +79,19 @@ func _bar_and_fade() -> void:
 	var fade: ScrollFade = there.find_children("*", "ScrollFade", true, false)[0]
 	var bar := scroll.get_v_scroll_bar()
 	is_equal(bar.self_modulate.a, 0.0, "no bar before anyone scrolls")
-	is_equal(fade.strengths(), Vector2(0, 1), "more below than can be seen")
+	is_equal(fade.heights(), Vector2(0, ScrollFade.height_in(fade.size.y)), "more below than can be seen")
 	scroll.scroll_vertical = 3
 	await _settle()
 	is_equal(bar.self_modulate.a, 1.0, "a bar while someone scrolls")
-	is_true(fade.strengths().x > 0 and fade.strengths().x < 1, "a little is hidden at the top, and fades a little: %s" % fade.strengths())
+	is_equal(fade.heights().x, 3.0, "a little is hidden at the top, and as little fades")
 	scroll.scroll_vertical = 100000
 	await _settle()
-	is_equal(fade.strengths(), Vector2(1, 0), "nothing more below the last line")
+	is_equal(fade.heights(), Vector2(ScrollFade.height_in(fade.size.y), 0), "nothing more below the last line")
 	await create_timer(UiScroll.STAYS + UiScroll.FADES + 0.2).timeout
 	is_equal(bar.self_modulate.a, 0.0, "and gone a while later")
 	show.call(2)
 	await _settle()
-	is_equal(fade.strengths(), Vector2.ZERO, "nothing fades if all of it can be seen")
+	is_equal(fade.heights(), Vector2.ZERO, "nothing fades if all of it can be seen")
 	H.fill(there, H.panel(&"ChatPanel", H.room(Vector4.ONE * 6, UiScroll.at_end(range(40).map(func(i: int) -> Dictionary: return H.text("Line %d" % i)), 16, true)), { &"custom_minimum_size": Vector2(300, 300) }))
 	await _settle()
 	scroll = there.find_children("*", "UiScroll", true, false)[0]
@@ -114,8 +114,6 @@ func _whole_rows(ui: GameUi, size: Vector2i) -> void:
 
 # The line around what has the focus is never cut off by a list, nor behind its fade, and begins with what's picked
 func _small_lists() -> void:
-	# How far that line goes, see UiTheme._ring
-	const LINE := 3.0
 	const PICKED := 9
 	root.size = Vector2i(600, 420)
 	var ui := UiRoot.new()
@@ -132,13 +130,19 @@ func _small_lists() -> void:
 	var list := popover._scroll
 	is_equal(root.gui_get_focus_owner(), buttons[PICKED], "begins with what's picked")
 	for i: int in [PICKED, 12, 15, 8, 3, 0]:
+		var from := float(list.scroll_vertical)
 		buttons[i].grab_focus()
 		await _settle()
 		var clear := ScrollFade.height_in(list.size.y)
 		var room := list.get_global_rect().grow_individual(0, 0 if i == 0 else -clear, 0, 0 if i == 15 else -clear)
-		var line: Rect2 = buttons[i].get_global_rect().grow(LINE)
+		var line: Rect2 = buttons[i].get_global_rect().grow(UiTheme.RING)
 		is_true(room.grow(OFF).encloses(line), "the line around item %d can be seen: %s in %s" % [i, line, room])
+		var place := list._place_of(buttons[i])
+		var beside := clear + UiTheme.RING
+		var least := clampf(minf(maxf(from, place + buttons[i].size.y + beside - list.size.y), place - beside), 0, list._room())
+		is_near(list.scroll_vertical, least, "and no more is scrolled than has to be for item %d" % i, OFF)
 	is_equal(list.scroll_vertical, 0, "all the way up at the first one")
+	is_true(not list.has_bar and popover.find_children("*", "ScrollFade", true, false).size() == 1, "a small list fades and has no bar")
 	_is_even(buttons[0], popover._panel.get_global_rect(), "an item of a small list", [SIDE_BOTTOM])
 	popover.close()
 	Ui.device = before

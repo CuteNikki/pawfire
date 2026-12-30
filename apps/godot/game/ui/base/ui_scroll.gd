@@ -12,7 +12,8 @@ func _init() -> void:
 	horizontal_scroll_mode = SCROLL_MODE_DISABLED
 	# Always with room for the bar, or what's in it would change its size along with it
 	vertical_scroll_mode = SCROLL_MODE_RESERVE
-	follow_focus = true
+	# `_on_focus` does that, as Godot would scroll the same way a second time
+	follow_focus = false
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	size_flags_vertical = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_PASS
@@ -50,10 +51,10 @@ func _show_bar() -> void:
 	_bar_goes.tween_interval(STAYS)
 	_bar_goes.tween_callback(_let_bar_go)
 
-# Not from under the mouse
+# Not from under the mouse, nor while it's held
 func _let_bar_go() -> void:
 	var bar := get_v_scroll_bar()
-	if bar.is_visible_in_tree() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and Rect2(Vector2.ZERO, bar.size).has_point(bar.get_local_mouse_position()):
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or bar.is_visible_in_tree() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and Rect2(Vector2.ZERO, bar.size).has_point(bar.get_local_mouse_position()):
 		_show_bar()
 		return
 	_bar_goes = create_tween()
@@ -71,11 +72,11 @@ func _exit_tree() -> void:
 	get_viewport().gui_focus_changed.disconnect(_on_focus)
 
 # What was pressed stays under the finger or the mouse, and only what the line around it goes to is shown clear of the fade
-func _on_focus(what: Control) -> void: if what.has_focus(true) and is_ancestor_of(what) and not what is ScrollBar: bring_in(what)
+func _on_focus(what: Control) -> void: if (what.has_focus(true) or what is LineEdit) and is_ancestor_of(what) and not what is ScrollBar: bring_in(what)
 
 # Scrolls no further than it has to for all of something to be seen, with nothing fading over it
 func bring_in(what: Control) -> void:
-	var room := clampf((size.y - what.size.y) / 2, 0, ScrollFade.height_in(size.y))
+	var room := clampf((size.y - what.size.y) / 2, 0, ScrollFade.height_in(size.y) + UiTheme.RING)
 	var from := _place_of(what)
 	scroll_vertical = roundi(minf(maxf(scroll_vertical, from + what.size.y + room - size.y), from - room))
 	_goal = scroll_vertical

@@ -11,7 +11,7 @@ const ROOM := 5
 const FEWEST := 3
 static func fitting(high: float) -> int:
 	var row := ROOM * 2.0
-	for size: int in [UiTheme.TEXT, UiTheme.TEXT_SMALL]: row += ceilf(UiFonts.of(&"sans", 400).get_height(roundi(size * Ui.text_scale)))
+	for size: int in [UiTheme.TEXT, UiTheme.TEXT_SMALL]: row += ceilf(UiFonts.of(&"sans", 400).get_height(size))
 	return clampi(floori((high + GAP) / (row + GAP)), FEWEST, MOST)
 
 static func _two_lines(title: String, more: String, about: String) -> Dictionary:
