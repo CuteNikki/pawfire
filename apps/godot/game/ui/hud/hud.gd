@@ -75,6 +75,7 @@ func _follow_accept() -> void:
 	var asks := NeighborButton.asks()
 	KeyTurns.accept.follow(asks if asks or not is_instance_valid(_party_offer) else _party_offer.asks())
 
+func _is_writing() -> bool: return props.ui.chat.is_open
 static func is_playing() -> bool: return not UiState.the.is_in_menu()
 func has_wheel() -> bool: return _wheel != null
 func wheel() -> Wheel: return _wheel
@@ -350,7 +351,7 @@ func render() -> Variant:
 			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
-		H.made(placed(edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END), _measure.bind(&"hint")),
+		H.made(placed(edges(0, TouchStick.room() if is_touch else HINTS), [H.view(HintRow, { &"is_quiet": is_quiet or not state.board.is_empty() or props.ui.instead != null, &"is_writing": _is_writing })], H.MIDDLE if not is_touch else Control.SIZE_SHRINK_BEGIN if Settings.of(&"walk_side") == &"left" else Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END), _measure.bind(&"hint")),
 		placed(edges(0, 16), [H.made(H.view(TablePanel, { &"open": open_wheel }, { &"visible": not is_quiet }), func(table: TablePanel) -> void: _table = table)], H.MIDDLE, Control.SIZE_SHRINK_END) if state.board else null,
 	]
 

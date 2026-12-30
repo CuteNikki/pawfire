@@ -2,7 +2,8 @@ class_name HintRow
 extends UiView
 # What to press, for those who don't know yet, at the bottom of the screen: three things for someone's first minutes, one after the
 # other, how to throw a snowball, and how to get up again. For fingers it's right above the stick. Each goes away once it's done, or after a while, and doesn't come back for good.
-# Props: is_quiet, while something else is in front of the world
+# The time that one has only goes by while it can be read and followed: not while they sit, swim or fish.
+# Props: is_quiet, while something else is in front of the world, and is_writing(), whether they write
 
 # In this order, each after so many seconds without one, for whoever finds out by themselves
 const FIRST: Array[StringName] = [&"walk", &"run", &"emotes"]
@@ -36,17 +37,29 @@ func mounted() -> void:
 	watch_screen()
 	watch_settings(&"keys", &"always_run", &"swap_sticks")
 
+static func _rests() -> bool:
+	var emote := Ui.game.current_emote()
+	return emote == "sit" or Looks.is_lying(emote)
+
+# Nobody walks, runs or bends down for snow from a log, or while they swim or go under
+static func _has_to_wait() -> bool: return _rests() or not Ui.game.is_on_foot()
+
 # Nor does the benchmark need any, where nobody plays, and which counts what's drawn
 func _is_quiet() -> bool: return props.get("is_quiet", false) or HudButton.are_covered
 
 func step(seconds: float) -> void:
-	if _is_quiet(): return
+	if _is_quiet() or props.is_writing.call(): return
 	_time += seconds
+	if _has_to_wait():
+		# As if none of this time had gone by for them
+		_began += seconds
+		_ended += seconds
+		if _time - seconds - _snow_began < SNOW_LASTS: _snow_began += seconds
 	if Learned.is_new(): _follow_first(seconds)
 	# It's also gone from the paw for whoever sits down or goes fishing with it
 	if Ui.game.is_throwing(): Learned.master(&"throw")
 	_follow_rest()
-	if UiState.the.snowball == &"near" and not _is_busy_with_first() and not Learned.knows(&"snowball") and _time - _snow_began > SNOW_LASTS + SNOW_RESTS:
+	if _wants_snow() and not _shown() and UiState.the.snowball == &"near" and not _is_busy_with_first() and not Learned.knows(&"snowball") and _time - _snow_began > SNOW_LASTS + SNOW_RESTS:
 		_snow_began = _time
 		Learned.note(&"snowball")
 	# Some only end as time goes by
@@ -61,8 +74,7 @@ func _follow_first(seconds: float) -> void:
 		Learned.master(_now)
 		_now = &""
 		_ended = _time
-	if _up_until > _time: _began += seconds
-	if _now: return
+	if _now or _has_to_wait(): return
 	for i in FIRST.size():
 		if Learned.knows(FIRST[i]): continue
 		if _time - _ended >= BEFORE[i]:
@@ -71,25 +83,26 @@ func _follow_first(seconds: float) -> void:
 		return
 
 func _follow_rest() -> void:
-	var emote := Ui.game.current_emote()
-	if emote != "sit" and not Looks.is_lying(emote):
+	if not _rests():
 		_stood = _time
 		_up_until = 0.0
 	elif not _up_until and _time - _stood > UP_AFTER and not Learned.knows(&"up"):
 		_up_until = _time + UP_LASTS
 		Learned.note(&"up")
 
+# Fingers have a button for it
+func _wants_snow() -> bool: return Ui.device != &"touch" and not Learned.knows(&"throw")
+
 func _is_busy_with_first() -> bool: return Learned.is_new() and not FIRST.all(Learned.knows)
 
 # Which one there is right now, or none
 func _shown() -> StringName:
 	if _is_quiet(): return &""
-	# Nobody walks or runs from a log, so that can wait
 	if _up_until > _time: return &"up"
-	if _now: return _now
-	if Ui.device == &"touch" or Learned.knows(&"throw"): return &""
+	if _now and not _has_to_wait(): return _now
+	if not _wants_snow(): return &""
 	if UiState.the.snowball == &"held": return &"throw"
-	return &"snowball" if UiState.the.snowball and _time - _snow_began < SNOW_LASTS else &""
+	return &"snowball" if UiState.the.snowball and _time - _snow_began < SNOW_LASTS and not _has_to_wait() else &""
 
 # What to press for it, and what it does
 static func words(what: StringName) -> Array:

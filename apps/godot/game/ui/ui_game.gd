@@ -185,6 +185,8 @@ func stop_emote() -> void: pass
 func current_emote() -> String: return ""
 # &"walk" or &"run" while they are on their way, or nothing
 func pace() -> StringName: return &""
+# Whether they are on land with nothing in the works, rather than in the water, in the air, or fishing or roasting something
+func is_on_foot() -> bool: return true
 func jump() -> void: pass
 func sink(_is_down: bool) -> void: pass
 func snowball() -> void: pass
