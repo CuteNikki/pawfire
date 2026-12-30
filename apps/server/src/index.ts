@@ -57,6 +57,8 @@ interface SocketData {
   whoIs: () => Promise<Visitor | null>;
   /** The answer to that from when they said why they are here, and null until then. */
   visitor: Promise<Visitor | null>;
+  /** Whether that couldn't be found out, as the database was away. They play as a guest until it can. */
+  isUnsure: boolean;
   /** The id that their browser made up for itself, once they have asked to join. */
   browser: string | null;
   /** Where they connect from, if that can be told. */
@@ -105,6 +107,8 @@ const PING = 'ping';
 const PING_EVERY = 3000;
 /** How often it looks which sessions are over that someone is connected with, in ms. Less in a test. */
 const SESSIONS_EVERY = Number(Bun.env.SESSIONS_EVERY ?? 10 * 60_000);
+/** How often it asks again who someone is, if the database was away, in ms. Less in a test. */
+const UNSURE_EVERY = Number(Bun.env.UNSURE_EVERY ?? 10_000);
 
 /** How much waits at once until it's clear who sent it. Nobody writes more in that moment, and it would all stay in memory. */
 const MOST_UNSETTLED = 5;
@@ -190,6 +194,18 @@ async function endOldLines() {
       .filter((session) => session !== null),
   );
   if (sessions.size) endLines((await visitors?.ended([...sessions])) ?? []);
+}
+/**
+ * Whoever came while the database was away may have an account, and with it a ban. Then they come back as who they are, but not before it's
+ * there again: their game would only try over and over.
+ */
+async function askAgain() {
+  for (const socket of lines) {
+    if (!socket.data.isUnsure || socket.data.isGone) continue;
+    const visitor = await socket.data.whoIs();
+    if (socket.data.isUnsure) return;
+    if (visitor) sendAway(socket, CLOSE_AGAIN, 'It is clear now who they are');
+  }
 }
 /** An account is gone, and whoever plays with it is a guest. */
 function forgetAccount(account: string) {
@@ -471,7 +487,9 @@ const server = Bun.serve<SocketData>({
       // Another website that someone has open can't act as them
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
       const whoIs = async () => {
-        const visitor = isFromHere ? await visitors.visitorOf(request).catch(() => null) : null;
+        const visitor = isFromHere ? await visitors.visitorOf(request).catch(() => undefined) : null;
+        data.isUnsure = visitor === undefined;
+        if (visitor === undefined) return null;
         // The program sends what it began with whenever it comes back, also when that's over. Then they are a guest, who can stay.
         if (!visitor) data.session = null;
         return visitor;
@@ -482,6 +500,7 @@ const server = Bun.serve<SocketData>({
         session: isFromHere ? visitors.sessionOf(request) : null,
         whoIs,
         visitor: Promise.resolve(null),
+        isUnsure: false,
         browser: null,
         address,
         joining: false,
@@ -630,6 +649,9 @@ setInterval(() => camps.tellPings(), PING_EVERY);
 setInterval(() => {
   endOldLines().catch((error: unknown) => console.error('Looking for sessions that are over:', error));
 }, SESSIONS_EVERY);
+setInterval(() => {
+  askAgain().catch((error: unknown) => console.error('Asking again who someone is:', error));
+}, UNSURE_EVERY);
 camps.goOn();
 moderation?.goOn();
 setInterval(() => {

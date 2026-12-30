@@ -60,6 +60,7 @@ describe.skipIf(!url)('the server', () => {
         DISCORD_CLIENT_SECRET: 'secret',
         DEVELOPERS: 'dev',
         SESSIONS_EVERY: String(MOMENT),
+        UNSURE_EVERY: String(MOMENT),
         LIVEKIT_URL: `ws://127.0.0.1:${voices.port}`,
         LIVEKIT_API_KEY: 'key',
         LIVEKIT_API_SECRET: 'a-secret-that-is-long-enough-for-it',
@@ -214,6 +215,28 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(MOMENT);
     expect([there.seen.closed, inTheMenu.seen.closed]).toEqual([null, null]);
     for (const { close } of [there, inTheMenu]) close();
+  });
+
+  test('whoever comes while the database is away is a guest until it is back, and then who they are', async () => {
+    const anna = await person('anna');
+    await sql`ALTER TABLE sessions RENAME TO away`;
+    const [early, guest] = [await connect(anna), await connect(null)];
+    try {
+      await early.join(null);
+      await guest.join(null);
+      // Sent back now, they would come again and again
+      await Bun.sleep(3 * MOMENT);
+      expect([early.seen.closed, guest.seen.closed]).toEqual([null, null]);
+    } finally {
+      await sql`ALTER TABLE away RENAME TO sessions`;
+    }
+    await until(() => early.seen.closed !== null);
+    expect([early.seen.closed, guest.seen.closed]).toEqual([CLOSE_AGAIN, null]);
+    const again = await connect(anna);
+    await again.join(null);
+    await Bun.sleep(3 * MOMENT);
+    expect(again.seen.closed).toBeNull();
+    for (const { close } of [guest, again]) close();
   });
 
   test('what someone writes in the first moment counts like everything else', async () => {
