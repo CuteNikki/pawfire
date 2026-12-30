@@ -121,8 +121,9 @@ func picked() -> void:
 	ui.queue_free()
 	await process_frame
 
-func _press(key: Key, letter := "") -> void:
+func _press(key: Key, letter := "", is_held := false) -> void:
 	var event := InputEventKey.new()
+	event.echo = is_held
 	event.keycode = key
 	event.unicode = letter.unicode_at(0) if letter else 0
 	event.pressed = true
@@ -189,6 +190,7 @@ func refused() -> void:
 	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
 	await what_is_highlighted(chat)
 	await one_word_or_two(chat)
+	await held_keys(chat)
 	await one_name_in_another(chat)
 	only_leaders()
 	await nothing_sent(chat)
@@ -327,6 +329,19 @@ func one_word_or_two(chat: ChatBox) -> void:
 			await process_frame
 	is_equal(Ui.game.asked, ["b", "b"], "asks the one who was picked")
 	state.change({ &"players": before })
+
+# Everyone reads what's written only if the player wants that
+func held_keys(chat: ChatBox) -> void:
+	var state := UiState.the
+	var bee := { id = "b", name = "Bee" }
+	chat.open()
+	state.change({ &"whisper_to": bee })
+	await _types(chat, "no")
+	_press(KEY_BACKSPACE)
+	for i in 3: _press(KEY_BACKSPACE, "", true)
+	is_equal([chat._field.text, state.whisper_to], ["", bee], "holding Backspace only takes the text away")
+	_press(KEY_BACKSPACE)
+	is_equal(state.whisper_to, {}, "pressing it once more is for whom it was")
 
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
 func nothing_sent(chat: ChatBox) -> void:

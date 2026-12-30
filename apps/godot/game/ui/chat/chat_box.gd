@@ -204,7 +204,8 @@ func _complete(picked: Dictionary) -> void:
 func _on_key(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
 	var key: Key = event.keycode
-	if key == KEY_BACKSPACE and not _text: ChatTalk.write_to_everyone()
+	# Whoever holds it only wants the text gone
+	if key == KEY_BACKSPACE and not event.echo and not _text: ChatTalk.write_to_everyone()
 	var found := _suggested()
 	var at := _highlighted(found)
 	var takes := true
