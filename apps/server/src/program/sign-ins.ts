@@ -146,7 +146,7 @@ export class SignIns {
 
   /** Nobody gets into this account with what was allowed until now. */
   forgetAccount(account: string) {
-    for (const signIn of [...this.all.values()])
+    for (const signIn of this.all.values())
       if (signIn.account === account || signIn.handed?.account === account) this.forget(signIn);
   }
 
