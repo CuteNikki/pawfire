@@ -1,20 +1,20 @@
 # How this project is built
 
-Pawfire (`apps/game`, three.js and TypeScript) is being rewritten in Godot 4.8. `PLAN.md` has the goal. This says how, so
-that parts made at the same time fit together. **The original is only read, never changed.**
+Pawfire was first made with three.js and TypeScript, and then again in Godot 4.8. `PLAN.md` has the goal. This says how, so
+that parts made at the same time fit together. What shapes and sounds are still made from is that first one's code, in
+`tools/bakery/original`.
 
 ## The rules
 
-- **A complete rewrite.** No JavaScript runs in the game. GDScript everywhere, typed. Shapes that Pawfire makes with code may
-  be converted once into Godot files by a tool in `tools/bakery` (Bun may import Pawfire's code there); what depends on an
+- **A complete rewrite.** No JavaScript runs in the game. GDScript everywhere, typed. Shapes that the first Pawfire made with code
+  are converted once into Godot files by the tools in `tools/bakery`, which run its code; what depends on an
   island's seed has to be worked out in GDScript.
-- **It feels like Pawfire, but it's no exact copy.** Read the original for what there is and how it
-  behaves, then do it the way that's best in Godot: its particles, shaders, shared pictures and shapes made beforehand come
+- **It feels like Pawfire, but it's no exact copy.** It's done the way that's best in Godot: its particles, shaders, shared pictures and shapes made beforehand come
   before copying what Pawfire does in code. Where the faster way looks a little different, take the faster way.
 - **Exact is only what the server or other players have to agree on**: the land and its heights, movement, what comes out of a
   seed or the server's clock, and messages. That gets compared in numbers.
 - Don't leave features out quietly: list what's missing, and what looks different on purpose.
-- Look at pictures of both games next to each other (`tools/shot`, see its README): the same style, light, colors and outlines.
+- Look at pictures of what changed (`tools/shot`, see its README): the same style, light, colors and outlines as everything else.
   Don't spend time on differences that nobody would notice while playing.
 - **Fast on phones.** The browser on an iPhone is the slowest target: no per-frame loops over thousands of things in GDScript,
   as few draw calls as possible (MultiMesh, joined meshes), shaders for what moves by itself, nothing made anew every frame.
@@ -25,8 +25,7 @@ that parts made at the same time fit together. **The original is only read, neve
 
 - Tabs, typed GDScript, `class_name` for everything others use, one class a file, `snake_case.gd`, one-line `if` where short.
 - Short plain comments above what isn't obvious, saying why. No long dashes, no arrows, no curly quotes: `>` and `'` and `"`.
-- No deprecated APIs. No magic numbers: named constants, as in the original.
-- Text the player reads is the same as in Pawfire.
+- No deprecated APIs. No magic numbers: named constants.
 
 ## Where things are
 
