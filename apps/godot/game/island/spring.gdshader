@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
 // The warm water of a hot spring: the sea, only smaller and calmer.
 #include "res://game/island/water.gdshaderinc"
+#include "res://game/sky/lamplight.gdshaderinc"
 
 // Up to how far from its middle it's as deep as it gets, from where on there's none of it anymore, and how deep that is, seen from the
 // ground around it, which is so much higher than the water, in metres
@@ -29,6 +30,8 @@ void fragment() {
 	float soft = max(fwidth(ends), 1e-4);
 	float edge = 1.0 - smoothstep(0.032 - soft, 0.032 + soft, ends);
 	color = mix(under_clouds(color), FOAM, edge) * daylight;
+	// Its corners are too far apart to tell how bright a lamp is in between
+	if (edge > 0.0) color += FOAM * lamplight_in_water(place) * edge;
 	color += aurora_in(place, CAMERA_POSITION_WORLD) * (1.0 - edge);
 	ALBEDO = over_all(color, away);
 	ALPHA = max(edge, smoothstep(0.0, 0.3, under) * 0.25 + 0.6) * smoothstep(-0.01, 0.01, under);

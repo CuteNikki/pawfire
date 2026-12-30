@@ -15,6 +15,7 @@ func run() -> void:
 	names()
 	noise()
 	soft_edges()
+	foam()
 	await everything(known)
 
 func files(known: ShaderKinds) -> void:
@@ -101,6 +102,14 @@ func soft_edges() -> void:
 		ShaderTour._read(path, texts, {})
 		if bare.search("\n".join(texts)): hard.append(path.get_file())
 	is_equal(hard, PackedStringArray(), "every edge that's as soft as a pixel is always at least a little soft")
+
+# White on water would be dark blue next to a lantern
+func foam() -> void:
+	var unlit := PackedStringArray()
+	for path in ShaderKinds.shaders("spatial"):
+		var text := FileAccess.get_file_as_string(path)
+		if "FOAM" in text and "lamplight_in_water(" not in text: unlit.append(path.get_file())
+	is_equal(unlit, PackedStringArray(), "fires and lamps shine on all foam")
 
 # Any numbers for the corners of a grid come from a picture, as Vulkan rounds fractions differently from each of the cells around them
 func noise() -> void:
