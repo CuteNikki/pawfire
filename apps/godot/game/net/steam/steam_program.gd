@@ -11,6 +11,8 @@ const SteamKeyboard := preload("res://game/net/steam/steam_keyboard.gd")
 const FOLDER := "user://steam"
 # Whoever counts catches under the same in two places would lose some
 const NOT_TWICE: Array[String] = [Storage.COUNTER]
+# What a folder is called until all of it is there
+const UNFINISHED := ".new"
 
 var line := SteamLine.new()
 var session: Session
@@ -31,15 +33,40 @@ func _init(given: Object = null) -> void:
 func folder(all := FOLDER, usual := Storage.USUAL) -> String:
 	if not line.is_open(): return usual
 	var own := all.path_join(line.player())
-	if DirAccess.dir_exists_absolute(own): return own
-	var is_first := not DirAccess.dir_exists_absolute(all)
+	var others := Array(DirAccess.get_directories_at(all)) if DirAccess.dir_exists_absolute(all) else []
+	var is_first := others.all(func(name: String) -> bool: return name in [line.player(), line.player() + UNFINISHED])
+	_remove(own + UNFINISHED)
+	# When that didn't work the last time, such as on a full disk, it's tried again until they have made something of their own here
+	if is_first and _has_anything(usual) and not _has_anything(own): _bring(usual, own)
 	DirAccess.make_dir_recursive_absolute(own)
-	if is_first and DirAccess.dir_exists_absolute(usual):
-		var without := Storage.new(usual)
-		for file in DirAccess.get_files_at(usual):
-			if NOT_TWICE.any(func(key: String) -> bool: return without.path_of(key).get_file() == file): continue
-			DirAccess.copy_absolute(usual.path_join(file), own.path_join(file), Storage.ONLY_ME)
 	return own
+
+static func _has_anything(folder_of: String) -> bool:
+	var saved := Storage.new(folder_of)
+	return not saved.read_part(Storage.GUEST).is_empty() or not saved.read_part(Storage.ACCOUNT).is_empty()
+
+# Either all of it or nothing
+static func _bring(usual: String, own: String) -> void:
+	var unfinished := own + UNFINISHED
+	DirAccess.make_dir_recursive_absolute(unfinished)
+	var without := Storage.new(usual)
+	for file in DirAccess.get_files_at(usual):
+		if NOT_TWICE.any(func(key: String) -> bool: return without.path_of(key).get_file() == file): continue
+		var from := usual.path_join(file)
+		var to := unfinished.path_join(file)
+		# On a full disk it says that all went well
+		if DirAccess.copy_absolute(from, to, Storage.ONLY_ME) == OK and FileAccess.get_file_as_bytes(to) == FileAccess.get_file_as_bytes(from): continue
+		_remove(unfinished)
+		return
+	# What the game has written there by itself meanwhile
+	_remove(own)
+	if DirAccess.rename_absolute(unfinished, own) != OK: _remove(unfinished)
+
+# There are only files in them
+static func _remove(which: String) -> void:
+	if not DirAccess.dir_exists_absolute(which): return
+	for file in DirAccess.get_files_at(which): DirAccess.remove_absolute(which.path_join(file))
+	DirAccess.remove_absolute(which)
 
 func start(its_session: Session) -> void:
 	session = its_session

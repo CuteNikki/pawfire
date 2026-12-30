@@ -4,6 +4,7 @@ extends "res://tests/checks.gd"
 
 const MadeUp := preload("res://tests/steam/made_up_steam.gd")
 const Program := preload("res://game/net/steam/steam_program.gd")
+const Faulty := preload("res://tests/faulty_api.gd")
 const FOLDER := "user://test-steam-accounts"
 const PATIENCE := 10.0
 # At Discord, someone who cancels
@@ -159,7 +160,11 @@ func disconnects(ada: Program) -> void:
 	at_discord = "500"
 	ada.sign_in.connect_discord()
 	await until(func() -> bool: return session.connected.get("discord") == true, "and Discord can come back")
-	is_equal(await session.accounts.disconnect_from("steam"), "done", "disconnects Steam")
+	var api := Faulty.give(session, { "DELETE /api/account/steam": &"lost" })
+	is_equal(await session.accounts.disconnect_from("steam"), "done", "disconnects Steam, also if the answer to that gets lost")
+	api.goes_wrong = { "DELETE /api/account/discord": &"nowhere" }
+	is_equal([await session.accounts.disconnect_from("discord"), session.connected], ["", { discord = true, steam = false }], "but not if it never got there")
+	api.goes_wrong = {}
 	is_equal([session.connected, session.person.name], [{ discord = true, steam = false }, "discord-500"], "whoever is there now")
 	await ada.sign_in.connect_steam()
 	is_equal([session.connected, session.connecting, steam.open_tickets.size()], [{ discord = true, steam = true }, {}, 0], "which comes back as well")

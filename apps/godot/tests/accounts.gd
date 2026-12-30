@@ -1,6 +1,7 @@
 extends "res://tests/checks.gd"
 # Accounts, friends, parties, camps of one's own and moderation, on a server started by tools/compare/run-accounts.ts
 
+const Faulty := preload("res://tests/faulty_api.gd")
 const PATIENCE := 10.0
 # At a Discord made up by the script, the code is who signs in. The last one runs the game.
 const IDS := { ada = "100", bee = "200", eve = "300", dev = "900" }
@@ -45,6 +46,14 @@ func run() -> void:
 	await is_shown("sign_out_while_writing")
 	await block_a_reader()
 	await is_shown("block_a_reader")
+	await hear_it_late()
+	await is_shown("hear_it_late")
+	await sign_out_with_trouble()
+	await is_shown("sign_out_with_trouble")
+	await leave_the_camp_behind()
+	await is_shown("leave_the_camp_behind")
+	await be_nobody_yet()
+	await is_shown("be_nobody_yet")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await block_a_member()
@@ -429,12 +438,9 @@ func end_it_elsewhere() -> void:
 			await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
 		use(eve)
 		if way == "unheard":
-			var api := eve.api
-			eve.api = Unheard.new(eve.storage, api.origin)
-			eve.add_child(eve.api)
+			var api := Faulty.give(eve, { SIGNS_OUT: &"lost" })
 			is_equal(await eve.accounts.sign_out(), true, "signs out, though nobody says that it worked")
-			eve.api.queue_free()
-			eve.api = api
+			api.goes_wrong = {}
 		else: is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
 		await until(func() -> bool: return eve.account == "guest", "a guest, %s" % way)
 		is_nobodys(eve, way)
@@ -451,15 +457,244 @@ func end_it_elsewhere() -> void:
 		if way == "unheard": is_equal(await phone.accounts.delete_account(), true, "deletes the account")
 		for session: Session in [eve, phone]: session.queue_free()
 
-# What the server does is done, but its answer to that never arrives
-class Unheard:
-	extends Api
-	func ask(method: String, path: String, body: Variant = null, more: Dictionary = {}) -> Dictionary:
-		if path != Accounts.SIGN_OUT: return await super(method, path, body, more)
-		var cookies_before := cookies.duplicate()
-		await super(method, path, body, more)
-		cookies = cookies_before
-		return { status = UNREACHED, bytes = PackedByteArray(), body = null }
+const ASKS_WHO := "GET " + Accounts.ADDRESS
+const DELETES := "DELETE " + Accounts.ADDRESS
+const SAVES := "PUT " + Accounts.ADDRESS
+const SIGNS_OUT := "POST " + Accounts.SIGN_OUT
+
+# Someone whose account is new
+func new_account(device: String, called := "Evelyn") -> Session:
+	var eve := new_player("eve", device)
+	await until(func() -> bool: return eve.account == "guest", "plays as a guest")
+	await sign_in(eve, IDS.eve)
+	eve.update({ my_name = called })
+	await until(func() -> bool: return not eve.accounts.is_news(), "signed in, with all of it saved")
+	return eve
+
+# The server says who they are, and by the time that arrives it isn't so anymore
+func hear_it_late() -> void:
+	var eve := await new_account("eve")
+	var api := Faulty.give(eve, { ASKS_WHO: 2.5 })
+	eve.accounts.check()
+	await create_timer(0.3).timeout
+	eve.update({ my_name = "Newest" })
+	await until(func() -> bool: return not eve.accounts.is_news(), "saves another name")
+	var revision: int = eve.accounts.copy.revision
+	api.goes_wrong = {}
+	await create_timer(3.0).timeout
+	is_equal([eve.my_name, eve.accounts.copy.revision], ["Newest", revision], "which stays when the answer from before comes")
+	api.goes_wrong = { ASKS_WHO: 1.0 }
+	eve.accounts.check()
+	await create_timer(0.3).timeout
+	is_equal(await eve.accounts.change_privacy({ whispers = "nobody" }), true, "nor does it bring back who may whisper to her")
+	await create_timer(1.0).timeout
+	is_equal(eve.privacy.whispers, "nobody", "which she has just changed")
+	await create_timer(1.5).timeout
+	# What's asked because of doubt is asked again then
+	api.goes_wrong = { ASKS_WHO: 1.5 }
+	eve.accounts.be_sent_back()
+	await create_timer(0.1).timeout
+	eve.update({ my_name = "Evelyn" })
+	await until(func() -> bool: return not eve.accounts.is_news(), "saves the one before")
+	is_true(eve.accounts._is_in_doubt, "and doesn't know yet whether she is still signed in")
+	await until(func() -> bool: return not eve.accounts._is_in_doubt, "but finds out")
+	is_equal(eve.my_name, "Evelyn", "and is called the same")
+	eve.accounts.check()
+	await create_timer(0.3).timeout
+	is_equal(await eve.accounts.sign_out(), true, "signs out")
+	await create_timer(2.0).timeout
+	is_equal([eve.account, eve.my_name, eve.accounts.copy, eve.storage.read_account(), eve.storage.read_guest().name], ["guest", "Eve", {}, {}, "Eve"], "and isn't signed in again by an answer from before")
+	# It comes while she signs out
+	api.goes_wrong = {}
+	await sign_in(eve, IDS.eve)
+	api.goes_wrong = { ASKS_WHO: 0.5, SIGNS_OUT: 1.0 }
+	eve.accounts.check()
+	is_equal([await eve.accounts.sign_out(), eve.my_name, eve.storage.read_guest().name], [true, "Eve", "Eve"], "nor does the account's character stay behind")
+	api.goes_wrong = {}
+	await sign_in(eve, IDS.eve)
+	# Nor does she believe anyone but the server
+	api.goes_wrong = { SIGNS_OUT: &"page", DELETES: &"page" }
+	is_equal([await eve.accounts.sign_out(), await eve.accounts.delete_account(), eve.account, eve.my_name], [false, false, "signed-in", "Evelyn"], "still signed in when the network answered")
+	api.goes_wrong = {}
+	is_equal(await eve.accounts.delete_account(), true, "deletes it")
+	eve.queue_free()
+
+# Whatever doesn't get through, nothing is lost, and the game finds out in the end who they are
+func sign_out_with_trouble() -> void:
+	# What the account didn't get
+	var eve := await new_account("eve")
+	var api := Faulty.give(eve, { SAVES: &"nowhere" })
+	eve.update({ my_name = "Newest" })
+	is_equal([await eve.accounts.sign_out(), eve.my_name, eve.storage.read_guest().name], [true, "Newest", "Newest"], "a name that never got to the account stays on the device")
+	eve.queue_free()
+	# Two windows, as in a browser. The account's name isn't the guest's in the other one either.
+	eve = await new_account("eve")
+	var other := Session.new(Storage.new(eve.storage.folder))
+	root.add_child(other)
+	other.start()
+	await until(func() -> bool: return other.account == "signed-in" and other.lobby.connection and other.lobby.connection.has_greeted, "in another window")
+	is_equal(await eve.accounts.sign_out(), true, "signs out in the first one")
+	await until(func() -> bool: return other.account == "guest", "which counts for both")
+	is_equal([eve.my_name, other.my_name, Storage.new(eve.storage.folder).read_guest().name], ["Eve", "Eve", "Eve"], "and each is the guest of this device")
+	for session: Session in [eve, other]: session.queue_free()
+	# Two programs with the same session: Steam's version goes on with the one of the usual program
+	eve = await new_account("eve")
+	other = new_player("eve", "eve-steam")
+	other.api.cookies = eve.api.cookies.duplicate()
+	await other.accounts.check()
+	other.join({})
+	await until(func() -> bool: return other.phase == "playing" and other.account == "signed-in", "at everyone's camp with the other one")
+	var phases := []
+	other.changed.connect(func(what: StringName) -> void: if what == &"phase": phases.append(other.phase))
+	is_equal(await eve.accounts.sign_out(), true, "signs out in the first one")
+	await until(func() -> bool: return other.account == "guest" and other.phase == "playing" and not other.is_moving, "is a guest there too")
+	is_equal([other.my_name, "menu" in phases, other.error], ["Evelyn", false, ""], "still at the camp, as who she was")
+	for session: Session in [eve, other]: session.queue_free()
+	# The server can't say who they are for a while
+	eve = await new_account("eve")
+	eve.join({})
+	await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
+	var phone := new_player("eve", "eve-phone")
+	await sign_in(phone, IDS.eve)
+	api = Faulty.give(eve, { ASKS_WHO: &"nowhere" })
+	is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
+	await until(func() -> bool: return eve.accounts.ask_at > 0, "asks again later")
+	is_equal(eve.account, "signed-in", "and goes on until then")
+	api.goes_wrong = {}
+	eve.accounts.ask_at = ServerClock.here()
+	await until(func() -> bool: return eve.account == "guest" and eve.phase == "playing" and not eve.is_moving, "and hears it then")
+	eve.queue_free()
+	# Signing out didn't work, and she stayed. That the account goes later is something else: her character stays here.
+	eve = await new_account("eve")
+	api = Faulty.give(eve, { SIGNS_OUT: &"nowhere" })
+	is_equal([await eve.accounts.sign_out(), eve.account], [false, "signed-in"], "can't sign out")
+	await sign_in(phone, IDS.eve)
+	is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
+	await until(func() -> bool: return eve.account == "guest", "a guest")
+	is_equal([eve.my_name, eve.storage.read_guest().name], ["Evelyn", "Evelyn"], "as who she was")
+	for session: Session in [eve, phone]: session.queue_free()
+
+# "Play now" leads whoever plays without the account to everyone's camp, unless anyone could have gone to the last one
+func leave_the_camp_behind() -> void:
+	var own: Dictionary = (await ada.camp_calls.read_own()).camp
+	var details := { name = own.name, isPublic = own.isPublic, accountsOnly = own.accountsOnly, voice = own.voice, size = own.size, tags = own.tags, island = own.island, seed = own.seed }
+	var there := { code = own.code, name = own.name }
+	for kind: Array in [["public", true, false], ["invite-only", false, false], ["for accounts only", true, true]]:
+		is_equal(await ada.camp_calls.change_own(details.merged({ isPublic = kind[1], accountsOnly = kind[2] }, true), []), true, "a camp that's %s" % kind[0])
+		for way: String in ["signs out at it", "signs out in the menu", "deletes the account at it", "deletes the account in the menu"]:
+			var what := "%s, %s" % [kind[0], way]
+			var eve := await new_account("eve")
+			eve.join(there)
+			await until(func() -> bool: return eve.phase == "playing", "is there")
+			if "menu" in way: eve.leave()
+			is_equal(eve.target, there, "the next one, %s" % what)
+			is_equal(await eve.accounts.sign_out() if "signs" in way else await eve.accounts.delete_account(), true, "is a guest")
+			var next := there if kind[0] == "public" else {}
+			await until(func() -> bool: return eve.target == next and not eve.is_moving, "everyone's is the next one, unless anyone may go there: %s" % what)
+			await until(func() -> bool: return eve.phase == ("menu" if "menu" in way or kind[2] else "playing"), "where a guest can be: %s" % what)
+			if eve.phase == "playing":
+				# What it's called now, or losing the connection, changes nothing about that
+				eve.connection.line.close()
+				eve.connection.closed(-1)
+				await until(func() -> bool: return eve.phase == "playing", "loses the connection and is back")
+				is_equal(eve.camp.about.code, own.code, "still at the same camp")
+				eve.leave()
+			is_equal([eve.target, Storage.new(eve.storage.folder).read_part(Storage.CAMP)], [next, next], "nor going to the menu, or starting the game again")
+			if kind[0] == "invite-only":
+				eve.join(there)
+				await until(func() -> bool: return eve.phase == "playing", "comes with an invitation")
+				eve.leave()
+				is_equal(eve.target, there, "and can come again")
+			if "signs" in way:
+				await sign_in(eve, IDS.eve)
+				await eve.accounts.delete_account()
+			eve.queue_free()
+	# An invitation leads there, also if it turns out that the session has run out meanwhile
+	var gone := await new_account("eve")
+	var phone := new_player("eve", "eve-phone")
+	await sign_in(phone, IDS.eve)
+	var folder := gone.storage.folder
+	gone.queue_free()
+	await process_frame
+	is_equal(await phone.accounts.delete_account(), true, "deletes the account while the game is closed")
+	var again := Session.new(Storage.new(folder))
+	root.add_child(again)
+	again.start()
+	again.camp_calls.set_target(there)
+	is_equal(again.account, "signed-in", "opens it with an invitation")
+	await until(func() -> bool: return again.account == "guest", "isn't signed in anymore")
+	await create_timer(0.3).timeout
+	is_equal(again.target, there, "but still invited")
+	for session: Session in [again, phone]: session.queue_free()
+	is_equal(await ada.camp_calls.change_own(details, []), true, "as it was")
+
+# Whoever signed in before saying a name has none as a guest, and nobody gets to a camp like that. "Play now" asks for one.
+func be_nobody_yet() -> void:
+	for way: String in ["signs out", "signs out on the way there", "signs out in another window", "deletes the account", "deletes the account elsewhere"]:
+		var eve := new_player("eve", "eve")
+		eve.update({ my_name = "" })
+		await until(func() -> bool: return eve.account == "guest", "plays as a guest")
+		await sign_in(eve, IDS.eve)
+		eve.update({ my_name = "Evelyn" })
+		await until(func() -> bool: return not eve.accounts.is_news(), "says her name only then")
+		var asked := []
+		eve.name_wanted.connect(func() -> void: asked.append(eve.target))
+		eve.join({})
+		if way != "signs out on the way there": await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
+		var other := Session.new(Storage.new(eve.storage.folder if "window" in way else "user://test-accounts/eve-phone"))
+		root.add_child(other)
+		if "window" in way:
+			other.start()
+			await until(func() -> bool: return other.account == "signed-in", "in another window")
+		elif "elsewhere" in way: await sign_in(other, IDS.eve)
+		# The characters of a deleted account stay, and so would the name
+		if "deletes" in way:
+			eve.update({ my_name = " " })
+			await until(func() -> bool: return not eve.accounts.is_news(), "without a name in the account either")
+		var phases := []
+		eve.changed.connect(func(what: StringName) -> void: if what == &"phase": phases.append(eve.phase))
+		var is_done: bool = await (other if other.account == "signed-in" else eve).accounts.sign_out() if "signs" in way else await (other if other.account == "signed-in" else eve).accounts.delete_account()
+		is_equal(is_done, true, way)
+		await until(func() -> bool: return eve.phase == "menu", "is in the menu at once when she %s" % way, 2.0)
+		is_equal([eve.account, eve.error, eve.is_moving, eve.connection, eve.next, eve.lobby.called()], ["guest", "", false, null, null, ""], "as a guest without a name, and nothing went wrong: %s" % way)
+		await create_timer(1.0).timeout
+		is_equal([eve.phase, eve.error, phases.count("menu")], ["menu", "", 1], "and stays there: %s" % way)
+		eve.join({})
+		is_equal([eve.phase, asked], ["menu", [{}]], "is asked for her name: %s" % way)
+		eve.update({ my_name = "Eve" })
+		eve.join({})
+		await until(func() -> bool: return eve.phase == "playing", "and gets in with one")
+		if "signs" in way:
+			await sign_in(eve, IDS.eve)
+			is_equal(await eve.accounts.delete_account(), true, "deletes the account")
+		for session: Session in [eve, other]: session.queue_free()
+	# Whoever is just finding another name when the connection breaks, or goes on to another camp
+	cat.join({})
+	await until(func() -> bool: return cat.phase == "playing", "at everyone's camp")
+	var called := cat.my_name
+	cat.update({ my_name = "" })
+	cat.connection.line.close()
+	cat.connection.closed(-1)
+	is_equal(cat.phase, "reconnecting", "loses the connection")
+	await until(func() -> bool: return cat.phase == "playing", "and is back")
+	is_equal([cat.players[cat.you].name, cat.my_name], [called, ""], "as who the others know, still without another name")
+	var was := cat.you
+	cat.move_to_camp({})
+	await until(func() -> bool: return cat.you != was and cat.next == null, "goes on")
+	is_equal(cat.players[cat.you].name, called, "by the same name")
+	# Games from before that come back without a name. The server turns them away at once, and they don't try again.
+	for was_there: bool in [false, true]:
+		var line := cat.new_line(func(_again: bool) -> Dictionary: return cat.hello(false, {}).merged({ name = "" }, true))
+		line.was_welcomed = was_there
+		var ends := []
+		line.failed.connect(func(reason: String) -> void: ends.append(reason))
+		var began := Time.get_ticks_msec()
+		while not ends and Time.get_ticks_msec() - began < PATIENCE * 1000:
+			line.step()
+			await process_frame
+		is_equal([ends, line.tries, line.retry_at], [["full"], 0, 0.0], "a join without a name is over at once, %s" % ("coming back" if was_there else "the first time"))
+	cat.leave()
+	cat.update({ my_name = called })
 
 # What's written while someone was picked never goes to everyone by itself, whatever happened to them
 func keep_secrets() -> void:

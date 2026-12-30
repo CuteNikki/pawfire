@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { randomLook } from './looks';
 import { isNameOf } from './moderation';
-import { MAX_CHAT_LENGTH, MAX_NAME_LENGTH, parseClientEvent } from './protocol';
+import { CLOSE_FULL, CLOSE_GONE, MAX_CHAT_LENGTH, MAX_NAME_LENGTH, parseClientEvent, refuseJoin } from './protocol';
 import { cleanText, shorten } from './text';
 
 const parse = (event: unknown) => parseClientEvent(JSON.stringify(event));
@@ -87,6 +87,16 @@ test('reads the events it knows', () => {
   expect(parse(action)).toEqual(action);
   expect(parse({ type: 'typing', on: true })).toEqual({ type: 'typing', on: true });
   expect(parse({ type: 'typing', on: false, to: 'you' })).toEqual({ type: 'typing', on: false, to: 'you' });
+});
+
+test('says why nobody gets in with a join like that', () => {
+  const refuse = (event: unknown) => refuseJoin(JSON.stringify(event));
+  expect(refuse({ type: 'join', name: '', look, camp: null })).toBe(CLOSE_FULL);
+  expect(refuse({ type: 'join', name: 'Mochi', camp: null })).toBe(CLOSE_FULL);
+  expect(refuse({ type: 'join', name: '', look, camp: 'nowhere' })).toBe(CLOSE_GONE);
+  expect(refuse({ type: 'join', name: 'Mochi', look, camp: null })).toBeNull();
+  expect(refuse({ type: 'menu', name: '', look })).toBeNull();
+  expect([refuse(null), refuseJoin('nope')]).toEqual([null, null]);
 });
 
 test('refuses anything else', () => {

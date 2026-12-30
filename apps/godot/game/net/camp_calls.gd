@@ -17,16 +17,33 @@ const UNREACHABLE := "unreachable"
 var session: Session
 # Whether an invitation led here, and nobody has gone there yet
 var is_invited := false
+# The code of the camp that they were at with an account they don't use anymore. While they are still there, it isn't the next one.
+var left_behind := ""
 
 func _init(its_session: Session) -> void: session = its_session
 
 # Picks the camp to join next, { code, name: may be "" until the server has said so }, or everyone's with an empty one. It's
 # still that one the next time.
 func set_target(target: Dictionary) -> void:
+	if target.get("code") == left_behind: left_behind = ""
 	if target == session.target: return
 	session.update({ target = target })
 	if target: session.storage.write(Storage.CAMP, target)
 	else: session.storage.erase(Storage.CAMP)
+
+# They are at this camp by now, so the next time it's that one again, by the name it has now
+func be_at(about: Dictionary) -> void:
+	if about.code != left_behind: left_behind = ""
+	set_target({} if about.code == null or left_behind else { code = about.code, name = about.name })
+
+# Without the account, the next camp is everyone's again, unless anyone can find the last one and may go there
+func leave_behind() -> void:
+	var code: String = session.target.get("code", "")
+	if not code: return
+	var camp: Variant = session.camp.about if session.camp.get("about", {}).get("code") == code else await find(code)
+	if session.target.get("code") != code or camp is Dictionary and camp.isPublic and not camp.get("accountsOnly", false): return
+	set_target({})
+	left_behind = code
 
 func read_target() -> Dictionary:
 	var saved := session.storage.read_part(Storage.CAMP)

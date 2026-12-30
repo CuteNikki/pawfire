@@ -8,6 +8,7 @@ import {
   CLOSE_GUEST,
   packMoves,
   parseClientEvent,
+  refuseJoin,
   SEND_RATE,
   type ClientEvent,
   type ServerEvent,
@@ -420,7 +421,11 @@ const server = Bun.serve<SocketData>({
     message(socket, message) {
       if (socket.data.isGone) return;
       const event = parseClientEvent(String(message));
-      if (!event) return;
+      if (!event) {
+        const code = socket.data.joining ? null : refuseJoin(String(message));
+        if (code !== null) sendAway(socket, code, 'Nobody can join like that');
+        return;
+      }
       if (event.type === 'ping') {
         const pong: ServerEvent = { type: 'pong' };
         socket.send(JSON.stringify(pong));
