@@ -472,6 +472,34 @@ describe.skipIf(!url)('moderation', () => {
       ]);
     });
 
+    test('can not write so much that something of their own is forgotten', async () => {
+      visit('anna');
+      visit('ben', hub, { address: 'home' });
+      moderation.hear('ben', 'you smell', null);
+      leave('ben');
+      const come = (player: string, address = 'home') => {
+        const one = { ...person('guest', { player, address }), camp: hub };
+        moderation.enter({ ...one, send: () => {}, close: () => {} });
+      };
+      let written = 0;
+      for (let i = 0; i < MOST_KEPT / 5; i++) {
+        come(`${i}`);
+        // As the server does
+        for (let line = 0; line < 10 && moderation.hasRoomFor(`${i}`); line++, written++)
+          moderation.hear(`${i}`, 'x', 'someone');
+        if (i % 3) moderation.leave(`${i}`);
+      }
+      expect(written).toBeGreaterThan(4000);
+      expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+      expect(await lines()).toEqual([['you smell']]);
+      // Others go on, and after a while they can as well
+      come('next door', 'another home');
+      expect([moderation.hasRoomFor('next door'), moderation.hasRoomFor('0')]).toEqual([true, false]);
+      clock.now += KEPT;
+      moderation.goOn();
+      expect(moderation.hasRoomFor('0')).toBe(true);
+    });
+
     test('has nothing kept that nobody else could read', async () => {
       visit('ben');
       for (let i = 0; i < 12; i++) moderation.hear('ben', 'x', null);

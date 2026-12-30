@@ -27,38 +27,67 @@ export interface Left {
 
 /** How long someone can still be reported after they left, in ms. The privacy policy says it, so change it there as well. */
 export const KEPT = 3 * 60_000;
-/** How many lines of all who left are kept until then, where everyone counts like one more, and how many are left once there were more. */
-export const MOST_KEPT = 10_000;
-const ROOM = 9000;
+/** How many lines of all who left are kept until then, and how many are left once there were more. */
+export const MOST_KEPT = 30_000;
+const ROOM = 27_000;
+/**
+ * How many there can be of one address, also of those who are still there. Nobody hears more than that from it until some are forgotten,
+ * so that nobody can write until something of their own is. That's as many as of 400 players in one school.
+ */
+export const MOST_OF_ADDRESS = 5000;
+/** How many are kept who wrote nothing, of all and of one address. The others are gone right away. */
+export const MOST_SILENT = 10_000;
+export const SILENT_OF_ADDRESS = 500;
 
 /** Those who left the same camp and were at the same address. */
 interface Group {
   camp: Camp;
   address: string;
   many: number;
+  /** How many of them wrote nothing. */
+  silent: number;
   /** The last one is at the end. */
   all: Left[];
 }
 
-const sizeOf = ({ lines }: Left) => lines.values().reduce((sum, { length }) => sum + length, 1);
+/** How many lines there are. Whoever wrote any counts like one more. */
+export const sizeOf = (lines: Lines) =>
+  lines.values().reduce((sum, { length }) => sum + length, Math.min(lines.size, 1));
+/** Without an address, nobody knows who belongs together. */
+export const placeOf = ({ address, player }: Pick<Left, 'address' | 'player'>) => address ?? player;
 const fullest = <Of>(sizes: Map<Of, number>) => [...sizes].reduce((most, one) => (one[1] > most[1] ? one : most));
 
 /** Those who left a while ago, for them to be reported. If it's too much, whoever filled it has the least of it left. */
 export class Kept {
   private groups = new Map<Camp, Map<string, Group>>();
-  /** How many lines there are of all of them, and everyone counts like one. */
+  /** How many lines there are of all of them, see `sizeOf`. */
   many = 0;
+
+  /** How much is kept of an address. */
+  of(address: string) {
+    const all = [...this.groups.values()].flatMap((there) => there.get(address) ?? []);
+    const count = (what: 'many' | 'silent') => all.reduce((sum, group) => sum + group[what], 0);
+    return { many: count('many'), silent: count('silent') };
+  }
+
+  private get silent() {
+    return this.groups
+      .values()
+      .reduce((sum, there) => there.values().reduce((all, { silent }) => all + silent, sum), 0);
+  }
 
   add(one: Left) {
     const { camp } = one;
-    // Without an address, nobody knows who belongs together
-    const address = one.address ?? one.player;
+    const address = placeOf(one);
+    const size = sizeOf(one.lines);
+    if (!size && (this.of(address).silent >= SILENT_OF_ADDRESS || this.silent >= MOST_SILENT)) return;
     const there = this.groups.get(camp) ?? new Map<string, Group>();
-    const group = there.get(address) ?? { camp, address, many: 0, all: [] };
+    const group = there.get(address) ?? { camp, address, many: 0, silent: 0, all: [] };
     this.groups.set(camp, there.set(address, group));
     group.all.push(one);
-    group.many += sizeOf(one);
-    this.many += sizeOf(one);
+    group.many += size;
+    group.silent += Number(!size);
+    this.many += size;
     if (this.many > MOST_KEPT) this.makeRoom();
   }
 
@@ -84,8 +113,9 @@ export class Kept {
       );
       const one = group?.all.shift();
       if (!group || !one) return;
-      const many = sizeOf(one);
+      const many = sizeOf(one.lines);
       group.many -= many;
+      group.silent -= Number(!many);
       this.many -= many;
       count(group, -many);
     }
@@ -93,13 +123,14 @@ export class Kept {
 
   /** Forgets all but those for whom it's right to keep them. */
   private keepOnly(isRight: (one: Left) => boolean) {
-    this.many = 0;
     for (const [camp, there] of this.groups) {
       for (const [address, group] of there) {
-        group.all = group.all.filter(isRight);
-        group.many = group.all.reduce((sum, one) => sum + sizeOf(one), 0);
-        this.many += group.many;
-        if (!group.all.length) there.delete(address);
+        const all = group.all.filter(isRight);
+        if (all.length === group.all.length) continue;
+        const many = all.reduce((sum, { lines }) => sum + sizeOf(lines), 0);
+        this.many -= group.many - many;
+        Object.assign(group, { all, many, silent: all.filter(({ lines }) => !lines.size).length });
+        if (!all.length) there.delete(address);
       }
       if (!there.size) this.groups.delete(camp);
     }

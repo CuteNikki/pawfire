@@ -500,6 +500,8 @@ const server = Bun.serve<SocketData>({
         const act = () => {
           // They know, as the game tells them when they try
           if (writes && moderation?.mayWrite(data.id) === false) return;
+          // What a party writes isn't kept for reports
+          if (writes && event.type !== 'party-chat' && moderation?.hasRoomFor(data.id) === false) return;
           if (event.type === 'friend-chat' || event.type === 'party-chat') {
             write(data, event);
             return;

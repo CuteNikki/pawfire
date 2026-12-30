@@ -26,7 +26,7 @@ import {
 import type { Ids, Visitor } from '../accounts/accounts';
 import type { Camp } from '../camps/camp';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
-import { Kept, type Line, type Lines } from './kept';
+import { Kept, MOST_OF_ADDRESS, placeOf, sizeOf, type Line, type Lines } from './kept';
 import { isGuest, type Deed, type ModerationStore, type Taken, type Whom } from './moderation-store';
 
 /** Someone who plays, or wants to. */
@@ -356,8 +356,8 @@ export class Moderation {
 
   /**
    * Whoever is gone can still be reported for a while, so that nobody gets out of it by coming back, and can report what they read
-   * themselves once they are back. It's the same for those who can't be
-   * seen from now on, as nobody may notice a difference. Those who already couldn't be are long gone for everyone.
+   * themselves once they are back. It's the same for those who can't be seen from now on, as nobody may notice a difference. Those who
+   * already couldn't be are long gone for everyone.
    */
   private keep(visit: Visit) {
     const { player, camp, lines, address, from } = visit;
@@ -398,6 +398,18 @@ export class Moderation {
     lines.set(to, [...before, { text, number: ++this.said }].slice(-LINES));
     const oldest = lines.keys().find((one) => one !== null);
     if (lines.size > WHISPERED && oldest !== undefined) lines.delete(oldest);
+  }
+
+  /**
+   * Whether there's room for what someone at a camp writes, which nobody gets otherwise. Without that, they could write or come back so
+   * often that something bad they wrote is forgotten before anyone reports it.
+   */
+  hasRoomFor(player: string) {
+    const me = this.visits.get(player);
+    if (!me) return false;
+    const address = placeOf(me);
+    const here = this.visits.values().reduce((sum, one) => sum + (placeOf(one) === address ? sizeOf(one.lines) : 0), 0);
+    return here + this.left.of(address).many < MOST_OF_ADDRESS;
   }
 
   /** What someone at a camp is to the whole game right now. */

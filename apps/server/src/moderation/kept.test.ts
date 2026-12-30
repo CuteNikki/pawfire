@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { randomLook } from '@campfire/shared';
 
 import { Camp } from '../camps/camp';
-import { Kept, KEPT, MOST_KEPT } from './kept';
+import { Kept, KEPT, MOST_KEPT, MOST_SILENT, SILENT_OF_ADDRESS } from './kept';
 
 const LINES = 4;
 /** They count as well. */
@@ -45,6 +45,22 @@ test.each([
   // The last ones of them are still there
   expect(kept.find('theirs 0')).toBeUndefined();
   expect(kept.find(`theirs ${TIMES - 1}`)).toBeDefined();
+});
+
+test('those who wrote nothing never push out a line, and there are only so many of them', () => {
+  const kept = new Kept();
+  const silent = (player: string, address: string) => ({ ...leftBy(player, hub, address), lines: new Map() });
+  kept.add(leftBy('first', hub, 'theirs'));
+  for (let i = 0; i < 2 * SILENT_OF_ADDRESS; i++) kept.add(silent(`theirs ${i}`, 'theirs'));
+  expect(kept.of('theirs')).toEqual({ many: EACH, silent: SILENT_OF_ADDRESS });
+  // Others are still kept
+  kept.add(silent('second', 'home'));
+  expect(kept.find('second')).toBeDefined();
+  for (let i = 0; i < 2 * MOST_SILENT; i++) kept.add(silent(`${i}`, `${i}`));
+  expect(kept.at(hub).length).toBe(1 + MOST_SILENT);
+  expect(kept.find('first')).toBeDefined();
+  kept.goOn(KEPT);
+  expect(kept.of('theirs')).toEqual({ many: 0, silent: 0 });
 });
 
 test('all of them are forgotten after a while', () => {
