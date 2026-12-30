@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/site/page-header';
 
 export const metadata: Metadata = {
   title: 'Download',
-  description: 'Get Pawfire for Windows and Linux, where it runs best, or play it in your browser.',
+  description: 'Get Pawfire for your computer, where it runs best, or play it in your browser.',
   alternates: { canonical: '/download' },
 };
 
