@@ -18,6 +18,10 @@ Nearly everything can be typed as well: `/wave` and all other emotes, `/dance di
 `/snowball`, `/cook corn`, `/map`, `/players` and `/photo`. `/me looks at the stars` tells everyone what you do, `/afk` that you're away,
 and `/roll` and `/flip` leave it to luck. `/camp` says which camp this is, `/camp` with a code goes to another one, and `/invite` copies the link. Whoever opens that is right at the camp, in the program if they have it open.
 
+`/help` shows all of them in groups. `/help people` or a click leads into one, and `/help snow` finds whatever has to do with snow. Picking one writes it
+into the chat, where it says what comes next. While typing, the arrows go through the suggestions, Tab or Enter picks one, and Escape leads back.
+After a `/` alone, the last few that were used come first. With nothing typed, the arrows bring back what was sent before, with whom it was for.
+
 ## Time, weather and seasons
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`

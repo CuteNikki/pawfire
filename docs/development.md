@@ -113,6 +113,40 @@ LIVEKIT_API_KEY=pawfire
 LIVEKIT_API_SECRET=only-for-development-on-this-computer
 ```
 
+## Commands in the chat
+
+Everything the game knows about a command is in its entry, in one of the files in
+[game/ui/chat/commands](../apps/godot/game/ui/chat/commands): how it's called, what it does and what comes after it. Reading, suggestions, hints,
+"Did you mean" and `/help` all come from that, so a new one is a new entry and nothing else:
+
+```gdscript
+Command.new("volume", ["vol"], "How loud you hear them", {
+	options = [PersonOption.new(), NumberOption.new(&"percent", "Volume", 0, 200, { is_optional = true })],
+	ask = _tell_volume, run = _set_volume,
+}),
+```
+
+- The file is the group that it's in, for `/help` and the website: `people_commands.gd`, `fun_commands.gd` and so on. The groups are in `commands.gd`.
+- Then comes its name, other names that it has, and what it does, in a few words without a full stop.
+- `options` are what comes after it: someone (`PersonOption`), one of some words (`WordOption`), a number, a time, a message and others. Each
+  reads what's typed, suggests how it could go on and says what to write. `run` gets their values by their names, such as `asked.to` and `asked.percent`.
+- `subs` is for one that does several things, such as `/party`: commands of their own again.
+- `ask` is what it tells if its last option is left out. What else there is to set is explained at the top of
+  [command.gd](../apps/godot/game/ui/chat/commands/command.gd), such as who may use it (`rank`), and whether it works in the menu (`in_menu`).
+- Set `is_public` if everyone reads what comes of it as something the player says, such as `/me`. It's refused then while only someone or the
+  party can read what's written, so nothing gets to everyone by mistake.
+
+These write down what all of them do now. Look at what has changed in the files before you commit them:
+
+```sh
+cd apps/godot
+godot --headless --path . --script tests/command_list.gd -- --write
+godot --headless --path . --script tests/command_table.gd -- --write
+```
+
+The first list is also what the website's guide is compared with. `bun test` says what's missing in
+[guide.ts](../apps/web/src/content/guide.ts), where the texts for the website are.
+
 ## Website
 
 `apps/web` is the website about the game, in Next.js: what there is to do, who runs it, the privacy text and the credits.
@@ -185,6 +219,9 @@ The game has tests of its own. This runs all of them, which takes a few minutes,
 bun apps/godot/tools/test.ts
 bun apps/godot/tools/test.ts looks chat
 ```
+
+Each gets a folder for its settings of its own. Whoever starts `run-session.ts` or `run-accounts.ts` in `tools/compare` without it should set
+`XDG_DATA_HOME` to one, as two of them in the same folder disturb each other.
 
 The server's tests for accounts, friends and saved camps are skipped without a database. They need one of their own, as they empty it:
 
