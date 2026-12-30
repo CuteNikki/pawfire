@@ -11,6 +11,7 @@ const NO_PARTY := "You aren't in a party. /party create starts one"
 const ONLY_LEADER := "Only the leader of the party can do that"
 const BLOCKED := "You blocked {name}. Unblock them first"
 const OTHER_PARTY := "You're in another party now. Send it again if they should read this"
+const SIGNED_OUT := "You're signed out now. Send it again if everyone should read this"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 const FAILED := "That didn't work. Try again in a moment."
 const UNHEARD := "You aren't connected right now. Send it again in a moment"
@@ -34,6 +35,9 @@ static var begun_in: Variant = null
 # read that yet.
 const READING := 1000
 static var _asked_at := -READING
+
+# Whether the account ended while the player wrote, or had someone picked. They may still be writing on, for whoever that was.
+static var is_cut_off := false
 
 # The player has written that much. Whoever whispers from then on isn't meant, nor is a party that they join.
 static func follow(line: String) -> void:
@@ -381,6 +385,9 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 	var message := Texts.clean_text(typed, Protocol.MAX_CHAT_LENGTH)
 	# Only a name so far, so the message comes next
 	if is_asked and not message: return { text = "", closes = false }
+	if message and is_cut_off:
+		is_cut_off = false
+		if not to: return _ask_first(SIGNED_OUT, line)
 	if message and not Ui.game.is_barred("chat"):
 		if to and to.get("friend") and not state.players.has(to.id): Ui.game.say_to_friend(message, to.friend)
 		elif to: Ui.game.whisper(message, to.id)

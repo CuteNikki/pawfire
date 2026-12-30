@@ -493,6 +493,31 @@ func signed_out(chat: ChatBox) -> void:
 	chat._submit()
 	is_equal([chat._text, state.chat[-1].parts[0].text], ["hello", "Pick who that is for first"], "a line for nobody stays")
 	await _types(chat, "")
+	# At a camp, everyone reads what isn't for anybody. It may also end elsewhere, while they type or between two lines.
+	session.camp = { about = Camps.EVERYONES_CAMP, mayChange = false }
+	session.update({ phase = "playing" })
+	for way: String in ["typing", "a command", "between"]:
+		ChatTalk.is_cut_off = false
+		Ui.game.said.clear()
+		session.update({ account = "signed-in" })
+		chat.open()
+		state.change({ &"whisper_to": {} if way == "a command" else { id = "f", name = "Bee", friend = "f" } })
+		await _types(chat, { "typing": "the sec", "a command": "/w bee the sec", "between": "" }[way])
+		if way == "between": chat.close()
+		session.update({ account = "guest" })
+		await process_frame
+		is_equal([chat.is_open, chat._field.text if chat.is_open else ""], [way != "between", ""], "what they type on goes into the chat, " + way)
+		chat.open()
+		await _types(chat, "ret")
+		for i in 2: chat._on_sent()
+		is_equal([Ui.game.said, chat._text, state.chat[-1].parts[0].text], [[], "ret", ChatTalk.SIGNED_OUT], "nobody reads the rest, " + way)
+		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		chat._on_sent()
+		is_equal(Ui.game.said, ["ret"], "until they want that, " + way)
+		chat.open()
+		await _types(chat, "hello")
+		chat._on_sent()
+		is_equal(Ui.game.said, ["ret", "hello"], "and it's asked only once, " + way)
 	session.changed.disconnect(bridge._hear)
 	state.changed.disconnect(bridge._hear_interface)
 	session.free()
@@ -531,6 +556,8 @@ class Says:
 	var asked: Array[String] = []
 	var whispers := {}
 	func whisper(text: String, id: String) -> void: whispers[id] = text
+	var said: Array[String] = []
+	func say(text: String) -> void: said.append(text)
 	var to_party: Array[String] = []
 	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}

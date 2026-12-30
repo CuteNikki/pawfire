@@ -51,7 +51,9 @@ func _hear(name: StringName) -> void:
 	if name == &"chat_opened": open()
 	if name != &"account": return
 	# What they were about to write isn't for whoever sits here next either
-	if _was_signed_in and UiState.the.is_guest(): _write({ text = "", closes = false })
+	if _was_signed_in and UiState.the.is_guest():
+		ChatTalk.is_cut_off = is_open or not UiState.the.whisper_to.is_empty() or UiState.the.to_party
+		_write({ text = "", closes = false })
 	_was_signed_in = UiState.the.is_signed_in()
 
 # The last lines that are still to be seen while it's closed. Looks again once the first of them has to go.
