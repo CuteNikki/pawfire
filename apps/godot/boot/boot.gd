@@ -70,6 +70,9 @@ func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST 
 
 func _end() -> void:
 	_is_ending = true
+	var window := get_window()
+	# As in WindowMode.put_away
+	if OS.get_name() == "Linux" or OS.get_name() == "Windows" and window.mode in [Window.MODE_WINDOWED, Window.MODE_MAXIMIZED]: window.mode = Window.MODE_MINIMIZED
 	RenderingServer.render_loop_enabled = false
 	# What there is of a download goes then
 	_updates.is_stopped = true
@@ -77,7 +80,7 @@ func _end() -> void:
 	var last := WorkerThreadPool.add_task(func() -> void: pass)
 	while not WorkerThreadPool.is_task_completed(last): await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(last)
-	var line := FileAccess.open("/proc/self/stat", FileAccess.READ) if DisplayServer.get_name() == "Wayland" else null
+	var line := FileAccess.open("/proc/self/stat", FileAccess.READ) if OS.get_name() == "Linux" and DisplayServer.get_name() != "headless" else null
 	if line: OS.create_process("/bin/sh", ["-c", LOOKS_AFTER, "sh", str(OS.get_process_id()), line.get_line()])
 	get_tree().quit()
 

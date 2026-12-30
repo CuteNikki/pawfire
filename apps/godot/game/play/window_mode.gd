@@ -19,6 +19,8 @@ const SETTLES := 0.15
 
 static var _size := Vector2i.ZERO
 static var _is_largest := false
+# How it is by then isn't how the player had it
+static var _is_put_away := false
 # Which of the two the player had last, for going back to it with a key
 static var _covers := &"borderless"
 
@@ -67,7 +69,7 @@ static func _picked_screen() -> int:
 	return screen if can_pick_screen() and screen < DisplayServer.get_screen_count() else -1
 
 static func _note(window: Window) -> void:
-	if is_covering(window) or window.mode == Window.MODE_MINIMIZED: return
+	if _is_put_away or is_covering(window) or window.mode == Window.MODE_MINIMIZED: return
 	_is_largest = window.mode == Window.MODE_MAXIMIZED
 	if not _is_largest: _size = window.size
 
@@ -84,6 +86,12 @@ static func keep() -> void:
 	}
 	if screen >= 0: settings["display/window/size/initial_position"] = _middle(screen, size)
 	ProgramStart.keep(settings)
+
+# Before the program ends, as that can take a moment. Godot can't hide its only window. On a Mac it would fly to the Dock instead, and on
+# Windows one that covers the screen would first become a small one, so those stay until the end.
+static func put_away(window: Window) -> void:
+	_is_put_away = true
+	if OS.get_name() == "Linux" or OS.get_name() == "Windows" and not is_covering(window): window.mode = Window.MODE_MINIMIZED
 
 # As the setting says
 static func follow(window: Window) -> void:

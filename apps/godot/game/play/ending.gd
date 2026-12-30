@@ -4,7 +4,8 @@ class_name Ending
 # - Its threads only stop if no task with a low priority still waits for a turn, and few of them may do those at once. Right after
 #   arriving somewhere that's many of them, as everything new to draw needs one. So the game ends first, which also keeps what the
 #   player has changed, nothing is drawn anymore, and then those are done.
-# - On Wayland it can miss the last answer that it waits for. Nothing in here can change that, so another process looks after it.
+# - On Wayland it can miss the last answer that it waits for. Nothing in here can change that, so another process looks after it. That's so
+#   on all of Linux, as a window that was put away could stand still for ever without anyone knowing.
 
 # How long tasks get at most, in ms, before it ends anyway, and how long it waits for one without going on meanwhile
 const WAITS := 15_000
@@ -19,13 +20,16 @@ static var is_near := false
 static func begin(tree: SceneTree) -> void:
 	if is_near: return
 	is_near = true
+	WindowMode.put_away(tree.root)
 	RenderingServer.render_loop_enabled = false
 	# What another thread is at may need the game, like what start.gd loads, and all of Godot if that's a script
 	while Aside.is_busy(): await tree.process_frame
 	for part in tree.root.get_children(): part.queue_free()
 	await tree.process_frame
+	# There may be few frames while the window is away
+	Engine.max_fps = 0
 	if OS.has_feature("threads"): await _finish_tasks(tree)
-	if DisplayServer.get_name() == "Wayland": look_after(OS.get_process_id(), "/proc/self/stat")
+	if OS.get_name() == "Linux" and DisplayServer.get_name() != "headless": look_after(OS.get_process_id(), "/proc/self/stat")
 	tree.quit()
 
 static func look_after(id: int, stat: String) -> void:
