@@ -183,7 +183,7 @@ describe.skipIf(!url)('the server', () => {
     const you = await back.join(code);
     await Bun.sleep(MOMENT);
     expect(back.get('welcome')[0]?.players.find(({ id }) => id === you)).toMatchObject({ isOwner: false });
-    expect((await ask(anna, 'POST', 'friends', { player: you })).body).toEqual({ result: 'gone' });
+    expect((await ask(anna, 'POST', 'friends', { player: you })).body).toEqual({ result: 'guest' });
     annas.does({ type: 'friend-chat', to: friend?.id ?? '', text: 'and this' });
     await until(() => benInTheMenu.get('friend-chat').length === 2);
     expect(back.get('friend-chat')).toEqual([]);
@@ -201,7 +201,14 @@ describe.skipIf(!url)('the server', () => {
     await until(() => bens.seen.closed === CLOSE_AGAIN);
     await Bun.sleep(2 * MOMENT);
     expect([annas.seen.closed, benInTheMenu.seen.closed]).toEqual([null, null]);
-    for (const { close } of [annas, benInTheMenu]) close();
+
+    // The game comes back with what it began with, at a camp and in the menu, and can stay, as a guest
+    const [back, inTheMenu] = [await connect(ben), await connect(ben)];
+    await back.join(null);
+    inTheMenu.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
+    await Bun.sleep(5 * MOMENT);
+    expect([back.seen.closed, inTheMenu.seen.closed]).toEqual([null, null]);
+    for (const { close } of [annas, benInTheMenu, back, inTheMenu]) close();
   });
 
   test('whoever deletes their account has nothing to say anymore, and neither have those they picked', async () => {

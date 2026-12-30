@@ -46,7 +46,7 @@ import { campRoom, partyRoom, setUpVoice } from './voice';
 
 interface SocketData {
   id: string;
-  /** With which session they came, as `Sessions` tells them apart. */
+  /** With which session they came, as `Sessions` tells them apart. Null without one, and once it's known that they aren't signed in with it. */
   session: string | null;
   /** Looks who it is, if they are signed in, and what they are by then. */
   whoIs: () => Promise<Visitor | null>;
@@ -343,7 +343,12 @@ const server = Bun.serve<SocketData>({
     if (pathname === '/ws') {
       // Another website that someone has open can't act as them
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
-      const whoIs = async () => (isFromHere ? visitors.visitorOf(request).catch(() => null) : null);
+      const whoIs = async () => {
+        const visitor = isFromHere ? await visitors.visitorOf(request).catch(() => null) : null;
+        // The program sends what it began with whenever it comes back, also when that's over. Then they are a guest, who can stay.
+        if (!visitor) data.session = null;
+        return visitor;
+      };
       const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
       const data: SocketData = {
         id: crypto.randomUUID(),

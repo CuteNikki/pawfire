@@ -31,6 +31,12 @@ signal was_sent
 var asked_privacy := 0
 var answered_privacy := 0
 signal privacy_answered
+# Whether the server was asked for something after which it ends the connection, and hasn't answered yet
+var _is_leaving := false
+# Whether they may not be signed in anymore, until the server has said so
+var _is_in_doubt := false
+# Whether the player wants to be signed out, also if nobody knows yet whether that worked
+var _wants_out := false
 
 func _init(its_session: Session) -> void:
 	session = its_session
@@ -138,21 +144,42 @@ func _be_guest() -> void:
 	leave_account()
 	_come_again()
 
+# The server says that they aren't signed in anymore. Whoever wanted that, here or in another window, leaves the account's characters to it.
+# What it didn't get stays here rather than nowhere.
+func _be_out() -> void:
+	if (_wants_out or not session.storage.read_account()) and not is_news(): _be_guest()
+	else: become_guest()
+
 func _come_again() -> void: if session.phase != "menu": session.come_again()
 
 # Asks for something after which the server ends the connection to the camp. That isn't one that got lost, so until they come again it
 # counts as being on the way there.
 func _ask_and_leave(method: String, address: String) -> Dictionary:
+	_is_leaving = true
 	if session.phase != "menu": session.update({ is_moving = true })
 	var answer := await session.api.ask(method, address)
-	if not Api.is_fine(answer): _stay()
+	_is_leaving = false
+	if not Api.is_fine(answer):
+		# Perhaps only the answer got lost
+		_is_in_doubt = true
+		await check()
+		_stay()
 	return answer
+
+# The server ended the connection because of the account: that was deleted, or this device signed out. It takes them for a guest by now,
+# and only they don't know.
+func be_sent_back() -> void:
+	if not copy: return
+	_is_in_doubt = true
+	if not _is_leaving: check()
 
 func _stay() -> void: session.update({ is_moving = session.next != null })
 
 # Goes back to what's on this device
 func leave_account() -> void:
 	due_at = 0
+	_is_in_doubt = false
+	_wants_out = false
 	copy = {}
 	session.storage.write_account({})
 	session.storage.renew_counter()
@@ -190,11 +217,15 @@ func check() -> void:
 	ask_at = 0
 	var answer := await session.api.ask("GET", ADDRESS)
 	var status: Variant = answer.body.get("status") if Api.is_fine(answer) and answer.body is Dictionary else null
-	if status: session.update({ takes_steam = answer.body.get("steam") == true })
+	if status:
+		_is_in_doubt = false
+		session.update({ takes_steam = answer.body.get("steam") == true })
 	match status:
-		"signed-in": signed_in(answer.body)
+		"signed-in":
+			_wants_out = false
+			signed_in(answer.body)
 		"guest":
-			if copy: become_guest()
+			if copy: _be_out()
 			else: session.update({ account = "guest" })
 		null:
 			# It goes on with what's on this device
@@ -204,6 +235,7 @@ func check() -> void:
 				return
 			session.update({ account = "signed-in" })
 			schedule(RETRY)
+			if _is_in_doubt: ask_at = ServerClock.here() + RETRY
 
 # Goes to Discord, which leads back here. The program stays, and has a browser do that.
 func sign_in() -> void:
@@ -215,23 +247,24 @@ func sign_out() -> bool:
 	# Twice, as something may have changed while it was on its way
 	await send()
 	await send()
-	if not Api.is_fine(await _ask_and_leave("POST", SIGN_OUT)): return false
-	# What the account didn't get stays here rather than nowhere
-	if copy and is_news(): become_guest()
-	else: _be_guest()
-	return true
+	_wants_out = true
+	var is_done := Api.is_fine(await _ask_and_leave("POST", SIGN_OUT))
+	if is_done and copy: _be_out()
+	return not copy
 
 # Deletes the account everywhere. The characters stay on this device. False when it didn't work.
 func delete_account() -> bool:
-	if not Api.is_fine(await _ask_and_leave("DELETE", ADDRESS)): return false
-	become_guest()
-	return true
+	_wants_out = false
+	var is_done := Api.is_fine(await _ask_and_leave("DELETE", ADDRESS))
+	if is_done and copy: become_guest()
+	return not copy
 
 # Nobody signs in to this account from Discord or Steam anymore, and those who are signed in stay so. Says how it went: "done", "last" if
 # there's no other way into it by now, "banned" while a ban is on, or "" when it didn't work.
 func disconnect_from(place: String) -> String:
 	var answer := await _ask_and_leave("DELETE", PLACES[place])
 	var result: Variant = answer.body.get("result") if Api.is_fine(answer) and answer.body is Dictionary else null
+	if not Api.is_fine(answer) and session.connected.get(place) == false: result = "done"
 	if result == "done": _come_again()
 	else: _stay()
 	if not result is String: return ""

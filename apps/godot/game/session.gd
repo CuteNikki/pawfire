@@ -377,6 +377,7 @@ func connect_to(to: Dictionary, stays := false) -> Connection:
 	line.heard.connect(take.bind(id))
 	line.lost.connect(func() -> void: if is_line(connection, id): update({ phase = "reconnecting" }))
 	line.failed.connect(fail.bind(id))
+	line.sent_back.connect(accounts.be_sent_back)
 	return line
 
 static func is_line(line: Connection, id: int) -> bool: return line != null and line.get_instance_id() == id

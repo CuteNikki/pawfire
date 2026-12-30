@@ -9,6 +9,8 @@ var hello: Callable
 signal heard(event: Dictionary, arrived: float)
 # The connection was lost, and is being tried again
 signal lost
+# The server has them come once more, as something about who they are has changed
+signal sent_back
 # It's over: they can't come in, were sent out, or the server can't be reached. One of REASONS, "sent-out" or "unreachable".
 signal failed(reason: String)
 
@@ -119,6 +121,7 @@ func hear(event: Dictionary, now: float) -> void:
 
 func closed(code: int, why := "") -> void:
 	patience_ends_at = 0
+	if code == Protocol.CLOSE_AGAIN: sent_back.emit()
 	var reason: String = REASONS.get(code, UNREACHABLE)
 	if reason == "kicked" and why == BY_MODERATOR: reason = SENT_OUT
 	if reason != UNREACHABLE or not was_welcomed or tries >= RETRIES.size():

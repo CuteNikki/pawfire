@@ -43,7 +43,7 @@ const server = Bun.spawn(['bun', '--preload', `${import.meta.dir}/in-memory-stor
     DATABASE_URL: 'postgres://nobody@127.0.0.1:1/nothing',
     DISCORD_CLIENT_ID: 'app', DISCORD_CLIENT_SECRET: 'secret', DISCORD_URL: discord.url.origin,
     STEAM_APP_ID: '480', STEAM_KEY: 'made-up', STEAM_URL: valve.url.origin,
-    PUBLIC_URL: origin, DEVELOPERS: '900',
+    PUBLIC_URL: origin, DEVELOPERS: '900', SESSIONS_EVERY: '300',
   },
   stdout: 'ignore',
   stderr: 'inherit',

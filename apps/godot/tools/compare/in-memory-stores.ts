@@ -2,7 +2,7 @@
 // stores are replaced. Their rules are written again here, simpler, so this says nothing about Pawfire's SQL.
 const ROOT = `${import.meta.dir}/../../../..`;
 const source = `${ROOT}/apps/server/src`;
-const { Accounts } = await import(`${source}/accounts/accounts.ts`);
+const { Accounts, hash } = await import(`${source}/accounts/accounts.ts`);
 const { FriendStore } = await import(`${source}/friends/friend-store.ts`);
 const { CampStore } = await import(`${source}/camps/camp-store.ts`);
 const { ModerationStore } = await import(`${source}/moderation/moderation-store.ts`);
@@ -77,8 +77,10 @@ Object.assign(Accounts.prototype, {
     return { written, account: { id, revision: account.revision, save: account.save } };
   },
   async signOut(token: string) { sessions.delete(token); },
-  // They never run out here
-  async ended() { return []; },
+  async ended(asked: string[]) {
+    const on = new Set([...sessions].filter(([, account]) => accounts.has(account)).map(([token]) => hash(token)));
+    return asked.filter((session) => !on.has(session));
+  },
   async dataOf(id: string) {
     return accounts.has(id) ? { account: { id } } : null;
   },

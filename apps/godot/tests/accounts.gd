@@ -37,6 +37,8 @@ func run() -> void:
 	await is_shown("have_a_party")
 	await sign_out_at_a_camp()
 	await is_shown("sign_out_at_a_camp")
+	await end_it_elsewhere()
+	await is_shown("end_it_elsewhere")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await have_help_with_a_camp()
@@ -365,6 +367,52 @@ func sign_out_at_a_camp() -> void:
 	is_equal(eve.error, Session.ERRORS.guest, "which says why")
 	is_equal(await ada.camp_calls.change_own(details.merged({ accountsOnly = false }, true), []), true, "for everyone again")
 	for session: Session in [eve, phone]: session.queue_free()
+
+# The account goes on another device, or the server's answer gets lost on the way: the game finds out, and the player can stay as a guest
+func end_it_elsewhere() -> void:
+	for way: String in ["deleted", "deleted in the menu", "unheard"]:
+		var eve := new_player("eve", "eve")
+		var phone := new_player("eve", "eve-phone")
+		await until(func() -> bool: return eve.account == "guest" and phone.account == "guest", "plays as a guest")
+		for session: Session in [eve, phone]:
+			await sign_in(session, IDS.eve)
+			await until(func() -> bool: return not session.accounts.is_news(), "signed in, with all of it saved")
+		eve.update({ my_name = "Evelyn" })
+		await until(func() -> bool: return not eve.accounts.is_news(), "has another name in the account")
+		if way != "deleted in the menu":
+			eve.join({})
+			await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
+		if way == "unheard":
+			var api := eve.api
+			eve.api = Unheard.new(eve.storage, api.origin)
+			eve.add_child(eve.api)
+			is_equal(await eve.accounts.sign_out(), true, "signs out, though nobody says that it worked")
+			eve.api.queue_free()
+			eve.api = api
+		else: is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
+		await until(func() -> bool: return eve.account == "guest", "a guest, %s" % way)
+		is_equal([eve.my_name, eve.accounts.copy], ["Eve" if way == "unheard" else "Evelyn", {}], "with the name that belongs on this device")
+		if way != "deleted in the menu":
+			await until(func() -> bool: return eve.phase == "playing" and not eve.is_moving and eve.next == null, "still there")
+			is_equal(eve.players[eve.you].name, eve.my_name, "by that name")
+		var line: Connection = eve.connection if eve.connection else eve.lobby.connection
+		var losses := []
+		line.sent_back.connect(func() -> void: losses.append(true))
+		# The server looks for sessions that are over three times a second
+		await create_timer(2.0).timeout
+		is_equal([losses, line == (eve.connection if eve.connection else eve.lobby.connection)], [[], true], "and isn't thrown out again")
+		if way == "unheard": is_equal(await phone.accounts.delete_account(), true, "deletes the account")
+		for session: Session in [eve, phone]: session.queue_free()
+
+# What the server does is done, but its answer to that never arrives
+class Unheard:
+	extends Api
+	func ask(method: String, path: String, body: Variant = null, more: Dictionary = {}) -> Dictionary:
+		if path != Accounts.SIGN_OUT: return await super(method, path, body, more)
+		var cookies_before := cookies.duplicate()
+		await super(method, path, body, more)
+		cookies = cookies_before
+		return { status = UNREACHED, bytes = PackedByteArray(), body = null }
 
 func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code

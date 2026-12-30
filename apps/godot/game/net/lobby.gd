@@ -37,6 +37,7 @@ func connect_to_server() -> void:
 	# By its number, as a line that knows itself would never be freed
 	var id := line.get_instance_id()
 	line.heard.connect(func(event: Dictionary, _arrived: float) -> void: if Session.is_line(connection, id): hear(event))
+	line.sent_back.connect(session.accounts.be_sent_back)
 	line.failed.connect(func(reason: String) -> void:
 		if not Session.is_line(connection, id): return
 		connection = null
