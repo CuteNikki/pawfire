@@ -8,6 +8,7 @@ const NOW := {
 }
 const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
+const ONLY_LEADER := "Only the leader of the party can do that"
 const BLOCKED := "You blocked {name}. Unblock them first"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 const FAILED := "That didn't work. Try again in a moment."
@@ -183,6 +184,10 @@ static func set_party(action: String, to := {}) -> void:
 		_show_party()
 		return
 	if not Ui.game.has_parties(): return
+	var party := UiState.the.party
+	if action in ["promote", "kick"] and party.leader != party.you:
+		tell(ONLY_LEADER, "error")
+		return
 	match action:
 		"invite": Ui.game.invite_to_party(to.id, to.name)
 		"join": Ui.game.join_party_of(to.id, to.name)
@@ -191,10 +196,9 @@ static func set_party(action: String, to := {}) -> void:
 		"kick": Ui.game.remove_member(to.id)
 		"create": Ui.game.create_party()
 		_:
-			var party := UiState.the.party
 			if not party: tell(NO_PARTY, "error")
 			elif action == "leave": Ui.game.leave_party()
-			elif party.leader != party.you: tell("Only the leader of the party can do that", "error")
+			elif party.leader != party.you: tell(ONLY_LEADER, "error")
 			else:
 				match action:
 					"public": Ui.game.set_party_public(true)

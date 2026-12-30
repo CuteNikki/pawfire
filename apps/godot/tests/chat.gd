@@ -60,6 +60,9 @@ func field() -> void:
 	is_equal([session.chat.lines.size() - rolled, session.chat.lines[-1].parts[1].text], [2, " rolled a 4"], "the same number twice is news both times")
 	session.apply({ type = "chat", id = "b", name = "Bee", text = "is {name}", action = true })
 	is_equal(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text), ["Bee", " ", "is {name}"], "what someone does stays in their own words")
+	session.friends = { friends = [], asking = [], asked = [], blocked = [], unheard = { b = "a block" } }
+	session.party_calls.join_party_of("b", "Bee")
+	is_equal("".join(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text)), "You blocked Bee. Unblock them first", "why they can't be joined")
 	for i in 100: session.chat.add_line("", str(i))
 	is_equal(session.chat.lines.size(), ChatLines.MOST, "no more than it keeps")
 	session.chat.go_along()
