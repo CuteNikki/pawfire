@@ -111,6 +111,19 @@ func _typing() -> void:
 		if not is_instance_valid(field): break
 		is_equal([field.text, field.caret_column, UiState.the.about().name], ["Mossy Ho", 5, had], "where they were, and nobody else sees it yet")
 	await _end()
+	# Further down than there's room for on its side
+	await _begin(UPRIGHT)
+	await _open(&"camp", "Island")
+	await _settle()
+	var number: SettledField = _within(func(one: Control) -> bool: return one is SettledField)[0]
+	var around: Node = number
+	while not around is UiScroll: around = around.get_parent()
+	number.edit()
+	for next: Vector2i in [ON_ITS_SIDE, UPRIGHT]:
+		root.size = next
+		await _settle()
+		is_true((around as UiScroll).get_global_rect().encloses(number.get_global_rect()), "at %d wide, they see what they type" % next.x)
+	await _end()
 	# In the chat as well
 	await _begin(UPRIGHT)
 	ui.hud.act(&"chat", true)

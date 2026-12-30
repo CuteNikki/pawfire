@@ -22,6 +22,19 @@ func _init() -> void:
 # Not any earlier, as Godot turns it on right before this
 func _ready() -> void: set_process(false)
 
+func _enter_tree() -> void: get_window().size_changed.connect(_find_focus)
+func _exit_tree() -> void: get_window().size_changed.disconnect(_find_focus)
+
+# On a phone that's turned, what someone is typing into may be further down than there's room for
+func _find_focus() -> void:
+	# Until everything has its place
+	const SETTLES := 3
+	var tree := get_tree()
+	for i in SETTLES: await tree.process_frame
+	if not is_inside_tree() or not is_visible_in_tree(): return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused and is_ancestor_of(focused): ensure_control_visible(focused)
+
 # Where the wheel is taking it
 var _goal := 0.0
 
