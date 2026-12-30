@@ -44,9 +44,9 @@ static func _screen() -> Dictionary:
 static func _limit(about: String) -> Dictionary: return SettingsPage.pick("Frame rate limit", &"frames", LIMITS, about)
 static func _limit_away() -> Dictionary: return SettingsPage.pick("Limit in the background", &"frames_away", { &"30": "30", &"60": "60", &"all": "None" }, "While you are in another window.")
 
-# Browsers never show more frames than the screen
+# Browsers never show more frames than the screen. An iPad says that it's a computer.
 static func _limits_in_browser() -> Array:
-	if FrameLimit.is_on_computer(): return [_limit("Your browser never shows more than your screen can. " + COOLER), _limit_away()]
+	if not Ui.is_coarse: return [_limit("Your browser never shows more than your screen can. " + COOLER), _limit_away()]
 	return [SettingsPage.pick("Frame rate limit", &"frames", { &"30": "30", &"60": "60", &"120": "120", &"all": "None" }, "A lower one saves battery.")]
 
 static func rows() -> Array:

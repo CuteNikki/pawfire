@@ -17,6 +17,7 @@ func run() -> void:
 	await _switches()
 	await _lost()
 	await _middle()
+	_words()
 
 func _start(wide: Vector2i, device := &"touch") -> void:
 	root.size = wide
@@ -110,3 +111,9 @@ func _tap(at: Vector2) -> void:
 		event.position = at
 		event.pressed = is_down
 		ui.hud.wheel()._hear_mouse(event)
+
+func _words() -> void:
+	for is_coarse: bool in [true, false]:
+		Ui.is_coarse = is_coarse
+		var said := JSON.stringify(GraphicsSettings._limits_in_browser().map(func(row: Dictionary) -> String: return var_to_str(row)))
+		is_equal(said.contains("computer") or said.contains("window."), not is_coarse, "only computers are told about computers and windows")
