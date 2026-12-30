@@ -1,5 +1,9 @@
-/** Homes get this many of the eight parts of an IPv6 address, and can use any of the rest. */
-const HOME_PARTS = 4;
+/**
+ * Everyone in a home shares the first 56 bits of an IPv6 address, and can use any of the rest. That's three of its eight parts, and half
+ * of the fourth one.
+ */
+const HOME_PARTS = 3;
+const HOME_HALF = 0xff00;
 
 /** The part of an IPv6 address that everyone in a home shares. An IPv4 one is shared as it is. */
 function homeOf(address: string) {
@@ -10,10 +14,8 @@ function homeOf(address: string) {
   const parts = start ? start.split(':') : [];
   const last = end ? end.split(':') : [];
   if (end !== undefined) parts.push(...Array<string>(Math.max(0, 8 - parts.length - last.length)).fill('0'), ...last);
-  return parts
-    .slice(0, HOME_PARTS)
-    .map((part) => part.replace(/^0+(?=.)/, ''))
-    .join(':');
+  const half = (parseInt(parts[HOME_PARTS] ?? '', 16) & HOME_HALF).toString(16);
+  return [...parts.slice(0, HOME_PARTS).map((part) => part.replace(/^0+(?=.)/, '')), half].join(':');
 }
 
 /**

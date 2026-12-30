@@ -21,8 +21,9 @@ test('believes only the proxies it knows of', () => {
 
 test('a home is one address', () => {
   expect(from(null, '::ffff:203.0.113.5', 0)).toBe('203.0.113.5');
-  expect(from(null, '2001:db8:1:2:aaaa::1', 0)).toBe('2001:db8:1:2');
-  expect(from(null, '2001:0DB8:1:2:bbbb:1:2:3', 0)).toBe('2001:db8:1:2');
+  expect(from(null, '2001:db8:1:12ab:aaaa::1', 0)).toBe('2001:db8:1:1200');
+  expect(from(null, '2001:0DB8:1:12ff:bbbb:1:2:3', 0)).toBe('2001:db8:1:1200');
+  expect(from(null, '2001:db8:1:2::1', 0)).toBe('2001:db8:1:0');
   expect(from(null, '2001:db8::1', 0)).toBe('2001:db8:0:0');
-  expect(from(null, '2001:db8:1:3::1', 0)).not.toBe('2001:db8:1:2');
+  expect(from(null, '2001:db8:1:1300::1', 0)).toBe('2001:db8:1:1300');
 });
