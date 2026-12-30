@@ -662,6 +662,17 @@ func be_nobody_yet() -> void:
 	cat.move_to_camp({})
 	await until(func() -> bool: return cat.you != was and cat.next == null, "goes on")
 	is_equal(cat.players[cat.you].name, called, "by the same name")
+	# Games from before that come back without a name. The server turns them away at once, and they don't try again.
+	for was_there: bool in [false, true]:
+		var line := cat.new_line(func(_again: bool) -> Dictionary: return cat.hello(false, {}).merged({ name = "" }, true))
+		line.was_welcomed = was_there
+		var ends := []
+		line.failed.connect(func(reason: String) -> void: ends.append(reason))
+		var began := Time.get_ticks_msec()
+		while not ends and Time.get_ticks_msec() - began < PATIENCE * 1000:
+			line.step()
+			await process_frame
+		is_equal([ends, line.tries, line.retry_at], [["full"], 0, 0.0], "a join without a name is over at once, %s" % ("coming back" if was_there else "the first time"))
 	cat.leave()
 	cat.update({ my_name = called })
 

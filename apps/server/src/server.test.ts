@@ -4,7 +4,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { CLOSE_AGAIN, randomLook, type CampListing, type ClientEvent, type ServerEvent } from '@campfire/shared';
+import {
+  CLOSE_AGAIN,
+  CLOSE_FULL,
+  CLOSE_GONE,
+  randomLook,
+  type CampListing,
+  type ClientEvent,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { openDatabase } from './database';
 
@@ -152,6 +160,30 @@ describe.skipIf(!url)('the server', () => {
     const { reports } = (await ask(dev, 'GET', 'moderation')).body as { reports: { lines: string[] }[] };
     expect(reports[0]?.lines).toEqual(annas.get('chat').map(({ text }) => text));
     for (const { close } of [annas, bens]) close();
+  });
+
+  test('a join that nobody can read is answered right away, and changes nothing for those who are in', async () => {
+    const anna = await person('anna');
+    const nameless = { type: 'join', name: ' ', look: randomLook(), camp: null, browser: null } as const;
+    const lost = { ...nameless, name: 'anna', camp: 'nowhere' };
+    for (const [event, code] of [
+      [nameless, CLOSE_FULL],
+      [lost, CLOSE_GONE],
+    ] as const) {
+      const one = await connect(anna);
+      const began = performance.now();
+      one.does(event);
+      await until(() => one.seen.closed !== null);
+      expect(one.seen.closed).toBe(code);
+      expect(performance.now() - began).toBeLessThan(1000);
+    }
+    const [there, inTheMenu] = [await connect(anna), await connect(await person('ben'))];
+    await there.join(null);
+    inTheMenu.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
+    for (const one of [there, inTheMenu]) one.does(nameless);
+    await Bun.sleep(MOMENT);
+    expect([there.seen.closed, inTheMenu.seen.closed]).toEqual([null, null]);
+    for (const { close } of [there, inTheMenu]) close();
   });
 
   test('whoever signs out is a guest from then on, also on the connection that they had', async () => {

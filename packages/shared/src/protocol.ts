@@ -413,6 +413,20 @@ const isSeed = (value: unknown): value is number =>
 
 const isRoll = (value: unknown): value is Roll => typeof value === 'string' && Object.hasOwn(ROLLS, value);
 
+/**
+ * The close code for a join that can't be read, as whoever wants to a camp waits for an answer, or null for any other message. All
+ * games know these: with a new one, those from before it would come back again and again. Without a name, trying again asks for one.
+ */
+export function refuseJoin(message: string) {
+  try {
+    const event: unknown = JSON.parse(message);
+    if (!isRecord(event) || event.type !== 'join' || readClientEvent(event)) return null;
+    return (event.camp ?? null) !== null && !parseCode(event.camp) ? CLOSE_GONE : CLOSE_FULL;
+  } catch {
+    return null;
+  }
+}
+
 /** Reads a client's message, or returns null if it isn't one. Never trust what a client sends. */
 export function parseClientEvent(message: string): ClientEvent | null {
   try {
