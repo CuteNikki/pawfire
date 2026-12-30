@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:is(.dark *));
-/* The footer, on pages that end at night */
-@custom-variant night (&:is(html:has([data-night]) footer *));
+/* On pages that begin with a picture, whose colors words on it have to stand out from */
+@custom-variant in-sky (&:is(html:has([data-sky]) *));
 /* Phones, and tablets held upright: the camp in the hero has pictures of its own for them */
 @custom-variant tall {
   @media (max-aspect-ratio: 4 / 5) {
@@ -55,7 +55,7 @@
   --sky-foreground: #2b2030;
   /* Until the picture is there */
   --sky-behind: #dcb9a4;
-  --header: 4.25rem;
+  --header: 3.1rem;
   --hills: clamp(3rem, 7.5vw, 7rem);
   /* How far the camp stands up from the bottom, for the switch to fit under the fire */
   --rise: 2rem;
@@ -149,7 +149,7 @@ html:has([data-night]) footer {
   html {
     /* Everything grows on large screens */
     font-size: clamp(1rem, 0.55rem + 0.5vw, 1.5rem);
-    scroll-padding-top: calc(var(--header) + 2rem);
+    scroll-padding-top: calc(var(--header) + 2.5rem);
     interpolate-size: allow-keywords;
   }
   body {

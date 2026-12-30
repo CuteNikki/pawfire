@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 
 import { ThemeSwitch } from '@/components/theme/switch';
@@ -32,17 +31,7 @@ export const Footer = () => (
     <div className='shell grid grid-cols-2 gap-x-8 gap-y-9 py-12 sm:grid-cols-4 lg:grid-cols-[1fr_repeat(4,auto)] lg:gap-x-16'>
       <div className='col-span-full grid content-start justify-items-start gap-3.5 lg:col-span-1'>
         <Link href='/' className='rounded-lg'>
-          <span className='night:hidden'>
-            <Logo />
-          </span>
-          <Image
-            src='/logo-night.svg'
-            alt={SITE_NAME}
-            width={935}
-            height={250}
-            unoptimized
-            className='w-38 not-night:hidden'
-          />
+          <Logo />
         </Link>
         <p className='max-w-xs text-muted-foreground'>A cozy little island for you and your friends.</p>
         <ThemeSwitch />
