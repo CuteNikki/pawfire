@@ -65,22 +65,6 @@ const SNORES_AFTER := 2.0
 const LIES_THERE := &"lies there"
 const WAKING: Array[StringName] = [&"wake", &"wake sit"]
 const LONG_ASLEEP := 60.0
-## A head this high is easy to reach. Lower ones need some bending down.
-const EASY_REACH := 0.75
-# How far ahead and how high up the shoulder of someone is who leans over for a pat, and how far their paw gets from there, in metres
-const PATS_LEANING := 0.2
-const PATS_FROM := 0.5
-const PATS_REACH := 0.26
-## How far to its own side of someone's head a cat puts its paw. 0 is right on top.
-const PAT_SIDE := 0.9
-## How long someone still enjoys a paw on their head once it's gone, in seconds.
-const PAT_SECONDS := 0.25
-## How long after it should let go of a head it can still go on because of being patted back, in seconds.
-const NEARLY_DONE := 0.1
-## For how long after it began it still finds out where that head is, in seconds.
-const SETTLES := 0.3
-## From how far apart on two paws come from different sides, in radians.
-const ANOTHER_WAY := 0.3
 ## How it turns to what has its attention, in radians: how much of the way its chest goes along, and how far at most, also
 ## while it hands something over, and then its head. Its eyes do the rest, and what's behind it is too far.
 const LOOK_CHEST := 0.3
@@ -273,8 +257,6 @@ signal snow_off
 var has_guest := false
 ## Whose head it pats, or whom it hugs.
 var other := ""
-## The spot in the world that it reaches for, while it pats someone.
-var reach_for := Vector3(0, EASY_REACH, 1)
 var fishing: Doing
 var snacking: Doing
 var snowing: Doing
@@ -444,39 +426,10 @@ const SCOOTS_BEGIN := 24.0
 var _rising := 0.0
 ## The same, but calmer.
 var _rises := 0.0
-## Seconds since it last burned itself, there was a paw on its head, and one on its way, and where that comes from.
+## Seconds since it last burned itself.
 var _hurt := INF
-var _patted := INF
-var _offered := INF
-var _patted_from := 0.0
-var _between := INF
-## How far it bows for that, from 0 to 1.
-var _bowed := 0.0
-## And how much of that to one side, which is nothing between two.
-var _bows_far := 1.0
-## Which paw it pats with, once that's known, whether the other one bows for it, where it is around them, and the way to them.
-var _pat_side := 0
-var _pats_well := false
-## Whether that one pats it as well.
-var _pats_each_other := false
-## How much longer than usual it does that, in seconds, as both let go together.
-var _pats_longer := 0.0
-var _pat_way := 0.0
-## Where the other one was then, seen from here.
-var _pat_began := Vector3.ZERO
-## How far it steps towards them.
-var _pat_steps := 0.0
-var _pat_steps_to := 0.0
-var _pat_closer := 0.0
-var _pat_room := 0.0
-## The spot on that head that its paw rests on, as a direction from its middle.
-var _pat_on := Vector3.UP
-## How far its shoulder goes ahead for it, from 0 to 1.
-var _pat_further := 0.0
-var _pat_over := 0.0
-var _pat_hats := ""
-## What its paw really reaches for, which never jumps.
-var _reached_for := Vector3.ZERO
+var patting := Patting.new(self)
+var patted := Patted.new()
 var _talking := 0.0
 ## Seconds it has been in deep water, in the air, and since it landed from a real jump.
 var _under := 0.0
@@ -651,8 +604,7 @@ func play(what: StringName, dance: Choreography = null, whom := "", times := -1)
 	_hug = dance if what == &"hug" else null
 	_hurt = INF
 	emote_seconds = 0.0
-	_pats_longer = 0.0
-	_pat_side = 0
+	patting.start_over()
 	count = times if times >= 0 else _now()
 	# Those who dance together still each have a face of their own
 	_feel(_mood_of(what), Rounds.seed_of([_seed, dance.seed_ if dance else count]))
@@ -683,56 +635,6 @@ func burn() -> void:
 func pelt(from: Vector3) -> void: snow.hit(way_to(from), Rounds.chance_of([_seed, _now()]))
 
 
-## Reaches for the head of `whom`, in every frame of a pat. How that's done is made up once, when it begins: with
-## at most so many metres to step closer for it. `whom` may pat it as well.
-func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> void:
-	var angle := whom.way_to(position)
-	var is_new := not _pat_side
-	if is_new:
-		_pats_well = whom.can_bow()
-		_pat_side = Pats.side_of(angle, has_lamp) if _pats_well else (-1 if way_to(whom.head_top()) > 0.0 and not has_lamp else 1)
-		# With the same paw for both, as those are on either side of them
-		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
-		_pat_room = room
-		_pat_began = whom.position - position
-	# Whoever lies down in the middle of it is done with that, and so is whoever sits down instead of patting back
-	elif _pats_well and (not whom.can_bow() or (_pats_each_other and whom.emote == &"sit")):
-		stop_looping()
-		return
-	var hats := "%s %s %s %s %s" % [whom.trunk.hat, trunk.hat, whom.look.face, whom.look.glasses, look.glasses]
-	# Those who just arrived are seen getting there for a moment longer, and a new hat takes up other room
-	if _pats_well and (emote_seconds < SETTLES or (is_mutual and not _pats_each_other) or hats != _pat_hats):
-		_pat_hats = hats
-		# Nor does anyone go on through a snorkel that's put on
-		if not is_new and not is_mutual and Pats.is_in_the_way(whom.look.face, angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, whom.position.y - position.y):
-			stop_looping()
-			return
-		_pats_each_other = is_mutual or (_pats_each_other and not is_new)
-		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
-		var higher := whom.position.y - position.y
-		var least := Pats.beside_rings(self, whom)
-		# Both come half of the way
-		if _pats_each_other: _pat_steps_to = (far - maxf(Pats.apart_from_each_other(whom.trunk.hat, trunk.hat, higher, least), Pats.beside_glasses(self, whom, higher))) / 2.0
-		else: _pat_steps_to = far - maxf(least, Pats.apart(angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, higher))
-		_pat_over = Pats.over_rings(least) if _pats_each_other else 0.0
-		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom.trunk.hat, trunk.hat, higher, least)
-		else: _pat_on = Pats.spot_on(angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, higher)
-		_pat_steps_to = clampf(_pat_steps_to, -Pats.STEPS, minf(_pat_room, Pats.STEPS))
-		if is_new:
-			_pat_steps = _pat_steps_to
-			_pat_further = Pats.further(angle, whom.emote == &"sit", whom.trunk.hat, trunk.hat, higher)
-	_pat_way = way_to(whom.position)
-	_pat_closer = minf(Pats.bows_by(angle, whom.emote == &"sit"), maxf(0.0, _pat_room - _pat_steps_to)) if whom.is_between_two() else 0.0
-	if is_mutual and whom.emote_seconds < Poses.LETS_GO: _pats_longer = maxf(_pats_longer, emote_seconds - Poses.LETS_GO)
-	# Of two who pat each other, the second one still has to turn around for it, and that paw doesn't go around with its head
-	var on := _pat_on.rotated(Vector3.UP, angle) if _pats_each_other else _pat_on
-	if whom.is_between_two(): on = Pats.upright(on, angle, whom.emote == &"sit", 1.0 - whom._bows_far)
-	if _pats_well: reach_for = whom.head_place() * CharacterShapes.on_head(on, whom.trunk.hat)
-	else: reach_for = whom.pat_spot(position)
-	# Whoever walks off isn't followed by a paw
-	if (whom.position - position).distance_to(_pat_began) > Pats.GONE: stop_looping()
-
-
 ## Hugs `whom`, in every frame of that.
 func hold(whom: Animal) -> void:
 	_hugs_glasses = CharacterShapes.is_out_ahead(look) or CharacterShapes.is_out_ahead(whom.look)
@@ -741,30 +643,8 @@ func hold(whom: Animal) -> void:
 	_hug_steps = clampf((far - HUGS_FROM) / 2.0, 0.0, Pats.STEPS)
 
 
-## Whether they still can pat each other, or that one is about to be done.
-func can_pat_back(whom: Animal) -> bool: return emote == &"pat" and whom.emote == &"pat" and not _lets_go() and not whom._lets_go()
-func _lets_go() -> bool: return emote_seconds - _pats_longer > Poses.LETS_GO + NEARLY_DONE
-
-
-## Whether it's yet to find out how to do that.
-func is_about_to_pat() -> bool: return not _pat_side
-
-
 ## Whether it gets out of the way of someone's head for a pat, on its feet or its seat.
 func can_bow() -> bool: return not is_lying(emote)
-
-
-## Someone at `from` reaches for its head, and `touches` it.
-func pat(from: Vector3, touches: bool) -> void:
-	var way := way_to(from)
-	if _offered < PAT_SECONDS and absf(angle_difference(way, _patted_from)) > ANOTHER_WAY: _between = 0.0
-	_offered = 0.0
-	if touches: _patted = 0.0
-	_patted_from = way
-
-
-## Whether two pat it from different sides. Then it leans to neither of them, as everyone would see something else.
-func is_between_two() -> bool: return _between < PAT_SECONDS
 
 
 ## Moves the mouth, for as long as it takes to say something.
@@ -821,7 +701,7 @@ func is_talking() -> bool: return _talking > 0.0
 func is_burning() -> bool: return _hurt < BURN_SECONDS
 ## Seconds since it last burned itself.
 func since_burned() -> float: return _hurt
-func is_patted() -> bool: return _patted < PAT_SECONDS
+func is_patted() -> bool: return patted.is_touched()
 ## Seconds it has been in deep water, or 0 if it isn't.
 func sinking() -> float: return _under
 ## Whether it swims by itself.
@@ -856,7 +736,7 @@ func is_quiet() -> bool: return not (bell.speed or _under or _swims or is_burnin
 ## What's still dripping of it: feet, belly, all or an empty name.
 func soaked() -> StringName: return wet.soaked if wet.is_dripping() else &""
 ## Whether it bows down for a pat, which every other emote waits for.
-func _bows() -> bool: return _offered < PAT_SECONDS and not is_touch(emote) and not _pats_each_other
+func _bows() -> bool: return patted.is_offered() and not is_touch(emote) and not patting.is_mutual
 
 
 ## The way to a spot in the world, in radians to its left.
@@ -898,24 +778,6 @@ func head_top() -> Vector3:
 	return head_place() * CharacterShapes.on_head(calm.transposed() * Vector3.UP, trunk.hat)
 
 
-## A spot on top of its head, a little to the side that `from` is on.
-func head_spot(from: Vector3) -> Vector3:
-	var place := head_place()
-	var way := from - place.origin
-	way.y = 0.0
-	way = (way.normalized() * PAT_SIDE + Vector3.UP).normalized()
-	return place * CharacterShapes.on_head(place.basis.orthonormalized().transposed() * way, trunk.hat)
-
-
-## Where someone who pats it from that spot in front of it has their paw: on top of its head if that's low enough, and otherwise as far up on
-## its side as an arm gets, which is never longer than an arm.
-func pat_spot(from: Vector3) -> Vector3:
-	var place := head_place().orthonormalized()
-	var top := place.affine_inverse() * head_spot(from)
-	var shoulder := place.affine_inverse() * (from + (place.origin - from).slide(Vector3.UP).normalized() * PATS_LEANING + Vector3.UP * PATS_FROM)
-	return place * CharacterShapes.on_head(trunk.on_head_in_reach(Transform3D.IDENTITY, shoulder, top.normalized(), PATS_REACH).normalized(), trunk.hat)
-
-
 ## Where its head ends in a direction from its middle, in the world.
 func surface_of_head(way: Vector3) -> Vector3: return head_place() * CharacterShapes.on_head(way, "none")
 
@@ -948,9 +810,7 @@ func update(state: State, seconds: float) -> void:
 	if _floatie and _floatie.visible: _blow_up(seconds)
 	if snow.is_there and snow.update(seconds): snow_off.emit()
 	_hurt += seconds
-	_patted += seconds
-	_offered += seconds
-	_between += seconds
+	patted.go_on(seconds)
 	_landed += seconds
 	_stopped += seconds
 	# It starts over on the ground, not in the air
@@ -979,8 +839,8 @@ func update(state: State, seconds: float) -> void:
 		if not _airborne: _take_off(state, seconds)
 		_airborne += seconds
 		_drops += (maxf(0.0, -_rising) - _drops) * (1.0 - exp(-DROPS_FOLLOWS * seconds))
-	if emote and emote in EMOTE_SECONDS and emote_seconds - _pats_longer > EMOTE_SECONDS[emote]: emote = &""
-	if _pats_each_other and _offered > PAT_SECONDS and not is_touch(emote): _pats_each_other = false
+	if emote and emote in EMOTE_SECONDS and emote_seconds - patting.longer > EMOTE_SECONDS[emote]: emote = &""
+	if patting.is_mutual and not patted.is_offered() and not is_touch(emote): patting.is_mutual = false
 	is_typing = state.is_typing
 	if state.is_typing or _thinking.whole: _thinking.update(seconds, _thinks(state), _seed, _time)
 
@@ -1050,8 +910,8 @@ func update(state: State, seconds: float) -> void:
 	right_arm.keep_pace(seconds)
 	left_arm.pass_head()
 	right_arm.pass_head()
-	if maxf(pose.left_reach, pose.right_reach) >= 0.01: _reach(seconds)
-	else: _reached_for = reach_for
+	if maxf(pose.left_reach, pose.right_reach) >= 0.01: patting.put_paws(seconds)
+	else: patting.rest()
 	if has_lamp or snowing or snacking or fishing or left_arm.grips or right_arm.grips: _hold(seconds)
 	if _floatie and _floatie.visible:
 		var on_ring := smoothstep(0.0, 1.0, _ring)
@@ -1269,7 +1129,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		side = _takes.side if action != &"jump" or _jumps == &"jump" else _leads
 	# Pats with the paw on that side, and does what takes only one with the one that's free
 	if action == &"pat":
-		side = _pat_side if _pat_side else 1
+		side = patting.side if patting.side else 1
 	elif has_lamp and (action in Emotes.SETS or action == &"idle" or action == &"sit" or walking): side = 1
 	# With the paw that's free, as everything but a lamp is in the right one
 	elif waits: side = -1
@@ -1334,15 +1194,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif scoots:
 		if does == &"sit": Scoots.sit(to, _turns * side, _scoots)
 		else: Scoots.lie(to, _turns * side, rotation.y * side, _scoots)
-	if does == &"pat":
-		if _pats_longer: to.right_reach = Poses.reach_at(emote_seconds - _pats_longer)
-		_pat_steps = move_toward(_pat_steps, _pat_steps_to + _pat_closer, Pats.STEPS_AT * seconds)
-		if _pats_well: Pats.give(to, _pat_way * side, to.right_reach, _pat_steps, _pat_further, _pat_over)
-		# Down to those who sit or lie
-		var down := clampf(EASY_REACH - (reach_for.y - position.y), 0.0, 0.5) if not _pats_well else 0.0
-		to.sway += down * 0.9 * to.right_reach
-		to.chest_sway += down * 1.1 * to.right_reach
-		to.tilt += down * 0.6 * to.right_reach
+	if does == &"pat": patting.play(to, seconds)
 	if not does and still and absf(_turning) > 0.4: Poses.shuffle(to, _time, _turning, minf(absf(_turning) / 2.0 - 0.2, 1.0))
 	if walking:
 		# Into the curve, with its head first
@@ -1357,7 +1209,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	var is_wet := smoothstep(ANKLE_DEEP, KNEE_DEEP, state.depth)
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
 	if _wears_ring(): Poses.arms_over_ring(to, state.floating and not does, _time, speed, walking and not state.floating)
-	if state.floating and does == &"pat" and _pats_well: Poses.kick(to, _time, 0.0)
+	if state.floating and does == &"pat" and patting.is_bowed_for: Poses.kick(to, _time, 0.0)
 	elif state.swims: swimming.paddle(to)
 	elif state.floating and does != &"sit": Poses.swim(to, _time, speed)
 	if in_water and not does and state.grounded and not state.floating and not is_burning():
@@ -1395,15 +1247,14 @@ func _pose(state: State, seconds: float) -> Joints:
 		to.look_nod = before.z + _turned_to.z
 		to.chest_lean = before.w + _turned_to.w
 	if attends: _react(to, still, state.time)
-	var enjoys := _bows() and still
+	var bows := float(_bows() and still)
 	# Whoever pats them back keeps its head at that paw until its own one comes up
-	var bows := minf(_bowed, Pats.BOWS_BACK * (1.0 - maxf(to.left_reach, to.right_reach))) if _pats_each_other and still and _offered < PAT_SECONDS else float(enjoys)
-	_bowed = move_toward(_bowed, bows, seconds / Pats.BOWS_FOR)
-	_bows_far = move_toward(_bows_far, float(not is_between_two()), seconds / Pats.BOWS_FOR)
-	if _bowed and can_bow():
-		Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), smoothstep(0.0, 1.0, _bows_far))
+	if patting.is_mutual and still and patted.is_offered(): bows = minf(patted.bowed, Pats.BOWS_BACK * (1.0 - maxf(to.left_reach, to.right_reach)))
+	patted.go_down(bows, seconds)
+	if patted.bowed and can_bow():
+		patted.bow(to, _time, emote == &"sit")
 		if _wears_ring(): Poses.arms_over_ring(to, false, _time, 0.0)
-	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
+	elif patted.bowed: patted.enjoy(to, _time)
 	if state.flies and not does: wings.steer(to, _time)
 	if _began:
 		_began = false
@@ -1696,24 +1547,6 @@ func _put_paws_down(state: State) -> void:
 ## How much lower its head is than that of someone who stands, in metres, because it wants to be.
 func ducks() -> float: return _ducks
 
-
-## Where it had its paw when it let go of a head, seen from where it stands.
-var _lets_go_at := Vector3.ZERO
-
-func _reach(seconds: float) -> void:
-	if emote == &"pat":
-		_reached_for = _reached_for.move_toward(reach_for, Pats.PAW_SPEED * seconds)
-		_lets_go_at = global_transform.affine_inverse() * _reached_for
-	# Whoever leaves takes its paw along, and doesn't keep it where that head was
-	else: _reached_for = global_transform * _lets_go_at
-	if pose.left_reach >= 0.01: left_arm.put(pose.left_reach, _reached())
-	if pose.right_reach >= 0.01: right_arm.put(pose.right_reach, _reached())
-
-
-## The spot it reaches for, seen from its chest.
-func _reached() -> Vector3:
-	var spot := _reached_for + Vector3(cos(rotation.y) * pose.reach_side, pose.reach_up, -sin(rotation.y) * pose.reach_side)
-	return chest_place().affine_inverse() * spot
 
 
 ## Its head comes to the paw that touches it, as arms are short: over to its side for a cheek or an ear, and down for the face.
