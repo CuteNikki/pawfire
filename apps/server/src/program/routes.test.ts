@@ -93,11 +93,23 @@ describe.skipIf(!url)('signing in with the program', () => {
       return (await one.go(`/api/auth/discord/callback?code=${id}&state=${state}`)).headers.get('Location');
     };
     const open = (code: string, site = 'none') => one.go(`/link?code=${code}`, { headers: { 'Sec-Fetch-Site': site } });
-    const page = async () => (await one.go('/link')).text();
+    /** What's in the form of the page that they see. */
+    let compared: Record<string, string> | null = null;
+    const page = async () => {
+      const text = await (await one.go('/link')).text();
+      compared = text.includes('name="compared"') ? { compared: 'yes' } : {};
+      return text;
+    };
     const send = (path: string, form: Record<string, string>, headers = {}) =>
       one.go(path, { method: 'POST', body: new URLSearchParams(form), headers });
-    const say = async (yes: boolean, code: string, headers = {}) =>
-      send('/link/answer', { code, account: (await one.account()).id ?? '', answer: yes ? 'yes' : 'no' }, headers);
+    const say = async (yes: boolean, code: string, headers = {}) => {
+      if (!compared) {
+        await send('/link/code', { code });
+        await page();
+      }
+      const account = (await one.account()).id ?? '';
+      return send('/link/answer', { code, account, answer: yes ? 'yes' : 'no', ...compared }, headers);
+    };
     return { ...one, signIn, open, page, send, say };
   }
 
@@ -152,6 +164,43 @@ describe.skipIf(!url)('signing in with the program', () => {
     expect((await game.fetchSession(grant)).body).toEqual({ status: 'accepted' });
     expect(await game.account()).toMatchObject({ status: 'signed-in', id: (await mine.account()).id });
     expect((await game.fetchSession(grant)).body).toEqual({ status: 'over' });
+  });
+
+  test('takes a second press for no answer about a code that nobody has seen', async () => {
+    const [attacker, mine] = [program(), browser()];
+    const { id } = (await mine.signIn('135', '/api/auth/discord'), await mine.account());
+    // Something on their computer takes connections there and never answers, so the page stays, and they press again
+    const code = await attacker.start(51_237);
+    await mine.open(code);
+    expect(await mine.page()).not.toContain('class="code"');
+    const grants = [handed(await mine.say(true, code)), handed(await mine.say(true, code))].map(([to, grant]) => {
+      expect(to).toBe('http://127.0.0.1:51237/?grant=(grant)');
+      return grant;
+    });
+    expect((await attacker.fetchSession()).body).toEqual({ status: 'waiting' });
+    // Going back, they get to compare it, as with a code from anywhere
+    const back = await mine.send('/link/code', { code });
+    expect(back.headers.get('Location')).toBe(`${ORIGIN}/link`);
+    expect(await mine.page()).toContain('Is this your game?');
+    expect((await attacker.fetchSession()).body).toEqual({ status: 'waiting' });
+    // It was their own after all: the last one counts, and pressing once more says how it went
+    expect((await attacker.fetchSession(grants[0])).body).toEqual({ status: 'waiting' });
+    expect((await attacker.fetchSession(grants[1])).body).toEqual({ status: 'accepted' });
+    const again = await mine.send('/link/answer', { code, account: id ?? '', answer: 'yes' });
+    expect(again.headers.get('Location')).toBe(`${ORIGIN}/link/done`);
+  });
+
+  test('shows the code to whoever says yes on a page that another one has taken the place of', async () => {
+    const [attacker, mine] = [program(), browser()];
+    const { id } = (await mine.signIn('136', '/api/auth/discord'), await mine.account());
+    const [first, second] = [await attacker.start(51_238), await program().start(51_239)];
+    await mine.open(first);
+    await mine.page();
+    await mine.open(second);
+    const said = await mine.send('/link/answer', { code: first, account: id ?? '', answer: 'yes' });
+    expect(said.headers.get('Location')).toBe(`${ORIGIN}/link`);
+    expect((await attacker.fetchSession()).body).toEqual({ status: 'waiting' });
+    expect(await mine.page()).toContain('Does it show this code?');
   });
 
   test('leads those who are not signed in to Discord and from there to the program', async () => {

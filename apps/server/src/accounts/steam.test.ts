@@ -347,8 +347,12 @@ describe.skipIf(!url)('Steam', () => {
     const [bad, victim, theirs] = [program(), program(), browser()];
     await bad.signIn(BEE);
     // Their browser asks a program on their own computer, where there's none
-    const back = await comeBack(await bad.linkFor(), '100', theirs);
+    const at = new URL(await theirs.leadsTo(await bad.linkFor())).searchParams.get('state');
+    const comesBack = `/api/auth/discord/callback?code=100&state=${at}`;
+    const back = await theirs.leadsTo(comesBack);
     expect(back).toStartWith('http://127.0.0.1:5000/?grant=');
+    // Nor once more, when nothing answers there: it says yes to nothing by itself
+    expect(await theirs.leadsTo(comesBack)).toStartWith('http://127.0.0.1:5000/?grant=');
     expect((await bad.account()).connected).toEqual({ discord: false, steam: true });
     // Nobody is signed in there by it either, and what it brought is no good for others
     expect(await theirs.account()).toMatchObject({ status: 'guest' });
@@ -509,7 +513,7 @@ describe.skipIf(!url)('Steam', () => {
           method: 'POST',
           redirect: 'manual',
           headers: { Origin: ORIGIN, Cookie: `session=${theirs.cookies.get('session')}` },
-          body: new URLSearchParams({ code, account: id, answer: 'yes' }),
+          body: new URLSearchParams({ code, account: id, answer: 'yes', compared: 'yes' }),
         });
         expect(answered.headers.get('Location')).toBe(`${ORIGIN}/link/done`);
       };

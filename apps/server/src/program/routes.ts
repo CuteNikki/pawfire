@@ -5,7 +5,7 @@ import { readBody } from '../accounts/requests';
 import { addressOf, areApart } from '../address';
 import { answer, goTo, onlyFrom, safely, type Asked, type Handler, type Routes } from '../http';
 import { perMinute } from '../rate-limit';
-import { LINK, lookRoutes, pages } from './pages';
+import { COMPARED, LINK, lookRoutes, pages } from './pages';
 import { DEVICES, LASTS, readCode, SignIns, type Device } from './sign-ins';
 
 /** How often the program should ask whether its player has said yes, in seconds. */
@@ -177,8 +177,17 @@ export function programRoutes(setup: ProgramSetup): Routes {
         const address = whereIs(request, server);
         if (wrongCodes.isOver(address)) return page.typeCode('often');
         const isAllowed = form.get('answer') === 'yes';
-        const here = about(request);
-        if (isAllowed && here.isHere && here.code === code) return handOver(request, code, account.id);
+        // Whoever hasn't seen the code can only let in the program on their own computer, however often they press: another one could
+        // belong to anybody
+        if (isAllowed && !form.has(COMPARED)) {
+          const here = about(request);
+          const before = signIns.stateFor(code, account.id);
+          if (before === 'handed' || (here.isHere && here.code === code)) return handOver(request, code, account.id);
+          if (before === 'in') return goTo(`${origin}${LINK}/done`);
+          // To the page with the code
+          request.cookies.set(CODE, code, { ...cookie, maxAge: LASTS });
+          return goTo(`${origin}${LINK}`);
+        }
         if (isAllowed && !signIns.accept(code, account.id)) {
           wrongCodes.add(address);
           forget(request);

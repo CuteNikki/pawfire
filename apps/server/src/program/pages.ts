@@ -6,6 +6,9 @@ import { DEVICES, type SignIn } from './sign-ins';
 /** Where players say yes to signing in with the program. It's short, as they have to type it on another device. */
 export const LINK = '/link';
 
+/** Only the page that shows the code and asks whether it's the same has this in its form. */
+export const COMPARED = 'compared';
+
 /** What someone has to have in their browser for these pages, all from here but the picture at Discord. No scripts at all. */
 const POLICY = [
   "default-src 'none'",
@@ -165,6 +168,7 @@ export function pages({ website }: { website: string | null }) {
           <form method="post" action="${LINK}/answer" class="answers">
             <input type="hidden" name="code" value="${signIn.code}" />
             <input type="hidden" name="account" value="${account.id}" />
+            <input type="hidden" name="${COMPARED}" value="yes" />
             <button name="answer" value="yes" class="primary">Yes, sign in</button>
             <button name="answer" value="no">No</button>
           </form>

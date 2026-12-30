@@ -111,7 +111,7 @@ export class SignIns {
     return signIn && signIn.account === null && signIn.until > this.now() ? signIn : null;
   }
 
-  /** Someone lets the program into their account, and nobody else can after that. */
+  /** Someone who has compared the code lets the program into their account, and nobody else can after that. */
   accept(code: string, account: string) {
     const signIn = this.codes.get(code);
     if (!signIn || signIn.until <= this.now()) return false;
@@ -129,6 +129,13 @@ export class SignIns {
     const grant = newGrant();
     signIn.handed = { hash: hash(grant), account };
     return { grant, port: signIn.port };
+  }
+
+  /** Whether it was already handed to the program on this account's computer, or has let it in. For those who press twice. */
+  stateFor(code: string, account: string) {
+    const signIn = this.codes.get(code);
+    if (signIn?.account === account) return 'in';
+    return this.find(code)?.handed?.account === account ? 'handed' : null;
   }
 
   /** It isn't theirs, so nobody can say yes to it anymore. */
