@@ -237,7 +237,7 @@ static func set_party(action: String, to := {}) -> void:
 static func who_sees(text: String) -> Dictionary:
 	var state := UiState.the
 	var to: String = state.whisper_to.get("id", "")
-	var is_on: bool = text.strip_edges() and not text.begins_with("/") and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to))
+	var is_on: bool = text.strip_edges() and not text.begins_with("/") and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to) and Ui.game.relation_to(to) != "blocked")
 	return { on = is_on, to = to if is_on else "" }
 
 # Whether nobody would hear of what was typed, see Commands.read
@@ -355,7 +355,7 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) -> Dictionary:
 	var state := UiState.the
 	var keep := { text = line, closes = false }
-	if to and Ui.game.relation_to(to.id) == "blocked":
+	if to and "blocked" in [Ui.game.relation_to(to.id), Ui.game.relation_to(to.get("friend", ""))]:
 		Ui.game.add_about(to.id, to.name, BLOCKED, "error")
 		return keep
 	if is_asked: state.change({ &"whisper_to": to, &"to_party": false })

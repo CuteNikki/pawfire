@@ -41,6 +41,8 @@ func run() -> void:
 	await is_shown("end_it_elsewhere")
 	await keep_secrets()
 	await is_shown("keep_secrets")
+	await block_a_reader()
+	await is_shown("block_a_reader")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await have_help_with_a_camp()
@@ -537,6 +539,38 @@ func keep_secrets() -> void:
 	type(bee, "/friend accept Ada")
 	await until(func() -> bool: return ada.friends.friends.size() == 1, "friends again")
 
+# From the moment they are blocked, wherever they go
+func block_a_reader() -> void:
+	const TEXTS := ["right away", "still here", "after they left", "after they came back"]
+	var others := []
+	for session: Session in [ada, bee, dev]: session.heard.connect(func(event: Dictionary, _arrived: float) -> void: if event.type in ["chat", "party-chat"] and event.text in TEXTS: others.append(event.text))
+	var refused := func(what: String) -> void: is_equal([ChatTalk.send(what), UiState.the.whisper_to.name], [{ text = what, closes = false }, "Cat"], "'%s' stays in the field" % what)
+	await until(func() -> bool: return ada.players.has(cat.you), "Cat is here")
+	is_equal(ChatTalk.send("/w cat hi"), { text = "", closes = true }, "picked")
+	await says(cat, "hi")
+	ada.friend_calls.block_player(cat.you, "Cat")
+	refused.call(TEXTS[0])
+	is_equal(ChatTalk.who_sees("psst").on, false, "nor do they see that Ada writes")
+	await says(ada, "You blocked Cat for a day, as they play without an account")
+	refused.call(TEXTS[1])
+	await until(func() -> bool: return ada.friends.get("blocked", []).size() == 1, "on the list")
+	refused.call(TEXTS[1])
+	var was := cat.you
+	cat.leave()
+	await until(func() -> bool: return not ada.players.has(was), "Cat left")
+	refused.call(TEXTS[2])
+	cat.join({})
+	await until(func() -> bool: return ada.players.has(cat.you), "Cat came back")
+	refused.call(TEXTS[3])
+	await create_timer(0.3).timeout
+	is_equal([others, lines_of(cat).filter(func(line: String) -> bool: return line in TEXTS)], [[], []], "nobody reads any of it")
+	ChatTalk.write_to_everyone()
+	await ada.friend_calls.unblock(ada.friends.blocked[0].id)
+	await until(func() -> bool: return ada.friends.blocked.is_empty(), "not anymore")
+	is_equal(ChatTalk.send("/w cat hello again"), { text = "", closes = true }, "so Ada can write to them")
+	await says(cat, "hello again")
+	ChatTalk.write_to_everyone()
+
 func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code
 	for session: Session in [ada, cat, bee]: session.join({ code = code, name = "" })
@@ -552,7 +586,12 @@ func keep_someone_out() -> void:
 	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
 	is_equal([kept.size(), kept[0].name, kept[0].isGuest], [1, "Cat", true], "who can't come")
 	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can again")
+	# Also by the friendship, which is what they go by when they are somewhere else
+	var friend: String = ada.friends.friends[0].id
+	UiState.the.write_to({ id = friend, name = "Bee", friend = friend })
 	type(ada, "/block @bee")
+	is_equal(ChatTalk.send("for a friend").closes, false, "nothing goes to a friend who is blocked")
+	ChatTalk.write_to_everyone()
 	await says(ada, "You blocked Bee")
 	await until(func() -> bool: return ada.friends.blocked.size() == 1 and ada.friends.friends.is_empty(), "no friend anymore")
 	type(ada, "/unblock bee")
