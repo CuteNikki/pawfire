@@ -1,3 +1,5 @@
+import type { Button, Gesture } from '@/components/site/prompt';
+
 import { LIMITS } from './facts';
 import type { Icon } from './facts';
 
@@ -8,19 +10,30 @@ export interface Step {
 
 export interface ControlRow {
   action: string;
-  /** The keys, buttons or gestures for it. Any one of them does it. */
+  /** The keys for it. Any one of them does it. */
   keys: readonly string[];
-  /** What the same buttons are called on a PlayStation controller, where that's different. */
-  playstation?: readonly string[];
 }
 
-export interface ControlTable {
-  id: 'keyboard' | 'controller' | 'phone';
+export interface ButtonRow {
+  action: string;
+  /** Which one of a controller. */
+  button: Button;
+}
+
+/** What fingers do for it, or a button of the game, and where that is. */
+export type TouchRow = { action: string; where: string } & (
+  | { gesture: Gesture; /** Whether it's for the left hand. */ isLeft?: boolean }
+  | { icon: Icon; /** What it looks like, for those who can't see it. */ look: string }
+);
+
+interface Table<Id extends string, Row> {
+  id: Id;
   title: string;
   icon: Icon;
-  rows: readonly ControlRow[];
+  rows: readonly Row[];
   note: string;
 }
+export type ControlTable = Table<'keyboard', ControlRow> | Table<'controller', ButtonRow> | Table<'phone', TouchRow>;
 
 export interface Section {
   id: string;
@@ -143,48 +156,44 @@ export const CONTROLS: readonly ControlTable[] = [
     title: 'Controller',
     icon: 'Gamepad2',
     rows: [
-      { action: 'Walk', keys: ['Left stick'] },
-      { action: 'Look around', keys: ['Right stick'] },
-      { action: 'Run', keys: ['RT'], playstation: ['R2'] },
-      { action: 'Jump, or get up', keys: ['A'], playstation: ['Cross'] },
-      {
-        action: 'Crouch, go back, or say yes to a hug or to food',
-        keys: ['B'],
-        playstation: ['Circle'],
-      },
-      { action: "Use what's in front of you", keys: ['X'], playstation: ['Square'] },
-      { action: "Do something with who's next to you", keys: ['Y'], playstation: ['Triangle'] },
-      { action: 'Emotes and dances', keys: ['LB'], playstation: ['L1'] },
-      { action: 'Lantern or torch', keys: ['RB'], playstation: ['R1'] },
-      { action: 'Talk to those nearby (hold)', keys: ['LT'], playstation: ['L2'] },
-      { action: 'Talk to your party (hold)', keys: ['D-pad left'] },
-      { action: 'Make a snowball, and throw it', keys: ['D-pad right'] },
-      { action: 'Zoom', keys: ['D-pad up', 'D-pad down'] },
-      { action: "See who's here", keys: ['View'], playstation: ['Create'] },
-      { action: 'Menu', keys: ['Menu'], playstation: ['Options'] },
+      { action: 'Walk', button: 'left_stick' },
+      { action: 'Look around', button: 'right_stick' },
+      { action: 'Run', button: 'r2' },
+      { action: 'Jump, or get up', button: 'south' },
+      { action: 'Crouch, go back, or say yes to a hug or to food', button: 'east' },
+      { action: "Use what's in front of you", button: 'west' },
+      { action: "Do something with who's next to you", button: 'north' },
+      { action: 'Emotes and dances', button: 'l1' },
+      { action: 'Lantern or torch', button: 'r1' },
+      { action: 'Talk to those nearby (hold)', button: 'l2' },
+      { action: 'Talk to your party (hold)', button: 'left' },
+      { action: 'Make a snowball, and throw it', button: 'right' },
+      { action: 'Zoom', button: 'up_down' },
+      { action: "See who's here", button: 'view' },
+      { action: 'Menu', button: 'menu' },
     ],
-    note: 'Connect it and press any button. The game then shows the names of your own buttons.',
+    note: 'Connect it and press any button. The game then shows the buttons of yours, also those of Nintendo and Steam.',
   },
   {
     id: 'phone',
     title: 'Phone and tablet',
     icon: 'Smartphone',
     rows: [
-      { action: 'Walk', keys: ['Left thumb'] },
-      { action: 'Run', keys: ['Push further'] },
-      { action: 'Look around', keys: ['Right thumb'] },
-      { action: 'Zoom', keys: ['Two fingers'] },
-      { action: 'Do something with someone', keys: ['Tap their name'] },
-      { action: 'Sit, fish, cook and more', keys: ['Tap what the game offers'] },
-      { action: 'Jump', keys: ['Arrow up, bottom right'] },
-      { action: 'Crouch (tap again to crawl)', keys: ['Arrow down, bottom right'] },
-      { action: 'Make a snowball, and throw it', keys: ['Snowflake, bottom right'] },
-      { action: 'Emotes and dances', keys: ['Smiley, top right'] },
-      { action: 'Lantern or torch', keys: ['Flame, top right'] },
-      { action: 'Microphone on or off', keys: ['Microphone, top right'] },
-      { action: 'Chat', keys: ['Speech bubble, top right'] },
-      { action: "See who's here", keys: ['Number of players, top right'] },
-      { action: 'Menu', keys: ['Three lines, top right'] },
+      { action: 'Walk', gesture: 'drag', isLeft: true, where: 'Left thumb' },
+      { action: 'Run', gesture: 'drag', isLeft: true, where: 'Push further' },
+      { action: 'Look around', gesture: 'drag', where: 'Right thumb' },
+      { action: 'Zoom', gesture: 'pinch', where: 'Two fingers' },
+      { action: 'Do something with someone', gesture: 'tap', where: 'Tap their name' },
+      { action: 'Sit, fish, cook and more', gesture: 'tap', where: 'Tap what the game offers' },
+      { action: 'Jump', icon: 'ChevronsUp', look: 'Arrow up', where: 'Bottom right' },
+      { action: 'Crouch (tap again to crawl)', icon: 'ChevronsDown', look: 'Arrow down', where: 'Bottom right' },
+      { action: 'Make a snowball, and throw it', icon: 'Snowflake', look: 'Snowflake', where: 'Bottom right' },
+      { action: 'Emotes and dances', icon: 'FaceSlightlySmiling', look: 'Smiley', where: 'Top right' },
+      { action: 'Lantern or torch', icon: 'Flame', look: 'Flame', where: 'Top right' },
+      { action: 'Microphone on or off', icon: 'Mic', look: 'Microphone', where: 'Top right' },
+      { action: 'Chat', icon: 'MessageCircle', look: 'Speech bubble', where: 'Top right' },
+      { action: "See who's here", icon: 'Users', look: 'Number of players', where: 'Top right' },
+      { action: 'Menu', icon: 'Menu', look: 'Three lines', where: 'Top right' },
     ],
     note: 'Left-handed? In Settings > Controls, you can swap the thumbs and make the buttons bigger.',
   },

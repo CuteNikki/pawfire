@@ -80,10 +80,10 @@ static func fitting(says: Callable, room: float) -> String:
 	return says.call(1)
 
 func _button(words: String, does: Callable, action: StringName, which: StringName, kind := &"Soft", is_off := false) -> Dictionary:
-	var key: Variant = KeyCap.action(action, which) if action else null
-	var ink := &"foreground" if kind == &"Soft" else &"white" if kind == &"SoftDanger" else &"primary-foreground"
+	var on := StringName(kind.trim_prefix("Soft"))
+	var key: Variant = KeyCap.action(action, which, on) if action else null
 	return H.of(UiButton, { &"theme_type_variation": StringName(kind + "Key") if key else kind, &"focus_mode": FOCUS_NONE, &"least": Vector2(0, 32), &"is_off": is_off, &"accessibility_name": words },
-		H.row([key, H.label(words, &"Bold", { &"theme_override_colors/font_color": Ui.color(ink) })], 6), { &"pressed": does })
+		H.row([key, H.label(words, &"Bold", { &"theme_override_colors/font_color": Ui.color(KeyCap.COLORS[on][0]) })], 6), { &"pressed": does })
 
 func render() -> Variant:
 	var board := UiState.the.board

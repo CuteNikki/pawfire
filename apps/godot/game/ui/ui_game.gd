@@ -167,7 +167,7 @@ func say_to_friend(_text: String, _friend: String) -> void: pass
 func say_to_party(_text: String) -> void: pass
 # Something that only the player reads
 func add_line(title: String, text: String, tone := "") -> void:
-	var line := { key = Time.get_ticks_usec(), from = {}, who = {}, title = title, parts = [{ text = text, mention = false }], tone = tone }
+	var line := { key = Time.get_ticks_usec(), from = {}, who = {}, title = title, parts = [{ text = text, mention = false }], tone = tone, at = Time.get_ticks_msec() }
 	UiState.the.change({ &"chat": UiState.the.chat + [line] })
 # The same about someone, next to their face. Their name goes where the text has {name}. `id` is theirs at the camp, in the
 # party, or that of a friendship or an invite.

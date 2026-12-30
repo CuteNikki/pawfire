@@ -65,6 +65,45 @@ func _do(words: String) -> void:
 		Settings.change({ StringName(words.trim_prefix("set=").get_slice("/", 0)): StringName(words.get_slice("/", 1)) })
 		await get_tree().create_timer(0.8).timeout
 		return
+	# Those of the number pad for walking, as they have long names: keys=numbers, or keys=usual again
+	if words.begins_with("keys="):
+		var numbers := { &"forward": KEY_KP_8, &"left": KEY_KP_4, &"back": KEY_KP_5, &"right": KEY_KP_6 }
+		Settings.change({ &"keys": Keys.USUAL.merged(numbers, true) if words == "keys=numbers" else Keys.USUAL.duplicate() })
+		await get_tree().create_timer(0.3).timeout
+		return
+	# What they play with: device=keys, device=pad or device=touch
+	if words.begins_with("device="):
+		Ui.root.set_device(StringName(words.trim_prefix("device=")))
+		await get_tree().create_timer(0.5).timeout
+		return
+	# Down to where these words are at the top of what scrolls, such as to=Button_icons
+	if words.begins_with("to="):
+		var said := words.trim_prefix("to=").replace("_", " ")
+		for one: Label in get_tree().root.find_children("*", "Label", true, false):
+			var scroll := one.get_parent()
+			while scroll and not scroll is ScrollContainer: scroll = scroll.get_parent()
+			if one.text == said and scroll and one.is_visible_in_tree(): scroll.scroll_vertical += int(one.global_position.y - scroll.global_position.y) - 16
+		await get_tree().create_timer(0.3).timeout
+		return
+	# The button whose name begins with these words, for one that also says what's picked, such as press=Button_icons
+	if words.begins_with("press="):
+		var begins := words.trim_prefix("press=").replace("_", " ")
+		for one: UiButton in get_tree().root.find_children("*", "UiButton", true, false): if one.accessibility_name.begins_with(begins): one.pressed.emit()
+		await get_tree().create_timer(0.5).timeout
+		return
+	# Someone who asks the player into their party, while nobody else wants anything: party=ask
+	if words == "party=ask":
+		UiState.the.change({ &"party": {}, &"neighbor": {}, &"party_invites": [{ id = "p2", name = "Biscuit", look = UiExample.fox }] })
+		await get_tree().create_timer(0.3).timeout
+		return
+	# What to press for something, for someone new, such as hint=walk
+	if words.begins_with("hint="):
+		for row: HintRow in get_tree().root.find_children("*", "HintRow", true, false):
+			row._now = StringName(words.trim_prefix("hint="))
+			row._began = row._time
+			row.rerender()
+		await get_tree().create_timer(0.3).timeout
+		return
 	# A key, such as key=81
 	if words.begins_with("key="):
 		for is_down: bool in [true, false]:
