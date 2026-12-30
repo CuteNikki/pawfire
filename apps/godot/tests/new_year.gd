@@ -13,6 +13,7 @@ func run() -> void:
 	midnight()
 	at_the_camp()
 	in_the_sky()
+	await in_the_menu()
 
 # What the player's clock says, as a moment on the calendar
 func moment(text: String) -> float:
@@ -118,3 +119,18 @@ func in_the_sky() -> void:
 	is_true(fireworks.rockets.all(func(one: Fireworks.Rocket) -> bool: return one.at < AT * 3.0 + 4000.0), "the rest of the row stays away when New Year ends meanwhile")
 	fireworks.free()
 	other.free()
+
+# The sky's clock goes on there, or fireworks would stand still for someone who picked the night
+func in_the_menu() -> void:
+	var session := Session.new(Storage.new("user://test-new-year"), "http://127.0.0.1:1")
+	root.add_child(session)
+	var world := World.new(session)
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(world)
+	world._follow_sky()
+	var before := world.heaven.now
+	await create_timer(0.1).timeout
+	world._follow_sky()
+	is_true(world.heaven.now > before, "the sky's clock goes on in the menu")
+	world.free()
+	session.free()

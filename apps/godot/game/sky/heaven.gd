@@ -108,7 +108,6 @@ var _wanted := ""
 var _prepared := ""
 # Whether that's another camp than a moment ago, where nothing is left of the sky before
 var _has_arrived := false
-var _celebrated_at := NAN
 var dome := ShaderMaterial.new()
 var islands := MeshInstance3D.new()
 var islands_material := ShaderMaterial.new()
@@ -246,12 +245,11 @@ func celebrate() -> void:
 		fireworks = Fireworks.new()
 		add_child(fireworks)
 	if fireworks: fireworks.update(now, dark, particles, is_new_year)
-	# Those in the air burn out first, but for that the clock has to go on, which it doesn't in the menu
-	if fireworks and not is_new_year and (not fireworks.rockets or _has_arrived or now == _celebrated_at):
+	# Those in the air burn out first
+	if fireworks and not is_new_year and (not fireworks.rockets or _has_arrived):
 		fireworks.queue_free()
 		fireworks = null
 	_has_arrived = false
-	_celebrated_at = now
 	if (_prepared == "valentines") != (hearts != null):
 		if hearts:
 			hearts.queue_free()

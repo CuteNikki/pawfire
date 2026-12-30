@@ -990,6 +990,7 @@ func _follow_sky() -> void:
 	if session.camp:
 		heaven.follow({ time = session.camp.time, weather = session.camp.weather, season = session.camp.season }, session.now(), own)
 		return
+	heaven.now = session.now()
 	heaven.hour = own.get("hour", MenuView.HOUR)
 	heaven.season = season_seen()
 	heaven.weather = own.get("weather", "clear")
