@@ -93,7 +93,7 @@ func _tell_writing() -> void:
 
 func _type(text: String) -> void:
 	_text = text
-	if not text: ChatTalk.meant = ""
+	if not text: ChatTalk.meant = {}
 	_picked = 0
 	_closed_for = null
 	rerender()
@@ -149,7 +149,7 @@ func _on_key(event: InputEvent) -> void:
 func _enter(one: Dictionary) -> bool:
 	# A name that's already there is ready to be sent
 	if one.get("whole", false):
-		if _picked > 0: ChatTalk.meant = one.someone.id
+		if _picked > 0: ChatTalk.meant = one.someone
 		return false
 	# Nothing was picked yet, so it only asks
 	if _picked == 0 and Commands.is_question(_text): return false

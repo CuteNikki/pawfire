@@ -15,8 +15,8 @@ const FAILED := "That didn't work. Try again in a moment."
 # The commands that are about someone at the camp
 const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
-# The id of whom the player picked for the line they write, see Commands
-static var meant := ""
+# Whom the player picked for the line they write, see Commands
+static var meant := {}
 
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
@@ -344,7 +344,7 @@ static func suggest(typed: String) -> Array[Dictionary]:
 
 # Finishes the typed text with one of them: { text, at: where the cursor goes, closes }
 static func complete(picked: Dictionary, typed: String, rest: String) -> Dictionary:
-	if picked.kind in ["person", "mention"]: meant = picked.someone.id
+	if picked.kind in ["person", "mention"]: meant = picked.someone
 	var write := func(text: String, at := -1, closes := false) -> Dictionary: return { text = text, at = text.length() if at < 0 else at, closes = closes }
 	match picked.kind:
 		"whisper":

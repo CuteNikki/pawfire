@@ -155,7 +155,7 @@ func refused() -> void:
 	_press(KEY_DOWN)
 	_press(KEY_ENTER)
 	is_equal(Ui.game.blocked, ["c"], "whoever was picked")
-	is_equal(ChatTalk.meant, "", "which only counts for that line")
+	is_equal(ChatTalk.meant, {}, "which only counts for that line")
 	chat.open("/block @Bee")
 	await _types(chat, "/block @B")
 	chat._complete(chat._suggested()[1])

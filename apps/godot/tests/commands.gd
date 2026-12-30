@@ -121,8 +121,29 @@ func same_names() -> void:
 	var others := [{ id = "1", name = "Mochi" }, { id = "2", name = "mochi" }, { id = "3", name = "Mo" }]
 	for typed: String in ["/block @Mochi", "/w @Mochi psst", "/friend @Mochi", "/party invite @mochi", "/volume @Mochi 50"]:
 		is_equal(Commands.read(typed, others), { error = "There is more than one Mochi. Type @ and pick the right one from the list" }, typed)
-		is_equal(Commands.read(typed, others, Commands.NOBODY.merged({ meant = "2" }, true)).get("to"), others[1], typed + " for the one who was picked")
+		is_equal(Commands.read(typed, others, Commands.NOBODY.merged({ meant = others[1] }, true)).get("to"), others[1], typed + " for the one who was picked")
 	is_equal(Commands.read("/block @Mo", others).get("to"), others[2], "a name that only begins the same")
+	one_of_them_asked()
+
+# A yes is only for the one who asked, whatever the other one is called
+func one_of_them_asked() -> void:
+	var asker := { id = "p1", name = "Bee", friend = "f1" }
+	var other := { id = "p2", name = "Bee" }
+	var asking := { id = "f1", name = "Bee", player = "p1" }
+	var invite := { id = "a party", name = "Bee", player = "p1", friend = "f1" }
+	var asked := Commands.NOBODY.merged({ asking = [asking], invites = [invite] }, true)
+	for way: Array in [["friend", "accept", asking, "add"], ["party", "join", invite, "invite"]]:
+		var line := "/%s @Bee" % way[0]
+		is_true(Commands.read(line, [asker, other], asked).get("error", "").begins_with("There is more than one Bee"), line + " asks which one")
+		for one: Array in [[way[2], way[1], way[2]], [asker, way[1], way[2]], [other, way[3], other]]:
+			is_equal(Commands.read(line, [asker, other], asked.merged({ meant = one[0] }, true)), { name = way[0], action = one[1], to = one[2] }, "%s for %s" % [line, one[0]])
+		is_equal(Commands.read(line, [asker], asked), { name = way[0], action = way[1], to = way[2] }, line + " with only one of them")
+	is_equal(Commands.people_for_party("join", [asker, other], asked).people, [invite, other], "nobody is there twice, nor missing")
+	# Once the one who asks is at another camp
+	invite.player = null
+	is_equal(Commands.people_for_party("join", [other], asked.merged({ elsewhere = [{ id = "f1", name = "Bee", friend = "f1" }] }, true)).people, [invite, other], "also from elsewhere")
+	# Older servers only say what they are called
+	is_equal(Commands.people_for_party("join", [asker], asked.merged({ invites = [{ id = "a party", name = "Bee" }] }, true)).people.size(), 1, "nor twice with an older server")
 
 func line(from: String, title := "") -> Dictionary:
 	return { key = 0, from = { name = from, player = from, look = {} } if from else {}, who = {}, title = title, parts = [], tone = "" }
