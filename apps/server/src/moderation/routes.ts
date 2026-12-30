@@ -147,7 +147,8 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
         const because = parseReport(body);
         if (!from || !because || typeof body['player'] !== 'string') return nobody();
         if (isTooOften(from)) return answer({ error: 'too often' }, 429);
-        return answer({ result: await moderation.report(from, body['player'], because) });
+        const result = await moderation.report(from, body['player'], because);
+        return result === 'too many' ? answer({ error: 'too often' }, 429) : answer({ result });
       }),
     },
     '/api/camps/:code/kept-out': {

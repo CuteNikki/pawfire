@@ -299,7 +299,7 @@ export class Friends {
     return account !== null && other !== null && this.known.get(account)?.muted.has(other) === true;
   }
 
-  /** Whether one of two players has blocked the other, so that they can't pat or hug each other. */
+  /** Whether one of two players has blocked the other, so that neither can do anything with the other. */
   areApart(player: string, to: string) {
     const [one, other] = [this.visits.get(player), this.visits.get(to)];
     return one !== undefined && other !== undefined && (this.hasBlocked(one, other) || this.hasBlocked(other, one));
