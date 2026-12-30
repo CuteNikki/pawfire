@@ -98,6 +98,8 @@ func home_screen() -> void:
 	is_equal([played, music.piece], [[&"home"], &"home"], "the home screen has music, once")
 	is_near(music._player.volume_linear, Music.LEVEL, "as loud as it should be", 1e-4)
 	is_equal(String(music._player.bus), "music", "with a volume of its own")
+	# Only its number, as holding on to it would keep it
+	var first := music._player.stream.get_instance_id()
 	home.is_talking = true
 	await pass_time(0.5, home)
 	is_near(music._player.volume_linear, Music.LEVEL * Music.BEHIND_VOICES, "quiet while someone talks", 1e-4)
@@ -109,8 +111,11 @@ func home_screen() -> void:
 	is_true(music._player.volume_linear < Music.LEVEL * 0.6 and music._player.volume_linear > 0, "it fades out at a camp")
 	await pass_time(1.5, camp)
 	is_equal(music.piece, &"", "and ends")
+	# In real time, for whatever plays it to let go of it
+	await create_timer(0.5).timeout
 	await pass_time(8.0, home)
 	is_equal(played, [&"home", &"home"], "back home, it begins again")
+	is_true(music._player.stream.get_instance_id() == first, "and is the very same one, as browsers keep each one they get for good")
 
 func volume_off() -> void:
 	Sounds.change({ &"music_volume": 0 })

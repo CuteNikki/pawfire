@@ -57,6 +57,9 @@ var _voice: Voice
 var _has_begun := false
 var _player: AudioStreamPlayer
 var _is_leaving := false
+# What has been loaded. The browser unpacks every stream it hasn't seen yet, some 10 to 40 MB, and never lets go of one again: a piece
+# that was loaded once more each time would be another one to it.
+var _kept: Dictionary[StringName, AudioStream] = {}
 # How much of it there is, from 0 to 1: as it comes and goes, and next to voices
 var _shown := 0.0
 var _behind := 1.0
@@ -156,7 +159,7 @@ func _start(name: StringName) -> void:
 	# The browser gets it a while after everything else
 	if not ResourceLoader.exists(MADE % name): return
 	# It takes a moment to load, and nobody should see that
-	if ResourceLoader.load_threaded_request(MADE % name) != OK: return
+	if not _kept.has(name) and ResourceLoader.load_threaded_request(MADE % name) != OK: return
 	piece = name
 	_shown = 0.0
 	_is_leaving = false
@@ -165,8 +168,10 @@ func _play(seconds: float, now: Now) -> void:
 	_behind = move_toward(_behind, BEHIND_VOICES if now.is_talking else 1.0, seconds * (1.0 - BEHIND_VOICES) / (BACKS_OFF if now.is_talking else COMES_BACK))
 	if not piece: return
 	if _player == null:
-		if ResourceLoader.load_threaded_get_status(MADE % piece) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
-		var stream: AudioStream = ResourceLoader.load_threaded_get(MADE % piece)
+		if not _kept.has(piece):
+			if ResourceLoader.load_threaded_get_status(MADE % piece) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+			_kept[piece] = ResourceLoader.load_threaded_get(MADE % piece)
+		var stream := _kept[piece]
 		if stream == null or _is_leaving:
 			_end()
 			return
