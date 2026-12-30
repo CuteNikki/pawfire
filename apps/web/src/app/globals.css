@@ -30,13 +30,6 @@
   --ember: var(--primary);
   --ring: var(--primary);
 
-  /* The meadow someone stands on to be dressed */
-  --sky-from: #e4eef0;
-  --sky-to: #fdf0dd;
-  --meadow-far: #cfe3b4;
-  --meadow-near: #b4d28f;
-  --meadow-shade: #94b86e;
-
   --night: #0c193d;
   --night-deep: #0a1230;
   --night-foreground: #fff6ea;
@@ -73,11 +66,6 @@
 
   --sky-foreground: #fff6ea;
   --sky-behind: #2f2a4d;
-  --sky-from: #2a2f52;
-  --sky-to: #594b69;
-  --meadow-far: #46604f;
-  --meadow-near: #3a5245;
-  --meadow-shade: #2c4038;
 }
 
 /* Waves cut off the water above it */
@@ -101,8 +89,6 @@ html:has([data-night]) footer {
   --color-ember: var(--ember);
   --color-ring: var(--ring);
   --color-sky: var(--sky-foreground);
-  --color-sky-from: var(--sky-from);
-  --color-sky-to: var(--sky-to);
   --color-night: var(--night);
   --color-night-deep: var(--night-deep);
   --color-night-foreground: var(--night-foreground);

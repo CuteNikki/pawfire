@@ -16,6 +16,8 @@ import {
   PARTY_SIZE,
   SPECIES,
 } from '../../../../packages/shared/src';
+import NAMES from '../lib/outfits.json';
+import { OUTFITS_OF, PLACES } from '../lib/places';
 import * as facts from './facts';
 import * as features from './features';
 import * as guide from './guide';
@@ -69,6 +71,16 @@ test('every film and picture is there', () => {
       expect(existsSync(join(PICTURES, `${film}${ending}`))).toBe(true);
   }
   for (const picture of Object.keys(facts.PICTURES)) expect(existsSync(join(PICTURES, `${picture}.webp`))).toBe(true);
+});
+
+test('every place to dress someone at is there, for outfits that exist', () => {
+  for (const place of PLACES)
+    for (const time of ['day', 'night'])
+      for (const ending of ['.av1.mp4', '.mp4', '.webp'])
+        expect(existsSync(join(PICTURES, `place-${place}-${time}${ending}`))).toBe(true);
+  const outfits = Object.values(OUTFITS_OF).flat();
+  expect(new Set(outfits).size).toBe(outfits.length);
+  for (const outfit of outfits) expect(Object.values(NAMES).flat()).toContain(outfit);
 });
 
 test('the pages are as long as they should be', () => {

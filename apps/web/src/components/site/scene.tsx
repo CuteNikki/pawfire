@@ -3,7 +3,7 @@ import Image, { type ImageProps } from 'next/image';
 
 import { newest } from '@/lib/pictures';
 
-/** One of the places the pages begin with, by day on light pages and by night on dark ones. */
+/** A film's first picture, `name-day` or `name-night`: a place of the game, by day on light pages and by night on dark ones. */
 export const Scene = ({
   name,
   className,
@@ -13,7 +13,7 @@ export const Scene = ({
   (['day', 'night'] as const).map((time) => (
     <Image
       key={time}
-      src={newest(`/pictures/page-${name}-${time}.webp`)}
+      src={newest(`/pictures/${name}-${time}.webp`)}
       width={2560}
       height={1066}
       loading='lazy'

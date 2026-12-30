@@ -34,7 +34,7 @@ function Part({ chapter: { id, title, text, points, film }, isTurned }: { chapte
   ) : (
     id === 'character' && (
       <Scene
-        name='characters'
+        name='page-characters'
         alt='A cat, a raccoon and a dog in clothes, in front of the campfire'
         sizes={`(min-width: 64rem) ${rems(70)}, 200vw`}
         className='aspect-16/10 w-full rounded-xl object-[78%_100%]'
