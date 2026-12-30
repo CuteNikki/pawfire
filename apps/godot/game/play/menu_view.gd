@@ -109,7 +109,8 @@ func _look_at_them(stays := false) -> void:
 	if is_dressing():
 		var others := Here.extras.in_season(StringName(world.season_seen())) if Here.extras else Extras.NONE
 		var heads := PackedVector3Array(world.others.values().filter(func(one: RemoteAvatar) -> bool: return one.visible).map(func(one: RemoteAvatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE))
-		to = ViewAside.on_them(orbit, eyes(), player.eyes(), Vector3(player.body.x, player.body.y, player.body.z), facing, Vector2(to.x, PITCH), others, heads, Vector2(orbit.yaw, orbit.pitch) if stays else Vector2.INF)
+		var hidden := ViewAside.HIDDEN_ON_PHONES if Ui.is_narrow() or Ui.is_flat() else ViewAside.HIDDEN
+		to = ViewAside.on_them(orbit, eyes(), player.eyes(), Vector3(player.body.x, player.body.y, player.body.z), facing, Vector2(to.x, PITCH), others, heads, Vector2(orbit.yaw, orbit.pitch) if stays else Vector2.INF, hidden)
 	orbit.yaw += angle_difference(orbit.yaw, to.x)
 	orbit.pitch = to.y
 

@@ -178,11 +178,13 @@ const FRONT_HIGHER: Array[float] = [0.0, 0.1, 0.2, 0.3]
 const FLAMES_WIDE := 0.8
 const FLAMES_HIGH := 1.5
 
-# Where to look for them, as parts of the way up from their feet to their eyes, which are far up in their large heads: feet, hips, chest,
-# right below their chin, mouth and eyes
-const BODY: Array[float] = [0.1, 0.25, 0.45, 0.54, 0.75, 1.0]
-# How much worse it is if that's hidden. The face is worth more than all they wear.
-const HIDDEN: Array[float] = [0.15, 0.25, 0.4, 2.0, 2.0, 2.0]
+# Where to look for them: how far to the side, in metres, and which part of the way up from their feet to their eyes, which are far up in
+# their large heads. Feet, hips, both sides of a jacket, chest, right below their chin, mouth and eyes.
+const BODY: Array[Vector2] = [Vector2(0, 0.1), Vector2(0, 0.25), Vector2(-0.16, 0.35), Vector2(0.16, 0.35), Vector2(0, 0.45), Vector2(0, 0.54), Vector2(0, 0.75), Vector2(0, 1)]
+# How much worse it is if that's hidden. The face is worth more than all they wear. On phones, where there's little else to see, all of a
+# jacket counts.
+const HIDDEN: Array[float] = [0.15, 0.25, 0.0, 0.0, 0.4, 2.0, 2.0, 2.0]
+const HIDDEN_ON_PHONES: Array[float] = [0.15, 0.4, 0.4, 0.4, 0.4, 2.0, 2.0, 2.0]
 # And how much worse another view is than the usual one, for every radian and at all. For legs alone it only goes a little.
 const TURNED := 0.5
 const UNUSUAL := 0.25
@@ -201,8 +203,8 @@ const WIDE_AS := 0.35
 # From where to see someone, as the yaw and how high up: as `usual` if nothing is in front of their face and little in front of the rest of
 # them. Or else from where no fire, tree, table or anyone of `heads` is in front of their face, and as little as possible in front of what
 # they wear, not too far from `facing`, where that is. `now`, where the camera is already, is as good as the usual one. The camera turns
-# around `eyes`, their own are at `face`, and the feet at `feet`.
-static func on_them(orbit: OrbitCamera, eyes: Vector3, face: Vector3, feet: Vector3, facing: float, usual: Vector2, others: Array[Prop], heads := PackedVector3Array(), now := Vector2.INF) -> Vector2:
+# around `eyes`, their own are at `face`, and the feet at `feet`. `hidden` says how bad it is not to see each part of `BODY`.
+static func on_them(orbit: OrbitCamera, eyes: Vector3, face: Vector3, feet: Vector3, facing: float, usual: Vector2, others: Array[Prop], heads := PackedVector3Array(), now := Vector2.INF, hidden := HIDDEN) -> Vector2:
 	var ways: Array[Vector3] = [Vector3(usual.x, usual.y, 0)]
 	var steps := ceili(FRONT_MOST / FRONT_IN)
 	for higher in FRONT_HIGHER:
@@ -222,11 +224,15 @@ static func on_them(orbit: OrbitCamera, eyes: Vector3, face: Vector3, feet: Vect
 		if _is_behind_fire(at, face) or _is_behind_anyone(at, face, heads): continue
 		var worse := way.z
 		# What counts most first, then most ways are soon out
-		for i in range(BODY.size() - 1, -1, -1): if worse < least and _is_hidden(at, feet.lerp(face, BODY[i]), things, heads, gone): worse += HIDDEN[i]
+		for i in range(BODY.size() - 1, -1, -1): if hidden[i] and worse < least and _is_hidden(at, part_of(BODY[i], feet, face, at), things, heads, gone): worse += hidden[i]
 		if worse >= least or not _has_room(at, face, others, gone): continue
 		least = worse
 		best = Vector2(way.x, way.y)
 	return best
+
+# Where one of `BODY` is, seen from there
+static func part_of(which: Vector2, feet: Vector3, face: Vector3, from: Vector3) -> Vector3:
+	return feet.lerp(face, which.y) + Vector3(face.z - from.z, 0, from.x - face.x).normalized() * which.x
 
 static func _is_behind_anyone(from: Vector3, to: Vector3, heads: PackedVector3Array) -> bool:
 	for head in heads:
