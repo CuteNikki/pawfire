@@ -95,8 +95,8 @@ other one has an account already, nothing changes, and the game says so: two acc
 The browser also says when nobody comes back from Discord, in the same way, and the program stops waiting once the link is over.
 
 Under Escape > Account, whoever has both can disconnect either of them (`DELETE /api/account/discord` or `/steam`), but never the last one, as
-nobody could get into the account then. All other devices are signed out with that, as they may belong to whoever came from there. Bans keep
-both IDs, and nothing can be disconnected while one is on.
+nobody could get into the account then. Whoever is signed in stays so, on all devices. Bans keep both IDs, and nothing can be disconnected
+while one is on.
 
 ## Voice chat
 

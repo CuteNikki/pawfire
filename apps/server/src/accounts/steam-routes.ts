@@ -34,7 +34,7 @@ export interface SteamSetup {
   connectAtDiscord: (request: BunRequest, link: string) => Response;
   onConnected: (ids: Ids & { id: string }) => void;
   /** Nobody gets into an account from Discord or from Steam anymore. */
-  disconnect: (request: BunRequest, account: string, place: 'discord' | 'steam') => Promise<Disconnected | null>;
+  disconnect: (account: string, place: 'discord' | 'steam') => Promise<Disconnected | null>;
 }
 
 /**
@@ -76,7 +76,7 @@ export function steamRoutes(setup: SteamSetup): Routes {
   const disconnects = (place: 'discord' | 'steam') =>
     onlyFrom(origin, async (request) => {
       const account = await whoIs(request);
-      const result = account && (await disconnect(request, account.id, place));
+      const result = account && (await disconnect(account.id, place));
       return result ? answer({ result }) : answer({ error: 'signed out' }, 401);
     });
 

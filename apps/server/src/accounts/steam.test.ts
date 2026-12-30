@@ -459,8 +459,8 @@ describe.skipIf(!url)('Steam', () => {
       });
       const [row] = await sql`SELECT discord_name, discord_avatar FROM accounts`;
       expect(row).toEqual({ discord_name: null, discord_avatar: null });
-      // Whoever came from there is out, and gets an account of their own
-      expect(await theirs.account()).toMatchObject({ status: 'guest' });
+      // Whoever is signed in stays so, but coming from there leads to an account of its own
+      expect((await theirs.account()).id).toBe(id);
       await theirs.signInAtDiscord('100');
       expect((await theirs.account()).id).not.toBe(id);
       // Another device was faster, which changes nothing
@@ -488,44 +488,16 @@ describe.skipIf(!url)('Steam', () => {
         const { id } = (await accounts.find(token))!;
         await accounts.connectDiscord(id, { id: '100', name: 'ada', avatar: null });
         const results = await Promise.all([
-          accounts.disconnect(id, 'discord', token),
-          accounts.disconnect(id, 'steam', token),
+          accounts.disconnect(id, 'discord'),
+          accounts.disconnect(id, 'steam'),
           // Someone comes back from there at the same moment, to this account or to a new one
           accounts.signIn({ id: '100', name: 'ada', avatar: null }).then(() => 'in'),
         ]);
         expect(results.toSorted()).toEqual(['done', 'in', 'last']);
-        const [mine, others] = [await accounts.find(token), await sql`SELECT 1 FROM sessions WHERE account_id = ${id}`];
+        const mine = await accounts.find(token);
         expect([mine!.discordId, mine!.steamId].filter((one) => one !== null)).toHaveLength(1);
         expect(mine!.id).toBe(id);
-        if (mine!.discordId === null) expect(others).toHaveLength(1);
       }
-    });
-
-    test('lets in no program that was allowed to before', async () => {
-      const { one, id } = await withBoth();
-      const [theirs, late, soon] = [program(), program(), program()];
-      await theirs.signInAtDiscord('100');
-      const allow = async (secret: string) => {
-        const secretHash = new Bun.CryptoHasher('sha256').update(secret).digest('hex');
-        const asked = await late.go('/api/program-sign-in', 'POST', { secretHash, device: 'linux' });
-        const { code } = (await asked.json()) as { code: string };
-        const answered = await fetch(new URL('/link/answer', game.url), {
-          method: 'POST',
-          redirect: 'manual',
-          headers: { Origin: ORIGIN, Cookie: `session=${theirs.cookies.get('session')}` },
-          body: new URLSearchParams({ code, account: id, answer: 'yes', compared: 'yes' }),
-        });
-        expect(answered.headers.get('Location')).toBe(`${ORIGIN}/link/done`);
-      };
-      const [first, second] = ['a'.repeat(43), 'b'.repeat(43)];
-      await allow(first);
-      await soon.go('/api/program-sign-in/session', 'POST', { secret: first });
-      expect((await soon.account()).id).toBe(id);
-      await allow(second);
-      expect(await one.disconnect('discord')).toBe('done');
-      const got = await late.go('/api/program-sign-in/session', 'POST', { secret: second });
-      expect(await got.json()).toEqual({ status: 'over' });
-      for (const other of [theirs, late, soon]) expect((await other.account()).status).toBe('guest' as never);
     });
   });
 
@@ -643,8 +615,7 @@ describe.skipIf(!url)('Steam', () => {
         await one.connectDiscord('100');
         const { id } = await one.account();
         await visit(one, 'ada');
-        const token = one.cookies.get('session')!;
-        await Promise.all([ban('ada'), Bun.sleep(round % 4).then(() => accounts.disconnect(id, 'discord', token))]);
+        await Promise.all([ban('ada'), Bun.sleep(round % 4).then(() => accounts.disconnect(id, 'discord'))]);
         for (const row of await sql`SELECT * FROM measures`)
           expect(row).toMatchObject({ discord_id: '100', steam_id: ADA });
       }

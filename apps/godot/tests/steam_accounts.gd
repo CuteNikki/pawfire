@@ -132,7 +132,7 @@ func connect_discord(ada: Program) -> void:
 	is_equal(opened[-1], session.api.origin + "/link/connected", "the browser says that it worked")
 	is_equal([session.connecting, session.connected, session.person.name], [{}, { discord = true, steam = true }, "discord-500"], "and so does the game")
 
-# Another device that came from Discord is out, and everything else stays
+# Everything stays, and nobody is signed out
 func disconnects(ada: Program) -> void:
 	var session := ada.session
 	var steam: MadeUp = ada.line.steam
@@ -144,7 +144,7 @@ func disconnects(ada: Program) -> void:
 	is_equal(await session.accounts.disconnect_from("steam"), "last", "but never the last one")
 	is_equal(session.connected, { discord = false, steam = true }, "which stays")
 	await phone.session.accounts.check()
-	is_equal(phone.session.account, "guest", "the other device is signed out")
+	is_equal([phone.session.account, phone.session.connected], ["signed-in", { discord = false, steam = true }], "the other device stays signed in")
 	remove(phone)
 	opened.clear()
 	at_discord = "500"

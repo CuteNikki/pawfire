@@ -170,11 +170,11 @@ export class Accounts {
   }
 
   /**
-   * Nobody gets into the account from there anymore, and everything in it stays. Who came from there may be somebody else, so all other
-   * devices are signed out, all but the one with this token. Bans have both IDs, and keep them. Not while one is on: someone could go on
-   * with their account and an ID that it doesn't know, after disconnecting one after the other. Null if the account is gone.
+   * Nobody signs in to the account from there anymore. Everything in it stays, and so do those who are signed in. Bans have both IDs, and
+   * keep them. Not while one is on: someone could go on with their account and an ID that it doesn't know, after disconnecting one after
+   * the other. Null if the account is gone.
    */
-  async disconnect(account: string, place: 'discord' | 'steam', token: string): Promise<Disconnected | null> {
+  async disconnect(account: string, place: 'discord' | 'steam'): Promise<Disconnected | null> {
     const sql = await this.database.get();
     return sql.begin(async (step) => {
       await holdIds(step);
@@ -192,7 +192,6 @@ export class Accounts {
       if (place === 'steam') await step`UPDATE accounts SET steam_id = NULL WHERE id = ${account}`;
       else
         await step`UPDATE accounts SET discord_id = NULL, discord_name = NULL, discord_avatar = NULL WHERE id = ${account}`;
-      await step`DELETE FROM sessions WHERE account_id = ${account} AND token_hash <> ${hash(token)}`;
       return 'done';
     });
   }

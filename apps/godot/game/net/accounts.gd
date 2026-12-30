@@ -209,7 +209,7 @@ func delete_account() -> bool:
 	become_guest()
 	return true
 
-# Discord or Steam doesn't lead to this account anymore, and all other devices are signed out. Says how it went: "done", "last" if there's no
+# Nobody signs in to this account from Discord or Steam anymore, and those who are signed in stay so. Says how it went: "done", "last" if there's no
 # other way into it by now, "banned" while a ban is on, or "" when it didn't work.
 func disconnect_from(place: String) -> String:
 	var result: Variant = (await session.api.send("DELETE", PLACES[place])).get("result")

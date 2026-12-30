@@ -7,8 +7,8 @@ const BANNED := "That's not possible while a ban is on."
 # What's asked once more before it's done
 const DELETE := "delete"
 const DISCONNECT := {
-	"discord": "Disconnect Discord? You can only sign in with Steam then, so not in the browser version anymore. Everything saved stays in your account. All your other devices are signed out.",
-	"steam": "Disconnect Steam? You can only sign in with Discord then. Everything saved stays in your account. All your other devices are signed out.",
+	"discord": "Disconnect Discord? You can only sign in with Steam then, so not in the browser version anymore. Everything saved stays in your account, and you stay signed in.",
+	"steam": "Disconnect Steam? You can only sign in with Discord then. Everything saved stays in your account, and you stay signed in.",
 }
 
 # How long the answer to that is left out, in ms, as it may be where the button before was, for those who click twice
