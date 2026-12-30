@@ -1,3 +1,5 @@
+import type { Button } from '@/components/site/prompt';
+
 import { LIMITS } from './facts';
 import type { Icon } from './facts';
 
@@ -8,19 +10,24 @@ export interface Step {
 
 export interface ControlRow {
   action: string;
-  /** The keys, buttons or gestures for it. Any one of them does it. */
+  /** The keys or gestures for it. Any one of them does it. */
   keys: readonly string[];
-  /** What the same buttons are called on a PlayStation controller, where that's different. */
-  playstation?: readonly string[];
 }
 
-export interface ControlTable {
-  id: 'keyboard' | 'controller' | 'phone';
+export interface ButtonRow {
+  action: string;
+  /** Which one of a controller. */
+  button: Button;
+}
+
+interface Table<Id extends string, Row> {
+  id: Id;
   title: string;
   icon: Icon;
-  rows: readonly ControlRow[];
+  rows: readonly Row[];
   note: string;
 }
+export type ControlTable = Table<'keyboard', ControlRow> | Table<'controller', ButtonRow> | Table<'phone', ControlRow>;
 
 export interface Section {
   id: string;
@@ -143,27 +150,23 @@ export const CONTROLS: readonly ControlTable[] = [
     title: 'Controller',
     icon: 'Gamepad2',
     rows: [
-      { action: 'Walk', keys: ['Left stick'] },
-      { action: 'Look around', keys: ['Right stick'] },
-      { action: 'Run', keys: ['RT'], playstation: ['R2'] },
-      { action: 'Jump, or get up', keys: ['A'], playstation: ['Cross'] },
-      {
-        action: 'Crouch, go back, or say yes to a hug or to food',
-        keys: ['B'],
-        playstation: ['Circle'],
-      },
-      { action: "Use what's in front of you", keys: ['X'], playstation: ['Square'] },
-      { action: "Do something with who's next to you", keys: ['Y'], playstation: ['Triangle'] },
-      { action: 'Emotes and dances', keys: ['LB'], playstation: ['L1'] },
-      { action: 'Lantern or torch', keys: ['RB'], playstation: ['R1'] },
-      { action: 'Talk to those nearby (hold)', keys: ['LT'], playstation: ['L2'] },
-      { action: 'Talk to your party (hold)', keys: ['D-pad left'] },
-      { action: 'Make a snowball, and throw it', keys: ['D-pad right'] },
-      { action: 'Zoom', keys: ['D-pad up', 'D-pad down'] },
-      { action: "See who's here", keys: ['View'], playstation: ['Create'] },
-      { action: 'Menu', keys: ['Menu'], playstation: ['Options'] },
+      { action: 'Walk', button: 'left_stick' },
+      { action: 'Look around', button: 'right_stick' },
+      { action: 'Run', button: 'r2' },
+      { action: 'Jump, or get up', button: 'south' },
+      { action: 'Crouch, go back, or say yes to a hug or to food', button: 'east' },
+      { action: "Use what's in front of you", button: 'west' },
+      { action: "Do something with who's next to you", button: 'north' },
+      { action: 'Emotes and dances', button: 'l1' },
+      { action: 'Lantern or torch', button: 'r1' },
+      { action: 'Talk to those nearby (hold)', button: 'l2' },
+      { action: 'Talk to your party (hold)', button: 'left' },
+      { action: 'Make a snowball, and throw it', button: 'right' },
+      { action: 'Zoom', button: 'up_down' },
+      { action: "See who's here", button: 'view' },
+      { action: 'Menu', button: 'menu' },
     ],
-    note: 'Connect it and press any button. The game then shows the names of your own buttons.',
+    note: 'Connect it and press any button. The game then shows the buttons of yours, also those of Nintendo and Steam.',
   },
   {
     id: 'phone',

@@ -253,7 +253,7 @@ test('the keyboard has every key of the game', () => {
   const keys = [...constant(read('ui/keys.gd'), 'USUAL').matchAll(/&"(\w+)": KEY_(\w+)/g)];
   expect(keys.length).toBeGreaterThan(FOR_STAFF.length);
 
-  const shown = CONTROLS.find(({ id }) => id === 'keyboard')?.rows.flatMap((row) =>
+  const shown = CONTROLS.find((table) => table.id === 'keyboard')?.rows.flatMap((row) =>
     row.keys.map((key) => key.toUpperCase()),
   );
   for (const [, action = '', key] of keys) {
@@ -278,7 +278,7 @@ test("the phone's table has every button of the game", () => {
   );
   expect(icons.toSorted()).toEqual(Object.keys(LOOKS).toSorted());
 
-  const shown = CONTROLS.find(({ id }) => id === 'phone')?.rows.flatMap(({ keys }) =>
+  const shown = CONTROLS.find((table) => table.id === 'phone')?.rows.flatMap(({ keys }) =>
     keys.map((key) => key.split(',')[0]),
   );
   for (const icon of icons) expect(shown).toContain(LOOKS[icon]);
