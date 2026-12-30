@@ -40,7 +40,7 @@ static func on_windows(called: String) -> String:
 
 # One where it's the same time right now, which is right until the clocks change
 static func by_offset() -> String:
-	var bias: int = Time.get_time_zone_from_system().bias
-	if bias == 0: return UTC
-	for place: Array in Zones.PLACES: if Zones.offset_at(place[1], CampTime.calendar()) == bias: return place[1]
+	var offset := CampTime.offset()
+	if offset == 0: return UTC
+	for place: Array in Zones.PLACES: if Zones.offset_at(place[1], CampTime.calendar()) == offset: return place[1]
 	return UTC

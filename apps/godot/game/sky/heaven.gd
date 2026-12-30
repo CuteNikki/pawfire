@@ -106,6 +106,8 @@ var fireworks: Fireworks
 var hearts: FloatingHearts
 var _wanted := ""
 var _prepared := ""
+# Whether that's another camp than a moment ago, where nothing is left of the sky before
+var _has_arrived := false
 var dome := ShaderMaterial.new()
 var islands := MeshInstance3D.new()
 var islands_material := ShaderMaterial.new()
@@ -182,7 +184,9 @@ func follow(sky: Dictionary, at: float, own := {}) -> void:
 func lying_snow() -> float: return season_now.share_of("winter") * WINTER_SNOW
 
 # Comes to a camp, where the weather is what it is there at once
-func arrive() -> void: weather_now = WeatherNow.new()
+func arrive() -> void:
+	weather_now = WeatherNow.new()
+	_has_arrived = true
 
 # Goes to another island. `flowers` are where fireflies live.
 func settle(its_land: Land, flowers := PackedVector3Array(), puddles: Puddles = null, maps: GroundMaps = null) -> void:
@@ -231,15 +235,22 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	fireflies.update(dark * (1.0 - maxf(weather_now.rain, weather_now.snow)) * (1.0 - season_now.share_of("winter")), seconds, particles)
 	celebrate()
 
+# It's midnight where the player is, and the year began at `began`, on the server's clock in ms. `at` is what that says by now, as the
+# sky's own may be old after nothing was shown for a while.
+func greet(at: float, began: float) -> void: if fireworks: fireworks.greet(at, began)
+
 func celebrate() -> void:
 	if season != _wanted: _prepare()
-	if (_prepared == "newyear") != (fireworks != null):
-		if fireworks:
-			fireworks.queue_free()
-			fireworks = null
-		else:
-			fireworks = Fireworks.new()
-			add_child(fireworks)
+	var is_new_year := _prepared == "newyear"
+	if is_new_year and not fireworks:
+		fireworks = Fireworks.new()
+		add_child(fireworks)
+	if fireworks: fireworks.update(now, dark, particles, is_new_year)
+	# Those in the air burn out first
+	if fireworks and not is_new_year and (not fireworks.rockets or _has_arrived):
+		fireworks.queue_free()
+		fireworks = null
+	_has_arrived = false
 	if (_prepared == "valentines") != (hearts != null):
 		if hearts:
 			hearts.queue_free()
@@ -248,7 +259,6 @@ func celebrate() -> void:
 			hearts = FloatingHearts.new()
 			hearts.land = land
 			add_child(hearts)
-	if fireworks: fireworks.update(now, dark, particles)
 	if hearts:
 		hearts.visible = particles > 0
 		hearts.update(now, particles)

@@ -45,6 +45,7 @@ func _ready() -> void:
 	world = World.new(session)
 	soundscape = Soundscape.new(session)
 	world.voice = soundscape.voice
+	session.year_began.connect(world.heaven.greet)
 	add_child(world)
 	add_child(grading)
 	add_child(soundscape)
