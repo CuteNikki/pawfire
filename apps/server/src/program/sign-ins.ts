@@ -137,6 +137,12 @@ export class SignIns {
     if (signIn) this.forget(signIn);
   }
 
+  /** Nobody gets into this account with what was allowed until now. */
+  forgetAccount(account: string) {
+    for (const signIn of [...this.all.values()])
+      if (signIn.account === account || signIn.handed?.account === account) this.forget(signIn);
+  }
+
   private forget(signIn: SignIn) {
     this.codes.delete(signIn.code);
     for (const [secretHash, other] of this.all) if (other === signIn) this.all.delete(secretHash);

@@ -5,7 +5,7 @@ import { answer, goTo, onlyFrom, parseJson, safely, type Asked, type Handler, ty
 import { LINK } from '../program/pages';
 import { isPort } from '../program/sign-ins';
 import { perMinute } from '../rate-limit';
-import type { Accounts, Ids } from './accounts';
+import type { Accounts, Disconnected, Ids } from './accounts';
 import { CONNECT_TIME, type Connects } from './connects';
 import { isTicket, steamIdOf, SteamProblem, type SteamApp } from './steam';
 
@@ -33,14 +33,17 @@ export interface SteamSetup {
   /** Sends a browser to Discord, and back to what `connects` knows by this link. */
   connectAtDiscord: (request: BunRequest, link: string) => Response;
   onConnected: (ids: Ids & { id: string }) => void;
+  /** Nobody gets into an account from Discord or from Steam anymore. */
+  disconnect: (request: BunRequest, account: string, place: 'discord' | 'steam') => Promise<Disconnected | null>;
 }
 
 /**
  * Signing in with Steam, which only its version of the program can: Steam gives it a ticket, and tells this server whose that is. Whoever
- * has an account connects the other one of Discord and Steam to it here, too.
+ * has an account connects the other one of Discord and Steam to it here, too, or disconnects one of both.
  */
 export function steamRoutes(setup: SteamSetup): Routes {
-  const { origin, accounts, steam, connects, proxies, whoIs, signIn, connectAtDiscord, onConnected } = setup;
+  const { origin, accounts, steam, connects, proxies, whoIs, signIn, connectAtDiscord, onConnected, disconnect } =
+    setup;
   const tries = perMinute(TRIES);
 
   type Sent = Record<string, unknown>;
@@ -70,6 +73,12 @@ export function steamRoutes(setup: SteamSetup): Routes {
     if (ids) onConnected({ id, ...ids });
     return answer({ result });
   };
+  const disconnects = (place: 'discord' | 'steam') =>
+    onlyFrom(origin, async (request) => {
+      const account = await whoIs(request);
+      const result = account && (await disconnect(request, account.id, place));
+      return result ? answer({ result }) : answer({ error: 'signed out' }, 401);
+    });
 
   return {
     '/api/steam-sign-in': {
@@ -84,6 +93,7 @@ export function steamRoutes(setup: SteamSetup): Routes {
         if (!account) return answer({ error: 'signed out' }, 401);
         return connected(account.id, await accounts.connectSteam(account.id, steamId));
       }),
+      DELETE: disconnects('steam'),
     },
     '/api/account/discord': {
       POST: fromProgram(async ({ port }, request) => {
@@ -100,6 +110,7 @@ export function steamRoutes(setup: SteamSetup): Routes {
         if (typeof who === 'string') return answer({ result: who });
         return connected(account.id, await accounts.connectDiscord(account.id, who));
       }),
+      DELETE: disconnects('discord'),
     },
     [CONNECT]: {
       GET: safely((request) => {

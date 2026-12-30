@@ -78,7 +78,8 @@ func _do(words: String) -> void:
 	var button := _find(get_tree().root, words.replace("_", " "))
 	if button: button.pressed.emit()
 	else: print("There's no ", words)
-	await get_tree().create_timer(0.3).timeout
+	# As someone who doesn't click twice: AccountPage.TWICE
+	await get_tree().create_timer(0.5).timeout
 
 static func _find(node: Node, words: String) -> UiButton:
 	if node is UiButton and node.is_visible_in_tree() and (node.text == words or node.accessibility_name == words or node.tooltip_text == words): return node

@@ -92,6 +92,11 @@ without `STEAM_APP_ID` and `STEAM_KEY`. Of a Steam account, only the ID is saved
 An account can have Discord, Steam or both. Whoever is signed in with one can connect the other, also there in the program: Steam with
 another ticket (`PUT /api/account/steam`), and Discord with the browser, which brings the program what it takes, as for signing in. If the
 other one has an account already, nothing changes, and the game says so: two accounts never become one. A ban counts for both from then on.
+The browser also says when nobody comes back from Discord, in the same way, and the program stops waiting once the link is over.
+
+Under Escape > Account, whoever has both can disconnect either of them (`DELETE /api/account/discord` or `/steam`), but never the last one, as
+nobody could get into the account then. All other devices are signed out with that, as they may belong to whoever came from there. Bans keep
+both IDs, and nothing can be disconnected while one is on.
 
 ## Voice chat
 

@@ -34,6 +34,8 @@ export interface Ids {
 }
 /** How connecting an account went: `taken` if whom it's about has another one, and `other` if this one has somebody else already. */
 export type Connected = 'done' | 'taken' | 'other';
+/** The same for disconnecting: `last` if there's no other way into the account, and `banned` while a ban is on. */
+export type Disconnected = 'done' | 'last' | 'banned';
 /** Whoever is signed in, as far as the rest of the server needs to know. */
 export interface Visitor extends Ids {
   id: string;
@@ -165,6 +167,34 @@ export class Accounts {
       if (isTaken(error)) return { result: 'taken', ids: null };
       throw error;
     }
+  }
+
+  /**
+   * Nobody gets into the account from there anymore, and everything in it stays. Who came from there may be somebody else, so all other
+   * devices are signed out, all but the one with this token. Bans have both IDs, and keep them. Not while one is on: someone could go on
+   * with their account and an ID that it doesn't know, after disconnecting one after the other. Null if the account is gone.
+   */
+  async disconnect(account: string, place: 'discord' | 'steam', token: string): Promise<Disconnected | null> {
+    const sql = await this.database.get();
+    return sql.begin(async (step) => {
+      await holdIds(step);
+      const [mine]: { discord_id: string | null; steam_id: string | null }[] = await step`
+        SELECT discord_id, steam_id FROM accounts WHERE id = ${account} FOR UPDATE`;
+      if (!mine) return null;
+      const { discord_id: discordId, steam_id: steamId } = mine;
+      // Another device was faster
+      if ((place === 'discord' ? discordId : steamId) === null) return 'done';
+      if (discordId === null || steamId === null) return 'last';
+      const [ban]: unknown[] = await step`
+        SELECT 1 FROM measures WHERE (discord_id = ${discordId} OR steam_id = ${steamId}) AND measure IN ('chat', 'voice', 'game')
+          AND lifted_at IS NULL AND (until IS NULL OR until > now())`;
+      if (ban) return 'banned';
+      if (place === 'steam') await step`UPDATE accounts SET steam_id = NULL WHERE id = ${account}`;
+      else
+        await step`UPDATE accounts SET discord_id = NULL, discord_name = NULL, discord_avatar = NULL WHERE id = ${account}`;
+      await step`DELETE FROM sessions WHERE account_id = ${account} AND token_hash <> ${hash(token)}`;
+      return 'done';
+    });
   }
 
   /** Whose cookie it is, if they are still signed in. `renewed` when they now are for longer. */

@@ -12,6 +12,7 @@ export function setUpAccounts(
   database: Database | null,
   onRemoved: (account: string) => void = () => {},
   onConnected: (ids: Ids & { id: string }) => void = () => {},
+  onDisconnected: (account: string) => void = () => {},
 ): { routes: Routes; visitors: Visitors | null } {
   const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL } = env;
   const needed = { DATABASE_URL: database, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL };
@@ -39,5 +40,6 @@ export function setUpAccounts(
     proxies: Number(env['PROXIES'] ?? 0),
     onRemoved,
     onConnected,
+    onDisconnected,
   });
 }

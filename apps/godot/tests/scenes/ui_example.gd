@@ -8,6 +8,7 @@ static func look(species: String, coat: String, more := {}) -> Dictionary:
 	return made.merged(more, true)
 
 var is_steam := false
+var disconnects := "done"
 
 static var ginger := look("cat", "ginger", { pattern = "tabby", mark = "cinnamon", eyes = "leaf", otherEye = "leaf", neck = "scarf", neckColor = "cherry" })
 static var bun := look("bunny", "cream")
@@ -37,12 +38,15 @@ func use_steam(has: String, connecting: String) -> void:
 	UiState.the.change({ &"friends": UiState.the.friends.merged({ asking = [] }, true) })
 	if has == "guest": return
 	if has == "steam": UiState.the.change({ &"person": {} })
-	if connecting: UiState.the.change({ &"connecting": { state = connecting, to = "discord" if has == "steam" else "steam" } })
+	if has == "both": disconnects = "" if connecting == "failed" else connecting if connecting else "done"
+	elif connecting: UiState.the.change({ &"connecting": { state = connecting, to = "discord" if has == "steam" else "steam" } })
 
 func has_steam() -> bool: return is_steam
 func is_on_steam() -> bool: return is_steam
 func has_screen_keyboard() -> bool: return is_steam
-func steam_name() -> String: return "Nikki" if is_steam else ""
+func steam_name() -> String: return "Biscuit" if is_steam else ""
+# How that goes: "banned" with steam=both/banned, and nothing at all with steam=both/failed
+func disconnect_from(_place: String) -> String: return disconnects
 
 func fill(account: String, phase: String) -> void:
 	var state := UiState.the

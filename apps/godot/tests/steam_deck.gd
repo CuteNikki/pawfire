@@ -37,6 +37,7 @@ func run() -> void:
 	await press(JOY_BUTTON_DPAD_DOWN)
 	is_equal(Ui.device, &"pad", "plays with a controller")
 	await every_page("at home", [&""] + PAGES)
+	await disconnecting()
 	example.fill("signed-in", "playing")
 	await every_page("while playing", PAGES + IN_GAME)
 	ui.menu.close()
@@ -46,6 +47,39 @@ func run() -> void:
 	ui.free()
 	steam.free()
 	Ui.game = UiGame.new()
+
+# Says who else would get into the account, asks once before anything is taken away, and never offers that for the only way into it
+func disconnecting() -> void:
+	var button := func(words: String) -> UiButton:
+		var found := PadInput._find(ui.menu, func(one: Node) -> bool: return one is UiButton and one.text == words and one.is_visible_in_tree(), [])
+		return found[0] if found else null
+	var says := func(words: String) -> bool: return not PadInput._find(ui.menu, func(one: Node) -> bool: return one is Label and words in one.text and one.is_visible_in_tree(), []).is_empty()
+	var banned := EvenLines.kept(AccountPage.BANNED)
+	for has: String in ["steam", "discord"]:
+		example.fill("signed-in", "menu")
+		example.use_steam(has, "")
+		ui.show_page(&"account")
+		for i in 4: await process_frame
+		is_equal([button.call("Disconnect Discord"), button.call("Disconnect Steam")], [null, null], "nothing to disconnect with only " + has)
+		is_true(says.call("the Pawfire account of %s from" % ("nikki" if has == "discord" else example.steam_name())), "whose account it is, with only " + has)
+	example.use_steam("both", "banned")
+	for i in 4: await process_frame
+	for place: String in ["Discord", "Steam"]:
+		button.call("Disconnect " + place).pressed.emit()
+		for i in 2: await process_frame
+		is_true(says.call("Disconnect %s?" % place), "asks about " + place)
+		button.call("Disconnect").pressed.emit()
+		for i in 2: await process_frame
+		is_equal(says.call(banned), false, "clicked twice, which is no answer")
+		var asked := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - asked <= AccountPage.TWICE: await process_frame
+		button.call("Disconnect").pressed.emit()
+		for i in 6: await process_frame
+		is_true(says.call(banned), "what the server says to that")
+		button.call("Cancel").pressed.emit()
+		for i in 2: await process_frame
+		is_true(button.call("Disconnect " + place) != null and not says.call(banned), "and back")
+	ui.menu.close()
 
 func every_page(where: String, pages: Array) -> void:
 	for page: StringName in pages:

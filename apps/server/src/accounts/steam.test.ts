@@ -142,6 +142,7 @@ describe.skipIf(!url)('Steam', () => {
   };
   let moderation = new Moderation(new ModerationStore(database), new Set());
   const connected: (Ids & { id: string })[] = [];
+  const disconnected: string[] = [];
   const { routes, visitors } = setUpAccounts(
     { ...env, STEAM_APP_ID: '480', STEAM_KEY: KEY, STEAM_URL: steam.url.origin },
     database,
@@ -150,6 +151,7 @@ describe.skipIf(!url)('Steam', () => {
       connected.push(ids);
       moderation.connect(ids);
     },
+    (account) => void disconnected.push(account),
   );
   const game = Bun.serve({ port: 0, routes });
 
@@ -161,7 +163,7 @@ describe.skipIf(!url)('Steam', () => {
     await sql`DELETE FROM accounts`;
     await sql`DELETE FROM measures`;
     await sql`DELETE FROM reports`;
-    connected.length = 0;
+    connected.length = disconnected.length = 0;
     // As after a restart, with the bans there are
     moderation = new Moderation(new ModerationStore(database), new Set());
   });
@@ -219,7 +221,21 @@ describe.skipIf(!url)('Steam', () => {
       expect(back.origin).toBe('http://127.0.0.1:5000');
       return (await go('/api/account/discord', 'PUT', { grant: back.searchParams.get('grant') })).json();
     };
-    return { cookies, go, leadsTo, signIn, signInAtDiscord, connectSteam, linkFor, connectDiscord, account };
+    /** The answer, or that they aren't signed in. */
+    const disconnect = async (place: 'discord' | 'steam') =>
+      ((await (await go(`/api/account/${place}`, 'DELETE')).json()) as { result?: string }).result ?? 'signed out';
+    return {
+      cookies,
+      go,
+      leadsTo,
+      signIn,
+      signInAtDiscord,
+      connectSteam,
+      linkFor,
+      connectDiscord,
+      disconnect,
+      account,
+    };
   }
   const save = (name: string): Save => ({ name, look: randomLook(), kept: [], catches: {} });
 
@@ -414,6 +430,101 @@ describe.skipIf(!url)('Steam', () => {
     expect(await sql`SELECT 1 FROM sessions`).toHaveLength(0);
   });
 
+  describe('and disconnecting', () => {
+    /** An account that Discord 100 and Ada at Steam both lead to. */
+    async function withBoth() {
+      const one = program();
+      await one.signIn(ADA);
+      await one.go('/api/account', 'PUT', { revision: 0, save: save('Mochi') });
+      expect(await one.connectDiscord('100')).toEqual({ result: 'done' });
+      return { one, id: (await one.account()).id };
+    }
+
+    test('leaves the account as it is, with only one way into it', async () => {
+      const { one, id } = await withBoth();
+      const theirs = program();
+      await theirs.signInAtDiscord('100');
+      expect((await theirs.account()).id).toBe(id);
+      expect(await one.disconnect('discord')).toBe('done');
+      expect(disconnected).toEqual([id]);
+      expect(await one.account()).toMatchObject({
+        id,
+        person: null,
+        connected: { discord: false, steam: true },
+        save: { name: 'Mochi' },
+      });
+      const [row] = await sql`SELECT discord_name, discord_avatar FROM accounts`;
+      expect(row).toEqual({ discord_name: null, discord_avatar: null });
+      // Whoever came from there is out, and gets an account of their own
+      expect(await theirs.account()).toMatchObject({ status: 'guest' });
+      await theirs.signInAtDiscord('100');
+      expect((await theirs.account()).id).not.toBe(id);
+      // Another device was faster, which changes nothing
+      expect(await one.disconnect('discord')).toBe('done');
+      expect(await one.disconnect('steam')).toBe('last');
+      expect((await one.account()).connected).toEqual({ discord: false, steam: true });
+    });
+
+    test('works for Steam as well, which can go to another account then', async () => {
+      const { one } = await withBoth();
+      const other = program();
+      expect(await other.disconnect('steam')).toBe('signed out');
+      expect(await one.disconnect('steam')).toBe('done');
+      expect(await one.disconnect('discord')).toBe('last');
+      expect((await one.account()).person?.name).toBe('discord-100');
+      await other.signInAtDiscord('200');
+      expect(await other.connectSteam(ADA)).toEqual({ result: 'done' });
+    });
+
+    test('never takes both, also when both are asked for at once', async () => {
+      const accounts = new Accounts(database);
+      for (let round = 0; round < 20; round++) {
+        await sql`DELETE FROM accounts`;
+        const token = await accounts.signInFromSteam(ADA);
+        const { id } = (await accounts.find(token))!;
+        await accounts.connectDiscord(id, { id: '100', name: 'ada', avatar: null });
+        const results = await Promise.all([
+          accounts.disconnect(id, 'discord', token),
+          accounts.disconnect(id, 'steam', token),
+          // Someone comes back from there at the same moment, to this account or to a new one
+          accounts.signIn({ id: '100', name: 'ada', avatar: null }).then(() => 'in'),
+        ]);
+        expect(results.toSorted()).toEqual(['done', 'in', 'last']);
+        const [mine, others] = [await accounts.find(token), await sql`SELECT 1 FROM sessions WHERE account_id = ${id}`];
+        expect([mine!.discordId, mine!.steamId].filter((one) => one !== null)).toHaveLength(1);
+        expect(mine!.id).toBe(id);
+        if (mine!.discordId === null) expect(others).toHaveLength(1);
+      }
+    });
+
+    test('lets in no program that was allowed to before', async () => {
+      const { one, id } = await withBoth();
+      const [theirs, late, soon] = [program(), program(), program()];
+      await theirs.signInAtDiscord('100');
+      const allow = async (secret: string) => {
+        const secretHash = new Bun.CryptoHasher('sha256').update(secret).digest('hex');
+        const asked = await late.go('/api/program-sign-in', 'POST', { secretHash, device: 'linux' });
+        const { code } = (await asked.json()) as { code: string };
+        const answered = await fetch(new URL('/link/answer', game.url), {
+          method: 'POST',
+          redirect: 'manual',
+          headers: { Origin: ORIGIN, Cookie: `session=${theirs.cookies.get('session')}` },
+          body: new URLSearchParams({ code, account: id, answer: 'yes' }),
+        });
+        expect(answered.headers.get('Location')).toBe(`${ORIGIN}/link/done`);
+      };
+      const [first, second] = ['a'.repeat(43), 'b'.repeat(43)];
+      await allow(first);
+      await soon.go('/api/program-sign-in/session', 'POST', { secret: first });
+      expect((await soon.account()).id).toBe(id);
+      await allow(second);
+      expect(await one.disconnect('discord')).toBe('done');
+      const got = await late.go('/api/program-sign-in/session', 'POST', { secret: second });
+      expect(await got.json()).toEqual({ status: 'over' });
+      for (const other of [theirs, late, soon]) expect((await other.account()).status).toBe('guest' as never);
+    });
+  });
+
   describe('and bans', () => {
     /** Someone at everyone's camp, as whoever is signed in there. */
     async function visit(who: ReturnType<typeof program>, player: string) {
@@ -496,6 +607,43 @@ describe.skipIf(!url)('Steam', () => {
       await one.go('/api/account', 'DELETE');
       await one.signIn(ADA);
       expect((await visit(one, 'as someone new')).seen.closed).toBe(CLOSE_BANNED);
+    });
+
+    test("don't end by disconnecting, wherever they come from after that", async () => {
+      const one = program();
+      await one.signIn(ADA);
+      await one.connectDiscord('100');
+      await visit(one, 'ada');
+      await ban('ada');
+      expect([await one.disconnect('discord'), await one.disconnect('steam')]).toEqual(['banned', 'banned']);
+      // Once it's over, they can. What was done keeps both IDs.
+      await sql`UPDATE measures SET lifted_at = now()`;
+      expect(await one.disconnect('discord')).toBe('done');
+      await sql`UPDATE measures SET lifted_at = NULL`;
+      await restart();
+      const other = program();
+      await other.signInAtDiscord('100');
+      expect((await other.account()).connected).toEqual({ discord: true, steam: false });
+      expect((await visit(other, 'from Discord')).seen.closed).toBe(CLOSE_BANNED);
+      expect((await visit(one, 'from Steam')).seen.closed).toBe(CLOSE_BANNED);
+    });
+
+    test('are for both when someone disconnects at the same moment', async () => {
+      const accounts = new Accounts(database);
+      for (let round = 0; round < 20; round++) {
+        await sql`DELETE FROM accounts`;
+        await sql`DELETE FROM measures`;
+        moderation = new Moderation(new ModerationStore(database), new Set());
+        const one = program();
+        await one.signIn(ADA);
+        await one.connectDiscord('100');
+        const { id } = await one.account();
+        await visit(one, 'ada');
+        const token = one.cookies.get('session')!;
+        await Promise.all([ban('ada'), Bun.sleep(round % 4).then(() => accounts.disconnect(id, 'discord', token))]);
+        for (const row of await sql`SELECT * FROM measures`)
+          expect(row).toMatchObject({ discord_id: '100', steam_id: ADA });
+      }
     });
 
     test('come along to where someone plays when they connect who is banned', async () => {

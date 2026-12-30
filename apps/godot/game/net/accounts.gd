@@ -8,6 +8,7 @@ const DATA := "/api/account/data"
 const PRIVACY := "/api/privacy"
 const SIGN_OUT := "/api/sign-out"
 const SIGN_IN := "/api/auth/discord"
+const PLACES := { "discord": "/api/account/discord", "steam": "/api/account/steam" }
 # What everything about the player is saved as
 const DATA_FILE := "pawfire-data.json"
 # How long nothing has to change before it's sent, in ms, as finding a look takes a few clicks
@@ -207,6 +208,14 @@ func delete_account() -> bool:
 	if not await session.api.change("DELETE", ADDRESS): return false
 	become_guest()
 	return true
+
+# Discord or Steam doesn't lead to this account anymore, and all other devices are signed out. Says how it went: "done", "last" if there's no
+# other way into it by now, "banned" while a ban is on, or "" when it didn't work.
+func disconnect_from(place: String) -> String:
+	var result: Variant = (await session.api.send("DELETE", PLACES[place])).get("result")
+	if not result is String: return ""
+	await check()
+	return result
 
 # Saves what's stored about the player as a file, see SavedFile
 func download_data(folder := "") -> String:

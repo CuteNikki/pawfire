@@ -47,6 +47,16 @@ Object.assign(Accounts.prototype, {
   },
   async connectSteam(id: string, steamId: string) { return connect(id, { steamId }); },
   async connectDiscord(id: string, { id: discordId, name }: any) { return connect(id, { discordId }, name); },
+  async disconnect(id: string, place: 'discord' | 'steam', token: string) {
+    const account = accounts.get(id);
+    if (!account) return null;
+    if (!account[`${place}Id`]) return 'done';
+    if (!account.discordId || !account.steamId) return 'last';
+    if (measures.some((one) => isOn(one) && (one.discordId === account.discordId || one.steamId === account.steamId))) return 'banned';
+    Object.assign(account, place === 'discord' ? { discordId: null, name: null } : { steamId: null });
+    for (const [other, whose] of sessions) if (whose === id && other !== token) sessions.delete(other);
+    return 'done';
+  },
   async signInTo(id: string) {
     if (!accounts.has(id)) return null;
     const token = newId();

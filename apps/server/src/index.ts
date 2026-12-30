@@ -82,7 +82,13 @@ const CLOSE_ERROR = 1011;
 const PROXIES = Number(Bun.env.PROXIES ?? 0);
 
 const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
-const { routes, visitors } = setUpAccounts(Bun.env, database, forgetAccount, (ids) => moderation?.connect(ids));
+const { routes, visitors } = setUpAccounts(
+  Bun.env,
+  database,
+  forgetAccount,
+  (ids) => moderation?.connect(ids),
+  comeAgain,
+);
 const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
@@ -116,10 +122,14 @@ if (friends && team) {
     team.forget(account, other).catch((error: unknown) => console.error('Doing without someone:', error));
   };
 }
-/** An account is gone. Whoever plays with it comes back as a guest, and can do nothing until then. */
+/** Whoever plays with this account comes back as who they are by now, and can do nothing until then. */
+function comeAgain(account: string) {
+  for (const { close } of moderation?.playing(account) ?? []) close(CLOSE_AGAIN, 'Their account has changed');
+}
+/** An account is gone, and whoever plays with it is a guest. */
 function forgetAccount(account: string) {
   team?.forgetAccount(account);
-  for (const { close } of moderation?.playing(account) ?? []) close(CLOSE_AGAIN, 'Their account is gone');
+  comeAgain(account);
 }
 
 const programs = new Programs();

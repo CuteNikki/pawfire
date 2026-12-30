@@ -78,6 +78,8 @@ func connect_steam() -> void: pass
 func connect_discord() -> void: pass
 func open_connect() -> void: pass
 func cancel_connect() -> void: pass
+# The other way around, for "discord" or "steam". Says how it went: Accounts.disconnect_from
+func disconnect_from(_place: String) -> String: return "done"
 func sign_out() -> bool: return true
 func delete_account() -> bool: return true
 # The name of the file, or "" if that didn't work

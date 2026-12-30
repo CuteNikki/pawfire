@@ -21,6 +21,7 @@ func run() -> void:
 	await sign_in(ada)
 	await connect_discord(ada)
 	await two_accounts(ada)
+	await disconnects(ada)
 	await ada.session.accounts.sign_out()
 	is_equal([ada.session.account, ada.session.connected], ["guest", {}], "signed out")
 	ada.sign_in.start()
@@ -32,8 +33,8 @@ func run() -> void:
 	is_equal([ada.session.person, ada.session.connected], [{}, { discord = false, steam = true }], "that knows nothing of Discord anymore")
 	remove(ada)
 
-func new_player(id: int) -> Program:
-	var folder := FOLDER.path_join(str(id))
+func new_player(id: int, device := "") -> Program:
+	var folder := FOLDER.path_join(str(id) + device)
 	for file in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray(): DirAccess.remove_absolute(folder.path_join(file))
 	var steam := MadeUp.new()
 	steam.id = id
@@ -130,6 +131,29 @@ func connect_discord(ada: Program) -> void:
 	await until(func() -> bool: return opened.size() == 2, "goes to Discord and back")
 	is_equal(opened[-1], session.api.origin + "/link/connected", "the browser says that it worked")
 	is_equal([session.connecting, session.connected, session.person.name], [{}, { discord = true, steam = true }, "discord-500"], "and so does the game")
+
+# Another device that came from Discord is out, and everything else stays
+func disconnects(ada: Program) -> void:
+	var session := ada.session
+	var steam: MadeUp = ada.line.steam
+	var phone := new_player(76561190000000001, "phone")
+	phone.sign_in.start()
+	await until(func() -> bool: return phone.session.account == "signed-in", "on another device")
+	is_equal(await session.accounts.disconnect_from("discord"), "done", "disconnects Discord")
+	is_equal([session.account, session.connected, session.person, session.my_name], ["signed-in", { discord = false, steam = true }, {}, "Ada"], "and is still who they were")
+	is_equal(await session.accounts.disconnect_from("steam"), "last", "but never the last one")
+	is_equal(session.connected, { discord = false, steam = true }, "which stays")
+	await phone.session.accounts.check()
+	is_equal(phone.session.account, "guest", "the other device is signed out")
+	remove(phone)
+	opened.clear()
+	at_discord = "500"
+	ada.sign_in.connect_discord()
+	await until(func() -> bool: return session.connected.get("discord") == true, "and Discord can come back")
+	is_equal(await session.accounts.disconnect_from("steam"), "done", "disconnects Steam")
+	is_equal([session.connected, session.person.name], [{ discord = true, steam = false }, "discord-500"], "whoever is there now")
+	await ada.sign_in.connect_steam()
+	is_equal([session.connected, session.connecting, steam.open_tickets.size()], [{ discord = true, steam = true }, {}, 0], "which comes back as well")
 
 # Neither ever becomes a part of the other
 func two_accounts(ada: Program) -> void:

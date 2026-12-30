@@ -5,6 +5,7 @@ import { parseSave, type AccountAnswer } from '@campfire/shared';
 import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
 import { LINK } from '../program/pages';
 import { JUST_SIGNED_IN, programRoutes } from '../program/routes';
+import { SignIns } from '../program/sign-ins';
 import { SESSION_DAYS, type Accounts, type Ids, type Visitor } from './accounts';
 import { Connects, type Nobody } from './connects';
 import { discordUserOf, signInUrl, type DiscordApp, type DiscordUser } from './discord';
@@ -34,6 +35,8 @@ export interface AccountSetup {
   onRemoved?: (account: string) => void;
   /** Hears of an account that somebody can now get into from both Discord and Steam. */
   onConnected?: (ids: Ids & { id: string }) => void;
+  /** Hears of an account that Discord or Steam doesn't lead to anymore, and that all other devices were signed out of. */
+  onDisconnected?: (account: string) => void;
 }
 
 /** Whether there are accounts, for a server that has none. */
@@ -67,6 +70,7 @@ export function accountRoutes({
   proxies = 0,
   onRemoved = () => {},
   onConnected = () => {},
+  onDisconnected = () => {},
 }: AccountSetup): {
   routes: Routes;
   visitors: Visitors;
@@ -101,6 +105,7 @@ export function accountRoutes({
   const accountOf = async (request: Request) => (await visitorOf(request))?.id ?? null;
 
   const connects = new Connects();
+  const signIns = new SignIns();
   /** Has the browser tell the program that waits for this link, or say itself that nobody does. */
   function goBack(link: string, who: DiscordUser | Nobody) {
     const handed = connects.handOver(link, who);
@@ -230,8 +235,17 @@ export function accountRoutes({
         signIn,
         connectAtDiscord: (request, link) => goToDiscord(request, `connect.${link}.`, true),
         onConnected,
+        disconnect: async (request, account, place) => {
+          const result = await accounts.disconnect(account, place, request.cookies.get(SESSION) ?? '');
+          if (result === 'done') {
+            // Programs that somebody has let in from another device, but that haven't come for it
+            signIns.forgetAccount(account);
+            onDisconnected(account);
+          }
+          return result;
+        },
       })),
-    ...programRoutes({ origin, accounts, website, proxies, cookie, prefix, whoIs, signIn }),
+    ...programRoutes({ origin, accounts, website, proxies, cookie, prefix, whoIs, signIn, signIns }),
   };
 
   return { routes, visitors: { origin, visitorOf, accountOf } };

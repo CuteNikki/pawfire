@@ -2,9 +2,23 @@ class_name AccountPage
 extends UiView
 # Signing in and out
 
-var _is_deleting := false
+const FAILED := "That didn't work. Check your connection and try again."
+const BANNED := "That's not possible while a ban is on."
+# What's asked once more before it's done
+const DELETE := "delete"
+const DISCONNECT := {
+	"discord": "Disconnect Discord? You can only sign in with Steam then, so not in the browser version anymore. Everything saved stays in your account. All your other devices are signed out.",
+	"steam": "Disconnect Steam? You can only sign in with Discord then. Everything saved stays in your account. All your other devices are signed out.",
+}
+
+# How long the answer to that is left out, in ms, as it may be where the button before was, for those who click twice
+const TWICE := 400
+
+# DELETE or one of DISCONNECT, while that's asked, and since when
+var _asks := ""
+var _asked_at := 0
 var _is_busy := false
-var _has_failed := false
+var _problem := ""
 
 func mounted() -> void: watch(&"account", &"person", &"connected", &"takes_steam")
 
@@ -12,16 +26,21 @@ static func delete_question() -> String:
 	return "Delete your account? Your camp and your friends are gone then. Your characters and catches stay %s, but are gone from all other devices." % ("in this browser" if OS.has_feature("web") else "on this device")
 
 func _run(action: Callable) -> void:
+	if _asks and Time.get_ticks_msec() - _asked_at < TWICE: return
 	_is_busy = true
-	_has_failed = false
+	_problem = ""
 	rerender()
-	var worked: bool = await action.call()
+	# Whether it worked, or how disconnecting went
+	var how: Variant = await action.call()
 	_is_busy = false
-	_has_failed = not worked
+	_problem = BANNED if how is String and how == "banned" else "" if how else FAILED
+	if not _problem: _asks = ""
 	rerender()
 
-func _set_deleting(on: bool) -> void:
-	_is_deleting = on
+func _ask(what: String) -> void:
+	_asks = what
+	_asked_at = Time.get_ticks_msec()
+	_problem = ""
 	rerender()
 
 # What signing in means, wherever there's a website that says so
@@ -39,6 +58,8 @@ static func ways() -> String:
 	if not connected.get("steam"): return "Discord"
 	return "Discord and Steam" if connected.get("discord") else "Steam"
 
+static func has_both() -> bool: return UiState.the.takes_steam and ways() == "Discord and Steam"
+
 # Whose picture and name it is comes from Discord. Someone who has only connected Steam is called what they are there.
 static func name_of() -> String: return UiState.the.person.get("name", "") if UiState.the.person or ways() == "Discord" else Ui.game.steam_name()
 
@@ -46,7 +67,7 @@ static func name_of() -> String: return UiState.the.person.get("name", "") if Ui
 static func sign_in_first(why: String) -> Dictionary: return H.column([H.text(why, &"Large"), H.view(SignInBox), terms()], 16)
 
 func render() -> Variant:
-	var failed := H.text("That didn't work. Check your connection and try again.", &"Problem") if _has_failed else {}
+	var problem: Variant = H.text(_problem, &"Problem") if _problem else null
 	if not UiState.the.is_signed_in():
 		return H.column([
 			H.text("Sign in to save your characters and catches, and to have them on all your devices.", &"Large"),
@@ -55,12 +76,13 @@ func render() -> Variant:
 			terms(),
 		], 16)
 	var button := func(words: String, kind: StringName, does: Callable) -> Dictionary: return H.button(words, kind, does, { &"is_off": _is_busy, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) })
-	if _is_deleting:
+	if _asks:
+		var is_all := _asks == DELETE
+		var does: Callable = Ui.game.delete_account if is_all else Ui.game.disconnect_from.bind(_asks)
 		return H.column([
-			H.text(delete_question(), &"Large"),
-			# Not where the button before was, for those who click twice
-			H.grid(2, [button.call("Delete", &"Danger", _run.bind(Ui.game.delete_account)), button.call("Cancel", &"Outline", _set_deleting.bind(false))]),
-			failed if failed else null,
+			H.text(delete_question() if is_all else DISCONNECT[_asks], &"Large"),
+			H.grid(2, [button.call("Delete" if is_all else "Disconnect", &"Danger", _run.bind(does)), button.call("Cancel", &"Outline", _ask.bind(""))]),
+			problem,
 		], 16)
 	var name := name_of()
 	return H.column([
@@ -70,6 +92,8 @@ func render() -> Variant:
 		], 12),
 		H.text("Your name, characters and catches are saved, and come with you to all your devices.", &"Large"),
 		H.view(ConnectBox) if ConnectBox.lacks() else null,
-		H.grid(2, [button.call("Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call("Delete account", &"Danger", _set_deleting.bind(true))]),
-		failed if failed else null,
+		# Never the only one that they can sign in with
+		H.column([button.call("Disconnect Discord", &"Outline", _ask.bind("discord")), button.call("Disconnect Steam", &"Outline", _ask.bind("steam"))], 8) if has_both() else null,
+		H.grid(2, [button.call("Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call("Delete account", &"Danger", _ask.bind(DELETE))]),
+		problem,
 	], 16)
