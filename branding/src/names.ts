@@ -3,7 +3,7 @@ import * as fontkit from 'fontkit';
 
 import { C, CREAM, drop, INK, line, oval, paw, PAW } from './marks';
 
-const FONT = (fontkit.openSync(new URL('dynapuff.ttf', import.meta.url).pathname) as fontkit.Font).getVariation({
+export const FONT = (fontkit.openSync(new URL('dynapuff.ttf', import.meta.url).pathname) as fontkit.Font).getVariation({
   wght: 700,
 });
 /** How high the P is, how much room is between letters, and how much more the flame needs next to the f. */

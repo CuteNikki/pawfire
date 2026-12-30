@@ -1,10 +1,10 @@
 // The pictures that links to the website show, one for each page, out of its films: bun share.ts [FOLDER]. `bun run films share` runs it, too.
 // It puts them where Next finds them, next to each page.
 import { mkdirSync } from 'node:fs';
-import * as fontkit from 'fontkit';
 import { chromium } from 'playwright';
 
 import { CREAM, INK } from './marks';
+import { FONT } from './names';
 
 const WEB = new URL('../../apps/web/', import.meta.url).pathname;
 const PICTURES = `${WEB}public/pictures/`;
@@ -46,29 +46,28 @@ async function moment(file: string, at: number, isCutOut = false) {
 const behind = (src: string, zoom = 1, x = 50, y = 50) =>
   `<img src="${src}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${x}% ${y}%;transform:scale(${zoom});transform-origin:${x}% ${y}%">`;
 
-const BOLD = (fontkit.openSync(new URL('fredoka.woff2', import.meta.url).pathname) as fontkit.Font).getVariation({
-  wght: 700,
-});
-const EDGE = 11;
-/** Words with a line around them as thick as the logo's, which fills the holes in letters: in those, it would leave only a dot open. */
-function title(words: string, size = 100) {
-  const scale = size / BOLD.unitsPerEm;
+/** How much room is between letters and how thick the line is, in shares of how high they are, and how much further that goes down. */
+const [GAP, EDGE, DEEP] = [0.06, 0.1, 0.06];
+/** Words in the logo's letters, `high` as a capital one. The line fills the holes in them: in those, it would leave only a dot open. */
+function title(words: string, high = 60) {
+  const scale = high / FONT.layout('H').glyphs[0]!.bbox.maxY;
   let [letters, filled] = ['', ''];
   words.split('\n').forEach((line, i) => {
-    const { glyphs, positions } = BOLD.layout(line);
+    const { glyphs, positions } = FONT.layout(line, { liga: false, dlig: false, clig: false });
     let x = 0;
     glyphs.forEach((glyph, k) => {
-      const at = `transform="translate(${x + positions[k]!.xOffset * scale} ${size * (0.95 + i * 1.08)})"`;
+      const at = `transform="translate(${x + positions[k]!.xOffset * scale} ${high * (0.5 + i * 1.5)})"`;
       const parts = glyph.path.scale(scale, -scale).toSVG().split(/(?=M)/).filter(Boolean);
       // Holes are drawn the other way around than what they are in
       const areas = parts.map(areaOf);
       const outer = Math.sign(areas.reduce((most, one) => (Math.abs(one) > Math.abs(most) ? one : most), 0));
       letters += `<path ${at} d="${parts.join('')}"/>`;
       filled += `<path ${at} d="${parts.filter((_, n) => Math.sign(areas[n]!) === outer).join('')}"/>`;
-      x += positions[k]!.xAdvance * scale;
+      x += positions[k]!.xAdvance * scale + GAP * high;
     });
   });
-  return `<svg class="title"><g fill="${INK}" stroke="${INK}" stroke-width="${EDGE * 2}" stroke-linejoin="round">${filled}</g><g fill="${CREAM}">${letters}</g></svg>`;
+  const around = `${filled}<g transform="translate(0 ${DEEP * high})">${filled}</g>`;
+  return `<svg class="title"><g fill="${INK}" stroke="${INK}" stroke-width="${EDGE * high * 2}" stroke-linejoin="round">${around}</g><g fill="${CREAM}">${letters}</g></svg>`;
 }
 /** How large what a line goes around is, less than 0 if it goes the other way. Only roughly, from one end of a curve to the next. */
 function areaOf(path: string) {
@@ -106,7 +105,7 @@ const PAGES: Record<string, () => Promise<string>> = {
   game: async () =>
     [
       behind(await picture('place-camp-day')),
-      title('Fish. Cook. Dance.\nOr do nothing at all.', 84),
+      title('Fish. Cook. Dance.\nOr do nothing at all.', 54),
       snapshot(await picture('fishing'), 40, 278, -5, '30% 50%'),
       snapshot(await picture('dancing'), 776, 278, 5, '40% 50%'),
       snapshot(await picture('cooking'), 408, 256, -1, '45% 50%'),
@@ -147,7 +146,7 @@ const PAGES: Record<string, () => Promise<string>> = {
       title('Get the game'),
       `<div class="window" style="left:400px;top:206px"><i></i><img src="${await picture('hero-summer-day-wide')}"></div>`,
     ].join(''),
-  rules: async () => behind(await moment('hug.mp4', 4), 1.22, 0, 12) + title('Being kind', 74),
+  rules: async () => behind(await moment('hug.mp4', 4), 1.22, 0, 12) + title('Being kind', 44),
 };
 
 const STYLE = `
@@ -156,7 +155,8 @@ const STYLE = `
 body { position: relative; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; font-family: Fredoka; color: #fff6e9 }
 .logo { position: absolute; right: 47px; top: 59px; width: 273px }
 #large { inset: 52px auto auto 50%; width: 644px; transform: translateX(-50%) }
-.title { position: absolute; left: 52px; top: 44px; overflow: visible }
+/* The middle of its first line is that of the logo */
+.title { position: absolute; left: 52px; top: 95px; overflow: visible }
 .glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 62%, #ffcf8a, #f29a52 48%, #c4481c) }
 .snapshot { position: absolute; padding: 12px 12px 34px; border-radius: 10px; background: #fff6e9; box-shadow: 0 14px 34px #2b213066 }
 .snapshot img { display: block; width: 360px; height: 236px; object-fit: cover; border-radius: 4px }
