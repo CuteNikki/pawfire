@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test';
 
-import { openSky, parseClientEvent, randomLook, type CampAbout, type CampDetails } from '@campfire/shared';
+import {
+  Land,
+  openSky,
+  parseClientEvent,
+  randomLook,
+  type CampAbout,
+  type CampDetails,
+  type LandSeed,
+} from '@campfire/shared';
 
 import { Camp } from './camp';
 import type { CampStore } from './camp-store';
@@ -111,6 +119,53 @@ test('only the island waits, and nothing else that changes meanwhile is lost', (
   expect(camp.about).toEqual({ ...about, seed: 3, size: 8, name: 'Otters', tags: ['chill'] });
 });
 
+test('while an island is made elsewhere, everything goes on, and only the last one that was picked is made after it', async () => {
+  const clock = { now: 0 };
+  const orders: { seed: number; done: (land: Land | null) => void }[] = [];
+  const islands = new Islands(
+    () => clock.now,
+    ({ seed }) => new Promise((done) => void orders.push({ seed, done })),
+  );
+  const camp = new Camp(undefined, undefined, undefined, { ...about, island: 'small' }, { account: 'anna' });
+  camp.prepare(new Land({ size: 'small', seed: 1 }));
+  camp.join('anna', { type: 'join', name: 'Anna', look: randomLook(), camp: 'BCDFGH', browser: null }, () => {});
+  const pick = (seed: number, where = camp) =>
+    islands.pick(where, { ...details, island: 'small', seed }, (rest) => where.change(rest, []));
+  /** The next one is there. */
+  const finish = async (land: Land | null) => {
+    orders.at(-1)?.done(land);
+    await Bun.sleep(0);
+    islands.goOn();
+  };
+
+  for (let seed = 2; seed <= 9; seed++) pick(seed);
+  expect([camp.about.seed, orders.map(({ seed }) => seed)]).toEqual([1, [2]]);
+  expect(islands.wantedAt(camp)).toMatchObject({ seed: 9 });
+  const second = new Land({ size: 'small', seed: 2 });
+  await finish(second);
+  expect(camp.about.seed).toBe(2);
+  expect(camp.land).toBe(second);
+  expect(orders.map(({ seed }) => seed)).toEqual([2, 9]);
+  // They stay after all
+  pick(2);
+  await finish(new Land({ size: 'small', seed: 9 }));
+  expect([camp.about.seed, islands.wantedAt(camp)]).toEqual([2, null]);
+  // Without one, it's made here
+  pick(3);
+  await finish(null);
+  expect([camp.about.seed, camp.land.seed]).toEqual([3, 3]);
+
+  // Whoever never stops doesn't keep the others waiting
+  const other = new Camp(undefined, undefined, undefined, { ...about, island: 'small' }, { account: 'ben' });
+  other.prepare(new Land({ size: 'small', seed: 1 }));
+  other.join('ben', { type: 'join', name: 'Ben', look: randomLook(), camp: 'BCDFGH', browser: null }, () => {});
+  pick(4);
+  pick(50, other);
+  pick(5);
+  await finish(new Land({ size: 'small', seed: 4 }));
+  expect(orders.slice(-2).map(({ seed }) => seed)).toEqual([4, 50]);
+}, 15_000);
+
 /** Anna's camp, which Ben helps with. */
 async function openAnnas() {
   const clock = { now: 0 };
@@ -122,10 +177,15 @@ async function openAnnas() {
     everyones: async () => null,
     saveEveryones: async () => {},
   } as unknown as CampStore;
-  const camps = new Camps(store, true, () => clock.now);
+  const orders: number[] = [];
+  const make = async (seed: LandSeed) => {
+    orders.push(seed.seed);
+    return new Land(seed);
+  };
+  const camps = new Camps(store, true, () => clock.now, make);
   const camp = await camps.find('BCDFGH');
   if (!camp) throw new Error('There is no camp');
-  return { clock, camps, camp };
+  return { clock, camps, camp, orders };
 }
 
 test('the island still comes when someone changes something else twice before the answer', () => {
@@ -141,7 +201,7 @@ test('the island still comes when someone changes something else twice before th
 });
 
 test("a camp's owner gets the last island they picked, from the menu and at the camp, and nobody else picks any", async () => {
-  const { clock, camps, camp } = await openAnnas();
+  const { clock, camps, camp, orders } = await openAnnas();
   const pickAs = (account: string, seed: number) =>
     camps.changeFrom(camp, account, account, { type: 'details', details: { ...details, island: 'small', seed } });
 
@@ -159,6 +219,14 @@ test("a camp's owner gets the last island they picked, from the menu and at the 
   camps.move();
   expect(await camps.find('BCDFGH')).toBe(camp);
   expect(camp.about).toMatchObject({ island: 'small', seed: 20 });
+
+  // Whoever comes doesn't have to wait here for its island, nor does anyone else
+  expect(camp.unmade).toEqual({ size: 'small', seed: 20 });
+  await camps.ready(camp);
+  expect(orders).toEqual([20]);
+  expect(camp.land.seed).toBe(20);
+  await camps.ready(camp);
+  expect(orders).toEqual([20]);
 
   // Someone who helps can change its name, but not where it is
   const look = randomLook();

@@ -14,7 +14,7 @@ import {
 import { Camp, type Editor } from './camp';
 import { CampKeeper } from './camp-keeper';
 import type { CampStore, StoredCamp } from './camp-store';
-import { Islands } from './islands';
+import { Islands, type MakeIsland } from './islands';
 
 /** How long a camp stays open after the last one has left, in ms, for someone who only lost their connection. */
 const LINGERS = 60_000;
@@ -50,8 +50,9 @@ export class Camps {
     private store: CampStore | null,
     private hasAccounts: boolean,
     private now: () => number = () => performance.now(),
+    private make: MakeIsland | null = null,
   ) {
-    this.islands = new Islands(now);
+    this.islands = new Islands(now, make);
     const camp = new Camp(undefined, undefined, undefined, undefined, hasAccounts ? 'nobody' : 'anyone');
     camp.onEdit = (by, edits) => this.onEdit(null, by, edits);
     camp.onVoice = () => this.onVoice(camp);
@@ -77,6 +78,13 @@ export class Camps {
     }
     if (found) found.lastUsed = this.now();
     return found?.camp ?? null;
+  }
+
+  /** Makes the island of a camp that has just opened, for whoever is on their way there. */
+  async ready(camp: Camp) {
+    const { unmade } = camp;
+    const land = unmade && this.make && (await this.make(unmade));
+    if (land && camp.unmade) camp.prepare(land);
   }
 
   private async load(code: string) {

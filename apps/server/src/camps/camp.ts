@@ -187,6 +187,8 @@ const onFoot = ({ x, y, z, yaw, speed, grounded, gait, low, dozes }: Pose): Pose
 export class Camp {
   private members = new Map<string, Member>();
   private island: Land | null = null;
+  /** One that's made already, for where it goes next. */
+  private prepared: Land | null = null;
   private games: Tables | null = null;
   /** The smaller fires that burn, and when someone was last there. */
   private fires = new Map<number, number>();
@@ -257,8 +259,22 @@ export class Camp {
 
   /** Its island, which takes a moment to make, and nobody needs before someone is there. */
   get land() {
-    this.island ??= new Land(landOf(this.about));
+    if (this.island) return this.island;
+    const wanted = landOf(this.about);
+    const isIt = this.prepared?.size === wanted.size && this.prepared.seed === wanted.seed;
+    this.island = isIt && this.prepared ? this.prepared : new Land(wanted);
+    this.prepared = null;
     return this.island;
+  }
+
+  /** The island that still has to be made, if there's none. */
+  get unmade() {
+    return this.island ? null : landOf(this.about);
+  }
+
+  /** An island that was made elsewhere, so that nobody has to wait while it is. */
+  prepare(land: Land | null) {
+    this.prepared = land;
   }
 
   /** What is played there. */

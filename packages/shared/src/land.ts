@@ -3,6 +3,7 @@ import { BRIDGE, deckTop, DOCK, DOCK_LENGTHS, postsAlong, type Deck } from './de
 import { atan2, cos, exp, hypot, sin } from './exact';
 import { Field } from './field';
 import { GAMES } from './games';
+import { Grids } from './grids';
 import { HANGOUTS, type Hangout, type HangoutKind } from './hangouts';
 import { makeNoise, type Noise } from './noise';
 import { Outline } from './outline';
@@ -514,8 +515,11 @@ export class Land {
   private leveled: { x: number; z: number; inner: number; outer: number; height: number }[] = [];
   /** Moves the pattern of woods and meadows. */
   private shift: Point;
+  /** Only while it's made, as it doesn't need all of them later. */
+  private grids: Grids | undefined;
 
-  constructor({ size, seed }: LandSeed) {
+  constructor({ size, seed }: LandSeed, grids = new Grids()) {
+    this.grids = grids;
     this.size = size;
     this.seed = seed;
     const plan = (this.plan = PLANS[size]);
@@ -535,7 +539,7 @@ export class Land {
     }
     this.coast = coast;
     this.river = river;
-    this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z));
+    this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z), grids);
     this.terrain = this.makeTerrain();
     this.crossings = bridges.map((bridge) => beside(bridge, bridge.rotation, bridge.length / 2));
     this.hills = this.placeHills(randomFor(5));
@@ -545,7 +549,7 @@ export class Land {
       const ends = [-1.8, length + 1.8].map((along) => beside({ x, z }, rotation, along));
       return [ends[0] ?? { x, z }, ends[1] ?? { x, z }] as const;
     });
-    const rough = new Trails(plan.half, [CAMPFIRE], this.effort, links, seed);
+    const rough = new Trails(plan.half, [CAMPFIRE], this.effort, links, seed, grids);
     const goals = this.placeGoals(randomFor(6), rough);
     this.hangouts = this.placeHangouts(randomFor(8), rough, goals);
     const apart = isle && this.settle(randomFor(11), isle);
@@ -598,7 +602,9 @@ export class Land {
     // The closest ones first, for others to go on from there
     const found = new Map<Goals, Point[]>();
     for (const goal of goals.toSorted((a, b) => rough.lengthTo(a.at) - rough.lengthTo(b.at))) {
-      const way = joined(new Trails(plan.half, starts, cost, links, seed + 1).wayTo(goal.at), [...found.values()]);
+      const way = joined(new Trails(plan.half, starts, cost, links, seed + 1, grids).wayTo(goal.at), [
+        ...found.values(),
+      ]);
       if (way.length < 2) continue;
       found.set(goal, way);
       tread(way);
@@ -633,16 +639,17 @@ export class Land {
         ...(strand ? [{ ...strand.at, reach: STRAND.outer + STRAND.uneven }] : []),
         ...this.leveled.map(({ x, z, outer }) => ({ x, z, reach: outer })),
       ];
-      this.beach = new Field(plan.half, (x, z) =>
-        changed.some((spot) => hypot(spot.x - x, spot.z - z) <= spot.reach) ? this.rawBeach(x, z) : before.get(x, z),
-      );
+      const isChanged = (x: number, z: number) => changed.some((spot) => hypot(spot.x - x, spot.z - z) <= spot.reach);
+      this.beach = new Field(plan.half, (x, z) => (isChanged(x, z) ? this.rawBeach(x, z) : before.get(x, z)), grids);
       this.terrain = this.makeTerrain();
     }
-    this.trodden = new Field(plan.half, (x, z) =>
-      Math.min(...this.ways.map(({ spots, half }) => distanceTo(spots, { x, z }) - half), 20),
+    this.trodden = new Field(
+      plan.half,
+      (x, z) => Math.min(...this.ways.map(({ spots, half }) => distanceTo(spots, { x, z }) - half), 20),
+      grids,
     );
 
-    this.bare = new Field(plan.half, this.unevenBare(makeNoise(seed + 2)));
+    this.bare = new Field(plan.half, this.unevenBare(makeNoise(seed + 2)), grids);
     // The ways are where they lead somewhere, and what stands around the fire goes between them
     const placed: Taken[] = [];
     const settle = (spot: Point, radius: number) => {
@@ -663,7 +670,7 @@ export class Land {
         if (this.terrainHeight(x, z) > -0.1) this.squares.push({ x, z });
     }
     this.outline = new Outline(this.squares);
-    this.reach = new Trails(plan.half, [CAMPFIRE], (x, z) => (this.isDeep(x, z) ? null : 1), [], seed);
+    this.reach = new Trails(plan.half, [CAMPFIRE], (x, z) => (this.isDeep(x, z) ? null : 1), [], seed, grids);
     this.racks = docks.map((dock) => {
       const at = beside(dock, dock.rotation, -0.6, 3.2);
       return this.place('rack', at, 0.4, dock.rotation - 0.75);
@@ -691,6 +698,7 @@ export class Land {
     props.push(...this.tables());
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
+    this.grids = undefined;
   }
 
   /** How many metres a spot is from the coast, below 0 on land. It's only about right far away from it. */
@@ -906,7 +914,7 @@ export class Land {
   private draw(...[coasts, rivers, bridges]: [() => number, () => number, () => number]) {
     const { plan } = this;
     const { shore, isle } = makeCoast(coasts, plan, this.character.shape);
-    const coast = new Field(plan.half, shore);
+    const coast = new Field(plan.half, shore, this.grids);
     const river = makeRiver(rivers, coast, plan);
     return [coast, isle, river, river ? placeBridges(bridges, river, coast, plan) : []] as const;
   }
@@ -935,12 +943,13 @@ export class Land {
       visit(column, row + 1);
       visit(column, row - 1);
     }
-    return new Field(half, (x, z) => {
+    const filled = (x: number, z: number) => {
       const own = height(x, z);
       if (own > -FILLED) return own;
       const [column, row] = [Math.round(x + half), Math.round(z + half)];
       return open[row * side + column] ? own : -FILLED;
-    });
+    };
+    return new Field(half, filled, this.grids);
   }
 
   private rawBeach(x: number, z: number) {
@@ -1575,7 +1584,7 @@ export class Land {
       return step ? [{ shelter, step: { ...step, round: floor?.round ?? false }, height: shelter.y - below }] : [];
     });
     const before = this.terrain;
-    this.terrain = new Field(before.half, (x, z) => {
+    const leveled = (x: number, z: number) => {
       let height = before.get(x, z);
       for (const { shelter, step, height: level } of flat) {
         if (hypot(x - shelter.x, z - shelter.z) > hypot(step.half, step.depth) + margin + slope) continue;
@@ -1586,7 +1595,8 @@ export class Land {
         height += (level - height) * (1 - smoothstep(margin, margin + slope, away));
       }
       return height;
-    });
+    };
+    this.terrain = new Field(before.half, leveled, this.grids);
     // What stands close by goes up or down along with it
     for (const other of others) other.y += this.terrainHeight(other.x, other.z) - before.get(other.x, other.z);
   }

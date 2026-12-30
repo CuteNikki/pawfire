@@ -22,6 +22,7 @@ import type { Camp } from './camps/camp';
 import { CampHistory } from './camps/camp-history';
 import { CampStore } from './camps/camp-store';
 import { Camps } from './camps/camps';
+import { IslandMaker } from './camps/island-maker';
 import { campRoutes } from './camps/routes';
 import { Team } from './camps/team';
 import { openDatabase } from './database';
@@ -107,7 +108,8 @@ const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
 const campStore = database && new CampStore(database);
-const camps = new Camps(campStore, visitors !== null);
+const maker = new IslandMaker();
+const camps = new Camps(campStore, visitors !== null, undefined, (seed) => maker.make(seed));
 const team = database && campStore && moderation && new Team(camps, campStore, new CampHistory(database), moderation);
 const doors = database && moderation && team && new Doors(database, moderation, team);
 
@@ -268,6 +270,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     sendAway(socket, CLOSE_BLOCKED, 'The owner does not want them there');
     return;
   }
+  await camps.ready(camp);
   // They may have left while this took its time
   if (!isHere(socket)) return;
   // Whoever lost the connection may be back before that one is closed, and isn't there twice
