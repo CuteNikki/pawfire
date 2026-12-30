@@ -74,17 +74,25 @@ export function Navbar() {
             <Download aria-hidden className='size-4.5' />
             {DOWNLOAD_PAGE.title}
           </Link>
+          {/* First makes room, then the whole button grows into it, and the other way around */}
           <div
             inert={!hasButton}
             className={cn(
-              'grid transition-[grid-template-columns,opacity] duration-500 ease-settle',
-              hasButton ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] opacity-0',
+              'grid transition-[grid-template-columns] duration-400 ease-settle',
+              hasButton ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] delay-150',
             )}
           >
-            <div className='-my-1.5 min-w-0 overflow-clip py-1.5'>
-              <Button size='sm' className='max-xs:px-3.5 lg:ml-2.5' asChild>
-                <a href={GAME_URL}>Play now</a>
-              </Button>
+            <div className='flex min-w-0 justify-end'>
+              <div
+                className={cn(
+                  'shrink-0 transition-[scale,opacity] duration-350 ease-settle lg:pl-2.5',
+                  hasButton ? 'delay-150' : 'scale-60 opacity-0 duration-200',
+                )}
+              >
+                <Button size='sm' className='max-xs:px-3.5' asChild>
+                  <a href={GAME_URL}>Play now</a>
+                </Button>
+              </div>
             </div>
           </div>
           <Menu />
