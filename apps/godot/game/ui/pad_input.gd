@@ -6,6 +6,8 @@ extends Node
 const ACTIONS: Dictionary[StringName, StringName] = {
 	&"west": &"offer", &"north": &"interact", &"east": &"accept", &"l1": &"emotes", &"r1": &"light", &"l2": &"talk", &"left": &"party", &"view": &"players",
 }
+# Those to talk with, which goes on while they write
+const TALKS: Array[StringName] = [&"talk", &"party"]
 # Those that open a wheel, and can close it again
 const WHEELS: Array[StringName] = [&"l1", &"north", &"west"]
 const WAYS: Dictionary[StringName, Vector2] = { &"up": Vector2.UP, &"down": Vector2.DOWN, &"left": Vector2.LEFT, &"right": Vector2.RIGHT }
@@ -78,8 +80,8 @@ func _press(button: StringName) -> void:
 		else: wheel.press_pad(button)
 		return
 	var layer := ui.layer()
-	# Whoever writes doesn't jump behind it
-	if not layer and ui.chat.is_open: layer = ui.chat
+	# Whoever writes doesn't jump behind it, but can still talk
+	if not layer and ui.chat.is_open and ACTIONS.get(button) not in TALKS: layer = ui.chat
 	if layer: _press_in(layer, button)
 	elif button == &"menu": ui.show_page(&"list")
 	elif button == &"south": Ui.game.jump()

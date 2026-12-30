@@ -76,6 +76,14 @@ func _writes(game: Game, ui: GameUi) -> void:
 	await process_frame
 	is_equal([game.jumps, ui.hud.has_wheel(), UiPopover.opened, ui.chat.is_open], [0, false, null, true], "nothing happens behind the chat")
 	is_equal([ui.layer(), Pad.mode], [null, &"play"], "whoever writes can walk on")
+	game.talks.clear()
+	UiState.the.change({ &"channels": UiState.the.channels.merged({ &"near": { &"is_connected": true, &"is_on": false, &"listens_only": false } }, true) })
+	for by: float in [1.0, 0.0]:
+		_push(WHICH, JOY_AXIS_TRIGGER_LEFT, by)
+		await process_frame
+		await process_frame
+	for is_down: bool in [true, false]: _button(WHICH, JOY_BUTTON_DPAD_LEFT, is_down)
+	is_equal(game.talks, [[&"near", true], [&"near", false], [&"party", true], [&"party", false]], "and can talk to both meanwhile")
 	_button(WHICH, JOY_BUTTON_B, true)
 	_button(WHICH, JOY_BUTTON_B, false)
 	is_equal([ui.chat.is_open, game.sinks.size()], [false, 2], "and it closes")
