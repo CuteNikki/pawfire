@@ -209,6 +209,9 @@ describe.skipIf(!url)('camps in the database', () => {
     expect((await put({ changes: [{ type: 'weather', change: 'snow' }] })).status).toBe(200);
     expect(inbox.at(-1)).toMatchObject({ type: 'camp', campWeather: { picked: 'snow' } });
     expect(camp.about.name).toBe('Cozier corner');
+    // Its name is older there, and only what they changed counts
+    expect((await put({ details: { ...details, voice: false, changed: ['voice'] }, changes: [] })).status).toBe(200);
+    expect(camp.about).toMatchObject({ name: 'Cozier corner', voice: false });
     await server.stop(true);
   });
 

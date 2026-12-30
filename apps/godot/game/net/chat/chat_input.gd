@@ -219,7 +219,7 @@ func set_seed(wanted: Variant) -> void:
 		return
 	# Everyone's stays where it is, also on a server without accounts, where anyone can change the rest
 	if not about.code: session.chat.fail(ONLY_OWNERS)
-	elif may_change(): session.change_details(about.merged({ seed = wanted }, true))
+	elif may_change(): session.change_details(Camps.with_change(about, { seed = wanted }))
 	closed.emit()
 
 # Friends, and those who shouldn't be

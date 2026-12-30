@@ -33,7 +33,7 @@ func _change(part: Dictionary) -> void:
 	var about := _about()
 	if not about: return
 	_changed = _changed.merged(part, true)
-	Ui.game.change_details(CampDetails.only(about).merged(part, true))
+	Ui.game.change_details(Camps.with_change(CampDetails.only(about), part))
 	_times += 1
 	var now := _times
 	for name: String in part: _since[name] = now

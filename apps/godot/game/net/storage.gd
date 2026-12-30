@@ -46,9 +46,7 @@ static func _anyone() -> Dictionary:
 # Null if there's nothing, or something that can't be read
 func read(key: String) -> Variant:
 	if unwritten.has(key): return unwritten[key]
-	var text := ""
-	if local: text = str(local.getItem(key))
-	elif FileAccess.file_exists(path_of(key)): text = FileAccess.get_file_as_string(path_of(key))
+	var text := str(local.getItem(key)) if local else WholeFile.read_text(path_of(key))
 	if text in ["", "null", "<null>"]: return null
 	var json := JSON.new()
 	return json.data if json.parse(text) == OK else null
@@ -59,20 +57,13 @@ func write(key: String, value: Variant) -> void:
 		local.setItem(key, text)
 		return
 	DirAccess.make_dir_recursive_absolute(folder)
-	# A crash in the middle of it must not take the last save along
-	var file := FileAccess.open(path_of(key) + ".new", FileAccess.WRITE)
-	if file == null:
-		unwritten[key] = value
-		return
-	FileAccess.set_unix_permissions(path_of(key) + ".new", ONLY_ME)
-	file.store_string(text)
-	file.close()
-	DirAccess.rename_absolute(path_of(key) + ".new", path_of(key))
+	if WholeFile.write(path_of(key), text.to_utf8_buffer(), ONLY_ME): unwritten.erase(key)
+	else: unwritten[key] = value
 
 func erase(key: String) -> void:
 	unwritten.erase(key)
 	if local: local.removeItem(key)
-	elif FileAccess.file_exists(path_of(key)): DirAccess.remove_absolute(path_of(key))
+	else: WholeFile.erase(path_of(key))
 
 func path_of(key: String) -> String: return folder.path_join(key.get_slice(":", 1) + ".json")
 

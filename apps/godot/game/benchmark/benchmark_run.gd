@@ -127,7 +127,7 @@ func _end() -> void:
 	actor.end()
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	world.get_viewport().disable_3d = false
-	if FileAccess.file_exists(TRAIL): DirAccess.remove_absolute(TRAIL)
+	WholeFile.erase(TRAIL)
 
 func _play_all(chosen: Dictionary) -> void:
 	var scenes := BenchmarkScenes.all()
@@ -373,19 +373,15 @@ static func _take_note() -> String:
 func _leave_trail() -> void:
 	note(name)
 	if OS.has_feature("web"): report.machine.shaders = Machine.shaders()
-	var file := FileAccess.open(TRAIL, FileAccess.WRITE)
-	if not file: return
-	file.store_var(report.merged({ stopped = { at = name, why = "program" } }, true))
-	file.close()
+	WholeFile.write(TRAIL, var_to_bytes(report.merged({ stopped = { at = name, why = "program" } }, true)))
 
 # What there was before the program ended in the middle of it, or an empty one. Phones do that to pages that need too much memory.
 static func take_trail() -> Dictionary:
 	var last := _take_note()
-	if not FileAccess.file_exists(TRAIL): return {}
-	var file := FileAccess.open(TRAIL, FileAccess.READ)
-	var found: Variant = file.get_var() if file else null
-	if file: file.close()
-	DirAccess.remove_absolute(TRAIL)
+	var bytes := WholeFile.read(TRAIL)
+	if not bytes: return {}
+	var found: Variant = bytes_to_var(bytes)
+	WholeFile.erase(TRAIL)
 	if not found is Dictionary or not found.has("scenes"): return {}
 	found.stopped.last = last
 	return found

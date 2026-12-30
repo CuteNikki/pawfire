@@ -46,8 +46,12 @@ describe.skipIf(!url)('shared benchmarks', () => {
     origin: ORIGIN,
     visitorOf: async () => ({ id: 'someone', discordId: 'someone', role }),
   } as unknown as Visitors;
-  const routes = benchmarkRoutes(store, visitors);
-  const ask = async (method: 'GET' | 'POST' | 'DELETE', id = '', body?: string, origin = ORIGIN) => {
+  const ask = async (
+    method: 'GET' | 'POST' | 'DELETE',
+    id = '',
+    body?: string,
+    { origin = ORIGIN, address = null as string | null, routes = benchmarkRoutes(store, visitors) } = {},
+  ) => {
     const handler = routes[id ? '/api/benchmarks/:id' : '/api/benchmarks']![method]!;
     const request = new Request(`${ORIGIN}/api/benchmarks/${id}`, {
       method,
@@ -55,7 +59,7 @@ describe.skipIf(!url)('shared benchmarks', () => {
       ...(body !== undefined && { body }),
     });
     const found = await handler(Object.assign(request, { params: { id } }) as unknown as BunRequest, {
-      requestIP: () => null,
+      requestIP: () => (address === null ? null : { address }),
     });
     return { status: found.status, body: await found.json() };
   };
@@ -63,7 +67,7 @@ describe.skipIf(!url)('shared benchmarks', () => {
   test('everyone can share one, and only developers read and delete it', async () => {
     role = null;
     expect((await ask('POST', '', pack(REPORT))).status).toBe(200);
-    expect((await ask('POST', '', pack(REPORT), 'http://other.test')).status).toBe(403);
+    expect((await ask('POST', '', pack(REPORT), { origin: 'http://other.test' })).status).toBe(403);
     expect((await ask('POST', '', '{}')).status).toBe(400);
     const [there] = await store.list();
     for (const other of [null, 'moderator'] as const) {
@@ -78,6 +82,23 @@ describe.skipIf(!url)('shared benchmarks', () => {
     expect((await ask('GET', 'nonsense')).status).toBe(404);
     expect((await ask('DELETE', there!.id)).status).toBe(200);
     expect((await ask('GET', there!.id)).status).toBe(404);
+  });
+
+  test('nobody uses up what everyone else can share', async () => {
+    const routes = benchmarkRoutes(store, visitors);
+    const share = async (address: string | null) => (await ask('POST', '', pack(REPORT), { address, routes })).status;
+    const shareMany = async (many: number, address: string | null) => {
+      const all: number[] = [];
+      for (let i = 0; i < many; i++) all.push(await share(address));
+      return all.filter((status) => status === 200).length;
+    };
+    expect(await shareMany(40, '203.0.113.5')).toBe(5);
+    expect(await share('203.0.113.6')).toBe(200);
+    // All addresses of a home count as one
+    expect((await shareMany(4, '2001:db8:1:2::1')) + (await shareMany(4, '2001:db8:1:2::2'))).toBe(5);
+    // There's still an end to it, with 11 shared so far
+    expect(await shareMany(40, null)).toBe(19);
+    expect(await share('203.0.113.7')).toBe(429);
   });
 
   test('old ones go, and there are never too many', async () => {

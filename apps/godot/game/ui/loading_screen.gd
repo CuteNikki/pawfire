@@ -55,7 +55,7 @@ static func keep_look(is_dark: bool, density := 1.0) -> void:
 	var paw := PAW.get_image()
 	var size := Vector2i((paw.get_size() * density).round())
 	if size != paw.get_size(): paw.resize(size.x, size.y, Image.INTERPOLATE_BILINEAR)
-	paw.save_png(FIRST)
+	WholeFile.write(FIRST, paw.save_png_to_buffer())
 	ProgramStart.keep({
 		"application/boot_splash/bg_color": BACK[int(is_dark)], "application/boot_splash/image": FIRST, "display/window/stretch/scale": density,
 	})

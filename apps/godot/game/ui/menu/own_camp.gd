@@ -45,7 +45,7 @@ func _send(details: Dictionary, events: Array) -> void:
 
 func _change(part: Dictionary) -> void:
 	_own = _own.merged({ camp = _own.camp.merged(part, true) }, true)
-	_send(CampDetails.only(_own.camp), [])
+	_send(Camps.with_change(CampDetails.only(_own.camp), part), [])
 
 func _change_sky(event: Dictionary) -> void:
 	_own = _own.merged({ sky = CampSky.change_sky(_own.sky, event, _now(), CampTime.calendar()) }, true)
