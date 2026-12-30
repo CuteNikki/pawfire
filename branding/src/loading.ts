@@ -7,25 +7,41 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
-const WEB = join(import.meta.dir, '../../apps/game');
+const PAGE = join(import.meta.dir, '../../apps/godot/tools/page');
 const OUT = join(import.meta.dir, '../loading');
 const SIZE = 512;
 /** GIFs count in hundredths of a second, so this is one that comes out even. */
 const FPS = 25;
+/**
+ * The game's light rises with how much of it is there. Here it goes all the way up in this many seconds, with a moment of
+ * rest at both ends.
+ */
+const RISES = 1.8;
+const rising = (from: string) => `0%, 8% { transform: translateY(${from}) } 85%, 100% { transform: translateY(0) }`;
+const STYLE = `
+  #loading > div { width: ${SIZE * 0.86}px; height: ${SIZE * 0.86}px }
+  body > :not(#loading), #loading > p { display: none }
+  #loading .light { animation: light ${RISES}s ease-in-out infinite alternate }
+  #loading .lit { animation: lit ${RISES}s ease-in-out infinite alternate }
+  @keyframes light { ${rising('100%')} }
+  @keyframes lit { ${rising('-100%')} }
+`;
 
-const html = await Bun.file(join(WEB, 'index.html')).text();
+const html = await Bun.file(join(PAGE, 'shell.html')).text();
 const picture = async (name: string) =>
-  `data:image/svg+xml;base64,${Buffer.from(await Bun.file(join(WEB, 'public', name)).arrayBuffer()).toString('base64')}`;
+  `data:image/svg+xml;base64,${Buffer.from(await Bun.file(join(PAGE, name)).arrayBuffer()).toString('base64')}`;
 const page = html
-  .replace(/<script[\s\S]*?<\/script>/, '')
-  .replace('/paw.svg', await picture('paw.svg'))
-  .replace('/paw-lit.svg', await picture('paw-lit.svg'));
+  .replace(/<script[\s\S]*?<\/script>/g, '')
+  // What Godot fills in, which would be text on the page
+  .replaceAll(/\$GODOT\w+/g, '')
+  .replace('paw.svg', await picture('paw.svg'))
+  .replace('paw-lit.svg', await picture('paw-lit.svg'));
 
 const frames = await mkdtemp(join(tmpdir(), 'pawfire-'));
 const browser = await chromium.launch({ channel: 'chrome' });
 const view = await browser.newPage({ viewport: { width: SIZE, height: SIZE } });
 await view.setContent(page);
-await view.addStyleTag({ content: `#loading div { width: ${SIZE * 0.86}px; height: ${SIZE * 0.86}px }` });
+await view.addStyleTag({ content: STYLE });
 
 /** Up and down again. */
 const length = await view.evaluate(() => {
