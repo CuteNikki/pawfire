@@ -70,7 +70,7 @@ func open(text := "") -> void:
 	if not is_open:
 		is_open = true
 		Ui.lend_cursor(self)
-		ChatTalk.pick_reader()
+		ChatTalk.pick_reader(has_message())
 		opened.emit(true)
 		Ui.sound(&"open")
 	H.fill(self, render())
@@ -99,6 +99,9 @@ func _input(event: InputEvent) -> void:
 	if is_open and event is InputEventMouseButton and event.pressed and is_instance_valid(_panel) and not _panel.get_global_rect().has_point(event.position): close()
 
 # --- Typing
+
+# Whether there's something for whoever is picked, sent or not. Commands say themselves whom they are for.
+func has_message() -> bool: return _text.strip_edges() != "" and not _text.begins_with("/")
 
 # Only what the player changes counts as writing, not that something else is drawn anew
 func _tell_writing() -> void:
@@ -198,12 +201,10 @@ func _complete(picked: Dictionary) -> void:
 	_forget()
 	if picked.kind == "person": ChatTalk.meant = picked.someone
 
-func _to_everyone() -> void: UiState.the.change({ &"whisper_to": {}, &"to_party": false })
-
 func _on_key(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed: return
 	var key: Key = event.keycode
-	if key == KEY_BACKSPACE and not _text: _to_everyone()
+	if key == KEY_BACKSPACE and not _text: ChatTalk.write_to_everyone()
 	var found := _suggested()
 	var at := _highlighted(found)
 	var takes := true
@@ -243,7 +244,7 @@ func _reader() -> Dictionary:
 	return H.panel(kind, H.row([
 		H.icon(&"lock" if state.whisper_to else &"headset" if state.to_party else &"users-round", 14, ink),
 		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS }),
-		H.button("", &"IconButton", _to_everyone, {
+		H.button("", &"IconButton", ChatTalk.write_to_everyone, {
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
 		}) if state.whisper_to or state.to_party else null,

@@ -4,7 +4,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { CLOSE_AGAIN, randomLook, type CampListing, type ClientEvent, type ServerEvent } from '@campfire/shared';
+import {
+  CLOSE_AGAIN,
+  CLOSE_BANNED,
+  CLOSE_ELSEWHERE,
+  CLOSE_KICKED,
+  randomLook,
+  type CampListing,
+  type ClientEvent,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { openDatabase } from './database';
 
@@ -102,7 +111,7 @@ describe.skipIf(!url)('the server', () => {
     return (made.body as CampListing).code ?? '';
   }
   /** Opens a connection, which isn't at a camp until it joins one. */
-  async function connect(who: Someone) {
+  async function connect(who: Someone | null) {
     const socket = new Connection(new URL('/ws', address).href, { headers: headersOf(who) });
     const heard: ServerEvent[] = [];
     const seen: { closed: number | null } = { closed: null };
@@ -116,7 +125,14 @@ describe.skipIf(!url)('the server', () => {
     const get = <Type extends ServerEvent['type']>(type: Type) =>
       heard.filter((event): event is Extract<ServerEvent, { type: Type }> => event.type === type);
     const join = async (camp: string | null, hidden = false) => {
-      does({ type: 'join', name: who.name, look: randomLook(), camp, browser: null, ...(hidden && { hidden }) });
+      does({
+        type: 'join',
+        name: who?.name ?? 'Guest',
+        look: randomLook(),
+        camp,
+        browser: null,
+        ...(hidden && { hidden }),
+      });
       await until(() => get('welcome').length > 0);
       return get('welcome')[0]?.you ?? '';
     };
@@ -292,5 +308,88 @@ describe.skipIf(!url)('the server', () => {
     there.close();
     await Bun.sleep(MOMENT);
     expect((await open(ben, '/join')).to).toBe('/?camp=everyone');
+  });
+
+  test('a guest who comes back before the lost connection is closed is there only once', async () => {
+    const [browser, other] = ['a', 'b'].map((digit) => digit.repeat(32)) as [string, string];
+    const come = async (from: string, was?: string) => {
+      const line = await connect(null);
+      line.does({ type: 'join', name: 'Guest', look: randomLook(), camp: null, browser: from, ...(was && { was }) });
+      await until(() => line.get('welcome').length > 0);
+      const { you, players } = line.get('welcome')[0]!;
+      return { ...line, you, there: players.map(({ id }) => id) };
+    };
+    const lost = await come(browser);
+    const back = await come(browser, lost.you);
+    expect(back.there).toEqual([back.you]);
+    await until(() => lost.seen.closed === CLOSE_ELSEWHERE);
+    // Everyone knows the ids of the others
+    const stranger = await come(other, back.you);
+    expect(stranger.there).toEqual([back.you, stranger.you]);
+    await Bun.sleep(MOMENT);
+    expect(back.seen.closed).toBeNull();
+    for (const { close } of [back, stranger]) close();
+  });
+
+  test('a whisper to someone who has left or whom nobody sees reaches nobody, and says so', async () => {
+    const [anna, ben, dev] = [await connect(null), await connect(null), await connect(await person('dev'))];
+    const [me, was] = [await anna.join(null), await ben.join(null)];
+    anna.does({ type: 'chat', text: 'Psst', to: was });
+    await until(() => ben.get('chat').length > 0);
+    ben.close();
+    await until(() => anna.get('left').some(({ id }) => id === was));
+    const back = await connect(null);
+    await back.join(null);
+    anna.does({ type: 'chat', text: 'Still there?', to: was });
+    // The same for both, or it would tell that someone is there
+    const hidden = await dev.join(null, true);
+    anna.does({ type: 'chat', text: 'Anyone there?', to: hidden });
+    await until(() => anna.get('whisper-gone').length > 1);
+    expect(anna.get('whisper-gone')).toEqual([was, hidden].map((to) => ({ type: 'whisper-gone', to })));
+    // Older games send the next line to everyone after this one
+    expect(anna.get('whisper-closed')).toEqual([]);
+    expect(anna.get('chat')).toMatchObject([{ id: me, text: 'Psst', to: was }]);
+    expect([back.get('chat'), dev.get('chat')]).toEqual([[], []]);
+    for (const { close } of [anna, back, dev]) close();
+  });
+
+  test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    await annas.join(null);
+    const player = await bens.join(null);
+    await Bun.sleep(MOMENT);
+    const measure = { player, reason: 'spam', note: 'Too many of them' };
+    const kick = { ...measure, measure: 'kick', hours: null };
+    expect((await ask(dev, 'POST', 'moderation/measures', kick)).body).toEqual({ result: 'done' });
+    await until(() => bens.get('measure').length > 0);
+    await until(() => annas.get('left').some(({ id }) => id === player));
+    bens.does({ type: 'chat', text: 'Still here' });
+    bens.does({ type: 'ping' });
+    annas.does({ type: 'chat', text: 'Is he gone?' });
+    await until(() => annas.get('chat').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(bens.seen.closed).toBeNull();
+    expect(bens.get('measure')).toMatchObject([{ measure: 'kick', reason: 'spam', note: 'Too many of them' }]);
+    expect(annas.get('chat').map(({ text }) => text)).toEqual(['Is he gone?']);
+    expect([bens.get('chat'), bens.get('pong')]).toEqual([[], []]);
+    await until(() => bens.seen.closed === CLOSE_KICKED);
+
+    // The same for those in the menu, and at every new try. It's for this address too, so no other guest gets in after this.
+    const waiting = await connect(ben);
+    waiting.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
+    const back = await connect(ben);
+    const ban = { ...measure, player: await back.join(null), measure: 'game', hours: 1 };
+    await Bun.sleep(MOMENT);
+    expect((await ask(dev, 'POST', 'moderation/measures', ban)).body).toEqual({ result: 'done' });
+    const again = await connect(ben);
+    again.does({ type: 'join', name: 'ben', look: randomLook(), camp: null, browser: null });
+    for (const line of [back, waiting, again]) {
+      await until(() => line.get('measure').length > 0);
+      expect(line.seen.closed).toBeNull();
+    }
+    for (const line of [back, waiting, again]) await until(() => line.seen.closed === CLOSE_BANNED);
+    expect(back.get('measure')).toMatchObject([{ measure: 'game', reason: 'spam', lifted: false }]);
+    annas.close();
   });
 });

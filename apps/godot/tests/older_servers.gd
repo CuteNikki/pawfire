@@ -90,7 +90,10 @@ func step() -> void:
 		peer.accept_stream(listener.take_connection())
 	if peer:
 		peer.poll()
-		while peer.get_available_packet_count() > 0: told.append(JSON.parse_string(peer.get_packet().get_string_from_utf8()))
+		while peer.get_available_packet_count() > 0:
+			var event: Dictionary = JSON.parse_string(peer.get_packet().get_string_from_utf8())
+			# They don't know that either
+			if event.type != "ping": told.append(event)
 	await process_frame
 
 func until(is_so: Callable, what: String) -> void:

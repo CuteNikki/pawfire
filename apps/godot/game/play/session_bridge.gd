@@ -48,14 +48,24 @@ func _hear(what: StringName) -> void:
 		if not what in _waiting: _waiting.append(what)
 		return
 	flush()
+	if what in [&"whisper_to", &"to_party"]: _keep_reader()
 	copy([what])
-	# The camp of an account isn't that of whoever plays without it
-	if what == &"account" and UiState.the.is_guest() and UiState.the.camps.get("mine"): UiState.the.change({ &"camps": UiState.the.camps.merged({ mine = null }, true) })
+	if what != &"account" or not UiState.the.is_guest(): return
+	# Somebody else may sit here by now, who has nothing to do with those that the account wrote to, nor with its camp
+	UiState.the.change({ &"whisper_to": {}, &"to_party": false })
+	if UiState.the.camps.get("mine"): UiState.the.change({ &"camps": UiState.the.camps.merged({ mine = null }, true) })
 
 func flush() -> void:
 	var parts := _waiting
 	_waiting = []
 	copy(parts)
+
+# Only the player decides that everyone reads what they write. Whoever was picked stays that, also when they left, the party ended or
+# it's another camp by now: ChatTalk says then that they can't be written to.
+func _keep_reader() -> void:
+	if session.whisper_to or session.to_party: return
+	session.whisper_to = UiState.the.whisper_to
+	session.to_party = UiState.the.to_party
 
 func _hear_interface(what: StringName) -> void: if what in PICKED: session.update({ what: UiState.the.get(what) })
 

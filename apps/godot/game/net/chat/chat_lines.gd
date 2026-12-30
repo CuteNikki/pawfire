@@ -38,6 +38,11 @@ func add_done(id: String, what: String, tone := "") -> void:
 	if session.players.has(id): add_about(who_is(id, session.players[id].name), "{name} " + what, tone)
 	else: add_line("", "Someone " + what, tone)
 
+# A whisper that didn't get to someone at the camp
+func add_missed(event: Dictionary) -> void:
+	if event.type == "whisper-gone": fail("They aren't there anymore, so they didn't get that")
+	else: add_done(event.to, "doesn't take whispers right now, so they didn't get that", "error")
+
 # What someone does, in their own words
 func add_action(from: Dictionary, text: String) -> void:
 	add_parts(from, {}, "", "action", Mentions.action(from.name, text, session.players.values()))

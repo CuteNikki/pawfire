@@ -152,6 +152,8 @@ func bring(_player: String) -> void: pass
 func announce(_text: String) -> void: pass
 
 # --- The chat
+# Whether the server gets what they write and do right now, which it doesn't after losing the connection
+func is_heard() -> bool: return true
 # Whether they write something that others at the camp will get, everyone or only `_player`
 func write(_on: bool, _player: String) -> void: pass
 func say(_text: String) -> void: pass

@@ -329,6 +329,8 @@ export type ServerEvent =
   | { type: 'typing'; id: string; on: boolean }
   /** That player doesn't take whispers, or not from them. */
   | { type: 'whisper-closed'; to: string }
+  /** That player isn't there, or nobody can see that they are. */
+  | { type: 'whisper-gone'; to: string }
   /** A friend wrote, wherever they are, or they did themselves if it was `sent`. The `name` is always the friend's. */
   | { type: 'friend-chat'; friend: string; name: string; text: string; sent: boolean }
   /** A friend didn't get that, as they don't play anymore, or don't take whispers. */

@@ -202,7 +202,7 @@ func _page(which: StringName) -> Variant:
 	var fills := { &"size_flags_vertical": H.FILL }
 	match which:
 		&"list": return H.view(GameList, { &"open": show_page, &"close": close }, fills)
-		&"character": return H.view(CharacterPage, { &"is_home": _is_home(), &"is_introducing": is_introducing, &"join": func() -> void: Ui.game.join(UiState.the.target) }, fills)
+		&"character": return H.view(CharacterPage, { &"is_home": _is_home(), &"is_introducing": is_introducing, &"join": func() -> void: _enter(UiState.the.target) }, fills)
 		&"camps": return H.view(CampList, { &"join": join, &"make": show_page.bind(&"new-camp") if not _is_home() else Callable() }, fills)
 		&"settings": return H.view(SettingsPage, {}, fills)
 		&"account": return UiScroll.around(H.view(AccountPage))
@@ -223,12 +223,17 @@ func join(target: Dictionary) -> void:
 		Ui.game.move(target)
 		return
 	if UiState.the.called():
-		Ui.game.join(target)
+		_enter(target)
 		return
 	Ui.game.set_target(target)
 	show_page(&"character")
 	is_introducing = true
 	rerender()
+
+# At a camp, everyone is there to talk to, but not for what's already written to someone else
+func _enter(target: Dictionary) -> void:
+	if not Ui.root.chat.has_message(): ChatTalk.write_to_everyone()
+	Ui.game.join(target)
 
 # --- The character and the keys
 

@@ -11,6 +11,8 @@ const BUZZ := 180
 const DELAY_EVERY := 2000
 # How long a picture from Discord may take, in seconds
 const TIMEOUT := 20.0
+const UNHEARD := "This may not have arrived: \"%s\""
+const UNHEARD_BY := "This may not have reached %s: \"%s\""
 
 var session: Session
 # The World. It has a `player`, `controls` and a `table`.
@@ -171,13 +173,36 @@ func bring(player: String) -> void: session.bring(player)
 func announce(text: String) -> void: session.announce(text)
 
 # --- The chat
+func is_heard() -> bool: return session.line_anywhere() != null and session.line_anywhere().is_heard()
 func write(on: bool, player: String) -> void: session.write(on, player)
-func say(text: String) -> void: session.say(text)
-func whisper(text: String, player: String) -> void: session.say(text, player)
-func say_action(text: String) -> void: session.say_action(text)
+func say(text: String) -> void:
+	_follow_text()
+	session.say(text)
+func whisper(text: String, player: String) -> void:
+	_follow_text()
+	session.say(text, player)
+func say_action(text: String) -> void:
+	_follow_text()
+	session.say_action(text)
 func roll(of: String) -> void: session.roll(of)
-func say_to_friend(text: String, friend: String) -> void: session.say_to_friend(text, friend)
-func say_to_party(text: String) -> void: session.say_to_party(text)
+func say_to_friend(text: String, friend: String) -> void:
+	_follow_text()
+	session.say_to_friend(text, friend)
+func say_to_party(text: String) -> void:
+	_follow_text()
+	session.say_to_party(text)
+
+# Nothing that the player writes vanishes without a word
+func _follow_text() -> void:
+	var line := session.line_anywhere()
+	if line and not line.unheard.is_connected(_tell_unheard): line.unheard.connect(_tell_unheard)
+# It's said a moment later, as whoever leaves takes only some of the chat along
+func _tell_unheard(event: Dictionary) -> void:
+	var to: Variant = event.get("to")
+	var reader: String = session.players[to].name if session.players.has(to) else "the party" if event.type == "party-chat" else ""
+	if event.type == "friend-chat": for friend: Dictionary in session.friends.get("friends", []): if friend.id == to: reader = friend.name
+	session.chat.fail.call_deferred((UNHEARD_BY % [reader, event.text]) if reader else UNHEARD % event.text)
+
 func add_line(title: String, text: String, tone := "") -> void: session.chat.add_line(title, text, tone)
 func add_about(id: String, name: String, text: String, tone := "") -> void: session.chat.add_about(session.chat.who_is(id, name), text, tone)
 func has_account() -> bool: return session.friend_calls.has_account()

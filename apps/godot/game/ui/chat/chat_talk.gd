@@ -12,6 +12,9 @@ const ONLY_LEADER := "Only the leader of the party can do that"
 const BLOCKED := "You blocked {name}. Unblock them first"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
 const FAILED := "That didn't work. Try again in a moment."
+const UNHEARD := "You aren't connected right now. Send it again in a moment"
+# The commands that do nothing without a connection. All others work anyway, are told once it's back, or say themselves if they failed.
+const CONNECTED: Array[String] = ["me", "roll", "flip", "announce", "respawn", "snowball", "cook", "pat", "hug", "fly", "vanish", "goto", "bring"]
 # The commands that are about someone at the camp
 const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
@@ -60,10 +63,13 @@ static func others() -> Array:
 # There's nobody around in the menu to talk to, so it has to be clear first who it's for
 static func needs_reader() -> bool: return UiState.the.is_in_menu() and not UiState.the.whisper_to and not UiState.the.to_party
 
-# Whoever wrote last is who an answer is for
-static func pick_reader() -> void:
-	if not needs_reader(): return
+# Whoever wrote last is who an answer is for, unless there's a message already, which is only for whom it was written to
+static func pick_reader(has_message := false) -> void:
 	var state := UiState.the
+	# Nobody from the camp that the player left is there to write to, nor is a party that ended
+	var is_gone: bool = state.is_in_menu() and (not state.whisper_to.get("friend") if state.whisper_to else state.to_party and not state.party)
+	if is_gone and not has_message: write_to_everyone()
+	if not needs_reader(): return
 	var known := circle()
 	var tone := ""
 	for line: Dictionary in state.chat: if line.tone in ["party", "whisper"]: tone = line.tone
@@ -71,6 +77,8 @@ static func pick_reader() -> void:
 	for one: Dictionary in known.elsewhere: if not friend and _is_last(one): friend = one
 	var is_for_party: bool = known.party and not (tone == "whisper" and friend)
 	state.change({ &"to_party": is_for_party, &"whisper_to": {} if is_for_party else friend })
+
+static func write_to_everyone() -> void: UiState.the.change({ &"whisper_to": {}, &"to_party": false })
 
 # --- Commands
 
@@ -218,11 +226,22 @@ static func who_sees(text: String) -> Dictionary:
 	var is_on: bool = text.strip_edges() and not text.begins_with("/") and not state.is_in_menu() and not state.to_party and not state.bars.get("chat") and (not to or state.players.has(to))
 	return { on = is_on, to = to if is_on else "" }
 
+# Whether nobody would hear of what was typed, see Commands.read
+static func _is_lost(asked: Dictionary, line: String) -> bool:
+	if Ui.game.is_heard(): return false
+	var command: String = asked.get("name", "")
+	# Without a message, it's only about whom the next one is for
+	if command in ["", "whisper", "partychat"]: return asked.get("text", line).strip_edges() != ""
+	return command in CONNECTED or asked.get("change") or asked.get("seed") != null
+
 # What comes of a typed line: { text: what stays in the field, closes: whether the chat is done }
 static func send(line: String) -> Dictionary:
 	var asked := Commands.read(line, others(), circle())
 	if asked.has("error"):
 		tell(asked.error, "error")
+		return { text = line, closes = false }
+	if _is_lost(asked, line):
+		tell(UNHEARD, "error")
 		return { text = line, closes = false }
 	var stays := { text = "", closes = false }
 	var done := { text = "", closes = true }
@@ -347,6 +366,9 @@ static func suggest(typed: String) -> Array[Dictionary]:
 # Finishes the typed text with one of them: { text, at: where the cursor goes, closes }
 static func complete(picked: Dictionary, typed: String, rest: String) -> Dictionary:
 	var write := func(text: String, at := -1, closes := false) -> Dictionary: return { text = text, at = text.length() if at < 0 else at, closes = closes }
+	if picked.kind in ["time", "zone", "weather", "season", "value", "food"] and not Ui.game.is_heard():
+		tell(UNHEARD, "error")
+		return write.call(typed + rest, typed.length())
 	match picked.kind:
 		"whisper":
 			UiState.the.change({ &"whisper_to": picked.someone, &"to_party": false })
