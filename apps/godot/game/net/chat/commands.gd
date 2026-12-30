@@ -473,6 +473,11 @@ static func suggest_readers(typed: String, circle: Dictionary) -> Array[Dictiona
 	for someone: Dictionary in circle.elsewhere: if someone.name.to_lower().begins_with(start): found.append({ kind = "whisper", someone = someone })
 	return found
 
+# What a command that goes on with someone's name does with them, such as "hug", or "" if it's nothing like that
+static func action_in(typed: String) -> String:
+	var found := begun_person.search(typed)
+	return found.get_string(3).to_lower() if found else ""
+
 # Whoever is called exactly that comes before those whose names go on
 static func named(part: String, people: Array) -> Array:
 	var lower := part.to_lower()

@@ -113,6 +113,21 @@ static func others() -> Array:
 		(first if _is_last(one) else rest).append(one)
 	return first + rest
 
+# The same in the order that fits what's typed: a hug is for someone close by, and nobody has to be blocked twice
+static func others_for(typed: String) -> Array:
+	var all := others()
+	match Commands.action_in(typed):
+		"pat", "hug":
+			var there := Ui.game.whereabouts()
+			if not there: return all
+			var far := {}
+			for one: Dictionary in all: far[one.id] = Exact.hypot(there.others[one.id].x - there.you.x, there.others[one.id].z - there.you.z) if there.others.has(one.id) else INF
+			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return far[a.id] < far[b.id])
+		"block":
+			var is_blocked := func(one: Dictionary) -> bool: return Ui.game.relation_to(one.id) == "blocked"
+			return all.filter(func(one: Dictionary) -> bool: return not is_blocked.call(one)) + all.filter(is_blocked)
+	return all
+
 # There's nobody around in the menu to talk to, so it has to be clear first who it's for
 static func needs_reader() -> bool: return UiState.the.is_in_menu() and not UiState.the.whisper_to and not UiState.the.to_party
 
@@ -430,7 +445,7 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 
 # What a line up to the cursor could become, see Commands.suggest
 static func suggest(typed: String) -> Array[Dictionary]:
-	return Commands.suggest_readers(typed, circle()) if needs_reader() and not typed.begins_with("/") else Commands.suggest(typed, others(), circle())
+	return Commands.suggest_readers(typed, circle()) if needs_reader() and not typed.begins_with("/") else Commands.suggest(typed, others_for(typed), circle())
 
 # Finishes the typed text with one of them: { text, at: where the cursor goes, closes }
 static func complete(picked: Dictionary, typed: String, rest: String) -> Dictionary:

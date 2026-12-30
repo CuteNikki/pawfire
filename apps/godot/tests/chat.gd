@@ -196,6 +196,7 @@ func refused() -> void:
 	await answers_whom(chat)
 	await another_camp(chat)
 	await faces(chat)
+	await who_comes_first(chat)
 	await another_party(chat)
 	await signed_out(chat)
 	await one_name_in_another(chat)
@@ -404,6 +405,20 @@ func faces(chat: ChatBox) -> void:
 	await process_frame
 	is_equal(looks.call(), [hers], "whom the player writes to")
 	state.change(before)
+
+# A hug is for someone close by, and nobody has to be blocked twice
+func who_comes_first(chat: ChatBox) -> void:
+	var before := UiState.the.players
+	UiState.the.change({ &"players": { b = _one("b", "Bee"), c = _one("c", "Beetle"), d = _one("d", "Bee") } })
+	Ui.game.there = { you = { x = 1.0, z = 0.0 }, others = { b = { x = 50.0, z = 0.0 }, c = { x = 2.0, z = 0.0 }, d = { x = 1.0, z = 3.0 } } }
+	Ui.game.relations = { b = "blocked" }
+	chat.open()
+	for one: Array in [["/hug @Be", ["c", "d", "b"]], ["/pat be", ["c", "d", "b"]], ["/hug @Bee", ["d", "b", "c"]], ["/block @Be", ["c", "d", "b"]], ["/mute @Be", ["b", "c", "d"]], ["@Be", ["b", "c", "d"]]]:
+		await _types(chat, one[0])
+		is_equal(chat._suggested().map(func(way: Dictionary) -> String: return way.someone.id), one[1], one[0] + " offers them in this order")
+	Ui.game.there = {}
+	Ui.game.relations = {}
+	UiState.the.change({ &"players": before })
 
 # Everyone goes by another id at another camp, and is still the same one if a friendship or the party says so
 func another_camp(chat: ChatBox) -> void:
@@ -628,6 +643,10 @@ class Says:
 	func say_to_friend(text: String, friend: String) -> void: to_friends[friend] = text
 	var said: Array[String] = []
 	func say(text: String) -> void: said.append(text)
+	var there := {}
+	func whereabouts() -> Dictionary: return there
+	var relations := {}
+	func relation_to(id: String) -> String: return relations.get(id, "")
 	var to_party: Array[String] = []
 	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}
