@@ -22,19 +22,11 @@ var _began := 0.0
 var _ended := 0.0
 var _went := { &"walk": 0.0, &"run": 0.0 }
 var _snow_began := -INF
-var _held := false
 
 func mounted() -> void:
 	watch(&"snowball")
 	watch_screen()
 	watch_settings(&"keys", &"always_run", &"swap_sticks")
-	_follow(UiState.the.changed, _hear)
-
-func _hear(name: StringName) -> void:
-	if name != &"snowball": return
-	var is_held := UiState.the.snowball == &"held"
-	if _held and not is_held: Learned.master(&"throw")
-	_held = is_held
 
 # Nor does the benchmark need any, where nobody plays, and which counts what's drawn
 func _is_quiet() -> bool: return props.get("is_quiet", false) or HudButton.are_covered
@@ -44,6 +36,8 @@ func step(seconds: float) -> void:
 	_time += seconds
 	var before := _shown()
 	if Learned.is_new(): _follow_first(seconds)
+	# It's also gone from the paw for whoever sits down or goes fishing with it
+	if Ui.game.is_throwing(): Learned.master(&"throw")
 	if UiState.the.snowball == &"near" and not _is_busy_with_first() and not Learned.knows(&"snowball") and _time - _snow_began > SNOW_LASTS + SNOW_RESTS:
 		_snow_began = _time
 		Learned.note(&"snowball")
@@ -54,7 +48,6 @@ func _follow_first(seconds: float) -> void:
 	if pace: _went[&"walk"] += seconds
 	if pace == &"run": _went[&"run"] += seconds
 	for one: StringName in _went: if _went[one] >= MEANT: Learned.master(one)
-	if Ui.game.current_emote(): Learned.master(&"emotes")
 	if _now and (Learned.knows(_now) or _time - _began > LASTS):
 		Learned.master(_now)
 		_now = &""

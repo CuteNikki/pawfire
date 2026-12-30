@@ -4,8 +4,10 @@ extends "res://tests/checks.gd"
 class Someone extends UiExample:
 	var goes := &""
 	var plays := ""
+	var throws := false
 	func pace() -> StringName: return goes
 	func current_emote() -> String: return plays
+	func is_throwing() -> bool: return throws
 
 var ui: GameUi
 var someone := Someone.new()
@@ -65,8 +67,10 @@ func _first_minutes() -> void:
 	is_equal(_pass(2), &"", "takes its time for the next one")
 	is_equal(_pass(3), &"run", "how to run")
 	someone.goes = &"run"
+	someone.plays = "sit"
 	is_equal(_pass(1), &"", "done as well")
-	is_equal(_pass(9), &"emotes", "and what else there is")
+	someone.plays = ""
+	is_equal(_pass(9), &"emotes", "and what else there is, also for those who sat down on a log")
 	ui.hud.open_wheel(&"emotes")
 	await _settle()
 	ui.hud._wheel.close()
@@ -103,7 +107,10 @@ func _snowballs() -> void:
 	is_equal(_row()._shown(), &"throw", "how to throw the first one")
 	UiState.the.change({ &"snowball": &"near" })
 	UiState.the.change({ &"snowball": &"held" })
-	is_equal(_row()._shown(), &"", "and then they know")
+	is_equal(_pass(1), &"throw", "still, for those who put it down instead")
+	someone.throws = true
+	is_equal(_pass(HintRow.TICK), &"", "and then they know")
+	someone.throws = false
 	UiState.the.change({ &"snowball": &"" })
 
 func _everywhere() -> void:
