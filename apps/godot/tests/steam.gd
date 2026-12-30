@@ -27,6 +27,7 @@ func run() -> void:
 	clear(FOLDER)
 	without_steam()
 	folders()
+	bring_all_or_nothing()
 	await tickets()
 	presence()
 	await invitations()
@@ -72,6 +73,36 @@ func folders() -> void:
 		steam.free()
 	is_equal(usual.read_part(Storage.GUEST).name, "Ada", "and the usual one stays as it was")
 	clear(FOLDER)
+
+# One of the files can't be read, which stands for a full disk or whatever else goes wrong in the middle of it
+func bring_all_or_nothing() -> void:
+	if OS.get_name() != "Linux": return
+	var all := FOLDER.path_join("all")
+	var usual := Storage.new(FOLDER.path_join("usual"))
+	var steam := MadeUp.new()
+	steam.id = 76561190000000001
+	var program := Program.new(steam)
+	var own := all.path_join(str(steam.id))
+	for makes_something: bool in [false, true]:
+		usual.write(Storage.GUEST, { name = "Ada" })
+		usual.write(Storage.VOLUMES, { a = 60 })
+		usual.write(Storage.COOKIES, { a = "secret" })
+		FileAccess.set_unix_permissions(usual.path_of(Storage.VOLUMES), 0 as FileAccess.UnixPermissionFlags)
+		is_equal(program.folder(all, usual.folder), own, "goes on without it")
+		FileAccess.set_unix_permissions(usual.path_of(Storage.VOLUMES), Storage.ONLY_ME)
+		is_equal([Array(DirAccess.get_directories_at(all)), Array(DirAccess.get_files_at(own))], [[str(steam.id)], []], "with nothing half there")
+		# As the game does by itself
+		Storage.new(own).write(Storage.ISLAND, { size = "small", seed = 7 })
+		if makes_something: Storage.new(own).write(Storage.GUEST, { name = "Bee" })
+		# Ended in the middle of it, another time
+		Storage.new(own + Program.UNFINISHED).write(Storage.GUEST, {})
+		var saved := Storage.new(program.folder(all, usual.folder))
+		is_equal([saved.read_part(Storage.GUEST).name, saved.read_part(Storage.COOKIES).get("a"), saved.read_part(Storage.VOLUMES).get("a")], ["Bee", null, null] if makes_something else ["Ada", "secret", 60.0], "brings it the next time, unless there's something of their own")
+		is_equal(Array(DirAccess.get_directories_at(all)), [str(steam.id)], "and leaves nothing behind")
+		is_equal(usual.read_part(Storage.GUEST).name, "Ada", "the usual one stays as it was")
+		clear(FOLDER)
+	program.free()
+	steam.free()
 
 func tickets() -> void:
 	var steam := MadeUp.new()
