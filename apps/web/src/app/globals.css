@@ -48,6 +48,8 @@
   --dusk-8: #17214c;
   --night: #0c193d;
   --night-deep: #0a1230;
+  /* Deep under water, as at the bottom of the film above the footer */
+  --water: #091b3c;
   --night-foreground: #fff6ea;
   --night-muted: #b9b6cf;
 
@@ -99,9 +101,9 @@
   --dusk-8: #131f47;
 }
 
-/* Below the northern lights, the footer is a part of the night. Everywhere else, of the page. */
+/* Below the northern lights, the footer is under water. Everywhere else, it's a part of the page. */
 html:has([data-night]) footer {
-  --card: var(--night-deep);
+  --card: var(--water);
   --foreground: var(--night-foreground);
   --muted-foreground: var(--night-muted);
   --accent: #232a45;

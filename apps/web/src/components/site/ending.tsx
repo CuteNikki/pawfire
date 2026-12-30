@@ -33,14 +33,12 @@ function Sunset() {
 export const Ending = () => (
   <>
     <Sunset />
-    <section
-      data-night
-      className='relative grid bg-linear-to-b from-night from-60% to-night-deep text-center text-night-foreground'
-    >
+    <section data-night className='relative grid bg-night text-center text-night-foreground'>
       <Clip
-        name='dock'
+        // At its bottom the water stands against glass, and the footer goes on below it
+        name='pier'
         // On phones it's as high as it has to be, with much of it cut off
-        className='h-[clamp(23rem,33vw,42rem)] w-full mask-[linear-gradient(transparent,#000_45%,#000_86%,transparent)] object-cover object-bottom'
+        className='h-[clamp(26rem,48.8vw,64rem)] w-full mask-[linear-gradient(transparent,#000_40%)] object-cover object-bottom'
       />
       <Arrives className='absolute inset-x-0 top-0 shell grid justify-items-center gap-5'>
         <h2 className='text-title leading-[1.1] tracking-tight'>There&apos;s a spot left for you.</h2>

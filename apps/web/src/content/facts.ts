@@ -32,6 +32,7 @@ export const FILMS = {
   christmas: 'Three friends in winter clothes waving in front of the Christmas tree while it snows',
   crowd: 'Many animals around a big campfire, sitting on logs, dancing and waving',
   dock: 'A cat with a lantern and a fox sitting at the end of the dock under the northern lights',
+  pier: 'A cat with a lantern and a fox sitting on the side of the dock, looking at northern lights over the sea',
 } as const;
 
 export type Film = keyof typeof FILMS;
