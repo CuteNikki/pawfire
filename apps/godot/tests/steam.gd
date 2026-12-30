@@ -203,8 +203,14 @@ func invitations() -> void:
 	program._process(0)
 	is_equal(session.phase, "menu", "waits until there's something to see")
 	BrowserPage.is_covered = false
+	var asked := []
+	session.name_wanted.connect(func() -> void: asked.append(session.target))
 	program._process(0)
-	is_equal(session.phase != "menu", true, "and goes there")
+	is_equal([session.phase, asked], ["menu", [{}]], "whoever has no name yet is asked for one")
+	session.update({ my_name = "Mochi" })
+	steam.join_game_requested.emit(1, "-- --camp=everyone")
+	program._process(0)
+	is_equal([session.phase, asked.size()], ["joining", 1], "and goes there")
 	BrowserPage.is_covered = true
 	program.free()
 	session.queue_free()

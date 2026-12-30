@@ -108,6 +108,7 @@ func _ready() -> void:
 	_curtain.leave()
 	music.begin()
 	# Whoever hasn't said yet who they are does that first
+	session.name_wanted.connect(func() -> void: ui.menu.join(session.target))
 	if session.camp_calls.is_invited: ui.menu.join(session.target)
 
 func _add_layer(at: int, parts: Array) -> void:

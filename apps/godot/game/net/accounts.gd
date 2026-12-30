@@ -142,10 +142,11 @@ func become_guest() -> void:
 	_be_guest()
 
 # The server doesn't take whoever is at a camp for the account anymore, so they come there once more as the guest that they are by now.
-# Where only accounts may be, that says so.
+# Where only accounts may be, that says so. A guest who never said a name can't come, and is asked for one before the next camp.
 func _be_guest() -> void:
 	leave_account()
-	_come_again()
+	if session.lobby.called(): _come_again()
+	elif session.phase != "menu": session.leave()
 
 # The server says that they aren't signed in anymore. Whoever wanted that, here or in another window, leaves the account's characters to it.
 # What it didn't get stays here rather than nowhere.

@@ -46,6 +46,8 @@ func run() -> void:
 	await is_shown("sign_out_with_trouble")
 	await leave_the_camp_behind()
 	await is_shown("leave_the_camp_behind")
+	await be_nobody_yet()
+	await is_shown("be_nobody_yet")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
 	await have_help_with_a_camp()
@@ -605,6 +607,63 @@ func leave_the_camp_behind() -> void:
 	is_equal(again.target, there, "but still invited")
 	for session: Session in [again, phone]: session.queue_free()
 	is_equal(await ada.camp_calls.change_own(details, []), true, "as it was")
+
+# Whoever signed in before saying a name has none as a guest, and nobody gets to a camp like that. "Play now" asks for one.
+func be_nobody_yet() -> void:
+	for way: String in ["signs out", "signs out on the way there", "signs out in another window", "deletes the account", "deletes the account elsewhere"]:
+		var eve := new_player("eve", "eve")
+		eve.update({ my_name = "" })
+		await until(func() -> bool: return eve.account == "guest", "plays as a guest")
+		await sign_in(eve, IDS.eve)
+		eve.update({ my_name = "Evelyn" })
+		await until(func() -> bool: return not eve.accounts.is_news(), "says her name only then")
+		var asked := []
+		eve.name_wanted.connect(func() -> void: asked.append(eve.target))
+		eve.join({})
+		if way != "signs out on the way there": await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
+		var other := Session.new(Storage.new(eve.storage.folder if "window" in way else "user://test-accounts/eve-phone"))
+		root.add_child(other)
+		if "window" in way:
+			other.start()
+			await until(func() -> bool: return other.account == "signed-in", "in another window")
+		elif "elsewhere" in way: await sign_in(other, IDS.eve)
+		# The characters of a deleted account stay, and so would the name
+		if "deletes" in way:
+			eve.update({ my_name = " " })
+			await until(func() -> bool: return not eve.accounts.is_news(), "without a name in the account either")
+		var phases := []
+		eve.changed.connect(func(what: StringName) -> void: if what == &"phase": phases.append(eve.phase))
+		var is_done: bool = await (other if other.account == "signed-in" else eve).accounts.sign_out() if "signs" in way else await (other if other.account == "signed-in" else eve).accounts.delete_account()
+		is_equal(is_done, true, way)
+		await until(func() -> bool: return eve.phase == "menu", "is in the menu at once when she %s" % way, 2.0)
+		is_equal([eve.account, eve.error, eve.is_moving, eve.connection, eve.next, eve.lobby.called()], ["guest", "", false, null, null, ""], "as a guest without a name, and nothing went wrong: %s" % way)
+		await create_timer(1.0).timeout
+		is_equal([eve.phase, eve.error, phases.count("menu")], ["menu", "", 1], "and stays there: %s" % way)
+		eve.join({})
+		is_equal([eve.phase, asked], ["menu", [{}]], "is asked for her name: %s" % way)
+		eve.update({ my_name = "Eve" })
+		eve.join({})
+		await until(func() -> bool: return eve.phase == "playing", "and gets in with one")
+		if "signs" in way:
+			await sign_in(eve, IDS.eve)
+			is_equal(await eve.accounts.delete_account(), true, "deletes the account")
+		for session: Session in [eve, other]: session.queue_free()
+	# Whoever is just finding another name when the connection breaks, or goes on to another camp
+	cat.join({})
+	await until(func() -> bool: return cat.phase == "playing", "at everyone's camp")
+	var called := cat.my_name
+	cat.update({ my_name = "" })
+	cat.connection.line.close()
+	cat.connection.closed(-1)
+	is_equal(cat.phase, "reconnecting", "loses the connection")
+	await until(func() -> bool: return cat.phase == "playing", "and is back")
+	is_equal([cat.players[cat.you].name, cat.my_name], [called, ""], "as who the others know, still without another name")
+	var was := cat.you
+	cat.move_to_camp({})
+	await until(func() -> bool: return cat.you != was and cat.next == null, "goes on")
+	is_equal(cat.players[cat.you].name, called, "by the same name")
+	cat.leave()
+	cat.update({ my_name = called })
 
 func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code
