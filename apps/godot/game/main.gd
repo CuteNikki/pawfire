@@ -35,6 +35,7 @@ func _exit_tree() -> void: AboveWorld.free_slots()
 
 func _ready() -> void:
 	name = "Main"
+	get_tree().auto_accept_quit = false
 	RenderingServer.set_default_clear_color(LoadingScreen.SKY)
 	get_window().window_input.connect(Fingers.count)
 	add_child(session)
@@ -122,6 +123,7 @@ func _add_layer(at: int, parts: Array) -> void:
 
 func _notification(what: int) -> void:
 	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST: Ending.begin(get_tree())
 		NOTIFICATION_WM_WINDOW_FOCUS_IN: FrameLimit.follow(false)
 		NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			FrameLimit.follow(true)
