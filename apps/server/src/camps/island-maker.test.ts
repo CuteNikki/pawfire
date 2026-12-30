@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { Land, type LandSeed } from '@campfire/shared';
 
@@ -32,4 +32,44 @@ test('those who want the same island at once wait for the same one', () => {
   const maker = new IslandMaker();
   const seed: LandSeed = { size: 'small', seed: 6 };
   expect(maker.make({ ...seed })).toBe(maker.make(seed));
+});
+
+describe('a worker that fails', () => {
+  const seeds: LandSeed[] = [
+    { size: 'small', seed: 7 },
+    { size: 'small', seed: 8 },
+  ];
+  /** The first one does that with what it's asked for, and those after it are fine. */
+  const makerWith = (does: string, patience = 20_000) => {
+    let opened = 0;
+    const maker = new IslandMaker(() => {
+      const bad = URL.createObjectURL(new Blob([`self.onmessage = () => { ${does} };`]));
+      return new Worker(opened++ ? new URL('./island-worker.ts', import.meta.url).href : bad);
+    }, patience);
+    return { maker, opened: () => opened };
+  };
+
+  test.each([
+    ['ends by itself', 'process.exit(0)'],
+    ['throws', 'throw new Error("nothing works")'],
+    ['answers nonsense', 'self.postMessage("an island")'],
+    ['answers with nothing', 'self.postMessage(null)'],
+    ['answers with too little', 'self.postMessage([new Float32Array(3)])'],
+  ])(
+    'one that %s keeps nobody waiting, and there is a new one after it',
+    async (_, does) => {
+      const { maker, opened } = makerWith(does);
+      expect(await Promise.all(seeds.map((seed) => maker.make(seed)))).toEqual([null, null]);
+      expect((await maker.make(seeds[0]!))?.props).toEqual(new Land(seeds[0]!).props);
+      expect(opened()).toBe(2);
+    },
+    30_000,
+  );
+
+  test('one that hangs does so neither', async () => {
+    const { maker, opened } = makerWith('for (;;);', 3000);
+    expect(await Promise.all(seeds.map((seed) => maker.make(seed)))).toEqual([null, null]);
+    expect(await maker.make(seeds[0]!)).not.toBeNull();
+    expect(opened()).toBe(2);
+  }, 30_000);
 });
