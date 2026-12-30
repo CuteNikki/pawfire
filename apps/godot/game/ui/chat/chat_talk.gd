@@ -325,9 +325,7 @@ static func sent(line: String) -> Dictionary:
 	if asked.has("to"): kept.meant = asked.to
 	match asked.get("name", "" if asked.is_empty() else "error"):
 		"": return {} if needs_reader() else kept
-		"whisper":
-			if answers != null: kept.answers = asked.to
-			return kept.merged({ to = asked.to, is_party = false, said = asked.text }, true)
+		"whisper": return kept.merged({ to = asked.to, is_party = false, said = asked.text }, true)
 		"partychat": return kept.merged({ to = {}, is_party = true, said = asked.text }, true)
 	kept.erase("to")
 	return kept

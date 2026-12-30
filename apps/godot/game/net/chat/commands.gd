@@ -503,7 +503,6 @@ static func message_from(line: String, at: int, others: Array, circle: Dictionar
 	if found.get_string(1):
 		var typed := line.substr(from).to_lower()
 		var length: int = asked.to.name.length()
-		if not typed.substr(length): return -1
 		for one: Dictionary in others + circle.elsewhere + circle.friends + circle.get("seen", []):
 			if one.name.length() > length and one.name.to_lower().begins_with(typed): return -1
 		from += length

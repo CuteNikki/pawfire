@@ -231,6 +231,9 @@ func _taken_back() -> void:
 	await _letters(" secret")
 	await _enter()
 	is_equal(_read(), [[], {}, { f = "secret" }, []], "a friend, from the menu")
+	# The chat stays open there
+	await _letters("/he")
+	is_equal([chat.is_open, chat._suggested().size()], [true, 1], "and the next line can be a command")
 
 # A party that they come into between /pc and the message isn't the one it's for
 func _another_party() -> void:
@@ -295,12 +298,25 @@ func _slashes() -> void:
 		is_equal([_read(), Ui.game.did], [[[], { b = "/roll" }, {}, []], []], "%s: only Bee reads it" % way[0])
 	# Not for those who begin anew, nor once it's for someone else
 	await _begin()
+	await _letters("/w @Bee hi")
+	await _goes([KEY_ESCAPE])
+	chat.open("/")
+	await _letters("ro")
+	is_equal(chat._suggested().size(), 1, "a command in place of a message")
+	await _begin()
 	await _letters("/w @Bee ")
 	chat.close()
 	await process_frame
 	chat.open("/")
 	await _letters("ro")
 	is_equal(chat._suggested().size(), 1, "a key that begins a command")
+	await _begin()
+	await _letters("/w @Bee ")
+	chat.close()
+	await process_frame
+	chat.open()
+	await _letters("/ro")
+	is_equal(chat._suggested().size(), 1, "nor after the chat was closed with nothing in it")
 	await _begin()
 	await _letters("/w @Bee /ro")
 	ChatTalk.write_to_everyone()

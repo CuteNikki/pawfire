@@ -263,7 +263,7 @@ func _submit() -> void:
 	if next.text != line and kept.has("said"): _has_picked()
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
 	# Those are picked when it's brought back, so only the message is left of it
-	if next.text != line and kept.has("said"): kept = kept.merged({ text = kept.said, answers = null, is_message = true }, true) if kept.said else {}
+	if next.text != line and kept.has("said"): kept = kept.merged({ text = kept.said, is_message = true }, true) if kept.said else {}
 	if kept and not ChatTalk.is_asking() and not _has_failed_in_private(line, next.text): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
