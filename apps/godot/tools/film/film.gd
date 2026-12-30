@@ -58,6 +58,7 @@ func _initialize() -> void:
 	ServerClock.film = CLOCK
 	if film.sky.has("low"): _lower_aurora(film.sky.low)
 	if film.view.has("tide"): _raise_sea(film.view.tide)
+	if film.view.has("mown"): _mow(film.view.mown)
 	Settings.change(FINEST.merged(film.get("settings", {}), true), false)
 	if film.has("plays"):
 		Ui.is_coarse = true
@@ -83,6 +84,13 @@ func _raise_sea(by: float) -> void:
 	var sea: Shader = load("res://game/island/sea.gdshader")
 	for what: String in ["float depth = ", "float beach = "]: sea.code = sea.code.replace(what, what + "%f + " % by)
 	_changed.append(sea)
+
+# Leaves out the grass that's closer than this, of which only the tips would be in the picture
+func _mow(to: float) -> void:
+	var grass: Shader = load("res://game/island/grass.gdshader")
+	var near := "grows = grows && distance(at, eye.xz) < ends"
+	grass.code = grass.code.replace(near, near + " && dot(at - eye.xz, -normalize(MAIN_CAM_INV_VIEW_MATRIX[2].xz)) > %f" % to)
+	_changed.append(grass)
 
 func _wait(steps: int) -> void: for i in steps: await process_frame
 

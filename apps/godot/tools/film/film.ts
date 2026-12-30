@@ -15,6 +15,7 @@ import {
   type LandSeed,
   type Point,
   type Prop,
+  type SpotKind,
 } from '../../../../packages/shared/src';
 import { FILMS } from '../../../web/src/content/facts';
 
@@ -114,8 +115,9 @@ const pose = (stage: Stage, x: number, z: number, yaw: number): Pose => ({
 });
 const facing = (x: number, z: number, to: Point) => atan2(to.x - x, to.z - z);
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
-/** From where a scene is seen. Heights are above the floor where the stage is. `tide` is how much higher than usual the sea is, in metres. */
-function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number; tide?: number } = {}) {
+/** From where a scene is seen. Heights are above the floor where the stage is. `tide` is how much higher than usual the sea is, and up to where `mown`
+ * leaves out the grass in front of the camera, in metres. */
+function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number; tide?: number; mown?: number } = {}) {
   const spot = ([x, y, z]: Spot): Spot => {
     const at = beside(stage, stage.rotation, z, x);
     return [at.x, y, at.z];
@@ -231,7 +233,7 @@ const BANNERS: Record<string, Banner> = {
     night: { season: 'spring', hour: 21 },
   },
   guide: {
-    who: [['raccoon/Berry picker', 1.6, 0, 'wave']],
+    who: [['raccoon/Berry picker', 1.95, 0, 'wave']],
     turn: 1.75,
     away: 5,
     day: { season: 'fall', hour: 10 },
@@ -280,7 +282,7 @@ function banner({ who, turn, away, ...skies }: Banner, time: 'day' | 'night'): F
     sky: skies[time],
     guests: who.map(([look, x, z]) => ({ look, ...pose(stage, x, z, facing(x, z, camera) * 0.7) })),
     me: beside(stage, stage.rotation, camera.z + 3, 0),
-    view: viewOf(stage, [0, 0.66, camera.z], [0, 1.44, 0], { fov: 49 }),
+    view: viewOf(stage, [0, 0.66, camera.z], [0, 1.44, 0], { fov: 49, mown: camera.z + 0.4 }),
     // For the smoke to be there
     waits: 5.7,
     seconds: 10,
@@ -288,7 +290,56 @@ function banner({ who, turn, away, ...skies }: Banner, time: 'day' | 'night'): F
   };
 }
 
+/**
+ * Where the website's visitors dress someone: `place-sea-day`, and which outfit belongs where is up to animals.ts of the website. Nobody is
+ * there, as whoever they pick is put on top. It's seen from as far away as those are filmed from, for the ground to be below their feet:
+ * see `animal-` further down.
+ */
+interface Place {
+  /** What they stand in front of, on which island, or at the fire of the usual one. */
+  spot?: [kind: SpotKind, seed: number];
+  /** From which side that's seen, how far behind them it is, and how far to the side they are from it. */
+  turn: number;
+  away: number;
+  aside: number;
+  season: string;
+  /** Late at night only a fire is bright enough. */
+  dusk?: number;
+}
+const PLACES: Record<string, Place> = {
+  camp: { turn: -1.1, away: 4, aside: 1.4, season: 'spring' },
+  flowers: { spot: ['flowers', 17], turn: -0.5, away: 6, aside: 0, season: 'summer', dusk: 20.3 },
+  sea: { spot: ['lighthouse', 2], turn: 0, away: 8, aside: 1.4, season: 'summer', dusk: 20.3 },
+  snow: { turn: 2, away: 4, aside: 1.4, season: 'winter' },
+  fall: { turn: 2, away: 4, aside: 1.4, season: 'fall' },
+  lanterns: { spot: ['oldTree', 14], turn: 0, away: 8, aside: 1.4, season: 'fall' },
+  stones: { spot: ['stones', 6], turn: 0.5, away: 8, aside: 0, season: 'fall', dusk: 20.3 },
+};
+function place({ spot, turn, away, aside, season, dusk = 21 }: Place, time: 'day' | 'night'): Film {
+  const { land, fire, about } = openIsland(spot && { size: 'medium', seed: spot[1] });
+  const goal = land.spots.find(({ kind }) => kind === spot?.[0]);
+  const from = goal ? { ...goal, rotation: goal.heading } : fire;
+  const rotation = from.rotation + turn;
+  const stage: Stage = { ...beside(from, rotation, away, aside), rotation };
+  return {
+    size: [1440, 1440],
+    width: 1200,
+    island: about,
+    sky: { season, hour: time === 'day' ? 9.5 : dusk },
+    guests: [],
+    me: beside(stage, stage.rotation, 7, 0),
+    view: viewOf(stage, [0, 0.86, 3.6], [0, 0.92, 0], { fov: 34, mown: 4 }),
+    waits: 5.7,
+    seconds: 8,
+  };
+}
+
 const SCENES: Record<string, () => Film> = {
+  ...Object.fromEntries(
+    Object.entries(PLACES).flatMap(([name, about]) =>
+      (['day', 'night'] as const).map((time) => [`place-${name}-${time}`, () => place(about, time)]),
+    ),
+  ),
   /** `page-guide-day` */
   ...Object.fromEntries(
     Object.entries(BANNERS).flatMap(([page, about]) =>
@@ -812,7 +863,7 @@ async function shoot(name: string, film: Film) {
   mkdirSync(DRAFTS, { recursive: true });
   const { seconds, seam = SEAM, sky, waits = 1 } = film;
   const { glides = GLIDES } = film;
-  const begins = seconds && film.guests.length ? -(glides + seam) : 0;
+  const begins = seconds && !film.view.around ? -(glides + seam) : 0;
   const [width, height] = film.size;
   const file = `${DRAFTS}/${name}.${seconds ? 'mkv' : 'png'}`;
   const raw = ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${width}x${height}`, '-framerate', String(FPS), '-i', '-'];
