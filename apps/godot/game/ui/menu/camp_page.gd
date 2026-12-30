@@ -6,9 +6,10 @@ extends UiView
 const ANSWERED := 5.0
 
 var _tab := "Camp"
-# What they changed that the server hasn't told about yet. All about a camp is sent each time, so it has to be in there again. Once
-# it's known, others may change it too.
+# What they changed that the server hasn't told about yet. Once it's known, others may change it too.
 var _changed := {}
+# All that each of it was changed to and that the server hasn't told about yet, the first one first
+var _sent := {}
 # When each of it was changed, counted up
 var _since := {}
 var _times := 0
@@ -22,16 +23,22 @@ func mounted() -> void:
 
 func _about() -> Dictionary:
 	var about := UiState.the.about()
-	if about.get("code") != _where: _changed = {}
+	if about.get("code") != _where:
+		_changed = {}
+		_sent = {}
+		_known = about
 	_where = about.get("code")
-	# Only news count: what's changed back and forth is still the same as before the first of it
-	if about != _known: for name: String in _changed.keys(): if about.get(name) == _changed[name]: _changed.erase(name)
+	# Something that's changed back and forth stays the last of it, until the server has told about that one as well
+	for name: String in _changed.keys(): if about.get(name) != _known.get(name):
+		_sent[name] = _sent[name].slice(_sent[name].find(about.get(name)) + 1)
+		if not _sent[name]: _changed.erase(name)
 	_known = about
 	return about.merged(_changed, true)
 
 func _change(part: Dictionary) -> void:
 	var about := _about()
 	if not about: return
+	for name: String in part: _sent[name] = _sent[name] + [part[name]] if name in _changed else [part[name]]
 	_changed = _changed.merged(part, true)
 	Ui.game.change_details(Camps.with_change(CampDetails.only(about), part))
 	_times += 1
