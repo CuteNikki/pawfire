@@ -187,7 +187,6 @@ func leave_account() -> void:
 	due_at = 0
 	_news += 1
 	_is_in_doubt = false
-	_wants = &""
 	copy = {}
 	session.storage.write_account({})
 	session.storage.renew_counter()

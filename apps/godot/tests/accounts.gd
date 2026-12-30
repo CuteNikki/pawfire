@@ -1,6 +1,7 @@
 extends "res://tests/checks.gd"
 # Accounts, friends, parties, camps of one's own and moderation, on a server started by tools/compare/run-accounts.ts
 
+const Faulty := preload("res://tests/faulty_api.gd")
 const PATIENCE := 10.0
 # At a Discord made up by the script, the code is who signs in. The last one runs the game.
 const IDS := { ada = "100", bee = "200", eve = "300", dev = "900" }
@@ -41,6 +42,8 @@ func run() -> void:
 	await is_shown("end_it_elsewhere")
 	await hear_it_late()
 	await is_shown("hear_it_late")
+	await sign_out_with_trouble()
+	await is_shown("sign_out_with_trouble")
 	await leave_the_camp_behind()
 	await is_shown("leave_the_camp_behind")
 	await keep_someone_out()
@@ -432,36 +435,6 @@ func end_it_elsewhere() -> void:
 		if way == "unheard": is_equal(await phone.accounts.delete_account(), true, "deletes the account")
 		for session: Session in [eve, phone]: session.queue_free()
 
-# A connection on which some answers take long or never arrive. `goes_wrong` says how, by what was asked.
-class Faulty:
-	extends Api
-	# "GET /api/account" and the like: how long the answer takes, in seconds, or &"lost" if it never arrives, &"nowhere" if the question
-	# doesn't either, or &"page" if the network answers instead, with a page to sign in to it
-	var goes_wrong := {}
-
-	static func give(session: Session, its_faults: Dictionary) -> Faulty:
-		var api := Faulty.new(session.storage, session.api.origin)
-		api.goes_wrong = its_faults
-		api.cookies = session.api.cookies.duplicate()
-		session.add_child(api)
-		session.api = api
-		return api
-
-	func ask(method: String, path: String, body: Variant = null, more: Dictionary = {}) -> Dictionary:
-		var given: Variant = goes_wrong.get("%s %s" % [method, path])
-		var how: StringName = given if given is StringName else &""
-		var cookies_before := cookies.duplicate()
-		var answer := { status = UNREACHED, bytes = PackedByteArray(), body = null }
-		if how in [&"nowhere", &"page"]:
-			await get_tree().process_frame
-			if how == &"page": answer.merge({ status = HTTPClient.RESPONSE_OK, bytes = "<html>".to_utf8_buffer() }, true)
-			return answer
-		var said := await super(method, path, body, more)
-		if given is float: await get_tree().create_timer(given).timeout
-		if not how: return said
-		cookies = cookies_before
-		return answer
-
 const ASKS_WHO := "GET " + Accounts.ADDRESS
 const DELETES := "DELETE " + Accounts.ADDRESS
 const SAVES := "PUT " + Accounts.ADDRESS
@@ -523,6 +496,61 @@ func hear_it_late() -> void:
 	api.goes_wrong = {}
 	is_equal(await eve.accounts.delete_account(), true, "deletes it")
 	eve.queue_free()
+
+# Whatever doesn't get through, nothing is lost, and the game finds out in the end who they are
+func sign_out_with_trouble() -> void:
+	# What the account didn't get
+	var eve := await new_account("eve")
+	var api := Faulty.give(eve, { SAVES: &"nowhere" })
+	eve.update({ my_name = "Newest" })
+	is_equal([await eve.accounts.sign_out(), eve.my_name, eve.storage.read_guest().name], [true, "Newest", "Newest"], "a name that never got to the account stays on the device")
+	eve.queue_free()
+	# Two windows, as in a browser. The account's name isn't the guest's in the other one either.
+	eve = await new_account("eve")
+	var other := Session.new(Storage.new(eve.storage.folder))
+	root.add_child(other)
+	other.start()
+	await until(func() -> bool: return other.account == "signed-in" and other.lobby.connection and other.lobby.connection.has_greeted, "in another window")
+	is_equal(await eve.accounts.sign_out(), true, "signs out in the first one")
+	await until(func() -> bool: return other.account == "guest", "which counts for both")
+	is_equal([eve.my_name, other.my_name, Storage.new(eve.storage.folder).read_guest().name], ["Eve", "Eve", "Eve"], "and each is the guest of this device")
+	for session: Session in [eve, other]: session.queue_free()
+	# Two programs with the same session: Steam's version goes on with the one of the usual program
+	eve = await new_account("eve")
+	other = new_player("eve", "eve-steam")
+	other.api.cookies = eve.api.cookies.duplicate()
+	await other.accounts.check()
+	other.join({})
+	await until(func() -> bool: return other.phase == "playing" and other.account == "signed-in", "at everyone's camp with the other one")
+	var phases := []
+	other.changed.connect(func(what: StringName) -> void: if what == &"phase": phases.append(other.phase))
+	is_equal(await eve.accounts.sign_out(), true, "signs out in the first one")
+	await until(func() -> bool: return other.account == "guest" and other.phase == "playing" and not other.is_moving, "is a guest there too")
+	is_equal([other.my_name, "menu" in phases, other.error], ["Evelyn", false, ""], "still at the camp, as who she was")
+	for session: Session in [eve, other]: session.queue_free()
+	# The server can't say who they are for a while
+	eve = await new_account("eve")
+	eve.join({})
+	await until(func() -> bool: return eve.phase == "playing", "at everyone's camp")
+	var phone := new_player("eve", "eve-phone")
+	await sign_in(phone, IDS.eve)
+	api = Faulty.give(eve, { ASKS_WHO: &"nowhere" })
+	is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
+	await until(func() -> bool: return eve.accounts.ask_at > 0, "asks again later")
+	is_equal(eve.account, "signed-in", "and goes on until then")
+	api.goes_wrong = {}
+	eve.accounts.ask_at = ServerClock.here()
+	await until(func() -> bool: return eve.account == "guest" and eve.phase == "playing" and not eve.is_moving, "and hears it then")
+	eve.queue_free()
+	# Signing out didn't work, and she stayed. That the account goes later is something else: her character stays here.
+	eve = await new_account("eve")
+	api = Faulty.give(eve, { SIGNS_OUT: &"nowhere" })
+	is_equal([await eve.accounts.sign_out(), eve.account], [false, "signed-in"], "can't sign out")
+	await sign_in(phone, IDS.eve)
+	is_equal(await phone.accounts.delete_account(), true, "deletes the account on her phone")
+	await until(func() -> bool: return eve.account == "guest", "a guest")
+	is_equal([eve.my_name, eve.storage.read_guest().name], ["Evelyn", "Evelyn"], "as who she was")
+	for session: Session in [eve, phone]: session.queue_free()
 
 # "Play now" leads whoever plays without the account to everyone's camp, unless anyone could have gone to the last one
 func leave_the_camp_behind() -> void:
