@@ -38,6 +38,8 @@ func run() -> void:
 	await is_shown("have_a_party")
 	await sign_out_at_a_camp()
 	await is_shown("sign_out_at_a_camp")
+	await sign_out_where_only_accounts_are()
+	await is_shown("sign_out_where_only_accounts_are")
 	await end_it_elsewhere()
 	await is_shown("end_it_elsewhere")
 	await keep_secrets()
@@ -423,6 +425,25 @@ func sign_out_at_a_camp() -> void:
 	is_equal(eve.error, Session.ERRORS.guest, "which says why")
 	is_equal(await ada.camp_calls.change_own(details.merged({ accountsOnly = false }, true), []), true, "for everyone again")
 	for session: Session in [eve, phone]: session.queue_free()
+
+# Whoever has no name as a guest is out of the camp at once
+func sign_out_where_only_accounts_are() -> void:
+	var eve := new_player("eve", "eve")
+	eve.update({ my_name = "" })
+	await until(func() -> bool: return eve.account == "guest", "plays as a guest")
+	await sign_in(eve, IDS.eve)
+	eve.update({ my_name = "Evelyn" })
+	await until(func() -> bool: return not eve.accounts.is_news(), "says her name only then")
+	var own: Dictionary = (await ada.camp_calls.read_own()).camp
+	var details := { name = own.name, isPublic = own.isPublic, accountsOnly = true, voice = own.voice, size = own.size, tags = own.tags, island = own.island, seed = own.seed }
+	is_equal(await ada.camp_calls.change_own(details, []), true, "a camp for accounts")
+	eve.join({ code = own.code, name = "" })
+	await until(func() -> bool: return eve.phase == "playing", "goes there")
+	is_equal(await eve.accounts.sign_out(), true, "signs out")
+	await until(func() -> bool: return eve.phase == "menu", "and is in the menu")
+	is_equal([eve.lobby.called(), eve.error], ["", Session.ERRORS.guest], "which says why, also without a name")
+	is_equal(await ada.camp_calls.change_own(details.merged({ accountsOnly = false }, true), []), true, "for everyone again")
+	eve.queue_free()
 
 # The account goes on another device, or the server's answer gets lost on the way: the game finds out, and the player can stay as a guest
 func end_it_elsewhere() -> void:
