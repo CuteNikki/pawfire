@@ -128,6 +128,36 @@
       .dark #problem {
         color: #f6e9dc;
       }
+      #problem p {
+        margin: 0 0 1rem;
+        text-wrap: balance;
+      }
+      #problem button {
+        padding: 0.5rem 1.25rem;
+        border: 0;
+        border-radius: 999px;
+        background: #c2461b;
+        color: #fffaf3;
+        font: inherit;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      /* Phones on their side have no room for one below the other between the paw and the build */
+      @media (max-height: 30rem) and (orientation: landscape) {
+        #problem:not([hidden]) {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+          bottom: 2.5rem;
+          max-width: none;
+        }
+        #problem p {
+          margin: 0;
+          max-width: 17rem;
+        }
+      }
       /* There before anything else has loaded, so its colors are written out: the backgrounds are those in index.css */
       #loading {
         position: fixed;
@@ -286,7 +316,10 @@
       <p id="start" aria-hidden="true"></p>
       <p id="build" aria-hidden="true"></p>
     </div>
-    <p id="problem" role="alert" hidden></p>
+    <div id="problem" role="alert" hidden>
+      <p></p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </div>
     <noscript><p>Pawfire needs JavaScript.</p></noscript>
     <script>
       // The game counts fingers from 0 on, as Chrome does, but Safari has a new number for every touch. So each of them gets the lowest
@@ -397,7 +430,9 @@
       const doing = document.getElementById('doing');
       let words = doing.textContent;
       function show() {
-        rise(far.loaded * LOADED + far.island * ISLAND + (window.pawfireShaders?.part ?? 0) * (1 - LOADED - ISLAND));
+        // On a slow line the shaders are there long before the game, and most of the time is still to come
+        const shaders = Math.min(window.pawfireShaders?.part ?? 0, far.loaded);
+        rise(far.loaded * LOADED + far.island * ISLAND + shaders * (1 - LOADED - ISLAND));
         // All of it is only there once the game says so
         const now = `${words}, ${Math.min(Math.floor(part * 100), 99)}%`;
         // The same words again would be drawn again as well
@@ -414,14 +449,40 @@
       }
       // The game says what it's doing, and how much of the island is there, from 0 to 1: BrowserPage.show_progress
       window.pawfireProgress = (its, island) => {
+        far.loaded = 1;
         far.island = Math.max(far.island, island);
         tell(its);
       };
+      // How long nothing more of it may come until the page says so, in ms. If something does after all, it goes on.
+      const GIVES_UP = 20000;
+      let patience;
       function loads(loaded, total) {
+        if (hasFailed) return;
+        clearTimeout(patience);
+        problem.hidden = true;
+        doing.hidden = false;
+        if (loaded < total || !total) patience = setTimeout(say, GIVES_UP, NOTHING_COMES);
         if (!total) return;
         far.loaded = loaded / total;
         // Once all of it is there, the browser still has to make a program of it
         tell(loaded < total ? 'Loading the game' : 'Starting the game');
+      }
+      const NOTHING_COMES = "Pawfire can't be loaded right now. Please check your connection.";
+      const problem = document.getElementById('problem');
+      let hasFailed = false;
+      function say(text, canTryAgain = true) {
+        problem.querySelector('p').textContent = text;
+        problem.querySelector('button').hidden = !canTryAgain;
+        problem.hidden = false;
+        doing.hidden = true;
+      }
+      // For good
+      function fail(error) {
+        console.error(error);
+        hasFailed = true;
+        clearTimeout(patience);
+        clearInterval(looks);
+        say(far.loaded < 1 ? NOTHING_COMES : "Pawfire couldn't start.");
       }
       // The real text fields and buttons on top of those of the game, for phones: see phone_fields.gd. Each is `{ id, x, y, wide,
       // high, name }`, and those to type into also have `{ text, at, most, has, stays, numbers }`.
@@ -514,19 +575,14 @@
       };
       // Godot gives the focus to its picture with every touch, which would close the keyboard
       canvas.focus = (options) => active()?.about.stays || HTMLElement.prototype.focus.call(canvas, options);
-      function fail(text, error) {
-        console.error(error);
-        const problem = document.getElementById('problem');
-        problem.textContent = text;
-        problem.hidden = false;
-        doing.hidden = true;
-      }
       if (Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED }).length)
-        fail("Pawfire doesn't run in this browser. An up to date one with WebGL 2 turned on can do it.");
-      else
-        new Engine(GODOT_CONFIG)
-          .startGame({ onProgress: loads })
-          .catch((error) => fail("Pawfire couldn't start. Reloading the page may help.", error));
+        say("Pawfire doesn't run in this browser. An up to date one with WebGL 2 turned on can do it.", false);
+      else {
+        // Godot itself says nothing if this is what doesn't come
+        const { executable, fileSizes } = GODOT_CONFIG;
+        Engine.load(executable, fileSizes[`${executable}.wasm`]).catch(fail);
+        new Engine(GODOT_CONFIG).startGame({ onProgress: loads }).catch(fail);
+      }
     </script>
   </body>
 </html>

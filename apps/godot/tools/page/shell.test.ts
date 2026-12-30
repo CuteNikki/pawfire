@@ -56,10 +56,13 @@ async function load() {
     };
   };
   const paw = element();
-  const elements: Record<string, ReturnType<typeof element>> = { loading: Object.assign(element(), { querySelector: () => paw }), start: element(), doing: element() };
+  const [words, again] = [element(), element()];
+  const problem = Object.assign(element(), { hidden: true, querySelector: (what: string) => (what === 'p' ? words : again) });
+  const elements: Record<string, ReturnType<typeof element>> = { loading: Object.assign(element(), { querySelector: () => paw }), start: element(), doing: element(), problem };
   const shaders = { areComing: false, stops: false, part: 0 };
   let looks: (() => void) | null = null;
   let every = 0;
+  let runsOut: (() => void) | null = null;
   let draws: ((now: number) => void) | null = null;
   const window = createContext({
     isOver: false,
@@ -72,12 +75,15 @@ async function load() {
       every = after;
     },
     clearInterval: () => (looks = null),
+    setTimeout: (does: (...given: unknown[]) => void, _after: number, ...given: unknown[]) => (runsOut = () => does(...given)),
+    clearTimeout: () => (runsOut = null),
+    console: { error() {} },
     requestAnimationFrame: (draw: (now: number) => void) => (draws = draw),
     pawfireShaders: shaders,
   });
-  runInContext(`globalThis.window = globalThis;${own};globalThis.loads = loads`, window);
+  runInContext(`globalThis.window = globalThis;${own};Object.assign(globalThis, { loads, fail })`, window);
   return {
-    game: window as { loads(loaded: number, total: number): void; pawfireProgress(doing: string, island: number): void; pawfireWaits(isStill: boolean): void },
+    game: window as { loads(loaded: number, total: number): void; fail(error: unknown): void; pawfireProgress(doing: string, island: number): void; pawfireWaits(isStill: boolean): void },
     shaders,
     paw,
     look: () => looks?.(),
@@ -88,6 +94,10 @@ async function load() {
       last?.(now);
     },
     said: () => elements.doing!.textContent,
+    /** What it says went wrong, if anything did. */
+    trouble: () => (problem.hidden ? '' : words.textContent),
+    /** As if nothing came for as long as the page waits, and whether it does. */
+    wait: () => runsOut?.(),
     light: () => Number(elements.loading!.kept['--part'] ?? 0),
   };
 }
@@ -133,6 +143,36 @@ test('the number only goes on now and then, as each time waits for the graphics 
   }
   look();
   expect(said()).not.toBe(before);
+});
+
+test('shaders are never further than the game itself, which is what takes long on a slow line', async () => {
+  const { game, shaders, look, light } = await load();
+  shaders.part = 1;
+  game.loads(20, 100);
+  look();
+  expect(light()).toBeLessThan(0.25);
+  game.loads(100, 100);
+  look();
+  expect(light()).toBeGreaterThan(0.85);
+});
+
+test('the page says so if nothing comes anymore, until something does or for good', async () => {
+  const { game, wait, trouble } = await load();
+  game.loads(20, 100);
+  expect(trouble()).toBe('');
+  wait();
+  expect(trouble()).toContain('connection');
+  game.loads(21, 100);
+  expect(trouble()).toBe('');
+  game.fail(new Error('Failed loading file'));
+  expect(trouble()).toContain('connection');
+  game.loads(22, 100);
+  expect(trouble()).toContain('connection');
+
+  const whole = await load();
+  whole.game.loads(100, 100);
+  whole.wait();
+  expect(whole.trouble()).toBe('');
 });
 
 test('the paw that waits for a press is drawn picture by picture', async () => {
