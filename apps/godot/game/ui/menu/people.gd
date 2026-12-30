@@ -27,17 +27,15 @@ static func name_of(name: String, kind := &"BoldLarge") -> Dictionary:
 static func badge(icon: StringName, words: String, color := &"primary") -> Dictionary:
 	return H.icon(icon, 16, color, { &"tooltip_text": words, &"mouse_filter": Control.MOUSE_FILTER_PASS, &"accessibility_name": words })
 
-# Shows who really looks after the whole game, as anyone can call themselves that: a light shield in a filled circle
+# Shows who really looks after the whole game, as anyone can call themselves that: a blue shield
 static func role_badge(role: Variant) -> Variant:
-	if not role: return null
-	var words: String = ROLES[role].name
-	return H.panel(&"GameBadge", H.icon(ROLES[role].icon, 14, &"card"), { &"tooltip_text": words, &"accessibility_name": words, &"size_flags_vertical": H.MIDDLE })
+	return badge(ROLES[role].icon, ROLES[role].name, &"name-blue") if role else null
 
 # Shows whom the owner of this camp has picked to help with it: a green tent, which is nothing like the shield
 static func camp_badge() -> Dictionary: return badge(&"tent", "Camp moderator, only at this camp", &"name-green")
 
 # Shows which camp is the game's own, as every other one can have the same name
-static func official_badge() -> Dictionary: return badge(&"official", "The official camp of Pawfire", &"name-blue")
+static func official_badge() -> Dictionary: return badge(&"badge-check", "The official camp of Pawfire", &"name-blue")
 
 static func small(words: String, on_press: Callable, more := {}) -> Dictionary:
 	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words) })

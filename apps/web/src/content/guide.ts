@@ -35,7 +35,7 @@ export interface Mark {
   title: string;
   text: string;
   icon: Icon;
-  look: 'ring' | 'filled' | 'ember' | 'green' | 'quiet';
+  color: 'blue' | 'ember' | 'green' | 'quiet';
 }
 
 export interface ChatCommand {
@@ -263,42 +263,42 @@ export const MARKS: readonly Mark[] = [
     title: 'Official camp',
     text: "Everyone's camp, the big island that we look after. It's always at the top of the list.",
     icon: 'BadgeCheck',
-    look: 'filled',
+    color: 'blue',
   },
   {
     id: 'developer',
     title: 'Developer',
     text: 'Makes Pawfire and looks after the whole game.',
     icon: 'ShieldCheck',
-    look: 'ring',
+    color: 'blue',
   },
   {
     id: 'game-moderator',
     title: 'Game moderator',
     text: 'Reads the reports, and steps in at any camp if someone breaks the rules.',
     icon: 'Shield',
-    look: 'ring',
+    color: 'blue',
   },
   {
     id: 'owner',
     title: 'Owner',
     text: 'The camp is theirs. In the list of your party, it shows who leads it.',
     icon: 'Crown',
-    look: 'ember',
+    color: 'ember',
   },
   {
     id: 'camp-moderator',
     title: 'Camp moderator',
     text: 'Helps the owner, but only at this one camp. They can send someone out or change the weather.',
     icon: 'Tent',
-    look: 'green',
+    color: 'green',
   },
   {
     id: 'away',
     title: 'Away',
     text: "Still at the camp, but not looking at the game. They'll be back.",
     icon: 'Moon',
-    look: 'quiet',
+    color: 'quiet',
   },
 ];
 
