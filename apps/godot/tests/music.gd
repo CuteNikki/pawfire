@@ -19,6 +19,7 @@ func run() -> void:
 	days()
 	snow()
 	volume_off()
+	not_loaded()
 
 func fresh() -> void:
 	if music:
@@ -127,4 +128,12 @@ func volume_off() -> void:
 	Sounds.change({ &"music_volume": 100 })
 	music.step(FRAME, home)
 	is_equal(music.piece, &"home", "until it's turned on")
+	music.free()
+
+# A piece that couldn't be loaded isn't kept as nothing: that would be the end of it until the next start
+func not_loaded() -> void:
+	fresh()
+	music.piece = &"nowhere"
+	music._play(FRAME, at_camp(12))
+	is_equal([music.piece, music._kept.has(&"nowhere")], [&"", false], "what didn't load is tried anew the next time")
 	music.free()
