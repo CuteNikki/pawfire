@@ -34,11 +34,15 @@ const PINCHES := 8.0
 const ASKEW := 0.8
 const RIGHT_AFTER := 0.07
 const DECIDED := 40.0
+# And for no longer than this after the first of them began, in seconds, or a look long after would end the walk
+const LASTS := 0.4
 # Two next to each other, one of them on the other side of the screen, lie as two thumbs do, and may walk one way and look the other at the
 # same moment, so those always walk. How much higher than the other one of them is at most for that, as a share of how far apart they are.
 const LEVEL := 0.5
-# When one of them is lifted and the other one stays for longer than this, in seconds, it wasn't a pinch after all
+# When one of them is lifted and the other one still moves later than this, in seconds, and by more than this, in pixels, it's a thumb that
+# walks after all. One that only lies there doesn't.
 const STAYS := 0.15
+const STIRS := 6.0
 
 # The finger that was on it until it turned out to be half of a pinch, which is for the camera from then on, or -1
 static var given := -1
@@ -64,8 +68,9 @@ var _may_pinch := false
 # When the first of the two began to move, or -1
 var _began := -1.0
 var _now := 0.0
-# For how long the finger that was given away has been the only one
+# For how long the finger that was given away has been the only one, and where it lay then
 var _alone := 0.0
+var _lay := Vector2.ZERO
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -86,8 +91,10 @@ func _process(seconds: float) -> void:
 	look_again()
 	_now += seconds
 	if _may_pinch: _judge()
-	_alone = _alone + seconds if given in _landed and _landed.size() == 1 else 0.0
-	if _alone > STAYS and visible: _take_back()
+	var is_alone := given in _landed and _landed.size() == 1
+	if not is_alone or _alone <= STAYS: _lay = _at.get(given, Vector2.ZERO)
+	elif visible and _at[given].distance_to(_lay) > STIRS: _take_back()
+	_alone = _alone + seconds if is_alone else 0.0
 
 # After something has changed that decides whether it's there
 func look_again() -> void:
@@ -157,7 +164,7 @@ func _judge() -> void:
 	if _began < 0.0: _began = _now
 	if gone.min() < RESTS and _now - _began >= RIGHT_AFTER: _may_pinch = false
 	elif _is_pinch(): _give_up()
-	elif gone.max() > DECIDED: _may_pinch = false
+	elif gone.max() > DECIDED or _now - _began > LASTS: _may_pinch = false
 
 # Whether both go along the line between them, and against each other
 func _is_pinch() -> bool:
@@ -209,8 +216,11 @@ func _push(by: Vector2) -> void:
 	pushed = _knob / reach if _knob.length() / reach >= STILL else Vector2.ZERO
 	queue_redraw()
 
-# Until a finger takes hold of it anew
-func let_go() -> void: if _finger >= 0: _let_go()
+# Until a finger takes hold of it anew. Those that are there may be gone without a word.
+func let_go() -> void:
+	for known: Dictionary in [_landed, _at, _since]: known.clear()
+	given = -1
+	if _finger >= 0: _let_go()
 
 func _let_go() -> void:
 	_finger = -1

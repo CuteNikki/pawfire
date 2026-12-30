@@ -89,19 +89,25 @@ func _pairs(screen: Vector2) -> void:
 				for steps: int in [1, 6]:
 					count += 1
 					if not _looks_later(screen, Vector2.from_angle(way * PI / 4) * by, later, steps): _add(stopped, "a look %s s later" % later)
+			# The other thumb is higher, and slips a little as the first one begins to walk
+			for later: float in [0.5, 1.5, 10.0]:
+				for slip: Vector2 in [Vector2(4, 0), Vector2(-3, 3), Vector2(0, -5)]:
+					count += 1
+					if not _looks_later(screen, Vector2.from_angle(way * PI / 4) * by, later, 6, slip): _add(stopped, "a slip, and a look %s s later" % later)
 	is_equal(stopped, {}, "%d x %d: nobody stops walking, of %d" % [screen.x, screen.y, count])
 
 static func _add(to: Dictionary[String, int], what: String) -> void: to[what] = to.get(what, 0) + 1
 
 # Both thumbs come down at once, one walks and stays there, and the other one looks the other way after that. Returns whether it still walks.
-func _looks_later(screen: Vector2, by: Vector2, later: float, steps: int) -> bool:
+func _looks_later(screen: Vector2, by: Vector2, later: float, steps: int, slip := Vector2.ZERO) -> bool:
 	var walk := Vector2(80, screen.y * 0.7)
-	var look := Vector2(screen.x - 80, screen.y * 0.7 - 100)
+	var look := Vector2(screen.x - 80, screen.y * 0.7 - (160 if slip else 100))
 	_send(0, true, walk)
 	_send(1, true, look)
 	_pass()
 	for step in steps:
 		_send(0, null, walk + by * (step + 1) / steps)
+		if slip and step == 0: _send(1, null, look + slip)
 		_pass()
 	_pass(later)
 	for step in 6:
@@ -117,8 +123,8 @@ func _pass(seconds := PICTURE) -> void:
 	Input.flush_buffered_events()
 	stick._process(seconds)
 
-# One above the other, two thumbs that go against each other at the very same moment are a pinch. The one that walks goes on by itself once
-# the other one is gone, and the camera has no finger too many then.
+# One above the other, two thumbs that go against each other at the very same moment are a pinch. The one that walks goes on once the other
+# one is gone and it stirs, and the camera has no finger too many then. One that's only left lying there after a pinch stands still.
 func _comes_back() -> void:
 	var low := Vector2(80, 420)
 	var high := Vector2(240, 260)
@@ -130,8 +136,14 @@ func _comes_back() -> void:
 	is_equal(stick.pushed, Vector2.ZERO, "two fingers never walk")
 	_send(1, false, high)
 	_pass()
-	is_equal(stick.pushed, Vector2.ZERO, "nor does the one that's lifted a moment later")
-	_pass(0.2)
+	_pass(1.0)
+	is_equal(stick.pushed, Vector2.ZERO, "nor does the one that's lifted a moment later, not even after a pause of the game")
+	for i in 60:
+		_send(0, null, low + Vector2(40, -40) + Vector2.from_angle(i) * 2.0)
+		_pass()
+	is_equal(stick.pushed, Vector2.ZERO, "nor one that's left lying there")
+	_send(0, null, low + Vector2(46, -46))
+	_pass()
 	is_true(stick.pushed.dot(Vector2(1, -1).normalized()) > 0.9, "the one that stays walks on")
 	var yaw := orbit.yaw
 	_send(0, null, low + Vector2(0, -60))
@@ -143,6 +155,15 @@ func _comes_back() -> void:
 	for i in 2: _send(i, false, low)
 	_pass()
 	is_true(not stick.pushed and orbit._fingers.is_empty() and TouchStick.taken == -1, "all fingers are gone after that")
+	# Lifted in another window, where nobody hears of it
+	for i in 2: _send(i, true, [low, low + Vector2(50, -50)][i])
+	_pass()
+	is_equal(TouchStick.given, 0, "a pinch")
+	_send(1, false, high)
+	stick.let_go()
+	is_true(TouchStick.given == -1 and stick._landed.is_empty(), "no finger is waited for that is gone without a word")
+	_send(0, false, low)
+	_pass()
 
 func _is_pinch(fingers: Array, what: String, steps := 10) -> void:
 	var got := _play(fingers, steps)
