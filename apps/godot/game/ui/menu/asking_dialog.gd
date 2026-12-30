@@ -43,6 +43,9 @@ func mounted() -> void:
 
 func close() -> void: UiState.the.change({ &"asking": {} })
 
+# Once what was asked is done, unless something else is asked by then
+func _finish(asked: Dictionary) -> void: if is_same(UiState.the.asking, asked): close()
+
 func _input(event: InputEvent) -> void:
 	if not UiState.the.asking or not Ui.goes_back(event, self): return
 	get_viewport().set_input_as_handled()
@@ -88,15 +91,17 @@ func _why() -> Array:
 	]
 
 func _take_measure() -> void:
+	var asked := _asking
 	_is_busy = true
 	rerender()
 	# The lists behind it are read again once it's gone, and have to know of it by then
 	await Ui.game.take_measure(_asking.target, _asking.name, { measure = _measure, reason = _reason, note = _note, hours = _hours if Moderation.is_ban(_measure) else null }, _asking.get("look"))
-	close()
+	_finish(asked)
 
 func _camp() -> String: return _asking.get("camp", UiState.the.about().get("name", "your camp"))
 
 func _ask() -> void:
+	var asked := _asking
 	_is_busy = true
 	rerender()
 	match _asking.about:
@@ -108,14 +113,15 @@ func _ask() -> void:
 		# The list behind it is read again once it's gone, and has to know of it by then
 		"drop-camp-moderator": await Ui.game.drop_camp_moderator(_asking.id, _asking.name, _camp())
 		"stop-helping": await Ui.game.stop_helping(_asking.id)
-	close()
+	_finish(asked)
 
 func _make_game_moderator() -> void:
+	var asked := _asking
 	_is_busy = true
 	rerender()
 	# The list behind it is read again once it's gone
 	await Ui.game.pick_game_moderator(_asking.id, _asking.name, _typed)
-	close()
+	_finish(asked)
 
 # Having someone look after the whole game, which looks like nothing else that's asked, and takes typing their name. No key does
 # it: Enter does nothing in the field, and it starts at Cancel.

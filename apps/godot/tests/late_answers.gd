@@ -23,9 +23,16 @@ class CountingSession extends Session:
 		trips += 1
 		return FakeLine.new(hello)
 
+class SlowGame extends UiGame:
+	signal answered
+	func take_measure(_target: Dictionary, _called: String, _asked: Dictionary, _look: Variant = null) -> bool:
+		await answered
+		return true
+
 func run() -> void:
 	await _knows_the_account()
 	await _comes_as_the_account()
+	await _leaves_the_next_question()
 
 func _new_session(called: String) -> CountingSession:
 	var folder := "user://test-late-answers/" + called
@@ -67,3 +74,31 @@ func _comes_as_the_account() -> void:
 	is_equal([session.account, session.accounts.program.state()], ["signed-in", ""], "and then somebody does")
 	is_equal(session.trips - before, 1, "comes to the camp once more, as the account")
 	session.free()
+
+# A moderator closes a question whose answer takes long, and asks another one meanwhile
+func _leaves_the_next_question() -> void:
+	var game := SlowGame.new()
+	Ui.game = game
+	var ui := GameUi.new()
+	root.add_child(ui)
+	await process_frame
+	var state := UiState.the
+	var ask := func(id: String, called: String) -> void: state.change({ &"asking": { about = "measure", id = id, name = called, target = { player = id } } })
+	state.change({ &"phase": &"playing" })
+	for closes: bool in [false, true]:
+		ask.call("a", "Ann")
+		for i in 3: await process_frame
+		var dialog: AskingDialog = ui.find_children("*", "AskingDialog", true, false)[0]
+		dialog._take_measure()
+		await process_frame
+		if closes:
+			dialog.close()
+			await process_frame
+			ask.call("b", "Bob")
+			for i in 3: await process_frame
+		game.answered.emit()
+		for i in 3: await process_frame
+		is_equal(state.asking.get("name", ""), "Bob" if closes else "", "the one about Bob stays, and Ann's closes")
+	state.change({ &"asking": {}, &"phase": &"menu" })
+	ui.free()
+	Ui.game = UiGame.new()
