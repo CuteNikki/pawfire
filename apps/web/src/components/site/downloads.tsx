@@ -33,7 +33,7 @@ const WAYS: Record<Way, { title: string; about: string; icon: ReactNode; steps?:
   },
   windows: {
     title: 'Windows',
-    about: 'For Windows 10 and newer. It keeps itself up to date.',
+    about: 'The smoothest way to play, on Windows 10 and newer. It keeps itself up to date.',
     icon: <SystemIcon system='windows' />,
     steps: [
       'Open the zip file and drag the folder out of it, to wherever you like.',
@@ -44,7 +44,7 @@ const WAYS: Record<Way, { title: string; about: string; icon: ReactNode; steps?:
   },
   linux: {
     title: 'Linux',
-    about: 'For 64-bit computers. It keeps itself up to date.',
+    about: 'The smoothest way to play, on 64-bit computers. It keeps itself up to date.',
     icon: <SystemIcon system='linux' />,
     steps: ['Unpack the file wherever you like.', 'Start pawfire in that folder.'],
     file: PROGRAMS.linux,

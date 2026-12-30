@@ -42,8 +42,11 @@
   --hills: clamp(3rem, 7.5vw, 7rem);
   /* How far the camp stands up from the bottom, for the switch to fit under the fire */
   --rise: 2rem;
+  /* How high its tent reaches, in the pictures for wide screens and in those for high ones */
+  --tent: 23.4vw;
   @media (max-aspect-ratio: 4 / 5) {
     --rise: 0rem;
+    --tent: 74vw;
   }
   /* On a tablet the camp has room to sit lower, away from the words */
   @media (max-aspect-ratio: 4 / 5) and (width >= 45rem) {

@@ -85,7 +85,7 @@ function Place({
       {season === 'winter' && time !== 'day' && (
         <div
           className={cn(
-            'absolute inset-0 bg-radial-[36rem_17rem_at_50%_27%] from-night-deep/60 via-night-deep/42 via-55% to-transparent tall:from-night-deep/42 tall:via-night-deep/30',
+            'absolute inset-0 bg-radial-[36rem_17rem_at_50%_31%] from-night-deep/60 via-night-deep/42 via-55% to-transparent tall:from-night-deep/42 tall:via-night-deep/30',
             !time && 'not-dark:hidden',
           )}
         />

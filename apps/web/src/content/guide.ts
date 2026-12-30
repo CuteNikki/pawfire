@@ -255,6 +255,7 @@ export const TIPS: readonly Tip[] = [
     icon: 'Gauge',
     tips: [
       'Set Settings > Graphics > Quality to Low. A lower resolution there helps too.',
+      'On Windows or Linux, get the program from the Download page. It runs best.',
       'Close other tabs and programs, especially videos.',
       'Look in the settings of your browser if hardware acceleration is on. Without it, everything is slow.',
       'Phone getting warm? Limit the frame rate in Settings > Graphics. That saves battery, too.',

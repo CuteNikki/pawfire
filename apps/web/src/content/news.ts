@@ -20,6 +20,12 @@ export const NEWS: readonly NewsEntry[] = [
     film: 'dock',
   },
   {
+    id: 'program',
+    date: '2026-12-30',
+    title: 'Pawfire for your computer',
+    text: 'You can now have Pawfire as a program for Windows and Linux. It uses your graphics card much better than a browser can, so it runs more smoothly and is ready within seconds. It also keeps itself up to date.',
+  },
+  {
     id: 'wardrobe',
     date: '2026-12-30',
     title: 'A bigger wardrobe',

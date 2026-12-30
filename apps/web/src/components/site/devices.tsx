@@ -9,7 +9,7 @@ import { More } from './more';
 import { SectionTitle } from './section';
 
 const DEVICES = [
-  { icon: Monitor, title: 'Computer', about: 'In your browser, or as a program of its own' },
+  { icon: Monitor, title: 'Computer', about: 'Runs best as a program of its own, or right in your browser' },
   { icon: Smartphone, title: 'Phone', about: 'Walk with your left thumb, look with your right' },
   { icon: Gamepad2, title: 'Controller', about: 'Plug it in and lean back' },
 ];

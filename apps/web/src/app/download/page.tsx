@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/site/page-header';
 
 export const metadata: Metadata = {
   title: 'Download',
-  description: 'Play Pawfire in your browser, or get it as a program for Windows and Linux.',
+  description: 'Get Pawfire for Windows and Linux, where it runs best, or play it in your browser.',
   alternates: { canonical: '/download' },
 };
 
@@ -16,7 +16,7 @@ const QUESTIONS = [
     id: 'which',
     question: 'Which one should I take?',
     answer:
-      "Whichever you like. It's the same game, and everyone meets on the same islands. The program often runs a bit more smoothly, the browser is quicker to open.",
+      "The program, if there's one for your computer. It talks to your graphics card directly, with Vulkan, which no browser can. So it runs more smoothly and is ready sooner. The browser is best for a quick look, or on a computer that isn't yours. Everyone meets on the same islands either way.",
   },
   {
     id: 'same-characters',
@@ -41,7 +41,7 @@ export default function Page() {
   return (
     <>
       <PageHeader title='Download' picture='download'>
-        Play right here in your browser, or have Pawfire on your computer. It&apos;s free either way.
+        Pawfire runs best as a program on your computer. Or play right here in your browser. It&apos;s free either way.
       </PageHeader>
       <div className='shell grid gap-16 pt-10 pb-24'>
         {/* As high as what comes, which only the server can know for each visitor */}
