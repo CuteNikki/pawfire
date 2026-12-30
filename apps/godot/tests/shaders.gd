@@ -14,6 +14,7 @@ func run() -> void:
 	helps()
 	names()
 	noise()
+	soft_edges()
 	await everything(known)
 
 func files(known: ShaderKinds) -> void:
@@ -89,6 +90,17 @@ func names() -> void:
 		var inside := inner.search_all(varying.sub(outer.sub(text, "", true), "", true)).map(func(found: RegExMatch) -> String: return found.get_string(1))
 		for name: String in outside: if name in inside: clashes.append("%s: %s" % [path.get_file(), name])
 	is_equal(clashes, PackedStringArray(), "nothing inside a function is called like a uniform")
+
+# Where something is the same for a few pixels, its edge would be 0 wide. What's on it is then divided by 0, which some graphics chips
+# show as specks.
+func soft_edges() -> void:
+	var bare := RegEx.create_from_string("=\\s*fwidth\\([^;]*\\)\\s*;")
+	var hard := PackedStringArray()
+	for path in ShaderKinds.shaders("spatial") + ShaderKinds.shaders("canvas_item") + ShaderKinds.shaders("particles"):
+		var texts := PackedStringArray()
+		ShaderTour._read(path, texts, {})
+		if bare.search("\n".join(texts)): hard.append(path.get_file())
+	is_equal(hard, PackedStringArray(), "every edge that's as soft as a pixel is always at least a little soft")
 
 # Any numbers for the corners of a grid come from a picture, as Vulkan rounds fractions differently from each of the cells around them
 func noise() -> void:

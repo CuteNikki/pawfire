@@ -48,7 +48,7 @@ void vertex() {
 
 void fragment() {
 	float away = length(spot);
-	float soft = fwidth(away);
+	float soft = max(fwidth(away), 1e-4);
 	float white;
 	if (is_ring > 0.5) {
 		white = 0.6 * (1.0 - smoothstep(LINE - soft, LINE + soft, abs(away - 1.0 + LINE + soft)));

@@ -14,7 +14,7 @@ void vertex() {
 void fragment() {
 	float left = 1.0 - at.z;
 	float inside = at.y - abs(at.x);
-	float soft = fwidth(inside);
+	float soft = max(fwidth(inside), 1e-4);
 	// Lines along both sides that get thinner and break up, each in its own places
 	float uneven = sin(far * 5.0 + sign(at.x)) * 0.5 + sin(far * 8.3 - sign(at.x) * 2.0) * 0.5;
 	float thick = max(0.0, 0.075 * left + 0.03 * uneven * (1.0 - smoothstep(0.6, 1.0, left)) - 0.012 * at.z);

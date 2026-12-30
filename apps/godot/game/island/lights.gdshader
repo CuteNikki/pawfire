@@ -66,7 +66,7 @@ void fragment() {
 	float away = length(spot);
 	float left = left_in_haze(-VERTEX.z);
 	vec3 around = screen(glow * pow(max(1.0 - away, 0.0), 2.4));
-	float soft = fwidth(away);
+	float soft = max(fwidth(away), 1e-4);
 	float inside = 1.0 - smoothstep(core - soft, core + soft, length(spot * vec2(1.0, 1.0 / tall)));
 	inside *= core > 0.0 ? left_there : 0.0;
 	ALBEDO = unlit(min(around + screen(bulb) * inside, 1.0) * left);
