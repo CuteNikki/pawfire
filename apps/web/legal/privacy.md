@@ -28,11 +28,19 @@ Visits to the website and the game aren't logged. Only when a request fails, the
 
 ## Playing
 
-While you play, the server knows the name and the character you picked, where you are, what you do, what you write and how good your connection is, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last things you wrote stay in our server's memory for a bit longer, in case someone [reports](#reports-and-bans) you: each time you're at a camp, that's the last 12 messages you wrote to everyone there and the last 12 you whispered to each player, until 3 minutes after you left. Your name, your character and your account are remembered with them, or without an account, the random number from below. They are only written to a disk if someone does report you. That you were there is remembered just as long, also if you wrote nothing, so that you can still report what you read after you lost the connection. While the game's menu is open, your friends and your party can see that you're there, and the server knows your name and your character for that. A party is forgotten when everyone in it has closed the game.
+While you play, the server knows the name and the character you picked, where you are, what you do, what you write and how good your connection is, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only what's in the next paragraph is remembered a bit longer. While the game's menu is open, your friends and your party can see that you're there, and the server knows your name and your character for that. A party is forgotten when everyone in it has closed the game.
 
-The game also keeps your IP address in memory while you play, together with a random number your browser made up. That's until 3 minutes after you left a camp, so that nobody can make the server forget what others wrote there. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. Your IP address is also remembered that long if you're banned from the game or kept out of a camp. For any of this, it's never written to a disk. The random number only is if someone reports you, or if a game moderator does something about it, see [Reports and bans](#reports-and-bans).
+While you're at a camp, and until 3 minutes after you left it, our server remembers that you were there, your name, your character, your IP address, and your account or, if you have none, the random number from below. If you wrote something, it also remembers the last 12 messages you wrote to everyone there, and the last 12 you whispered to each player, for up to 100 of them. There are three reasons for that:
 
-**Legal basis:** letting you play (Art. 6(1)(b) GDPR), and for blocks, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR).
+- If you write something bad and leave, others can still [report](#reports-and-bans) you.
+- If you lose the connection, you can come back and still report what you read before.
+- Nobody can flood the server until it forgets what others wrote.
+
+After the 3 minutes, all of that is forgotten, apart from what's needed for blocks and bans, see below. It's only written to a disk if someone reports you, as described under [Reports and bans](#reports-and-bans), and even then without your IP address.
+
+The game keeps your IP address in memory while you play and for those 3 minutes, together with a random number your browser made up. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. Your IP address is also remembered that long if you're banned from the game or kept out of a camp. For any of this, it's never written to a disk. The random number only is if someone reports you, or if a game moderator does something about it, see [Reports and bans](#reports-and-bans).
+
+**Legal basis:** letting you play (Art. 6(1)(b) GDPR). For blocks, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR). For what's remembered for 3 minutes, the legitimate interest of players in being able to report others, and ours in being able to look into that (Art. 6(1)(f) GDPR).
 
 ## In your browser
 
@@ -117,7 +125,9 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 - Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
 - Benchmarks you shared, for 90 days at most.
 - Notes about errors, for 14 days.
-- What the server only has in memory, until you leave, the last things you wrote and that you were there until 3 minutes after that, and what's needed for blocks and bans for a day.
+- That you were at a camp, with your name, your character, your account or random number, your IP address and the last things you wrote there, until 3 minutes after you left it.
+- Your IP address, for up to a day if you're blocked, banned or kept out of a camp. The same goes for your random number, unless it's stored with a report or a ban.
+- What else the server only has in memory, until you leave or up to 10 minutes after that, such as your place in your party or at a board game.
 
 ## Your rights
 
