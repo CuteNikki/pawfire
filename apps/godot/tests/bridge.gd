@@ -11,24 +11,50 @@ class Listener extends Connection:
 	func send(event: Dictionary) -> void: said.append(event.duplicate(true))
 	func ping() -> void: said.append({ type = "ping" })
 
+# Everything the player is asked for ends up in the same list
+class FakePart extends RefCounted:
+	var asked: Array
+	func _init(its_asked: Array) -> void: asked = its_asked
+
+class FakeSnow extends FakePart:
+	func make_or_throw() -> void: asked.append(["make_or_throw"])
+
+class FakeOffers extends FakePart:
+	func take() -> void: asked.append(["take"])
+	func toggle_floatie() -> void: asked.append(["toggle_floatie"])
+
+class FakeErrands extends FakePart:
+	func touch(what: StringName) -> void: asked.append(["touch", what])
+	func touch_someone(what: StringName, id: String) -> void: asked.append(["touch_someone", what, id])
+	func accept_food() -> void: asked.append(["accept_food"])
+
+class FakeNeighbors extends FakePart:
+	var keeps := false
+	func dance_along() -> void: asked.append(["dance_along"])
+	func offer_food() -> void: asked.append(["offer_food"])
+
+class FakeFire extends FakePart:
+	func cook(food: String) -> void: asked.append(["cook", food])
+
+class FakeWay extends FakePart:
+	func play_game(game: String) -> void: asked.append(["play_game", game])
+
+class FakeFlight extends FakePart:
+	func fly(on: bool) -> void: asked.append(["fly", on])
+
 class FakePlayer extends RefCounted:
 	var asked := []
-	var keeps_neighbor := false
+	var snow := FakeSnow.new(asked)
+	var offers := FakeOffers.new(asked)
+	var errands := FakeErrands.new(asked)
+	var neighbors := FakeNeighbors.new(asked)
+	var at_fire := FakeFire.new(asked)
+	var way_to_table := FakeWay.new(asked)
+	var flight := FakeFlight.new(asked)
 	func emote(name: StringName, move := "") -> void: asked.append(["emote", name, move])
 	func stop_emote() -> void: asked.append(["stop_emote"])
 	func emote_now() -> StringName: return &"sit"
-	func snowball() -> void: asked.append(["snowball"])
-	func take_offer() -> void: asked.append(["take_offer"])
-	func touch(what: StringName) -> void: asked.append(["touch", what])
-	func touch_someone(what: StringName, id: String) -> void: asked.append(["touch_someone", what, id])
-	func toggle_floatie() -> void: asked.append(["toggle_floatie"])
 	func set_away(on: bool) -> void: asked.append(["set_away", on])
-	func dance_along() -> void: asked.append(["dance_along"])
-	func cook(food: String) -> void: asked.append(["cook", food])
-	func offer_food() -> void: asked.append(["offer_food"])
-	func accept_food() -> void: asked.append(["accept_food"])
-	func play_game(game: String) -> void: asked.append(["play_game", game])
-	func fly(on: bool) -> void: asked.append(["fly", on])
 
 class FakeControls extends RefCounted:
 	var asked := []
@@ -210,9 +236,9 @@ func asks_the_world() -> void:
 	game.play_game("chess")
 	game.set_flying(true)
 	game.set_flying(false)
-	is_equal(world.player.asked, [["emote", "dance", "floss"], ["stop_emote"], ["snowball"], ["take_offer"], ["touch", "hug"], ["touch_someone", "pat", "b"], ["toggle_floatie"], ["set_away", true], ["dance_along"], ["cook", "corn"], ["offer_food"], ["accept_food"], ["play_game", "chess"], ["fly", true], ["fly", false]], "what the player does")
+	is_equal(world.player.asked, [["emote", "dance", "floss"], ["stop_emote"], ["make_or_throw"], ["take"], ["touch", "hug"], ["touch_someone", "pat", "b"], ["toggle_floatie"], ["set_away", true], ["dance_along"], ["cook", "corn"], ["offer_food"], ["accept_food"], ["play_game", "chess"], ["fly", true], ["fly", false]], "what the player does")
 	game.keep_neighbor(true)
-	is_equal([world.player.keeps_neighbor, game.current_emote()], [true, "sit"], "and is")
+	is_equal([world.player.neighbors.keeps, game.current_emote()], [true, "sit"], "and is")
 	is_true(typeof(game.current_emote()) == TYPE_STRING, "as the interface wants it")
 	game.jump()
 	game.next_at_table()

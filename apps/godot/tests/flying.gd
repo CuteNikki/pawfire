@@ -71,24 +71,24 @@ func press() -> void: game.set_flying(not UiState.the.ghost.flying)
 
 func answer(hidden: bool, flying: bool) -> void:
 	session.apply({ type = "ghost", hidden = hidden, flying = flying }, 0.0)
-	world.player.be_ghost(hidden, flying)
+	world.player.flight.be_ghost(hidden, flying)
 
 func walk(seconds: float) -> void: for i in roundi(seconds / FRAME): world.player.walk(FRAME)
 
 func in_the_fall() -> void:
 	press()
-	is_equal([line.said, world.player.flight], [[{ type = "ghost", flying = true }], ""], "taking off waits for the server")
+	is_equal([line.said, world.player.flight.phase], [[{ type = "ghost", flying = true }], ""], "taking off waits for the server")
 	answer(false, true)
-	is_equal([world.player.flight, UiState.the.ghost.flying], ["up", true], "flies")
+	is_equal([world.player.flight.phase, UiState.the.ghost.flying], ["up", true], "flies")
 	walk(1.0)
 	for time in 2:
 		press()
-		is_equal([world.player.flight, UiState.the.ghost.flying], ["landing", false], "comes down")
+		is_equal([world.player.flight.phase, UiState.the.ghost.flying], ["landing", false], "comes down")
 		var from := world.player.body.y
 		walk(0.5)
 		is_true(world.player.body.y < from - 1, "falls")
 		press()
-		is_equal([world.player.flight, UiState.the.ghost.flying], ["up", true], "caught in the middle of the fall")
+		is_equal([world.player.flight.phase, UiState.the.ghost.flying], ["up", true], "caught in the middle of the fall")
 		walk(1.0)
 		from = world.player.body.y
 		walk(1.0)
@@ -99,15 +99,15 @@ func in_the_fall() -> void:
 func unseen_in_the_fall() -> void:
 	press()
 	answer(true, true)
-	is_equal([world.player.flight, UiState.the.ghost], ["landing", { hidden = true, flying = false }], "still comes down, unseen")
+	is_equal([world.player.flight.phase, UiState.the.ghost], ["landing", { hidden = true, flying = false }], "still comes down, unseen")
 	press()
-	is_equal([world.player.flight, UiState.the.ghost], ["up", { hidden = true, flying = true }], "and is caught")
+	is_equal([world.player.flight.phase, UiState.the.ghost], ["up", { hidden = true, flying = true }], "and is caught")
 
 func down_and_up_again() -> void:
 	line.said.clear()
 	press()
 	walk(FALLS)
-	is_equal([world.player.flight, line.said], ["", [{ type = "ghost", flying = false }]], "tells the server once they are down")
+	is_equal([world.player.flight.phase, line.said], ["", [{ type = "ghost", flying = false }]], "tells the server once they are down")
 	answer(true, false)
 	press()
 	is_equal(line.said.back(), { type = "ghost", flying = true }, "and takes off again")
@@ -154,10 +154,10 @@ func onto_a_fire() -> void:
 	var highest := -INF
 	for i in roundi(3.0 / FRAME):
 		player.walk(FRAME)
-		if player.flight: continue
+		if player.flight.phase: continue
 		lowest = minf(lowest, player.body.y - Here.land.terrain_height(fire.x, fire.z))
 		highest = maxf(highest, player.body.y - Here.land.terrain_height(fire.x, fire.z))
-	is_equal([player.flight, line.said], ["", [{ type = "ghost", flying = false }]], "down on a fire is down")
+	is_equal([player.flight.phase, line.said], ["", [{ type = "ghost", flying = false }]], "down on a fire is down")
 	is_true(highest - lowest > 0.4 and lowest < Surfaces.FIRE_HEIGHT + 0.1, "the fire sends them up from %.2f to %.2f m" % [lowest, highest])
 	answer(false, false)
 
@@ -281,7 +281,7 @@ func never_stops() -> void:
 			player.body.x = cos(turn) * wide
 			player.body.y = high
 			player.body.z = sin(turn) * wide
-			player._drift = Vector3(-sin(turn), 0, cos(turn)) * PACES[action] * exp(Player.FLIGHT_EASE * FRAME)
+			player.flight._drift = Vector3(-sin(turn), 0, cos(turn)) * PACES[action] * exp(InAir.FLIGHT_EASE * FRAME)
 			player.yaw = atan2(-sin(turn), cos(turn))
 			player.walk(FRAME)
 			world.me.update(player.pose(), FRAME, clock, 0.0)

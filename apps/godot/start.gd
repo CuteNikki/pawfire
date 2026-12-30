@@ -5,7 +5,7 @@ const GAME := "res://game/main.tscn"
 # What takes about the same time each when the game is loaded one after the other, for the loading screen to say how far that is
 const PARTS: Array[String] = [
 	"res://game/shared/land.gd", "res://game/characters/animal.gd", "res://game/session.gd", "res://game/island/things.gd",
-	"res://game/sky/heaven.gd", "res://game/play/player.gd", "res://game/ui/game_ui.gd",
+	"res://game/sky/heaven.gd", "res://game/player/player.gd", "res://game/ui/game_ui.gd",
 ]
 # With this argument it's no game, but one of `ShaderHelpers`, for the program with the user folder that comes after it. That one needs
 # little of the game, so it's only loaded then.

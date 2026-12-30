@@ -133,8 +133,8 @@ func _at_every_fire(orbit: OrbitCamera) -> void:
 			var goes := 0
 			for i in 24:
 				var way := i * TAU / 24
-				var x := fire.x + sin(way) * Player.COOK_AT
-				var z := fire.z + cos(way) * Player.COOK_AT
+				var x := fire.x + sin(way) * AtFire.COOK_AT
+				var z := fire.z + cos(way) * AtFire.COOK_AT
 				var height := land.floor_height(x, z)
 				var eyes := Vector3(x, height, z) + EYES
 				orbit.yaw = way
@@ -210,11 +210,11 @@ func _past_a_friend(orbit: OrbitCamera) -> void:
 	for fire: Point in Here.land.fires.slice(0, 2):
 		for i in 12:
 			var way := i * TAU / 12
-			var x := fire.x + sin(way) * Player.COOK_AT
-			var z := fire.z + cos(way) * Player.COOK_AT
+			var x := fire.x + sin(way) * AtFire.COOK_AT
+			var z := fire.z + cos(way) * AtFire.COOK_AT
 			var eyes := Vector3(x, Here.land.floor_height(x, z), z) + EYES
 			for side: float in [-0.6, 0.6]:
-				var head := Vector3(fire.x + sin(way + side) * Player.COOK_AT, eyes.y, fire.z + cos(way + side) * Player.COOK_AT)
+				var head := Vector3(fire.x + sin(way + side) * AtFire.COOK_AT, eyes.y, fire.z + cos(way + side) * AtFire.COOK_AT)
 				orbit.yaw = way
 				orbit.pitch = MenuView.PLAY_PITCH
 				orbit.distance = MenuView.PLAY_DISTANCE

@@ -79,5 +79,5 @@ func each() -> void:
 		world.heaven.hour = hour
 		is_equal(listens.call(ground).hour, hour, "the time of day")
 	is_equal(world.ambience.flies, false, "on the ground")
-	world.player.flight = &"up"
+	world.player.flight.phase = &"up"
 	is_equal(listens.call(ground).flies, true, "in the air")

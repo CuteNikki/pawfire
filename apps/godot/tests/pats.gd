@@ -126,8 +126,8 @@ func _pat(how: Dictionary) -> void:
 	var up: float = how.get("up", 0.0)
 	var way := Vector3.BACK.rotated(Vector3.UP, other.rotation.y + angle)
 	if ducks: one.position = way * float(how.get("apart", Pats.stands(angle, sits, other.trunk.hat, one.trunk.hat, -up))) + Vector3.UP * up
-	else: one.position = (other.head_top() * Vector3(1, 0, 1)) + way * Player.APART[&"pat"]
-	one.rotation.y = atan2(-way.x, -way.z) + float(how.get("turned", 0.0 if ducks else Player.PAT_TURN))
+	else: one.position = (other.head_top() * Vector3(1, 0, 1)) + way * Errands.APART[&"pat"]
+	one.rotation.y = atan2(-way.x, -way.z) + float(how.get("turned", 0.0 if ducks else Errands.PAT_TURN))
 	if how.get("ring") in ["one", "both"]:
 		one.has_floatie = true
 		states[0].floating = how.floats

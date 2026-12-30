@@ -75,7 +75,7 @@ func _pair(one: Animal, whom: Animal, at: Vector2, yaw: float, sits: bool, heigh
 	for i in WAYS:
 		var from := at + Vector2.from_angle((i + 0.5) * TAU / WAYS) * FROM
 		var body := _body(from)
-		if not Movement.has_room(land, body, things) or absf(body.y - whom.position.y) > Player.SAME_LEVEL: continue
+		if not Movement.has_room(land, body, things) or absf(body.y - whom.position.y) > Errands.SAME_LEVEL: continue
 		one.position = Vector3(body.x, body.y, body.z)
 		pairs += 1
 		if not _walks(one, whom, body, at): nowhere += 1
@@ -89,7 +89,7 @@ func _walks(one: Animal, whom: Animal, body: Body, at: Vector2) -> bool:
 		for spot in path:
 			var stuck := 0.0
 			var closest := INF
-			while stuck < Player.GETS_CLOSER:
+			while stuck < Errands.GETS_CLOSER:
 				var way := at + spot - Vector2(body.x, body.z)
 				if way.length() < Player.ARRIVED and body.grounded: break
 				stuck = 0.0 if way.length() < closest - 0.01 or not body.grounded else stuck + FRAME

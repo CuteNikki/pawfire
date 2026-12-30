@@ -150,7 +150,7 @@ func _init(its_session: Session) -> void:
 	session.heard.connect(_hear)
 	session.stopped.connect(stop)
 	session.caught.connect(func(_what: Dictionary, news: String) -> void: me.news = news)
-	session.flying_wanted.connect(player.fly)
+	session.flying_wanted.connect(player.flight.fly)
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
@@ -320,7 +320,7 @@ func set_light(on: bool) -> void:
 	me.lamp.on = on
 	session.set_light(on)
 func respawn() -> void:
-	player.sinking = -1.0
+	player.water.sinking = -1.0
 	session.respawn()
 # { you: { x, z, facing, floor }, others: { id: { x, z } } }, for the map
 func whereabouts() -> Dictionary:
@@ -431,7 +431,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"release": _for_other(id, now, func(one: Avatar) -> void: one.angler.release(Vector2(event.at.x, event.at.z)))
 		"snack":
 			var with: String = event.other if event.get("other") else ""
-			if is_me and with: player.hand_over(with)
+			if is_me and with: player.errands.hand_over(with)
 			_for_other(id, now, func(one: Avatar) -> void: one.serve(event, everyone.get(with), session.now()))
 		"snowball": _for_other(id, now, func(one: Avatar) -> void:
 			if event.on: one.thrower.scoop()
@@ -452,7 +452,7 @@ func _hear(event: Dictionary, now: float) -> void:
 			var one: Avatar = everyone.get(id)
 			if one: one.tag.tell("Rolled a " + Session.side_of(event) if event.of == "dice" else Session.side_of(event).capitalize(), ROLL_SECONDS)
 		"typing": if others.has(id): others[id].is_typing = event.on
-		"ghost": player.be_ghost(event.hidden, event.flying)
+		"ghost": player.flight.be_ghost(event.hidden, event.flying)
 		"correct": _correct(event)
 
 static func _vector(at: Dictionary) -> Vector3: return Vector3(at.x, at.y, at.z)
@@ -506,14 +506,14 @@ func _hear_offer(event: Dictionary, now: float) -> void:
 	var giver: Avatar = everyone.get(event.id)
 	if not giver or not giver.skewer.offers: return
 	awareness.offer(event.id, event.to, Cooking.OFFER_TIME / 1000)
-	if event.to == session.you: player.treat = { from = event.id, until = now + Cooking.OFFER_TIME }
+	if event.to == session.you: player.neighbors.treat = { from = event.id, until = now + Cooking.OFFER_TIME }
 	var what := Cooking.describe_snack(giver.skewer.offers, session.now())
 	giver.tag.tell(what.left(1).to_upper() + what.substr(1) + "?", OFFER_SECONDS)
 
 func _correct(event: Dictionary) -> void:
 	drowsy.stir()
 	# Whoever is going under ends up on the beach anyway, and would only start over
-	if player.sinking >= 0 and not event.get("by"): return
+	if player.water.sinking >= 0 and not event.get("by"): return
 	var to := Pose.from(event.pose)
 	var is_far := Exact.hypot(to.x - player.body.x, to.z - player.body.z) > Player.LEAP
 	player.move_to(to)
@@ -542,20 +542,20 @@ func _cheer() -> void:
 func stop() -> void:
 	player.is_playing = false
 	_show_animals()
-	player.flight = &""
+	player.flight.phase = &""
 	HeldMouse.stop()
 	view.forget()
 	for part: Object in [me.angler, me.skewer, me.thrower]: part.stop()
 	snowballs.clear()
 	table.stop()
 	player.leave_plans()
-	player.keeps_neighbor = false
+	player.neighbors.keeps = false
 	_clear_others()
 	me.animal.has_floatie = false
 	me.lamp.on = false
 	me.animal.stop_looping()
-	player.find_neighbor()
-	player.find_offer()
+	player.neighbors.find()
+	player.offers.find()
 	stick.is_on = false
 	if Here.land: go_home()
 
@@ -699,12 +699,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		HeldMouse.update()
 	if table.leans and table.input(event): return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and HeldMouse.is_held() and me.thrower.is_ready:
-		player.snowball()
+		player.snow.make_or_throw()
 		return
 	# While the menu is open, its keys aren't for playing as well. That they are let go of is always heard.
 	if event is InputEventKey and event.pressed and Ui.root.has_keys(): return
 	if event is InputEventKey or event is InputEventJoypadButton:
-		if event is InputEventKey and event.pressed and not event.echo and Keys.code_of(event) == Keys.of(&"snowball") and player.is_playing: player.snowball()
+		if event is InputEventKey and event.pressed and not event.echo and Keys.code_of(event) == Keys.of(&"snowball") and player.is_playing: player.snow.make_or_throw()
 		elif controls.input(event): get_viewport().set_input_as_handled()
 		# Not when Escape comes up again, which gave it back
 		if event is InputEventKey and event.pressed and not event.echo: HeldMouse.update.call_deferred()
@@ -759,11 +759,11 @@ func _process(delta: float) -> void:
 	FrameReport.mark(&"paws")
 	# What's there is shown where it is in every picture
 	_finding_owed += seconds
-	if player.neighbor or player.offer or _finding_owed >= FINDS:
-		player.find_neighbor()
-		player.find_offer(_finding_owed)
+	if player.neighbors.closest or player.offers.offer or _finding_owed >= FINDS:
+		player.neighbors.find()
+		player.offers.find(_finding_owed)
 		_finding_owed = 0.0
-	player.find_snow(seconds)
+	player.snow.find(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
 	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
@@ -800,11 +800,11 @@ func _do_soon(now: float) -> void:
 
 # Brings those who pat or hug together, and ends it once one of them is gone
 func _join_paws() -> void:
-	player.set_patting(null)
+	player.errands.patting = null
 	for one: Avatar in everyone.values():
 		var animal := one.animal
 		if not Animal.is_touch(animal.emote): continue
-		if animal.other == session.you and animal.emote == &"pat": player.set_patting(one)
+		if animal.other == session.you and animal.emote == &"pat": player.errands.patting = one
 		var other: Avatar = everyone.get(animal.other)
 		if not other or other.at().distance_to(one.at()) > Protocol.TOUCH_REACH: animal.stop_looping()
 		elif animal.emote == &"pat":
@@ -879,7 +879,7 @@ func _use_paws(seconds: float) -> void:
 		for one: Avatar in everyone.values(): _animals.append(one.animal)
 	for one in _moved: one.use_paws(seconds, time, _animals)
 	snowballs.update(seconds, session.you, everyone)
-	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.aimed(), _things())
+	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.snow.aimed(), _things())
 	else: snowballs.preview({})
 
 # Looks at the board while the player plays
@@ -897,13 +897,13 @@ func _lean_over(seconds: float) -> void:
 
 func _place_labels() -> void:
 	var swimming := me.animal.swimming
-	me.tag.strength = swimming.left() if player.is_playing and player.sinking < 0 and (me.animal.swims() or swimming.time > 0.0) else -1.0
+	me.tag.strength = swimming.left() if player.is_playing and player.water.sinking < 0 and (me.animal.swims() or swimming.time > 0.0) else -1.0
 	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0 or me.tag.strength >= 0: above.place(me.tag, me.label_spot())
 	else: above.hide_label(me.tag)
 	# Only what there is to press has to stay off it
-	var is_seen: bool = me.animal.visible and player.is_playing and (player.offer or player.neighbor)
+	var is_seen: bool = me.animal.visible and player.is_playing and (player.offers.offer or player.neighbors.closest)
 	above.head = _head_of(me) if is_seen else Vector3.INF
-	var friend: RemoteAvatar = others.get(player.neighbor.get("id", "")) if is_seen else null
+	var friend: RemoteAvatar = others.get(player.neighbors.closest.get("id", "")) if is_seen else null
 	above.friend_head = _head_of(friend) if friend and friend.visible else Vector3.INF
 	above.update(orbit.camera)
 
@@ -1059,7 +1059,7 @@ func _listen(seconds: float) -> void:
 	ambience.fireworks = heaven.fireworks
 	ambience.is_home = not player.is_playing
 	ambience.flames = scene.things.flames_near(me.at())
-	ambience.flies = player.flight != &""
+	ambience.flies = player.flight.phase != &""
 	ambience.roof = Surfaces.roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()
