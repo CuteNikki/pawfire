@@ -1,6 +1,7 @@
-// bun tools/film/film.ts <scene...>: films the game for the website, or `all` for everything there is. PICTURES=/some/folder/ puts it somewhere
-// else to try something, and CUT=1 only puts together again what has been filmed before. DRAFT=1 takes a picture of `crowd` instead, to
-// see where everyone is. It needs a graphics card, ffmpeg and kwin (tools/hidden.sh), and nobody sees or hears anything of it. The game itself is in film.gd, which is told what to do here.
+// Films the game for the website: `bun run films` lists what there is, `bun run films all` makes all of it anew, and `bun run films hero phone`
+// only those. PICTURES=/some/folder/ puts them somewhere else to try something. KEEP=1 keeps what was filmed, and then CUT=1 only puts it
+// together again. DRAFT=1 takes a picture of `crowd` instead, to see where everyone is. It needs a graphics card, ffmpeg and kwin
+// (tools/hidden.sh), and nobody sees or hears anything of it. The game itself is in film.gd, which is told what to do here.
 import { mkdirSync, rmSync } from 'node:fs';
 
 import {
@@ -973,25 +974,62 @@ async function joinIslands() {
   console.log('islands', `${(total / FPS).toFixed(1)} s`);
 }
 
+/** What can be asked for: each scene, and the ones that belong together only as a whole. */
+const ALL = [...Object.keys(SCENES).filter((name) => !/^(island|animal)-/.test(name)), 'islands', 'animals'];
+/** How many are filmed at the same time, as each takes a few GB of memory, and how long one may take before something is wrong, in ms. */
+const AT_ONCE = 2;
+const PATIENCE = 180_000;
+
+/** Each in a program of its own. Returns those that didn't work out, not even the second time. */
+async function makeAll(names: string[]) {
+  const left = [...names];
+  const failed: string[] = [];
+  const work = async () => {
+    for (let name = left.shift(); name; name = left.shift()) {
+      const film = () =>
+        Bun.spawn(['bun', import.meta.path, name!], { stdout: 'inherit', stderr: 'inherit', timeout: PATIENCE }).exited;
+      if ((await film()) !== 0 && (await film()) !== 0) failed.push(name);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  return failed;
+}
+
+const wanted = [
+  ...new Set(
+    process.argv.slice(2).flatMap((one) => {
+      if (one === 'all') return ALL;
+      return ALL.includes(one) || one in SCENES ? one : ALL.filter((name) => name.startsWith(`${one}-`));
+    }),
+  ),
+];
+if (!wanted.length) {
+  console.log(`bun run films all, or some of these, or only how they begin: hero, page-help\n\n${ALL.join('\n')}`);
+  process.exit(process.argv.length > 2 ? 1 : 0);
+}
 mkdirSync(OUT, { recursive: true });
-const wanted = process.argv
-  .slice(2)
-  .flatMap((one) =>
-    one === 'all'
-      ? [...Object.keys(SCENES).filter((name) => !/^(island|animal)-/.test(name)), 'islands', 'animals']
-      : one,
-  );
-const isIslands = wanted.some((one) => one.startsWith('island'));
 const scenes = wanted.flatMap((one) => {
   if (one === 'islands') return ISLANDS.map((_, k) => `island-${k}`);
   return one === 'animals' ? Object.keys(PRESETS).map((kind) => `animal-${kind}`) : one;
 });
-for (const name of scenes) await make(name);
-if (scenes.some((name) => name.startsWith('animal-'))) {
+if (scenes.length === 1) await make(scenes[0]!);
+else {
+  const failed = await makeAll(scenes);
+  if (failed.length) {
+    console.error(`These didn't work out: ${failed.join(' ')}`);
+    process.exit(1);
+  }
+}
+if (wanted.includes('animals')) {
   const names = Object.entries(PRESETS).map(([kind, all]) => [kind, SHOWN.map(([i]) => all[i])]);
   await Bun.write(
     new URL('../../../web/src/lib/outfits.json', import.meta.url),
     `${JSON.stringify(Object.fromEntries(names), null, 2)}\n`,
   );
 }
-if (isIslands) await joinIslands();
+if (wanted.includes('islands')) await joinIslands();
+// They take a lot of room. Islands are still needed until all of them are there.
+if (!process.env.KEEP && !process.env.CUT)
+  for (const name of scenes)
+    if (wanted.includes('islands') || !name.startsWith('island-'))
+      for (const end of ['.mkv', '.json', '.rgba', '-user']) rmSync(`${DRAFTS}/${name}${end}`, { recursive: true, force: true });

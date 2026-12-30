@@ -260,7 +260,24 @@ Open http://localhost:3001. Its settings are listed in [.env.example](apps/web/.
 which the legal pages need. Put them into `apps/web/.env.local`. The addresses are built in, so they have to be there for
 `bun run build` too.
 
-The legal texts are in [apps/web/legal](apps/web/legal). They describe what this repository does: whoever runs a changed version, or runs it
+### Its films and pictures
+
+All of them are the real game, filmed by one command. After it has changed, this makes them anew, in about a quarter of an hour:
+
+```sh
+bun run films all
+```
+
+`bun run films` lists what there is, and names or how they begin make only those: `bun run films hero phone page-help`. Look at them with
+`bun run dev:web` before committing `apps/web/public/pictures`. The next build of the website has them, and browsers load the new ones right away.
+
+Who is in a film, what they do and where the camera is stands in [film.ts](apps/godot/tools/film/film.ts), which also says how to try
+something without replacing what's there. It needs Linux with KDE's `kwin`, a graphics card, `ffmpeg` and Godot, and nothing of it is seen or
+heard while it films.
+
+### Its legal texts
+
+They are in [apps/web/legal](apps/web/legal), and describe what this repository does: whoever runs a changed version, or runs it
 elsewhere, has to go over them.
 
 ## How it's built
