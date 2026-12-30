@@ -108,7 +108,7 @@ func _pose(species: String, hat: String, moment := 0) -> void:
 		arrays[Mesh.ARRAY_INDEX] = CharacterShapes.take(CharacterShapes.key_of(one.animal.look, 0), true).surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 		shape.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		for corner: Array in corners:
-			var part := 0 if corner[1] == Animal.HEAD or corner[1] >= Animal.EARS else (2 if corner[1] >= Animal.TAIL and corner[1] < Animal.TAIL + Tail.PARTS else 1)
+			var part := 0 if corner[1] == Bones.HEAD or corner[1] >= Bones.EARS else (2 if corner[1] >= Bones.TAIL and corner[1] < Bones.TAIL + Tail.PARTS else 1)
 			var cell := [part, Vector3i((corner[0] / GRID).round())]
 			# Ears that lie below them are in the ground
 			if cell in had or corner[0].y < 0.02: continue

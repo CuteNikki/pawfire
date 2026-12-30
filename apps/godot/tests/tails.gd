@@ -42,7 +42,7 @@ func _measure() -> void:
 	var part: CharacterPart = load(CharacterShapes.FOLDER + "cat-body-0.res")
 	var far: Dictionary[float, float] = {}
 	for i in part.positions.size():
-		if part.joints[i * 4] not in [Animal.HIPS, Animal.CHEST]: continue
+		if part.joints[i * 4] not in [Bones.HIPS, Bones.CHEST]: continue
 		var at := part.positions[i]
 		if absf(at.x) < 0.04 and at.z < 0.0: far[snappedf(at.y, 0.05)] = maxf(far.get(snappedf(at.y, 0.05), 0.0), -at.z)
 	body.max_value = 1.0
@@ -76,12 +76,12 @@ func _jumps(species: String, high: float, speed: float, turns: float) -> void:
 func _look(animal: Animal, how: String) -> void:
 	var bones := animal._skeleton
 	var end: Array = CharacterShapes.species(animal.look.species).tail.end.spot
-	var hips := bones.get_bone_global_pose(Animal.HIPS)
-	var chest := bones.get_bone_global_pose(Animal.CHEST)
-	var skull := bones.get_bone_global_pose(Animal.HEAD)
+	var hips := bones.get_bone_global_pose(Bones.HIPS)
+	var chest := bones.get_bone_global_pose(Bones.CHEST)
+	var skull := bones.get_bone_global_pose(Bones.HEAD)
 	for part in range(1, Tail.PARTS):
-		var from := bones.get_bone_global_pose(Animal.TAIL + part)
-		var to := bones.get_bone_global_pose(Animal.TAIL + part + 1).origin if part + 1 < Tail.PARTS else from * Vector3(end[0], end[1], end[2])
+		var from := bones.get_bone_global_pose(Bones.TAIL + part)
+		var to := bones.get_bone_global_pose(Bones.TAIL + part + 1).origin if part + 1 < Tail.PARTS else from * Vector3(end[0], end[1], end[2])
 		for k in SPOTS:
 			var spot := from.origin.lerp(to, (k + 1.0) / SPOTS)
 			var in_ := maxf(_in_body(hips.affine_inverse() * spot + Animal.HIPS_AT, false), _in_body(chest.affine_inverse() * spot + Animal.CHEST_AT, true))

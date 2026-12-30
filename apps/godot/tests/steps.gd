@@ -197,8 +197,8 @@ func _moves(species: String, action: StringName, style: int) -> void:
 
 # Where whatever can be seen moving is
 static func _parts(animal: Animal, feet: Dictionary[int, PackedVector3Array]) -> Dictionary[String, Vector3]:
-	var chest := animal._skeleton.get_bone_global_pose(Animal.CHEST)
-	var head := animal._skeleton.get_bone_global_pose(Animal.HEAD)
+	var chest := animal._skeleton.get_bone_global_pose(Bones.CHEST)
+	var head := animal._skeleton.get_bone_global_pose(Bones.HEAD)
 	return {
 		"left foot": _middle(feet[FEET[0]]), "right foot": _middle(feet[FEET[1]]), "head": head.origin,
 		"left paw": chest * ArmSpots.paw(animal, true), "right paw": chest * ArmSpots.paw(animal, false),

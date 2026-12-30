@@ -339,9 +339,9 @@ func ears() -> void:
 		for species: String in Looks.SPECIES:
 			animal.set_look(look.merged({ species = species, hat = hat }, true))
 			var bones := animal._skeleton
-			var was := bones.get_bone_global_rest(Animal.EARS).origin - bones.get_bone_global_rest(Animal.HEAD).origin
-			var place := bones.get_bone_pose_position(Animal.EARS)
-			var size := bones.get_bone_pose_scale(Animal.EARS)
+			var was := bones.get_bone_global_rest(Bones.EARS).origin - bones.get_bone_global_rest(Bones.HEAD).origin
+			var place := bones.get_bone_pose_position(Bones.EARS)
+			var size := bones.get_bone_pose_scale(Bones.EARS)
 			var last: int = EARS + CharacterShapes.species(species).ears.size()
 			var head := known["%s-covered-1" % species]
 			var count := 0
@@ -390,8 +390,8 @@ func bows() -> void:
 # Whether an ear comes through something on a head
 func cuts(animal: Animal, head: CharacterPart, shape: TriangleMesh) -> bool:
 	var bones := animal._skeleton
-	for i in animal._ears.turns.size(): bones.set_bone_pose_rotation(Animal.EARS + i, animal._ears.turns[i])
-	var back := bones.get_bone_global_pose(Animal.HEAD).affine_inverse()
+	for i in animal._ears.turns.size(): bones.set_bone_pose_rotation(Bones.EARS + i, animal._ears.turns[i])
+	var back := bones.get_bone_global_pose(Bones.HEAD).affine_inverse()
 	var turned: Array[Transform3D] = []
 	for bind in animal._skin.get_bind_count():
 		turned.append(back * bones.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))

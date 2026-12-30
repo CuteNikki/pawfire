@@ -13,21 +13,6 @@ const EMOTE_SECONDS: Dictionary[StringName, float] = {
 	&"gasp": 1.9, &"cry": 3.2, &"grumpy": 2.6, &"stretch": 2.8, &"pat": 3.0, &"hug": 4.2,
 }
 
-# Bones, in the order of the skeleton
-const HIPS := 0
-const HEAD := 1
-const LEFT_ARM := 2
-const RIGHT_ARM := 3
-const LEFT_LEG := 4
-const RIGHT_LEG := 5
-const CHEST := 6
-const TAIL := 7
-const BELL := 11
-const STRETCH := 12
-const LOWER_ARM := 16
-const LEFT_FOOT := 18
-const RIGHT_FOOT := 19
-const EARS := 20
 ## How much of the wind is left under a roof, how quickly it gets there, as a share of the rest per second, and what's close enough.
 const LEFT_UNDER_ROOF := 0.1
 const FEELS_SHELTER := 4.0
@@ -907,57 +892,57 @@ func _become(species: String) -> void:
 	add.call("head", -1, HEAD_AT)
 	add.call("left arm", -1, LEFT_SHOULDER)
 	add.call("right arm", -1, RIGHT_SHOULDER)
-	add.call("left leg", HIPS, LEG_AT - HIPS_AT)
-	add.call("right leg", HIPS, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z) - HIPS_AT)
-	add.call("chest", HIPS, CHEST_AT - HIPS_AT)
-	for bone: int in [LEFT_ARM, RIGHT_ARM]: _skeleton.set_bone_parent(bone, CHEST)
+	add.call("left leg", Bones.HIPS, LEG_AT - HIPS_AT)
+	add.call("right leg", Bones.HIPS, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z) - HIPS_AT)
+	add.call("chest", Bones.HIPS, CHEST_AT - HIPS_AT)
+	for bone: int in [Bones.LEFT_ARM, Bones.RIGHT_ARM]: _skeleton.set_bone_parent(bone, Bones.CHEST)
 	var spine: Array = CharacterShapes.info.tail
 	for i in Tail.PARTS:
-		add.call("tail %d" % i, TAIL + i - 1 if i else HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else HIPS_AT))
-	add.call("bell", CHEST, Bell.AT - CHEST_AT)
-	add.call("left upper", LEFT_ARM, Vector3.ZERO)
-	add.call("left paw", LEFT_ARM, Vector3.ZERO)
-	add.call("right upper", RIGHT_ARM, Vector3.ZERO)
-	add.call("right paw", RIGHT_ARM, Vector3.ZERO)
-	add.call("left lower", LEFT_ARM, Vector3.ZERO)
-	add.call("right lower", RIGHT_ARM, Vector3.ZERO)
-	add.call("left foot", LEFT_LEG, Vector3.ZERO)
-	add.call("right foot", RIGHT_LEG, Vector3.ZERO)
+		add.call("tail %d" % i, Bones.TAIL + i - 1 if i else Bones.HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else HIPS_AT))
+	add.call("bell", Bones.CHEST, Bell.AT - CHEST_AT)
+	add.call("left upper", Bones.LEFT_ARM, Vector3.ZERO)
+	add.call("left paw", Bones.LEFT_ARM, Vector3.ZERO)
+	add.call("right upper", Bones.RIGHT_ARM, Vector3.ZERO)
+	add.call("right paw", Bones.RIGHT_ARM, Vector3.ZERO)
+	add.call("left lower", Bones.LEFT_ARM, Vector3.ZERO)
+	add.call("right lower", Bones.RIGHT_ARM, Vector3.ZERO)
+	add.call("left foot", Bones.LEFT_LEG, Vector3.ZERO)
+	add.call("right foot", Bones.RIGHT_LEG, Vector3.ZERO)
 	for side: float in [1.0, -1.0]:
 		var before := Vector3.ZERO
 		for i in parts:
 			var at := _vector(known.ears[i].at)
 			at.x *= side
 			var bone := _skeleton.get_bone_count()
-			add.call("ear %d" % bone, bone - 1 if i else HEAD, at - before)
+			add.call("ear %d" % bone, bone - 1 if i else Bones.HEAD, at - before)
 			before = at
 	# What the joints of the shapes are, with where they were when those were made. Some are the same ones, but the shape on
 	# them was made around 0, 0, 0.
 	_skin = Skin.new()
 	var bind := func(bone: int, at: Vector3) -> void: _skin.add_bind(bone, Transform3D(Basis.IDENTITY, -at))
-	bind.call(HIPS, HIPS_AT)
-	bind.call(HEAD, HEAD_AT)
-	bind.call(LEFT_ARM, ARM_AT)
-	bind.call(RIGHT_ARM, Vector3(-ARM_AT.x, ARM_AT.y, ARM_AT.z))
-	bind.call(LEFT_LEG, LEG_AT)
-	bind.call(RIGHT_LEG, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
-	bind.call(CHEST, CHEST_AT)
-	for i in Tail.PARTS: bind.call(TAIL + i, _vector(spine[i]))
-	bind.call(HEAD, Vector3.ZERO)
-	bind.call(CHEST, CHEST_AT)
-	bind.call(BELL, Vector3.ZERO)
-	for arm: Array in [[LEFT_ARM, STRETCH], [RIGHT_ARM, STRETCH + 2]]:
+	bind.call(Bones.HIPS, HIPS_AT)
+	bind.call(Bones.HEAD, HEAD_AT)
+	bind.call(Bones.LEFT_ARM, ARM_AT)
+	bind.call(Bones.RIGHT_ARM, Vector3(-ARM_AT.x, ARM_AT.y, ARM_AT.z))
+	bind.call(Bones.LEFT_LEG, LEG_AT)
+	bind.call(Bones.RIGHT_LEG, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
+	bind.call(Bones.CHEST, CHEST_AT)
+	for i in Tail.PARTS: bind.call(Bones.TAIL + i, _vector(spine[i]))
+	bind.call(Bones.HEAD, Vector3.ZERO)
+	bind.call(Bones.CHEST, CHEST_AT)
+	bind.call(Bones.BELL, Vector3.ZERO)
+	for arm: Array in [[Bones.LEFT_ARM, Bones.STRETCH], [Bones.RIGHT_ARM, Bones.STRETCH + 2]]:
 		bind.call(arm[0], Vector3.ZERO)
 		bind.call(arm[1], Vector3.ZERO)
 		bind.call(arm[1] + 1, Vector3.ZERO)
-	bind.call(LOWER_ARM, Vector3.ZERO)
-	bind.call(LOWER_ARM + 1, Vector3.ZERO)
-	bind.call(LEFT_FOOT, LEG_AT)
-	bind.call(RIGHT_FOOT, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
+	bind.call(Bones.LOWER_ARM, Vector3.ZERO)
+	bind.call(Bones.LOWER_ARM + 1, Vector3.ZERO)
+	bind.call(Bones.LEFT_FOOT, LEG_AT)
+	bind.call(Bones.RIGHT_FOOT, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
 	for side in 2:
 		for i in parts:
 			var at := _vector(known.ears[i].at)
-			bind.call(EARS + side * parts + i, Vector3(at.x if side == 0 else -at.x, at.y, at.z))
+			bind.call(Bones.EARS + side * parts + i, Vector3(at.x if side == 0 else -at.x, at.y, at.z))
 	for one: MeshInstance3D in [_mesh, _caster]:
 		one.skin = _skin
 		one.skeleton = one.get_path_to(_skeleton) if is_inside_tree() else NodePath("..")
@@ -984,10 +969,10 @@ func _wear_cloth() -> void:
 
 ## Has clothes let its tail out, and a hat its ears.
 func _make_room() -> void:
-	_skeleton.set_bone_pose_position(TAIL, _skeleton.get_bone_rest(TAIL).origin + Vector3.FORWARD * float(CharacterShapes.info.tailOut[look.clothes]))
+	_skeleton.set_bone_pose_position(Bones.TAIL, _skeleton.get_bone_rest(Bones.TAIL).origin + Vector3.FORWARD * float(CharacterShapes.info.tailOut[look.clothes]))
 	var room := CharacterShapes.ear_room(look)
 	var parts: int = CharacterShapes.species(look.species).ears.size()
-	for ear: int in [EARS, EARS + parts]:
+	for ear: int in [Bones.EARS, Bones.EARS + parts]:
 		_skeleton.set_bone_pose_position(ear, _skeleton.get_bone_rest(ear).origin + Vector3.DOWN * float(room.down))
 		_skeleton.set_bone_pose_scale(ear, Vector3.ONE * float(room.size))
 
@@ -1400,7 +1385,7 @@ func bone_place(bone: int) -> Transform3D: return global_transform * _skeleton.g
 ## The spot where its tail ends, in the world.
 func tail_tip() -> Vector3:
 	var end: Dictionary = CharacterShapes.species(look.species).tail.end
-	return bone_place(TAIL + int(end.bone)) * _vector(end.spot)
+	return bone_place(Bones.TAIL + int(end.bone)) * _vector(end.spot)
 
 
 ## Where something in its left or right paw is, in the world.
@@ -2962,9 +2947,9 @@ func _show_arms_to_cape() -> void:
 	for i in _arms_shown.size():
 		var is_left := i < 3
 		var at := Vector3.ZERO
-		if i % 3 == 0: at = _skeleton.get_bone_global_pose(LEFT_ARM if is_left else RIGHT_ARM).origin
-		elif i % 3 == 1: at = _skeleton.get_bone_global_pose(LOWER_ARM if is_left else LOWER_ARM + 1) * Vector3(0.0, WRIST * ELBOW_ON_LOWER, 0.0)
-		else: at = _skeleton.get_bone_global_pose(STRETCH + 1 if is_left else STRETCH + 3) * Vector3(0.0, -ARM_LENGTH, 0.0)
+		if i % 3 == 0: at = _skeleton.get_bone_global_pose(Bones.LEFT_ARM if is_left else Bones.RIGHT_ARM).origin
+		elif i % 3 == 1: at = _skeleton.get_bone_global_pose(Bones.LOWER_ARM if is_left else Bones.LOWER_ARM + 1) * Vector3(0.0, WRIST * ELBOW_ON_LOWER, 0.0)
+		else: at = _skeleton.get_bone_global_pose(Bones.STRETCH + 1 if is_left else Bones.STRETCH + 3) * Vector3(0.0, -ARM_LENGTH, 0.0)
 		if at.distance_squared_to(_arms_shown[i]) < UNSEEN * UNSEEN: continue
 		_arms_shown[i] = at
 		is_new = true
@@ -2982,7 +2967,7 @@ func _show_arms_to_cape() -> void:
 ## And where a short tail is.
 func _show_tail_to_cape() -> void:
 	var tail := SHORT_TAILS[look.species]
-	var at := _skeleton.get_bone_global_pose(TAIL) * Vector3(tail.x, tail.y, tail.z)
+	var at := _skeleton.get_bone_global_pose(Bones.TAIL) * Vector3(tail.x, tail.y, tail.z)
 	var now := Vector4(at.x, at.y, at.z, tail.w)
 	if now.distance_squared_to(_tail_shown) < UNSEEN * UNSEEN: return
 	_tail_shown = now
@@ -3012,26 +2997,26 @@ static func _alike(way: Basis) -> float: return (way.x.x + way.y.y + way.z.z - 1
 ## Hands all of that to the skeleton.
 func _show_bones() -> void:
 	var bones := _skeleton
-	bones.set_bone_pose(HIPS, _hips)
-	bones.set_bone_pose_rotation(CHEST, _chest_turn)
-	bones.set_bone_pose(HEAD, _head)
-	bones.set_bone_pose(LEFT_LEG, _left_leg)
-	bones.set_bone_pose(RIGHT_LEG, _right_leg)
+	bones.set_bone_pose(Bones.HIPS, _hips)
+	bones.set_bone_pose_rotation(Bones.CHEST, _chest_turn)
+	bones.set_bone_pose(Bones.HEAD, _head)
+	bones.set_bone_pose(Bones.LEFT_LEG, _left_leg)
+	bones.set_bone_pose(Bones.RIGHT_LEG, _right_leg)
 	# Most feet do the same as their legs
 	if _left_foot != _left_foot_shown:
-		bones.set_bone_pose(LEFT_FOOT, _left_foot)
+		bones.set_bone_pose(Bones.LEFT_FOOT, _left_foot)
 		_left_foot_shown = _left_foot
 	if _right_foot != _right_foot_shown:
-		bones.set_bone_pose(RIGHT_FOOT, _right_foot)
+		bones.set_bone_pose(Bones.RIGHT_FOOT, _right_foot)
 		_right_foot_shown = _right_foot
 	_show_arm(true, _left_longer, _left_bend)
 	_show_arm(false, _right_longer, _right_bend)
-	for i in Tail.PARTS: bones.set_bone_pose_rotation(TAIL + i, _tail.turns[i])
-	bones.set_bone_pose_scale(TAIL, _tail.size)
+	for i in Tail.PARTS: bones.set_bone_pose_rotation(Bones.TAIL + i, _tail.turns[i])
+	bones.set_bone_pose_scale(Bones.TAIL, _tail.size)
 	if _has_bell:
-		bones.set_bone_pose_rotation(BELL, _turned(bell.back, 0.0, bell.aside))
-		bones.set_bone_pose_position(BELL, Bell.AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * Bell.TUCK))
-	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
+		bones.set_bone_pose_rotation(Bones.BELL, _turned(bell.back, 0.0, bell.aside))
+		bones.set_bone_pose_position(Bones.BELL, Bell.AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * Bell.TUCK))
+	for i in _ears.turns.size(): bones.set_bone_pose_rotation(Bones.EARS + i, _ears.turns[i])
 	if _arms_shown:
 		_show_arms_to_cape()
 		if look.species in SHORT_TAILS: _show_tail_to_cape()
@@ -3046,7 +3031,7 @@ func _show_bones() -> void:
 ## above the paw is a curve through four joints, and the paw goes on in the direction it has there. That curve stays as it is until the
 ## arm has changed by more than anyone could see, which is a little more for those far away.
 func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
-	var arm := LEFT_ARM if is_left else RIGHT_ARM
+	var arm := Bones.LEFT_ARM if is_left else Bones.RIGHT_ARM
 	var turn := _left_turn if is_left else _right_turn
 	var palm := pose.left_palm if is_left else -pose.right_palm
 	if absf(palm) > PALM_TURNS_FROM:
@@ -3071,7 +3056,7 @@ func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 		_right_bend_shown = bend
 		_right_first = first
 	var wrist := paw + (elbow - paw).normalized() * WRIST_TO_PAW
-	var upper := STRETCH if is_left else STRETCH + 2
+	var upper := Bones.STRETCH if is_left else Bones.STRETCH + 2
 	# Whatever it's longer goes below its joints, where no short sleeve is. They're even a bit higher up for it, as what's between two of
 	# them follows both.
 	var elbows := elbow.length_squared()
@@ -3088,7 +3073,7 @@ func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 	var spot := _curve_at(usual / 3.0 - more * SLEEVE_HOLDS / 2.0)
 	_show_joint(upper, first, _along_arm(elbow, wrist, spot), _way_along(elbow, wrist, spot), 1.0 / 3.0)
 	spot = _curve_at(usual * 2.0 / 3.0 - more * SLEEVE_HOLDS)
-	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, _along_arm(elbow, wrist, spot), _way_along(elbow, wrist, spot), 2.0 / 3.0)
+	_show_joint(Bones.LOWER_ARM if is_left else Bones.LOWER_ARM + 1, first, _along_arm(elbow, wrist, spot), _way_along(elbow, wrist, spot), 2.0 / 3.0)
 	_show_joint(upper + 1, first, wrist, wrist - elbow, 1.0)
 
 

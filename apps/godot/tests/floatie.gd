@@ -6,7 +6,7 @@ const MOST := 0.045
 const BEFORE := 90
 # Long enough to be blown up, or gone, and for the tail to be where it goes
 const AFTER := 70
-const NAMES := { 8: "tail", 10: "end of the tail", Animal.HEAD: "head", Animal.LEFT_ARM: "left arm", 13: "left paw", 15: "right paw", 16: "left elbow", 17: "right elbow", Animal.LEFT_FOOT: "left foot" }
+const NAMES := { 8: "tail", 10: "end of the tail", Bones.HEAD: "head", Bones.LEFT_ARM: "left arm", 13: "left paw", 15: "right paw", 16: "left elbow", 17: "right elbow", Bones.LEFT_FOOT: "left foot" }
 
 func run() -> void:
 	var most := {}
@@ -23,7 +23,7 @@ func run() -> void:
 					var now := _spots(one.animal)
 					for bone: int in NAMES:
 						# Those of someone who runs are stopped by the ground
-						if bone == Animal.LEFT_FOOT and named == &"run": continue
+						if bone == Bones.LEFT_FOOT and named == &"run": continue
 						var went: float = (now[bone] - last[bone] * 2.0 + before[bone]).length()
 						var what := "%s %s: %s" % [["on", "off"][turn], named, NAMES[bone]]
 						if went > most.get(what, [0.0])[0]: most[what] = [went, species, i]

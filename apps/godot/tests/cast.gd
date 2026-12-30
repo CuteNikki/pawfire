@@ -74,7 +74,7 @@ func numbers() -> Array:
 		for property in animal.pose.get_property_list():
 			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE: bent[String(property.name).to_camel_case()] = animal.pose.get(property.name)
 		var bones := {}
-		var names := { hips = Animal.HIPS, head = Animal.HEAD, leftArm = Animal.LEFT_ARM, rightArm = Animal.RIGHT_ARM, leftLeg = Animal.LEFT_LEG, rightLeg = Animal.RIGHT_LEG, chest = Animal.CHEST, tail3 = Animal.TAIL + 3 }
+		var names := { hips = Bones.HIPS, head = Bones.HEAD, leftArm = Bones.LEFT_ARM, rightArm = Bones.RIGHT_ARM, leftLeg = Bones.LEFT_LEG, rightLeg = Bones.RIGHT_LEG, chest = Bones.CHEST, tail3 = Bones.TAIL + 3 }
 		for key: String in names:
 			var place: Transform3D = animal._skeleton.get_bone_global_pose(names[key])
 			var ahead := place * Vector3(0, 0.1, 0.1)

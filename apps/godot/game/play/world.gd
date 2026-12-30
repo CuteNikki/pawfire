@@ -910,7 +910,7 @@ func _place_labels() -> void:
 # Those of all others who are there
 func _heads() -> PackedVector3Array: return PackedVector3Array(others.values().filter(func(one: RemoteAvatar) -> bool: return one.visible).map(_head_of))
 
-static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE
+static func _head_of(one: Avatar) -> Vector3: return one.animal.bone_place(Bones.HEAD) * AboveWorld.HEAD_MIDDLE
 
 # Not where the player sees bare trees
 func _drop_leaf(tree: Prop, at: Vector3, nature: StringName, moment: float) -> void:
