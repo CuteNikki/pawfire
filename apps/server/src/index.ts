@@ -232,6 +232,9 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   }
   // They may have left while this took its time
   if (!isHere(socket)) return;
+  // Whoever lost the connection may be back before that one is closed, and isn't there twice
+  const lost = was === undefined ? undefined : sockets.get(was);
+  if (lost && browser !== null && lost.data.browser === browser) sendAway(lost, CLOSE_ELSEWHERE, 'They came back');
   if (!role && !camp.hasRoomFor(account)) {
     sendAway(socket, CLOSE_FULL, 'The camp is full');
     return;

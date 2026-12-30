@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   CLOSE_AGAIN,
   CLOSE_BANNED,
+  CLOSE_ELSEWHERE,
   CLOSE_KICKED,
   randomLook,
   type CampListing,
@@ -224,6 +225,27 @@ describe.skipIf(!url)('the server', () => {
     expect((await open(ben, '/join')).to).toBe('/?camp=everyone');
   });
 
+  test('a guest who comes back before the lost connection is closed is there only once', async () => {
+    const [browser, other] = ['a', 'b'].map((digit) => digit.repeat(32)) as [string, string];
+    const come = async (from: string, was?: string) => {
+      const line = await connect(null);
+      line.does({ type: 'join', name: 'Guest', look: randomLook(), camp: null, browser: from, ...(was && { was }) });
+      await until(() => line.get('welcome').length > 0);
+      const { you, players } = line.get('welcome')[0]!;
+      return { ...line, you, there: players.map(({ id }) => id) };
+    };
+    const lost = await come(browser);
+    const back = await come(browser, lost.you);
+    expect(back.there).toEqual([back.you]);
+    await until(() => lost.seen.closed === CLOSE_ELSEWHERE);
+    // Everyone knows the ids of the others
+    const stranger = await come(other, back.you);
+    expect(stranger.there).toEqual([back.you, stranger.you]);
+    await Bun.sleep(MOMENT);
+    expect(back.seen.closed).toBeNull();
+    for (const { close } of [back, stranger]) close();
+  });
+
   test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {
     const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
     const [annas, bens] = [await connect(anna), await connect(ben)];
@@ -246,7 +268,7 @@ describe.skipIf(!url)('the server', () => {
     expect([bens.get('chat'), bens.get('pong')]).toEqual([[], []]);
     await until(() => bens.seen.closed === CLOSE_KICKED);
 
-    // The same for those in the menu, and at every new try.
+    // The same for those in the menu, and at every new try. It's for this address too, so no other guest gets in after this.
     const waiting = await connect(ben);
     waiting.does({ type: 'menu', name: 'ben', look: randomLook(), browser: null });
     const back = await connect(ben);
