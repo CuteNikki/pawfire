@@ -60,6 +60,8 @@ const LANDS := 0.95
 const GETS_AWAY := 0.6
 # The line comes in when someone walks away from it
 const WALKS_OFF := 0.5
+# A lantern goes out as its owner lies down, and is lit again when they get up
+const LIES_DOWN := 0.5
 # How quickly the water is quiet again after a bite, in seconds
 const CALMS := 0.1
 # Things smaller than this sound like the bobber, where 1 is a cat
@@ -230,8 +232,9 @@ func update(seconds: float, everyone: Dictionary, me: String) -> void:
 			_before.erase(id)
 			continue
 		# A tail that burns crackles as well
-		if now.light == &"torch" or now.burning:
-			var burns := now.light_at if now.light == &"torch" else now.at
+		var has_torch := now.light == &"torch" and not now.is_light_away
+		if has_torch or now.burning:
+			var burns := now.light_at if has_torch else now.at
 			var loud := Sounds.fading(burns.distance_to(ears), TORCH)
 			if loud > torch:
 				torch = loud
@@ -274,6 +277,7 @@ func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
 		_play(is_me, &"clothes", now.at, STEPS)
 	if now.floatie != last.floatie: _play(is_me, &"floatie" if now.floatie else &"floatie_off", now.at, USUAL)
 	if now.light != last.light: _play(is_me, now.light if now.light else &"out", now.at, USUAL)
+	elif now.light and now.is_light_away != last.is_light_away: _play(is_me, &"out" if now.is_light_away else now.light, now.at, USUAL, LIES_DOWN)
 	if now.emote and now.emote != last.emote and now.emote != &"pat":
 		_play(is_me, &"clothes", now.at, STEPS, 1.0 if now.emote == &"hug" else 0.5)
 	_settle(now, last, seconds, is_me)
