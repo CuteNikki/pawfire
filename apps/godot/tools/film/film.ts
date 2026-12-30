@@ -1,6 +1,6 @@
 // bun tools/film/film.ts <scene...>: films the game for the website, or `all` for everything there is. PICTURES=/some/folder/ puts it somewhere
-// else to try something, and CUT=1 only puts together again what has been filmed before. It needs a graphics card, ffmpeg and kwin
-// (tools/hidden.sh), and nobody sees or hears anything of it. The game itself is in film.gd, which is told what to do here.
+// else to try something, and CUT=1 only puts together again what has been filmed before. DRAFT=1 takes a picture of `crowd` instead, to
+// see where everyone is. It needs a graphics card, ffmpeg and kwin (tools/hidden.sh), and nobody sees or hears anything of it. The game itself is in film.gd, which is told what to do here.
 import { mkdirSync, rmSync } from 'node:fs';
 
 import {
@@ -9,17 +9,19 @@ import {
   EVERYONES_CAMP,
   Land,
   landOf,
+  topOf,
   type Emote,
   type Food,
   type LandSeed,
   type Point,
+  type Prop,
 } from '../../../../packages/shared/src';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const OUT = process.env.PICTURES ?? new URL('../../../web/public/pictures/', import.meta.url).pathname;
 const DRAFTS = `${ROOT}build/film`;
 const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
-const { atan2, cos, PI, sin, tan } = Math;
+const { atan2, cos, hypot, PI, sin, tan } = Math;
 const FPS = 30;
 /** How many pictures the end of a film takes to turn into its beginning, and how many everyone has to get back to where they were. */
 const SEAM = 12;
@@ -45,7 +47,7 @@ function openIsland(island: LandSeed | null = { size: 'medium', seed: SEED }) {
 interface Pose extends Point {
   yaw: number;
 }
-type Guest = Pose & { look: string; name?: string; emote?: Emote; dance?: number; light?: boolean };
+type Guest = Pose & { y?: number; look: string; name?: string; emote?: Emote; dance?: number; light?: boolean };
 /** Something on a stick, by how many seconds it has been over the fire, and whether it still is. */
 interface Snack {
   food: Food;
@@ -100,6 +102,7 @@ const pose = (stage: Stage, x: number, z: number, yaw: number): Pose => ({
   yaw: yaw + stage.rotation,
 });
 const facing = (x: number, z: number, to: Point) => atan2(to.x - x, to.z - z);
+const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 /** From where a scene is seen. Heights are above the floor where the stage is. */
 function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number } = {}) {
   const spot = ([x, y, z]: Spot): Spot => {
@@ -411,19 +414,45 @@ const SCENES: Record<string, () => Film> = {
   crowd() {
     const { land, fire, about } = openIsland(null);
     const kinds = [...new Set(Object.keys(PRESETS))];
-    const ring = (radius: number, from: number, count: number, emoteOf: (i: number) => Emote) =>
-      Array.from({ length: count }, (_, i) => ({
-        radius,
-        turn: from + (2 * (PI - from) * i) / (count - 1),
-        emote: emoteOf(i),
-      }));
-    const spots = [
-      ...ring(3.3, 1.75, 8, () => 'sit'),
-      ...ring(5.2, 1.5, 13, (i) => (i % 3 ? 'dance' : 'cheer')),
-      ...ring(7.6, 1.9, 11, (i) => (i % 2 ? 'wave' : 'dance')),
-    ]
-      .map(({ radius, turn, emote }) => ({ ...pose(fire, sin(turn) * radius, cos(turn) * radius, turn + PI), emote }))
-      .filter((at) => !land.isBlocked(at.x, at.z));
+    const camera = beside(fire, fire.rotation, 9.5);
+    const logs = land.props
+      .filter((prop) => prop.kind === 'log' && flatDistance(prop, fire) < 9)
+      .toSorted((a, b) => flatDistance(a, camera) - flatDistance(b, camera));
+    const spots: (Pose & { y?: number; emote: Emote })[] = [];
+    /** Whether someone at a spot has another one in front of them, or something as wide as `room`, as seen from here. */
+    const isBehind = (spot: Point, at: Point, room: number) => {
+      const away = flatDistance(spot, camera);
+      const turn = facing(camera.x, camera.z, spot) - facing(camera.x, camera.z, at);
+      return flatDistance(at, camera) < away + 0.4 && Math.abs(sin(turn / 2)) * 2 * away < room;
+    };
+    const isHidden = (at: Point) => spots.some((spot) => isBehind(at, spot, 0.54) || isBehind(spot, at, 0.6));
+    const isAtEdge = (at: Point) => cos(facing(camera.x, camera.z, at) - facing(camera.x, camera.z, fire)) < cos(0.55);
+    const isAcross = (log: Prop) => Math.abs(sin(log.rotation - facing(camera.x, camera.z, log))) < 0.75;
+    /** Looking there, but a little towards here too. */
+    const turned = (at: Point, yaw: number) => yaw + sin(facing(at.x, at.z, camera) - yaw) * 0.45;
+    // Some sit on the logs around the fire and look at it, unless that's away from here: two of them, or one where they'd hide each other
+    for (const log of logs) {
+      for (const along of isAcross(log) ? [-0.44, 0.44] : [0]) {
+        const at = beside(log, log.rotation, 0, along * log.scale);
+        const yaw = log.rotation + (cos(log.rotation - facing(at.x, at.z, fire)) > 0 ? 0 : PI);
+        if (cos(yaw - facing(at.x, at.z, camera)) < -0.35 || isHidden(at) || isAtEdge(at)) continue;
+        spots.push({ ...at, y: topOf(log, at.x, at.z)!, yaw: turned(at, yaw), emote: 'sit' });
+      }
+    }
+    // Everyone else wherever there's room, from the front to the back
+    const rings = [2.9, 4.4, 5.6, 6.9, 8.2].flatMap((radius, ring) =>
+      Array.from({ length: 48 }, (_, i) => ({ radius, ring, turn: 1 + ((2 * (PI - 1)) / 47) * i })),
+    );
+    for (const { radius, ring, turn } of rings) {
+      const { x, z, yaw } = pose(fire, sin(turn) * radius, cos(turn) * radius, turn + PI);
+      const isFree =
+        !land.isBlocked(x, z) &&
+        land.near(x, z).every((prop) => flatDistance(prop, { x, z }) > prop.radius + (prop.kind === 'log' ? 0.7 : 0.4)) &&
+        spots.every((spot) => flatDistance(spot, { x, z }) > 1.05);
+      if (!isFree || isAtEdge({ x, z }) || isHidden({ x, z }) || logs.some((log) => isBehind({ x, z }, log, isAcross(log) ? 1.3 : 0.75))) continue;
+      const emotes: Emote[] = ring ? ['dance', 'cheer', 'dance', 'wave'] : ['sit'];
+      spots.push({ x, z, yaw: turned({ x, z }, yaw), emote: emotes[spots.length % emotes.length]! });
+    }
     const dance = (who: number): Cue => ({ at: 0, who, event: { type: 'emote', emote: 'dance', dance: 22 } });
     const guests = spots.map(({ emote, ...at }, i): Guest => {
       const kind = kinds[(i * 5) % kinds.length]!;
@@ -443,7 +472,7 @@ const SCENES: Record<string, () => Film> = {
       view: viewOf(fire, [0, 2.3, 9.5], [0, 1.5, 0], { fov: 37 }),
       waits: 5,
       before: spots.flatMap(({ emote: does }, who): Cue[] => (does === 'dance' ? [dance(who)] : [])),
-      seconds: 3 * PHRASE,
+      seconds: process.env.DRAFT ? 0 : 3 * PHRASE,
       beat: PHRASE,
       seam: 30,
       // The others wave or cheer now and then, each at another time
@@ -584,7 +613,7 @@ async function cutOut(name: string, file: string, { size, seconds, cutouts = [] 
       if (k) continue;
       const raw = `${DRAFTS}/${name}.rgba`;
       await Bun.write(raw, picture);
-      await convert(...input, raw, '-vf', scale, '-quality', '92', `${to}.webp`);
+      await convert(...input, raw, '-vf', scale, ...WEBP, `${to}.webp`);
     }
     await write.stdin.end();
     const said = await new Response(write.stderr).text();
@@ -622,8 +651,10 @@ async function convert(...args: string[]) {
   return out;
 }
 /** What it takes for flat colors and thin lines to stay clean. */
+/** The other encoder makes films of a single picture, which servers don't shrink. */
+const WEBP = ['-c:v', 'libwebp', '-quality', '92'];
 const toWebp = (input: string[], name: string, width: number) =>
-  convert(...input, '-vf', `scale=${width}:-2:flags=lanczos`, '-frames:v', '1', '-quality', '92', `${OUT}${name}.webp`);
+  convert(...input, '-vf', `scale=${width}:-2:flags=lanczos`, '-frames:v', '1', ...WEBP, `${OUT}${name}.webp`);
 
 /** Half the size for browsers that can read it, and one that all of them can. What `input` calls `film` is what they show. */
 async function encode(name: string, input: string[]) {
