@@ -174,6 +174,7 @@ static var begun_friend := RegEx.create_from_string("(?i)^/friends?\\s+(\\p{L}*)
 static var begun_party := RegEx.create_from_string("(?i)^/p(?:arty)?\\s+(\\p{L}*)$")
 static var begun_member := RegEx.create_from_string("(?is)^(/p(?:arty)?\\s+(invite|join|accept|decline|promote|kick)\\s+)@?(.*)$")
 static var begun_person := RegEx.create_from_string("(?is)^(/friends?\\s+(add|accept|decline|remove)\\s+|/(block|unblock|mute|unmute|volume|report|camp-moderator|goto|tp|bring|moderate|pat|hug)\\s+)@?(.*)$")
+static var begun_name := RegEx.create_from_string("(?is)^(/(friends?|p(?:arty)?)\\s+)@(.*)$")
 static var begun_reply := RegEx.create_from_string("(?i)^/r(?:eply)?\\s+$")
 static var begun_emote := RegEx.create_from_string("(?i)^/emote\\s+(\\p{L}*)$")
 static var begun_food := RegEx.create_from_string("(?i)^/cook\\s+(\\p{L}*)$")
@@ -519,6 +520,10 @@ static func suggest(typed: String, others: Array, circle: Dictionary = NOBODY) -
 	if found: return words_from("party", party_words_for(circle), found.get_string(1).to_lower())
 	found = begun_member.search(typed)
 	if found: return people_from(found.get_string(1), found.get_string(3), people_for_party(found.get_string(2).to_lower(), others, circle).people)
+	found = begun_name.search(typed)
+	if found:
+		var is_friend := found.get_string(2).to_lower().begins_with("f")
+		return people_from(found.get_string(1), found.get_string(3), (people_for("", others, circle) if is_friend else people_for_party("", others, circle)).people)
 	found = begun_person.search(typed)
 	if found:
 		var action := found.get_string(2) if found.get_string(2) else found.get_string(3)

@@ -17,7 +17,8 @@ func run() -> void:
 		var ways := known.map(func(way: Dictionary) -> Dictionary:
 			if way.kind == "command": return { kind = "command", command = way.command.name }
 			return way.merged({ about = Commands.about_word(way) }) if way.has("word") else way)
-		is_equal(ways, one.ways, "suggests for '%s' in circle %s" % [one.line, circle_number])
+		# Whom a name alone can be about is wider than whom a message can mention
+		if not Commands.begun_name.search(one.line): is_equal(ways, one.ways, "suggests for '%s' in circle %s" % [one.line, circle_number])
 		is_equal(Commands.suggest_readers(one.line, circle), one.readers, "readers for '%s'" % one.line)
 		is_equal(Commands.is_question(one.line), one.question, "question '%s'" % one.line)
 	for one: Array in wanted.texts: is_equal(Mentions.split(one[0], wanted.others), one[1], "names in '%s'" % one[0])
@@ -115,6 +116,13 @@ func only_names(others: Array) -> void:
 	is_equal(Commands.read("/friend @Nobody", others), { error = "Nobody else here has that name" }, "/friend and nobody's name")
 	is_equal(Commands.read("/party @Nobody", others), { error = Commands.NOBODY_HERE }, "/party and nobody's name")
 	is_true(Commands.read("/friend nope", others).error.begins_with("Try /friend"), "neither a word nor a name")
+	var moss := { id = "f4", name = "Moss", friend = "f4" }
+	var ways := func(typed: String, circle: Dictionary) -> Array:
+		return Commands.suggest(typed, others, circle).map(func(way: Dictionary) -> Array: return [way.kind, way.get("command"), way.someone])
+	asked.elsewhere = [moss]
+	is_equal(ways.call("/friend @", asked), [cy, others[0], others[1]].map(func(one: Dictionary) -> Array: return ["person", "/friend ", one]), "whom /friend can be about")
+	is_equal(ways.call("/p @", asked), [cy, others[0], others[1], moss].map(func(one: Dictionary) -> Array: return ["person", "/p ", one]), "and /party, also friends elsewhere")
+	is_equal(Commands.read("/party @Moss", others, asked).to, moss, "who can be asked by name")
 
 # It's never up to chance who of them is blocked
 func same_names() -> void:

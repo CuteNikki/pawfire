@@ -161,8 +161,23 @@ func refused() -> void:
 	chat._complete(chat._suggested()[1])
 	_press(KEY_ENTER)
 	is_equal(Ui.game.blocked, ["c", "c"], "also with a click")
+	await one_word_or_two(chat)
 	await nothing_sent(chat)
 	ui.free()
+
+# A name that another one begins with stays what it is, however often Enter is pressed
+func one_word_or_two(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := state.players
+	state.change({ &"players": { me = _one("me", "Ada"), b = _one("b", "Bee"), t = _one("t", "Bee Two") } })
+	for line: String in ["/friend @", "/party @"]:
+		chat.open()
+		await _types(chat, line)
+		for i in 2:
+			_press(KEY_ENTER)
+			await process_frame
+	is_equal(Ui.game.asked, ["b", "b"], "asks the one who was picked")
+	state.change({ &"players": before })
 
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
 func nothing_sent(chat: ChatBox) -> void:
@@ -189,6 +204,13 @@ func _types(chat: ChatBox, text: String) -> void:
 class Says:
 	extends UiGame
 	var blocked: Array[String] = []
+	# To be friends, or into the party
+	var asked: Array[String] = []
+	func has_parties() -> bool: return true
+	func ask_player(player: String, _name: String) -> void: asked.append(player)
+	func invite_to_party(id: String, _name: String, _look := {}) -> bool:
+		asked.append(id)
+		return true
 	func block_player(player: String, _name: String) -> void: blocked.append(player)
 	func add_line(title: String, text: String, tone := "") -> void: UiState.the.change({ &"chat": [{ key = 1, from = {}, who = {}, title = title, parts = [{ text = text, mention = false }], tone = tone, at = Time.get_ticks_msec() }] })
 
