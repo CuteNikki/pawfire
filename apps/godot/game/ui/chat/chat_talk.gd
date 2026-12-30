@@ -352,6 +352,9 @@ static func suggest(typed: String, sent := Callable()) -> Array[Dictionary]:
 		recent.append({ line = line.text.strip_edges(), runs = false, title = line.text.strip_edges(), example = "", about = Commands.in_line(line.text, who).about, meant = line.meant, is_recent = true })
 	return recent + ways
 
+# What comes next where there's nothing to pick from, see Commands.hint
+static func hint(typed: String) -> Dictionary: return Commands.hint(typed, circle())
+
 # Finishes the text with one of them: what's `typed` up to the cursor, and the `rest` after it. Returns { text, at: where the cursor goes,
 # closes, sent: the whole line, if it was sent }.
 static func complete(way: Dictionary, typed: String, rest: String) -> Dictionary:

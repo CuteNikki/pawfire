@@ -11,6 +11,8 @@ func read(typed: String, asked: Dictionary, _who: Dictionary) -> Dictionary:
 
 func suggest(part: String, _asked: Dictionary, _who: Dictionary) -> Array[Dictionary]: return from(words(), part)
 
+func hint_for(_part: String, _asked: Dictionary, _who: Dictionary) -> String: return "One of these: " + one_of_these(GameRules.RULE_NAMES)
+
 func words() -> Dictionary:
 	var all := {}
 	for rule in GameRules.RULE_NAMES: all[rule] = RuleWords.RULES[rule].about

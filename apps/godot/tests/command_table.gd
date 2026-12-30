@@ -211,6 +211,7 @@ func run() -> void:
 
 func _begin(before: Dictionary) -> void:
 	ChatTalk.wrote = {}
+	chat._sent.clear()
 	ChatTalk.write_to_everyone()
 	# So that who whispered last is news again
 	UiState.the.change(before.merged({ &"last_whisper": "" }, true))

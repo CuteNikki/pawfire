@@ -20,4 +20,6 @@ func read(typed: String, asked: Dictionary, _who: Dictionary) -> Dictionary:
 
 func suggest(part: String, _asked: Dictionary, _who: Dictionary) -> Array[Dictionary]: return from(all, part)
 
+func hint_for(_part: String, _asked: Dictionary, _who: Dictionary) -> String: return "One of these: " + one_of_these(all.keys())
+
 func words() -> Dictionary: return all

@@ -26,6 +26,9 @@ func read(typed: String, _asked: Dictionary, _who: Dictionary) -> Dictionary: re
 # whether their whole name is there }
 func suggest(_part: String, _asked: Dictionary, _who: Dictionary) -> Array[Dictionary]: return []
 
+# What to write there, once nothing can be suggested for what's typed of it
+func hint_for(_part: String, _asked: Dictionary, _who: Dictionary) -> String: return hint
+
 # Every word there is, and what it does, for the website
 func words() -> Dictionary: return {}
 

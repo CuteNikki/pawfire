@@ -37,3 +37,6 @@ static func list(found: Array[Dictionary], picked: int, high: float, on_pick: Ca
 	return UiScroll.beside_bar(H.made(H.column(range(found.size()).map(func(i: int) -> Dictionary:
 		return H.button("", &"SuggestionOn" if i == picked else &"Suggestion", on_pick.bind(found[i]), { &"focus_mode": Control.FOCUS_NONE }, _inner(found[i]))
 	), GAP, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL }), on_made), { &"highest": (row + GAP) * fitting(high) - GAP }, true)
+
+# What comes next where there's nothing to pick from, as high as one of them
+static func hint(what: Dictionary) -> Dictionary: return H.room(Vector4(SIDES, ROOM, SIDES, ROOM), _two_lines(what.title, "", what.about))

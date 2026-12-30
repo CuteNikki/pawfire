@@ -70,7 +70,9 @@ static func read(line: String, who: Dictionary) -> Dictionary:
 	if not found: return {}
 	var typed := found.get_string(2)
 	var command := find(typed, who)
-	if not command: return { error = ("There is no /%s. " % typed if typed else "") + "Type /help to see what there is." }
+	if not command:
+		var meant := closest(typed, who)
+		return { error = ("There is no /%s. " % typed if typed else "") + ("Did you mean /%s?" % meant if meant else "Type /help to see what there is.") }
 	if who.inMenu and not command.in_menu: return { error = AT_CAMP }
 	return _read(command, "/" + typed.to_lower(), found.get_string(3), who)
 
@@ -105,6 +107,41 @@ static func _read_sub(command: Command, typed: String, who: Dictionary) -> Dicti
 	if not sub: return { error = "Try %s with one of these: %s" % [command.path, CommandOption.one_of_these(command.subs.map(func(one: Command) -> String: return one.name))] }
 	if who.inMenu and not sub.in_menu: return { error = AT_CAMP }
 	return _read(sub, sub.path if command.is_optional else "%s %s" % [command.path, word], rest, who)
+
+# The name that's most like one that isn't there, or "": one that it's the beginning of, or that a slip or two of the finger made it from,
+# which is a letter that's wrong, missing or too many, or two that changed places.
+static func closest(typed: String, who: Dictionary) -> String:
+	const SHORT := 3
+	const LONG := 5
+	var word := typed.to_lower()
+	# That could be any of them
+	if word.length() < SHORT: return ""
+	var best := ""
+	# In short ones, two of them would make anything of it
+	var least := (2 if word.length() >= LONG else 1) + 1
+	for command in usable(who) + optional().filter(func(one: Command) -> bool: return one.is_offered(who)):
+		for name: String in [command.name] + command.also:
+			if name.begins_with(word): return name
+			if name.length() < SHORT or absi(name.length() - word.length()) >= least: continue
+			var slips := _slips(word, name)
+			if slips >= least: continue
+			least = slips
+			best = name
+	return best
+
+# How many slips there are between two words
+static func _slips(one: String, other: String) -> int:
+	var before: Array = []
+	var row: Array = range(other.length() + 1)
+	for i in one.length():
+		var next := [i + 1]
+		for j in other.length():
+			var cost := mini(mini(row[j + 1], next[j]) + 1, row[j] + (0 if one[i] == other[j] else 1))
+			if i > 0 and j > 0 and one[i] == other[j - 1] and one[i - 1] == other[j]: cost = mini(cost, before[j - 1] + 1)
+			next.append(cost)
+		before = row
+		row = next
+	return row[-1]
 
 # Whether a command would do something if it was sent, as far as anyone knows before that
 static func works(line: String, who: Dictionary) -> bool:
@@ -242,6 +279,22 @@ static func _of_option(command: Command, option: CommandOption, part: String, be
 		elif way.has("someone"): ways.append({ line = "%s@%s%s" % [before, way.someone.name, "" if is_last else " "], runs = false, someone = way.someone, whole = way.whole })
 		else: ways.append({ line = written + way.word + ("" if is_last else " "), runs = is_last, title = way.word, example = "", about = way.about })
 	return { ways = ways, command = command, option = option, part = part, asked = asked }
+
+# What comes next, or what's wrong, where there's nothing to pick from: { title: how the command is written, about }, or nothing
+static func hint(typed: String, who: Dictionary) -> Dictionary:
+	if not typed.begins_with(SLASH): return {}
+	var here := _at_cursor(typed, who)
+	if here.ways: return {}
+	var command: Command = here.get("command")
+	if not command:
+		var word := slash.search(typed).get_string(2)
+		var there := find(word, who)
+		if there: return { title = there.usage(), about = AT_CAMP } if who.inMenu else {}
+		var meant := closest(word, who)
+		return { title = "/" + word, about = "Did you mean /%s?" % meant } if meant else {}
+	var option: CommandOption = here.get("option")
+	var about := option.hint_for(here.part, here.asked, who) if option else "One of these: " + CommandOption.one_of_these(_offered(command.subs, who).map(func(one: Command) -> String: return one.name)) if command.subs else ""
+	return { title = command.usage(), about = about } if about else {}
 
 # Whose name a message could have there
 static func mentions(typed: String, who: Dictionary) -> Array[Dictionary]:

@@ -228,6 +228,9 @@ func _suggested() -> Array[Dictionary]:
 	for one in found: if one.has("someone"): _seen[one.someone.name] = one.someone
 	return found
 
+# What comes next where there's nothing to pick from, see Commands.hint
+func _hint() -> Dictionary: return ChatTalk.hint(_typed()) if is_open and _closed_for != _text else {}
+
 # How much room there is for suggestions
 func _room_for_found() -> float: return _most_high() - _form_high() - ROOM * 2 - BORDER * 2
 
@@ -486,13 +489,15 @@ func render() -> Variant:
 		}), func(column: Control) -> void: _said = column), { &"mouse_filter": MOUSE_FILTER_IGNORE })
 	var found := _suggested()
 	var inner: Variant = null
+	var hint := _hint() if not found else {}
 	if found:
 		var at := _highlighted(found)
 		var room := _room_for_found()
 		inner = H.keyed(&"found", Suggestions.list(_made_by_now(found, at), at, room, _complete, func(rows: Control) -> void: _rows = rows))
 		_show_choice(at, room)
+	elif hint: inner = H.keyed(&"hint", Suggestions.hint(hint))
 	elif lines: inner = H.keyed(&"lines", H.made(UiScroll.at_end(ChatGroups.group(lines).map(_in_panel.bind(width - 36)), 12, true), func(around: Control) -> void: _lines = around.get_child(0)))
-	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
+	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found or hint else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
 	var most := Vector2(width, _most_high())
 	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },
