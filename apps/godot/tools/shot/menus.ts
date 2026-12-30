@@ -60,6 +60,8 @@ async function godot(browser: Browser) {
         await page.goto(`${server.url}index.html`);
         for (let i = 0; i < 250 && !isReady; i++) await Bun.sleep(100);
         if (!isReady) console.log(`${name} never said SHOT`);
+        // Only the game itself takes this away, not the scenes for tests
+        await page.addStyleTag({ content: '#loading { display: none }' });
         await page.screenshot({ path: `${OUT}/${file(name, size, theme)}.png` });
         console.log(`build/shots/ui/${file(name, size, theme)}.png`);
         await page.close();
