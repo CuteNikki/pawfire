@@ -17,6 +17,7 @@ import {
   LIMITS as RULE_LIMITS,
   SPECIES,
 } from '../../../../packages/shared/src';
+import gameCommands from '../../../godot/tests/expected/command-list.json';
 import NAMES from '../lib/outfits.json';
 import { OUTFITS_OF, PLACES } from '../lib/places';
 import prompts from '../lib/prompts.json';
@@ -49,16 +50,18 @@ function constant(script: string, name: string) {
   return inside[1] ?? inside[2] ?? '';
 }
 
-/** The names in a constant, without those of anything inside them. */
-function namesIn(script: string, name: string) {
-  let inside = constant(script, name).replace(/"[^"]*"/g, '');
-  while (/[{[(][^{}[\]()]*[}\])]/.test(inside)) inside = inside.replace(/[{[(][^{}[\]()]*[}\])]/g, '');
-  return [...inside.matchAll(/(\w+) =/g)].map(([, one = '']) => one);
+/** A command as the game has it, or a part of one, see apps/godot/tests/command_list.gd. */
+interface GameCommand {
+  name: string;
+  also: string[];
+  rank: string;
+  is_alone: boolean;
+  is_optional: boolean;
+  takes_name: boolean;
+  words: Record<string, string>;
+  words_also: Record<string, string>;
+  subs: GameCommand[];
 }
-
-/** Other names in a constant, and what each of them stands for. */
-const aliasesIn = (script: string, name: string) =>
-  [...constant(script, name).matchAll(/(\w+) = "([\w-]+)"/g)].map(([, alias = '', meant = '']) => ({ alias, meant }));
 
 /** Every text in the content, wherever it is. */
 function textsIn(value: unknown): string[] {
@@ -149,104 +152,114 @@ test('the numbers are those of the game', () => {
 });
 
 describe('the chat commands are those of the game', () => {
-  const script = read('net/chat/commands.gd');
-  const partyWords = namesIn(script, 'PARTY_WORDS');
-  const aliases = aliasesIn(script, 'ALIASES');
+  const ofGame = gameCommands.flatMap((group) => group.commands as GameCommand[]);
+  const STAFF = ['moderator', 'developer'];
+  // An emote as well, but with moves of its own
+  const isOwn = (sub: GameCommand) => Object.keys(sub.words).length > 0;
+  const forPlayers = ofGame
+    .filter(({ rank }) => !STAFF.includes(rank))
+    .flatMap((one) => [one, ...(one.is_optional ? one.subs.filter(isOwn) : [])]);
   const commands = COMMAND_GROUPS.flatMap((group) => group.commands);
   const wordsOf = (name: string) => commands.find((one) => one.name === name)?.words ?? [];
+  const gameSubs = (name: string) => ofGame.find((one) => one.name === name)?.subs ?? [];
   const sorted = (words: readonly string[]) => words.toSorted();
 
   test('every one that players have, by its full name and with all its other names', () => {
-    const staff = namesIn(script, 'STAFF');
-    expect(staff).toContain('fly');
-    const ofGame = [
-      ...constant(script, 'COMMANDS').matchAll(/name = "([\w-]+)", short = "([\w-]*)",.*? needs = "([^"]*)"/g),
-    ]
-      .map(([, name = '', short, needs]) => ({
-        name,
-        also: sorted([
-          ...(short ? [short] : []),
-          ...aliases.filter(({ meant }) => meant === name).map((one) => one.alias),
-        ]),
-        hasMore: needs !== '',
-      }))
-      .filter(({ name }) => !staff.includes(name));
-    // An emote as well, but with moves of its own
-    ofGame.push({ name: 'dance', also: [], hasMore: true });
-
+    expect(ofGame.map(({ name }) => name)).toContain('fly');
     const byName = (one: { name: string }, other: { name: string }) => one.name.localeCompare(other.name);
     const shown = commands.map(({ name, also = [], needs, words }) => ({
       name,
       also: sorted(also),
       hasMore: needs !== undefined || words !== undefined,
     }));
-    expect(shown.toSorted(byName)).toEqual(ofGame.toSorted(byName));
+    const all = forPlayers.map(({ name, also, is_alone }) => ({ name, also: sorted(also), hasMore: !is_alone }));
+    expect(shown.toSorted(byName)).toEqual(all.toSorted(byName));
+  });
+
+  test('every one is in the group that it has in the game', () => {
+    const groupsOf = (groups: readonly { id: string; commands: readonly { name: string }[] }[]) =>
+      groups.map(({ id, commands }) => ({ id, names: sorted(commands.map(({ name }) => name)) }));
+    const all = gameCommands
+      .map(({ id, commands }) => ({
+        id,
+        commands: (commands as GameCommand[]).filter((one) => forPlayers.includes(one)),
+      }))
+      .filter(({ commands }) => commands.length > 0);
+    const byId = (one: { id: string }, other: { id: string }) => one.id.localeCompare(other.id);
+    const shown = COMMAND_GROUPS.map(({ id, commands }) => ({
+      id,
+      commands: commands.filter(({ name }) => ofGame.some((one) => one.name === name)),
+    }));
+    expect(groupsOf(shown).toSorted(byId)).toEqual(groupsOf(all).toSorted(byId));
   });
 
   test('every word that can come after one', () => {
-    const season = [...namesIn(read('net/chat/season_words.gd'), 'WORDS'), 'stop', 'go'];
-    const words = {
-      party: partyWords,
-      friend: namesIn(script, 'FRIEND_WORDS'),
-      emote: namesIn(script, 'EMOTE_WORDS').filter((word) => word !== 'dance'),
-      dance: namesIn(script, 'DANCE_WORDS'),
-      cook: namesIn(script, 'FOOD_WORDS'),
-      // The last two stand for any time and any city
-      time: [...namesIn(script, 'times'), '18:30', 'Berlin'],
-      weather: namesIn(script, 'SKIES'),
-      season,
-      gamerules: namesIn(script, 'RULES'),
-      seed: ['new', '123456'],
-    };
+    // Those of the game don't say every number, time and city there is
+    const EXAMPLES: Record<string, string[]> = { time: ['18:30', 'Berlin'], seed: ['new', '123456'] };
+    const words = Object.fromEntries(
+      forPlayers
+        .map((one): [string, string[]] => [
+          one.name,
+          [
+            ...Object.keys(one.words),
+            ...one.subs.filter((sub) => !forPlayers.includes(sub)).map(({ name }) => name),
+            ...(EXAMPLES[one.name] ?? []),
+          ],
+        ])
+        .filter(([, all]) => all.length > 0),
+    );
+    expect(Object.keys(words)).toEqual(expect.arrayContaining(['party', 'friend', 'emote', 'dance', 'weather']));
     expect(sorted(commands.filter((one) => one.words).map(({ name }) => name))).toEqual(sorted(Object.keys(words)));
-    for (const [name, ofGame] of Object.entries(words))
-      expect({ name, words: sorted(wordsOf(name).map(({ word }) => word)) }).toEqual({ name, words: sorted(ofGame) });
+    for (const [name, all] of Object.entries(words))
+      expect({ name, words: sorted(wordsOf(name).map(({ word }) => word)) }).toEqual({ name, words: sorted(all) });
 
-    for (const [name, aliases] of [
-      ['party', aliasesIn(script, 'PARTY_ALIASES')],
-      ['dance', aliasesIn(script, 'DANCE_ALIASES')],
-    ] as const)
-      for (const { word, also = [] } of wordsOf(name))
-        expect(sorted(also)).toEqual(sorted(aliases.filter(({ meant }) => meant === word).map(({ alias }) => alias)));
+    for (const one of forPlayers) {
+      const others = [
+        ...Object.entries(one.words_also).map(([alias, meant]) => ({ alias, meant })),
+        ...one.subs.flatMap((sub) => sub.also.map((alias) => ({ alias, meant: sub.name }))),
+      ];
+      const shown = wordsOf(one.name).flatMap(({ word, also = [] }) => also.map((alias) => `${alias}: ${word}`));
+      expect(sorted(shown)).toEqual(sorted(others.map(({ alias, meant }) => `${alias}: ${meant}`)));
+    }
+    for (const { name, isOptional = false } of commands)
+      expect({ name, isOptional }).toEqual({
+        name,
+        isOptional: forPlayers.find((one) => one.name === name)?.is_optional ?? false,
+      });
   });
 
   test('whether a name comes after them', () => {
-    const alone = [...constant(script, 'ALONE').matchAll(/"(\w+)"/g)].map(([, word]) => word);
-    for (const { word, needs } of wordsOf('party'))
-      expect({ word, isAlone: !needs }).toEqual({ word, isAlone: alone.includes(word) });
+    for (const name of ['party', 'friend'])
+      expect(wordsOf(name).map(({ word, needs }) => ({ word, takesName: needs !== undefined }))).toEqual(
+        wordsOf(name).map(({ word }) => ({
+          word,
+          takesName: gameSubs(name).find((sub) => sub.name === word)?.takes_name ?? false,
+        })),
+      );
   });
 
   test('the times and numbers', () => {
-    for (const [, word, hour = ''] of constant(script, 'times').matchAll(/(\w+) = \{.*about = "(\d+:\d+)"/g))
-      expect(wordsOf('time').find((one) => one.word === word)?.about).toContain(hour);
+    const times = Object.entries(ofGame.find(({ name }) => name === 'time')?.words ?? {});
+    const hours = times.filter(([, about]) => /^\d+:\d+$/.test(about));
+    expect(hours.length).toBeGreaterThan(0);
+    for (const [word, hour] of hours) expect(wordsOf('time').find((one) => one.word === word)?.about).toContain(hour);
     for (const [rule, [least, most]] of Object.entries(RULE_LIMITS))
       expect(wordsOf('gamerules').find(({ word }) => word === rule)?.about).toContain(`from ${least} to ${most}`);
   });
 
   test('who can use them', () => {
-    const talk = read('ui/chat/chat_talk.gd');
-    const party = /^static func set_party[\s\S]*?(?=^static func|^# ---)/m.exec(talk)?.[0] ?? '';
-    const [, picked = ''] = /if action in \[([^\]]*)\] and party\.leader != party\.you/.exec(party) ?? [];
-    const [, rest = ''] = /elif party\.leader != party\.you[\s\S]*?match action:([\s\S]*)/.exec(party) ?? [];
-    const leaders = [...picked.matchAll(/"(\w+)"/g), ...rest.matchAll(/"(\w+)":/g)].map(([, word = '']) => word);
+    const leaders = gameSubs('party').filter(({ rank }) => rank === 'leader');
     expect(leaders.length).toBeGreaterThan(0);
-    expect(
-      sorted(
-        wordsOf('party')
-          .filter((one) => one.rank === 'leader')
-          .map(({ word }) => word),
-      ),
-    ).toEqual(sorted(leaders));
+    const shown = wordsOf('party').filter(({ rank }) => rank === 'leader');
+    expect(sorted(shown.map(({ word }) => word))).toEqual(sorted(leaders.map(({ name }) => name)));
 
     // What changes the sky is for camp moderators as well, and the rest of a camp only for its owner
-    const changing = (check: string) =>
-      [...talk.matchAll(new RegExp(`^static func _?set_(\\w+)(?:(?!^static func)[\\s\\S])*?${check}`, 'gm'))].map(
-        ([, name]) => (name === 'rule' ? 'gamerules' : (name ?? '')),
-      );
-    const [, forOwners = ''] = /if command\.name == "([\w-]+)": return owns/.exec(script) ?? [];
-    const of = (rank: string) => commands.filter((one) => one.rank === rank).map(({ name }) => name);
-    expect(sorted(of('team'))).toEqual(sorted(changing('_ask_sky\\(')));
-    expect(sorted(of('owner'))).toEqual(sorted([...changing('_may_change\\(\\)'), forOwners]));
+    for (const rank of ['team', 'owner']) {
+      const of = (all: readonly { name: string; rank?: string }[]) =>
+        sorted(all.filter((one) => one.rank === rank).map(({ name }) => name));
+      expect(of(forPlayers).length).toBeGreaterThan(0);
+      expect(of(commands)).toEqual(of(forPlayers));
+    }
   });
 });
 
