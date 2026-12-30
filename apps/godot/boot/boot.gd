@@ -66,10 +66,11 @@ func _update() -> void:
 	if newest and newest.build > maxi(_updates.own_build, version.build if version else 0) and _updates.tries_of(newest) < Updates.TRIES:
 		if not _updates.fits(newest): await _tell_of_program()
 		elif await _bring(newest): version = newest
-	_updates.tidy(version)
 	_say("Starting the game")
 	await get_tree().process_frame
-	if version and _updates.use(version): Engine.set_meta(META, ProjectSettings.globalize_path(_updates.path_of(version)))
+	while version and not await _updates.use(self, version): version = _updates.kept(version.build)
+	if version: Engine.set_meta(META, ProjectSettings.globalize_path(_updates.path_of(version)))
+	_updates.tidy(version)
 
 func _bring(version: Updates.Version) -> bool:
 	_offer({ "Not now": func() -> void: _updates.is_stopped = true })

@@ -11,13 +11,20 @@ const NEEDS := "res://needs.txt"
 const RELEASES := "https://github.com/CuteNikki/pawfire/releases/latest/download/"
 const LIST := "update.txt"
 const FOLDER := "user://updates"
-const TRIED := "tried.txt"
+# What's next to each version there, named after it: its list, how many starts with it in a row went wrong, and what has come so far
+const SIGNED := ".txt"
+const TRIED := ".tried"
+const PART := ".part"
 # How long to wait for the list and for more of a version, in seconds, and how much of it is loaded and checked in a frame, in
 # bytes
 const PATIENCE := 2.5
 const STALLS := 15.0
 const PIECE := 4 << 20
 const CHUNK := 8 << 20
+# A list is much shorter than this, in bytes
+const LIST_MOST := 1 << 16
+# Another program may still run with a version that was started so lately, or fetch one, in seconds: they read from it all the time
+const LATELY := 86400
 # A version that never got to the menu this many times in a row is left out
 const TRIES := 3
 # Whoever has the other half of this key makes the versions
@@ -86,18 +93,25 @@ func fits(version: Version) -> bool: return version.needs == needs
 
 func path_of(version: Version) -> String: return folder.path_join("%d-%s" % [version.build, version.file])
 
-# The one that's here from an earlier start, if it's newer than the program itself and works
-func kept() -> Version:
-	var list := folder.path_join(LIST)
-	var version := read(FileAccess.get_file_as_bytes(list)) if FileAccess.file_exists(list) else null
-	if not version or version.build <= own_build or not fits(version) or tries_of(version) >= TRIES: return null
-	var file := FileAccess.open(path_of(version), FileAccess.READ)
-	return version if file and file.get_length() == version.size else null
+# The newest one that's here from an earlier start, if it's newer than the program itself and works. With `below`, only what's older.
+func kept(below := 0) -> Version:
+	var best: Version = null
+	for name in _files():
+		if not name.ends_with(SIGNED): continue
+		var version := read(FileAccess.get_file_as_bytes(folder.path_join(name)))
+		if not version or path_of(version).get_file() + SIGNED != name or version.build <= maxi(own_build, best.build if best else 0): continue
+		if fits(version) and tries_of(version) < TRIES and _is_all_of(version) and (not below or version.build < below): best = version
+	return best
+
+func _files() -> PackedStringArray: return DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray()
+
+func _is_all_of(version: Version) -> bool: return FileAccess.file_exists(path_of(version)) and FileAccess.get_size(path_of(version)) == version.size
 
 # The newest there is, or null if nobody says so in time
 func newest(host: Node) -> Version:
 	var asks := HTTPRequest.new()
 	asks.timeout = PATIENCE
+	asks.body_size_limit = LIST_MOST
 	host.add_child(asks)
 	var version: Version = null
 	if asks.request(from + LIST) == OK:
@@ -111,7 +125,8 @@ func fetch(host: Node, version: Version) -> bool:
 	loaded = 0
 	is_stopped = false
 	if DirAccess.make_dir_recursive_absolute(folder) != OK: return false
-	var part := path_of(version) + ".part"
+	# Another program may be at it too
+	var part := path_of(version) + ".%d%s" % [OS.get_process_id(), PART]
 	var asks := HTTPRequest.new()
 	asks.download_file = part
 	# Not in a thread: that one can't be stopped while nothing arrives. So there's one piece a frame, which has to be large.
@@ -131,12 +146,13 @@ func fetch(host: Node, version: Version) -> bool:
 			break
 	asks.queue_free()
 	is_there = is_there and done == [HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_OK] and await _is_right(host, part, version)
-	if is_there: is_there = DirAccess.rename_absolute(part, path_of(version)) == OK
+	# If another one has just brought the same and reads from it, that's as good
+	if is_there: is_there = DirAccess.rename_absolute(part, path_of(version)) == OK or await _is_right(host, path_of(version), version)
 	if is_there:
-		var list := FileAccess.open(folder.path_join(LIST), FileAccess.WRITE)
+		var list := FileAccess.open(path_of(version) + SIGNED, FileAccess.WRITE)
 		is_there = list != null and list.store_buffer(version.list)
 		if list: list.close()
-	if not is_there: DirAccess.remove_absolute(part)
+	if FileAccess.file_exists(part): DirAccess.remove_absolute(part)
 	return is_there
 
 func _is_right(host: Node, path: String, version: Version) -> bool:
@@ -145,28 +161,44 @@ func _is_right(host: Node, path: String, version: Version) -> bool:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
 	while file.get_position() < version.size:
-		context.update(file.get_buffer(CHUNK))
+		var piece := file.get_buffer(CHUNK)
+		if not piece: return false
+		context.update(piece)
 		await host.get_tree().process_frame
 	return context.finish().hex_encode() == version.hash
 
-# How many starts with it in a row haven't been to the menu, which takes that note away again: `Main`
+# How many starts with it in a row haven't been to the menu, which sets that back to none: `ProgramStart`
 func tries_of(version: Version) -> int:
-	var path := folder.path_join(TRIED)
-	var said := FileAccess.get_file_as_string(path).split(" ") if FileAccess.file_exists(path) else PackedStringArray()
-	return said[1].to_int() if said.size() == 2 and said[0].to_int() == version.build else 0
+	var note := path_of(version) + TRIED
+	return FileAccess.get_file_as_string(note).to_int() if FileAccess.file_exists(note) else 0
 
 # From now on everything of the game comes out of that one
-func use(version: Version) -> bool:
-	var tries := tries_of(version) + 1
-	var note := FileAccess.open(folder.path_join(TRIED), FileAccess.WRITE)
+func use(host: Node, version: Version) -> bool:
+	var tries := tries_of(version)
+	# Something may have happened to it since it came. Without it and its note, the next start gets it again.
+	if tries > 0 and not await _is_right(host, path_of(version), version):
+		for name in _files(): if name.begins_with(path_of(version).get_file()): DirAccess.remove_absolute(folder.path_join(name))
+		return false
+	var note := FileAccess.open(path_of(version) + TRIED, FileAccess.WRITE)
 	if not note: return false
-	note.store_string("%d %d" % [version.build, tries])
+	note.store_string(str(tries + 1))
 	note.close()
 	return ProjectSettings.load_resource_pack(path_of(version))
 
-# All but that one go, and what's left of any that stopped halfway
+# All but that one go, and the one before it, for when that doesn't work. What another program may be using stays for now, and what's
+# known of newer ones that don't work.
 func tidy(version: Version) -> void:
-	var keeps: Array[String] = [LIST, TRIED]
-	if version: keeps.append(path_of(version).get_file())
-	for file in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray():
-		if file not in keeps: DirAccess.remove_absolute(folder.path_join(file))
+	var before := kept(version.build) if version else null
+	var newest_used := maxi(own_build, version.build if version else 0)
+	for name in _files():
+		if name.ends_with(PART):
+			if not _is_late(name): DirAccess.remove_absolute(folder.path_join(name))
+			continue
+		var of := name.trim_suffix(SIGNED).trim_suffix(TRIED)
+		var stays := [version, before].any(func(one: Version) -> bool: return one != null and path_of(one).get_file() == of)
+		if stays or _is_late(of + TRIED) or name.ends_with(TRIED) and name.get_slice("-", 0).to_int() > newest_used: continue
+		DirAccess.remove_absolute(folder.path_join(name))
+
+func _is_late(name: String) -> bool:
+	var path := folder.path_join(name)
+	return FileAccess.file_exists(path) and Time.get_unix_time_from_system() - FileAccess.get_modified_time(path) < LATELY

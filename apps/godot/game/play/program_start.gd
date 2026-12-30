@@ -4,10 +4,11 @@ class_name ProgramStart
 
 const FILE := "user://start.cfg"
 
-# Which file the game is from if that came as an update, and where boot/updates.gd notes that it's being tried
+# Which file the game is from if that came as an update, and what boot/updates.gd calls the note next to it with how many starts with it
+# in a row went wrong
 const PACK := &"pack"
 const PACK_ARGUMENT := "--pack="
-const TRIED := "user://updates/tried.txt"
+const TRIED := ".tried"
 
 static var _kept: ConfigFile
 
@@ -26,8 +27,11 @@ static func keep(settings: Dictionary[String, Variant]) -> void:
 	for setting in settings: put(_kept, setting, settings[setting])
 	if _kept.encode_to_text() != before: _kept.save(FILE)
 
-# The menu is there, so this update may stay
-static func works() -> void: if Engine.has_meta(PACK): DirAccess.remove_absolute(TRIED)
+# The menu is there, so this update may stay. The note does too, as it's from when this one was last started.
+static func works() -> void:
+	if not Engine.has_meta(PACK): return
+	var note := FileAccess.open(str(Engine.get_meta(PACK)) + TRIED, FileAccess.WRITE)
+	if note: note.store_string("0")
 
 static func kept(setting: String, otherwise: Variant) -> Variant: return _file().get_value(_section(setting), _key(setting), otherwise)
 

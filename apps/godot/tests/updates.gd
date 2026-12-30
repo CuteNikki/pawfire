@@ -42,7 +42,9 @@ func run() -> void:
 	_clean()
 	_reads()
 	await _brings()
-	_gives_up()
+	await _gives_up()
+	await _repairs()
+	await _leaves_others_alone()
 	_clean()
 
 func _clean() -> void:
@@ -113,21 +115,78 @@ func _brings() -> void:
 	updates.own_build = OWN
 	updates.needs = "engine-2"
 	is_true(updates.kept() == null, "or another one")
+	updates.needs = NEEDS
+	server.files[Updates.LIST] = "x".repeat(Updates.LIST_MOST + 1).to_utf8_buffer()
+	is_true(await updates.newest(_host) == null, "a list that never ends isn't read")
 	server.queue_free()
 
+# As if it had come just now
+func _put(updates: Updates, build: int) -> Updates.Version:
+	var version := updates.read(_list(build))
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	_write(updates.path_of(version), _game)
+	_write(updates.path_of(version) + Updates.SIGNED, version.list)
+	return version
+
+static func _write(path: String, what: PackedByteArray) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(what)
+	file.close()
+
+# Puts back when that was last written, by days
+static func _age(path: String, days: float) -> void:
+	OS.execute("touch", ["-d", "%d seconds ago" % int(days * 86400), ProjectSettings.globalize_path(path)])
+
 func _gives_up() -> void:
+	_clean()
 	var updates := _make()
-	var version := updates.kept()
+	var older := _put(updates, 101)
+	var version := _put(updates, 102)
 	for i in Updates.TRIES:
-		is_true(updates.kept() != null, "it's tried %d times" % Updates.TRIES)
+		is_equal(updates.kept().build, 102, "it's tried %d times" % Updates.TRIES)
 		# It's no real one, so that much fails, but what counts is noted before that
-		updates.use(version)
-	is_true(updates.kept() == null, "and then no more")
-	DirAccess.remove_absolute(FOLDER.path_join(Updates.TRIED))
-	is_true(updates.kept() != null, "one that got to the menu is never given up on")
-	is_equal(FOLDER.path_join(Updates.TRIED).replace("-test", ""), ProgramStart.TRIED, "the game takes away the same note")
-	FileAccess.open(FOLDER.path_join("99-old.pck"), FileAccess.WRITE).close()
-	updates.tidy(version)
-	is_true(updates.kept() != null and not FileAccess.file_exists(FOLDER.path_join("99-old.pck")), "older ones go")
+		await updates.use(_host, version)
+	is_equal(updates.kept().build, 101, "and then no more, but the one before it is still there")
+	await updates.use(_host, older)
+	is_equal(updates.tries_of(version), Updates.TRIES, "which doesn't make it forget the other")
+	updates.tidy(older)
+	is_equal(updates.tries_of(version), Updates.TRIES, "and neither does tidying up, or it would come again and again")
+	Engine.set_meta(ProgramStart.PACK, ProjectSettings.globalize_path(updates.path_of(older)))
+	ProgramStart.works()
+	Engine.remove_meta(ProgramStart.PACK)
+	is_equal([updates.tries_of(older), updates.tries_of(version)], [0, Updates.TRIES], "the game takes back only its own note")
+	updates.own_build = 102
+	is_true(updates.kept() == null, "a program that's as new as they are uses none")
+	updates.own_build = OWN
+
+func _repairs() -> void:
+	_clean()
+	var updates := _make()
+	var version := _put(updates, 101)
+	await updates.use(_host, version)
+	is_true(updates.kept() != null, "one that didn't get to the menu once may again")
+	var broken := _game.duplicate()
+	broken[5000] ^= 1
+	_write(updates.path_of(version), broken)
+	is_true(not await updates.use(_host, version), "unless it isn't what came anymore")
+	is_true(updates.kept() == null and updates.tries_of(version) == 0 and DirAccess.get_files_at(FOLDER).is_empty(), "then it goes, and may come again")
+
+func _leaves_others_alone() -> void:
+	_clean()
+	var updates := _make()
+	var versions: Array[Updates.Version] = []
+	for build in [101, 102, 103, 104]: versions.append(_put(updates, build))
+	for version in versions: await updates.use(_host, version)
+	var theirs := FOLDER.path_join("105-%s.12.part" % FILE)
+	_write(theirs, _game)
+	updates.tidy(versions[3])
+	var is_here := func(version: Updates.Version) -> bool: return FileAccess.file_exists(updates.path_of(version))
+	is_true(versions.all(is_here) and FileAccess.file_exists(theirs), "what was started or came lately stays, as someone may still play with it")
+	for version in versions: _age(updates.path_of(version) + Updates.TRIED, 2)
+	_age(theirs, 2)
+	updates.tidy(versions[3])
+	is_equal(versions.map(is_here), [false, false, true, true], "after that, only the one before is kept")
+	is_true(not FileAccess.file_exists(theirs), "and nothing that stopped halfway")
+	updates.own_build = 104
 	updates.tidy(null)
-	is_true(updates.kept() == null, "and all of them once none is used")
+	is_equal(DirAccess.get_files_at(FOLDER).size(), 0, "all go once the program itself is as new")
