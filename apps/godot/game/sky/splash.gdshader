@@ -18,7 +18,7 @@ void vertex() {
 	part = (time - MODEL_MATRIX[0].y) / takes;
 	vec3 at = MODEL_MATRIX[3].xyz + VERTEX * MODEL_MATRIX[0].x;
 	POSITION = part < 1.0 ? PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-	tone = unlit(screen(mix(daylight + lamplight(MODEL_MATRIX[3].xyz), vec3(1.0), 0.15)));
+	tone = unlit(screen(mix(daylight + lamplight_in_water(MODEL_MATRIX[3].xyz), vec3(1.0), 0.15)));
 }
 
 void fragment() {
