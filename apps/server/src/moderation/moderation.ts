@@ -200,6 +200,11 @@ export class Moderation {
     return !visit || this.mayTalk(visit);
   }
 
+  /** Whether someone is at a camp, and it's clear who they are. */
+  isHere(player: string) {
+    return this.visits.has(player);
+  }
+
   /** Whether someone at a camp or in the menu can write. */
   mayWrite(player: string) {
     const one = this.visits.get(player) ?? this.waiting.get(player);

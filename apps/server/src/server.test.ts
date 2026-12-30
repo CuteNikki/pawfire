@@ -208,6 +208,44 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [there, inTheMenu]) close();
   });
 
+  test('what someone writes in the first moment counts like everything else', async () => {
+    const [dev, anna, ben, cleo] = [
+      await person('dev'),
+      await person('anna'),
+      await person('ben'),
+      await person('cleo'),
+    ];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    await annas.join(null);
+    const player = await bens.join(null);
+    await Bun.sleep(MOMENT);
+    const ban = { player, measure: 'chat', reason: 'insults', note: '', hours: 1 };
+    expect((await ask(dev, 'POST', 'moderation/measures', ban)).body).toEqual({ result: 'done' });
+    bens.close();
+    // Before the server knows who they are
+    const [again, cleos] = [await connect(ben), await connect(cleo)];
+    for (const [name, { does }] of [
+      ['ben', again],
+      ['cleo', cleos],
+    ] as const) {
+      does({ type: 'join', name, look: randomLook(), camp: null, browser: null });
+      does({ type: 'chat', text: `from ${name}` });
+    }
+    await until(() => annas.get('chat').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(annas.get('chat').map(({ text }) => text)).toEqual(['from cleo']);
+    const about = { player: cleos.get('welcome')[0]?.you ?? '', reason: 'insults', note: '' };
+    expect((await ask(anna, 'POST', 'reports', about)).status).toBe(200);
+    const { reports, measures } = (await ask(dev, 'GET', 'moderation')).body as {
+      reports: { lines: string[] }[];
+      measures: { id: string }[];
+    };
+    expect(reports[0]?.lines).toEqual(['from cleo']);
+    // It's for this address too, and so for the guests of the other tests
+    expect((await ask(dev, 'DELETE', `moderation/measures/${measures[0]?.id}`)).status).toBe(200);
+    for (const { close } of [annas, again, cleos]) close();
+  });
+
   test('whoever signs out is a guest from then on, also on the connection that they had', async () => {
     const [anna, ben] = [await person('anna'), await person('ben')];
     const phone = await elsewhere(ben);
