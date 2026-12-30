@@ -7,6 +7,8 @@ class_name H
 
 const FILL := Control.SIZE_EXPAND_FILL
 const MIDDLE := Control.SIZE_SHRINK_CENTER
+# For what's only there to read, over the world: a finger or a click there is for what's behind it
+const THROUGH := { &"mouse_behavior_recursive": Control.MOUSE_BEHAVIOR_DISABLED }
 
 static func of(type: Variant, set_on := {}, children: Variant = null, on := {}) -> Dictionary:
 	return { &"type": type, &"set": set_on, &"children": children, &"on": on }

@@ -26,6 +26,7 @@ func run() -> void:
 		is_equal(stick.size, Vector2(screen), "the stick knows the screen")
 		await _pinches(Vector2(screen))
 		await _walks(Vector2(screen))
+	await _under_others()
 
 # Each finger is where it lands and how far it goes, and how many frames later than the other one it lands and goes
 func _pinches(screen: Vector2) -> void:
@@ -88,6 +89,39 @@ func _play(fingers: Array, steps := 10) -> Dictionary:
 	is_true(not stick.pushed and orbit._fingers.is_empty() and TouchStick.given == -1, "all fingers are gone after that")
 	await process_frame
 	return got
+
+# What's in front of the world only has the fingers that came down on it
+func _under_others() -> void:
+	var start := Vector2(120, 300)
+	var over := ColorRect.new()
+	over.position = start + Vector2(-60, -60)
+	over.size = Vector2(120, 40)
+	root.add_child(over)
+	await process_frame
+	_send(0, true, start)
+	_send(0, null, start + Vector2(0, -40))
+	Input.flush_buffered_events()
+	is_near(stick.pushed.y, -40.0 / TouchStick.REACH, "a thumb goes on walking over a button", 0.01)
+	over.queue_free()
+	var wheel := Wheel.new()
+	wheel.entries = [{ id = "a", label = "A", icon = &"smile" }, { id = "b", label = "B", icon = &"smile" }]
+	var ui := UiRoot.new()
+	root.add_child(ui)
+	ui.add_child(wheel)
+	await process_frame
+	_send(0, null, start + Vector2(40, 0))
+	Input.flush_buffered_events()
+	is_near(stick.pushed.x, 40.0 / TouchStick.REACH, "and over a wheel", 0.01)
+	var yaw := orbit.yaw
+	_send(1, true, start)
+	_send(1, null, start + Vector2(60, 0))
+	_send(1, false, start + Vector2(60, 0))
+	Input.flush_buffered_events()
+	is_equal(orbit.yaw, yaw, "a finger on a wheel doesn't look around")
+	_send(0, false, start)
+	Input.flush_buffered_events()
+	is_true(not stick.pushed, "and stops once it's lifted there")
+	ui.queue_free()
 
 func _send(its: int, is_down: Variant, at: Vector2) -> void:
 	var event: InputEvent = InputEventScreenDrag.new() if is_down == null else InputEventScreenTouch.new()

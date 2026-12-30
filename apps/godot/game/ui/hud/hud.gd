@@ -285,7 +285,7 @@ static func ghost() -> Variant:
 	return H.panel(&"Sign", H.row([
 		H.row([H.icon(&"ear" if listens else &"eye-off"), H.label("Listening unseen" if listens else "Nobody sees you", &"Bold")], 6) if state.ghost.hidden else null,
 		H.row([H.icon(&"feather"), H.label("Flying", &"Bold")], 6) if state.ghost.flying else null,
-	], 12), { &"size_flags_horizontal": H.MIDDLE })
+	], 12), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE }))
 
 func _thumbs() -> Array:
 	var is_right: bool = Settings.of(&"walk_side") == &"left"
@@ -328,7 +328,7 @@ func render() -> Variant:
 		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"modulate": Color(1, 1, 1, 0.0 if is_typing or is_behind else 1.0) }),
 		H.made(placed(below, [
 			ghost() if not is_touch else null,
-			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
+			H.panel(&"Sign", H.label(LOST, &"Bold"), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })) if is_lost else null,
 			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,

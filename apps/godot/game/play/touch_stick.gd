@@ -87,6 +87,12 @@ func _corner() -> Vector2:
 	var x := Ui.safe.x + ASIDE + half if Settings.of(&"walk_side") == &"left" else size.x - Ui.safe.z - ASIDE - half
 	return Vector2(x, size.y - Ui.safe.w - ABOVE - half)
 
+# Its finger goes on with it over a hint, a button or a wheel, which would have what's done there for themselves
+func _input(event: InputEvent) -> void:
+	if not event is InputEventScreenTouch and not event is InputEventScreenDrag or event.index != _finger: return
+	if event is InputEventScreenDrag and input(event): get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and not event.pressed: input(event)
+
 # Has to hear of fingers before the camera, which gets those this one leaves. Returns whether it was for this.
 func input(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
