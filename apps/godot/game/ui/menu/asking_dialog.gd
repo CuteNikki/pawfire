@@ -62,8 +62,7 @@ func _start(asking: Dictionary) -> void:
 	Ui.lend_cursor(self)
 	if Ui.device == &"touch": return
 	await get_tree().process_frame
-	var first := Menu.find_button(self, START)
-	if not first: first = Menu.find_button(self)
+	var first := Menu.first_in(self)
 	if first: first.grab_focus(Ui.device != &"pad")
 
 # To what they were on, or to what the page behind it begins with if that's gone

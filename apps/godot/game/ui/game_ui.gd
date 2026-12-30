@@ -76,6 +76,13 @@ func go_back(is_all := false) -> void:
 	elif is_all and not UiState.the.is_in_menu(): menu.close()
 	elif menu.page: menu.back()
 
+# Whether it's what opens the chat next to the menu that the game opens with
+func is_beside_menu(one: Control) -> bool: return _chat_button.is_ancestor_of(one)
+
+func _input(event: InputEvent) -> void:
+	super(event)
+	if KeyFocus.takes(event, self): get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if UiState.the.is_in_menu() or is_covered() or not event.is_action_pressed(&"ui_cancel"): return
 	get_viewport().set_input_as_handled()

@@ -266,6 +266,14 @@ static func _focus_on(what: Control) -> void: what.grab_focus(Ui.device != &"pad
 # Nobody signs out by pressing the same button twice
 func _first() -> UiButton: return null if page == &"account" and UiState.the.is_signed_in() else find_button(self)
 
+# Where to begin on something that's open, or to go on if what they were on isn't there anymore
+static func first_in(layer: Control) -> Control:
+	var first: UiButton = layer._first() if layer is Menu else find_button(layer, AskingDialog.START)
+	if not first and not layer is Menu: first = find_button(layer)
+	if first: return first
+	var all := PadInput.controls_in(layer)
+	return all[0] if all else null
+
 # The first thing there's something to do with. Without any, it's what leads out of there, until the page has been read and has more.
 func focus_first() -> void:
 	const LOOKS := 0.1

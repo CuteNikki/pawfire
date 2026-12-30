@@ -138,17 +138,16 @@ func _move(layer: Control, way: Vector2, goes_on := false) -> void:
 		focused.value += slides(focused, goes_on) * way.x
 		if focused is UiSlider: focused.let_go.emit(focused.value)
 		return
-	var controls := _find(layer, func(one: Node) -> bool: return one.focus_mode == Control.FOCUS_ALL and not (one is Button and one.disabled) and not one is ScrollBar and not one is ScrollContainer, [])
-	var next: Control = next_of(focused, controls, way) if focused else _first_of(layer, controls)
+	var controls := controls_in(layer)
+	var next: Control = next_of(focused, controls, way) if focused else Menu.first_in(layer)
 	if next: next.grab_focus()
 	# It only passes by: `south` is for typing
 	if next is LineEdit: next.unedit()
 	if way.y and (not next or next == focused): _scroll(layer, way.y)
 
-# Where to begin, if what they were on isn't there anymore
-static func _first_of(layer: Control, controls: Array[Control]) -> Control:
-	var button := Menu.find_button(layer)
-	return button if button else controls[0] if controls else null
+# All there is to go through
+static func controls_in(layer: Control) -> Array[Control]:
+	return _find(layer, func(one: Node) -> bool: return one.focus_mode == Control.FOCUS_ALL and not (one is Button and one.disabled) and not one is ScrollBar and not one is ScrollContainer, [])
 
 # How far a slider goes at once: a single step for each press, and more of them while it's held
 static func slides(slider: Range, goes_on: bool) -> float:

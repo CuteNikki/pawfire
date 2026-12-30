@@ -55,6 +55,7 @@ func run() -> void:
 	await _question()
 	await _comes_back()
 	await _stays()
+	await _never_lost()
 	ui.queue_free()
 	await process_frame
 
@@ -122,6 +123,47 @@ func _comes_back() -> void:
 		await _settle()
 		var at := root.gui_get_focus_owner() as UiButton
 		is_equal(at.mark if at else &"", page, "back at what leads to it")
+
+# What was pressed may be gone afterwards, wherever that was. The next key begins anew, and does nothing else.
+func _never_lost() -> void:
+	ui.set_device(&"keys")
+	for page: StringName in PAGES + ([&""] as Array[StringName]):
+		if page in [&"catches", &"own-camp"]: continue
+		UiState.the.change({ &"phase": &"playing" if page else &"menu" })
+		ui.show_page(page)
+		await _settle()
+		var first := _on()
+		for key: Key in [KEY_DOWN, KEY_TAB, KEY_ENTER] if page != &"map" else [KEY_TAB, KEY_ENTER]:
+			root.gui_release_focus()
+			game.did.clear()
+			await _press(key)
+			is_equal([_on(), ui.menu.page, game.did], [first, page, []], "%s goes on where %s begins" % [OS.get_keycode_string(key), page if page else &"home"])
+	UiState.the.change({ &"phase": &"playing" })
+	await _settle()
+	# Nobody wants them while playing
+	for key: Key in [KEY_DOWN, KEY_ENTER]:
+		root.gui_release_focus()
+		await _press(key)
+		is_equal(_on(), "Chat message" if key == KEY_ENTER else "", "no page, nothing to go through")
+	ui.chat.close()
+	# A click shows nothing of it
+	ui.show_page(&"camps")
+	await _settle()
+	root.gui_release_focus()
+	await _settle()
+	is_equal(_on(), "", "nothing comes by itself")
+	ui.menu.close()
+	await _settle()
+
+func _press(key: Key) -> void:
+	for is_down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = is_down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	await process_frame
 
 # Somebody was quicker than the page
 func _stays() -> void:

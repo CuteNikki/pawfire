@@ -1,0 +1,31 @@
+class_name KeyFocus
+# Where the keys are on a page or in a question. What was pressed there may be gone, and Godot's own way through a page begins
+# nowhere then.
+
+const WAYS: Dictionary[StringName, Side] = { &"ui_up": SIDE_TOP, &"ui_down": SIDE_BOTTOM, &"ui_left": SIDE_LEFT, &"ui_right": SIDE_RIGHT }
+const NEXT := &"ui_focus_next"
+const BEFORE := &"ui_focus_prev"
+
+# Whether the key was for finding what to go on with, and does nothing else. Those who click see nothing of it before they press a key.
+static func takes(event: InputEvent, ui: GameUi) -> bool:
+	if not event is InputEventKey or not event.pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return false
+	var layer := ui.layer()
+	# Whoever only looks at the list of players goes on walking
+	if not layer or layer is UiPopover and not ui.has_keys() and not UiState.the.is_in_menu(): return false
+	var key := _key_of(event)
+	# The arrows move the map
+	if not key or WAYS.has(key) and layer == ui.menu and ui.menu.page == &"map": return false
+	var focused := layer.get_viewport().gui_get_focus_owner()
+	if not focused or not _is_part(focused, layer, ui):
+		var first := Menu.first_in(layer)
+		if first: first.grab_focus()
+		return first != null
+	return false
+
+static func _key_of(event: InputEvent) -> StringName:
+	for key: StringName in [NEXT, BEFORE, &"ui_accept"] + WAYS.keys(): if event.is_action_pressed(key, true, true): return key
+	return &""
+
+# The chat is next to the menu that the game opens with, for the keys as well
+static func _is_part(one: Control, layer: Control, ui: GameUi) -> bool:
+	return layer.is_ancestor_of(one) or layer == ui.menu and (ui.chat.is_ancestor_of(one) or UiState.the.is_in_menu() and ui.is_beside_menu(one))
