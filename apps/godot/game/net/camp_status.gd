@@ -48,4 +48,5 @@ func code() -> String: return session.camp.about.code if session.camp.about.code
 func _shows_camp() -> bool:
 	if not Settings.of(&"discord_camp") or session.stand_in or session.ghost.hidden: return false
 	if session.is_in_menu() or not session.camp or not session.you in session.players: return false
-	return not session.privacy or session.privacy.seen == "camp"
+	# Someone who is signed in may have chosen that, which only the server knows until it has answered. Guests have nothing to choose.
+	return session.privacy.seen == "camp" if session.privacy else session.account != "signed-in"

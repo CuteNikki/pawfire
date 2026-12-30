@@ -146,6 +146,10 @@ func what_it_says() -> void:
 	session.privacy = Privacy.DEFAULT_PRIVACY
 	is_equal(status.activity().has("details"), true, "friends can see where they are")
 	session.privacy = {}
+	session.account = "signed-in"
+	is_equal(status.activity().keys(), only_the_game, "the server hasn't said yet whether friends can")
+	session.account = "guest"
+	is_equal(status.activity().has("details"), true, "guests have nothing to choose")
 	session.ghost = { hidden = true, flying = false }
 	is_equal(status.activity().keys(), only_the_game, "someone who looks after the game, unseen")
 	session.ghost = { hidden = false, flying = false }

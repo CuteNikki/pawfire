@@ -143,7 +143,13 @@ func presence() -> void:
 	session.privacy = Privacy.DEFAULT_PRIVACY.merged({ seen = "online" }, true)
 	is_equal(after.call(tells), {}, "friends can't see where they are")
 	session.privacy = {}
-	is_equal(after.call(tells).is_empty(), false, "they can")
+	session.account = "signed-in"
+	is_equal(after.call(tells), {}, "nor while the server hasn't said yet whether they can")
+	session.privacy = Privacy.DEFAULT_PRIVACY
+	is_equal(after.call(tells).is_empty(), false, "they can, as soon as it has")
+	session.privacy = {}
+	session.account = "guest"
+	is_equal(after.call(tells).is_empty(), false, "and guests have nothing to choose")
 	session.ghost = { hidden = true, flying = false }
 	is_equal(after.call(300), {}, "someone who looks after the game, unseen")
 	program.free()
