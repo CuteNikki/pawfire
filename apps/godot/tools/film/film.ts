@@ -881,7 +881,7 @@ async function make(name: string) {
     await encode(`${name}-narrow`, ['-i', file, '-filter_complex', `${whole};${cut}`]);
   }
   if (name in FILMS)
-    await encode(`${name}-small`, ['-i', file, '-filter_complex', seamless([start - seam], end - start, seam, SMALL)]);
+    await encode(`${name}-small`, ['-i', file, '-filter_complex', seamless([start - seam], end - start, seam, SMALL, trimmed)]);
   // What's there before it plays is where it begins
   await toWebp(['-ss', String(start / FPS), '-i', file], name, width, trimmed);
   console.log(name, `${((end - start) / FPS).toFixed(1)} s`);
