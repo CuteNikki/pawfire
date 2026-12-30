@@ -3,6 +3,7 @@ import { parseCode } from '@campfire/shared';
 import type { Visitors } from '../accounts/routes';
 import { addressOf } from '../address';
 import type { Camps } from '../camps/camps';
+import type { WrongCodes } from '../camps/wrong-codes';
 import { goTo, safely, type Routes } from '../http';
 import { pages } from './pages';
 import type { Programs } from './programs';
@@ -18,6 +19,7 @@ export function joinRoutes(
   programs: Programs,
   visitors: Visitors | null,
   proxies: number,
+  wrongCodes: WrongCodes,
 ): Routes {
   return {
     [JOIN]: {
@@ -30,6 +32,8 @@ export function joinRoutes(
           if (!account || (asked !== null && !code)) return goTo(here);
           const camp = await camps.find(code);
           const address = addressOf(request, server.requestIP(request)?.address, proxies);
+          if (code && wrongCodes.isOver(address)) return goTo(here);
+          if (!camp && code) wrongCodes.add(address, code);
           if (!camp || !programs.goTo(account, address, { code, name: camp.about.name })) return goTo(here);
           return pages({ website: null }).onTheWay(camp.about.name, here);
         },
