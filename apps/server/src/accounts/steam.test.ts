@@ -585,6 +585,25 @@ describe.skipIf(!url)('Steam', () => {
       expect((await visit(one, 'as someone new')).seen.closed).toBe(CLOSE_BANNED);
     });
 
+    test('of a server from before Steam get the other ID once this one starts', async () => {
+      const [one, other] = [program(), program()];
+      await one.signInAtDiscord('100');
+      expect(await one.connectSteam(ADA)).toEqual({ result: 'done' });
+      await other.signInAtDiscord('200');
+      for (const id of ['100', '200'])
+        await sql`
+          INSERT INTO measures (id, measure, discord_id, name, look, reason, note, taken_by, created_at)
+          VALUES (${crypto.randomUUID()}, 'game', ${id}, 'ada', ${JSON.stringify(randomLook())}::text::jsonb, 'spam', '', 'Mod', now())`;
+      await restart();
+      expect([...(await sql`SELECT discord_id, steam_id FROM measures ORDER BY discord_id`)]).toMatchObject([
+        { discord_id: '100', steam_id: ADA },
+        { discord_id: '200', steam_id: null },
+      ]);
+      await one.go('/api/account', 'DELETE');
+      await one.signIn(ADA);
+      expect((await visit(one, 'from Steam')).seen.closed).toBe(CLOSE_BANNED);
+    });
+
     test("don't end by disconnecting, wherever they come from after that", async () => {
       const one = program();
       await one.signIn(ADA);

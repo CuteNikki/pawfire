@@ -154,12 +154,21 @@ export class ModerationStore {
     await sql`DELETE FROM staff_actions WHERE created_at < now() - make_interval(days => ${KEPT_DAYS})`;
   }
 
-  /** The bans that are on. */
+  /** The bans that are on. A server from before Steam only wrote down Discord, so whoever has connected both gets the other ID first. */
   async bans(): Promise<Taken[]> {
     const sql = await this.database.get();
-    const rows: MeasureRow[] = await sql`
-      SELECT * FROM measures
-      WHERE measure IN ('chat', 'voice', 'game') AND lifted_at IS NULL AND (until IS NULL OR until > now())`;
+    const rows = await sql.begin(async (step): Promise<MeasureRow[]> => {
+      await holdIds(step);
+      await step`
+        UPDATE measures
+        SET discord_id = coalesce(measures.discord_id, accounts.discord_id), steam_id = coalesce(measures.steam_id, accounts.steam_id)
+        FROM accounts
+        WHERE (measures.discord_id IS NULL OR measures.steam_id IS NULL) AND measures.lifted_at IS NULL
+          AND (measures.discord_id = accounts.discord_id OR measures.steam_id = accounts.steam_id)`;
+      return step`
+        SELECT * FROM measures
+        WHERE measure IN ('chat', 'voice', 'game') AND lifted_at IS NULL AND (until IS NULL OR until > now())`;
+    });
     return rows.map(takenOf);
   }
 
