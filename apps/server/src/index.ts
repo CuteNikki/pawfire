@@ -490,6 +490,22 @@ async function wait(socket: Socket, { name: called, look, program }: Extract<Cli
   if (partyOf) parties?.wait(partyOf);
 }
 
+/** With whom someone does something, which can't be if one of them has blocked the other. */
+function whomFor(event: ClientEvent, camp: Camp | null) {
+  switch (event.type) {
+    case 'touch':
+    case 'offer':
+    case 'splat':
+      return event.to;
+    case 'accept':
+      return event.from;
+    case 'sit-down':
+      return camp?.across(event) ?? null;
+    default:
+      return null;
+  }
+}
+
 type Words = Extract<ClientEvent, { type: 'chat' | 'party-chat' | 'friend-chat' | 'announce' }>;
 
 /** Whether nobody gets what someone writes, as it has a hateful word. They hear why, and can't write for a while if it's one for sure. */
@@ -664,8 +680,12 @@ const server = Bun.serve<SocketData>({
             write(data, event);
             return;
           }
-          // Nobody is told that it did nothing
-          if ((event.type === 'touch' || event.type === 'offer') && friends?.areApart(data.id, event.to)) return;
+          const whom = whomFor(event, data.camp);
+          if (whom !== null && friends?.areApart(data.id, whom)) {
+            // Nobody is told that it did nothing. A seat just looks taken.
+            if (event.type === 'sit-down') data.camp?.showTable(data.id, event.table);
+            return;
+          }
           const whispersTo = event.type === 'chat' ? event.to : undefined;
           // Whoever comes back has another id. Those that nobody sees must sound just like those who left. Older games don't know this
           // one, and would send the next line to everyone after `whisper-closed`.

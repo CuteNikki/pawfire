@@ -27,6 +27,7 @@ import {
   mayHit,
   OFFER_TIME,
   openSky,
+  otherSeat,
   partsOf,
   pickCatch,
   ROLLS,
@@ -50,6 +51,7 @@ import {
   type Pose,
   type Role,
   type Roll,
+  type Seat,
   type ServerEvent,
   type Sky,
   type SkyChange,
@@ -793,8 +795,18 @@ export class Camp {
       return;
     }
     // Someone else was faster
+    this.showTable(player.id, table);
+  }
+
+  /** Tells someone who sits at a table, which they may have thought is different. */
+  showTable(id: string, table: number) {
     const state = this.tables.states[table];
-    if (state) member.send({ type: 'table', table, state });
+    if (state) this.members.get(id)?.send({ type: 'table', table, state });
+  }
+
+  /** Who sits across from a seat. */
+  across({ table, seat }: { table: number; seat: Seat }) {
+    return this.tables.states[table]?.seats[otherSeat(seat)] ?? null;
   }
 
   private cast(member: Member, at: Point) {

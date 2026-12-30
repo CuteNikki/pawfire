@@ -11,10 +11,19 @@ import {
   CLOSE_FULL,
   CLOSE_GONE,
   CLOSE_KICKED,
+  EVERYONES_CAMP,
+  GAMES,
+  hasSnow,
+  Land,
+  landOf,
   newCode,
   randomLook,
+  seatAt,
+  SNOWBALL,
+  tablesOn,
   type CampListing,
   type ClientEvent,
+  type Seat,
   type ServerEvent,
 } from '@campfire/shared';
 
@@ -368,6 +377,82 @@ describe.skipIf(!url)('the server', () => {
     expect((await ask(dev, 'DELETE', `moderation/measures/${measures[0]?.id}`)).status).toBe(200);
     for (const { close } of [annas, again, cleos]) close();
   });
+
+  test('whoever is blocked gets no seat across from those who blocked them, and no snowball of theirs hits', async () => {
+    const [dev, anna, ben, cleo] = [
+      await person('dev'),
+      await person('anna'),
+      await person('ben'),
+      await person('cleo'),
+    ];
+    const lines = [await connect(dev), await connect(anna), await connect(ben), await connect(cleo)] as const;
+    const [devs, annas, bens, cleos] = lines;
+    const land = new Land(landOf(EVERYONES_CAMP));
+    const table = tablesOn(land.props).findIndex(({ shape }) => GAMES[shape] === 'ticTacToe');
+    const poseAt = (x: number, z: number) => ({ x, y: land.floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true });
+    const bySeat = (seat: Seat) => {
+      const { x, z } = seatAt(tablesOn(land.props)[table]!, seat);
+      return poseAt(x, z);
+    };
+    const come = async ({ does, get }: (typeof lines)[number], name: string, at: ReturnType<typeof poseAt>) => {
+      does({ type: 'join', name, look: randomLook(), camp: null, browser: null, at });
+      await until(() => get('welcome').length > 0);
+      return get('welcome')[0]?.you ?? '';
+    };
+    await devs.join(null);
+    const she = await come(annas, 'anna', bySeat(0));
+    const he = await come(bens, 'ben', bySeat(1));
+    const other = await come(cleos, 'cleo', bySeat(1));
+    await Bun.sleep(MOMENT);
+    expect((await ask(anna, 'POST', 'blocks', { player: he })).status).toBe(200);
+
+    annas.does({ type: 'sit-down', table, seat: 0, game: 'ticTacToe' });
+    await until(() => bens.get('table').length > 0);
+    bens.does({ type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
+    // It tells him who sits there, so that his game doesn't believe that he does
+    await until(() => bens.get('table').length === 2);
+    expect(bens.get('table')[1]).toMatchObject({ table, state: { seats: [she, null], moves: null } });
+    expect(annas.get('table')).toHaveLength(1);
+    cleos.does({ type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
+    await until(() => annas.get('table').length === 2);
+    expect(annas.get('table')[1]).toMatchObject({ table, state: { seats: [she, other], moves: [] } });
+    // Nor the other way around
+    for (const { does } of [annas, cleos]) does({ type: 'get-up' });
+    bens.does({ type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
+    await until(() => annas.get('table').at(-1)?.state.seats[1] === he);
+    const [hers, his] = [annas.get('table').length, bens.get('table').length];
+    annas.does({ type: 'sit-down', table, seat: 0, game: 'ticTacToe' });
+    await until(() => annas.get('table').length > hers);
+    expect(annas.get('table').at(-1)?.state.seats).toEqual([null, he]);
+    expect(bens.get('table')).toHaveLength(his);
+    bens.does({ type: 'get-up' });
+
+    // The one who throws it says whom it hits, and everyone else sees it fly on if that's nobody
+    devs.does({ type: 'season', change: 'winter' });
+    const spots = Array.from({ length: 900 }, (_, i) => poseAt((i % 30) * 2 - 30, Math.floor(i / 30) * 2 - 30));
+    const snowy = spots.find((spot) => hasSnow(land, 'winter', spot) && land.near(spot.x, spot.z).length === 0)!;
+    const from = { x: snowy.x, y: snowy.y + SNOWBALL.high, z: snowy.z };
+    const velocity = { x: 0, y: 1, z: SNOWBALL.speed * 0.9 };
+    for (const { close } of [annas, bens, cleos]) close();
+    const [ben2, cleo2, anna2] = [await connect(ben), await connect(cleo), await connect(anna)];
+    await come(ben2, 'ben', snowy);
+    await come(cleo2, 'cleo', snowy);
+    const target = await come(anna2, 'anna', poseAt(snowy.x, snowy.z + 5));
+    await Bun.sleep(MOMENT);
+    for (const line of [ben2, cleo2]) {
+      line.does({ type: 'snowball' });
+      line.does({ type: 'throw', from, velocity });
+    }
+    await until(() => anna2.get('throw').length === 2);
+    await Bun.sleep(600);
+    for (const line of [ben2, cleo2]) line.does({ type: 'splat', to: target });
+    await until(() => anna2.get('splat').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(anna2.get('splat').map(({ id }) => id)).toEqual([cleo2.get('welcome')[0]?.you ?? '']);
+    devs.does({ type: 'season', change: 'go' });
+    await Bun.sleep(MOMENT);
+    for (const { close } of [devs, ben2, cleo2, anna2]) close();
+  }, 15_000);
 
   test("whoever can't write can't roll a die or flip a coin either, and hears why", async () => {
     const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
