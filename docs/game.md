@@ -122,7 +122,7 @@ which camp, and everything that was done. They can fly (G), be invisible (H), go
 the same camp to them (`/bring @name`). Nobody can do any of that to someone of their own rank or above. Only developers write to everyone
 who plays (`/announce`), and decide on everyone's camp under Escape > Camp: its name and tags, voice chat, how many fit in, whether guests can come, and the time, weather and season.
 
-Bans are for the account at Discord, so deleting the account at Pawfire doesn't end them, and coming back as a guest doesn't either. Guests are
+Bans are for the account at Discord and at Steam, both if the player has connected them, so deleting the account at Pawfire doesn't end them, and coming back as a guest doesn't either. Guests are
 known by the id their game made up, and by their IP address for a day, which is only kept in memory.
 
 Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Join unseen,
@@ -159,6 +159,9 @@ there, what they're doing or where on the island they are, and how to join them.
 wants others to come. Other servers need another app at Discord for that, whose ID is in
 [discord_status.gd](../apps/godot/game/net/discord/discord_status.gd). `bun tools/discord/check.ts` in `apps/godot` tries it with a made-up
 Discord.
+
+The version for Steam tells Steam the same but for the animal, for friends there, with the same switches. That someone plays Pawfire is something
+Steam always shows, unless they change that at Steam.
 
 ## Voice chat
 

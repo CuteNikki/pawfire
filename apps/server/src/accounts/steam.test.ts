@@ -12,7 +12,7 @@ import type { Ids } from './accounts';
 import { Connects } from './connects';
 import { isTicket, steamIdOf } from './steam';
 
-/** These need a database of their own, which they empty: see the README. */
+/** These need a database of their own, which they empty: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 const KEY = 'only-for-publishers';
