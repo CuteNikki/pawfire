@@ -134,6 +134,17 @@ func _gets_up() -> void:
 	someone.plays = "wave"
 	is_equal(_pass(HintRow.TICK), &"", "gone once they are up")
 	someone.plays = ""
+	# The first log is by the fire, where someone new still reads how to run
+	_start_anew(true)
+	_row()._went = { &"walk": 0.0, &"run": 0.0 }
+	Learned.master(&"walk")
+	is_equal(_pass(9), &"run", "someone new, who only walks")
+	someone.plays = "sit"
+	is_equal(_pass(3), &"up", "getting up comes before running")
+	is_equal(_pass(HintRow.UP_LASTS), &"run", "which is still to come")
+	someone.plays = ""
+	is_equal(_pass(12), &"run", "for as long as ever")
+	_start_anew(false)
 	ui.set_device(&"pad")
 	is_equal(HintRow.words(&"up")[1], "Get up", "with a controller")
 	ui.set_device(&"touch")

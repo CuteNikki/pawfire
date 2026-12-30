@@ -59,6 +59,7 @@ func _follow_first(seconds: float) -> void:
 		Learned.master(_now)
 		_now = &""
 		_ended = _time
+	if _up_until > _time: _began += seconds
 	if _now: return
 	for i in FIRST.size():
 		if Learned.knows(FIRST[i]): continue
@@ -72,7 +73,7 @@ func _follow_rest() -> void:
 	if emote != "sit" and not Looks.is_lying(emote):
 		_stood = _time
 		_up_until = 0.0
-	elif not _up_until and not _now and _time - _stood > UP_AFTER and not Learned.knows(&"up"):
+	elif not _up_until and _time - _stood > UP_AFTER and not Learned.knows(&"up"):
 		_up_until = _time + UP_LASTS
 		Learned.note(&"up")
 
@@ -81,8 +82,9 @@ func _is_busy_with_first() -> bool: return Learned.is_new() and not FIRST.all(Le
 # Which one there is right now, or none
 func _shown() -> StringName:
 	if _is_quiet(): return &""
-	if _now: return _now
+	# Nobody walks or runs from a log, so that can wait
 	if _up_until > _time: return &"up"
+	if _now: return _now
 	if Ui.device == &"touch" or Learned.knows(&"throw"): return &""
 	if UiState.the.snowball == &"held": return &"throw"
 	return &"snowball" if UiState.the.snowball and _time - _snow_began < SNOW_LASTS else &""
