@@ -6,6 +6,8 @@ const PROBLEMS := {
 	"other": "Your account is connected to another %s already.",
 	"no_steam": "Steam doesn't answer. Is it running and online?",
 	"failed": "Connecting didn't work. Please try again.",
+	"canceled": "Nothing was connected, as you canceled at Discord.",
+	"over": "That took too long. Please try again.",
 	"often": "Those were too many tries. Please wait a minute.",
 }
 # Two accounts never become one, as something of one of them would be lost. How to go on with one, by what they wanted to connect.

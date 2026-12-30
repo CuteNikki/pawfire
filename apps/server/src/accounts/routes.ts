@@ -6,8 +6,8 @@ import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } 
 import { LINK } from '../program/pages';
 import { JUST_SIGNED_IN, programRoutes } from '../program/routes';
 import { SESSION_DAYS, type Accounts, type Ids, type Visitor } from './accounts';
-import { Connects } from './connects';
-import { discordUserOf, signInUrl, type DiscordApp } from './discord';
+import { Connects, type Nobody } from './connects';
+import { discordUserOf, signInUrl, type DiscordApp, type DiscordUser } from './discord';
 import type { SteamApp } from './steam';
 import { steamRoutes } from './steam-routes';
 
@@ -101,9 +101,15 @@ export function accountRoutes({
   const accountOf = async (request: Request) => (await visitorOf(request))?.id ?? null;
 
   const connects = new Connects();
-  const notConnected = () => goTo(`${origin}${LINK}/not-connected`);
-  const failed = (request: Request) =>
-    linkOf(request) ? notConnected() : goTo(`${origin}${isForProgram(request) ? LINK : '/'}?sign-in=failed`);
+  /** Has the browser tell the program that waits for this link, or say itself that nobody does. */
+  function goBack(link: string, who: DiscordUser | Nobody) {
+    const handed = connects.handOver(link, who);
+    return goTo(handed ? `http://127.0.0.1:${handed.port}/?grant=${handed.grant}` : `${origin}${LINK}/not-connected`);
+  }
+  const failed = (request: Request) => {
+    const link = linkOf(request);
+    return link ? goBack(link, 'failed') : goTo(`${origin}${isForProgram(request) ? LINK : '/'}?sign-in=failed`);
+  };
 
   /** Sends someone to Discord, with something that only leads back in this browser. */
   function goToDiscord(request: BunRequest, mark = '', asks = false) {
@@ -202,15 +208,13 @@ export function accountRoutes({
         // Someone else's link would sign people in to the account of whoever made it
         if (!state || searchParams.get('state') !== state) return failed(request);
         const link = linkOf(request);
-        if (link && searchParams.has('error')) return notConnected();
         if (searchParams.get('error') === 'access_denied')
-          return goTo(`${origin}${isForProgram(request) ? `${LINK}?sign-in=canceled` : '/'}`);
+          return link
+            ? goBack(link, 'canceled')
+            : goTo(`${origin}${isForProgram(request) ? `${LINK}?sign-in=canceled` : '/'}`);
         const code = searchParams.get('code');
         if (!code) return failed(request);
-        if (link) {
-          const handed = connects.handOver(link, await discordUserOf(discord, code));
-          return handed ? goTo(`http://127.0.0.1:${handed.port}/?grant=${handed.grant}`) : notConnected();
-        }
+        if (link) return goBack(link, await discordUserOf(discord, code));
         await signIn(request, await accounts.signIn(await discordUserOf(discord, code)));
         return goTo(`${origin}${isForProgram(request) ? `${LINK}?${JUST_SIGNED_IN}` : '/'}`);
       }, failed),

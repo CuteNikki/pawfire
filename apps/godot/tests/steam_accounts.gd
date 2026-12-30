@@ -6,6 +6,8 @@ const MadeUp := preload("res://tests/steam/made_up_steam.gd")
 const Program := preload("res://game/net/steam/steam_program.gd")
 const FOLDER := "user://test-steam-accounts"
 const PATIENCE := 10.0
+# At Discord, someone who cancels
+const NO := "no"
 
 # Of a server that isn't used for anything else, so nobody has an account yet
 var opened: Array[String] = []
@@ -78,7 +80,7 @@ func browse(address: String) -> void:
 			break
 		if not is_at_discord and "state=" in to:
 			is_at_discord = true
-			to = "%s/callback?code=%s&state=%s" % [address.get_slice("/api/", 0) + Accounts.SIGN_IN, at_discord, to.get_slice("state=", 1).get_slice("&", 0)]
+			to = "%s/callback?%s&state=%s" % [address.get_slice("/api/", 0) + Accounts.SIGN_IN, "error=access_denied" if at_discord == NO else "code=" + at_discord, to.get_slice("state=", 1).get_slice("&", 0)]
 		if not to: break
 		address = to
 	line.queue_free()
@@ -117,6 +119,11 @@ func connect_discord(ada: Program) -> void:
 	is_equal([opened[-1], session.connecting.get("state")], [session.api.origin + "/link/not-connected", "waiting"], "whatever else is brought there, it still waits")
 	ada.sign_in.cancel()
 	is_equal(session.connecting, {}, "gives up")
+	opened.clear()
+	at_discord = NO
+	ada.sign_in.connect_discord()
+	await until(func() -> bool: return opened.size() == 2, "cancels at Discord")
+	is_equal([opened[-1], session.connecting], [session.api.origin + "/link/not-connected", { state = "canceled", to = "discord" }], "and the game knows")
 	opened.clear()
 	at_discord = "500"
 	ada.sign_in.connect_discord()

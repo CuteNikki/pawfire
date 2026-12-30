@@ -18,7 +18,7 @@ class MadeUpApi extends Api:
 	func ask(method: String, path: String, body: Variant = null, _more: Dictionary = {}) -> Dictionary:
 		for i in takes: await Engine.get_main_loop().process_frame
 		if path == Accounts.ADDRESS: return said({ status = "signed-in", id = "one", person = null, connected = { discord = has_discord, steam = true }, revision = 0, save = null, steam = true })
-		if method == "POST" and path == "/api/account/discord": return said({ page = PAGE + "x".repeat(43) })
+		if method == "POST" and path == "/api/account/discord": return said({ page = PAGE + "x".repeat(43), seconds = 600 })
 		if path != "/api/account/discord": return said({}, 404)
 		return knows.get(body.grant, said({ error = "nobody" }, 400))
 	static func said(words: Dictionary, status := 200) -> Dictionary: return { status = status, bytes = PackedByteArray(), body = words }
@@ -205,6 +205,30 @@ func connects() -> void:
 	is_equal(await connect_box._take("good"), api.origin + "/link/connected", "the browser is back")
 	for i in 5: await process_frame
 	is_equal([state.call(), session.connected.get("discord"), later], ["", true, [api.origin + NOT_CONNECTED]], "connected, whatever else comes")
+	api.has_discord = false
+	await connect_box.connect_discord()
+	api.knows.no = MadeUpApi.said({ result = "canceled" })
+	is_equal([await connect_box._take("no"), state.call(), connect_box.door._server.is_listening()], [api.origin + NOT_CONNECTED, "canceled", false], "they said no at Discord")
+	await connect_box.connect_discord()
+	var began := ServerClock.here()
+	connect_box.step(began + 590_000)
+	is_equal(state.call(), "waiting", "waits for as long as the page is good")
+	api.takes = 3
+	late.call()
+	connect_box.step(began + 601_000)
+	is_equal(state.call(), "waiting", "and until the server has said something about whoever was just there")
+	for i in 5: await process_frame
+	api.takes = 1
+	await connect_box.connect_discord()
+	connect_box.step(ServerClock.here() + 601_000)
+	is_equal([state.call(), connect_box.door._server.is_listening()], ["over", false], "and not longer")
+	await connect_box.connect_discord()
+	var both := func() -> void: later.append(await connect_box._take("good"))
+	both.call()
+	connect_box.cancel()
+	api.has_discord = true
+	for i in 5: await process_frame
+	is_equal([later[-1], state.call(), session.connected.get("discord")], [api.origin + "/link/connected", "", true], "canceled when it had just worked")
 	program.free()
 	session.free()
 	steam.free()

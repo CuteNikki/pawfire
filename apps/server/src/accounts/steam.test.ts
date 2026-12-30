@@ -21,7 +21,8 @@ const BEE = '76561190000000002';
 
 /** Acts like Valve: a ticket says whose it is, and which app and identity it's for. */
 let isDown = false;
-/** What it says instead of an answer. */
+let isDiscordDown = false;
+/** What Valve says instead of an answer. */
 let nonsense: (() => Response) | null = null;
 const asked: { key: string | null; address: URL }[] = [];
 const steam = Bun.serve({
@@ -117,7 +118,10 @@ describe.skipIf(!url)('Steam', () => {
     port: 0,
     routes: {
       '/api/oauth2/token': {
-        POST: async (request) => Response.json({ access_token: (await request.formData()).get('code') }),
+        POST: async (request) =>
+          isDiscordDown
+            ? new Response('no', { status: 503 })
+            : Response.json({ access_token: (await request.formData()).get('code') }),
       },
       '/api/users/@me': (request) => {
         const id = request.headers.get('Authorization')?.replace('Bearer ', '');
@@ -343,11 +347,41 @@ describe.skipIf(!url)('Steam', () => {
     await one.signIn(ADA);
     const nowhere = `${ORIGIN}/link/not-connected`;
     expect(await theirs.leadsTo('/api/auth/discord/connect?link=nonsense')).toBe(nowhere);
+    /** What the program gets to hear from the browser. */
+    const hears = async (back: string) => {
+      const { origin: door, searchParams } = new URL(back);
+      expect(door).toBe('http://127.0.0.1:5000');
+      const grant = searchParams.get('grant');
+      const [first, again] = [
+        await one.go('/api/account/discord', 'PUT', { grant }),
+        await one.go('/api/account/discord', 'PUT', { grant }),
+      ];
+      // Only once, as with somebody
+      expect(again.status).toBe(400);
+      return first.json() as Promise<unknown>;
+    };
+    /** Goes to Discord and comes back like this, in the same browser or another one. */
+    const comesBack = async (how: string, { leadsTo } = theirs) => {
+      const at = new URL(await theirs.leadsTo(await one.linkFor()));
+      expect(at.searchParams.get('prompt')).toBe('consent');
+      return leadsTo(`/api/auth/discord/callback?${how}&state=${at.searchParams.get('state')}`);
+    };
+    expect(await hears(await comesBack('error=access_denied'))).toEqual({ result: 'canceled' });
+    expect(await hears(await comesBack('error=server_error'))).toEqual({ result: 'failed' });
+    expect(await hears(await comesBack(''))).toEqual({ result: 'failed' });
+    // In a browser that wasn't sent there from here, nobody is connected either
+    expect(await hears(await comesBack('code=100', program()))).toEqual({ result: 'failed' });
+    const log = spyOn(console, 'error').mockImplementation(() => {});
+    isDiscordDown = true;
+    expect(await hears(await comesBack('code=100'))).toEqual({ result: 'failed' });
+    isDiscordDown = false;
+    log.mockRestore();
+    // Another try has begun meanwhile
     const at = new URL(await theirs.leadsTo(await one.linkFor()));
-    expect(at.searchParams.get('prompt')).toBe('consent');
-    const state = at.searchParams.get('state');
-    expect(await program().leadsTo(`/api/auth/discord/callback?code=100&state=${state}`)).toBe(nowhere);
-    expect(await theirs.leadsTo(`/api/auth/discord/callback?error=access_denied&state=${state}`)).toBe(nowhere);
+    await one.linkFor();
+    const late = `/api/auth/discord/callback?error=access_denied&state=${at.searchParams.get('state')}`;
+    expect(await theirs.leadsTo(late)).toBe(nowhere);
+    expect((await one.account()).connected).toEqual({ discord: false, steam: true });
     expect((await fetch(new URL('/link/not-connected', game.url))).status).toBe(200);
   });
 

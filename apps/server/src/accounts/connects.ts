@@ -1,18 +1,21 @@
 import type { DiscordUser } from './discord';
 
-/** How long someone can take at Discord, in ms. */
-const LASTS = 600_000;
+/** How long someone can take at Discord, in seconds. */
+export const CONNECT_TIME = 600;
 
 const newWord = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 const hash = (word: string) => new Bun.CryptoHasher('sha256').update(word).digest('hex');
+
+/** Nobody comes back from Discord: they said no there, or it went wrong. */
+export type Nobody = 'canceled' | 'failed';
 
 interface Connect {
   account: string;
   /** Where the program listens on its own computer. */
   port: number;
   until: number;
-  /** Who has come back from Discord, and what the program has to bring for that, as a hash. */
-  found: { user: DiscordUser; grant: string } | null;
+  /** Who has come back from Discord, or why nobody has, and what the program has to bring to hear of it, as a hash. */
+  found: { who: DiscordUser | Nobody; grant: string } | null;
 }
 
 /**
@@ -30,7 +33,7 @@ export class Connects {
   start(account: string, port: number) {
     for (const [link, one] of this.all) if (one.account === account || one.until <= this.now()) this.all.delete(link);
     const link = newWord();
-    this.all.set(link, { account, port, until: this.now() + LASTS, found: null });
+    this.all.set(link, { account, port, until: this.now() + CONNECT_TIME * 1000, found: null });
     return link;
   }
 
@@ -39,12 +42,15 @@ export class Connects {
     return one !== undefined && one.until > this.now();
   }
 
-  /** Someone came back from Discord. Says what their browser brings to which port, or null if nobody waits anymore. */
-  handOver(link: string, user: DiscordUser) {
+  /**
+   * Someone came back from Discord, or nobody will. Says what their browser brings to which port, or null if nobody waits anymore. For
+   * nobody it's the same way, as anything else on that computer could end the waiting otherwise.
+   */
+  handOver(link: string, who: DiscordUser | Nobody) {
     const one = this.all.get(link);
     if (!one || one.until <= this.now()) return null;
     const grant = newWord();
-    one.found = { user, grant: hash(grant) };
+    one.found = { who, grant: hash(grant) };
     return { port: one.port, grant };
   }
 
@@ -53,7 +59,7 @@ export class Connects {
     for (const [link, one] of this.all) {
       if (one.account !== account || one.until <= this.now() || one.found?.grant !== hash(grant)) continue;
       this.all.delete(link);
-      return one.found.user;
+      return one.found.who;
     }
     return null;
   }

@@ -6,7 +6,7 @@ import { LINK } from '../program/pages';
 import { isPort } from '../program/sign-ins';
 import { perMinute } from '../rate-limit';
 import type { Accounts, Ids } from './accounts';
-import type { Connects } from './connects';
+import { CONNECT_TIME, type Connects } from './connects';
 import { isTicket, steamIdOf, SteamProblem, type SteamApp } from './steam';
 
 /** How often those in one home can ask in a minute, as each time Steam or Discord is asked as well. */
@@ -90,14 +90,15 @@ export function steamRoutes(setup: SteamSetup): Routes {
         const account = await whoIs(request);
         if (!account) return answer({ error: 'signed out' }, 401);
         if (!isPort(port)) return answer({ error: 'not a port' }, 400);
-        return answer({ page: `${CONNECT}?link=${connects.start(account.id, port)}` });
+        return answer({ page: `${CONNECT}?link=${connects.start(account.id, port)}`, seconds: CONNECT_TIME });
       }),
       PUT: fromProgram(async ({ grant }, request) => {
         const account = await whoIs(request);
         if (!account) return answer({ error: 'signed out' }, 401);
-        const user = typeof grant === 'string' && GRANT.test(grant) ? connects.take(account.id, grant) : null;
-        if (!user) return answer({ error: 'nobody' }, 400);
-        return connected(account.id, await accounts.connectDiscord(account.id, user));
+        const who = typeof grant === 'string' && GRANT.test(grant) ? connects.take(account.id, grant) : null;
+        if (!who) return answer({ error: 'nobody' }, 400);
+        if (typeof who === 'string') return answer({ result: who });
+        return connected(account.id, await accounts.connectDiscord(account.id, who));
       }),
     },
     [CONNECT]: {
