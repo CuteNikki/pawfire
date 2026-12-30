@@ -433,8 +433,8 @@ func end_it_elsewhere() -> void:
 # A connection on which some answers take long or never arrive. `goes_wrong` says how, by what was asked.
 class Faulty:
 	extends Api
-	# "GET /api/account" and the like: how long the answer takes, in seconds, or &"lost" if it never arrives, or &"nowhere" if the question
-	# doesn't either
+	# "GET /api/account" and the like: how long the answer takes, in seconds, or &"lost" if it never arrives, &"nowhere" if the question
+	# doesn't either, or &"page" if the network answers instead, with a page to sign in to it
 	var goes_wrong := {}
 
 	static func give(session: Session, its_faults: Dictionary) -> Faulty:
@@ -450,8 +450,9 @@ class Faulty:
 		var how: StringName = given if given is StringName else &""
 		var cookies_before := cookies.duplicate()
 		var answer := { status = UNREACHED, bytes = PackedByteArray(), body = null }
-		if how == &"nowhere":
+		if how in [&"nowhere", &"page"]:
 			await get_tree().process_frame
+			if how == &"page": answer.merge({ status = HTTPClient.RESPONSE_OK, bytes = "<html>".to_utf8_buffer() }, true)
 			return answer
 		var said := await super(method, path, body, more)
 		if given is float: await get_tree().create_timer(given).timeout
@@ -460,6 +461,7 @@ class Faulty:
 		return answer
 
 const ASKS_WHO := "GET " + Accounts.ADDRESS
+const DELETES := "DELETE " + Accounts.ADDRESS
 const SAVES := "PUT " + Accounts.ADDRESS
 const SIGNS_OUT := "POST " + Accounts.SIGN_OUT
 
@@ -513,6 +515,10 @@ func hear_it_late() -> void:
 	is_equal([await eve.accounts.sign_out(), eve.my_name, eve.storage.read_guest().name], [true, "Eve", "Eve"], "nor does the account's character stay behind")
 	api.goes_wrong = {}
 	await sign_in(eve, IDS.eve)
+	# Nor does she believe anyone but the server
+	api.goes_wrong = { SIGNS_OUT: &"page", DELETES: &"page" }
+	is_equal([await eve.accounts.sign_out(), await eve.accounts.delete_account(), eve.account, eve.my_name], [false, false, "signed-in", "Evelyn"], "still signed in when the network answered")
+	api.goes_wrong = {}
 	is_equal(await eve.accounts.delete_account(), true, "deletes it")
 	eve.queue_free()
 
