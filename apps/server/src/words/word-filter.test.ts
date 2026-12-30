@@ -212,11 +212,15 @@ describe('hateful words', () => {
       const text = long(part);
       // The first ones are slower, as with everything that Bun runs
       for (let i = 0; i < 300; i++) findHateful(text, before);
-      const began = performance.now();
-      for (let i = 0; i < 300; i++) findHateful(text, before);
-      return (performance.now() - began) / 300;
+      const rounds = Array.from({ length: 10 }, () => {
+        const began = performance.now();
+        for (let i = 0; i < 30; i++) findHateful(text, before);
+        return (performance.now() - began) / 30;
+      });
+      // A busy computer only makes some of them slower
+      return Math.min(...rounds);
     });
-    // About 0.03 ms on its own, with some room for a busy computer
+    // About 0.03 ms on its own
     expect(Math.max(...times)).toBeLessThan(0.3);
   });
 });
