@@ -96,8 +96,8 @@ func _icons() -> void:
 func _recognizes() -> void:
 	for one in NUMBERED: is_equal(Pad.family_of(one[2], { vendor_id = str(one[0]), product_id = str(one[1]), raw_name = one[2] }), one[3], "%04x:%04x %s" % one.slice(0, 3))
 	for name in NAMED: is_equal(Pad.family_of(name), NAMED[name], name)
-	# With Steam in between, every controller is one for Xbox 360 on Windows
-	is_equal(Pad.family_of("Xbox 360 Controller", { vendor_id = str(0x045e), product_id = str(0x028e), steam_input_index = "1" }), &"xbox", "Steam's on Windows")
+	# With Steam in between, but it tells which one it is
+	is_equal(Pad.family_of("Xbox 360 Controller", { vendor_id = str(0x045e), product_id = str(0x028e), steam_input_index = "1" }), &"xbox_360", "an old one through Steam")
 	is_equal(Pad.family_of("PS5 Controller", { vendor_id = str(0x054c), product_id = str(0x0ce6), steam_input_index = "1" }), &"playstation_5", "one that Steam tells about")
 	for type in STEAM: is_equal(Pad.family_of_steam(type), STEAM[type], "Steam's number %d" % type)
 

@@ -30,9 +30,9 @@ static var mode := &"play"
 # For all that nobody knows
 const FIRST := &"xbox"
 const XBOX_360 := &"xbox_360"
-# What Steam makes of every controller: its own kind, and the one for Xbox 360 on Windows, which says nothing about what it really is
+# What Steam makes of every controller, which says nothing about what it really is. Where SDL knows that from Steam, it gives the numbers
+# of the real one instead.
 const VIRTUAL := "28de11ff"
-const VIRTUAL_ON_WINDOWS := "045e028e"
 
 # The one to go by from now on. Who decides: what the player picked, what was told, its numbers, its name, and Xbox for all others.
 static func follow(device: int) -> void:
@@ -70,7 +70,7 @@ static func _numbers(name: String, info: Dictionary) -> String:
 static func family_of(its_name: String, info := {}) -> StringName:
 	var name := its_name.to_lower()
 	var numbers := _numbers(name, info)
-	var is_virtual := numbers == VIRTUAL or numbers == VIRTUAL_ON_WINDOWS and info.has("steam_input_index")
+	var is_virtual := numbers == VIRTUAL
 	if numbers and not is_virtual:
 		for one in Prompts.CONTROLLERS: if numbers in Prompts.CONTROLLERS[one].numbers.split(" "): return one
 	var names := [RegEx.create_from_string("^[0-9a-f]{1,4}-[0-9a-f]{1,4}-").sub(name, ""), str(info.get("raw_name", "")).to_lower()]
