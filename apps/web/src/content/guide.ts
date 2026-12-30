@@ -463,7 +463,7 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
       { name: 'unmute', needs: '@name', about: 'You hear them again.' },
       { name: 'volume', needs: '@name 50', about: 'Makes their voice louder or quieter, from 0 to 200.' },
       { name: 'block', needs: '@name', about: 'Keeps them away from you. You need an account for it.' },
-      { name: 'unblock', needs: 'name', about: 'Lets them come near you again.' },
+      { name: 'unblock', needs: '@name', about: 'Lets them come near you again.' },
       { name: 'report', needs: '@name', about: 'Tells the game moderators about them.' },
     ],
   },
