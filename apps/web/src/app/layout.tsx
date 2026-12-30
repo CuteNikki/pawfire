@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             Skip to the content
           </a>
           <Navbar />
-          <main id='content' className='flex-1'>
+          <main id='content' className='flex-1 outline-none' tabIndex={-1}>
             {children}
           </main>
           <Footer />

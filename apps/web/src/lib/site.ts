@@ -6,16 +6,24 @@ export const SITE_ABOUT =
 export const GAME_URL = process.env['NEXT_PUBLIC_GAME_URL'] || 'http://localhost:5173';
 export const REPOSITORY_URL = 'https://github.com/CuteNikki/pawfire';
 
-/** The programs for computers, in the newest release at GitHub that isn't only a try. */
-export const DOWNLOADS = [
-  { system: 'Windows', file: 'pawfire-windows.zip' },
-  { system: 'Linux', file: 'pawfire-linux.tar.gz' },
-].map(({ system, file }) => ({ system, href: `${REPOSITORY_URL}/releases/latest/download/${file}` }));
+interface PageLink {
+  href: string;
+  title: string;
+}
 
-/** The parts of the front page. */
-export const PARTS = [
-  { id: 'animals', title: 'Animals' },
-  { id: 'together', title: 'What to do' },
-  { id: 'download', title: 'Download' },
-  { id: 'questions', title: 'Questions' },
-] as const;
+/** The pages in the bar at the top. */
+export const PAGES: PageLink[] = [
+  { href: '/game', title: 'The game' },
+  { href: '/characters', title: 'Characters' },
+  { href: '/guide', title: 'How to play' },
+  { href: '/news', title: 'News' },
+  { href: '/help', title: 'Help' },
+];
+export const DOWNLOAD_PAGE: PageLink = { href: '/download', title: 'Download' };
+export const RULES_PAGE: PageLink = { href: '/rules', title: 'Being kind' };
+export const LEGAL_PAGES: PageLink[] = [
+  { href: '/terms', title: 'Terms' },
+  { href: '/privacy', title: 'Privacy' },
+  { href: '/imprint', title: 'Legal notice' },
+  { href: '/credits', title: 'Credits' },
+];

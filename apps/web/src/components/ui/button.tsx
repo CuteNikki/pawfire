@@ -14,9 +14,9 @@ const buttonVariants = cva(
         ghost: 'hover:bg-current/10',
       },
       size: {
-        default: 'h-13 rounded-lg px-6.5 text-[1.0625rem]',
-        sm: 'h-11 rounded-lg px-4.5 text-base',
-        icon: 'size-11 rounded-lg',
+        default: 'h-13 rounded-full px-7 text-[1.0625rem]',
+        sm: 'h-11 rounded-full px-5 text-base',
+        icon: 'size-11 rounded-full',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

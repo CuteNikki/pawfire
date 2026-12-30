@@ -1,78 +1,50 @@
 'use client';
 
 import { cn } from 'cn';
+import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { GAME_URL, PARTS } from '@/lib/site';
-import { useSeen } from '@/lib/use-seen';
+import { DOWNLOAD_PAGE, GAME_URL, PAGES } from '@/lib/site';
 
 import { Logo } from './logo';
+import { Menu } from './menu';
 
-/** What the button in the bar waits for: the big one in the hero, while that is on the screen. */
-export const HERO_BUTTONS = 'hero-buttons';
+const LINK =
+  'relative flex h-full items-center font-bold text-muted-foreground transition-colors duration-200 ease-out hover:text-foreground aria-[current]:text-foreground';
+/** The line under the page someone is on. */
+const LINE =
+  'after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:origin-bottom after:scale-y-0 after:rounded-t-full after:bg-ember after:transition-[scale] after:duration-250 after:ease-settle aria-[current]:after:scale-y-100';
 
-/** Whether the hero's own buttons are out of sight, so that the bar has to have one. */
-function useButtonNeeded(isHome: boolean) {
-  const [isNeeded, setNeeded] = useState(false);
-  useEffect(() => {
-    const buttons = isHome && document.getElementById(HERO_BUTTONS);
-    if (!buttons) return;
-    const observer = new IntersectionObserver(([entry]) => setNeeded(!entry?.isIntersecting));
-    observer.observe(buttons);
-    return () => observer.disconnect();
-  }, [isHome]);
-  return isNeeded || !isHome;
-}
-
-/** Part of the sky at first, then a bar of its own. */
 export function Navbar() {
-  const isHome = usePathname() === '/';
-  const start = useRef<HTMLDivElement>(null);
-  const isAtTop = useSeen(start) ?? true;
-  const hasButton = useButtonNeeded(isHome);
-  const floats = !isAtTop || !isHome;
-
+  const here = usePathname();
   return (
-    <>
-      {/* How far down the page still counts as its top */}
-      <div ref={start} aria-hidden className='absolute top-0 h-8 w-px' />
-      <header
-        className={cn(
-          'fixed inset-x-0 top-3 z-10 mx-auto flex h-(--header) w-[calc(100%-1.5rem)] max-w-304 items-center gap-3 pr-2.5 pl-4.5 transition-colors duration-400 ease-out',
-          'before:absolute before:inset-0 before:-z-10 before:rounded-[1.4rem] before:bg-bar/94 before:shadow-float before:backdrop-blur-lg before:transition-opacity before:duration-350 before:ease-out',
-          floats ? 'text-foreground' : 'text-sky before:opacity-0',
-        )}
-      >
-        <Link href='/#top' className='rounded-lg'>
+    <header className='sticky top-0 z-10 border-b bg-background'>
+      <div className='shell flex h-(--header) items-center gap-9'>
+        <Link href='/' className='rounded-lg'>
           <Logo />
         </Link>
-        {/* Up to the edge, until the button needs the room */}
-        <div className='ml-auto grid grid-flow-col items-center justify-end'>
-          <nav aria-label='Main' className='flex gap-1 max-md:hidden'>
-            {PARTS.map(({ id, title }) => (
-              <Button key={id} variant='ghost' size='sm' className='px-3.5' asChild>
-                <Link href={`/#${id}`}>{title}</Link>
-              </Button>
-            ))}
-          </nav>
-          <div
-            inert={!hasButton}
-            className={cn(
-              'grid transition-[grid-template-columns,opacity] duration-500 ease-settle',
-              hasButton ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] opacity-0',
-            )}
-          >
-            <div className='-my-1.5 min-w-0 overflow-clip py-1.5'>
-              <Button size='sm' className='md:ml-6' asChild>
-                <a href={GAME_URL}>Play now</a>
-              </Button>
-            </div>
-          </div>
+        <nav aria-label='Main' className='flex h-full gap-7 max-lg:hidden'>
+          {PAGES.map(({ href, title }) => (
+            <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} className={cn(LINK, LINE)}>
+              {title}
+            </Link>
+          ))}
+        </nav>
+        <div className='ml-auto flex items-center gap-2.5'>
+          <Button variant='ghost' size='sm' className='max-lg:hidden' asChild>
+            <Link href={DOWNLOAD_PAGE.href} aria-current={here === DOWNLOAD_PAGE.href ? 'page' : undefined}>
+              <Download aria-hidden />
+              {DOWNLOAD_PAGE.title}
+            </Link>
+          </Button>
+          <Button size='sm' asChild>
+            <a href={GAME_URL}>Play now</a>
+          </Button>
+          <Menu />
         </div>
-      </header>
-    </>
+      </div>
+    </header>
   );
 }

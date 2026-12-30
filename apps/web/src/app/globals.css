@@ -23,8 +23,8 @@
   --bar: #fffefb;
   --bar-edge: #eadbc8;
   --border: #f0e3d2;
-  --primary: #b2461f;
-  --primary-hover: #973815;
+  --primary: #c2461b;
+  --primary-hover: #a63a14;
   --primary-foreground: #fffaf3;
   /* The same as words, which need more light on something dark */
   --ember: var(--primary);
@@ -55,7 +55,7 @@
   --sky-foreground: #2b2030;
   /* Until the picture is there */
   --sky-behind: #dcb9a4;
-  --header: 3.9rem;
+  --header: 4.25rem;
   --hills: clamp(3rem, 7.5vw, 7rem);
   /* How far the camp stands up from the bottom, for the switch to fit under the fire */
   --rise: 2rem;
@@ -139,6 +139,7 @@ html:has([data-night]) footer {
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
   --text-hero: clamp(2.75rem, 1.6rem + 4.6vw, 5rem);
   --text-title: clamp(2rem, 1.5rem + 1.9vw, 2.9rem);
+  --text-page: clamp(2.5rem, 1.7rem + 3vw, 4rem);
 }
 
 @layer base {
@@ -148,8 +149,7 @@ html:has([data-night]) footer {
   html {
     /* Everything grows on large screens */
     font-size: clamp(1rem, 0.55rem + 0.5vw, 1.5rem);
-    /* The space above each part already makes room for the header */
-    scroll-padding-top: 2rem;
+    scroll-padding-top: calc(var(--header) + 2rem);
     interpolate-size: allow-keywords;
   }
   body {
@@ -183,6 +183,11 @@ html:has([data-night]) footer {
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    translate: 100% 0;
   }
 }
 @keyframes behind {
