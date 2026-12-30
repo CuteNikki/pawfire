@@ -18,7 +18,7 @@ const PART := ".part"
 # How long to wait for the list and for more of a version, in seconds, and how much of it is loaded and checked in a frame, in
 # bytes
 const PATIENCE := 2.5
-const STALLS := 15.0
+const STALLS := 10.0
 const PIECE := 4 << 20
 const CHUNK := 8 << 20
 # A list is much shorter than this, in bytes
