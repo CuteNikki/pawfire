@@ -11,9 +11,11 @@ const NEEDS := "res://needs.txt"
 const RELEASES := "https://github.com/CuteNikki/pawfire/releases/latest/download/"
 const LIST := "update.txt"
 const FOLDER := "user://updates"
-# What's next to each version there, named after it: its list, how many starts with it in a row went wrong, and what has come so far
+# What's next to each version there, named after it: its list, when it was last started, how many starts with it in a row went wrong, and
+# what has come so far. The number is in the name, as a file can be renamed on a full disk too, while one that's written to loses what it had.
 const SIGNED := ".txt"
 const TRIED := ".tried"
+const STARTS := ".starts-"
 const PART := ".part"
 # How long to wait for the list and for more of a version, in seconds, and how much of it is loaded and checked in a frame, in
 # bytes
@@ -149,6 +151,7 @@ func fetch(host: Node, version: Version) -> bool:
 	is_there = is_there and done == [HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_OK] and await _is_right(host, part, version)
 	# If another one has just brought the same and reads from it, that's as good
 	if is_there: is_there = DirAccess.rename_absolute(part, path_of(version)) == OK or await _is_right(host, path_of(version), version)
+	if is_there: is_there = _starts_of(version) != "" or _note(path_of(version) + STARTS + "0", "")
 	if is_there:
 		var list := FileAccess.open(path_of(version) + SIGNED, FileAccess.WRITE)
 		is_there = list != null and list.store_buffer(version.list)
@@ -172,8 +175,28 @@ func _is_right(host: Node, path: String, version: Version) -> bool:
 
 # How many starts with it in a row haven't been to the menu, which sets that back to none: `ProgramStart`
 func tries_of(version: Version) -> int:
+	var starts := _starts_of(version)
+	if starts: return starts.get_slice(STARTS, 1).to_int()
+	# From before there were such names
 	var note := path_of(version) + TRIED
 	return FileAccess.get_file_as_string(note).to_int() if FileAccess.file_exists(note) else 0
+
+func _starts_of(version: Version) -> String:
+	for name in _files(): if name.begins_with(path_of(version).get_file() + STARTS): return name
+	return ""
+
+# Whether the next start will know of this one
+func _count(version: Version, tries: int) -> bool:
+	var starts := _starts_of(version)
+	var counted := path_of(version) + STARTS + str(tries + 1)
+	if not starts: return _note(counted, "")
+	# Another program may have been quicker
+	return DirAccess.rename_absolute(folder.path_join(starts), counted) == OK or tries_of(version) > tries
+
+static func _note(path: String, what: String) -> bool:
+	var note := FileAccess.open(path, FileAccess.WRITE)
+	if note: note.store_string(what)
+	return note != null
 
 # From now on everything of the game comes out of that one
 func use(host: Node, version: Version) -> bool:
@@ -182,10 +205,8 @@ func use(host: Node, version: Version) -> bool:
 	if tries > 0 and not await _is_right(host, path_of(version), version):
 		for name in _files(): if name.begins_with(path_of(version).get_file()): DirAccess.remove_absolute(folder.path_join(name))
 		return false
-	var note := FileAccess.open(path_of(version) + TRIED, FileAccess.WRITE)
-	if not note: return false
-	note.store_string(str(tries + 1))
-	note.close()
+	# A version that doesn't work would be started for ever if nobody could count that
+	if not _count(version, tries) or not _note(path_of(version) + TRIED, str(tries + 1)): return false
 	return ProjectSettings.load_resource_pack(path_of(version))
 
 # All but that one go, and the one before it, for when that doesn't work. What another program may be using stays for now, and what's
@@ -197,9 +218,9 @@ func tidy(version: Version) -> void:
 		if name.ends_with(PART):
 			if not _is_late(name): DirAccess.remove_absolute(folder.path_join(name))
 			continue
-		var of := name.trim_suffix(SIGNED).trim_suffix(TRIED)
+		var of := name.trim_suffix(SIGNED).trim_suffix(TRIED).get_slice(STARTS, 0)
 		var stays := [version, before].any(func(one: Version) -> bool: return one != null and path_of(one).get_file() == of)
-		if stays or _is_late(of + TRIED) or name.ends_with(TRIED) and name.get_slice("-", 0).to_int() > newest_used: continue
+		if stays or _is_late(of + TRIED) or (name.ends_with(TRIED) or STARTS in name) and name.get_slice("-", 0).to_int() > newest_used: continue
 		DirAccess.remove_absolute(folder.path_join(name))
 
 func _is_late(name: String) -> bool:
