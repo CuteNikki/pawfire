@@ -13,6 +13,8 @@ const ASKED: Array[Dictionary] = [
 	{ about = "measure", target = { player = "p2" }, measure = "chat", name = "Mochi" }, { about = "camp-moderator", id = "p2", name = "Mochi" },
 	{ about = "game-moderator", id = "p2", name = "Mochi", look = {}, camp = "Pine Hollow", since = 0 },
 ]
+# What an account in Steam's version has, and how far signing in or connecting the other one is
+const IN_STEAM: Array[Array] = [["guest", ""], ["guest", "waiting"], ["steam", ""], ["steam", "waiting"], ["discord", ""], ["discord", "waiting"], ["discord", "taken"], ["both", ""]]
 # Whole pixels, for what's in the middle
 const ALMOST := 1.0
 
@@ -24,6 +26,7 @@ func run() -> void:
 	for size in SIZES:
 		root.size = size
 		for phase: String in ["menu", "playing"]: for account: String in ["signed-in", "guest"]: await _look_through(size.x, phase, account)
+		for has: Array in IN_STEAM: await _look_at_steam(size.x, has[0], has[1])
 	for what: String in seen: is_true(false, "%s, at %s" % [what, ", ".join(seen[what].slice(0, 3))])
 	is_true(measured > 1000, "%d buttons looked at" % measured)
 
@@ -71,6 +74,22 @@ func _look_through(wide: int, phase: String, account: String) -> void:
 			_measure(UiPopover.opened, "%d players" % wide)
 			UiPopover.opened.close()
 	ui.free()
+
+func _look_at_steam(wide: int, has: String, state: String) -> void:
+	var example := UiExample.new()
+	Ui.game = example
+	example.fill("guest" if has == "guest" else "signed-in", "menu")
+	example.use_steam(has, state)
+	if has == "guest" and state: UiState.the.change({ &"signing_in": { state = state, is_easy = true, address = "pawfire.xyz", code = "ABCD" } })
+	var ui := GameUi.new()
+	root.add_child(ui)
+	ui.show_page(&"account")
+	await _settle()
+	var before := measured
+	_measure(ui, "%d Steam's account, %s %s" % [wide, has, state])
+	is_true(measured > before, "the account of %s %s has buttons" % [has, state])
+	ui.free()
+	UiState.the.change({ &"signing_in": {}, &"connecting": {}, &"connected": {}, &"takes_steam": false })
 
 func _settle() -> void: for i in 4: await process_frame
 
