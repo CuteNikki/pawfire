@@ -103,12 +103,24 @@ func soft_edges() -> void:
 		if bare.search("\n".join(texts)): hard.append(path.get_file())
 	is_equal(hard, PackedStringArray(), "every edge that's as soft as a pixel is always at least a little soft")
 
-# White on water would be dark blue next to a lantern
+# White on water would be dark blue next to a lantern. Wherever daylight falls on foam, lamps have to shine on it as well.
 func foam() -> void:
+	var comments := RegEx.create_from_string("//[^\\n]*")
+	var from_lamps := RegEx.create_from_string("\\b(\\w+)\\s*=\\s*lamplight_in_water\\(")
 	var unlit := PackedStringArray()
+	var with_foam := 0
 	for path in ShaderKinds.shaders("spatial"):
-		var text := FileAccess.get_file_as_string(path)
-		if "FOAM" in text and "lamplight_in_water(" not in text: unlit.append(path.get_file())
+		var text := comments.sub(FileAccess.get_file_as_string(path), "", true)
+		if "FOAM" not in text: continue
+		with_foam += 1
+		var names := PackedStringArray(["lamplight_in_water"])
+		for found in from_lamps.search_all(text): names.append(found.get_string(1))
+		var lamps := RegEx.create_from_string("\\b(?:%s)\\b" % "|".join(names))
+		var foams := Array(text.split(";")).filter(func(line: String) -> bool: return "FOAM" in line)
+		var by_day := foams.filter(func(line: String) -> bool: return "daylight" in line).size()
+		var by_lamps := foams.filter(func(line: String) -> bool: return lamps.search(line) != null).size()
+		if not by_day or by_lamps < by_day: unlit.append(path.get_file())
+	is_true(with_foam > 0, "some water has foam")
 	is_equal(unlit, PackedStringArray(), "fires and lamps shine on all foam")
 
 # Any numbers for the corners of a grid come from a picture, as Vulkan rounds fractions differently from each of the cells around them
