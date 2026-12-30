@@ -158,8 +158,8 @@ const RULE_WORDS := { "on": true, "true": true, "off": false, "false": false, "c
 # The commands that are all there is to say
 const ALONE_WORDS: Array[String] = ["help", "respawn", "fly", "vanish", "light", "floatie", "invite", "afk", "roll", "flip", "snowball", "map", "players", "photo"]
 
-# The commands with more to say after a name, and those that only open a window about someone
-const GOES_ON: Array[String] = ["whisper", "volume", "report", "moderate"]
+# The commands with more to say after a name, and those that do no harm
+const GOES_ON: Array[String] = ["whisper", "volume", "pat", "hug"]
 
 const AT_CAMP := "That only works at a camp"
 const GONE := "%s isn't there anymore"
@@ -301,13 +301,13 @@ static func people_for(command: String, others: Array, circle: Dictionary) -> Di
 	return { people = others, nobody = "Nobody else here has that name" }
 
 # Who of them a text begins with, { to }, or only an `error`. A name that several have doesn't say who is meant, and if the one
-# who is meant has left, it's nobody else. Another word after the name may belong to the name of someone who isn't there, so
-# `after` those commands it isn't done. Anything else, such as "<3", doesn't matter.
+# who is meant has left, it's nobody else. More after the name may belong to the name of someone who isn't there, so `after`
+# those commands it isn't done.
 static func whom(typed: String, asked: Dictionary, circle: Dictionary, after := "") -> Dictionary:
 	var meant: Dictionary = circle.get("meant", {})
 	var to := Mentions.name_at_start(typed, asked.people + ([meant] if meant else []) + circle.get("seen", []))
 	if not to: return { error = asked.nobody }
-	if after and Mentions.letter.search(typed.substr(to.name.length()).strip_edges()): return { error = "Write only the name after " + after }
+	if after and typed.substr(to.name.length()).strip_edges(): return { error = "Write only the name after " + after }
 	var called: Array = asked.people.filter(func(one: Dictionary) -> bool: return one.name.to_lower() == to.name.to_lower())
 	if meant and meant.name.to_lower() == to.name.to_lower():
 		for one: Dictionary in called: if same_person(one, meant): return { to = one }
