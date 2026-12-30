@@ -66,7 +66,7 @@ var _grows: Tween
 var _pending := {}
 
 func _init(player: Dictionary, its_motion: RemoteMotion) -> void:
-	super(player.look, player.name, Animal.ARRIVES)
+	super(player.look, player.name, Figure.ARRIVES)
 	id = player.id
 	motion = its_motion
 	animal.set_who(id)
@@ -137,7 +137,7 @@ func show_at(time: float, now: float, seconds: float, view: float, distance: flo
 	_owed += seconds
 	holding_owed += seconds
 	# From further away nobody sees every little move, but where they are matters
-	var seems := distance * Animal.smaller()
+	var seems := distance * Figure.smaller()
 	var is_near: bool = seems <= (NEAR.crowded if is_crowded else NEAR.usual)
 	var is_distant: bool = seems > (FAR.crowded if is_crowded else FAR.usual)
 	looks_less = not is_near
@@ -187,5 +187,5 @@ func _calm_for(distance: float, is_seen: bool, most: float) -> float:
 	if uses_feet: most = minf(most, IN_TIME)
 	if is_away: return CALM_AWAY
 	if not moves: return most
-	var until := STEP * distance * Animal.pixel / minf(1.0, Animal.fineness) / moves
+	var until := STEP * distance * Figure.pixel / minf(1.0, Figure.fineness) / moves
 	return minf(until, most) if is_seen else minf(until * SOFTER, CALM_UNSEEN)

@@ -29,21 +29,31 @@ that parts made at the same time fit together. What shapes and sounds are still 
 
 ## Where things are
 
-| Folder             | What                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------ |
-| `game/shared`      | The rules the server knows too: land, movement, time, weather, looks, messages (`packages/shared`)     |
-| `game/net`         | The connection, the clock, others' motion                                                              |
-| `game/characters`  | Animals: shapes, paint, faces, poses, clothes, what they hold                                          |
-| `game/island`      | Everything that stands on or around an island: ground, sea, plants, buildings, fires, decorations      |
-| `game/sky`         | Sun, moon, clouds, aurora, rain, snow, haze, lightning, particles in the air                            |
-| `game/creatures`   | Birds, butterflies, fish and all the others                                                            |
-| `game/doing`       | Fishing, cooking, snowballs, board games                                                               |
-| `game/sound`       | Sounds and what plays them                                                                             |
-| `game/ui`          | Theme, menus, chat, wheels, map, settings                                                              |
-| `made`             | Files made by converters, never by hand. Compressed `.res` and `.scn`                                  |
-| `tests`            | `godot --headless --path . --script tests/<name>.gd`, ends with exit code 0 or 1                       |
+| Folder            | What                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `game/shared`     | The rules the server knows too: land, movement, time, weather, looks, messages (`packages/shared`)             |
+| `game/net`        | The connection and the session, what the server says, the clock, others' motion, the chat, Discord             |
+| `game/play`       | What a camp is made of on the screen: the camera, avatars, where to sit, speed and quality                     |
+| `game/player`     | The player: `Player` moves, and has a `PlayerPart` for each thing they can be up to                            |
+| `game/world`      | Everyone and everything at the camp: `World` runs it, and has a `WorldPart` for each part of that              |
+| `game/characters` | Animals: shapes, paint, faces, poses, clothes, what they hold                                                  |
+| `game/island`     | Everything that stands on or around an island: ground, sea, plants, buildings, fires, decorations              |
+| `game/sky`        | Sun, moon, clouds, aurora, rain, snow, haze, lightning, particles in the air                                   |
+| `game/creatures`  | Birds, butterflies, fish and all the others                                                                    |
+| `game/doing`      | Fishing, cooking, snowballs                                                                                    |
+| `game/boards`     | Board games at the tables                                                                                      |
+| `game/benchmark`  | The benchmark in the settings, and its report                                                                  |
+| `game/pictures`   | The map and pictures of characters                                                                             |
+| `game/sound`      | Sounds and what plays them                                                                                     |
+| `game/ui`         | Theme, menus, chat, wheels, map, settings                                                                      |
+| `made`            | Files made by converters, never by hand. Compressed `.res` and `.scn`                                          |
+| `tests`           | `godot --headless --path . --script tests/<name>.gd`, ends with exit code 0 or 1. `bun tools/test.ts` runs all |
 
-`main.gd`, `online.gd`, `convert.gd` and the scenes at the top are the old engine test. They go once `game/main.tscn` can do all that.
+## Something new to wear, do, cook or play
+
+Many lists are there twice, once for the server and the website in `packages/shared/src` and once for the game in `game/shared`. Both
+are changed by hand, and `tests/looks.gd` and `tests/land.gd` compare them. The server gets anything new before the game does. `tests/complete.gd` says which
+names, icons, words and buttons are still missing in the game. Anything new to wear also needs a higher `LOOKS_VERSION`, see there.
 
 ## Shared by everyone
 

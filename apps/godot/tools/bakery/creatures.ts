@@ -1,10 +1,15 @@
 // bun tools/bakery/creatures.ts: the animals of an island, as Pawfire's own code makes them, with as many triangles as anyone can
 // tell. Writes raw/creatures.json and raw/creatures.bin, for creatures.gd to turn into made/creatures/creatures.res.
 import { mkdirSync } from 'node:fs';
-Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
+
+Reflect.set(globalThis, 'document', {
+  createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }),
+});
 const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${import.meta.dir}/original/game`;
-const { MeshoptSimplifier } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const { MeshoptSimplifier } = await import(
+  `${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`
+);
 const { landOf, EVERYONES_CAMP } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 const { moveTo } = await import(`${G}/here.ts`);
 const { Creatures } = await import(`${G}/creatures.ts`);
@@ -14,7 +19,11 @@ await MeshoptSimplifier.ready;
 const KINDS = ['butterflies', 'bees', 'ladybugs', 'dragonflies', 'birds', 'gulls'];
 /** How far off a shape may be, as a share of its size, and how far off normals, colors and what a wing turns around count as. */
 const ERROR = 0.006;
-const LOOKS: [name: string, size: number, weight: number][] = [['normal', 3, 0.02], ['color', 3, 1], ['wing', 2, 10]];
+const LOOKS: [name: string, size: number, weight: number][] = [
+  ['normal', 3, 0.02],
+  ['color', 3, 1],
+  ['wing', 2, 10],
+];
 
 moveTo(landOf(EVERYONES_CAMP));
 const creatures = new Creatures([{ x: 8, y: 2, z: 8 }]) as any;
@@ -39,19 +48,30 @@ for (const kind of KINDS) {
   let start = 0;
   for (const [name, width] of LOOKS) {
     const { array } = shape.getAttribute(name);
-    for (let i = 0; i < corners; i++) for (let k = 0; k < width; k++) values[i * each + start + k] = array[i * width + k];
+    for (let i = 0; i < corners; i++)
+      for (let k = 0; k < width; k++) values[i * each + start + k] = array[i * width + k];
     start += width;
   }
   const weights = LOOKS.flatMap(([, width, weight]) => Array(width).fill(weight));
-  const [index] = MeshoptSimplifier.simplifyWithAttributes(all, position, 3, values, each, weights, null, 0, ERROR, ['LockBorder']);
+  const [index] = MeshoptSimplifier.simplifyWithAttributes(all, position, 3, values, each, weights, null, 0, ERROR, [
+    'LockBorder',
+  ]);
   // Only the corners that are left
   const kept = [...new Set(index as Uint32Array)];
   const places = new Map(kept.map((corner, i) => [corner, i]));
   const take = (name: string, width: number) => {
     const { array } = shape.getAttribute(name);
-    return put(Float32Array.from(kept.flatMap((corner) => Array.from({ length: width }, (_, k) => array[corner * width + k]))));
+    return put(
+      Float32Array.from(kept.flatMap((corner) => Array.from({ length: width }, (_, k) => array[corner * width + k]))),
+    );
   };
-  header[kind] = { position: take('position', 3), normal: take('normal', 3), color: take('color', 3), wing: take('wing', 2), index: put(Uint32Array.from(index as Uint32Array, (corner) => places.get(corner)!)) };
+  header[kind] = {
+    position: take('position', 3),
+    normal: take('normal', 3),
+    color: take('color', 3),
+    wing: take('wing', 2),
+    index: put(Uint32Array.from(index as Uint32Array, (corner) => places.get(corner)!)),
+  };
   console.log(kind, all.length / 3, 'triangles, now', index.length / 3, 'with', kept.length, 'corners');
 }
 const RAW = `${import.meta.dir}/../../raw`;

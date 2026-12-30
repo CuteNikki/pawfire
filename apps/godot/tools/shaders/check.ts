@@ -3,11 +3,17 @@
 import { Glob } from 'bun';
 import { resolve } from 'node:path';
 
+import { GODOT } from '../godot';
+
 const ROOT = resolve(import.meta.dir, '../..');
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 export const RECORDING = `${ROOT}/made/shaders.bin`;
 /** What says which looks are recorded, and what of them is kept. */
-const RECORDER = ['tools/shaders/record.ts', 'tools/shaders/never.ts', 'tools/shaders/kind.ts', 'tools/shaders/benchmark.ts'];
+const RECORDER = [
+  'tools/shaders/record.ts',
+  'tools/shaders/never.ts',
+  'tools/shaders/kind.ts',
+  'tools/shaders/benchmark.ts',
+];
 
 /** Without comments and empty space, which change nothing about a shader. */
 const bare = (text: string) =>
@@ -21,7 +27,8 @@ const bare = (text: string) =>
 export async function sourceOf(root = ROOT) {
   const hasher = new Bun.CryptoHasher('sha256');
   const shaders = [...new Glob('game/**/*.{gdshader,gdshaderinc}').scanSync(root)].sort();
-  for (const path of [...shaders, ...RECORDER]) hasher.update(`${path}\n${bare(await Bun.file(`${root}/${path}`).text())}\n`);
+  for (const path of [...shaders, ...RECORDER])
+    hasher.update(`${path}\n${bare(await Bun.file(`${root}/${path}`).text())}\n`);
   const project = await Bun.file(`${root}/project.godot`).text();
   hasher.update(/^\[rendering\]$[\s\S]*?(?=^\[|$(?![\s\S]))/m.exec(project)?.[0].trim() ?? '');
   hasher.update(Bun.spawnSync([GODOT, '--version']).stdout.toString().trim());

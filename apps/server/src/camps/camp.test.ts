@@ -386,6 +386,40 @@ test('a hug takes two: one with open arms, and the one they are for close by', (
   expect(hugs(anna).length).toBe(2);
 });
 
+test('two who go up to each other for a hug get one, whoever is there first', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna', poseAt(SPAWN.x, SPAWN.z));
+  const ben = join('ben', poseAt(SPAWN.x + 0.5, SPAWN.z));
+  join('cleo', poseAt(SPAWN.x - 0.5, SPAWN.z));
+  const hugs = (inbox: ServerEvent[]) =>
+    inbox.filter((event) => event.type === 'emote' && event.emote === 'hug').length;
+  const goUp = (id: string, to: string) => camp.handle(id, { type: 'touch', touch: 'hug', to });
+  // Both have closed their arms on the way
+  goUp('anna', 'ben');
+  goUp('cleo', 'anna');
+  goUp('ben', 'cleo');
+  expect(hugs(anna)).toBe(0);
+  clock.now += 1500;
+  goUp('ben', 'anna');
+  expect([hugs(anna), hugs(ben)]).toEqual([2, 2]);
+  // Once, and only for a moment
+  goUp('anna', 'ben');
+  expect(hugs(anna)).toBe(2);
+  clock.now += 2500;
+  goUp('ben', 'anna');
+  expect(hugs(anna)).toBe(2);
+  // Whoever has gone somewhere else doesn't want it anymore
+  camp.handle('ben', { type: 'move', pose: poseAt(SPAWN.x + 0.6, SPAWN.z) });
+  goUp('anna', 'ben');
+  expect(hugs(anna)).toBe(2);
+  // Nor does whoever does something else by now
+  clock.now += 2500;
+  goUp('ben', 'anna');
+  camp.handle('ben', { type: 'emote', emote: 'dance' });
+  goUp('anna', 'ben');
+  expect(hugs(anna)).toBe(2);
+});
+
 test('pats reach whoever is close, whatever they are doing', () => {
   const { camp, join } = setup();
   const anna = join('anna', poseAt(SPAWN.x, SPAWN.z));

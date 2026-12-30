@@ -138,7 +138,7 @@ func _is_good(land: Land, things: Array[Prop], from: Vector2, seat: Dictionary, 
 	if _is_taken(seat, others) or not _is_clear(land, from, on, seat.y) or not _spots.fits(&"sit", seat): return false
 	seat.y = Surfaces.surface_at(land, on.x, on.y, seat.y, 0.0, things).height
 	# Also where they stop just short of it
-	var short: Vector2 = on - ahead * Player.ARRIVED_UP
+	var short: Vector2 = on - ahead * Resting.ARRIVED_UP
 	return Edges.dangles(Vector3(on.x, seat.y, on.y), seat.yaw) and Edges.dangles(Vector3(short.x, seat.y, short.y), seat.yaw)
 
 

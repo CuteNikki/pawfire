@@ -14,9 +14,9 @@ const HIPS := [Vector3(0, 0.05, 0), Vector3(0.19, 0.26, 0.17)]
 const EAR_LEANS := 0.3
 const EAR_AT := Vector3(0.25, 0.4, 0)
 
-var plain: Array[MultiMeshInstance3D] = [_make(true, Animal.IS_ONE), _make(false, Animal.IS_ONE)]
+var plain: Array[MultiMeshInstance3D] = [_make(true, Figure.IS_ONE), _make(false, Figure.IS_ONE)]
 # Of those with a light in their paw, which would shine on nothing but the inside of these
-var lit: Array[MultiMeshInstance3D] = [_make(true, Animal.HAS_LIGHT), _make(false, Animal.HAS_LIGHT)]
+var lit: Array[MultiMeshInstance3D] = [_make(true, Figure.HAS_LIGHT), _make(false, Figure.HAS_LIGHT)]
 # How many of both kinds there were the last time, which nobody knows at first
 var _before: Array[int] = [-1, -1]
 

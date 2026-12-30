@@ -177,6 +177,8 @@ func has_account() -> bool: return UiState.the.is_signed_in()
 func has_parties() -> bool: return UiState.the.account != &""
 # Tells them that they can't write ("chat") or talk ("voice"), if that's so
 func is_barred(_from: String) -> bool: return false
+# Whether they wrote so much to &"camp", &"friend" or &"party" just now that nobody would get more of it. Tells them so.
+func is_too_quick(_whom: StringName) -> bool: return false
 # What someone is to the player: "friend", "asking", "asked", "blocked" or ""
 func relation_to(_id: String) -> String: return ""
 # Whether the player just blocked someone, who may still be in their party

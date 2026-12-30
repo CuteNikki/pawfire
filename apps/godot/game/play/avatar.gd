@@ -500,7 +500,7 @@ func hear_all(ears: Vector3) -> void:
 	now.afloat = _state.floating
 	now.light = lamp.kind if lamp.on else &""
 	now.is_light_away = lamp.on and has_no_paws()
-	now.bell = animal.bell_speed
+	now.bell = animal.bell.speed
 	now.pats = animal.pats() if animal.is_patting() else 0
 	if now.pats: now.head = animal.head_top()
 	now.pats_how = &"stroke" if animal.pat_style() % 2 == 0 else &"pat"

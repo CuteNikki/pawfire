@@ -2,14 +2,15 @@
 // is, what's in it from low to high, and for those that go on whether their end fits their beginning. Ends with code 1 if one
 // of them is off.
 import { rm } from 'node:fs/promises';
+
+import { GODOT } from '../godot';
+import { master } from './mastering';
 import { RATE } from './original/sound/dsp';
 import { SOUND_NAMES } from './original/sound/recipes';
 import { PADDING } from './original/sound/recordings';
-import { master } from './mastering';
 import { decode, snake, variantsOf, wavOf } from './sounds';
 
 const ROOT = `${import.meta.dir}/../..`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** What Godot mixes at. */
 const HEARD = 48_000;
 const SIZE = 2048;
@@ -101,7 +102,11 @@ if (import.meta.main) {
         const loudest = Math.max(...there.map(({ power }) => power));
         there.forEach(({ at, power }, band) => {
           if (db(power) < db(loudest) - HIDDEN) return;
-          const [now, one, other] = [here, there, played].map((bands) => db(bands[band]!.power)) as [number, number, number];
+          const [now, one, other] = [here, there, played].map((bands) => db(bands[band]!.power)) as [
+            number,
+            number,
+            number,
+          ];
           const apart = Math.max(0, now - Math.max(one, other), Math.min(one, other) - now);
           if (apart > off.band) [off.band, off.at] = [apart, at];
         });
@@ -112,11 +117,14 @@ if (import.meta.main) {
         off.seam = Math.max(off.seam, Math.abs(whole.at(-1)! - whole[extra * 2]!) / usual);
       });
     }
-    const isOff = off.seconds > MOST.seconds || off.loudness > MOST.loudness || off.band > MOST.band || off.seam > MOST.seam;
+    const isOff =
+      off.seconds > MOST.seconds || off.loudness > MOST.loudness || off.band > MOST.band || off.seam > MOST.seam;
     if (isOff) isFine = false;
     for (const key of ['seconds', 'loudness', 'band', 'seam'] as const) worst[key] = Math.max(worst[key], off[key]);
     const { seconds, loudness, band, at, seam } = off;
-    console.log(`${isOff ? 'OFF ' : 'fine'} ${snake(name).padEnd(15)} ${(seconds * 1000).toFixed(1)} ms, ${loudness.toFixed(2)} dB, ${band.toFixed(2)} dB at ${at.toFixed(0)} Hz${loops ? `, starts over with ${seam.toFixed(1)} of its largest step` : ''}`);
+    console.log(
+      `${isOff ? 'OFF ' : 'fine'} ${snake(name).padEnd(15)} ${(seconds * 1000).toFixed(1)} ms, ${loudness.toFixed(2)} dB, ${band.toFixed(2)} dB at ${at.toFixed(0)} Hz${loops ? `, starts over with ${seam.toFixed(1)} of its largest step` : ''}`,
+    );
   }
   console.log('at the most:', worst);
   process.exit(isFine ? 0 : 1);

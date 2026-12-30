@@ -33,7 +33,13 @@ interface Care {
   evens?: boolean;
 }
 /** Steps are heard the most of all. */
-const STEP: Care = { tone: [['below', 130, -4], ['above', 4500, -3]], space: 0.8 };
+const STEP: Care = {
+  tone: [
+    ['below', 130, -4],
+    ['above', 4500, -3],
+  ],
+  space: 0.8,
+};
 const BRIGHT: Care = { tone: [['above', 5000, -5]], space: 0.5 };
 const SNOWBALL: Care = { tone: [['above', 4500, -2]], space: 0.6 };
 const WATER: Care = { space: 0.45 };
@@ -41,14 +47,32 @@ const RECORDED: Care = { space: 0.35 };
 const CARE: Record<string, Care> = {
   wrong: { warms: 2 },
   close: { warms: 0.5 },
-  grass: { tone: [['above', 3800, -5], ['below', 300, 3]], space: 0.8 },
+  grass: {
+    tone: [
+      ['above', 3800, -5],
+      ['below', 300, 3],
+    ],
+    space: 0.8,
+  },
   dirt: STEP,
   sand: { tone: [['above', 4500, -4]], space: 0.8 },
   wetSand: STEP,
   snow: { tone: [['above', 4500, -3]], space: 0.6 },
   tentFloor: { tone: [['below', 130, -5]], space: 0.4 },
-  wood: { tone: [['below', 150, -8], ['above', 5000, -2]], space: 0.9 },
-  stone: { tone: [['below', 150, -9], ['above', 5000, -2]], space: 0.9 },
+  wood: {
+    tone: [
+      ['below', 150, -8],
+      ['above', 5000, -2],
+    ],
+    space: 0.9,
+  },
+  stone: {
+    tone: [
+      ['below', 150, -9],
+      ['above', 5000, -2],
+    ],
+    space: 0.9,
+  },
   landing: { tone: [['above', 220, 9]], space: 0.7 },
   jump: { space: 0.6 },
   wade: WATER,
@@ -153,8 +177,11 @@ function asHeard(samples: Samples, rate: number): Samples {
   const middle = high ** 0.4996667741545416;
   const a0 = 1 + k / q + k * k;
   const lifted = run(samples, [
-    (high + (middle * k) / q + k * k) / a0, (2 * (k * k - high)) / a0, (high - (middle * k) / q + k * k) / a0,
-    (2 * (k * k - 1)) / a0, (1 - k / q + k * k) / a0,
+    (high + (middle * k) / q + k * k) / a0,
+    (2 * (k * k - high)) / a0,
+    (high - (middle * k) / q + k * k) / a0,
+    (2 * (k * k - 1)) / a0,
+    (1 - k / q + k * k) / a0,
   ]);
   const k2 = tan((PI * 38.13547087602444) / rate);
   const q2 = 0.5003270373238773;
@@ -168,7 +195,8 @@ export function loudnessOf(ears: readonly Samples[], rate: number, goesOn: boole
   const window = Math.round(WINDOW * rate);
   const sums = new Float64Array(length + 1);
   const heard = ears.map((ear) => asHeard(ear, rate));
-  for (let i = 0; i < length; i++) sums[i + 1] = sums[i]! + heard.reduce((sum, ear) => sum + ear[i]! ** 2, 0) * (2 / ears.length);
+  for (let i = 0; i < length; i++)
+    sums[i + 1] = sums[i]! + heard.reduce((sum, ear) => sum + ear[i]! ** 2, 0) * (2 / ears.length);
   if (goesOn) return -0.691 + decibels(sums[length]! / length);
   let most = 0;
   for (let i = 0; i <= length; i += 64) most = max(most, sums[min(length, i + window)]! - sums[i]!);
@@ -210,15 +238,23 @@ function evened(ears: readonly Samples[], rate: number): Samples[] {
   const length = ears[0]!.length;
   const half = Math.round((EVENS_OVER * rate) / 2);
   const sums = new Float64Array(length * 3 + 1);
-  for (let i = 0; i < length * 3; i++) sums[i + 1] = sums[i]! + ears.reduce((sum, ear) => sum + ear[i % length]! ** 2, 0);
+  for (let i = 0; i < length * 3; i++)
+    sums[i + 1] = sums[i]! + ears.reduce((sum, ear) => sum + ear[i % length]! ** 2, 0);
   const usual = sums[length]! / length;
   const by = new Float32Array(length);
-  for (let i = 0; i < length; i++) by[i] = (usual / max(1e-12, (sums[length + i + half]! - sums[length + i - half]!) / (half * 2))) ** (EVENS_BY / 2);
+  for (let i = 0; i < length; i++)
+    by[i] = (usual / max(1e-12, (sums[length + i + half]! - sums[length + i - half]!) / (half * 2))) ** (EVENS_BY / 2);
   return ears.map((ear) => ear.map((sample, i) => sample * by[i]!));
 }
 
 /** A clearing: what comes back from the ground and the closest trees, in seconds and how much of it, and all others after that. */
-const NEAR = [[0.013, 0.3], [0.021, -0.24], [0.034, 0.2], [0.049, -0.15], [0.067, 0.11]] as const;
+const NEAR = [
+  [0.013, 0.3],
+  [0.021, -0.24],
+  [0.034, 0.2],
+  [0.049, -0.15],
+  [0.067, 0.11],
+] as const;
 const FAR = { from: 0.03, until: 0.34, fades: 0.075, count: 340, share: 0.05 };
 const SPACE_FROM = 220;
 const SPACE_UNTIL = 3200;
@@ -248,10 +284,18 @@ function warm(ear: Samples, by: number): Samples {
 }
 
 const soften = (sample: number) =>
-  abs(sample) <= PEAKS ? sample : Math.sign(sample) * (PEAKS + (0.98 - PEAKS) * tanh((abs(sample) - PEAKS) / (0.98 - PEAKS)));
+  abs(sample) <= PEAKS
+    ? sample
+    : Math.sign(sample) * (PEAKS + (0.98 - PEAKS) * tanh((abs(sample) - PEAKS) / (0.98 - PEAKS)));
 
 /** All variants of a sound, each with one or two ears, as they are in the game. `isMade` is for those that code made. */
-export function master(name: string, variants: readonly Samples[][], rate: number, goesOn: boolean, isMade: boolean): Samples[][] {
+export function master(
+  name: string,
+  variants: readonly Samples[][],
+  rate: number,
+  goesOn: boolean,
+  isMade: boolean,
+): Samples[][] {
   const { tone = [], space = 0, warms = 0, widens = false, evens = false } = CARE[name] ?? {};
   const shaped = variants.map((ears) => {
     const all = ears.map((ear, side) => {

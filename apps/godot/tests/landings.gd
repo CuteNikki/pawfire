@@ -51,7 +51,7 @@ func run() -> void:
 func _head_high(species: String) -> float:
 	var animal := _make(species)
 	for i in 30: animal.update(Animal.State.new(), FRAME)
-	var high := animal._head.origin.y
+	var high := animal.trunk.head.origin.y
 	animal.free()
 	return high
 
@@ -89,16 +89,16 @@ func _lands(species: String, high: float, way: int, speed: float, room := INF) -
 		animal.update(state, FRAME)
 		if not i and way >= 0: animal._landing.take(_way(way), way >= BENT)
 		found.hard = maxf(found.hard, animal._landing.hard)
-		found.low = minf(found.low, animal._head.origin.y)
-		found.head = minf(found.head, CharacterShapes.lowest("head", animal._head))
+		found.low = minf(found.low, animal.trunk.head.origin.y)
+		found.head = minf(found.head, CharacterShapes.lowest("head", animal.trunk.head))
 		found.paws = minf(found.paws, minf(animal.paw_spot(true).y, animal.paw_spot(false).y))
-		if usual - animal._head.origin.y > (MUCH if way >= BENT else KNEES) / 2.0: found.felt += FRAME
+		if usual - animal.trunk.head.origin.y > (MUCH if way >= BENT else KNEES) / 2.0: found.felt += FRAME
 		if i < SETTLED / FRAME: found.leans = maxf(found.leans, animal.pose.lean + animal.pose.chest_lean)
-		found.ahead = maxf(found.ahead, animal._head.origin.z)
+		found.ahead = maxf(found.ahead, animal.trunk.head.origin.z)
 		# Some fidget soon after
-		if i > SETTLED / FRAME: found.up = minf(found.up, usual - animal._head.origin.y)
-		var now: Array[Vector3] = [animal._hips * (animal._left_leg * (animal._left_foot * LegJoints.SOLE)), animal._hips * (animal._right_leg * (animal._right_foot * LegJoints.SOLE))]
-		if before and i > 4: for k in 2: if maxf(now[k].y, before[k].y) < Animal.GAP + STANDS: found.slides = maxf(found.slides, Vector2(now[k].x - before[k].x, now[k].z - before[k].z).length())
+		if i > SETTLED / FRAME: found.up = minf(found.up, usual - animal.trunk.head.origin.y)
+		var now: Array[Vector3] = [animal.trunk.hips * (animal.left_leg.place * (animal.left_leg.foot * LegJoints.SOLE)), animal.trunk.hips * (animal.right_leg.place * (animal.right_leg.foot * LegJoints.SOLE))]
+		if before and i > 4: for k in 2: if maxf(now[k].y, before[k].y) < Trunk.GAP + STANDS: found.slides = maxf(found.slides, Vector2(now[k].x - before[k].x, now[k].z - before[k].z).length())
 		before = now
 	animal.free()
 	return found
@@ -169,7 +169,7 @@ func _gets_wet() -> void:
 		animal.has_floatie = has_ring
 		var state := Animal.State.new()
 		for i in 60: animal.update(state, FRAME)
-		var usual := animal._hips.origin.y
+		var usual := animal.trunk.hips.origin.y
 		var deep := 0.28 if has_ring else 0.55
 		var falls := 0.0
 		animal.position.y = SHOULDER_HIGH
@@ -190,7 +190,7 @@ func _gets_wet() -> void:
 			state.floating = has_ring and state.grounded
 			if state.floating: state.depth = INF
 			animal.update(state, FRAME)
-			var hips := animal.position.y + animal._hips.origin.y
+			var hips := animal.position.y + animal.trunk.hips.origin.y
 			if before < INF:
 				var goes := (hips - before) / FRAME
 				if speed < INF and animal.position.y < 0.0 and i > 24: stops = maxf(stops, absf(goes - speed))

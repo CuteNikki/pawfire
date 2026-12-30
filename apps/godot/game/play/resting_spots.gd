@@ -521,7 +521,7 @@ static func _shape_of(animal: Animal, kind: StringName) -> Shape:
 		&"lieBack": how = "back"
 		&"lieLeft", &"lieRight", &"sleep": how = "side"
 		&"rise": how = "rise"
-	return _shape_for(how, animal.look.species, animal._hat, animal.has_floatie)
+	return _shape_for(how, animal.look.species, animal.trunk.hat, animal.has_floatie)
 
 
 static func _shape_for(how: String, species: String, hat: String, has_ring: bool) -> Shape:

@@ -18,7 +18,9 @@ const CLOTH_BENDS = 0.07;
 /** And around whoever wears it: a flat hem would be joined right across from one side to the other, and cut through the legs of someone who sits. */
 const HEM_BENDS = 0.1;
 const HEM_WIDE = 0.25;
-const { MeshoptSimplifier } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const { MeshoptSimplifier } = await import(
+  `${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`
+);
 await MeshoptSimplifier.ready;
 
 /** The triangles that have a corner that isn't hidden. */
@@ -35,10 +37,19 @@ export function seenOf(index: ArrayLike<number>, isHidden: (corner: number) => b
  * As few triangles as it takes, for shapes that are off by `error` metres at most. `hangs` is how far down cloth each corner is,
  * from 0 to 1, `covers` how far outside of things that it comes out of, and `care` how much more it matters there how round it is.
  */
-export function slim(shape: Shape, index: Uint32Array, error: number, hangs?: (corner: number) => number, covers: Field[] = [], care: (x: number, y: number, z: number) => number = () => 1) {
+export function slim(
+  shape: Shape,
+  index: Uint32Array,
+  error: number,
+  hangs?: (corner: number) => number,
+  covers: Field[] = [],
+  care: (x: number, y: number, z: number) => number = () => 1,
+) {
   const position = Float32Array.from(shape.getAttribute('position').array);
   const count = position.length / 3;
-  const [normal, own, fold, piece] = ['normal', 'own', 'fold', 'piece'].map((name) => shape.getAttribute(name).array) as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
+  const [normal, own, fold, piece] = ['normal', 'own', 'fold', 'piece'].map(
+    (name) => shape.getAttribute(name).array,
+  ) as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
   const each = 9 + covers.length;
   const known = new Float32Array(count * each);
   for (let i = 0; i < count; i++) {
@@ -48,16 +59,33 @@ export function slim(shape: Shape, index: Uint32Array, error: number, hangs?: (c
     const round = WEIGHTS.normal * care(...spot);
     for (let k = 0; k < 3; k++) {
       known[i * each + k] = normal[i * 3 + k]! * round;
-      known[i * each + 3 + k] = isHead ? Math.max(-EDGE.near, Math.min(EDGE.near, own[i * 4 + k]!)) * EDGE.weight : own[i * 4 + k]! * WEIGHTS.own;
+      known[i * each + 3 + k] = isHead
+        ? Math.max(-EDGE.near, Math.min(EDGE.near, own[i * 4 + k]!)) * EDGE.weight
+        : own[i * 4 + k]! * WEIGHTS.own;
     }
     known[i * each + 6] = fold[i]! * WEIGHTS.fold;
     const along = ARM.pieces.includes(piece[i]!) ? Math.min(1, Math.max(0, position[i * 3 + 1]! / ARM.wrist)) : 0;
     const down = hangs?.(i) ?? 0;
     known[i * each + 7] = 4 * along * (1 - along) * ARM.bend + 4 * down * (1 - down) * CLOTH_BENDS;
-    known[i * each + 8] = (down * (spot[0] ** 2 + spot[2] ** 2)) / HEM_WIDE * HEM_BENDS;
-    covers.forEach((field, k) => (known[i * each + 9 + k] = Math.max(-COMES_OUT.near, Math.min(COMES_OUT.near, field(...spot))) * COMES_OUT.weight));
+    known[i * each + 8] = ((down * (spot[0] ** 2 + spot[2] ** 2)) / HEM_WIDE) * HEM_BENDS;
+    covers.forEach(
+      (field, k) =>
+        (known[i * each + 9 + k] =
+          Math.max(-COMES_OUT.near, Math.min(COMES_OUT.near, field(...spot))) * COMES_OUT.weight),
+    );
   }
   // It measures those as a share of the size of the shape
   const size = MeshoptSimplifier.getScale(position, 3);
-  return MeshoptSimplifier.simplifyWithAttributes(index, position, 3, known, each, Array(each).fill(1 / size), null, 0, error, ['ErrorAbsolute'])[0] as Uint32Array;
+  return MeshoptSimplifier.simplifyWithAttributes(
+    index,
+    position,
+    3,
+    known,
+    each,
+    Array(each).fill(1 / size),
+    null,
+    0,
+    error,
+    ['ErrorAbsolute'],
+  )[0] as Uint32Array;
 }

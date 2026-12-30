@@ -38,14 +38,14 @@ func _looks_right(does: StringName, by: float) -> void:
 	var before: Array[Vector3] = []
 	var most := [0.0, 0.0, 0.0]
 	var up := 0.0
-	var still := animal._hips.origin.y
+	var still := animal.trunk.hips.origin.y
 	for i in 150:
 		animal.rotation.y = scoots.turn(animal.rotation.y, by, FRAME, does != &"sit")
 		animal.update(one.state, FRAME)
-		var now: Array[Vector3] = [animal.paw_spot(true), animal.paw_spot(false), animal.global_transform * (animal._head * Vector3.ZERO)]
+		var now: Array[Vector3] = [animal.paw_spot(true), animal.paw_spot(false), animal.global_transform * (animal.trunk.head * Vector3.ZERO)]
 		if before: for part in 3: most[part] = maxf(most[part], now[part].distance_to(before[part]))
 		before = now
-		up = maxf(up, animal._hips.origin.y - still)
+		up = maxf(up, animal.trunk.hips.origin.y - still)
 	animal.free()
 	var name_ := "%s by %.1f" % [does, by]
 	is_true(most[0] <= PAW and most[1] <= PAW, "%s: a paw jumps %.1f cm" % [name_, maxf(most[0], most[1]) * 100.0])

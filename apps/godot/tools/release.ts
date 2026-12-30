@@ -11,7 +11,11 @@ const ROOT = resolve(import.meta.dir, '..');
 const OUT = `${ROOT}/build/release`;
 const KEY = process.env.PAWFIRE_KEY ?? `${process.env.HOME}/.config/pawfire/update-key.pem`;
 /** By how the program calls the system. The one for Macs has its game next to it, and is only there if export.sh could make it. */
-const PROGRAMS = { linux: 'Pawfire.x86_64', windows: 'Pawfire.exe', macos: 'Pawfire.app/Contents/Resources/Pawfire.pck' };
+const PROGRAMS = {
+  linux: 'Pawfire.x86_64',
+  windows: 'Pawfire.exe',
+  macos: 'Pawfire.app/Contents/Resources/Pawfire.pck',
+};
 /** The end of a program that has its game with it: how long that is, and these letters. */
 const MAGIC = 'GDPC';
 const END = 12;

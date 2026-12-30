@@ -23,12 +23,26 @@ export async function openDatabase(name: string, port: number) {
   for (let tries = 0; tries < 50 && docker('container', 'inspect', name).success; tries++) await Bun.sleep(100);
   const options = { POSTGRES_USER: 'pawfire', POSTGRES_PASSWORD: PASSWORD, POSTGRES_DB: 'pawfire' };
   const { success, stderr } = docker(
-    'run', '-d', '--rm', '--name', name, '-v', `${name}:/var/lib/postgresql`, '-p', `127.0.0.1:${port}:5432`,
-    ...Object.entries(options).flatMap(([key, value]) => ['-e', `${key}=${value}`]), 'postgres:18-alpine',
+    'run',
+    '-d',
+    '--rm',
+    '--name',
+    name,
+    '-v',
+    `${name}:/var/lib/postgresql`,
+    '-p',
+    `127.0.0.1:${port}:5432`,
+    ...Object.entries(options).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+    'postgres:18-alpine',
   );
   if (!success) throw new Error(String(stderr));
   // The very first time it starts twice, and only the second one listens to more than what's inside
-  for (let tries = 0; tries < 300 && !docker('exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'pawfire').success; tries++) await Bun.sleep(100);
+  for (
+    let tries = 0;
+    tries < 300 && !docker('exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'pawfire').success;
+    tries++
+  )
+    await Bun.sleep(100);
   return `postgres://pawfire:${PASSWORD}@127.0.0.1:${port}/pawfire`;
 }
 
@@ -38,7 +52,8 @@ export const openDiscord = () =>
     port: 0,
     hostname: '127.0.0.1',
     routes: {
-      '/api/oauth2/token': async (request) => Response.json({ access_token: (await request.formData()).get('code'), token_type: 'Bearer' }),
+      '/api/oauth2/token': async (request) =>
+        Response.json({ access_token: (await request.formData()).get('code'), token_type: 'Bearer' }),
       '/api/users/@me': (request) => {
         const id = request.headers.get('Authorization')?.replace('Bearer ', '');
         const one = PEOPLE.find((person) => person.id === id);
@@ -47,7 +62,9 @@ export const openDiscord = () =>
     },
   });
 
-const page = (state: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Who are you?</title>
+const page = (
+  state: string,
+) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Who are you?</title>
 <style>body{font:600 16px system-ui;background:#2b2030;color:#fff6ea;display:grid;place-content:center;min-height:100dvh;margin:0;gap:12px;padding:16px}h1{font-size:22px;margin:0}
 a{display:block;padding:14px 18px;border-radius:12px;background:#43354a;color:inherit;text-decoration:none}a:hover{background:#b84f1e}small{display:block;font-weight:400;opacity:.75}</style>
 <h1>Who are you?</h1><p style="margin:0;font-weight:400">In place of Discord, only on this test server.</p>
@@ -63,14 +80,25 @@ export function ways(server: string, publicUrl: string, discordUrl: string) {
     headers.delete('Host');
     headers.set('Accept-Encoding', 'identity');
     if (headers.get('Origin') === `${protocol}//${host}`) headers.set('Origin', publicUrl);
-    headers.set('Cookie', cookiesOf(request).filter((one) => one.startsWith(OURS)).map((one) => one.slice(OURS.length)).join('; '));
+    headers.set(
+      'Cookie',
+      cookiesOf(request)
+        .filter((one) => one.startsWith(OURS))
+        .map((one) => one.slice(OURS.length))
+        .join('; '),
+    );
     return headers;
   };
   async function ask(request: Request) {
     const { pathname, search, searchParams, protocol, host } = new URL(request.url);
-    if (pathname === PICKER) return new Response(page(searchParams.get('state') ?? ''), { headers: { 'Content-Type': 'text/html;charset=utf-8' } });
+    if (pathname === PICKER)
+      return new Response(page(searchParams.get('state') ?? ''), {
+        headers: { 'Content-Type': 'text/html;charset=utf-8' },
+      });
     const answer = await fetch(`${server}${pathname}${search}`, {
-      method: request.method, headers: headersFor(request), redirect: 'manual',
+      method: request.method,
+      headers: headersFor(request),
+      redirect: 'manual',
       body: request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer(),
     });
     const headers = new Headers(answer.headers);
@@ -81,7 +109,8 @@ export function ways(server: string, publicUrl: string, discordUrl: string) {
       const next = new URL(to, publicUrl);
       const own = `${protocol}//${host}`;
       if (next.origin === new URL(discordUrl).origin) headers.set('Location', `${own}${PICKER}${next.search}`);
-      else if (next.origin === publicUrl) headers.set('Location', `${own}${next.pathname === '/' ? GODOT : next.pathname}${next.search}`);
+      else if (next.origin === publicUrl)
+        headers.set('Location', `${own}${next.pathname === '/' ? GODOT : next.pathname}${next.search}`);
     }
     return new Response(answer.body, { status: answer.status, headers });
   }

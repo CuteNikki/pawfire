@@ -12,7 +12,6 @@ export const C = {
   night: '#2f2a52',
   dusk: '#453a6b',
   plum: '#5b4079',
-  pine: '#24384a',
   toast: '#c97b3d',
   char: '#8a4b2a',
   wood: '#8a5a3c',
@@ -20,8 +19,8 @@ export const C = {
 
 export const line = (width = 14) =>
   `stroke="${INK}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"`;
-export const shape = (d: string, fill: string, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
-export const oval = (x: number, y: number, rx: number, ry: number, fill: string, more = '') =>
+const shape = (d: string, fill: string, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+const oval = (x: number, y: number, rx: number, ry: number, fill: string, more = '') =>
   `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
 const group = (transform: string, ...inside: string[]) => `<g transform="${transform}">${inside.join('')}</g>`;
 
@@ -39,7 +38,7 @@ export function drop(x: number, y: number, size: number, turn = 0, width = 14, f
 }
 
 /** Eyes, nose, mouth and cheeks as the characters have them, around the nose at x, y. */
-export function face(x: number, y: number, s: number, nose: string = C.ember) {
+function face(x: number, y: number, s: number, nose: string = C.ember) {
   const eye = (side: number) =>
     group(
       `translate(${side * 62} -14)`,
@@ -115,18 +114,15 @@ export function mallow() {
   );
 }
 
-/** A shape as a marshmallow gets it over a fire: brown along its upper edges, and lighter further in. */
-export const toasted = (one: string, id: string, brown: number, light: number, more = '') =>
-  `<clipPath id="${id}">${one}</clipPath><g clip-path="url(#${id})"><g fill="${C.toast}">${one}</g><g fill="#eebd80" transform="translate(0 ${brown})">${one}</g><g fill="${CREAM}" transform="translate(0 ${light})">${one}</g>${more}</g>`;
-
-export const PAD =
+const PAD =
   'M256 262C312 262 344 306 372 342 402 380 384 440 332 440 302 440 284 428 256 428 228 428 210 440 180 440 128 440 110 380 140 342 168 306 200 262 256 262Z';
-export const TOES = [
+const TOES = [
   [110, 246, 45, 60, -24],
   [195, 152, 51, 69, -8],
   [317, 152, 51, 69, 8],
   [402, 246, 45, 60, 24],
 ] as const;
+
 /** The logo: a plain paw, or one that glows like a fire. Its line goes around the outside, `edge` wide and `deep` lower, as the letters have it. */
 export function paw({ edge = 0, deep = 0, lit = false } = {}) {
   const parts = [

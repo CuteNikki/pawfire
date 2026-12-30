@@ -12,7 +12,7 @@ extends Node3D
 #
 # `kind` is what to hear, while `is_out`, and `at` is where that comes from. `strength` is how bright it is, from 0 to 1.
 
-# How long it takes to get it out and to put it away, in seconds. It's gone about when the paw is down, see `Animal.LETS_GO`.
+# How long it takes to get it out and to put it away, in seconds. It's gone about when the paw is down, see `Arm.LETS_GO`.
 const DRAW_OUT := 0.55
 const DRAW_AWAY := 0.6
 # From where on it shines on the way out. On the way back it goes out first, and only then the paw goes down.

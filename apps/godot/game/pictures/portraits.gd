@@ -56,9 +56,9 @@ func _process(_seconds: float) -> void:
 	if _shown != name:
 		_shown = name
 		_animal.set_look(look)
-		_animal.set_studio(IN_STUDIO)
+		_animal.figure.set_studio(IN_STUDIO)
 	# It looks like the one before until its shape is made
-	if not _animal.has_its_shape(): return
+	if not _animal.figure.has_its_shape(): return
 	_taken_at = ServerClock.here()
 	_frame(look)
 	take(name)

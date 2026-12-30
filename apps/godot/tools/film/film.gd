@@ -218,8 +218,8 @@ func _come_back() -> void:
 	for id: String in now:
 		var animal: Animal = world.others[id].animal
 		var poses: Dictionary = _before[again][id]
-		for bone in animal._skeleton.get_bone_count():
-			animal._skeleton.set_bone_pose(bone, _between(now[id].bones[bone], poses.bones[bone], part))
+		for bone in animal.figure.skeleton.get_bone_count():
+			animal.figure.skeleton.set_bone_pose(bone, _between(now[id].bones[bone], poses.bones[bone], part))
 		for node: Node3D in now[id].nodes: if poses.nodes.has(node): node.transform = _between(now[id].nodes[node], poses.nodes[node], part)
 		for mesh: MeshInstance3D in now[id].shapes:
 			for shape: String in now[id].shapes[mesh]:
@@ -253,7 +253,7 @@ func _all_poses() -> Dictionary:
 	var all := {}
 	for id: String in world.others:
 		var avatar: Avatar = world.others[id]
-		var skeleton := avatar.animal._skeleton
+		var skeleton := avatar.animal.figure.skeleton
 		var one := { bones = [], nodes = {}, shapes = {}, face = [avatar.animal._face._eyes, avatar.animal._face._mouth] }
 		for bone in skeleton.get_bone_count(): one.bones.append(skeleton.get_bone_pose(bone))
 		for node: Node3D in [avatar] + avatar.find_children("*", "Node3D", true, false):

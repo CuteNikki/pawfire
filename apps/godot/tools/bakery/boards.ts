@@ -11,7 +11,9 @@ mkdirSync(OUT, { recursive: true });
 Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {} }) });
 
 const THREE = await import(`${import.meta.dir}/../node_modules/three`);
-const { MeshoptSimplifier } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const { MeshoptSimplifier } = await import(
+  `${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`
+);
 await MeshoptSimplifier.ready;
 const at = (name: string) => import(`${G}/${name}.ts`);
 const { moveTo } = await at('here');
@@ -44,7 +46,12 @@ interface Shape {
   index: number[];
 }
 
-function simpler(index: Uint32Array, position: Float32Array, seen: { array: Float32Array; weight: number }[], error: number): Uint32Array {
+function simpler(
+  index: Uint32Array,
+  position: Float32Array,
+  seen: { array: Float32Array; weight: number }[],
+  error: number,
+): Uint32Array {
   if (index.length < FEW * 3) return index;
   const corners = position.length / 3;
   const each = seen.length * 3;
@@ -54,7 +61,9 @@ function simpler(index: Uint32Array, position: Float32Array, seen: { array: Floa
   });
   const scale = MeshoptSimplifier.getScale(position, 3);
   const weights = seen.flatMap(({ weight }) => Array(3).fill(weight / scale));
-  return MeshoptSimplifier.simplifyWithAttributes(index, position, 3, values, each, weights, null, 0, error, ['ErrorAbsolute'])[0];
+  return MeshoptSimplifier.simplifyWithAttributes(index, position, 3, values, each, weights, null, 0, error, [
+    'ErrorAbsolute',
+  ])[0];
 }
 
 /** Everything below `root` as one shape, along with its lines. `own` is the color that comes from whose piece it is. */
@@ -64,7 +73,8 @@ function shapeOf(root: any, error: number, own?: any): Shape {
   root.traverse((mesh: any) => {
     if (!mesh.isMesh) return;
     let geometry = mesh.geometry.clone();
-    for (const name of Object.keys(geometry.attributes)) if (!['position', 'normal', 'color'].includes(name)) geometry.deleteAttribute(name);
+    for (const name of Object.keys(geometry.attributes))
+      if (!['position', 'normal', 'color'].includes(name)) geometry.deleteAttribute(name);
     geometry = joinCorners(geometry) ?? geometry;
     geometry.applyMatrix4(mesh.matrixWorld);
     const position = Float32Array.from(geometry.getAttribute('position').array);
@@ -77,7 +87,15 @@ function shapeOf(root: any, error: number, own?: any): Shape {
     for (let i = 0; i < count; i++)
       color.set(vertexColors ? [colors.getX(i), colors.getY(i), colors.getZ(i)] : [whole.r, whole.g, whole.b], i * 3);
     const all = Uint32Array.from(geometry.index.array);
-    const less = simpler(all, position, [{ array: normal, weight: LOOKS.normal * (error === ERRORS.coarse ? ROUGH : 1) }, { array: color, weight: line ? 0 : LOOKS.color }], error);
+    const less = simpler(
+      all,
+      position,
+      [
+        { array: normal, weight: LOOKS.normal * (error === ERRORS.coarse ? ROUGH : 1) },
+        { array: color, weight: line ? 0 : LOOKS.color },
+      ],
+      error,
+    );
     const places = new Map<number, number>();
     const put = (corner: number) => {
       let place = places.get(corner);
@@ -114,9 +132,20 @@ function lower(geometry: any) {
   geometry.userData.isLower = true;
 }
 const shapes: Record<string, Shape> = {};
-const report = (name: string) => console.log(name, shapes[name]!.index.length / 3, 'triangles', shapes[name]!.places.length / 3, 'corners');
-const PIECES: [game: string, letters: string][] = [['ticTacToe', 'Oo'], ['connectFour', 'O'], ['checkers', 'MK'], ['chess', 'PRNBQK']];
-const FIRST: Record<string, string> = { ticTacToe: '#e2674a', connectFour: '#e2674a', checkers: '#f7e8c8', chess: '#f7e8c8' };
+const report = (name: string) =>
+  console.log(name, shapes[name]!.index.length / 3, 'triangles', shapes[name]!.places.length / 3, 'corners');
+const PIECES: [game: string, letters: string][] = [
+  ['ticTacToe', 'Oo'],
+  ['connectFour', 'O'],
+  ['checkers', 'MK'],
+  ['chess', 'PRNBQK'],
+];
+const FIRST: Record<string, string> = {
+  ticTacToe: '#e2674a',
+  connectFour: '#e2674a',
+  checkers: '#f7e8c8',
+  chess: '#f7e8c8',
+};
 for (const [game, letters] of PIECES)
   for (const letter of letters) {
     const own = new THREE.Color(letter === 'o' ? '#4f93a8' : FIRST[game]);
@@ -126,7 +155,8 @@ for (const [game, letters] of PIECES)
       if (letter === 'O' && game === 'ticTacToe') lower(piece.geometry);
       const name = `${game} ${game === 'ticTacToe' ? (letter === 'O' ? 'cross' : 'ring') : letter.toLowerCase()} ${how}`;
       shapes[name] = shapeOf(piece, error, own);
-      if (!shapes[name].paints.some((one, i) => i % 4 === 3 && one === KINDS.own)) throw new Error(`${name} has nobody's color`);
+      if (!shapes[name].paints.some((one, i) => i % 4 === 3 && one === KINDS.own))
+        throw new Error(`${name} has nobody's color`);
       report(name);
     }
   }
@@ -161,13 +191,18 @@ function rack(corners: number) {
   made.remove(...walls);
   for (const [i, { material }] of walls.entries()) {
     const shape = new THREE.ExtrudeGeometry(wall, { depth: thin, bevelEnabled: false, curveSegments: corners / 2 });
-    made.add(outlined(shape.translate(0, 0, (i ? 1 : -1) * (RACK.thick / 2 - thin / 2) - thin / 2), material, fineLine, true));
+    made.add(
+      outlined(shape.translate(0, 0, (i ? 1 : -1) * (RACK.thick / 2 - thin / 2) - thin / 2), material, fineLine, true),
+    );
   }
   return made;
 }
 // Its shadow is that of a single sheet, which the sun may see from either side. Less light comes through two walls with room
 // between them, so the holes are smaller.
-const sheet = new THREE.Mesh(new THREE.ShapeGeometry(wallOf(RACK.hole * SHADOW_HOLES), HOLES.coarse / 2), new THREE.MeshBasicMaterial());
+const sheet = new THREE.Mesh(
+  new THREE.ShapeGeometry(wallOf(RACK.hole * SHADOW_HOLES), HOLES.coarse / 2),
+  new THREE.MeshBasicMaterial(),
+);
 const behind = new THREE.Mesh(sheet.geometry.clone(), sheet.material);
 const corners = behind.geometry.index.array;
 for (let i = 0; i < corners.length; i += 3) [corners[i], corners[i + 1]] = [corners[i + 1], corners[i]];
@@ -183,6 +218,7 @@ for (const [game] of PIECES)
   }
 // Close enough to the real ones, and far easier to pack
 const round = (values: number[], steps: number) => values.map((value) => Math.round(value * steps) / steps);
-for (const shape of Object.values(shapes)) Object.assign(shape, { places: round(shape.places, 16384), normals: round(shape.normals, 64) });
+for (const shape of Object.values(shapes))
+  Object.assign(shape, { places: round(shape.places, 16384), normals: round(shape.normals, 64) });
 await Bun.write(`${OUT}/boards.json`, JSON.stringify(shapes));
 process.exit();

@@ -48,7 +48,7 @@ func foot(held: Dictionary) -> PackedVector3Array:
 	for i in STEPS: animal.update(state, STEP)
 	var all := PackedVector3Array()
 	var bones: Array[Transform3D] = []
-	for bind in animal._skin.get_bind_count(): bones.append(animal._skeleton.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+	for bind in animal.figure.skin.get_bind_count(): bones.append(animal.figure.skeleton.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 	for i in soles:
 		var at := Vector3.ZERO
 		for k in range(i * JOINTS, (i + 1) * JOINTS): at += bones[body.joints[k]] * body.positions[i] * body.weights[k]

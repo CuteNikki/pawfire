@@ -28,7 +28,7 @@ func run() -> void:
 	_measure()
 	var only := OS.get_environment("ONLY").split(",", false)
 	for species: String in CharacterShapes.info.species:
-		if species in Animal.SHORT_TAILS or (only and species not in only): continue
+		if species in Figure.SHORT_TAILS or (only and species not in only): continue
 		worst = { at = -INF, how = "" }
 		if species in DO_ALL: for named: StringName in EveryWay.sets(): for style in EveryWay.styles(named):
 			var its := String(named).get_slice(" ", 1)
@@ -42,7 +42,7 @@ func _measure() -> void:
 	var part: CharacterPart = load(CharacterShapes.FOLDER + "cat-body-0.res")
 	var far: Dictionary[float, float] = {}
 	for i in part.positions.size():
-		if part.joints[i * 4] not in [Animal.HIPS, Animal.CHEST]: continue
+		if part.joints[i * 4] not in [Bones.HIPS, Bones.CHEST]: continue
 		var at := part.positions[i]
 		if absf(at.x) < 0.04 and at.z < 0.0: far[snappedf(at.y, 0.05)] = maxf(far.get(snappedf(at.y, 0.05), 0.0), -at.z)
 	body.max_value = 1.0
@@ -74,17 +74,17 @@ func _jumps(species: String, high: float, speed: float, turns: float) -> void:
 	animal.free()
 
 func _look(animal: Animal, how: String) -> void:
-	var bones := animal._skeleton
+	var bones := animal.figure.skeleton
 	var end: Array = CharacterShapes.species(animal.look.species).tail.end.spot
-	var hips := bones.get_bone_global_pose(Animal.HIPS)
-	var chest := bones.get_bone_global_pose(Animal.CHEST)
-	var skull := bones.get_bone_global_pose(Animal.HEAD)
+	var hips := bones.get_bone_global_pose(Bones.HIPS)
+	var chest := bones.get_bone_global_pose(Bones.CHEST)
+	var skull := bones.get_bone_global_pose(Bones.HEAD)
 	for part in range(1, Tail.PARTS):
-		var from := bones.get_bone_global_pose(Animal.TAIL + part)
-		var to := bones.get_bone_global_pose(Animal.TAIL + part + 1).origin if part + 1 < Tail.PARTS else from * Vector3(end[0], end[1], end[2])
+		var from := bones.get_bone_global_pose(Bones.TAIL + part)
+		var to := bones.get_bone_global_pose(Bones.TAIL + part + 1).origin if part + 1 < Tail.PARTS else from * Vector3(end[0], end[1], end[2])
 		for k in SPOTS:
 			var spot := from.origin.lerp(to, (k + 1.0) / SPOTS)
-			var in_ := maxf(_in_body(hips.affine_inverse() * spot + Animal.HIPS_AT, false), _in_body(chest.affine_inverse() * spot + Animal.CHEST_AT, true))
+			var in_ := maxf(_in_body(hips.affine_inverse() * spot + Trunk.HIPS_AT, false), _in_body(chest.affine_inverse() * spot + Trunk.CHEST_AT, true))
 			var up: Vector3 = (skull.affine_inverse() * spot - head[0]) / head[1]
 			in_ = maxf(in_, (1.0 - up.length()) * head[1].z)
 			if in_ > worst.at: worst = { at = in_, how = how }

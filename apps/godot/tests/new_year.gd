@@ -48,9 +48,9 @@ func at_the_camp() -> void:
 	root.add_child(session)
 	var said := func() -> Array: return session.chat.lines.map(func(line: Dictionary) -> String: return "".join(line.parts.map(func(part: Dictionary) -> String: return part.text)))
 	session.camp = { season = { season = "christmas" } }
-	session.apply({ type = "season", id = null, campSeason = { season = "newyear" }, change = "newyear" })
+	session.updates.apply({ type = "season", id = null, campSeason = { season = "newyear" }, change = "newyear" })
 	is_equal(said.call(), ["New Year's Eve is here"], "the server's news")
-	session.apply({ type = "season", id = null, campSeason = { season = "christmas" }, change = "christmas" })
+	session.updates.apply({ type = "season", id = null, campSeason = { season = "christmas" }, change = "christmas" })
 	is_equal(said.call().size(), 1, "nothing about Christmas")
 	var began: Array[float] = []
 	session.year_began.connect(func(_now: float, at: float) -> void: began.append(at))

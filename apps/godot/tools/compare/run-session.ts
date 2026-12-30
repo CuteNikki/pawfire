@@ -3,9 +3,10 @@
 // say is read by the server's own parser.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+
+import { GODOT } from '../godot';
 import { PAWFIRE, ROOT, shared } from './write';
 
-const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const free = Bun.serve({ port: 0, fetch: () => new Response() });
 const port = free.port!;
 await free.stop(true);
@@ -19,17 +20,26 @@ const startServer = () =>
     stderr: 'inherit',
   });
 
-const { Land, landOf, EVERYONES_CAMP, isReachable, hasFish, tablesOn, seatAt, beside } = shared;
+const { Land, landOf, EVERYONES_CAMP, isReachable, hasFish, tablesOn, seatAt } = shared;
 const land = new Land(landOf(EVERYONES_CAMP));
 const standing = (x: number, z: number) => {
   const y = land.floorHeight(x, z);
   return !land.isBlocked(x, z) && land.terrainHeight(x, z) > 0.3 && isReachable(land, x, y, z) ? { x, y, z } : null;
 };
 /** The first good spot in circles around one. */
-function around(x: number, z: number, from: number, to: number, isGood: (spot: { x: number; z: number }) => boolean = () => true) {
+function around(
+  x: number,
+  z: number,
+  from: number,
+  to: number,
+  isGood: (spot: { x: number; z: number }) => boolean = () => true,
+) {
   for (let far = from; far <= to; far += 0.25) {
     for (let turn = 0; turn < 48; turn++) {
-      const spot = standing(x + Math.sin((turn / 48) * Math.PI * 2) * far, z + Math.cos((turn / 48) * Math.PI * 2) * far);
+      const spot = standing(
+        x + Math.sin((turn / 48) * Math.PI * 2) * far,
+        z + Math.cos((turn / 48) * Math.PI * 2) * far,
+      );
       if (spot && isGood(spot)) return spot;
     }
   }
@@ -52,13 +62,30 @@ const [fire, small] = land.fires;
 const shore = around(0, 0, 30, 140, (spot) => fishAt(spot) !== null);
 const byFire = around(fire!.x, fire!.z, 1.4, 1.95);
 const spots = {
-  table, seats, shore, fish: fishAt(shore), byFire,
+  table,
+  seats,
+  shore,
+  fish: fishAt(shore),
+  byFire,
   beside: around(byFire.x, byFire.z, 1, 1.5, ({ x, z }) => Math.hypot(x - fire!.x, z - fire!.z) < 1.95),
   small: around(small!.x, small!.z, 1.4, 3),
 };
 
 async function run(test: string, listen: (line: string) => void = () => {}) {
-  const godot = Bun.spawn([GODOT, '--headless', '--path', ROOT, '--script', `tests/${test}.gd`, '--', `--server=http://127.0.0.1:${port}`, `--spots=${JSON.stringify(spots)}`], { stdout: 'pipe', stderr: 'pipe' });
+  const godot = Bun.spawn(
+    [
+      GODOT,
+      '--headless',
+      '--path',
+      ROOT,
+      '--script',
+      `tests/${test}.gd`,
+      '--',
+      `--server=http://127.0.0.1:${port}`,
+      `--spots=${JSON.stringify(spots)}`,
+    ],
+    { stdout: 'pipe', stderr: 'pipe' },
+  );
   const read = async (stream: ReadableStream<Uint8Array>) => {
     let rest = '';
     for await (const part of stream.pipeThrough(new TextDecoderStream() as any) as any) {
@@ -79,7 +106,13 @@ let server = startServer();
 let code = 1;
 try {
   for (let tries = 0; tries < 50; tries++) {
-    if (await fetch(`http://127.0.0.1:${port}/health`).then((response) => response.ok, () => false)) break;
+    if (
+      await fetch(`http://127.0.0.1:${port}/health`).then(
+        (response) => response.ok,
+        () => false,
+      )
+    )
+      break;
     await Bun.sleep(100);
   }
   code = await run('session', (line) => {

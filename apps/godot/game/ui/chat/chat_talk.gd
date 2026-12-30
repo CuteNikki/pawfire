@@ -351,6 +351,7 @@ static func send(line: String) -> Dictionary:
 		"partychat": return _to_party(asked.text, line)
 		"": return _to_party(line, line) if UiState.the.to_party else _write(line, line, UiState.the.whisper_to, false)
 		"whisper": return _write(asked.text, line, asked.to, true)
+		"me", "roll", "flip": return _act_out(asked, line)
 		_:
 			_do(asked)
 			return done
@@ -375,13 +376,6 @@ static func _do(asked: Dictionary) -> void:
 		"cook": Ui.game.cook(asked.food)
 		"invite": _copy_invite()
 		"afk": Ui.game.set_away(not state.players.get(state.you, {}).get("afk", false))
-		"me":
-			if Ui.game.is_barred("chat"): return
-			if state.ghost.hidden: tell(UNSEEN, "error")
-			else: Ui.game.say_action(Texts.clean_text(asked.text, Protocol.MAX_CHAT_LENGTH))
-		"roll", "flip":
-			if state.ghost.hidden: tell(UNSEEN, "error")
-			else: Ui.game.roll("dice" if asked.name == "roll" else "coin")
 		# These need the chat out of their way first
 		"map": Ui.root.menu.open_map.call_deferred()
 		"players": Ui.root.hud.show_players.call_deferred()
@@ -395,6 +389,18 @@ static func _do(asked: Dictionary) -> void:
 			var is_helping := state.camp_rank(asked.to.id) == CampTeam.CAMP_MODERATOR
 			state.change({ &"asking": { about = "drop-camp-moderator" if is_helping else "camp-moderator", id = asked.to.id, name = asked.to.name } })
 		"moderate": state.change({ &"asking": { about = "measure", target = { player = asked.to.id }, measure = "warn", name = asked.to.name } })
+
+# What everyone reads between the messages, and that isn't one
+static func _act_out(asked: Dictionary, line: String) -> Dictionary:
+	var done := { text = "", closes = true }
+	if asked.name == "me" and Ui.game.is_barred("chat"): return done
+	if UiState.the.ghost.hidden:
+		tell(UNSEEN, "error")
+		return done
+	if Ui.game.is_too_quick(&"camp"): return { text = line, closes = false }
+	if asked.name == "me": Ui.game.say_action(Texts.clean_text(asked.text, Protocol.MAX_CHAT_LENGTH))
+	else: Ui.game.roll("dice" if asked.name == "roll" else "coin")
+	return done
 
 # Others would read the line than those it was begun for, so it stays until the player sends it once more
 static func _ask_first(question: String, line: String) -> Dictionary:
@@ -417,7 +423,9 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if begun_in != null and begun_in != UiState.the.party.id:
 		begun_in = UiState.the.party.id
 		return _ask_first(OTHER_PARTY, line)
-	if not Ui.game.is_barred("chat"): Ui.game.say_to_party(message)
+	if Ui.game.is_barred("chat"): return { text = "", closes = true }
+	if Ui.game.is_too_quick(&"party"): return { text = line, closes = false }
+	Ui.game.say_to_party(message)
 	return { text = "", closes = true }
 
 static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) -> Dictionary:
@@ -440,7 +448,10 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 		is_cut_off = false
 		if not to: return _ask_first(SIGNED_OUT, line)
 	if message and not Ui.game.is_barred("chat"):
-		if to and to.get("friend") and not state.players.has(to.id): Ui.game.say_to_friend(message, to.friend)
+		var is_elsewhere: bool = to and to.get("friend") and not state.players.has(to.id)
+		var goes_out: bool = to or not state.ghost.hidden
+		if goes_out and Ui.game.is_too_quick(&"friend" if is_elsewhere else &"camp"): return keep
+		if is_elsewhere: Ui.game.say_to_friend(message, to.friend)
 		elif to: Ui.game.whisper(message, to.id)
 		elif not state.ghost.hidden: Ui.game.say(message)
 		else: tell(UNSEEN, "error")

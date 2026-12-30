@@ -4,7 +4,7 @@ extends "res://tests/checks.gd"
 const ACTIONS: Array[StringName] = [&"idle", &"sit", &"walk", &"run"]
 const MANNERS: Array[StringName] = [&"hides", &"ducks"]
 # In metres and seconds
-const OUTSIDE := Animal.PAW_OUT - 0.002
+const OUTSIDE := Trunk.PAW_OUT - 0.002
 const FRAME := 1.0 / 30
 const LASTS := 4.0
 # How much of the way to the head is there already when it counts
@@ -69,7 +69,7 @@ func _stay_out(action: StringName, place: StringName, style: int, what: StringNa
 			animal.update(state, FRAME)
 			for is_left: bool in [true, false]:
 				if (animal.pose.left_head if is_left else animal.pose.right_head) < THERE: continue
-				var out := ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left), animal._hat)
+				var out := ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left), animal.trunk.hat)
 				least = minf(least, out)
 				arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
 				if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.98: most = maxf(most, out)
@@ -103,7 +103,7 @@ func _chin() -> void:
 	var animal := _make("none", &"sit", Fidgets.SEATED.size() + Fidgets.SEATED_MOMENTS.find(Fidgets._chin_in_paws))
 	for i in 60: animal.update(_state(&"sit", &""), FRAME)
 	for is_left: bool in [true, false]:
-		var on := animal._head.affine_inverse() * (animal._chest * ArmSpots.paw(animal, is_left))
+		var on := animal.trunk.head.affine_inverse() * (animal.trunk.chest * ArmSpots.paw(animal, is_left))
 		is_true(on.normalized().y < CHIN, "a chin in paws has them below it, not at %.2f" % on.normalized().y)
 	animal.free()
 
@@ -134,8 +134,8 @@ func _points() -> void:
 			animal.notice = _notice(at, i * FRAME, &"points")
 			animal.update(_state(&"idle", &""), FRAME)
 		var is_left := at.x > 0.0
-		var shoulder := animal._chest * (animal._left_at if is_left else animal._right_at)
-		var arm := (animal._chest * ArmSpots.paw(animal, is_left) - shoulder).normalized()
+		var shoulder := animal.trunk.chest * (animal.left_arm.at if is_left else animal.right_arm.at)
+		var arm := (animal.trunk.chest * ArmSpots.paw(animal, is_left) - shoulder).normalized()
 		var off := arm.angle_to(at - shoulder)
 		is_true(off < POINTS_OFF, "pointing at %s is %.2f rad off" % [at, off])
 		is_true(ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left)) > 0.03, "a paw that points at %s is %.1f cm out of the head" % [at, ArmSpots.out_of_head(animal, ArmSpots.paw(animal, is_left)) * 100.0])

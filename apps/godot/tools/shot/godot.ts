@@ -1,16 +1,25 @@
 // bun tools/shot/godot.ts '{"name":"fire","camera":[0,3,8],"at":[0,1,0],"time":"evening"}' [res://scene.tscn]: how the game looks
 // from there, as build/shots/<name>.png. --no-export takes what was exported last.
 import { mkdirSync } from 'node:fs';
-import { chromium } from '../../../../branding/src/node_modules/playwright-core';
+import { chromium } from 'playwright';
+
+import { GODOT } from '../godot';
 import { complete, read, ROOT } from './spec';
 
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const OUT = `${ROOT}/build/shot-web`;
 const scene = process.argv.find((one) => one.startsWith('res://'));
 mkdirSync(OUT, { recursive: true });
 mkdirSync(`${ROOT}/build/shots`, { recursive: true });
 if (!process.argv.includes('--no-export')) {
-  const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web with tests', `${OUT}/index.html`]);
+  const { stdout, stderr } = Bun.spawnSync([
+    GODOT,
+    '--headless',
+    '--path',
+    ROOT,
+    '--export-debug',
+    'Web with tests',
+    `${OUT}/index.html`,
+  ]);
   const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line));
   if (problems.length) console.log(problems.join('\n'));
 }
@@ -24,14 +33,21 @@ const server = Bun.serve({
     return new Response(file);
   },
 });
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-gpu', '--ignore-gpu-blocklist'],
+});
 for (const given of await read()) {
   const spec = complete(given);
   const page = await browser.newPage({ viewport: { width: spec.width, height: spec.height } });
   const args = ['--', `--shot=${JSON.stringify(spec)}`, ...(scene ? [`--scene=${scene}`] : [])];
   await page.route('**/index.html', async (route) => {
     const text = await (await route.fetch()).text();
-    await route.fulfill({ body: text.replace('"args":[]', `"args":${JSON.stringify(args)}`), contentType: 'text/html' });
+    await route.fulfill({
+      body: text.replace('"args":[]', `"args":${JSON.stringify(args)}`),
+      contentType: 'text/html',
+    });
   });
   let isReady = false;
   let isBroken = false;

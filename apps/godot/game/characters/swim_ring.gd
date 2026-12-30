@@ -43,6 +43,6 @@ static func paint(color: Color) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
 	made.shader = preload("res://game/characters/swim_ring.gdshader")
 	made.set_shader_parameter(&"color", Paints.linear(color))
-	made.next_pass = Animal.line()
+	made.next_pass = Figure.line()
 	_paints[color] = made
 	return made

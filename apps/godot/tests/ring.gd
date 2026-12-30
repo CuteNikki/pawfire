@@ -94,10 +94,10 @@ func _look_at(one: EveryWay, clothes: String, place: String) -> void:
 	animal.free()
 
 func _measure(animal: Animal, corners: Dictionary, deepest: Dictionary[String, float]) -> void:
-	var bones := animal._skeleton
+	var bones := animal.figure.skeleton
 	var back := (animal._floatie.transform.affine_inverse()) * bones.transform
 	var turned: Array[Transform3D] = []
-	for bind in animal._skin.get_bind_count(): turned.append(back * bones.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+	for bind in animal.figure.skin.get_bind_count(): turned.append(back * bones.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 	for what: String in corners:
 		var most: float = deepest.get(what, 0.0)
 		for corner: Skinned in corners[what]:

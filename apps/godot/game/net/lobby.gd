@@ -55,16 +55,16 @@ func hear(event: Dictionary) -> void:
 		"follow": if session.phase == "menu": session.follow(event, true)
 		"go": session.camp_calls.go(event)
 		"party-chat", "friend-chat", "friend-missed", "bars", "announcement":
-			session.play_sound_of(event)
-			session.apply(event)
+			session.sounds.play_for(event)
+			session.updates.apply(event)
 		# Whoever can't play hears that once they try
 		"measure": if event.measure != "game": session.chat.add_line("", ModerationCalls.describe_event(event), "news" if event.lifted else "error")
 		"friends":
-			session.play_sound_of(event)
+			session.sounds.play_for(event)
 			session.friend_calls.hear(event.news)
 		"party":
-			session.play_sound_of(event)
-			session.apply(event)
+			session.sounds.play_for(event)
+			session.updates.apply(event)
 			session.hear_from_party(event)
 
 func close() -> void:

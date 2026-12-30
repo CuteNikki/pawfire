@@ -3,4 +3,18 @@ node_modules
 bun.lock
 .next
 next-env.d.ts
-apps/godot
+apps/godot/.godot
+apps/godot/addons
+apps/godot/build
+apps/godot/made
+apps/godot/raw
+apps/godot/tests/expected
+# What made/shaders.bin was recorded with: it counts as outdated after any change to these, see tools/shaders/check.ts
+apps/godot/tools/shaders/benchmark.ts
+apps/godot/tools/shaders/kind.ts
+apps/godot/tools/shaders/never.ts
+apps/godot/tools/shaders/record.ts
+# tools/publish.ts looks for some of its lines as they are
+apps/godot/tools/page/shell.html
+# Until the branch for Steam is in, which changes it
+apps/godot/tools/compare/in-memory-stores.ts

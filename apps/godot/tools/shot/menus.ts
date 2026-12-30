@@ -2,10 +2,11 @@
 // Pages of the interface as build/shots/ui/<page>-<size>-<theme>.png. tests/scenes/ui.gd has them all, with example data.
 // With --scroll the wheel turns so many pixels first, in the middle or at --at=x,y.
 import { mkdirSync } from 'node:fs';
-import { chromium, type Browser, type BrowserContext, type Page } from '../../../../branding/src/node_modules/playwright-core';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+
+import { GODOT } from '../godot';
 
 const ROOT = `${import.meta.dir}/../..`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const WEB = `${ROOT}/build/ui-web`;
 const OUT = `${ROOT}/build/shots/ui`;
 const option = (name: string, usual: string) =>
@@ -30,8 +31,18 @@ const file = (name: string, size: string, theme: string) => `${name.replaceAll(/
 
 async function godot(browser: Browser) {
   if (!process.argv.includes('--no-export')) {
-    const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--export-debug', 'Web with tests', `${WEB}/index.html`]);
-    const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line) && !/livekit|dynamic library/.test(line));
+    const { stdout, stderr } = Bun.spawnSync([
+      GODOT,
+      '--headless',
+      '--path',
+      ROOT,
+      '--export-debug',
+      'Web with tests',
+      `${WEB}/index.html`,
+    ]);
+    const problems = `${stdout}${stderr}`
+      .split('\n')
+      .filter((line) => /error|fail/i.test(line) && !/livekit|dynamic library/.test(line));
     if (problems.length) console.log(problems.join('\n'));
   }
   const server = Bun.serve({
@@ -51,7 +62,10 @@ async function godot(browser: Browser) {
         const args = ['--', '--scene=res://tests/scenes/ui.tscn', `--page=${name}`, `--theme=${theme}`];
         await page.route('**/index.html', async (route) => {
           const text = await (await route.fetch()).text();
-          await route.fulfill({ body: text.replace('"args":[]', `"args":${JSON.stringify(args)}`), contentType: 'text/html' });
+          await route.fulfill({
+            body: text.replace('"args":[]', `"args":${JSON.stringify(args)}`),
+            contentType: 'text/html',
+          });
         });
         let isReady = false;
         page.on('console', (message) => {
@@ -80,7 +94,11 @@ async function godot(browser: Browser) {
   await server.stop(true);
 }
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-gpu', '--ignore-gpu-blocklist'],
+});
 await godot(browser);
 await browser.close();
 process.exit();

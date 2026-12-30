@@ -1,4 +1,5 @@
 import {
+  CHATS,
   PARTY_SIZE,
   type Look,
   type Party,
@@ -378,7 +379,7 @@ export class Parties {
       look,
       comesAlong: true,
       awaySince: null,
-      chats: new RateLimit(5, 5000, this.now()),
+      chats: new RateLimit(CHATS.most, CHATS.window, this.now()),
       told: null,
       called: null,
     };

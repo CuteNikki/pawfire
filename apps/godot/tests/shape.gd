@@ -18,10 +18,10 @@ const NEAR := 0.03
 func run() -> void:
 	# Little pictures are taken before anybody moves
 	var new := Animal.new(Looks.random_look())
-	is_true(absf(new.bone_place(Animal.HEAD).origin.y - Animal.head_height()) < NEAR, "somebody new has their head on their shoulders")
-	var arm := new.bone_place(Animal.LEFT_ARM)
+	is_true(absf(new.bone_place(Bones.HEAD).origin.y - Animal.head_height()) < NEAR, "somebody new has their head on their shoulders")
+	var arm := new.bone_place(Bones.LEFT_ARM)
 	new.set_look(new.look.merged({ species = "fox" if new.look.species != "fox" else "bear" }, true))
-	is_true(new.bone_place(Animal.LEFT_ARM).is_equal_approx(arm), "and their arms beside them as another animal")
+	is_true(new.bone_place(Bones.LEFT_ARM).is_equal_approx(arm), "and their arms beside them as another animal")
 	new.free()
 	for named: StringName in EveryWay.sets(): for style in EveryWay.styles(named):
 		var one := EveryWay.new({}).does(named, style)
@@ -44,9 +44,9 @@ func _watch(named: String, animal: Animal, state: Animal.State, seconds: float, 
 		if change: change.call(i * EveryWay.FRAME)
 		if animal.notice: animal.notice.time = i * EveryWay.FRAME
 		animal.update(state, EveryWay.FRAME)
-		least = minf(least, animal._hips_size.y)
-		most = maxf(most, animal._hips_size.y)
-		head = maxf(head, _bent(animal._skeleton.get_bone_global_pose(Animal.HEAD).basis))
+		least = minf(least, animal.trunk.hips_size.y)
+		most = maxf(most, animal.trunk.hips_size.y)
+		head = maxf(head, _bent(animal.figure.skeleton.get_bone_global_pose(Bones.HEAD).basis))
 	is_true(least >= 1.0 - gives and most <= 1.0 + gives, "%s: %.0f%% to %.0f%% of its height" % [named, least * 100.0, most * 100.0])
 	is_true(head <= head_gives, "%s: its head is %.1f%% out of shape" % [named, head * 100.0])
 	animal.free()

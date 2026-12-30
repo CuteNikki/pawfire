@@ -34,6 +34,18 @@ func _initialize() -> void:
 			kept.width = most
 			var last := kept.get_line_range(kept.get_line_count() - 1)
 			is_true(kept.get_line_count() == 1 or last.y - last.x > text.length() - text.rfind(" "), "nothing alone: %s in %d" % [text, most])
+	_fits_bubbles()
 	for text: String in ["", "Hi", "Hi there", "One two three", "Ends with a space ", "A line\nand Donaudampfschifffahrt"]: is_true(EvenLines.kept(text) == text, "left as it is: " + text)
 	print("even_lines.gd: %d right, %d wrong" % [right, wrong])
 	quit(int(wrong > 0))
+
+# Bubbles are as wide as their longest line, and that doesn't cost them another one
+func _fits_bubbles() -> void:
+	var tag := NameTag.new()
+	for text: String in TEXTS + [InWater.TIRED_FIRST]:
+		for kind: StringName in NameTag.COLORS:
+			var bubble := tag._bubble([{ text = text, mention = false }], 1.0, kind)
+			var count := bubble.words.get_line_count()
+			bubble.words.width = NameTag.widest() - NameTag.BUBBLE_PAD.x * 2
+			is_true(bubble.words.get_line_count() == count, "no more lines than there have to be: %s as %s" % [text, kind])
+	tag.free()

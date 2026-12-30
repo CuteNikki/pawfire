@@ -79,7 +79,7 @@ func swings() -> float: return _speed.length()
 
 
 ## `turning` is in radians a second, `rising` in m/s, `stride` where it is in its steps, in radians, and `hips` where those are.
-func update(pose: Joints, speed: float, turning: float, rising: float, stride: float, is_sinking: bool, seconds: float, hips := Transform3D(Basis.IDENTITY, Animal.HIPS_AT)) -> void:
+func update(pose: Joints, speed: float, turning: float, rising: float, stride: float, is_sinking: bool, seconds: float, hips := Transform3D(Basis.IDENTITY, Trunk.HIPS_AT)) -> void:
 	# Whoever sits or lies there has it lying around them
 	var free := 1.0 - pose.rest
 	var walks := minf(1.0, speed)
@@ -110,7 +110,7 @@ func update(pose: Joints, speed: float, turning: float, rising: float, stride: f
 	legs = Vector4(lap, _ahead(pose.left_leg), _ahead(pose.right_leg), _moves)
 	if _from and lap > 0.0:
 		var up := hips.basis.y.normalized()
-		waist = Vector4(up.x, up.z, up.dot(hips * (Vector3.UP * _from - Animal.HIPS_AT)), _from)
+		waist = Vector4(up.x, up.z, up.dot(hips * (Vector3.UP * _from - Trunk.HIPS_AT)), _from)
 	is_new = (legs - _legs_shown).length_squared() > ALMOST * ALMOST or (waist - _waist_shown).length_squared() > ALMOST * ALMOST or (hem - _hem_shown).length_squared() > ALMOST * ALMOST
 
 

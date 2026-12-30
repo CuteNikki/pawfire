@@ -13,6 +13,7 @@ const DELAY_EVERY := 2000
 const TIMEOUT := 20.0
 const UNHEARD := "This may not have arrived: \"%s\""
 const UNHEARD_BY := "This may not have reached %s: \"%s\""
+const TOO_QUICK := "That's a lot at once. Try again in a moment."
 
 var session: Session
 # The World. It has a `player`, `controls` and a `table`.
@@ -167,7 +168,7 @@ func read_camp_moderators(camp: String) -> Variant: return await session.camp_te
 func read_camp_history(camp: String, before: String) -> Dictionary: return await session.camp_team.read_history(camp, before)
 func set_hidden(on: bool) -> void: session.set_hidden(on)
 # Taking off has to wait for the server, but not coming down, so it's up to whoever moves the player
-func set_flying(on: bool) -> void: world.player.fly(on)
+func set_flying(on: bool) -> void: world.player.flight.fly(on)
 func go_to(player: String) -> void: session.go_to(player)
 func look_into(its_report: String) -> void: session.look_into(its_report)
 func bring(player: String) -> void: session.bring(player)
@@ -209,6 +210,10 @@ func add_about(id: String, name: String, text: String, tone := "") -> void: sess
 func has_account() -> bool: return session.friend_calls.has_account()
 func has_parties() -> bool: return session.party_calls.has_parties()
 func is_barred(from: String) -> bool: return session.moderation.is_barred(from)
+func is_too_quick(whom: StringName) -> bool:
+	if session.paces[whom].has_room(ServerClock.here()): return false
+	session.chat.fail(TOO_QUICK)
+	return true
 func relation_to(id: String) -> String: return session.friend_calls.relation_to(id)
 func is_blocking() -> bool: return session.friend_calls.is_blocking()
 
@@ -219,23 +224,23 @@ func current_emote() -> String: return String(world.player.emote_now())
 func pace() -> StringName:
 	if not world.controls.direction(): return &""
 	return &"run" if world.player.speed > lerpf(Movement.WALK_SPEED, Movement.RUN_SPEED, 0.5) else &"walk"
-func is_on_foot() -> bool: return world.player.sinking < 0 and not world.player.is_in_water() and not world.player.flight and not world.player.is_busy()
+func is_on_foot() -> bool: return world.player.water.sinking < 0 and not world.player.water.is_in_it() and not world.player.flight.phase and not world.player.is_busy()
 func jump() -> void: world.controls.jump()
 func sink(is_down: bool) -> void: world.controls.sink(is_down)
-func snowball() -> void: world.player.snowball()
+func snowball() -> void: world.player.snow.make_or_throw()
 func is_throwing() -> bool: return world.me.thrower.phase == &"throw"
 func set_light(on: bool) -> void: world.set_light(on)
-func toggle_floatie() -> void: world.player.toggle_floatie()
+func toggle_floatie() -> void: world.player.offers.toggle_floatie()
 func set_away(on: bool) -> void: world.player.set_away(on)
-func take_offer() -> void: world.player.take_offer()
-func keep_neighbor(on: bool) -> void: world.player.keeps_neighbor = on
-func touch(its_touch: String) -> void: world.player.touch(StringName(its_touch))
-func touch_someone(its_touch: String, id: String) -> void: world.player.touch_someone(StringName(its_touch), id)
-func dance_along() -> void: world.player.dance_along()
-func cook(food: String) -> void: world.player.cook(food)
-func offer_food() -> void: world.player.offer_food()
-func accept_food() -> void: world.player.accept_food()
-func play_game(game: String) -> void: world.player.play_game(game)
+func take_offer() -> void: world.player.offers.take()
+func keep_neighbor(on: bool) -> void: world.player.neighbors.keeps = on
+func touch(its_touch: String) -> void: world.player.errands.touch(StringName(its_touch))
+func touch_someone(its_touch: String, id: String) -> void: world.player.errands.touch_someone(StringName(its_touch), id)
+func dance_along() -> void: world.player.neighbors.dance_along()
+func cook(food: String) -> void: world.player.at_fire.cook(food)
+func offer_food() -> void: world.player.neighbors.offer_food()
+func accept_food() -> void: world.player.errands.accept_food()
+func play_game(game: String) -> void: world.player.way_to_table.play_game(game)
 func next_at_table() -> void: world.table.next()
 func promote_pawn(into: String) -> void: world.table.promote(into)
 func give_up() -> void: session.give_up()

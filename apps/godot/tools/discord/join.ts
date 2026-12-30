@@ -4,10 +4,11 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { chromium } from '../../../../branding/src/node_modules/playwright-core';
-import { PAWFIRE, ROOT } from '../compare/write';
+import { chromium } from 'playwright';
 
-const GODOT = process.env.GODOT ?? `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
+import { PAWFIRE, ROOT } from '../compare/write';
+import { GODOT } from '../godot';
+
 const WEB = resolve(process.argv[2] ?? `${ROOT}/build/play-web`);
 const { DISPLAY: _, WAYLAND_DISPLAY: __, ...env } = process.env;
 const folder = mkdtempSync(`${tmpdir()}/pawfire-join-`);
@@ -25,24 +26,35 @@ const discord = Bun.serve({
       const { searchParams } = new URL(url);
       return Response.redirect(`${searchParams.get('redirect_uri')}?code=${next}&state=${searchParams.get('state')}`);
     },
-    '/api/oauth2/token': async (request) => Response.json({ access_token: (await request.formData()).get('code'), token_type: 'Bearer' }),
+    '/api/oauth2/token': async (request) =>
+      Response.json({ access_token: (await request.formData()).get('code'), token_type: 'Bearer' }),
     '/api/users/@me': (request) => {
       const id = request.headers.get('Authorization')!.replace('Bearer ', '');
       return Response.json({ id, username: `discord-${id}` });
     },
   },
 });
-const server = Bun.spawn(['bun', '--preload', `${ROOT}/tools/compare/in-memory-stores.ts`, `${PAWFIRE}/apps/server/src/index.ts`], {
-  cwd: folder,
-  env: {
-    PATH: env.PATH, HOME: env.HOME, PORT: new URL(origin).port, HOST: '127.0.0.1', GAME_FILES: WEB,
-    // Nothing is there, and nothing ever asks
-    DATABASE_URL: 'postgres://nobody@127.0.0.1:1/nothing',
-    DISCORD_CLIENT_ID: 'app', DISCORD_CLIENT_SECRET: 'secret', DISCORD_URL: discord.url.origin, PUBLIC_URL: origin,
+const server = Bun.spawn(
+  ['bun', '--preload', `${ROOT}/tools/compare/in-memory-stores.ts`, `${PAWFIRE}/apps/server/src/index.ts`],
+  {
+    cwd: folder,
+    env: {
+      PATH: env.PATH,
+      HOME: env.HOME,
+      PORT: new URL(origin).port,
+      HOST: '127.0.0.1',
+      GAME_FILES: WEB,
+      // Nothing is there, and nothing ever asks
+      DATABASE_URL: 'postgres://nobody@127.0.0.1:1/nothing',
+      DISCORD_CLIENT_ID: 'app',
+      DISCORD_CLIENT_SECRET: 'secret',
+      DISCORD_URL: discord.url.origin,
+      PUBLIC_URL: origin,
+    },
+    stdout: 'ignore',
+    stderr: 'inherit',
   },
-  stdout: 'ignore',
-  stderr: 'inherit',
-});
+);
 
 let wrong = 0;
 async function until(what: string, isSo: () => boolean | Promise<boolean>, seconds = 30) {
@@ -55,9 +67,18 @@ async function until(what: string, isSo: () => boolean | Promise<boolean>, secon
   if (!is) wrong++;
   console.log(`  ${is ? '' : 'WRONG: '}${what} (${Math.round(performance.now() - from)} ms)`);
 }
-await until('the server', () => fetch(`${origin}/health`).then(({ ok }) => ok, () => false));
+await until('the server', () =>
+  fetch(`${origin}/health`).then(
+    ({ ok }) => ok,
+    () => false,
+  ),
+);
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--mute-audio', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'],
+});
 const { randomLook } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 
 /** Someone with an account and a browser, who can have the program open as well. Without a name, they have never played. */
@@ -66,10 +87,20 @@ async function player(id: string, name = '') {
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 } });
   await context.request.get(`${origin}/api/auth/discord`);
   const ask = async (method: string, path: string, data?: unknown) =>
-    (await context.request.fetch(origin + path, { method, headers: { Origin: origin }, ...(data !== undefined && { data }) })).json();
+    (
+      await context.request.fetch(origin + path, {
+        method,
+        headers: { Origin: origin },
+        ...(data !== undefined && { data }),
+      })
+    ).json();
   if (name) {
     const { revision } = await ask('GET', '/api/account');
-    await ask('PUT', '/api/account', { revision, save: { name, look: randomLook(), kept: [], catches: {} }, looks: 99 });
+    await ask('PUT', '/api/account', {
+      revision,
+      save: { name, look: randomLook(), kept: [], catches: {} },
+      looks: 99,
+    });
   }
   const { cookies } = await context.storageState();
   const home = `${folder}/${id}`;
@@ -78,24 +109,50 @@ async function player(id: string, name = '') {
   function program() {
     const saved = `${home}/data/pawfire-from-source/saved`;
     mkdirSync(saved, { recursive: true });
-    writeFileSync(`${saved}/cookies.json`, JSON.stringify({ [origin]: Object.fromEntries(cookies.map((one) => [one.name, one.value])) }));
+    writeFileSync(
+      `${saved}/cookies.json`,
+      JSON.stringify({ [origin]: Object.fromEntries(cookies.map((one) => [one.name, one.value])) }),
+    );
     writeFileSync(log, '');
     const socket = `${home}/discord`;
     programs.push(Bun.spawn(['bun', `${import.meta.dir}/fake.mjs`, socket, log], { env }));
     programs.push(
-      Bun.spawn([GODOT, '--headless', '--audio-driver', 'Dummy', '--path', ROOT, 'res://game/main.tscn', '--', `--server=${origin}`, `--discord=${socket}`], {
-        env: { ...env, XDG_DATA_HOME: `${home}/data`, XDG_CONFIG_HOME: `${home}/config`, XDG_CACHE_HOME: `${home}/cache` },
-        stdout: Bun.file(`${home}/out.log`),
-        stderr: Bun.file(`${home}/err.log`),
-      }),
+      Bun.spawn(
+        [
+          GODOT,
+          '--headless',
+          '--audio-driver',
+          'Dummy',
+          '--path',
+          ROOT,
+          'res://game/main.tscn',
+          '--',
+          `--server=${origin}`,
+          `--discord=${socket}`,
+        ],
+        {
+          env: {
+            ...env,
+            XDG_DATA_HOME: `${home}/data`,
+            XDG_CONFIG_HOME: `${home}/config`,
+            XDG_CACHE_HOME: `${home}/cache`,
+          },
+          stdout: Bun.file(`${home}/out.log`),
+          stderr: Bun.file(`${home}/err.log`),
+        },
+      ),
     );
   }
   /** What their Discord shows by now. */
   const shown = () => {
-    const lines = existsSync(log) ? readFileSync(log, 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line)) : [];
+    const lines = existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .split('\n')
+          .slice(0, -1)
+          .map((line) => JSON.parse(line))
+      : [];
     return lines.filter(({ kind, about }) => kind === 1 && about?.args).at(-1)?.about.args.activity as
-      | { details?: string; state?: string; party?: { size: number[] }; buttons?: { url: string }[] }
-      | undefined;
+      { details?: string; state?: string; party?: { size: number[] }; buttons?: { url: string }[] } | undefined;
   };
   const close = () => programs.forEach((one) => one.kill('SIGKILL'));
   return { ask, context, program, shown, close, home, name };
@@ -132,10 +189,18 @@ const ada = await player('100', 'Ada');
 const bee = await player('200');
 const cat = await player('300', 'Cat');
 all.push(ada, bee, cat);
-const details = { name: 'Cozy corner', isPublic: true, accountsOnly: false, voice: false, size: 8, tags: [], island: 'small', seed: 3 };
+const details = {
+  name: 'Cozy corner',
+  isPublic: true,
+  accountsOnly: false,
+  voice: false,
+  size: 8,
+  tags: [],
+  island: 'small',
+  seed: 3,
+};
 const made = await ada.ask('POST', '/api/camps', { details, changes: [] });
 console.log(made.code ? 'A camp is there' : `WRONG: no camp: ${JSON.stringify(made)}`);
-const inside = async () => (await ada.ask('GET', `/api/camps/${made.code}`)).players as number;
 
 // Ada gets there with the link, as everyone does
 ada.program();
@@ -155,7 +220,11 @@ await first.close();
 // Someone who has played before, in the browser
 const before = ada.shown()?.party?.size[0];
 const cats = await press(cat, url, 'cat-browser');
-await until('someone who has played before is right there in the browser', () => (ada.shown()?.party?.size[0] ?? 0) === (before ?? 0) + 1, 60);
+await until(
+  'someone who has played before is right there in the browser',
+  () => (ada.shown()?.party?.size[0] ?? 0) === (before ?? 0) + 1,
+  60,
+);
 await cats.screenshot({ path: `${folder}/cat-browser.png` });
 await cats.close();
 
@@ -165,8 +234,15 @@ await until("Ada goes to everyone's camp from there", () => ada.shown()?.details
 await press(ada, url, 'ada-back');
 await until('and back', () => ada.shown()?.details === 'Cozy corner');
 
-const errors = readFileSync(`${ada.home}/err.log`, 'utf8').split('\n').filter((line) => /^(SCRIPT )?ERROR/.test(line));
-console.log(wrong ? `${wrong} wrong` : 'All right', `with ${errors.length} errors in the log`, [...new Set(errors)].slice(0, 5), `Pictures: ${folder}`);
+const errors = readFileSync(`${ada.home}/err.log`, 'utf8')
+  .split('\n')
+  .filter((line) => /^(SCRIPT )?ERROR/.test(line));
+console.log(
+  wrong ? `${wrong} wrong` : 'All right',
+  `with ${errors.length} errors in the log`,
+  [...new Set(errors)].slice(0, 5),
+  `Pictures: ${folder}`,
+);
 await end();
 if (process.argv.includes('--tidy')) rmSync(folder, { recursive: true });
 process.exit(wrong ? 1 : 0);

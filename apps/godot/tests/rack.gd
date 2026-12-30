@@ -25,7 +25,7 @@ func _offered(player: Player, rack: Prop, far: float) -> int:
 	var count := 0
 	for i in 24:
 		_put(player, rack.x + sin(i * TAU / 24) * far, rack.z + cos(i * TAU / 24) * far)
-		count += int(player.offer.get("kind") == &"takeFloatie")
+		count += int(player.offers.offer.get("kind") == &"takeFloatie")
 	return count
 
 # Where both can be done, the rack comes first right in front of it only
@@ -36,9 +36,9 @@ func _water_first(player: Player) -> void:
 			for far: float in [1.5, 2.0, 2.5]:
 				var way := i * TAU / 72
 				_put(player, rack.x + sin(way) * far, rack.z + cos(way) * far)
-				if player._find_fish() == null: continue
+				if player.angling.find_fish() == null: continue
 				fished += 1
-				is_equal(player.offer.get("kind"), &"takeFloatie" if far < Player.RACK_FIRST else &"cast", "%.1f m from it by the water" % far)
+				is_equal(player.offers.offer.get("kind"), &"takeFloatie" if far < Offers.RACK_FIRST else &"cast", "%.1f m from it by the water" % far)
 	is_true(fished > 0, "there's water within reach of a rack: %d" % fished)
 
 func _put(player: Player, x: float, z: float) -> void:
@@ -47,4 +47,4 @@ func _put(player: Player, x: float, z: float) -> void:
 	player.body.y = Here.land.floor_height(x, z)
 	player.body.grounded = true
 	player.yaw = atan2(x, z)
-	player.find_offer()
+	player.offers.find()

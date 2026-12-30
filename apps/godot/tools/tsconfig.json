@@ -1,0 +1,13 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun"],
+    "paths": {
+      "@/*": ["./bakery/original/*"]
+    }
+  },
+  "files": ["bakery/original/meshopt-simplifier.d.ts"],
+  "include": ["."],
+  "exclude": ["bakery/original"]
+}
