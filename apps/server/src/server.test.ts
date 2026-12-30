@@ -18,6 +18,7 @@ import {
 } from '@campfire/shared';
 
 import { openDatabase } from './database';
+import { MOST_OF_ADDRESS } from './moderation/kept';
 
 /** This needs a database of its own, which it empties: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
@@ -25,6 +26,8 @@ const ORIGIN = 'http://game.test';
 /** How long to wait for something that comes, in ms, and for what shouldn't. */
 const PATIENCE = 5000;
 const MOMENT = 200;
+/** Where players connect from. */
+const HOMES = { home: '192.0.2.1', elsewhere: '192.0.2.2' };
 
 /** With headers, which only Bun's own has. */
 const Connection = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
@@ -52,6 +55,7 @@ describe.skipIf(!url)('the server', () => {
         DATABASE_URL: url,
         PORT: '0',
         PUBLIC_URL: ORIGIN,
+        PROXIES: '1',
         DISCORD_CLIENT_ID: 'app',
         DISCORD_CLIENT_SECRET: 'secret',
         DEVELOPERS: 'dev',
@@ -110,7 +114,11 @@ describe.skipIf(!url)('the server', () => {
     return { ...one, session };
   }
   type Someone = Awaited<ReturnType<typeof person>>;
-  const headersOf = (who: Someone | null) => ({ Origin: ORIGIN, ...(who && { Cookie: `session=${who.session}` }) });
+  const headersOf = (who: Someone | null, home: keyof typeof HOMES = 'home') => ({
+    Origin: ORIGIN,
+    'X-Forwarded-For': HOMES[home],
+    ...(who && { Cookie: `session=${who.session}` }),
+  });
   async function ask(who: Someone | null, method: string, path: string, body?: unknown) {
     const response = await fetch(new URL(`/api/${path}`, address), {
       method,
@@ -125,8 +133,8 @@ describe.skipIf(!url)('the server', () => {
     return (made.body as CampListing).code ?? '';
   }
   /** Opens a connection, which isn't at a camp until it joins one. */
-  async function connect(who: Someone | null) {
-    const socket = new Connection(new URL('/ws', address).href, { headers: headersOf(who) });
+  async function connect(who: Someone | null, home: keyof typeof HOMES = 'home') {
+    const socket = new Connection(new URL('/ws', address).href, { headers: headersOf(who, home) });
     const heard: ServerEvent[] = [];
     const seen: { closed: number | null } = { closed: null };
     socket.binaryType = 'arraybuffer';
@@ -246,6 +254,78 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [annas, again, cleos]) close();
   });
 
+  test('nobody gets out of a report by coming back again and again', async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const [annas, theirs] = [await connect(anna), await connect(null, 'elsewhere')];
+    await annas.join(null);
+    const player = await theirs.join(null);
+    theirs.does({ type: 'chat', text: 'something awful' });
+    await until(() => annas.get('chat').length > 0);
+    theirs.close();
+    const again = async () => {
+      const guest = await connect(null, 'elsewhere');
+      await guest.join(null);
+      for (let i = 0; i < 5; i++) guest.does({ type: 'chat', text: 'x' });
+      guest.does({ type: 'ping' });
+      await until(() => guest.get('pong').length > 0);
+      guest.close();
+    };
+    // Until nobody hears them anymore, which must happen
+    for (let round = 0, before = -1; round < 80 && annas.get('chat').length > before; round++) {
+      before = annas.get('chat').length;
+      await Promise.all(Array.from({ length: 40 }, again));
+    }
+    // Whoever is stopped is told, and nobody else is stopped, also not at the same address
+    const [guest, bens, other] = [
+      await connect(null, 'elsewhere'),
+      await connect(ben, 'elsewhere'),
+      await connect(null),
+    ];
+    for (const [text, one] of Object.entries({ guest, ben: bens, other })) {
+      await one.join(null);
+      one.does({ type: 'chat', text });
+    }
+    await until(() => guest.get('announcement').length > 0);
+    await until(() => annas.get('chat').some(({ text }) => text === 'other'));
+    await Bun.sleep(MOMENT);
+    const heard = annas.get('chat').map(({ text }) => text);
+    expect(heard.filter((text) => text !== 'x')).toEqual(['something awful', 'ben', 'other']);
+    expect(heard.length).toBeLessThan(MOST_OF_ADDRESS);
+    expect([bens.get('announcement'), other.get('announcement')]).toEqual([[], []]);
+    expect((await ask(anna, 'POST', 'reports', { player, reason: 'insults', note: '' })).body).toEqual({
+      result: 'done',
+    });
+    const { reports } = (await ask(dev, 'GET', 'moderation')).body as { reports: { lines: string[] }[] };
+    expect(reports[0]?.lines).toEqual(['something awful']);
+    for (const { close } of [annas, guest, bens, other]) close();
+  }, 60_000);
+
+  test('until it is clear who someone is, only their first lines wait, and nobody sees them write', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    await annas.join(null);
+    await Bun.sleep(MOMENT);
+    // They hear back about each one that counts
+    const lines = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+    await sql.begin(async (slow) => {
+      // The database takes its time to say who they are
+      await slow`LOCK TABLE sessions IN ACCESS EXCLUSIVE MODE`;
+      await bens.join(null);
+      for (const text of lines) bens.does({ type: 'chat', text, to: 'nobody' });
+      bens.does({ type: 'typing', on: true });
+      await Bun.sleep(MOMENT);
+      expect([bens.get('whisper-gone'), annas.get('typing')]).toEqual([[], []]);
+    });
+    await until(() => bens.get('whisper-gone').length > 0);
+    // From then on they all do
+    bens.does({ type: 'typing', on: true });
+    bens.does({ type: 'chat', text: 'eight', to: 'nobody' });
+    await until(() => annas.get('typing').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(bens.get('whisper-gone')).toHaveLength(6);
+    for (const { close } of [annas, bens]) close();
+  });
+
   test('whoever signs out is a guest from then on, also on the connection that they had', async () => {
     const [anna, ben] = [await person('anna'), await person('ben')];
     const phone = await elsewhere(ben);
@@ -301,6 +381,23 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(5 * MOMENT);
     expect([back.seen.closed, inTheMenu.seen.closed]).toEqual([null, null]);
     for (const { close } of [annas, benInTheMenu, back, inTheMenu]) close();
+  });
+
+  test('whoever comes with a session that is over is not sent away before they join, and is a guest', async () => {
+    const anna = await person('anna');
+    await sql`DELETE FROM sessions WHERE account_id = ${anna.id}`;
+    const annas = await connect(anna);
+    await Bun.sleep(3 * MOMENT);
+    expect(annas.seen.closed).toBeNull();
+    const player = await annas.join(null);
+    await Bun.sleep(3 * MOMENT);
+    expect(annas.seen.closed).toBeNull();
+    const ben = await person('ben');
+    const bens = await connect(ben);
+    await bens.join(null);
+    await Bun.sleep(MOMENT);
+    expect((await ask(ben, 'POST', 'friends', { player })).body).toEqual({ result: 'guest' });
+    for (const { close } of [annas, bens]) close();
   });
 
   test('whoever deletes their account has nothing to say anymore, and neither have those they picked', async () => {
