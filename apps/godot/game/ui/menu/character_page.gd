@@ -79,8 +79,8 @@ func render() -> Variant:
 	]
 	var join: Variant = null
 	# Without a name there's no going anywhere: the button says so, and goes to where to type one
-	if props.is_introducing: join = H.button("Enter a name to join", &"Soft", func() -> void: if is_instance_valid(_field): _field.edit(), { &"opens_field": true, &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL }) if not state.called() and state.phase == &"menu" \
-		else H.button("Joining..." if state.phase == &"joining" else "Join " + target, &"Primary", _join, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": not _can_join() })
+	if props.is_introducing: join = H.button("Enter a name to join", &"Soft", func() -> void: if is_instance_valid(_field): _field.edit(), { &"icon": &"pencil", &"opens_field": true, &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL }) if not state.called() and state.phase == &"menu" \
+		else H.button("Joining..." if state.phase == &"joining" else "Join " + target, &"Primary", _join, { &"icon": &"log-in", &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": not _can_join() })
 	var problem := H.text(state.error, &"Problem", { &"visible": props.is_introducing and state.error != "" })
 	var gap := 12 if Ui.is_small() else 16
 	return H.column([

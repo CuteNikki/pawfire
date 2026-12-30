@@ -57,7 +57,7 @@ static func rows() -> Array:
 			Rows.pick_row("Quality", { &"auto": "Auto", &"low": "Low", &"medium": "Medium", &"high": "High" }, [&"auto", &"low", &"medium", &"high"], quality, _pick_quality, ABOUT[quality]),
 			_limits_in_browser() if not WindowMode.can_change() else null,
 			SettingsPage.pick("Show performance", &"performance", { &"off": "Off", &"fps": "FPS", &"line": "Line", &"small": "Small", &"all": "Details" }, "Counts your frames per second. The larger ones also tell how busy and how hot your computer is." if Computer.can_tell() else "Counts your frames per second. The larger ones tell more."),
-			Rows.button_row("Benchmark", "Tests how well the game runs on your device. You leave the camp for it.", SettingsPage.small_button("Open", Ui.game.open_benchmark)),
+			Rows.button_row("Benchmark", "Tests how well the game runs on your device. You leave the camp for it.", SettingsPage.small_button(&"play", "Open", Ui.game.open_benchmark)),
 		]),
 		_screen() if WindowMode.can_change() else null,
 		Rows.group("Details", [

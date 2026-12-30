@@ -75,13 +75,13 @@ func render() -> Variant:
 			H.text(("Of your Steam account, only the ID is saved. " if Ui.game.has_steam() else "") + "Of your Discord account, only the ID, name and picture are saved. Pawfire can't see your email address, your messages or your servers.", &"Muted"),
 			terms(),
 		], 16)
-	var button := func(words: String, kind: StringName, does: Callable) -> Dictionary: return H.button(words, kind, does, { &"is_off": _is_busy, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) })
+	var button := func(icon: StringName, words: String, kind: StringName, does: Callable) -> Dictionary: return H.button(words, kind, does, { &"icon": icon, &"is_off": _is_busy, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) })
 	if _asks:
 		var is_all := _asks == DELETE
 		var does: Callable = Ui.game.delete_account if is_all else Ui.game.disconnect_from.bind(_asks)
 		return H.column([
 			H.text(delete_question() if is_all else DISCONNECT[_asks], &"Large"),
-			H.grid(2, [button.call("Delete" if is_all else "Disconnect", &"Danger", _run.bind(does)), button.call("Cancel", &"Outline", _ask.bind(""))]),
+			H.grid(2, [button.call(&"trash-2" if is_all else &"unlink", "Delete" if is_all else "Disconnect", &"Danger", _run.bind(does)), button.call(&"x", "Cancel", &"Outline", _ask.bind(""))]),
 			problem,
 		], 16)
 	var name := name_of()
@@ -93,7 +93,7 @@ func render() -> Variant:
 		H.text("Your name, characters and catches are saved, and come with you to all your devices.", &"Large"),
 		H.view(ConnectBox) if ConnectBox.lacks() else null,
 		# Never the only one that they can sign in with
-		H.column([button.call("Disconnect Discord", &"Outline", _ask.bind("discord")), button.call("Disconnect Steam", &"Outline", _ask.bind("steam"))], 8) if has_both() else null,
-		H.grid(2, [button.call("Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call("Delete account", &"Danger", _ask.bind(DELETE))]),
+		H.column([button.call(&"unlink", "Disconnect Discord", &"Outline", _ask.bind("discord")), button.call(&"unlink", "Disconnect Steam", &"Outline", _ask.bind("steam"))], 8) if has_both() else null,
+		H.grid(2, [button.call(&"log-out", "Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call(&"trash-2", "Delete account", &"Danger", _ask.bind(DELETE))]),
 		problem,
 	], 16)

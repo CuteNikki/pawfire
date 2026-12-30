@@ -51,7 +51,7 @@ func run() -> void:
 # Says who else would get into the account, asks once before anything is taken away, and never offers that for the only way into it
 func disconnecting() -> void:
 	var button := func(words: String) -> UiButton:
-		var found := PadInput._find(ui.menu, func(one: Node) -> bool: return one is UiButton and one.text == words and one.is_visible_in_tree(), [])
+		var found := PadInput._find(ui.menu, func(one: Node) -> bool: return one is UiButton and one.accessibility_name == words and one.is_visible_in_tree(), [])
 		return found[0] if found else null
 	var says := func(words: String) -> bool: return not PadInput._find(ui.menu, func(one: Node) -> bool: return one is Label and words in one.text and one.is_visible_in_tree(), []).is_empty()
 	var banned := EvenLines.kept(AccountPage.BANNED)

@@ -54,9 +54,9 @@ func _own_data() -> Dictionary:
 	var about := "What's stored about you, as a JSON file."
 	if _saved and not OS.has_feature("web"): about = "Saved as %s" % _saved
 	return Rows.group("Your data", [
-		Rows.button_row("Download your data", about, SettingsPage.small_button("Download", _download, { &"least": BUTTON, &"is_off": _is_busy })),
-		Rows.inset(People.sure(AccountPage.delete_question(), "Delete", _delete, _set_deleting.bind(false))) if _is_deleting else
-		Rows.button_row("Delete your account", "Your camp and your friends are gone then, too.", H.button("Delete", &"Danger", _set_deleting.bind(true), { &"least": BUTTON, &"size_flags_vertical": H.MIDDLE })),
+		Rows.button_row("Download your data", about, SettingsPage.small_button(&"download", "Download", _download, { &"least": BUTTON, &"is_off": _is_busy })),
+		Rows.inset(People.sure(AccountPage.delete_question(), &"trash-2", "Delete", _delete, _set_deleting.bind(false))) if _is_deleting else
+		Rows.button_row("Delete your account", "Your camp and your friends are gone then, too.", H.button("Delete", &"Danger", _set_deleting.bind(true), { &"icon": &"trash-2", &"least": BUTTON, &"size_flags_vertical": H.MIDDLE })),
 	])
 
 func _senders(label: String, name: String, about: String) -> Dictionary:

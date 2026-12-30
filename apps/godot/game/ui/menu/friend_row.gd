@@ -41,13 +41,15 @@ func _buttons() -> Variant:
 	var here := state.about()
 	var is_asked: bool = _is_asked and friend.inParty
 	return People.buttons([
-		People.small("Join", func() -> void: props.join.call(CampList.target_of(friend.camp)), { &"kind": &"Primary", &"is_off": state.is_busy() }) if is_elsewhere and friend.camp else null,
-		People.small("Message" if friend.takesWhispers else "No whispers", _write, { &"is_off": not friend.takesWhispers }) if state.phase != &"reconnecting" and friend.isOnline else null,
+		People.small(&"log-in", "Join", func() -> void: props.join.call(CampList.target_of(friend.camp)), { &"kind": &"Primary", &"is_off": state.is_busy() }) if is_elsewhere and friend.camp else null,
+		People.small(&"message-circle" if friend.takesWhispers else &"message-circle-off", "Message" if friend.takesWhispers else "No whispers", _write, { &"is_off": not friend.takesWhispers }) if state.phase != &"reconnecting" and friend.isOnline else null,
 		People.small(
+			&"tent",
 			"No camp invites" if not friend.takesCampInvites else "Invited" if is_same(_invited, here.code) else "Invite here", _invite.bind(here.code),
 			{ &"is_off": state.is_busy() or is_same(_invited, here.code) or not friend.takesCampInvites },
 		) if is_elsewhere and here else null,
 		People.small(
+			&"headset",
 			"Invited to party" if is_asked else "Invite to party" if friend.takesPartyInvites else "No party invites", _ask, { &"is_off": is_asked or not friend.takesPartyInvites },
 		) if friend.isOnline and (not friend.inParty or is_asked) else null,
 	])
@@ -57,9 +59,9 @@ func render() -> Variant:
 	var below: Variant = null
 	match _more:
 		&"closed": below = _buttons()
-		&"open": below = People.buttons([People.small("Remove friend", _show.bind(&"remove")), People.small("Block", _show.bind(&"block"))])
-		&"remove": below = People.sure("Remove %s? You won't see each other here anymore." % friend.name, "Remove", func() -> void: props.run.call(Ui.game.drop_friend.bind(friend.id)), _show.bind(&"closed"))
-		&"block": below = People.sure(People.block_question(friend.name), "Block", func() -> void: props.run.call(Ui.game.block_friend.bind(friend.id)), _show.bind(&"closed"))
+		&"open": below = People.buttons([People.small(&"user-minus", "Remove friend", _show.bind(&"remove")), People.small(&"ban", "Block", _show.bind(&"block"))])
+		&"remove": below = People.sure("Remove %s? You won't see each other here anymore." % friend.name, &"user-minus", "Remove", func() -> void: props.run.call(Ui.game.drop_friend.bind(friend.id)), _show.bind(&"closed"))
+		&"block": below = People.sure(People.block_question(friend.name), &"ban", "Block", func() -> void: props.run.call(Ui.game.block_friend.bind(friend.id)), _show.bind(&"closed"))
 	return People.row(friend, {
 		&"status": Status.of_friend(friend), &"below": below,
 		&"buttons": People.more_button(friend.name, _show.bind(&"open" if _more == &"closed" else &"closed")),
