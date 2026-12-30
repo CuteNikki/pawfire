@@ -47,7 +47,20 @@ describe('hateful words', () => {
       'n\u0336i\u0336g\u0336g\u0336a\u0336',
     );
     // Other alphabets, and letters that only look different
-    all('clear', 'nіggеr', 'піgger', 'Иiggeя', 'νιγγερ', 'ниггер', 'нигга', 'ᑎIGGEᖇ', 'ᑎᓰᘜᘜᗴᖇ', 'ꓠꓲꓖꓖꓰꓣ', 'nᎥᏀᏀᎬᎡ');
+    all(
+      'clear',
+      'nіggеr',
+      'піgger',
+      'Иiggeя',
+      'νιγγερ',
+      'ниггер',
+      'нигга',
+      'ᑎIGGEᖇ',
+      'ᑎᓰᘜᘜᗴᖇ',
+      'ꓠꓲꓖꓖꓰꓣ',
+      'nᎥᏀᏀᎬᎡ',
+      'ᏁᎥᎶᎶᏋᏒ',
+    );
     all('clear', 'ｎｉｇｇｅｒ', '𝓷𝓲𝓰𝓰𝓮𝓻', 'ⓝⓘⓖⓖⓔⓡ', 'ɴɪɢɢᴇʀ', '🅽🅸🅶🅶🅴🆁', '🇳🇮🇬🇬🇪🇷', 'ni🅱🅱a', 'ni🅱️🅱️er', 'niqqer');
     all('clear', 'ɹǝƃƃᴉu', 'hey ɹǝƃƃıu !', 'ɐƃƃᴉu');
     // What can't be seen
