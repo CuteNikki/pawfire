@@ -95,7 +95,7 @@ func _recent() -> Array:
 func open(text := "") -> void:
 	if text and text != _text:
 		_text = text
-		_sent.end()
+		_end_walk()
 		_forget()
 		_seen.clear()
 		if is_open:

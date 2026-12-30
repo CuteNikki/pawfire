@@ -12,7 +12,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _same_names, _another_camp, _in_the_menu, _another_account]:
+	for part: Callable in [_goes_through, _keeps_edits, _with_suggestions, _failed, _picked_ones, _in_a_row, _whispers, _whispers_by_command, _parties, _back_to_whom, _picks_meanwhile, _renamed_meanwhile, _picks_the_same, _opened_anew, _same_names, _another_camp, _in_the_menu, _another_account]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -329,6 +329,20 @@ func _renamed_meanwhile() -> void:
 	UiState.the.change({ &"friends": _friend("n") })
 	await _enter()
 	is_equal(_reader(), "n", "whoever is a friend goes by another id there")
+
+# A key that opens the chat with something in it, while a line for everyone is in the field
+func _opened_anew() -> void:
+	await _sends("hello")
+	_pick(BEE)
+	Ui.game.said.clear()
+	is_equal([await _goes([KEY_UP]), _reader()], ["hello", "everyone"], "a line for everyone")
+	await _goes([KEY_ESCAPE])
+	chat.open("/")
+	is_equal([await _goes([]), _reader()], ["/", "b"], "Bee is picked again")
+	_press(KEY_BACKSPACE)
+	await _letters("secret")
+	await _enter()
+	is_equal(_read(), [[], { b = "secret" }, {}, []], "and nobody else reads it")
 
 # Whom a line from before is for can be picked on purpose
 func _picks_the_same() -> void:
