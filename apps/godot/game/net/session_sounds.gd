@@ -45,6 +45,8 @@ func play_for(event: Dictionary) -> void:
 				pitch = voice_of(session.players.get(asks, {}).get("name", ""))
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)
 		"party": if event.news: sound = PARTY_SOUNDS.get(event.news.kind)
+		# Only who it is about hears what the camp is called
+		"camp-moderator": if event.on and event.has("camp"): sound = &"friendly"
 	if sound != null: session.sound_wanted.emit(sound, pitch)
 
 # Everyone's notes are a little higher or lower than those of others, and always the same

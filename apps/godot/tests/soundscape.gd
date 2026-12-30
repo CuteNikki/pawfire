@@ -22,6 +22,12 @@ func run() -> void:
 	is_equal(heard, [], "what someone offers to others")
 	session.sounds.play_for({ type = "offer", id = "ben", to = "ada" })
 	is_equal(heard, [&"whisper"], "what someone offers to the player")
+	heard.clear()
+	session.sounds.play_for({ type = "camp-moderator", id = "ben", on = true })
+	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = false, camp = "Cozy" })
+	is_equal(heard, [], "someone else helps the owner, or the player doesn't anymore")
+	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = true, camp = "Cozy" })
+	is_equal(heard, [&"friendly"], "the player does")
 	Settings.change({ &"menu_volume": 40, &"hears_until": 30, &"silenced": [&"rain"] })
 	await process_frame
 	is_equal([Sounds.the().settings.menu_volume, soundscape.voice._settings.hears_until, Sounds.the().is_silenced(&"rain")], [40, 30, true], "settings")
