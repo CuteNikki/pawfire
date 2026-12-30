@@ -12,7 +12,10 @@ func run() -> void:
 		# A name where the first Pawfire wanted a word, see `own_ones`
 		var is_short: bool = one.read != null and str(one.read.get("error", "")).begins_with("Try /") and not Commands.read(one.line, wanted.others, circle) == one.read \
 			and Commands.is_name(Commands.slash.search(one.line).get_string(2), wanted.others + circle.asking + circle.invites + circle.elsewhere)
-		if one.read != null and not is_short: is_equal(Commands.read(one.line, wanted.others, circle), one.read, "reads '%s' in circle %s" % [one.line, circle_number])
+		# There it did something to whoever has the first of the words, see `gone_ones`
+		var is_longer: bool = one.read != null and one.read.has("to") and not one.read.name in Commands.GOES_ON and _goes_on(one.line.to_lower().strip_edges(), one.read.to.name.to_lower())
+		if is_longer: is_true(Commands.read(one.line, wanted.others, circle).has("error"), "'%s' is nobody's name" % one.line)
+		elif one.read != null and not is_short: is_equal(Commands.read(one.line, wanted.others, circle), one.read, "reads '%s' in circle %s" % [one.line, circle_number])
 		var known := Commands.suggest(one.line, wanted.others, circle).filter(func(way: Dictionary) -> bool: return way.kind != "emote" and not (way.kind == "command" and way.command.name in NEW))
 		var ways := known.map(func(way: Dictionary) -> Dictionary:
 			if way.kind == "command": return { kind = "command", command = way.command.name }
@@ -37,6 +40,8 @@ func run() -> void:
 	is_equal(sizes([line("Mochi"), line("Mochi"), line("Biscuit"), line("Mochi")]), [2, 1, 1], "what someone writes in one go stays together")
 	is_equal(sizes([line("Mochi"), line("Mochi", "whispers to you"), line("Mochi")]), [1, 1, 1], "a whisper is apart")
 	is_equal(sizes([line(""), line(""), line("Mochi")]), [1, 1, 1], "everything the game says is for itself")
+
+func _goes_on(typed: String, name: String) -> bool: return name in typed and not typed.ends_with(name)
 
 # What only this one has: emotes, lights, floaties, answers, and hugs by name
 func own_ones() -> void:
@@ -137,6 +142,24 @@ func same_names() -> void:
 		is_equal(Commands.read(typed, others, Commands.NOBODY.merged({ meant = others[1] }, true)).get("to"), others[1], typed + " for the one who was picked")
 	is_equal(Commands.read("/block @Mo", others).get("to"), others[2], "a name that only begins the same")
 	one_of_them_asked()
+	gone_ones()
+
+# If the one who is meant leaves, it's nobody else
+func gone_ones() -> void:
+	var bee := { id = "p1", name = "Bee" }
+	var two := { id = "p2", name = "Bee Two" }
+	var staff := Commands.NOBODY.merged({ staff = "moderator", owns = true }, true)
+	var lines: Array[String] = ["/friend", "/friend add", "/party", "/party invite", "/party join", "/whisper"]
+	for one in ["mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]: lines.append("/" + one)
+	for line in lines:
+		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = { id = "p3", name = "Bee" } }, true)), { error = "Bee isn't there anymore" }, line + " for another one of that name")
+		is_equal(Commands.read(line + " @Bee Two", [bee], staff.merged({ meant = two }, true)), { error = "Bee Two isn't there anymore" }, line + " for one with a longer name")
+		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = { name = "Bee" } }, true)), { error = "There is more than one Bee. Type @ and pick the right one from the list" }, line + " when nobody was picked of two")
+		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = two }, true)).get("to"), bee, line + " for someone else after all")
+		if not line.trim_prefix("/") in Commands.GOES_ON: is_true(Commands.read(line + " @Bee Two", [bee], staff).has("error"), line + " for a name nobody has")
+	for way: Array in [["/party kick", "party"], ["/party promote", "party"], ["/party decline", "invites"], ["/friend remove", "friends"], ["/friend accept", "asking"], ["/unblock", "blocked"]]:
+		is_equal(Commands.read(way[0] + " @Bee", [], staff.merged({ way[1]: [bee], "meant": { id = "p3", name = "Bee" } }, true)), { error = "Bee isn't there anymore" }, way[0] + " for another one of that name")
+	is_equal(Commands.read("/block @Bee", [bee], staff.merged({ meant = { id = "f1", name = "Bee", player = "p1" } }, true)).to, bee, "the same one by another id")
 
 # A yes is only for the one who asked, whatever the other one is called
 func one_of_them_asked() -> void:

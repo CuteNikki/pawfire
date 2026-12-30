@@ -157,6 +157,9 @@ const RULE_WORDS := { "on": true, "true": true, "off": false, "false": false, "c
 # The commands that are all there is to say
 const ALONE_WORDS: Array[String] = ["help", "respawn", "fly", "vanish", "light", "floatie", "invite", "afk", "roll", "flip", "snowball", "map", "players", "photo"]
 
+# The commands with more to say after a name, and those that only open a window about someone
+const GOES_ON: Array[String] = ["whisper", "volume", "report", "moderate"]
+
 const AT_CAMP := "That only works at a camp"
 const NOBODY_HERE := "Nobody here and no friend of yours has that name"
 
@@ -295,13 +298,18 @@ static func people_for(command: String, others: Array, circle: Dictionary) -> Di
 		"unblock": return { people = circle.blocked, nobody = "You haven't blocked anyone with that name" }
 	return { people = others, nobody = "Nobody else here has that name" }
 
-# Who of them a text begins with, { to }, or only an `error`. A name that several have doesn't say who is meant.
-static func whom(typed: String, asked: Dictionary, circle: Dictionary) -> Dictionary:
-	var to := Mentions.name_at_start(typed, asked.people)
-	if not to: return { error = asked.nobody }
+# Who of them a text begins with, { to }, or only an `error`. A name that several have doesn't say who is meant, and if the one
+# who is meant has left, it's nobody else. What comes after the name is only fine if it `goes_on`, as it may be the rest of
+# the name of someone who isn't there.
+static func whom(typed: String, asked: Dictionary, circle: Dictionary, goes_on := false) -> Dictionary:
+	var meant: Dictionary = circle.get("meant", {})
+	var to := Mentions.name_at_start(typed, asked.people + ([meant] if meant else []))
+	if not to or not goes_on and typed.substr(to.name.length()).strip_edges(): return { error = asked.nobody }
 	var called: Array = asked.people.filter(func(one: Dictionary) -> bool: return one.name.to_lower() == to.name.to_lower())
-	if called.size() == 1: return { to = to }
-	for one: Dictionary in called: if same_person(one, circle.get("meant", {})): return { to = one }
+	if meant and meant.name.to_lower() == to.name.to_lower():
+		for one: Dictionary in called: if same_person(one, meant): return { to = one }
+		if ids_of(meant): return { error = "%s isn't there anymore" % meant.name }
+	elif called.size() == 1: return { to = to }
 	return { error = "There is more than one %s. Type @ and pick the right one from the list" % to.name }
 
 # Whether someone's name comes where a word such as "invite" would. With an @, it can't be anything else.
@@ -430,7 +438,7 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 		"partychat": return { name = "partychat", text = rest.strip_edges() }
 	var words := rest.trim_prefix("@")
 	if not words: return { error = "Write it like this: " + usage_of(command) }
-	var found_one := whom(words, people_for(command.name, others, circle), circle)
+	var found_one := whom(words, people_for(command.name, others, circle), circle, command.name in GOES_ON)
 	if found_one.has("error"): return found_one
 	var to: Dictionary = found_one.to
 	if command.name == "volume": return read_volume(to, words.substr(to.name.length()).strip_edges())

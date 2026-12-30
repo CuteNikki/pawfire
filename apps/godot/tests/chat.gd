@@ -203,6 +203,24 @@ func what_is_highlighted(chat: ChatBox) -> void:
 	state.change({ &"players": many.merged(bees) })
 	await blocks.call("b", "the one there's hardly room for")
 	state.change({ &"players": bees })
+	# Whoever was picked leaves, before anything is drawn again, and later
+	for frames: int in [0, 2]:
+		Ui.game.blocked.clear()
+		await _types(chat, "/block @B")
+		_press(KEY_ENTER)
+		await process_frame
+		state.change({ &"players": { c = bees.c } })
+		for i in frames: await process_frame
+		_press(KEY_ENTER)
+		is_equal([Ui.game.blocked, state.chat[-1].parts[0].text], [[], "Bee isn't there anymore"], "nobody else is blocked instead")
+		state.change({ &"players": bees })
+	# Nor if the two were there while it wasn't clear yet who is meant
+	await _types(chat, "/block @Bee")
+	state.change({ &"players": { c = bees.c } })
+	await process_frame
+	_press(KEY_ENTER)
+	is_equal(Ui.game.blocked, [], "nor the one who is left")
+	state.change({ &"players": bees })
 	# Whoever writes on still means the same one
 	await _types(chat, "/volume @Bee")
 	for i in 2: _press(KEY_DOWN)
