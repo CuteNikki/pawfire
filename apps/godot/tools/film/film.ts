@@ -493,7 +493,7 @@ const SCENES: Record<string, () => Film> = {
       yaw: dock.rotation + PI / 2 + turn,
     });
     return {
-      size: [2560, 1250],
+      size: [2560, 1080],
       island: about,
       sky: { season: 'summer', hour: 23, aurora: true, later: 170 },
       guests: [
@@ -501,7 +501,7 @@ const SCENES: Record<string, () => Film> = {
         { look: 'cat/Rose', emote: 'sit', light: true, ...seat(-2.12, -0.12) },
       ],
       me: beside(stage, stage.rotation, -8, 0),
-      view: viewOf(stage, [0, 0.55, -6.4], [0, 0.55, 0], { fov: 52, near: 3.2, glass: true, tide: 0.5 }),
+      view: viewOf(stage, [0, 0.55, -6.4], [0, 0.55, 0], { fov: 45.7, near: 3.2, glass: true, tide: 0.5 }),
       waits: 5.5,
       seconds: 8,
       // The sea under northern lights moves a lot, but softly

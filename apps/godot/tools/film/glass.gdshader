@@ -10,7 +10,7 @@ uniform float round_now = 0.0;
 // Of the picture's height
 uniform float high = 0.011;
 uniform vec3 shallow : source_color = vec3(0.05, 0.33, 0.4);
-uniform vec3 deep : source_color = vec3(0.039, 0.11, 0.235);
+uniform vec3 deep : source_color = vec3(0.035, 0.24, 0.31);
 uniform vec3 shine : source_color = vec3(0.62, 0.95, 0.86);
 
 // Each comes by as often in a round as it says, to the right or to the left

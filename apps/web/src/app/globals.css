@@ -48,10 +48,7 @@
   --dusk-8: #17214c;
   --night: #0c193d;
   --night-deep: #0a1230;
-  /* Deep under water, as at the bottom of the film above the footer */
-  --water: #091b3c;
   --night-foreground: #fff6ea;
-  --night-muted: #b9b6cf;
 
   /* Words that stand in the sky */
   --sky-foreground: #2b2030;
@@ -101,12 +98,8 @@
   --dusk-8: #131f47;
 }
 
-/* Below the northern lights, the footer is under water. Everywhere else, it's a part of the page. */
+/* The water above it fades into the footer, without a line in between */
 html:has([data-night]) footer {
-  --card: var(--water);
-  --foreground: var(--night-foreground);
-  --muted-foreground: var(--night-muted);
-  --accent: #232a45;
   --border: transparent;
 }
 
@@ -131,7 +124,6 @@ html:has([data-night]) footer {
   --color-night: var(--night);
   --color-night-deep: var(--night-deep);
   --color-night-foreground: var(--night-foreground);
-  --color-night-muted: var(--night-muted);
   /* Below this, a phone is too narrow for the usual */
   --breakpoint-xs: 24rem;
   --radius-lg: 0.9rem;
