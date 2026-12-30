@@ -141,6 +141,13 @@ func in_the_sky() -> void:
 	other.update(1000.0, 1.0)
 	other.update(AT + 5000.0, 1.0)
 	is_true(not other.rockets.is_empty() and not other.rockets.any(func(one: Fireworks.Rocket) -> bool: return one.at == row[0].at), "the row doesn't go up again hours after the server was started anew")
+	# The same while it's day at the camp
+	other.update(AT, 1.0)
+	other.update(AT + 60000.0, 0.0)
+	other.greet(AT + 60000.0, AT + 60000.0)
+	other.update(AT + 30000.0, 0.0)
+	other.update(AT + 65000.0, 1.0)
+	is_equal(other._midnight.size(), 0, "nor if it was day at midnight")
 	fireworks.free()
 	other.free()
 
