@@ -27,6 +27,7 @@ func run() -> void:
 	_from_all_sides()
 	_grass_stays_green()
 	_on_a_string()
+	await _through_fog()
 
 # At night they'd be dark specks in front of a fire that only the ground knows about. Once for each corner is enough for them, and for
 # each pixel would cost too much.
@@ -131,3 +132,27 @@ func _on_a_string() -> void:
 			seen = Color(glow.r + seen.r * (1.0 - most), glow.g + seen.g * (1.0 - most), glow.b + seen.b * (1.0 - most)).clamp(Color.BLACK, Color.WHITE)
 			if i == 0: is_true(seen.s > 0.35, "one light of %s has its color" % name)
 		is_true(seen.s > 0.2, "20 of them in one place still do, and aren't white: %s" % seen)
+
+# Fog swallows what's as far away as the lighthouse from the dock, but not its glow. All other lights are lost in there.
+func _through_fog() -> void:
+	var land := Land.new(Land.HUB_SIZE, Land.HUB_SEED)
+	var lamps := Lamps.new()
+	var spots := SpotLights.new()
+	for node: Node in [lamps, spots]: root.add_child(node)
+	await spots.make(land, lamps, Pause.new(INF))
+	var tower: Prop = land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"lighthouse")[0]
+	var dock := INF
+	for deck in land.decks: if deck.kind == &"dock": dock = minf(dock, Vector2(deck.x - tower.x, deck.z - tower.z).length())
+	is_true(dock > Heaven.FOG_FAR, "the closest dock is too far from the lighthouse to see it in fog: %.0f m" % dock)
+	var numbers := spots.lights.multimesh.buffer
+	var through := 0
+	for i in range(0, numbers.size(), FairyLights.EACH):
+		var until := numbers[i + 2]
+		if until == 0.0: continue
+		through += 1
+		is_true(Vector2(numbers[i + 3] - tower.x, numbers[i + 11] - tower.z).length() < 1.0, "it's the lighthouse that shines through")
+		is_true(1.0 - smoothstep(Heaven.FOG_NEAR, maxf(Heaven.FOG_FAR, until), dock) > 0.4, "a good part of its glow gets to the dock")
+		is_true(until < Heaven.CLEAR_FAR, "on a clear night it's like before")
+	is_equal(through, 1, "and nothing else")
+	is_true(FileAccess.get_file_as_string("res://game/island/lights.gdshader").contains("max(haze_far, MODEL_MATRIX[2].x)"), "the shader goes by that")
+	for node: Node in [lamps, spots]: node.queue_free()

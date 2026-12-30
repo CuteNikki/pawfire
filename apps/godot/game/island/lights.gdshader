@@ -22,6 +22,8 @@ const float ALL_FROM = 4.0;
 const float COVERS = 0.6;
 // Bulbs are a little taller than wide
 const float TALL = 1.25;
+// How far the trees around the lighthouse stand from its lamp, in metres
+const float PAST_TREES = 6.0;
 
 varying vec2 spot;
 varying flat vec3 bulb;
@@ -29,6 +31,7 @@ varying flat vec3 glow;
 varying flat float core;
 varying flat float left_there;
 varying flat float tall;
+varying flat float in_haze;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
@@ -46,6 +49,8 @@ void vertex() {
 	// Those on a tree go along with it
 	shown *= COLOR.a;
 	left_there = shown;
+	// Next to that is how far away its glow can still be seen in any haze, in metres, or 0 if it's lost in there like everything else
+	in_haze = 1.0 - smoothstep(haze_near, max(haze_far, MODEL_MATRIX[2].x), -middle.z);
 	vec3 way = normalize(CAMERA_POSITION_WORLD - at);
 	// From above, they are as round as they are wide
 	tall = sqrt(mix(TALL * TALL, 1.0, way.y * way.y));
@@ -61,17 +66,19 @@ void vertex() {
 		glow *= smoothstep(0.45, 0.95, dot(vec3(sin(INSTANCE_CUSTOM.w), 0.0, cos(INSTANCE_CUSTOM.w)), way));
 	}
 	// In front of its bulb, and of what that is in, which would hide half of it
-	middle *= 1.0 - 0.15 / max(0.5, -middle.z);
+	float ahead = 0.15;
+	// Where fog has swallowed that, and the trees next to it, they would only be holes in the glow
+	if (MODEL_MATRIX[2].x > 0.0) ahead = mix(ahead, PAST_TREES, pow(1.0 - left_in_haze(-middle.z), 3.0));
+	middle *= 1.0 - ahead / max(0.5, -middle.z);
 	VERTEX = shown > 0.0 ? middle + vec3(VERTEX.xy * wide, 0.0) : vec3(0.0);
 }
 
 void fragment() {
 	float away = length(spot);
-	float left = left_in_haze(-VERTEX.z);
-	vec3 around = screen(glow * pow(max(1.0 - away, 0.0), 2.4));
+	vec3 around = screen(glow * pow(max(1.0 - away, 0.0), 2.4)) * in_haze;
 	float soft = max(fwidth(away), 1e-4);
 	float inside = 1.0 - smoothstep(core - soft, core + soft, length(spot * vec2(1.0, 1.0 / tall)));
-	inside *= core > 0.0 ? left_there : 0.0;
-	ALBEDO = unlit(min(around + screen(bulb) * inside, 1.0) * left);
-	ALPHA = max(inside, max(around.r, max(around.g, around.b)) * COVERS) * left;
+	inside *= core > 0.0 ? left_there * left_in_haze(-VERTEX.z) : 0.0;
+	ALBEDO = unlit(min(around + screen(bulb) * inside, 1.0));
+	ALPHA = max(inside, max(around.r, max(around.g, around.b)) * COVERS);
 }

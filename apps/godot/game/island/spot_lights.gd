@@ -11,6 +11,8 @@ const LANTERNS: Array[Vector4] = [
 	Vector4(1.9, 5.58, -1.805, 1.6), Vector4(-2.43, 5.28, -0.99, 1.9), Vector4(2.975, 4.745, -0.34, 1.3), Vector4(-1.615, 4.915, 2.565, 1.5),
 ]
 const TOWER_LAMP := 7.05
+# From how far away its glow can still be seen in fog, in metres: that's what it's there for
+const TOWER_IN_FOG := 160.0
 # The little lantern on a table: where its glass is, and where its light comes from, seen from its middle, and how bright that is
 const TABLE_GLASS := Vector3(0.42, 0.552, 0)
 const TABLE_LIGHT := Vector3(0.2, 1.0, 0)
@@ -48,7 +50,7 @@ func make(land: Land, lamps: Lamps, pause: Pause) -> void:
 				var below := Vector3.DOWN * (lantern.w + LANTERN_HIGH / 2)
 				lights.add(at * (Vector3(lantern.x, lantern.y, lantern.z) + below), _paint("#ffd68a"), 0.0, 1.7, FairyLights.ALL_WAYS, true, 0.0, at.basis * below, ThingShape.HANGS)
 		elif prop.kind == &"lighthouse":
-			lights.add(at * Vector3(0, TOWER_LAMP, 0), _paint("#ffe6a3"), 0.24, 5)
+			lights.add(at * Vector3(0, TOWER_LAMP, 0), _paint("#ffe6a3"), 0.24, 5, FairyLights.ALL_WAYS, true, 0.0, Vector3.ZERO, 0.0, TOWER_IN_FOG)
 			_make_tower(shelf, at)
 		elif prop.kind == &"table":
 			lights.add(at * TABLE_GLASS, _paint("#ffc163"), 0.019, 0.26, FairyLights.ALL_WAYS, false)
