@@ -454,7 +454,7 @@ func _is_sheltered(spot: Vector3) -> bool:
 	return _has_roof
 
 # Whether they have no paw left to hold something
-func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.sinking or _state.swims
+func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
 
 # Whether there's nothing to hear of them, and nothing that begins or ends either
 func _is_quiet(before: Audible) -> bool:
