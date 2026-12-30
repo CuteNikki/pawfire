@@ -24,6 +24,7 @@ func run() -> void:
 		world.above.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		world.above.size = size
 		_behind_things(size)
+		_at_fires(size)
 		_behind_a_friend(size)
 	world.free()
 	session.free()
@@ -72,6 +73,22 @@ func _behind_things(size: Vector2) -> void:
 			world.view.update(1.0)
 			is_equal(Vector2(world.orbit.yaw, world.orbit.pitch), there, "%s, stays where it is" % what)
 	is_true(after * 2 < before, "%d wide, a lot more to be seen: %d hidden, and %d straight from the front" % [size.x, after, before])
+
+func _at_fires(size: Vector2) -> void:
+	var hidden := 0
+	for i in Here.land.fires.size():
+		Here.set_lit(i, true)
+		var fire := Here.land.fires[i]
+		for turned in 8:
+			var way := turned * TAU / 8
+			_stand(fire.x + sin(way) * Player.COOK_AT, fire.z + cos(way) * Player.COOK_AT, way + PI)
+			_open(size)
+			hidden += int(not _sees_face(_from_the_front()))
+			if not _sees_face(_camera()): is_true(false, "%d wide, behind the flames at (%.0f, %.0f), from %d degrees" % [size.x, fire.x, fire.z, turned * 45])
+			world.view.look_behind(true)
+			world.view.look_behind(false)
+			if not _sees_face(_camera()): is_true(false, "%d wide, or after a look at their back" % size.x)
+	is_true(hidden > 10, "%d wide, the flames would hide %d faces" % [size.x, hidden])
 
 # Whoever stands there when it's opened. It doesn't go after those who walk by later.
 func _behind_a_friend(size: Vector2) -> void:
