@@ -50,7 +50,7 @@ export function Navbar() {
         className={cn(
           'fixed inset-x-0 top-2 z-10 mx-auto flex h-(--header) w-[calc(100%-1rem)] max-w-308 items-center gap-2.5 px-3 transition-colors duration-400 ease-out lg:gap-5',
           'before:absolute before:inset-0 before:-z-10 before:rounded-2xl before:bg-bar before:shadow-float before:transition-opacity before:duration-350 before:ease-out',
-          isAtTop && 'before:opacity-0 in-sky:text-sky',
+          isAtTop && 'before:opacity-0 in-sky:text-sky in-sky:glows',
         )}
       >
         <Link href='/' className='rounded-lg'>
@@ -75,7 +75,7 @@ export function Navbar() {
           <div
             inert={!hasButton}
             className={cn(
-              'grid transition-[grid-template-columns,opacity] duration-500 ease-settle',
+              'grid transition-[grid-template-columns,opacity] duration-500 ease-settle text-shadow-none',
               hasButton ? 'grid-cols-[1fr]' : 'grid-cols-[0fr] opacity-0',
             )}
           >

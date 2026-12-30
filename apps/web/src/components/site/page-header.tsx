@@ -14,7 +14,7 @@ export const PageHeader = ({ title, picture, children }: { title: string; pictur
     <SceneFilm name={`page-${picture}`} hasNarrow className={FILLS} />
     <div className='greets relative shell grid gap-3 pt-[calc(var(--header)+clamp(2rem,3.4vw,3.5rem))]'>
       <h1 className='text-page leading-[1.05] tracking-tight'>{title}</h1>
-      <p className='max-w-lg text-[1.1875rem] leading-normal font-semibold text-balance'>{children}</p>
+      <p className='max-w-lg text-[1.1875rem] leading-normal font-semibold text-balance glows'>{children}</p>
     </div>
     <Hills className='h-[clamp(2rem,4.5vw,4rem)]' />
   </header>

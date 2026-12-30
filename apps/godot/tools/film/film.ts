@@ -155,9 +155,9 @@ const FRAMES = {
   wide: { size: [2560, 1600], from: [0, 0.75, 6.7], to: [0, 2.38, 0], more: { fov: 46 } },
   tall: { size: [1080, 2160], from: [0, 0.95, 6.9], to: [0, 3.1, 0], more: { fov: 72, near: 2.2 } },
 } satisfies Record<string, { size: [number, number]; from: Spot; to: Spot; more: object }>;
-/** Late at night, wide screens would cut off the moon and most of the northern lights. The headline is next to it. */
+/** Late at night, wide screens would cut off the moon and most of the northern lights. The moon hangs low enough to never get behind the bar. */
 const LATE = 23;
-const LOWER = { low: 0.72, moon: [0.84, 0.335] } satisfies Partial<Film['sky']>;
+const LOWER = { low: 0.72, moon: [0.9, 0.46] } satisfies Partial<Film['sky']>;
 const FRIENDS = [
   'dog/Golden',
   'otter/River otter',
@@ -251,7 +251,7 @@ const BANNERS: Record<string, Banner> = {
     turn: -1.1,
     away: 5,
     day: { season: 'summer', hour: 17.5 },
-    night: { season: 'summer', hour: 22.5, moon: [0.52, 0.24] },
+    night: { season: 'summer', hour: 22.5, moon: [0.94, 0.3] },
   },
   rules: {
     who: [['deer/Winter coat', 1.05, 0, 'bow'], ['sheep/Meadow', 2.1, 0, 'love']],

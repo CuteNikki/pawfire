@@ -14,7 +14,7 @@ export function Hero({ season }: { season: Season }) {
       {/* In the middle between the bar and the tent, or as high as it can be if there's too little room */}
       <div className='greets absolute inset-x-0 top-(--header) bottom-[calc(var(--rise)+var(--tent))] shell grid content-center-safe justify-items-center gap-5 py-11'>
         <h1 className='text-hero leading-none tracking-tight'>Come sit by the fire.</h1>
-        <p className='max-w-148 text-xl leading-snug font-semibold text-balance max-xs:text-lg'>{SITE_ABOUT}</p>
+        <p className='max-w-148 text-xl leading-snug font-semibold text-balance glows max-xs:text-lg'>{SITE_ABOUT}</p>
         <div id={HERO_BUTTONS} className='mt-2 flex flex-wrap justify-center gap-3'>
           <Button className='max-xs:px-4.5' asChild>
             <a href={GAME_URL}>Play now</a>
