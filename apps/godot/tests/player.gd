@@ -66,8 +66,14 @@ func _goes_back_to_the_fire() -> void:
 		world.respawn()
 		is_equal(player.emote_now(), &"", "%s: they get up" % how)
 		is_equal(_sent().back(), "respawn", "%s: and the server hears where they want to go last" % how)
-	# At a table
+	# With the rod out, which Discord would go on telling
 	session.you = FIRST
+	session.players[FIRST] = { id = FIRST, name = "Ann", look = session.look, role = null, number = 0.0, fishing = { x = 0.0, z = 0.0 } }
+	world.me.angler.phase = &"wait"
+	world.respawn()
+	is_equal([world.me.angler.is_fishing, session.myself().fishing], [false, null], "nobody still fishes")
+	session.players.erase(FIRST)
+	# At a table
 	_hears({ type = "table", table = 0, state = TableRules.empty_table("ticTacToe").merged({ seats = [FIRST, null] }, true) })
 	is_true(world.table.sits, "sits at a table")
 	player.act(&"sit")

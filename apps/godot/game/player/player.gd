@@ -241,7 +241,9 @@ func stop_emote() -> void:
 # Ends whatever they are in the middle of, for when they're somewhere else all of a sudden
 func stop_everything() -> void:
 	leave_plans()
-	if me.angler.is_fishing: me.angler.stop()
+	if me.angler.is_fishing:
+		me.angler.stop()
+		session.stop_fishing()
 	me.thrower.stop()
 	if table.sits:
 		session.get_up()

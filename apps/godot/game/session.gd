@@ -622,7 +622,7 @@ func stop_emote() -> void:
 	send({ type = "emote", emote = null })
 	updates.change_player(myself(), { emote = null, dance = null })
 
-# Pats or hugs someone within Protocol.TOUCH_REACH. A hug only happens if they have their arms open for the player.
+# Pats or hugs someone within Protocol.TOUCH_REACH. A hug only happens if they have their arms open for the player, or want to hug them at the same moment.
 func touch(kind: String, to: String, seed_number := 0) -> void: send({ type = "touch", touch = kind, to = to, seed = seed_number })
 
 func set_floatie(on: bool) -> void:
@@ -643,6 +643,8 @@ func cast(x: float, z: float) -> void:
 	send({ type = "cast", at = { x = x, z = z } })
 	updates.change_player(myself(), { fishing = { x = x, z = z } })
 func reel() -> void: send({ type = "reel" })
+# They are somewhere else now, which the server knows
+func stop_fishing() -> void: updates.change_player(myself(), { fishing = null })
 # Gives the sea back what hangs on the rod
 func release(x: float, z: float) -> void:
 	send({ type = "release", at = { x = x, z = z } })
