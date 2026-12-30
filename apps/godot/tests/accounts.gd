@@ -41,6 +41,8 @@ func run() -> void:
 	await is_shown("end_it_elsewhere")
 	await keep_secrets()
 	await is_shown("keep_secrets")
+	await sign_out_while_writing()
+	await is_shown("sign_out_while_writing")
 	await block_a_reader()
 	await is_shown("block_a_reader")
 	await keep_someone_out()
@@ -538,6 +540,25 @@ func keep_secrets() -> void:
 	await until(func() -> bool: return bee.friends.get("asking", []).size() == 1, "asked again")
 	type(bee, "/friend accept Ada")
 	await until(func() -> bool: return ada.friends.friends.size() == 1, "friends again")
+
+# In the menu, where nothing else changes and nobody comes anew. The line is written as soon as they are there.
+func sign_out_while_writing() -> void:
+	ada.leave()
+	await until(func() -> bool: return game.is_heard(), "in the menu")
+	var friend: Dictionary = ada.friends.friends[0]
+	UiState.the.write_to({ id = friend.id, name = friend.name, friend = friend.id })
+	is_equal(ChatTalk.send("one last thing"), { text = "", closes = true }, "a last line")
+	is_equal(await ada.accounts.sign_out(), true, "signs out")
+	await says(bee, "one last thing")
+	await until(func() -> bool: return game.is_heard(), "there as a guest")
+	is_equal([ada.phase, UiState.the.whisper_to, ada.whisper_to, ChatTalk.needs_reader()], ["menu", {}, {}, true], "nobody is picked anymore")
+	is_equal(ChatTalk.send("to whom?"), { text = "to whom?", closes = false }, "so the next one stays in the field")
+	is_equal(lines_of(ada).back(), "Pick who that is for first", "and it says why")
+	await sign_in(ada, IDS.ada)
+	await until(func() -> bool: return ada.friends.get("friends", []).size() == 1, "back in the account")
+	is_equal(UiState.the.whisper_to, {}, "still nobody")
+	ada.join({})
+	await until(func() -> bool: return ada.phase == "playing" and ada.players.has(bee.you), "and at everyone's camp")
 
 # From the moment they are blocked, wherever they go
 func block_a_reader() -> void:

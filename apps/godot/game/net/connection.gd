@@ -96,8 +96,8 @@ func greet() -> void:
 	if event.type == "join": patience_ends_at = ServerClock.here() + ANSWERS_WITHIN
 	else: ping()
 
-# Whether the server listens to what the player does. It doesn't until it has let them in again.
-func is_heard() -> bool: return is_open() and tries == 0
+# Whether the server listens to what the player does. It doesn't until it was told who they are, and has let them in again.
+func is_heard() -> bool: return is_open() and has_greeted and tries == 0
 
 func is_open() -> bool: return line != null and line.state() == WebSocketPeer.STATE_OPEN
 
