@@ -7,7 +7,7 @@ const HEIGHT := 24
 const HAS_WORDS := true
 const SIGN := 14.0
 # What they are filled with, and what's behind them, which is the color of what's written on a key. The names go after those of the theme.
-const COLORS: Dictionary[StringName, Array] = { &"": [&"foreground", &"card"], &"On": [&"primary-foreground", &"primary"], &"Danger": [&"white", &"destructive-fill"] }
+const COLORS: Dictionary[StringName, Array] = { &"": [&"foreground", &"card"], &"Calm": [&"muted-foreground", &"card"], &"On": [&"primary-foreground", &"primary"], &"Danger": [&"white", &"destructive-fill"] }
 
 # A key by its code, or what's written on it. `on` is one of `COLORS`, for what it's on. A small one has only its sign, if there is one.
 static func key(what: Variant, on := &"", is_small := false) -> Dictionary:
@@ -32,8 +32,8 @@ static func button(which: StringName, on := &"") -> Dictionary:
 # The key for a button that can be clicked as well, unless there are none, or the player knows them all: 0 then
 static func shown(action: StringName) -> int: return Keys.of(action) if Ui.device == &"keys" and Settings.of(&"show_keys") else 0
 
-# It next to what the button says
-static func menu(action: StringName) -> Variant: return key(shown(action), &"", true) if shown(action) else null
+# It in a row of the menu, where it's not what someone looks for first
+static func menu(action: StringName) -> Variant: return key(shown(action), &"Calm", true) if shown(action) else null
 
 # What to press for something that can be tapped as well, with whatever the player uses. With `shows_finger` there's one for those who
 # tap: out in the world a pill looks like a name otherwise.
