@@ -15,6 +15,7 @@ func run() -> void:
 		return
 	_writes()
 	_finds_new()
+	await _leaves_theirs()
 	var disk := ProjectSettings.globalize_path(DISK)
 	DirAccess.make_dir_recursive_absolute(disk)
 	if OS.execute("unshare", ["-rm", "true"]) != 0: print("No small disk here, so nothing was tried with a full one")
@@ -84,6 +85,17 @@ func _finds_new() -> void:
 	trail.close()
 	is_equal(BenchmarkRun.take_trail().has("scenes"), true, "what a benchmark got to")
 	is_equal(BenchmarkRun.take_trail(), {}, "only once")
+
+# Someone's own file that's called as the new one would be
+func _leaves_theirs() -> void:
+	var folder := "user://test-theirs"
+	DirAccess.make_dir_absolute(folder)
+	_put(folder.path_join("report.txt.new"), "theirs")
+	var path := await SavedFile.save("ours".to_utf8_buffer(), "report.txt", "text/plain", folder)
+	is_equal([_text(path), _text(folder.path_join("report.txt.new"))], ["ours", "theirs"], "a file of the player next to it")
+	is_equal(DirAccess.get_files_at(folder).size(), 2, "and nothing else is there")
+	for file in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 
 func _fill_it() -> void:
 	var long := "x".repeat(LONG)

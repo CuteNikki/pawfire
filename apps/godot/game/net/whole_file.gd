@@ -8,9 +8,9 @@ class_name WholeFile
 # What it's called until it's complete
 const NEW := ".new"
 
-# Whether it worked. With `permissions`, only those they are for can read it, where a system has that.
-static func write(path: String, bytes: PackedByteArray, permissions := 0) -> bool:
-	var new := path + NEW
+# Whether it worked. With `permissions`, only those they are for can read it, where a system has that. `new` is for folders where someone
+# else may have a file that's called like that.
+static func write(path: String, bytes: PackedByteArray, permissions := 0, new := path + NEW) -> bool:
 	# It would be written over the only one there is
 	if not _is_settled(path, new): return false
 	var file := FileAccess.open(new, FileAccess.WRITE)

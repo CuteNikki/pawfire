@@ -21,7 +21,8 @@ static func save(bytes: PackedByteArray, name: String, type: String, folder := "
 		path = await _ask(path)
 		_is_asking = false
 		if path == CANCELED: return path
-	return path if WholeFile.write(path, bytes) else ""
+	# In a folder of the player, so it's called like nothing else there
+	return path if WholeFile.write(path, bytes, 0, _free_in(path.get_base_dir(), path.get_file() + WholeFile.NEW)) else ""
 
 # Shows the window with this in it, and returns what they made of it
 static func _ask(path: String) -> String:
