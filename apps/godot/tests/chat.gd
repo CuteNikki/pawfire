@@ -65,6 +65,7 @@ func field() -> void:
 	session.party_calls.join_party_of("b", "Bee")
 	is_equal("".join(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text)), "You blocked Bee. Unblock them first", "why they can't be joined")
 	rules(session)
+	islands(session)
 	for i in 100: session.chat.add_line("", str(i))
 	is_equal(session.chat.lines.size(), ChatLines.MOST, "no more than it keeps")
 	session.chat.go_along()
@@ -86,6 +87,22 @@ func rules(session: Session) -> void:
 	for one: Array in [["dayMinutes", 10.0, "Bee made a day take 10 minutes"], ["seasonDays", 1.0, "Bee made a season last 1 day"], ["gravity", 1.0, "Bee changed a rule of the camp"]]:
 		session.apply({ type = "rule", id = "b", rule = one[0], value = one[1] }.merged(sky))
 		is_equal(last.call(), one[2], one[0])
+
+func islands(session: Session) -> void:
+	var last := func() -> String: return "".join(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text))
+	var before := session.camp
+	var about: Dictionary = Camps.EVERYONES_CAMP.merged({ code = "BCDFGH", name = "Cozy corner", island = "small", seed = 77 }, true)
+	session.camp = before.merged({ about = about }, true)
+	var lines := session.chat.lines.size()
+	session.apply({ type = "about", about = about.merged({ name = "Cozier corner", seed = 77.0 }, true) })
+	is_equal(session.chat.lines.size(), lines, "another name is no other island")
+	session.apply({ type = "about", about = about.merged({ seed = 78.0 }, true) })
+	is_equal(last.call(), "The camp is on another island now", "its owner did that from somewhere else")
+	session.players.b.isOwner = true
+	session.apply({ type = "about", about = about.merged({ island = "large" }, true) })
+	is_equal(last.call(), "Bee picked another island", "who did that")
+	session.players.b.erase("isOwner")
+	session.camp = before
 
 func typed_field() -> void:
 	var typed := UiField.new()
