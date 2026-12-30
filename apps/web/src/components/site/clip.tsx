@@ -22,6 +22,7 @@ export const Clip = ({
   <Film
     wide={`/pictures/${name}`}
     hasSmall
+    onlyInMiddle
     poster={newest(`/pictures/${name}.webp`)}
     aria-label={FILMS[name]}
     className={cn(className, FACES[name])}

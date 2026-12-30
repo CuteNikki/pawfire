@@ -15,6 +15,8 @@ interface Props extends ComponentProps<'video'> {
   /** Whether there's a smaller one of `wide`, with `-small` in its name. */
   hasSmall?: boolean;
   isPlaying?: boolean;
+  /** For one of several on a page. Others play while anything of them is seen. */
+  onlyInMiddle?: boolean;
 }
 
 /** How wide the smaller ones are. */
@@ -32,17 +34,17 @@ const playsAv1 = (film: HTMLVideoElement) => film.canPlayType('video/mp4; codecs
 /** Waits with the picture, too. React's types don't know yet that films can. */
 const LAZY = { loading: 'lazy' };
 
-/** A film without sound, which only plays in the middle of the screen, and never for those who want less motion. */
-export function Film({ wide, tall, hasSmall = false, isPlaying = true, className, ...props }: Props) {
+/** A film without sound, which only plays while it's seen, and never for those who want less motion. */
+export function Film({ wide, tall, hasSmall, isPlaying = true, onlyInMiddle, className, ...props }: Props) {
   const film = useRef<HTMLVideoElement>(null);
   const isNear = useSeen(film, '50% 0px');
-  const isInMiddle = useSeen(film, MIDDLE);
+  const isSeen = useSeen(film, onlyInMiddle ? MIDDLE : '0px');
   const isCalm = useCalm();
   const isTall = useMedia('(max-aspect-ratio: 4 / 5)');
   const [hasStarted, setStarted] = useState(false);
   const name = (isTall && tall) || wide;
   const isWanted = Boolean(isNear) && isPlaying && !isCalm;
-  const plays = isWanted && Boolean(isInMiddle);
+  const plays = isWanted && Boolean(isSeen);
 
   useEffect(() => {
     const element = film.current;
