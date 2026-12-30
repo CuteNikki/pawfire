@@ -340,7 +340,11 @@ static func read_party(typed: String, others: Array, circle: Dictionary) -> Dict
 	var anyone := people_for_party("", others, circle)
 	if not PARTY_WORDS.has(action) and is_name(typed, anyone.people):
 		var one := whom(typed.trim_prefix("@"), anyone, circle)
-		return one if one.has("error") else { name = "party", action = "join" if one.to in circle.invites else "invite", to = one.to }
+		if one.has("error"): return one
+		if not one.to in circle.invites: return { name = "party", action = "invite", to = one.to }
+		# Nobody leaves the party they are in by only a name
+		if circle.role: return { error = "%s invites you to their party, but you're in one already. /party join @%s switches to it" % [one.to.name, one.to.name] }
+		return { name = "party", action = "join", to = one.to }
 	if not PARTY_WORDS.has(action): return { error = "Try /party with one of these: " + one_of_these(PARTY_WORDS.keys()) }
 	if action == "warp" and circle.inMenu: return { error = AT_CAMP }
 	if action in ALONE: return { name = "party", action = action }

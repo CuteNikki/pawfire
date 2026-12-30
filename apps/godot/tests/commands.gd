@@ -113,6 +113,11 @@ func only_names(others: Array) -> void:
 		is_equal(Commands.read("/party " + typed, others), { name = "party", action = "invite", to = others[1] }, "/party " + typed)
 	is_equal(Commands.read("/friend @Cy", others, asked), { name = "friend", action = "accept", to = cy }, "yes to a friend")
 	is_equal(Commands.read("/party @Cy", others, asked), { name = "party", action = "join", to = cy }, "yes to a party")
+	for role: String in ["leader", "member"]:
+		var inside := asked.merged({ role = role }, true)
+		is_equal(Commands.read("/party @Cy", others, inside), { error = "Cy invites you to their party, but you're in one already. /party join @Cy switches to it" }, "nobody leaves their party by accident, as its " + role)
+		is_equal(Commands.read("/party join @Cy", others, inside), { name = "party", action = "join", to = cy }, "only if they say so")
+		is_equal(Commands.read("/party @Mochi", others, inside), { name = "party", action = "invite", to = others[1] }, "others are still asked to come")
 	is_equal(Commands.read("/friend @Nobody", others), { error = "Nobody else here has that name" }, "/friend and nobody's name")
 	is_equal(Commands.read("/party @Nobody", others), { error = Commands.NOBODY_HERE }, "/party and nobody's name")
 	is_true(Commands.read("/friend nope", others).error.begins_with("Try /friend"), "neither a word nor a name")
