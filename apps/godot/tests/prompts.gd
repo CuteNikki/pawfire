@@ -70,17 +70,59 @@ const STEAM: Dictionary[int, StringName] = {
 }
 const NOWHERE := 7
 
+# What's on each controller, by where it is: the four on the right from the one at the bottom on, first to the right of that, then to the
+# left, then at the top. The rest are l1, r1, l2, r2, view and menu. Then where the pictures of those four are.
+const PLACES: Array[StringName] = [&"south", &"east", &"west", &"north", &"l1", &"r1", &"l2", &"r2", &"view", &"menu"]
+const ON: Dictionary[StringName, Array] = {
+	&"xbox": ["A B X Y LB RB LT RT View Menu", "xbox-series/xbox_button_"],
+	&"xbox_360": ["A B X Y LB RB LT RT Back Start", "xbox-series/xbox_button_"],
+	&"playstation_5": ["Cross Circle Square Triangle L1 R1 L2 R2 Create Options", "playstation-series/playstation_button_"],
+	&"playstation_4": ["Cross Circle Square Triangle L1 R1 L2 R2 Share Options", "playstation-series/playstation_button_"],
+	&"playstation_3": ["Cross Circle Square Triangle L1 R1 L2 R2 Select Start", "playstation-series/playstation_button_"],
+	&"switch_2": ["B A Y X L R ZL ZR Minus Plus", "nintendo-switch-2/switch_button_"],
+	&"switch": ["B A Y X L R ZL ZR Minus Plus", "nintendo-switch/switch_button_"],
+	&"joy_con_left": ["Down Right Left Up SL SR ZL ZR Plus Minus", "nintendo-switch/switch_"],
+	&"joy_con_right": ["A X B Y SL SR ZL ZR Minus Plus", "nintendo-switch/switch_button_"],
+	&"gamecube": ["A X B Y ZL Z L R Minus Start", "nintendo-switch/switch_button_"],
+	&"wii_u": ["B A Y X L R ZL ZR Minus Plus", "nintendo-wiiu/wiiu_button_"],
+	&"steam_deck": ["A B X Y L1 R1 L2 R2 View Menu", "steam-deck/steamdeck_button_"],
+	&"steam_controller": ["A B X Y L1 R1 L2 R2 View Menu", "steam-controller/steam_button_"],
+	&"steam_controller_2015": ["A B X Y LB RB LT RT Back Start", "steam-controller/steam_button_"],
+	&"steam_frame": ["A B X Y L1 R1 L2 R2 View Menu", "steam-frame/frame_button_"],
+}
+const PICTURES := "res://tools/bakery/prompts/"
+# Which button does what while playing
+const DOES: Dictionary[StringName, StringName] = {
+	&"jump": &"south", &"sink": &"east", &"accept": &"east", &"offer": &"west", &"interact": &"north", &"emotes": &"l1", &"light": &"r1", &"talk": &"l2",
+	&"run": &"r2", &"party": &"left", &"snowball": &"right", &"zoom": &"up_down", &"players": &"view", &"menu": &"menu",
+}
+# What Settings > Controls says about it. Those without one are for a stick.
+const SAID: Dictionary[String, StringName] = {
+	"Run": &"run", "Jump": &"jump", "Crouch, or down while flying": &"sink", "Crawl": &"sink", "Emotes": &"emotes", "Interact": &"interact",
+	"Use what is in front of you": &"offer", "Menu": &"menu", "Zoom": &"zoom", "Accept a hug, go back": &"accept", "Lantern or torch": &"light",
+	"Talk, while held": &"talk", "Talk to your party": &"party", "Make or throw a snowball": &"snowball", "See who is here": &"players",
+	"Walk": &"", "Look around": &"", "Turn on the spot": &"", "Keep running": &"",
+}
+
+class Told extends UiExample:
+	var did: Array[StringName] = []
+	func jump() -> void: did.append(&"jump")
+	func snowball() -> void: did.append(&"snowball")
+	func sink(is_down: bool) -> void: if is_down: did.append(&"sink")
+
 func run() -> void:
 	_icons()
+	_places()
 	_recognizes()
 	Ui.is_calm = true
-	Ui.game = UiExample.new()
+	Ui.game = Told.new()
 	Ui.game.fill("signed-in", "playing")
 	root.size = Vector2i(1280, 720)
 	var ui := GameUi.new()
 	root.add_child(ui)
 	await _settle()
 	await _decides(ui)
+	await _does(ui)
 	await _shows(ui)
 	await _fits(ui)
 	_keys()
@@ -103,6 +145,71 @@ func _icons() -> void:
 	for one in Prompts.OTHERS: is_true(Prompts.SHAPES[Prompts.OTHERS[one][1]][1] != "", "%s has an icon" % one)
 	for shape in Prompts.SHAPES: for path: String in shape.slice(1): if path: is_true(PromptIcon._texture("<path fill='white' d='%s'/>" % path, shape[0], 24).get_image().get_used_rect().has_area(), "can be drawn: " + path.left(40))
 	is_equal(Settings.OPTIONS[&"button_icons"], [&"auto"] + Prompts.CONTROLLERS.keys(), "all of them can be picked")
+
+# Each button is called what's on it at that place, and has the picture of that
+func _places() -> void:
+	is_equal(ON.keys(), Prompts.CONTROLLERS.keys(), "it's known of all of them")
+	for controller in ON:
+		var buttons: Dictionary = Prompts.CONTROLLERS[controller].buttons
+		var names: PackedStringArray = ON[controller][0].split(" ")
+		for i in PLACES.size(): is_equal(buttons[PLACES[i]][0], names[i], "%s: what's on %s" % [controller, PLACES[i]])
+		for which: StringName in [&"south", &"east", &"west", &"north"]:
+			var drawn: String = Prompts.SHAPES[buttons[which][1]][1]
+			var picture := FileAccess.get_file_as_string("%s%s%s.svg" % [PICTURES, ON[controller][1], names[PLACES.find(which)].to_lower()])
+			is_true(drawn and _paths(picture) == drawn, "%s: the picture of %s" % [controller, which])
+		for which: StringName in buttons:
+			for other: StringName in buttons: is_true(buttons[which][1] != buttons[other][1] or buttons[which][0] == buttons[other][0], "%s: %s and %s look the same" % [controller, which, other])
+
+# All that's drawn in a picture of the pack in the color of the words
+static func _paths(picture: String) -> String:
+	var found := ""
+	for path in RegEx.create_from_string("<path [^>]*fill=\"#FFFFFF\" d=\"([^\"]+)\"").search_all(picture): found += path.get_string(1)
+	return found
+
+# What's said about the buttons is what they do: in the settings, in hints, and wherever else there's one next to what it does
+func _does(ui: GameUi) -> void:
+	for button in PadInput.ACTIONS: is_equal(DOES[PadInput.ACTIONS[button]], button, "what's for " + PadInput.ACTIONS[button])
+	var game: Told = Ui.game
+	ui.menu.close()
+	# With nobody to hug, it's the button to crouch with
+	var neighbor: Dictionary = UiState.the.neighbor
+	UiState.the.change({ &"neighbor": {} })
+	await _settle()
+	for joy: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_B]:
+		game.did.clear()
+		for is_down: bool in [true, false]:
+			var event := InputEventJoypadButton.new()
+			event.device = NOWHERE
+			event.button_index = joy
+			event.pressed = is_down
+			Input.parse_input_event(event)
+			Input.flush_buffered_events()
+		is_equal(game.did.map(func(action: StringName) -> StringName: return DOES[action]), [Pad.BUTTONS[joy]], "what %s does" % Pad.BUTTONS[joy])
+	UiState.the.change({ &"neighbor": neighbor })
+	var was: bool = Settings.of(&"swap_sticks")
+	for is_swapped: bool in [false, true]:
+		Settings.change({ &"swap_sticks": is_swapped }, false)
+		var walks := &"right_stick" if is_swapped else &"left_stick"
+		var looks := &"left_stick" if is_swapped else &"right_stick"
+		is_equal(HintRow.words(&"walk")[0][0].set[&"which"], walks, "the hint for walking")
+		for row: Array in ControlsSettings._pad_controls():
+			var shown: Array = row[0].filter(func(part: Variant) -> bool: return part is Dictionary).map(func(part: Dictionary) -> StringName: return part.set[&"which"])
+			is_true(SAID.has(row[1]), "a new one: " + row[1])
+			is_equal(shown, [looks if row[1] == "Look around" else DOES[SAID[row[1]]] if SAID.get(row[1]) else walks], row[1])
+	Settings.change({ &"swap_sticks": was }, false)
+	var hints: Dictionary[StringName, StringName] = { &"run": &"run", &"emotes": &"emotes", &"up": &"jump", &"throw": &"snowball", &"snowball": &"snowball" }
+	for hint in hints: is_equal(HintRow.words(hint)[0][0].set[&"which"], DOES[hints[hint]], "the hint for " + hint)
+	# An action and its button, one after the other, as they are given to everything that shows one of them
+	var pair := RegEx.create_from_string("&\"(\\w+)\", &\"(\\w+)\"")
+	var pairs := 0
+	for file: String in scripts_with("&\"", "res://game/ui"):
+		# It has them the other way around
+		if file.ends_with("pad_input.gd"): continue
+		for one in pair.search_all(FileAccess.get_file_as_string(file)):
+			if not one.get_string(1) in DOES or not one.get_string(2) in Prompts.CONTROLLERS.xbox.buttons or one.get_string(1) in Prompts.CONTROLLERS.xbox.buttons: continue
+			pairs += 1
+			is_equal(one.get_string(2), String(DOES[StringName(one.get_string(1))]), "%s: the button for %s" % [file, one.get_string(1)])
+	is_true(pairs > 12, "%d places show a button for something" % pairs)
 
 func _recognizes() -> void:
 	for one in NUMBERED: is_equal(Pad.family_of(one[2], { vendor_id = str(one[0]), product_id = str(one[1]), raw_name = one[2] }), one[3], "%04x:%04x %s" % one.slice(0, 3))

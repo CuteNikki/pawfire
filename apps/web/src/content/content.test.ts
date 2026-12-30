@@ -19,6 +19,7 @@ import {
 } from '../../../../packages/shared/src';
 import NAMES from '../lib/outfits.json';
 import { OUTFITS_OF, PLACES } from '../lib/places';
+import prompts from '../lib/prompts.json';
 import * as facts from './facts';
 import * as features from './features';
 import * as guide from './guide';
@@ -261,6 +262,53 @@ test('the keyboard has every key of the game', () => {
     if (FOR_STAFF.includes(action)) expect(shown).not.toContain(key);
     else expect(shown).toContain(key);
   }
+});
+
+test("the controller's table says what every button does in the game", () => {
+  const SAID: Record<string, string> = {
+    walk: 'Walk',
+    look: 'Look around',
+    run: 'Run',
+    jump: 'Jump, or get up',
+    accept: 'Crouch, go back, or say yes to a hug or to food',
+    offer: "Use what's in front of you",
+    interact: "Do something with who's next to you",
+    emotes: 'Emotes and dances',
+    light: 'Lantern or torch',
+    talk: 'Talk to those nearby (hold)',
+    party: 'Talk to your party (hold)',
+    snowball: 'Make a snowball, and throw it',
+    zoom: 'Zoom',
+    players: "See who's here",
+    show_page: 'Menu',
+  };
+  const script = read('ui/pad_input.gd');
+  const inGame = [
+    ...[...constant(script, 'ACTIONS').matchAll(/&"(\w+)": &"(\w+)"/g)].map(([, button = '', action = '']) => [
+      action,
+      button,
+    ]),
+    // What a button does by itself, such as jumping
+    ...[...script.matchAll(/button == &"(\w+)": (?:Ui\.game|ui)\.(\w+)\(/g)].map(([, button = '', does = '']) => [
+      does,
+      button,
+    ]),
+  ];
+  expect(inGame.length).toBe(Object.keys(SAID).length - ['walk', 'look', 'run', 'zoom'].length);
+  expect(script).toContain('Pad.walk = right if is_swapped else left');
+  expect(read('play/controls.gd')).toContain('Pad.held.get(&"r2", false)');
+
+  const all = [...inGame, ['walk', 'left_stick'], ['look', 'right_stick'], ['run', 'r2'], ['zoom', 'up_down']];
+  const shown = CONTROLS.find((table) => table.id === 'controller')?.rows.flatMap((row) =>
+    'button' in row ? [[row.action, row.button]] : [],
+  );
+  expect(shown?.toSorted()).toEqual(all.map(([does = '', button = '']) => [SAID[does] ?? does, button]).toSorted());
+});
+
+test('the buttons on the website have the names of where they are', () => {
+  const FACES = ['south', 'east', 'west', 'north'] as const;
+  expect(FACES.map((which) => prompts.Xbox[which].name)).toEqual(['A', 'B', 'X', 'Y']);
+  expect(FACES.map((which) => prompts.PlayStation[which].name)).toEqual(['Cross', 'Circle', 'Square', 'Triangle']);
 });
 
 test("the phone's table has every button of the game", () => {
