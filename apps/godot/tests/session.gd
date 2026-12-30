@@ -34,6 +34,7 @@ func run() -> void:
 	await cook()
 	await throw_snowballs()
 	await fish()
+	await hold_arms_open()
 	await lose_the_server()
 	bee.leave()
 	is_equal([bee.phase, bee.players.size(), bee.camp], ["menu", 0, {}], "back in the menu")
@@ -292,12 +293,23 @@ func fish() -> void:
 	ada.release(spots.fish.x, spots.fish.z)
 	await until(func() -> bool: return bee.players[ada.you].carries == null, "and let go")
 
+# Whoever loses the connection goes by another id after that, so the camp has to hear once more whom they want to hug
+func hold_arms_open() -> void:
+	ada.emote("openArms", -1, bee.you)
+	var asks := func() -> bool: return heard.bee.any(func(event: Dictionary) -> bool: return event.type == "emote" and event.id == ada.you and event.emote == "openArms" and event.get("to") == bee.you)
+	await until(asks, "wants a hug")
+	var at := Pose.from(ada.myself().pose)
+	await go(ada, { x = at.x, y = at.y, z = at.z }, at.yaw)
+	await until(asks, "still does, by the new id")
+
 func lose_the_server() -> void:
 	ada.emote("sit")
+	bee.emote("openArms", -1, ada.you)
 	await until(func() -> bool: return bee.players[ada.you].emote == "sit", "sits")
 	print("RESTART THE SERVER")
 	await until(func() -> bool: return ada.phase == "reconnecting" and bee.phase == "reconnecting", "the server is gone")
 	await until(func() -> bool: return ada.phase == "playing" and bee.phase == "playing" and ada.players.size() == 2 and bee.players.size() == 2, "and back", 30)
 	await until(func() -> bool: return bee.players[ada.you].emote == "sit", "still sits")
+	is_equal(ada.players[bee.you].emote, null, "but nobody's arms are open for someone who isn't there by that id anymore")
 	type(ada, "/respawn")
 	await until(func() -> bool: return heard.ada[-1].type == "correct", "back to the fire")

@@ -500,7 +500,9 @@ func go_on(before: Dictionary) -> void:
 	if before.get("floatie"): set_floatie(true)
 	if light: set_light(true)
 	if before.get("afk"): set_afk(true)
-	if before.get("emote") and Looks.is_lasting(before.emote): emote(before.emote, before.dance.seed if before.get("dance") else -1)
+	# Whoever the arms were open for may have come back as someone else, and then they are lowered
+	var to: String = before.get("opens_for", "")
+	if before.get("emote") and Looks.is_lasting(before.emote) and (not to or players.has(to)): emote(before.emote, before.dance.seed if before.get("dance") else -1, to)
 
 func hear_from_party(event: Dictionary) -> void:
 	if not event.party: voice_left.emit(&"party")
@@ -616,6 +618,7 @@ func emote(emote_name: String, seed_number := -1, to := "") -> void:
 	updates.change_player(myself(), {
 		emote = emote_name if Looks.is_lasting(emote_name) else null,
 		dance = { seed = seed_number, since = now() } if emote_name == "dance" else null,
+		opens_for = to if emote_name == "openArms" else "",
 	})
 
 func stop_emote() -> void:

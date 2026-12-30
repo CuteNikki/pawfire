@@ -37,6 +37,7 @@ func run() -> void:
 	_is_brought()
 	_gets_out_of_the_water()
 	_ask_each_other()
+	_asks_someone_who_leaves()
 	world.free()
 	session.free()
 
@@ -145,3 +146,22 @@ func _ask_each_other() -> void:
 		for i in 120: player.walk(FRAME)
 		is_equal("touch" in _sent(), goes, "%s: who hugs" % you)
 		_hears({ type = "left", id = them })
+
+# Arms are open for someone, so nobody stands there with them once that one is gone
+func _asks_someone_who_leaves() -> void:
+	var player := world.player
+	player.stop_emote()
+	session.you = FIRST
+	player.move_to(Pose.at(_by_the_fire(6.0), 0.0))
+	_hears({ type = "joined", player = {
+		id = SECOND, number = 1, name = "Other", look = Looks.random_look(PawRandom.new(7).next), pose = _pose_at(_by_the_fire(7.5)), floatie = false,
+		light = false, fishing = null, carries = null, snack = null, snowball = false, emote = null, afk = false,
+	} })
+	world.me.place(player.pose())
+	player.neighbors.find()
+	player.errands.touch(&"hug")
+	for i in SOON: player.walk(FRAME)
+	is_equal(player.emote_now(), &"openArms", "open while they are there")
+	_hears({ type = "left", id = SECOND })
+	for i in SOON: player.walk(FRAME)
+	is_equal(player.emote_now(), &"", "lowered once they left")

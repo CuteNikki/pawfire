@@ -92,6 +92,8 @@ func meet() -> void:
 	var id := me.animal.other
 	var other: RemoteAvatar = player.others.get(id)
 	if other and is_open(other) and session.you < id: _touch(&"hug", id)
+	# Nobody is left to hug, or they lost the connection and came back as someone else
+	elif id and not other: player.stop_emote()
 
 func go_on(goes: Vector2, seconds: float) -> Vector2:
 	errand.left -= seconds
