@@ -195,6 +195,8 @@ var is_busy := false
 var _wait: Wait
 # When everyone sees a new look, or 0
 var look_due_at := 0.0
+# The player asks someone for a hug
+var _wants_hug := HugRequest.new()
 var last_pose := {}
 var pose_told_at := 0.0
 var awake_told_at := -INF
@@ -469,6 +471,8 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 			return
 		"whisper-closed":
 			if whisper_to.get("id") == event.to: update({ whisper_to = {} })
+			# Only the "Hug?" didn't get there, but they see the open arms and can say yes
+			if _wants_hug.has_words(event.to): return
 			chat.add_done(event.to, "doesn't take whispers right now, so they didn't get that", "error")
 			return
 		"follow":
@@ -605,7 +609,9 @@ func tell_awake() -> void:
 func emote(emote_name: String, seed_number := -1, to := "") -> void:
 	var event := { type = "emote", emote = emote_name }
 	if seed_number >= 0: event.seed = seed_number
-	if to: event.to = to
+	if to:
+		event.to = to
+		if emote_name == "openArms": _wants_hug.opened(to)
 	send(event)
 	updates.change_player(myself(), {
 		emote = emote_name if Looks.is_lasting(emote_name) else null,

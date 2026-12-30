@@ -8,6 +8,8 @@ const PARTY_SOUNDS := { invited = &"asked", called = &"asked", joined = &"friend
 const JUST_CAME := 5000.0
 
 var session: Session
+# Someone asks the player for one
+var _hug := HugRequest.new()
 
 func _init(its_session: Session) -> void: session = its_session
 
@@ -20,11 +22,18 @@ func play_for(event: Dictionary) -> void:
 			var is_mine: bool = event.sent if event.type == "friend-chat" else event.id == (session.party.get("you", "") if event.type == "party-chat" else session.you)
 			if is_mine: sound = &"sent"
 			else:
+				# The open arms were heard already
+				if event.has("to") and _hug.has_words(event.id): return
 				sound = &"party_message" if event.type == "party-chat" else (&"message" if event.type in ["chat", "roll"] and not event.has("to") else &"whisper")
 				pitch = voice_of(event.name)
 		"joined", "left":
 			# There it's only about friends and the party, and nobody else is told apart
 			if not session.is_at_hub() or (event.type == "left" and session.close_here.has(event.id)): sound = StringName(event.type)
+		# Also without a whisper, as not everyone takes them
+		"emote": if event.get("to") == session.you and event.emote == "openArms" and session.friend_calls.relation_to(event.id) != "blocked":
+			_hug.opened(event.id)
+			sound = &"whisper"
+			pitch = voice_of(session.players.get(event.id, {}).get("name", ""))
 		# As when they ask for a hug
 		"offer": if event.to == session.you:
 			sound = &"whisper"

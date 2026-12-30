@@ -30,7 +30,32 @@ func run() -> void:
 	soundscape.free()
 	_company(session)
 	_next_game(session)
+	_hug(session)
 	session.free()
+
+# Open arms are heard once, whether the "Hug?" that goes with them gets there or not
+func _hug(session: Session) -> void:
+	var sounds: Array[StringName] = []
+	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds.append(sound))
+	session.you = "ada"
+	var ask := func(id: String, to: String) -> void: session.sounds.play_for({ type = "emote", id = id, to = to, emote = "openArms", dance = null })
+	var whispers := { type = "chat", id = "ben", name = "Ben", text = "Hug?", to = "ada" }
+	ask.call("cleo", "ben")
+	is_equal(sounds, [], "arms that are open for someone else")
+	ask.call("ben", "ada")
+	is_equal(sounds, [&"whisper"], "open arms for the player")
+	session.sounds.play_for(whispers)
+	is_equal(sounds, [&"whisper"], "not again with the words")
+	session.sounds.play_for(whispers)
+	is_equal(sounds, [&"whisper", &"whisper"], "but whatever they whisper after that is")
+	# Whoever takes no whispers sees the arms all the same
+	session.players = { ben = { id = "ben", name = "Ben", look = session.look, role = null, number = 0.0 }, ada = { id = "ada", name = "Ada", look = session.look, role = null, number = 0.0 } }
+	var lines := session.chat.lines.size()
+	session.emote("openArms", -1, "ben")
+	session.handle({ type = "whisper-closed", to = "ben" }, 0.0, 0)
+	is_equal(session.chat.lines.size(), lines, "a hug they can still say yes to")
+	session.handle({ type = "whisper-closed", to = "ben" }, 0.0, 0)
+	is_equal(session.chat.lines.size(), lines + 1, "a whisper that didn't get there")
 
 # At everyone's camp only friends and the party are heard as they come and go
 func _company(session: Session) -> void:
