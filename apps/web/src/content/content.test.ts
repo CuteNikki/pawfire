@@ -31,7 +31,7 @@ const MINUTE = 60_000;
 
 const { LIMITS } = facts;
 const { CHAPTERS } = features;
-const { COMMAND_GROUPS, CONTROLS, SECTIONS, TIPS } = guide;
+const { COMMAND_GROUPS, CONTROLS, MARKS, SECTIONS, TIPS } = guide;
 const QUESTIONS = help.QUESTION_GROUPS.flatMap(({ questions }) => questions);
 
 const read = (file: string) => readFileSync(join(GAME, file), 'utf8');
@@ -51,7 +51,17 @@ function textsIn(value: unknown): string[] {
 const TEXTS = textsIn([facts, features, guide, help, news, rules].map((all) => ({ ...all })));
 
 test('every id is there once', () => {
-  const lists = [CHAPTERS, CONTROLS, SECTIONS, COMMAND_GROUPS, TIPS, help.QUESTION_GROUPS, QUESTIONS, rules.RULES];
+  const lists = [
+    CHAPTERS,
+    CONTROLS,
+    SECTIONS,
+    MARKS,
+    COMMAND_GROUPS,
+    TIPS,
+    help.QUESTION_GROUPS,
+    QUESTIONS,
+    rules.RULES,
+  ];
   for (const list of [...lists, rules.MEASURES, news.NEWS]) {
     const ids = list.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -60,7 +70,15 @@ test('every id is there once', () => {
 });
 
 test('every icon exists', () => {
-  for (const { icon } of [...CHAPTERS, ...CONTROLS, ...SECTIONS, ...TIPS, ...help.QUESTION_GROUPS, ...rules.RULES]) {
+  for (const { icon } of [
+    ...CHAPTERS,
+    ...CONTROLS,
+    ...SECTIONS,
+    ...MARKS,
+    ...TIPS,
+    ...help.QUESTION_GROUPS,
+    ...rules.RULES,
+  ]) {
     expect(Object.keys(icons)).toContain(icon);
   }
 });

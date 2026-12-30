@@ -30,6 +30,14 @@ export interface Section {
   steps: readonly string[];
 }
 
+export interface Mark {
+  id: string;
+  title: string;
+  text: string;
+  icon: Icon;
+  look: 'ring' | 'filled' | 'ember' | 'green' | 'quiet';
+}
+
 export interface ChatCommand {
   /** Its name in the game, without the slash. */
   name: string;
@@ -245,6 +253,52 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
       { name: 'block', usage: '/block @name', about: 'Keeps them away from you. You need an account for it.' },
       { name: 'report', usage: '/report @name', about: 'Tells the game moderators about them.' },
     ],
+  },
+];
+
+/** What can stand next to a name in the game. */
+export const MARKS: readonly Mark[] = [
+  {
+    id: 'official',
+    title: 'Official camp',
+    text: "Everyone's camp, the big island that we look after. It's always at the top of the list.",
+    icon: 'BadgeCheck',
+    look: 'filled',
+  },
+  {
+    id: 'developer',
+    title: 'Developer',
+    text: 'Makes Pawfire and looks after the whole game.',
+    icon: 'ShieldCheck',
+    look: 'ring',
+  },
+  {
+    id: 'game-moderator',
+    title: 'Game moderator',
+    text: 'Reads the reports, and steps in at any camp if someone breaks the rules.',
+    icon: 'Shield',
+    look: 'ring',
+  },
+  {
+    id: 'owner',
+    title: 'Owner',
+    text: 'The camp is theirs. In the list of your party, it shows who leads it.',
+    icon: 'Crown',
+    look: 'ember',
+  },
+  {
+    id: 'camp-moderator',
+    title: 'Camp moderator',
+    text: 'Helps the owner, but only at this one camp. They can send someone out or change the weather.',
+    icon: 'Tent',
+    look: 'green',
+  },
+  {
+    id: 'away',
+    title: 'Away',
+    text: "Still at the camp, but not looking at the game. They'll be back.",
+    icon: 'Moon',
+    look: 'quiet',
   },
 ];
 

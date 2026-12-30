@@ -3,9 +3,10 @@ import type { Metadata } from 'next';
 import { WithContents } from '@/components/site/contents';
 import { Controls } from '@/components/site/controls';
 import { Icon } from '@/components/site/icon';
+import { Mark } from '@/components/site/mark';
 import { More } from '@/components/site/more';
 import { PageHeader } from '@/components/site/page-header';
-import { COMMAND_GROUPS, FIRST_STEPS, SECTIONS, TIPS } from '@/content/guide';
+import { COMMAND_GROUPS, FIRST_STEPS, MARKS, SECTIONS, TIPS } from '@/content/guide';
 
 export const metadata: Metadata = {
   title: 'How to play',
@@ -17,6 +18,7 @@ const PARTS = [
   { id: 'start', title: 'First steps' },
   { id: 'controls', title: 'Controls' },
   ...SECTIONS.map(({ id, title }) => ({ id, title })),
+  { id: 'marks', title: 'Marks next to names' },
   { id: 'commands', title: 'Chat commands' },
   { id: 'tips', title: 'If something is off' },
 ];
@@ -69,6 +71,24 @@ export default function Page() {
               </ol>
             </section>
           ))}
+          <section id='marks' className='grid gap-6'>
+            <div className='grid gap-4'>
+              <h2 className={TITLE}>Marks next to names</h2>
+              <p className='max-w-2xl text-muted-foreground'>
+                People can call themselves and their camps whatever they like. These marks come from the game, so you
+                can trust them.
+              </p>
+            </div>
+            <dl className='grid gap-x-10 gap-y-5 sm:grid-cols-2'>
+              {MARKS.map(({ id, icon, look, title, text }) => (
+                <div key={id} className='grid grid-cols-[auto_1fr] content-start items-center gap-x-4'>
+                  <Mark icon={icon} look={look} />
+                  <dt className='font-display text-lg leading-snug font-semibold'>{title}</dt>
+                  <dd className='col-start-2 text-base leading-snug text-muted-foreground'>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
           <section id='commands' className='grid grid-cols-1 gap-6'>
             <div className='grid gap-4'>
               <h2 className={TITLE}>Chat commands</h2>
