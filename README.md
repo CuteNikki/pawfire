@@ -36,7 +36,11 @@ Sign in with Discord to make a camp of your own, and send your friends the link.
 - **In your browser:** [play.pawfire.xyz](https://play.pawfire.xyz), on computers, phones and tablets
 - **Windows and Linux:** [get the program](https://pawfire.xyz/download), which runs best and keeps itself up to date
 
-Something is broken, or you have an idea? Write to [contact@pawfire.xyz](mailto:contact@pawfire.xyz).
+## Something broken, or an idea?
+
+[Open an issue](https://github.com/CuteNikki/pawfire/issues/new) and tell us what happened and what you play on. If you know how to fix it, pull requests are welcome too.
+
+No account at GitHub? Write to [contact@pawfire.xyz](mailto:contact@pawfire.xyz).
 
 ## For developers
 
