@@ -61,13 +61,13 @@ func at_the_camp() -> void:
 	session.new_year = Midnight.new()
 	session.step()
 	is_equal(began.size(), 1, "which goes along with fireworks")
-	is_equal(sounds, [&"won"], "and with a sound")
+	is_equal(sounds, [], "but without a sound, as nobody would know which one that is")
 	is_true(began[0] <= session.clock.time() and began[0] > session.clock.time() - 15 * NewYear.MINUTE - 1000.0, "for a year that just began")
 	is_equal(said.call()[-1], "Happy New Year!", "everyone at a camp is greeted")
 	session.camp = {}
 	session.step()
 	is_equal(said.call().size(), 2, "but not in the menu")
-	is_equal([began.size(), sounds.size()], [1, 1], "nor are there fireworks or a sound")
+	is_equal(began.size(), 1, "nor are there fireworks")
 	is_near(NewYear.since_midnight(moment("2027-01-01T00:01:10")), 70000.0, "how long ago midnight was", 0.01)
 	session.free()
 

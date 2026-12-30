@@ -19,8 +19,8 @@ signal heard(event: Dictionary, arrived: float)
 signal stopped
 # The player's line came in: what was on it, which may be nothing, and what's special about it, such as "Your first!"
 signal caught(what: Dictionary, news: String)
-# A message, or someone who comes and goes: "sent", "message", "whisper", "party_message", "joined", "left", "asked", "friendly",
-# "wrong", or "won" for a new year
+# A message, or someone who comes and goes: "sent", "message", "whisper", "party_message", "joined", "left", "asked", "friendly" or
+# "wrong"
 signal sound_wanted(sound: StringName, pitch: float)
 # What lets the player into a voice chat, { url, token, listensOnly, unseen }. The chat is &"near" for the camp's, or &"party".
 signal voice_entered(chat: StringName, pass_to_it: Dictionary)
@@ -274,7 +274,6 @@ func step() -> void:
 	typing.step(now)
 	if new_year.begins(now) and camp:
 		chat.add_line("", "Happy New Year!", "news")
-		sound_wanted.emit(&"won", 1.0)
 		year_began.emit(clock.time(), clock.time() - NewYear.since_midnight())
 	if look_due_at > 0 and now >= look_due_at: show_look()
 	# While nobody looks at the game, no frame comes that would get anything ready, and nobody sees that it isn't
