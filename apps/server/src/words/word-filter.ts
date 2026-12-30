@@ -25,7 +25,6 @@ const SIGNS: Record<string, string> = {
 };
 /** What letters can stand for besides themselves, by how they look. Everything with an accent has lost it before. */
 const LOOKALIKES: Record<string, string> = {
-  l: 'i',
   q: 'g',
   ı: 'i',
   ø: 'o',
@@ -117,6 +116,8 @@ const HIDDEN = '*#';
 const GUESSED = 'aeioug';
 /** How many letters have to be there at least to guess the others. */
 const ENOUGH = 3;
+/** As many digits at the end of something are a number, and more anywhere in it. */
+const NUMBER = 3;
 
 const A = 'a'.charCodeAt(0);
 const MARKS = /\p{M}/gu;
@@ -267,6 +268,26 @@ function isHarmless({ letters, isLetter, words }: Written, at: number) {
   });
 }
 
+const isDigit = (char: string) => char >= '0' && char <= '9';
+
+/** Whether what looks like a word is a number for the most part, such as the year in Jan1994, which could be "nigga". */
+function isNumber({ letters, words }: Written, from: number, end: number) {
+  let longest = 0;
+  let run = 0;
+  for (let at = from; at <= end; at++) {
+    const goesOn = words[at] === words[at - 1] ? run : 0;
+    run = isDigit(letters[at] as string) ? goesOn + 1 : 0;
+    longest = Math.max(longest, run);
+  }
+  return run >= NUMBER || longest > NUMBER;
+}
+
+/** Whether the next word is "than". Then it's probably "bigger" with a slip of a finger, as those keys are next to each other. */
+function isCompared({ letters, words }: Written, end: number) {
+  const next = words.indexOf((words[end] as number) + 1, end);
+  return next >= 0 && letters.slice(next, words.lastIndexOf(words[next] as number) + 1).join('') === 'than';
+}
+
 type Candidates = ReturnType<typeof mayHave>;
 
 /** Looks through whole words, and what's in them. */
@@ -279,15 +300,19 @@ function inWords(written: Written, candidates: Candidates): Found {
     for (const at of beginnings(written, i)) {
       const isInside = isTogether(at - 1, at);
       if (isInside && !wanted.mayBegin) continue;
+      // Rather "5past" than a word
+      if (wanted.how === 'unclear' && isDigit(letters[at] as string)) continue;
       const isEnd = (one: number) => words[one] === words[at] && (wanted.mayGoOn || !isTogether(one, one + 1));
       const end = endOf(written, i, at, isEnd);
       if (end < 0 || isHarmless(written, at)) continue;
       const size = end + 1 - at;
       const guessed = letters.slice(at, end + 1).filter((letter) => HIDDEN.includes(letter)).length;
       if (guessed && size - guessed < ENOUGH) continue;
+      if (isNumber(written, at, end)) continue;
       // One letter too many may be another word, such as a name, but not two
       const isExact = !isInside && !guessed && size !== wanted.letters.length + 1;
-      if (wanted.how === 'clear' && isExact) return 'clear';
+      const hasLetters = isLetter.slice(at, end + 1).filter(Boolean).length * 2 >= size;
+      if (wanted.how === 'clear' && isExact && hasLetters && !isCompared(written, end)) return 'clear';
       found = 'unclear';
     }
   }
@@ -308,7 +333,7 @@ function inPieces(written: Written, candidates: Candidates, since: number) {
       const isEnd = (end: number) => {
         if (end < since || words[end] === words[end + 1]) return false;
         const pieces = (words[end] as number) - (words[at] as number) + 1;
-        return pieces > 1 && (wanted.how === 'parts' || pieces * 2 >= end + 1 - at);
+        return pieces > 1 && !isNumber(written, at, end) && (wanted.how === 'parts' || pieces * 2 >= end + 1 - at);
       };
       if (endOf(written, i, at, isEnd) >= 0) return true;
     }

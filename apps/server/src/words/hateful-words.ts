@@ -4,7 +4,8 @@
  * What belongs in here: hate words against groups of people, in English and German, that nobody needs for anything else.
  * What doesn't: ordinary swearing, words that are only rude, and words that are something harmless as well, also in another language.
  * If in doubt, leave it out, as a wrong one costs someone an hour. That's why some are missing: "coon" (short for raccoon), "retard"
- * (French for being late), "transe" (French for trance), "dyke" and "Mongo" (names), "homo", "schwul" and "behindert" (ordinary words).
+ * (French for being late), "transe" (French for trance), "spasti" (Croatian for rescuing), "dyke" and "Mongo" (names), "homo", "schwul"
+ * and "behindert" (ordinary words).
  *
  * Everything is in small letters, without accents. Capitals, longer letters (niiigger), digits and signs for letters (n1gg3r),
  * accents, lookalikes from other alphabets and spaces between the letters are found by themselves, see word-filter.ts.
@@ -21,8 +22,6 @@ export const HATEFUL = [
   'niggur',
   'niggurs',
   'nigguz',
-  'nygger*',
-  'nygga*',
   'niglet*',
   'nignog*',
   'scheissneger*',
@@ -31,18 +30,12 @@ export const HATEFUL = [
   'ниггер*',
   'нигга*',
   // Against Jewish people
-  'kikes',
   'judensau*',
   'judenschwein*',
   'saujude*',
   'drecksjude*',
   'scheissjude*',
   // Against gay people
-  '*faggot*',
-  'fagget',
-  'faggets',
-  'faggit',
-  'faggits',
   '*schwuchtel*',
   // Against trans people
   'shemale*',
@@ -57,23 +50,35 @@ export const DOUBTFUL = [
   'niga',
   'nigas',
   'nigaz',
+  'nigerr',
+  // An l for an i, which no other word has there. Elsewhere, an l is always one.
+  'nlgger*',
+  'nlgga*',
+  // Close to Swedish and Danish words
+  'nygger*',
+  'nygga*',
   // Older people and other languages also said it without hate
   'neger',
   'negers',
   'negern',
   'negerin',
   'negerinnen',
-  // Also a short form of the name Enrique
+  // Also a short form of the name Enrique, and "likes" with a slip of a finger
   'kike',
+  'kikes',
+  // Also food, and close to an instrument
+  '*faggot*',
+  'fagget',
+  'faggets',
+  'faggit',
+  'faggits',
   // Also a part of a car
   'tranny',
   'trannys',
   'trannies',
-  'transen',
   'retarded',
   'spast',
   'spasten',
-  'spasti',
   'spastis',
 ];
 
@@ -86,6 +91,12 @@ export const HARMLESS = [
   'snigger*',
   'niggard*',
   'faggoting',
+  // Italian: little bundles
+  'faggotto',
+  'faggottino',
+  'faggottini',
+  // A surname
+  'pennigger*',
   // German: honey smells and honey gardens, "less" and others with a letter too many, and someone who joked
   '*honigge*',
   '*honigga*',
@@ -96,10 +107,12 @@ export const HARMLESS = [
   'wenigge*',
   'spasst',
   'spassten',
-  // Dutch: to ignore, and a car that comes towards you. Swedish: nice.
+  // Dutch: to ignore. Swedish: nice. Danish and Norwegian: to look. Indonesian: to leave.
   'negeer',
-  '*tegenligger*',
   'snigga',
+  'kikke',
+  'kikkes',
+  'meniggal*',
   // A surname
   'neggers',
 ];

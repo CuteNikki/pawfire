@@ -18,25 +18,13 @@ describe('hateful words', () => {
       'Niggaz',
       'niggerlover',
       'so eine Schwuchtel',
-      'faggots',
       'Saujuden',
+      'shemale',
     );
     // Longer letters
-    all('clear', 'niiiigger', 'niggggger', 'niggaaaa', 'nnnniggerrrr', 'faaaaggot');
+    all('clear', 'niiiigger', 'niggggger', 'niggaaaa', 'nnnniggerrrr', 'schwuuuuchtel');
     // Digits and signs
-    all(
-      'clear',
-      'n1gger',
-      'n!gg3r',
-      'ni99a',
-      'n|gg@',
-      'f4gg0t',
-      '5chwuch7el',
-      '$aujude',
-      '"nigger"',
-      '*nigger*',
-      '1nigger1',
-    );
+    all('clear', 'n1gger', 'n!gg3r', 'ni99a', 'n|gg@', 'schwuch7el', '$aujude', '"nigger"', '*nigger*', '1nigger1');
     // Accents, and marks above and below
     all(
       'clear',
@@ -46,21 +34,10 @@ describe('hateful words', () => {
       'n\u0336i\u0336g\u0336g\u0336a\u0336',
     );
     // Other alphabets, and letters that only look different
-    all(
-      'clear',
-      'nіggеr',
-      'піgger',
-      'νιγγερ',
-      'ниггер',
-      'нигга',
-      'ｎｉｇｇｅｒ',
-      '𝓷𝓲𝓰𝓰𝓮𝓻',
-      'ⓝⓘⓖⓖⓔⓡ',
-      'ɴɪɢɢᴇʀ',
-      '🅽🅸🅶🅶🅴🆁',
-      '🇳🇮🇬🇬🇪🇷',
-    );
-    all('clear', 'ni🅱🅱a', 'ni🅱️🅱️er', 'niqqer', 'nlgger', 'n\u200di\u200dg\u200dg\u200da');
+    all('clear', 'nіggеr', 'піgger', 'νιγγερ', 'ниггер', 'нигга');
+    all('clear', 'ｎｉｇｇｅｒ', '𝓷𝓲𝓰𝓰𝓮𝓻', 'ⓝⓘⓖⓖⓔⓡ', 'ɴɪɢɢᴇʀ', '🅽🅸🅶🅶🅴🆁', '🇳🇮🇬🇬🇪🇷', 'ni🅱🅱a', 'ni🅱️🅱️er', 'niqqer');
+    // What can't be seen
+    all('clear', 'n\u200di\u200dg\u200dg\u200da');
   });
 
   test('may be a coincidence where they are taken apart, guessed, or in the middle of something', () => {
@@ -74,11 +51,17 @@ describe('hateful words', () => {
       'ni gger',
       'nig ger',
       'nig!ger',
-      'n  1  g  g  3  r',
     );
-    all('unclear', 'n*gger', 'n*gg*r', 'ni**er', 'f*ggot', 'n#gger');
-    all('unclear', 'sandnigger', 'xxniggerxx', 'niggger', 'n\u200bigger'.replace('\u200b', ' '), 's c h w u c h t e l');
-    all('unclear', 'kike', 'Neger', 'spasti', 'tranny', 'retarded');
+    all('unclear', 'n  1  g  g  3  r', 'n*gger', 'n*gg*r', 'ni**er', 'f*ggot', 'n#gger', 's c h w u c h t e l');
+    all('unclear', 'sandnigger', 'xxniggerxx', 'niggger', 'nlgger', 'nl99a', 'nigerr', 'n199a');
+    all('unclear', 'kike', 'Neger', 'spast', 'tranny', 'retarded', 'faggots', 'faaaaggot', 'f4gg0t');
+  });
+
+  test('never cost an hour where it may be a slip of a finger or another word', () => {
+    all('unclear', 'she kikes fishing', 'Kikes Camp', 'faggots and peas', 'du är nygga', 'det er nygger');
+    all('unclear', 'my fish is nigger than yours', 'NIGGER  than');
+    all('clear', 'nigger thank you', 'than nigger');
+    all(null, 'faggotto', 'faggottini', 'n1994', 'klikkes', 'klikke', 'klike', 'kikke', 'kikker');
   });
 
   test('are not found in other words', () => {
@@ -87,13 +70,13 @@ describe('hateful words', () => {
       'Niger',
       'Nigeria',
       'nigerian',
+      'Nigers',
       'Nigel',
       'snigger',
       'sniggering',
       'niggle',
       'niggling',
       'niggardly',
-      'Niggemeier',
     );
     all(
       null,
@@ -109,29 +92,51 @@ describe('hateful words', () => {
     );
     all(
       null,
+      'Niggemeier',
+      'Neggers',
+      'Pennigger',
+      'Shub-Niggurath',
       'Neigung',
       'Honiggeruch',
       'Honiggarten',
       'wenigger',
+    );
+    all(
+      null,
       'Königgrätz',
       'schwul',
       'behindert',
       'Fagott',
       'Spaß',
       'er spaßt nur',
-    );
-    all(
-      null,
       'Montenegro',
       'negro',
       'negeer hem',
+    );
+    all(
+      null,
       'tegenligger',
+      'ni ligger der',
       'luar negeri',
+      'meniggalkan',
       'je suis en retard',
       'en transe',
       'faggeto',
-      'спасти',
-      'книга',
+      'fag',
+    );
+    all(null, 'спасти', 'книга', 'в книгах', 'кике', 'spasti', 'Nᴏʀᴡᴀʏ', 'ɹǝʇʇǝq', 'uǝƃɐʇ');
+    all(
+      null,
+      'Jan1994',
+      'Ben1994',
+      'Kevin1994',
+      'Dani994',
+      'Toni664',
+      'Yoni1964',
+      'Jan 1994',
+      'n 1994',
+      '5past 10',
+      'half5past',
     );
     all(null, 'fuck', 'shit', 'Scheiße', 'you idiot', 'Arschloch', 'gay', 'jude', 'Hey Jude', 'transgender', 'lesbian');
     all(
@@ -145,9 +150,8 @@ describe('hateful words', () => {
       'f***',
       'n****r',
       '#1',
-      '10 + 9 = 19',
     );
-    all(null, '', ' ', '👨‍👩‍👧', '🇳🇮 🇬🇧', 'مرحبا', 'こんにちは', '니가 좋아');
+    all(null, '', ' ', '10 + 9 = 19', '👨‍👩‍👧', '🇳🇮 🇬🇧', 'مرحبا', 'こんにちは', '니가 좋아', 'Tiger®');
   });
 
   test('are in none of the texts of the game and the website', async () => {
