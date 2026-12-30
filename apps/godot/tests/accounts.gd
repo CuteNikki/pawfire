@@ -58,6 +58,8 @@ func run() -> void:
 	await is_shown("be_nobody_yet")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
+	await call_someone_kept_out()
+	await is_shown("call_someone_kept_out")
 	await block_a_member()
 	await is_shown("block_a_member")
 	await block_the_leader()
@@ -870,6 +872,34 @@ func keep_someone_out() -> void:
 	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
 	is_equal([kept.size(), kept[0].name, kept[0].isGuest], [1, "Cat", true], "who can't come")
 	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can again")
+
+# The leader calls everyone to a camp that doesn't let one of them in. Only that one reads it, wherever they are.
+func call_someone_kept_out() -> void:
+	const WHY := "You couldn't go along with Ada. " + Session.ERRORS.blocked
+	cat.join({ code = ada.camp.about.code, name = "" })
+	await until(func() -> bool: return cat.phase == "playing" and ada.players.has(cat.you), "all at her camp")
+	type(ada, "/party invite @cat")
+	await until(func() -> bool: return cat.party_invites.size() == 1, "invited")
+	type(cat, "/party join ada")
+	await until(func() -> bool: return cat.party.get("members", []).size() == 2, "joins")
+	ada.camp_team.send_out(cat.you, "Cat", true)
+	await until(func() -> bool: return cat.phase == "menu" and ada.party.members.any(func(one: Dictionary) -> bool: return one.inMenu), "kept out, and still in the party")
+	var lines := lines_of(ada).size()
+	type(ada, "/party warp")
+	await says(cat, WHY)
+	is_equal(cat.phase, "menu", "is still in the menu")
+	cat.join({})
+	await until(func() -> bool: return cat.phase == "playing", "at everyone's camp")
+	is_true(WHY not in lines_of(cat), "with a new chat")
+	type(ada, "/party warp")
+	await says(cat, WHY)
+	is_equal([cat.phase, cat.is_moving], ["playing", false], "is still there")
+	is_equal(lines_of(ada).slice(lines).filter(func(line: String) -> bool: return line != "You called your party to this camp"), [], "Ada hears nothing of it")
+	type(ada, "/party disband")
+	await until(func() -> bool: return ada.party.is_empty() and cat.party.is_empty(), "over")
+	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
+	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can come again")
+	cat.leave()
 
 # Someone in the same party, who is in it until the server has heard of that
 func block_a_member() -> void:

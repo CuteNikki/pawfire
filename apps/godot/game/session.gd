@@ -421,6 +421,8 @@ func fail(reason: String, line: int) -> void:
 	if not is_line(connection, line): return
 	if reason in ["gone", "blocked"]: camp_calls.set_target({})
 	leave(text)
+	# With a page open in the menu, nobody sees what went wrong there
+	tell_followed(text)
 
 func take(event: Dictionary, arrived: float, line: int) -> void:
 	if waiting.size() >= MANY and event.type == "moves" and _joins_last(event, arrived, line): return
