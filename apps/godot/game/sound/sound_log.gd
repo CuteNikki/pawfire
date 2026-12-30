@@ -16,8 +16,6 @@ func _ready() -> void:
 	if _file: Sounds.the().played.connect(_note)
 	set_process(_file != null)
 
-func _exit_tree() -> void: if _file: Sounds.the().played.disconnect(_note)
-
 func _note(name: StringName, volume: float, pitch: float, place: Variant) -> void:
 	_write("%s, volume %.2f, pitch %.2f, %s" % [name, volume, pitch, "%.1f m away" % Sounds.the().ears.position.distance_to(place) if place is Vector3 else "right here"])
 
