@@ -16,7 +16,7 @@ import {
 
 import { readDevelopers, setUpAccounts } from './accounts';
 import type { Visitor } from './accounts/accounts';
-import { addressOf } from './address';
+import { addressOf, publicNetworkOf } from './address';
 import { BenchmarkStore } from './benchmarks/benchmark-store';
 import { benchmarkRoutes } from './benchmarks/routes';
 import type { Camp } from './camps/camp';
@@ -60,10 +60,14 @@ interface SocketData {
   visitor: Promise<Visitor | null>;
   /** Whether that couldn't be found out, as the database was away. They play as a guest until it can. */
   isUnsure: boolean;
+  /** Whether they have no account, as far as it's known. Not if it can't be told right now. */
+  isGuest: boolean;
   /** The id that their browser made up for itself, once they have asked to join. */
   browser: string | null;
   /** Where they connect from, if that can be told. */
   address: string | null;
+  /** The same for their network, which shares the places for guests at a camp. */
+  network: string | null;
   /** Has them hear those at their camp, and talk to them, once it's clear how. */
   giveVoice: (() => void) | null;
   /** How they were there when they last got a pass for that. */
@@ -122,9 +126,16 @@ const NOT_SENT = "That message wasn't sent, as it has a word that isn't allowed 
 const NOT_NAMED = "Your name has a word that isn't allowed here, so the others see you as Someone. Pick another one.";
 const CAMP_NOT_NAMED = "The camp can't be called that, as it has a word that isn't allowed here.";
 
+/**
+ * How many guests can be at one camp from the same network, such as at a school. More of them would only have to sign in, and nobody can
+ * take everyone's place with nothing but connections.
+ */
+const MOST_GUESTS = 20;
 /** Why someone can't join right now, after "You can't play until", and in how many ms to try again. */
 const TOO_MANY_CODES =
   "Too many camp codes that don't exist were tried from your network. You can join everyone's camp right away.";
+const TOO_MANY_GUESTS =
+  'Many players without an account are at this camp from your network. Sign in to join anyway, or go to another camp.';
 const TRY_AGAIN = 60_000;
 
 /** Close code for something that went wrong here, and may work again later. */
@@ -307,6 +318,13 @@ function turnAway(socket: Socket, note: string) {
   sendAway(socket, CLOSE_BANNED, 'Not right now');
 }
 
+/** Whether as many guests as can be there are at a camp from the same network. */
+function isCrowded(camp: Camp, network: string | null) {
+  if (network === null) return false;
+  const guests = sockets.values().filter(({ data }) => data.camp === camp && data.network === network && data.isGuest);
+  return guests.reduce((sum) => sum + 1, 0) >= MOST_GUESTS;
+}
+
 /** Whether someone was at a camp a moment ago and comes back, by the id they had there. */
 const comesBack = (was: string | undefined, camp: Camp) =>
   was !== undefined && (sockets.get(was)?.data.camp === camp || moderation?.hasLeft(was, camp) === true);
@@ -362,6 +380,8 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     return;
   }
   await camps.ready(camp);
+  // For guests it's too much then, but not for anyone else
+  if (isCrowded(camp, socket.data.network)) await socket.data.visitor;
   // They may have left while this took its time
   if (!isHere(socket)) return;
   // Whoever lost the connection may be back before that one is closed, and isn't there twice
@@ -369,6 +389,10 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   if (lost && browser !== null && lost.data.browser === browser) sendAway(lost, CLOSE_ELSEWHERE, 'They came back');
   if (!role && !camp.hasRoomFor(account)) {
     sendAway(socket, CLOSE_FULL, 'The camp is full');
+    return;
+  }
+  if (socket.data.isGuest && isCrowded(camp, socket.data.network)) {
+    turnAway(socket, TOO_MANY_GUESTS);
     return;
   }
   const close = (code: number, reason: string) => sendAway(socket, code, reason);
@@ -519,20 +543,23 @@ const server = Bun.serve<SocketData>({
       const whoIs = async () => {
         const visitor = isFromHere ? await visitors.visitorOf(request).catch(() => undefined) : null;
         data.isUnsure = visitor === undefined;
+        data.isGuest = visitor === null;
         if (visitor === undefined) return null;
         // The program sends what it began with whenever it comes back, also when that's over. Then they are a guest, who can stay.
         if (!visitor) data.session = null;
         return visitor;
       };
-      const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
+      const from = [request, self.requestIP(request)?.address, PROXIES] as const;
       const data: SocketData = {
         id: crypto.randomUUID(),
         session: isFromHere ? visitors.sessionOf(request) : null,
         whoIs,
         visitor: Promise.resolve(null),
         isUnsure: false,
+        isGuest: true,
         browser: null,
-        address,
+        address: addressOf(...from),
+        network: publicNetworkOf(...from),
         joining: false,
         camp: null,
         ping: null,

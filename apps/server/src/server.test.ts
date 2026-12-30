@@ -28,7 +28,13 @@ const ORIGIN = 'http://game.test';
 const PATIENCE = 5000;
 const MOMENT = 200;
 /** Where players connect from. */
-const HOMES = { home: '192.0.2.1', elsewhere: '192.0.2.2', busy: '192.0.2.3', guesser: '192.0.2.4' };
+const HOMES = {
+  home: '192.0.2.1',
+  elsewhere: '192.0.2.2',
+  busy: '192.0.2.3',
+  guesser: '192.0.2.4',
+  school: '192.0.2.5',
+};
 
 /** With headers, which only Bun's own has. */
 const Connection = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
@@ -289,6 +295,42 @@ describe.skipIf(!url)('the server', () => {
     }
   });
 
+  test('guests from one place leave room for everyone else, and whoever has an account gets in with them', async () => {
+    const someone = () => crypto.randomUUID().replaceAll('-', '');
+    const browsers = Array.from({ length: 40 }, someone);
+    const come = async (browser: string, was?: string, home: keyof typeof HOMES = 'school', who?: Someone) => {
+      const one = await connect(who ?? null, home);
+      one.does({ type: 'join', name: 'Guest', look: randomLook(), camp: null, browser, ...(was && { was }) });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return { ...one, browser, you: one.get('welcome')[0]?.you };
+    };
+    // Also not all at once
+    const all = await Promise.all(browsers.map((browser) => come(browser)));
+    const [there, others] = [all.filter(({ you }) => you), all.filter(({ you }) => !you)];
+    expect(there).toHaveLength(20);
+    for (const { seen, get } of others) {
+      expect(seen.closed).toBe(CLOSE_BANNED);
+      expect(get('measure')[0]).toMatchObject({ measure: 'game', reason: 'other', lifted: false });
+      expect(get('measure')[0]?.note).toContain('Sign in');
+    }
+    const anna = await come(someone(), undefined, 'school', await person('anna'));
+    const guest = await come(someone(), undefined, 'elsewhere');
+    // Who lost the connection has their place, and only one
+    const [first] = there;
+    const back = await come(first?.browser ?? '', first?.you);
+    const late = await come(someone());
+    expect([anna, guest, back, late].map(({ you }) => Boolean(you))).toEqual([true, true, true, false]);
+    // They are all still welcome at another camp, and here once there's room
+    const own = await connect(null, 'school');
+    await own.join(await makeCamp(await person('ben')));
+    back.close();
+    await Bun.sleep(MOMENT);
+    const next = await come(someone());
+    expect(next.you).toBeString();
+    for (const { close } of [...there, anna, guest, own, next]) close();
+    await Bun.sleep(MOMENT);
+  });
+
   test('what someone writes in the first moment counts like everything else', async () => {
     const [dev, anna, ben, cleo] = [
       await person('dev'),
@@ -476,9 +518,9 @@ describe.skipIf(!url)('the server', () => {
       guest.close();
     };
     // Until nobody hears them anymore, which must happen
-    for (let round = 0, before = -1; round < 80 && annas.get('chat').length > before; round++) {
+    for (let round = 0, before = -1; round < 320 && annas.get('chat').length > before; round++) {
       before = annas.get('chat').length;
-      await Promise.all(Array.from({ length: 40 }, again));
+      await Promise.all(Array.from({ length: 10 }, again));
     }
     // Whoever is stopped is told, and nobody else is stopped, also not at the same address
     const [guest, bens, other] = [
