@@ -9,6 +9,15 @@ func run() -> void:
 	var ui := GameUi.new()
 	root.add_child(ui)
 	ui.set_device(&"keys")
+	root.add_child(AboveWorld.new())
+	await process_frame
+	AboveWorld.offer_slot.visible = true
+	for kind: StringName in [&"reel", &"hooked", &"cast"]:
+		UiState.the.change({ &"offer": { kind = kind } })
+		await _settle()
+		var words: Array = ui.find_children("*", "OfferButton", true, false)[0].find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text)
+		is_equal(words, { &"reel": ["Wait for a bite"], &"hooked": ["F", "Reel in!"], &"cast": ["F", "Fish here"] }[kind], "with a key only once that's right")
+	UiState.the.change({ &"offer": {} })
 	UiState.the.change({ &"channels": UiState.the.channels.merged({ &"nearby": { &"is_connected": true, &"is_on": false, &"listens_only": true } }, true) })
 	ui.show_page(&"settings")
 	await _settle()
