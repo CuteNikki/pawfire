@@ -604,7 +604,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			else: chat.add_done(event.id, TURNED[event.change] if TURNED.has(event.change) else SeasonWords.WORDS[event.change].turned)
 		"camp", "rule":
 			update({ camp = camp.merged({ time = event.campTime, weather = event.campWeather, season = event.campSeason }, true) })
-			if event.type == "rule": chat.add_done(event.id, "set %s to %s" % [event.rule, Commands.rule_text(event.value)])
+			if event.type == "rule": chat.add_done(event.id, Commands.rule_done(event.rule, event.value))
 		"role":
 			if event.get("isNew"):
 				var news := "You are a game moderator now, and look after the whole game, at every camp. Look under Menu > Game moderation, or interact with someone"

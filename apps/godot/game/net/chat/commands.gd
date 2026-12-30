@@ -224,6 +224,20 @@ static func rule_text(value: Variant) -> String:
 	if value is bool: return "on" if value else "off"
 	return Texts.of_number(value) if value is float or value is int else value
 
+# What someone did who changed a rule. A newer server may have some that this game doesn't know.
+static func rule_done(rule: String, value: Variant) -> String:
+	match rule:
+		"timeCycle": return "let time go on" if value else "stopped the time"
+		"dayMinutes": return "made a day take " + _count(value, "minute")
+		"weatherCycle": return Session.CALLED.go if value else Session.CALLED.stop
+		"weatherMinutes": return "made the weather last " + _count(value, "minute")
+		"seasonCycle": return Session.TURNED.go if value else Session.TURNED.stop
+		"seasonDays": return "let the seasons follow the calendar" if value == null else "made a season last " + _count(value, "day")
+		"auroras": return { rare = "made northern lights rare", always = "called northern lights for every night", never = "turned off the northern lights" }.get(value, "changed the northern lights")
+	return "changed a rule of the camp"
+
+static func _count(number: float, one: String) -> String: return "%s %s" % [Texts.of_number(number), one if number == 1 else one + "s"]
+
 # Those that do something for whoever is in a party, leads one or is in none
 static func party_words_for(circle: Dictionary) -> Array[String]:
 	var words: Array[String] = []
