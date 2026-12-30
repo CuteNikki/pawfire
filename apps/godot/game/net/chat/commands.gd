@@ -47,9 +47,9 @@ const ALONE: Array[String] = ["create", "leave", "public", "private", "go", "war
 # Other names for them
 const PARTY_ALIASES := { accept = "join" }
 
-# `needs` is what comes after it, `short` another name, and either may be empty
+# `needs` is what comes after it, `short` another name, and either may be empty. `also` is one of the ALIASES that many look for.
 const COMMANDS: Array[Dictionary] = [
-	{ name = "whisper", short = "w", needs = "@name message", about = "Only they can read it, and friends anywhere" },
+	{ name = "whisper", short = "w", also = "msg", needs = "@name message", about = "Only they can read it, and friends anywhere" },
 	{ name = "reply", short = "r", needs = "message", about = "Answers whoever whispered to you last" },
 	{ name = "friend", short = "friends", needs = "add @name", about = "Who is online, or adds and removes someone" },
 	{ name = "party", short = "p", needs = "invite @name, go", about = "Stays together, across camps" },
@@ -92,7 +92,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "announce", short = "", needs = "message", about = "Everyone who plays reads it" },
 ]
 # Even more names for them
-const ALIASES := { lantern = "light", torch = "light", lamp = "light", away = "afk", dice = "roll", coin = "flip" }
+const ALIASES := { msg = "whisper", tell = "whisper", dm = "whisper", message = "whisper", lantern = "light", torch = "light", lamp = "light", away = "afk", dice = "roll", coin = "flip" }
 # Every emote, which are commands of their own too, and what it does
 const EMOTE_WORDS := {
 	wave = "Says hello", bow = "Very polite", yes = "Nods", no = "Shakes your head", shrug = "Who knows", kiss = "Blows a kiss",
@@ -192,7 +192,7 @@ static var begun_emote := RegEx.create_from_string("(?i)^/emote\\s+(\\p{L}*)$")
 static var begun_food := RegEx.create_from_string("(?i)^/cook\\s+(\\p{L}*)$")
 static var percent := RegEx.create_from_string("^(\\d{1,3})\\s*%?$")
 static var begun_dance := RegEx.create_from_string("(?i)^/(?:emote\\s+)?dance\\s+(\\p{L}*)$")
-static var begun_whisper := RegEx.create_from_string("(?is)^/w(?:hisper)?\\s+@?(.*)$")
+static var begun_whisper := RegEx.create_from_string("(?is)^/(?:w|whisper|msg|tell|dm|message)\\s+@?(.*)$")
 static var begun_mention := RegEx.create_from_string("(?<!\\S)@[^@]*$")
 
 static func year_words() -> Dictionary:
@@ -224,6 +224,11 @@ static func is_whole(command: Dictionary, line: String) -> bool:
 
 # How to write a command
 static func usage_of(command: Dictionary) -> String: return "/%s %s" % [command.name, command.needs] if command.needs else "/" + command.name
+
+# What it does, and what else it's called if that's quicker to type
+static func help_of(command: Dictionary) -> String:
+	if not command.short or command.short.length() >= command.name.length(): return command.about
+	return "%s. Short: /%s%s" % [command.about, command.short, " or /" + command.also if command.has("also") else ""]
 
 # A rule's value the way it's typed
 static func rule_text(value: Variant) -> String:
@@ -531,12 +536,15 @@ static func suggest(typed: String, others: Array, circle: Dictionary = NOBODY) -
 	var found := begun_command.search(typed)
 	if found:
 		var start := found.get_string(1).to_lower()
+		# Those only another name of which begins like that come last: /me is about what someone does, and not the beginning of /message
+		var by_alias: Array[Dictionary] = []
 		for command in commands_for(circle.staff, circle.inMenu, circle.owns):
-			var has_alias := start and ALIASES.keys().any(func(alias: String) -> bool: return alias.begins_with(start) and ALIASES[alias] == command.name)
-			if command.name.begins_with(start) or (command.short and command.short == start) or has_alias: ways.append({ kind = "command", command = command })
+			var way := { kind = "command", command = command }
+			if command.name.begins_with(start) or (command.short and command.short == start): ways.append(way)
+			elif ALIASES.keys().any(func(alias: String) -> bool: return alias.begins_with(start) and ALIASES[alias] == command.name): by_alias.append(way)
 		# There are too many of them to show before anything of it is typed
 		if start and not circle.inMenu: ways.append_array(words_from("emote", EMOTE_WORDS.keys(), start))
-		return ways
+		return ways + by_alias
 	var lower := typed.to_lower()
 	var zones: Array[Dictionary] = []
 	found = begun_place.search(lower)

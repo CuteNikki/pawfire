@@ -177,8 +177,7 @@ func write_to_party(message: String) -> void:
 
 func show_help() -> void:
 	for command in Commands.commands_for(session.my_role(), session.is_in_menu(), session.camp_rank() == CampTeam.OWNER):
-		var is_shorter: bool = command.short and command.short.length() < command.name.length()
-		session.chat.add_line(Commands.usage_of(command), "%s. Short: /%s" % [command.about, command.short] if is_shorter else command.about)
+		session.chat.add_line(Commands.usage_of(command), Commands.help_of(command))
 
 # Tells the player what time, weather or season it is, or changes it for everyone
 func change(what: String, to: Variant) -> void:

@@ -157,8 +157,7 @@ static func write_to_everyone() -> void: UiState.the.change({ &"whisper_to": {},
 
 static func show_help() -> void:
 	for command in Commands.commands_for(UiState.the.my_role(), UiState.the.is_in_menu(), UiState.the.camp_rank() == CampTeam.OWNER):
-		var is_shorter: bool = command.short and command.short.length() < command.name.length()
-		Ui.game.add_line(Commands.usage_of(command), "%s. Short: /%s" % [command.about, command.short] if is_shorter else command.about, LIST)
+		Ui.game.add_line(Commands.usage_of(command), Commands.help_of(command), LIST)
 
 static func _show_friends() -> void:
 	if not Ui.game.has_account(): return

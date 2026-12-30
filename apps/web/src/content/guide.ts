@@ -214,7 +214,7 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
     id: 'people',
     title: 'People',
     commands: [
-      { name: 'whisper', usage: '/w @name hi', about: 'Only they can read it.' },
+      { name: 'whisper', usage: '/w @name hi', about: 'Only they can read it. /msg does the same.' },
       { name: 'reply', usage: '/r hi', about: 'Answers the last whisper.' },
       { name: 'friend', usage: '/friend add @name', about: 'Asks someone to be friends.' },
       {
