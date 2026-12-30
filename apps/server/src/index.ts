@@ -416,7 +416,9 @@ function isHateful(socket: Socket, event: Words) {
   const to = `${event.type} ${'to' in event ? (event.to ?? '') : ''}`;
   const found = data.talk.find(event.text, to, performance.now());
   if (!found) return false;
-  tell(socket, { type: 'announcement', text: NOT_SENT });
+  // In the menu, games up to build 2518 don't show an announcement, but they do show what someone writes to the party
+  if (data.waits) tell(socket, { type: 'party-chat', id: '', name: 'Pawfire', text: NOT_SENT });
+  else tell(socket, { type: 'announcement', text: NOT_SENT });
   if (found === 'clear') moderation?.silence(data.id, event.text);
   return true;
 }

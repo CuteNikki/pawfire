@@ -1,8 +1,8 @@
-import { SQL } from 'bun';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SQL } from 'bun';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
 import {
   CLOSE_AGAIN,
@@ -269,7 +269,7 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(MOMENT);
     const told = "That message wasn't sent, as it has a word that isn't allowed here.";
     const bans: string[] = [];
-    /** Has the ban of whoever wrote it end again, as it's for this address too. */
+    /** Has the ban of whoever wrote it end again. */
     const forgive = async () => {
       const { measures } = (await ask(dev, 'GET', 'moderation')).body as {
         measures: { id: string; isOn: boolean; tried: string; by: string }[];
@@ -297,9 +297,15 @@ describe.skipIf(!url)('the server', () => {
         bens.does(line);
         bens.does({ type: 'chat', text: 'and something else' });
         await until(() => bens.get('measure').length > 0);
-        expect(bens.get('announcement').map(({ text }) => text)).toEqual([told]);
+        // Older games only show something in the menu if it's from the party
+        const inMenu = { type: 'party-chat' as const, id: '', name: 'Pawfire', text: told };
+        expect(bens.get('announcement').map(({ text }) => text)).toEqual(isInMenu ? [] : [told]);
         expect(bens.get('measure')[0]).toMatchObject({ measure: 'chat', lifted: false, reason: 'other' });
-        expect([bens.get('chat'), bens.get('friend-chat'), bens.get('party-chat')]).toEqual([[], [], []]);
+        expect([bens.get('chat'), bens.get('friend-chat'), bens.get('party-chat')]).toEqual([
+          [],
+          [],
+          isInMenu ? [inMenu] : [],
+        ]);
         expect(bens.seen.closed).toBeNull();
         await Bun.sleep(50);
         await forgive();

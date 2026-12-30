@@ -305,6 +305,7 @@ func write_hateful_words() -> void:
 	await says(cat, NOT_SENT)
 	type(bee, "/w ada n i g g e r")
 	await says(bee, NOT_SENT)
+	is_equal(bee.chat.lines[-1].from, {}, "from the game, and not from someone in a party")
 	is_equal([cat.bars, bee.bars], [{}, {}], "which may be a coincidence")
 	type(cat, "you nigger")
 	await until(func() -> bool: return cat.bars.get("chat") != null, "this one isn't")
