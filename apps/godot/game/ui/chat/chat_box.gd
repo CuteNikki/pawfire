@@ -50,6 +50,7 @@ func mounted() -> void:
 	_recent()
 
 func _hear(name: StringName) -> void:
+	ChatTalk.keep_up(name)
 	# The player picked it just now, so what's there already is for this party
 	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
 	if name == &"chat_opened": open()
@@ -268,16 +269,21 @@ func _reader() -> Dictionary:
 	var kind := &"ReaderWhisper" if whom else &"ReaderParty" if state.to_party else &"Reader"
 	var ink := &"whisper-foreground" if whom else &"party-foreground" if state.to_party else &"foreground"
 	var words: String = whom.name if whom else "Party" if state.to_party else "Everyone"
-	const LONGEST := 130.0
-	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, LONGEST)
+	var look := People.look_of(whom.id) if whom else {}
+	var face: Variant = LookPicture.of(look, ChatLinesView.FACE_SMALL) if look else null
+	const GAP := 5
+	# With a face, it's as wide as without
+	var longest := 130.0 - (ChatLinesView.FACE_SMALL + GAP if look else 0.0)
+	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, longest)
 	return H.panel(kind, H.row([
+		face,
 		H.icon(&"lock" if whom else &"headset" if state.to_party else &"users-round", 14, ink),
 		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS }),
 		H.button("", &"IconButton", ChatTalk.write_to_everyone, {
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
 		}) if not ChatTalk.answers and (state.whisper_to or state.to_party) else null,
-	], 5), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
+	], GAP), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
 
 func _form(is_alone: bool) -> Dictionary:
 	var state := UiState.the

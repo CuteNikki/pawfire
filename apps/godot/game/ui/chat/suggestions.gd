@@ -4,13 +4,6 @@ class_name Suggestions
 # How many there are at most. More are found by typing on.
 const MOST := 8
 
-static func _look_of(id: String) -> Dictionary:
-	var state := UiState.the
-	if state.players.has(id): return state.players[id].look
-	for kind: String in ["friends", "asking", "asked", "blocked"]: for one: Dictionary in state.friends.get(kind, []): if one.id == id and one.look: return one.look
-	for one: Dictionary in state.party.get("members", []) + state.party_invites: if one.id == id: return one.look
-	return {}
-
 static func _two_lines(title: String, more: String, about: String) -> Dictionary:
 	return H.column([H.row([H.label(title, &"Bold"), H.label(more, &"", { &"size_flags_horizontal": H.FILL }) if more else null], 4), H.label(about, &"Small", { &"size_flags_horizontal": H.FILL })], 0)
 
@@ -24,7 +17,7 @@ static func _inner(one: Dictionary) -> Dictionary:
 		"value": return _two_lines(one.value, "", Commands.RULES[one.rule].values.get(one.value, ""))
 		"to-party": return H.row([MenuEntries.circle(H.icon(&"headset"), 28), H.label("Party", &"Bold")])
 	if one.has("word"): return _two_lines(one.word, "", Commands.about_word(one))
-	return H.row([LookPicture.of(_look_of(one.someone.id), 28), H.label("@" + one.someone.name, &"Bold", { &"size_flags_horizontal": H.FILL })])
+	return H.row([LookPicture.of(People.look_of(one.someone.id), 28), H.label("@" + one.someone.name, &"Bold", { &"size_flags_horizontal": H.FILL })])
 
 static func list(found: Array[Dictionary], picked: int, on_pick: Callable) -> Dictionary:
 	return UiScroll.around(range(found.size()).map(func(i: int) -> Dictionary:

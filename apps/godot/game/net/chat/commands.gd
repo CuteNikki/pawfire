@@ -1,7 +1,8 @@
 class_name Commands
 # What can be typed into the chat after a slash, and what a line of it could become.
 #
-# Someone is { id, name, friend: the id of the friendship, for writing to them wherever they go, if they are a friend }.
+# Someone is { id, name, friend: the id of the friendship, for writing to them wherever they go, if they are a friend, member: their
+# id in the player's party, if they are in it }.
 # A circle is those the player has something to do with, wherever they are:
 #   friends, asking, blocked
 #   elsewhere: friends who are somewhere else
@@ -286,7 +287,7 @@ static func read_time(typed: String) -> Dictionary:
 	return { hour = hours + minutes / 60.0 } if hours < 24 and minutes < 60 else {}
 
 # What someone goes by: at the camp, as a friend, or in a list of the server's
-static func ids_of(one: Dictionary) -> Array: return [one.get("id"), one.get("player"), one.get("friend")].filter(func(id: Variant) -> bool: return id != null and id != "")
+static func ids_of(one: Dictionary) -> Array: return [one.get("id"), one.get("player"), one.get("friend"), one.get("member")].filter(func(id: Variant) -> bool: return id != null and id != "")
 
 # Whether it's the same person, who may be here in one list and a friend or someone who asks in the other
 static func same_person(one: Dictionary, other: Dictionary) -> bool: return ids_of(one).any(func(id: String) -> bool: return id in ids_of(other))
@@ -471,6 +472,11 @@ static func suggest_readers(typed: String, circle: Dictionary) -> Array[Dictiona
 	if circle.party and "party".begins_with(start): found.append({ kind = "to-party" })
 	for someone: Dictionary in circle.elsewhere: if someone.name.to_lower().begins_with(start): found.append({ kind = "whisper", someone = someone })
 	return found
+
+# What a command that goes on with someone's name does with them, such as "hug", or "" if it's nothing like that
+static func action_in(typed: String) -> String:
+	var found := begun_person.search(typed)
+	return found.get_string(3).to_lower() if found else ""
 
 # Whoever is called exactly that comes before those whose names go on
 static func named(part: String, people: Array) -> Array:

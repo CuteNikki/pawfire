@@ -31,6 +31,9 @@ static var seen := []
 # Whom the line answers: whoever whispered last when it was begun, or nobody if it's empty. Null for all other lines.
 static var answers: Variant = null
 
+# Who whispered to the player last, wherever the two of them have gone since
+static var wrote := {}
+
 # The party they were in when the line was begun, or "". Null while there is none.
 static var begun_in: Variant = null
 
@@ -70,12 +73,36 @@ static func circle() -> Dictionary:
 		role = "" if not state.party else "leader" if state.party.leader == state.party.you else "member",
 	}, true)
 
-# Someone at the camp to whisper to, who gets it anywhere if they are a friend
+# Someone at the camp to whisper to, who gets it anywhere if they are a friend. Everyone has another id at the next camp, but not as
+# a friend, nor as a member of the party.
 static func whispered(id: String, name: String) -> Dictionary:
-	for one: Dictionary in UiState.the.friends.get("friends", []): if one.player == id: return { id = id, name = name, friend = one.id }
-	return { id = id, name = name }
+	var found := { id = id, name = name }
+	for one: Dictionary in UiState.the.friends.get("friends", []): if one.player == id: found.friend = one.id
+	for one: Dictionary in UiState.the.party_others(): if one.get("player") == id: found.member = one.id
+	return found
 
-static func _is_last(one: Dictionary) -> bool: return UiState.the.last_whisper != "" and UiState.the.last_whisper in [one.id, one.get("friend")]
+# The same one as they are known by now, if that's certain. Their name says nothing, as others may have it too.
+static func found_again(one: Dictionary) -> Dictionary:
+	var state := UiState.the
+	if not one: return one
+	if state.players.has(one.id): return whispered(one.id, state.players[one.id].name)
+	for known: Dictionary in state.friends.get("friends", []) + state.party_others():
+		if known.id in [one.get("friend"), one.get("member")] and state.players.has(known.get("player")): return whispered(known.player, state.players[known.player].name)
+	return one
+
+# Something is known about others that wasn't before, so whoever the player writes to stays that, also after going to another camp
+static func keep_up(what: StringName) -> void:
+	var state := UiState.the
+	match what:
+		# Those the account had to do with aren't known to whoever plays next
+		&"account": wrote = {}
+		&"last_whisper": if state.last_whisper: wrote = found_again({ id = state.last_whisper, name = "", friend = state.last_whisper })
+		&"players", &"friends", &"party":
+			wrote = found_again(wrote)
+			if answers: answers = found_again(answers)
+			state.change({ &"whisper_to": found_again(state.whisper_to) })
+
+static func _is_last(one: Dictionary) -> bool: return Commands.same_person(one, wrote)
 
 # Whoever whispered last comes first, so an answer is quick
 static func others() -> Array:
@@ -87,6 +114,21 @@ static func others() -> Array:
 		var one := whispered(id, state.players[id].name)
 		(first if _is_last(one) else rest).append(one)
 	return first + rest
+
+# The same in the order that fits what's typed: a hug is for someone close by, and nobody has to be blocked twice
+static func others_for(typed: String) -> Array:
+	var all := others()
+	match Commands.action_in(typed):
+		"pat", "hug":
+			var there := Ui.game.whereabouts()
+			if not there: return all
+			var far := {}
+			for one: Dictionary in all: far[one.id] = Exact.hypot(there.others[one.id].x - there.you.x, there.others[one.id].z - there.you.z) if there.others.has(one.id) else INF
+			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return far[a.id] < far[b.id])
+		"block":
+			var is_blocked := func(one: Dictionary) -> bool: return Ui.game.relation_to(one.id) == "blocked"
+			return all.filter(func(one: Dictionary) -> bool: return not is_blocked.call(one)) + all.filter(is_blocked)
+	return all
 
 # There's nobody around in the menu to talk to, so it has to be clear first who it's for
 static func needs_reader() -> bool: return UiState.the.is_in_menu() and not UiState.the.whisper_to and not UiState.the.to_party
@@ -405,7 +447,7 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 
 # What a line up to the cursor could become, see Commands.suggest
 static func suggest(typed: String) -> Array[Dictionary]:
-	return Commands.suggest_readers(typed, circle()) if needs_reader() and not typed.begins_with("/") else Commands.suggest(typed, others(), circle())
+	return Commands.suggest_readers(typed, circle()) if needs_reader() and not typed.begins_with("/") else Commands.suggest(typed, others_for(typed), circle())
 
 # Finishes the typed text with one of them: { text, at: where the cursor goes, closes }
 static func complete(picked: Dictionary, typed: String, rest: String) -> Dictionary:

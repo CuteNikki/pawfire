@@ -104,11 +104,13 @@ func invite(id: String) -> bool: return await change("POST", "%s/%s/invite" % [A
 func block(id: String) -> bool:
 	var who := session.chat.who_is(id, called(id))
 	var ids := _hold_back(id)
+	var leaves := session.party_calls.leaves_by_blocking(id)
 	var answer := await session.api.ask("POST", "%s/%s/block" % [ADDRESS, id])
 	var is_staff: bool = answer.get("body") is Dictionary and answer.body.get("result") == "staff"
 	var worked := session.api.is_fine(answer) and not is_staff
 	_settle(ids, worked)
 	await read()
+	if worked and leaves: session.party_calls.tell_left()
 	if session.api.is_fine(answer) and is_staff: session.chat.add_about(who, IS_STAFF, "error")
 	return worked
 
@@ -169,6 +171,7 @@ func block_player(player: String, called: String) -> void:
 	if not has_account(): return
 	var who := session.chat.who_is(player, called)
 	var ids := _hold_back(player)
+	var leaves := session.party_calls.leaves_by_blocking(player)
 	var answer := await session.api.send("POST", BLOCKS, { player = player })
 	var result: String = answer.get("result", "")
 	_settle(ids, result in ["blocked", "guest"])
@@ -178,6 +181,7 @@ func block_player(player: String, called: String) -> void:
 		"guest": session.chat.add_about(who, "You blocked {name} for a day, as they play without an account")
 		"staff": session.chat.add_about(who, IS_STAFF, "error")
 		_: session.chat.add_about(who, "{name} isn't here anymore" if result else FAILED, "error")
+	if leaves and result in ["blocked", "guest"]: session.party_calls.tell_left()
 
 # Lets someone at the camp again, and tells in the chat how it went
 func unblock_player(player: String, called: String) -> void:

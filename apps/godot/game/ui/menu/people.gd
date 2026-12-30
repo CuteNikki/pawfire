@@ -5,6 +5,14 @@ const PICTURE := 40.0
 const BLOCK_QUESTION := "Block {name}? They can't come to your camp, talk to you, pat or hug you, or ask to be friends then. They aren't told."
 const ROLES := { moderator = { name = "Game moderator, for the whole game", icon = &"shield" }, developer = { name = "Developer, for the whole game", icon = &"shield-check" } }
 
+# What someone looks like, by any id they go by, as others may have the same name. Empty if nobody knows.
+static func look_of(id: String) -> Dictionary:
+	var state := UiState.the
+	if state.players.has(id): return state.players[id].look
+	for kind: String in ["friends", "asking", "asked", "blocked"]: for one: Dictionary in state.friends.get(kind, []): if one.id == id and one.look: return one.look
+	for one: Dictionary in state.party.get("members", []) + state.party_invites: if one.id == id: return one.look
+	return {}
+
 # `one` has a name and a look. `more` may have a `mark` beside the name, their `status`, `buttons` at the end and what's `below`.
 static func row(one: Dictionary, more := {}) -> Dictionary:
 	var status: String = more.get(&"status", "")

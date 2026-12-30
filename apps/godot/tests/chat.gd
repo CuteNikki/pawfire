@@ -194,6 +194,9 @@ func refused() -> void:
 	await held_keys(chat)
 	await whispers_to_whom(chat)
 	await answers_whom(chat)
+	await another_camp(chat)
+	await faces(chat)
+	await who_comes_first(chat)
 	await another_party(chat)
 	await signed_out(chat)
 	await one_name_in_another(chat)
@@ -384,6 +387,85 @@ func whispers_to_whom(chat: ChatBox) -> void:
 	state.change({ &"whisper_to": {}, &"phase": &"playing", &"players": before[0], &"friends": before[1], &"last_whisper": before[2] })
 	await _types(chat, "")
 
+# Names alone don't say which of two it is
+func faces(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := { &"players": state.players, &"whisper_to": state.whisper_to, &"chat": state.chat }
+	var hers := { species = "fox" }
+	state.change({ &"players": { b = _one("b", "Bee"), c = _one("c", "Bee").merged({ look = hers }, true) }, &"chat": [
+		{ key = 1, from = {}, who = { name = "Bee", player = "c", look = hers }, title = "", parts = [{ text = "Bee", mention = true }, { text = ": Here with you", mention = false }], tone = "", at = Time.get_ticks_msec() },
+		{ key = 2, from = {}, who = {}, title = "", parts = [{ text = "It's raining", mention = false }], tone = "", at = Time.get_ticks_msec() },
+	] })
+	var looks := func() -> Array: return chat.find_children("*", "LookPicture", true, false).map(func(one: LookPicture) -> Dictionary: return one.props.look)
+	chat.open()
+	await _types(chat, "")
+	is_equal(looks.call(), [hers], "the one a line is about")
+	state.change({ &"chat": [], &"whisper_to": { id = "c", name = "Bee" } })
+	await process_frame
+	await process_frame
+	is_equal(looks.call(), [hers], "whom the player writes to")
+	state.change(before)
+
+# A hug is for someone close by, and nobody has to be blocked twice
+func who_comes_first(chat: ChatBox) -> void:
+	var before := UiState.the.players
+	UiState.the.change({ &"players": { b = _one("b", "Bee"), c = _one("c", "Beetle"), d = _one("d", "Bee") } })
+	Ui.game.there = { you = { x = 1.0, z = 0.0 }, others = { b = { x = 50.0, z = 0.0 }, c = { x = 2.0, z = 0.0 }, d = { x = 1.0, z = 3.0 } } }
+	Ui.game.relations = { b = "blocked" }
+	chat.open()
+	for one: Array in [["/hug @Be", ["c", "d", "b"]], ["/pat be", ["c", "d", "b"]], ["/hug @Bee", ["d", "b", "c"]], ["/block @Be", ["c", "d", "b"]], ["/mute @Be", ["b", "c", "d"]], ["@Be", ["b", "c", "d"]]]:
+		await _types(chat, one[0])
+		is_equal(chat._suggested().map(func(way: Dictionary) -> String: return way.someone.id), one[1], one[0] + " offers them in this order")
+	Ui.game.there = {}
+	Ui.game.relations = {}
+	UiState.the.change({ &"players": before })
+
+# Everyone goes by another id at another camp, and is still the same one if a friendship or the party says so
+func another_camp(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := { &"players": state.players, &"friends": state.friends, &"party": state.party, &"last_whisper": state.last_whisper, &"whisper_to": state.whisper_to, &"account": state.account }
+	var party := func(her: Variant) -> Dictionary: return { id = "p", you = "m1", leader = "m1", isPublic = false, members = [_one("m1", "Ada").merged({ player = null, isOnline = true, inMenu = false, camp = null }), _one("m2", "Bee").merged({ player = her, isOnline = true, inMenu = false, camp = null })] }
+	var friends := func(her: Variant) -> Dictionary: return { friends = [{ id = "f", name = "Bee", look = null, player = her, isOnline = true, inMenu = false, camp = null, invites = false, inParty = false, member = null, takesWhispers = true }], asking = [], asked = [], blocked = [], unheard = {}, muted = [] }
+	var sends := func(line: String) -> Dictionary:
+		Ui.game.whispers = {}
+		Ui.game.to_friends = {}
+		chat.open()
+		await _types(chat, line)
+		_press(KEY_ENTER)
+		await process_frame
+		var got: Dictionary = Ui.game.whispers.merged(Ui.game.to_friends)
+		chat.open()
+		await _types(chat, "")
+		return got
+	for tie: String in ["party", "friends", ""]:
+		state.change({ &"players": { b = _one("b", "Bee") }, &"party": party.call("b") if tie == "party" else {}, &"friends": friends.call("b") if tie == "friends" else {} })
+		Wheels.write_to("b", "Bee")
+		state.change({ &"last_whisper": "b" })
+		chat.open()
+		await _types(chat, "/r begun")
+		# There's another one of that name. The server says who is who a moment after they are there, which says nothing until then.
+		state.change({ &"players": { x = _one("x", "Bee"), new = _one("new", "Bee") }, &"last_whisper": "" })
+		is_equal([state.whisper_to.id, chat._text], ["b", "/r begun"], "nobody else is taken for them, with " + tie)
+		if tie: state.change({ StringName(tie): party.call("new") if tie == "party" else friends.call("new") })
+		Ui.game.whispers = {}
+		_press(KEY_ENTER)
+		await process_frame
+		is_equal(Ui.game.whispers, { new = "begun" } if tie else {}, "an answer that was begun, with " + tie)
+		chat.open()
+		await _types(chat, "")
+		is_equal(await sends.call("hi"), { new = "hi" } if tie else {}, "a whisper after going along, with " + tie)
+		is_equal(await sends.call("/r hello"), { new = "hello" } if tie else {}, "an answer after going along, with " + tie)
+		# Nobody sees them, so nothing says that they are here
+		state.change({ &"players": { x = _one("x", "Bee") } })
+		if tie: state.change({ StringName(tie): party.call(null) if tie == "party" else friends.call(null) })
+		is_equal(await sends.call("still there?"), { f = "still there?" } if tie == "friends" else {}, "nor once they left, with " + tie)
+	# Whoever plays after the account ended has nothing to do with them
+	state.change({ &"players": { b = _one("b", "Bee") }, &"friends": friends.call("b"), &"account": &"signed-in" })
+	state.change({ &"last_whisper": "b" })
+	state.change({ &"account": &"guest", &"whisper_to": {}, &"last_whisper": "" })
+	is_equal(await sends.call("/r hello"), {}, "nor does a guest answer whom the account knew")
+	state.change(before)
+
 # An answer is for whoever had whispered when it was begun
 func answers_whom(chat: ChatBox) -> void:
 	var state := UiState.the
@@ -419,6 +501,7 @@ func answers_whom(chat: ChatBox) -> void:
 		is_equal(Ui.game.whispers.get("b"), "hello", "until it's begun anew")
 		await process_frame
 	state.change({ &"last_whisper": "", &"whisper_to": {} })
+	ChatTalk.wrote = {}
 	chat.open()
 	await _types(chat, "/r")
 	state.change({ &"last_whisper": "b" })
@@ -556,8 +639,14 @@ class Says:
 	var asked: Array[String] = []
 	var whispers := {}
 	func whisper(text: String, id: String) -> void: whispers[id] = text
+	var to_friends := {}
+	func say_to_friend(text: String, friend: String) -> void: to_friends[friend] = text
 	var said: Array[String] = []
 	func say(text: String) -> void: said.append(text)
+	var there := {}
+	func whereabouts() -> Dictionary: return there
+	var relations := {}
+	func relation_to(id: String) -> String: return relations.get(id, "")
 	var to_party: Array[String] = []
 	func say_to_party(text: String) -> void: to_party.append(text)
 	var volumes := {}
