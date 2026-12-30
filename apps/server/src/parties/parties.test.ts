@@ -111,6 +111,8 @@ async function go(name: string, camp: Camp | null, before?: { player: string }, 
     player,
     party: () => last()?.party ?? null,
     invites: () => last()?.invites.map((invite) => invite.name),
+    /** On which runs of the server they heard about parties. */
+    runs: () => new Set(inbox.flatMap((event) => (event.type === 'party' ? [event.run] : []))),
     /** How often they heard about parties. */
     told: () => inbox.filter((event) => event.type === 'party').length,
     inviter: () => last()?.invites.map(({ player, friend }) => ({ player, friend }))[0],
@@ -445,6 +447,15 @@ test('guests are in parties as anyone else, going by their browser', async () =>
   await friends.block('anna', 'guest again');
   expect(anna.party()).toBeNull();
   expect(inbox.findLast((event) => event.type === 'party')?.party).toBeNull();
+});
+
+test('those who come back after a restart can tell that it ended their party', async () => {
+  const [anna] = await together('ben');
+  expect(anna.runs().size).toBe(1);
+  parties = new Parties(friends);
+  const back = await go('anna', everyones);
+  expect(back.party()).toBeNull();
+  expect(back.runs()).not.toEqual(anna.runs());
 });
 
 test('a party can be there before anyone else is in it', async () => {

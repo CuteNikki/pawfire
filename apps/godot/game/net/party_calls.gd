@@ -8,6 +8,9 @@ const BLOCKED := "You blocked {name}. Unblock them first"
 
 var session: Session
 
+# Which run of the server the player's party is on, or "" without one or on an older server
+var run := ""
+
 func _init(its_session: Session) -> void: session = its_session
 
 # Guests can be in parties too, so it says who they are
@@ -125,6 +128,12 @@ func call_all() -> bool:
 	var worked := await change("POST", "/call")
 	if worked: session.chat.add_line("", "You called your party to this camp")
 	return worked
+
+# The server only keeps parties until it's started anew. Nobody else could tell whoever comes back after that where theirs is.
+func keep_track(event: Dictionary) -> void:
+	var its_run: String = event.get("run", "")
+	if run and its_run and its_run != run and not event.party: session.chat.add_line("", "Your party ended, as the server was started anew")
+	run = its_run if event.party else ""
 
 # Tells in the chat what happened
 func hear(news: Dictionary) -> void:

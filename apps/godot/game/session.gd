@@ -544,6 +544,7 @@ func hear_from_party(event: Dictionary) -> void:
 	if not event.party: voice_left.emit(&"party")
 	# It says who of them is in it
 	friend_calls.read()
+	party_calls.keep_track(event)
 	if event.news: party_calls.hear(event.news)
 
 # Keeps everything here up to date with what the server said

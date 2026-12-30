@@ -66,6 +66,8 @@ const PLACE_KEPT = 2 * 60_000;
  */
 export class Parties {
   private groups = new Set<Group>();
+  /** Tells those who come back that the server was started anew, and no party is there from before. */
+  private run = crypto.randomUUID();
 
   constructor(
     private friends: Friends,
@@ -137,7 +139,7 @@ export class Parties {
     });
     const party = mine && this.describe(mine.group, mine.me);
     if (mine) mine.me.told = party;
-    const event: ServerEvent = { type: 'party', party, invites, news };
+    const event: ServerEvent = { type: 'party', party, invites, news, run: this.run };
     // The menu may be open in another window
     for (const visit of visits) visit.send(event);
   }

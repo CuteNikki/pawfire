@@ -347,8 +347,11 @@ export type ServerEvent =
   | { type: 'friend-missed'; friend: string; why: 'away' | 'closed' }
   /** Something about their friends has changed: who they are, or where. Without `news` there's nothing to say about it. */
   | { type: 'friends'; news: FriendNews | null }
-  /** What their party is like now, or null without one, and who else wants them. `news` is what has just happened. */
-  | { type: 'party'; party: Party | null; invites: PartyInvite[]; news: PartyNews | null }
+  /**
+   * What their party is like now, or null without one, and who else wants them. `news` is what has just happened. `run` is another one
+   * once the server was started anew, which ends all parties.
+   */
+  | { type: 'party'; party: Party | null; invites: PartyInvite[]; news: PartyNews | null; run: string }
   /** Someone in their party wrote to it, who may be themselves. */
   | { type: 'party-chat'; id: string; name: string; text: string }
   /** What lets them hear their party and talk to it, on servers with voice chat. */
