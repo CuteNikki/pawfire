@@ -16,6 +16,7 @@ func run() -> void:
 	await _suggestions()
 	await _switches()
 	await _lost()
+	await _middle()
 
 func _start(wide: Vector2i, device := &"touch") -> void:
 	root.size = wide
@@ -76,3 +77,36 @@ func _told() -> int:
 func _said(one: Control) -> String:
 	var words: String = one.text if one is Label else one.get_parsed_text() if one is RichTextLabel else ""
 	return words.replace(EvenLines.UNBROKEN, " ")
+
+func _middle() -> void:
+	await _start(Vector2i(390, 844))
+	ui.hud.open_wheel(&"emotes")
+	await _settle()
+	_tap(ui.hud.wheel()._center)
+	await _settle()
+	is_true(not ui.hud.has_wheel(), "a tap on the empty middle closes the wheel")
+	ui.hud.open_wheel(&"emotes")
+	await _settle()
+	_tap(ui.hud.wheel()._center - Vector2(0, Wheel.LABELS))
+	await _settle()
+	is_true(ui.hud.has_wheel(), "one on a group opens that")
+	_tap(ui.hud.wheel()._center)
+	await _settle()
+	is_true(ui.hud.has_wheel() and not ui.hud.wheel()._group, "and the arrow there goes back")
+	ui.hud.wheel().close()
+	ui.set_device(&"keys")
+	ui.hud.open_wheel(&"emotes")
+	await _settle()
+	_tap(ui.hud.wheel()._center)
+	await _settle()
+	is_true(ui.hud.has_wheel(), "a click there does nothing, as the wheel opens around the mouse")
+	ui.hud.wheel().close()
+
+# As a finger gets to it, which Godot makes clicks of
+func _tap(at: Vector2) -> void:
+	for is_down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.pressed = is_down
+		ui.hud.wheel()._hear_mouse(event)
