@@ -237,6 +237,10 @@ static func _spot(way: float, away: float, high: float) -> Vector3: return Vecto
 
 # `now` is the server's clock in ms. Once it doesn't go on anymore, those in the air still burst and burn out.
 func update(now: float, dark: float, share := 1.0, goes_on := true) -> void:
+	# A server that was started anew counts from 0 again, and would get to the same midnight once more
+	if now < base - EVERY:
+		_midnight = []
+		_rests_from = now if _is_over else INF
 	if goes_on == _is_over: _end(now, not goes_on)
 	var there := smoothstep(FIRST, ALL, dark)
 	visible = there > 0 and share > 0

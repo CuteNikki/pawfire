@@ -117,6 +117,12 @@ func in_the_sky() -> void:
 	fireworks.greet(AT * 3.0, AT * 3.0)
 	fireworks.update(AT * 3.0 + 4000.0, 1.0, 1.0, false)
 	is_true(fireworks.rockets.all(func(one: Fireworks.Rocket) -> bool: return one.at < AT * 3.0 + 4000.0), "the rest of the row stays away when New Year ends meanwhile")
+	# With `began` on the clock of a server that starts again right after that
+	other.update(AT, 1.0)
+	other.greet(AT, AT)
+	other.update(1000.0, 1.0)
+	other.update(AT + 5000.0, 1.0)
+	is_true(not other.rockets.is_empty() and not other.rockets.any(func(one: Fireworks.Rocket) -> bool: return one.at == row[0].at), "the row doesn't go up again hours after the server was started anew")
 	fireworks.free()
 	other.free()
 
