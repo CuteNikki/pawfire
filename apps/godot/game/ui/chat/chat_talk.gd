@@ -23,6 +23,14 @@ static var meant := {}
 # And everyone who was there to pick from meanwhile
 static var seen := []
 
+# Whom the line answers: whoever whispered last when it was begun, or nobody if it's empty. Null for all other lines.
+static var answers: Variant = null
+
+# The player has written that much. Whoever whispers from then on isn't meant.
+static func follow(line: String) -> void:
+	if not Commands.is_reply(line): answers = null
+	elif answers == null: answers = circle().last
+
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
 # --- Who there is to write to
@@ -36,7 +44,7 @@ static func circle() -> Dictionary:
 	var wrote := (others() + elsewhere).filter(_is_last)
 	return Commands.NOBODY.merged({
 		meant = meant, seen = seen,
-		last = wrote[0] if wrote else {},
+		last = answers if answers != null else wrote[0] if wrote else {},
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
 		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),
 		role = "" if not state.party else "leader" if state.party.leader == state.party.you else "member",

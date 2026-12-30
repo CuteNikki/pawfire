@@ -192,6 +192,7 @@ func refused() -> void:
 	await one_word_or_two(chat)
 	await held_keys(chat)
 	await whispers_to_whom(chat)
+	await answers_whom(chat)
 	await one_name_in_another(chat)
 	only_leaders()
 	await nothing_sent(chat)
@@ -378,6 +379,51 @@ func whispers_to_whom(chat: ChatBox) -> void:
 	_press(KEY_ENTER)
 	is_equal(state.whisper_to.get("id"), "f", "until one is picked")
 	state.change({ &"whisper_to": {}, &"phase": &"playing", &"players": before[0], &"friends": before[1], &"last_whisper": before[2] })
+	await _types(chat, "")
+
+# An answer is for whoever had whispered when it was begun
+func answers_whom(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := [state.players, state.last_whisper]
+	var here := { b = _one("b", "Bee"), c = _one("c", "Cat") }
+	var labels := func() -> Array: return chat.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
+	for word: String in ["/r", "/reply"]:
+		state.change({ &"players": here, &"last_whisper": "b" })
+		Ui.game.whispers = {}
+		chat.open()
+		await _types(chat, "")
+		await _types(chat, word)
+		state.change({ &"last_whisper": "c" })
+		await _types(chat, word + " secret")
+		is_true("Bee" in labels.call() and "Cat" not in labels.call(), "%s shows whom" % word)
+		_press(KEY_ENTER)
+		is_equal([Ui.game.whispers, state.whisper_to.get("id")], [{ b = "secret" }, "b"], "%s, while Cat whispers" % word)
+		await process_frame
+		chat.open()
+		await _types(chat, word + " hello")
+		_press(KEY_ENTER)
+		is_equal(Ui.game.whispers.get("c"), "hello", "the next one is for Cat")
+		await process_frame
+		# Whoever it was for leaves
+		chat.open()
+		await _types(chat, word)
+		state.change({ &"players": { b = here.b }, &"last_whisper": "b" })
+		await _types(chat, word + " secret")
+		_press(KEY_ENTER)
+		is_equal([Ui.game.whispers.get("b"), chat._text], ["secret", word + " secret"], "nor does Bee get what was for Cat")
+		await _types(chat, "/ro")
+		await _types(chat, word + " hello")
+		_press(KEY_ENTER)
+		is_equal(Ui.game.whispers.get("b"), "hello", "until it's begun anew")
+		await process_frame
+	state.change({ &"last_whisper": "", &"whisper_to": {} })
+	chat.open()
+	await _types(chat, "/r")
+	state.change({ &"last_whisper": "b" })
+	await _types(chat, "/r hi")
+	_press(KEY_ENTER)
+	is_equal(chat._text, "/r hi", "there was nobody to answer")
+	state.change({ &"whisper_to": {}, &"players": before[0], &"last_whisper": before[1] })
 	await _types(chat, "")
 
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu

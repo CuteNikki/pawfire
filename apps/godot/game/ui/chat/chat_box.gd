@@ -126,6 +126,7 @@ func _forget() -> void:
 	_choice = {}
 	_has_moved = false
 	ChatTalk.meant = {}
+	ChatTalk.follow(_text)
 
 # Whom the line is about: the one who is highlighted once their whole name is there
 func _meant() -> Dictionary: return _choice.someone if _is_whole(_choice) else ChatTalk.meant
@@ -237,18 +238,19 @@ func _enter(one: Dictionary) -> bool:
 
 func _reader() -> Dictionary:
 	var state := UiState.the
-	var kind := &"ReaderWhisper" if state.whisper_to else &"ReaderParty" if state.to_party else &"Reader"
-	var ink := &"whisper-foreground" if state.whisper_to else &"party-foreground" if state.to_party else &"foreground"
-	var words: String = state.whisper_to.name if state.whisper_to else "Party" if state.to_party else "Everyone"
+	var whom: Dictionary = ChatTalk.answers if ChatTalk.answers else state.whisper_to
+	var kind := &"ReaderWhisper" if whom else &"ReaderParty" if state.to_party else &"Reader"
+	var ink := &"whisper-foreground" if whom else &"party-foreground" if state.to_party else &"foreground"
+	var words: String = whom.name if whom else "Party" if state.to_party else "Everyone"
 	const LONGEST := 130.0
 	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, LONGEST)
 	return H.panel(kind, H.row([
-		H.icon(&"lock" if state.whisper_to else &"headset" if state.to_party else &"users-round", 14, ink),
+		H.icon(&"lock" if whom else &"headset" if state.to_party else &"users-round", 14, ink),
 		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS }),
 		H.button("", &"IconButton", ChatTalk.write_to_everyone, {
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
-		}) if state.whisper_to or state.to_party else null,
+		}) if not ChatTalk.answers and (state.whisper_to or state.to_party) else null,
 	], 5), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
 
 func _form(is_alone: bool) -> Dictionary:
@@ -256,7 +258,7 @@ func _form(is_alone: bool) -> Dictionary:
 	var needs := ChatTalk.needs_reader()
 	# There's no room for more words on phones
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
-		_reader() if not needs else null,
+		_reader() if not needs or ChatTalk.answers else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
 			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",

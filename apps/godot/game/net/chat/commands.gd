@@ -206,6 +206,11 @@ static func commands_for(staff: String, in_menu: bool, owns: bool) -> Array[Dict
 static func is_called(command: Dictionary, typed: String) -> bool:
 	return typed != "" and (typed in [command.name, command.short] or ALIASES.get(typed) == command.name)
 
+# Whether a line answers whoever whispered last
+static func is_reply(line: String) -> bool:
+	var found := slash.search(line)
+	return found != null and COMMANDS.any(func(command: Dictionary) -> bool: return command.name == "reply" and is_called(command, found.get_string(1).to_lower()))
+
 # Whether a line is all there is to say for a command
 static func is_whole(command: Dictionary, line: String) -> bool:
 	return not command.needs and is_called(command, line.strip_edges().trim_prefix("/").to_lower())
