@@ -527,9 +527,11 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(MOMENT);
     expect((await ask(mod, 'POST', 'reports', { player, reason: 'voice', note: '' })).status).toBe(200);
     const { reports } = (await ask(mod, 'GET', 'moderation')).body as { reports: { id: string }[] };
-    const passes = async (does: () => unknown) => {
+    const passes = async (does: () => unknown, due = 1) => {
       const { length } = mods.get('voice');
       await does();
+      // Another one may come right after it
+      await until(() => mods.get('voice').length >= length + due);
       await Bun.sleep(MOMENT);
       return mods
         .get('voice')
@@ -541,10 +543,11 @@ describe.skipIf(!url)('the server', () => {
       [true, false],
       [true, true],
     ];
-    const ghost = (more: { hidden?: boolean; flying?: boolean }) => passes(() => mods.does({ type: 'ghost', ...more }));
+    const ghost = (more: { hidden?: boolean; flying?: boolean }, due?: number) =>
+      passes(() => mods.does({ type: 'ghost', ...more }), due);
     const listen = () => passes(() => mods.does({ type: 'look-into', report: reports[0]?.id ?? '' }));
     expect(await ghost({ hidden: true })).toEqual([hidden]);
-    expect(await ghost({ flying: true })).toEqual([]);
+    expect(await ghost({ flying: true }, 0)).toEqual([]);
     expect(await listen()).toEqual([listening]);
     expect(await ghost({ hidden: false })).toEqual([seen]);
     expect(await listen()).toEqual([listening]);
