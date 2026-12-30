@@ -616,6 +616,56 @@ describe('at a table', () => {
     expect(cleo.at(-1)).toMatchObject({ state: { seats: [null, 'ben2'], ended: { winner: 1, how: 'left' } } });
   });
 
+  test('two who lose the connection at once both get their seats back, or the table is free again', () => {
+    const { camp, clock, cleo, play } = sitDown();
+    const comeBack = (was: string, id: string) =>
+      camp.join(
+        id,
+        { type: 'join', name: id, look: randomLook(), camp: null, browser: `browser of ${was}`, was },
+        () => {},
+      );
+    play('anna', 4, 0);
+    camp.leave('anna');
+    clock.now = 1000;
+    camp.leave('ben');
+    clock.now = 10_000;
+    camp.goOn();
+    comeBack('ben', 'ben2');
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', 'ben2'], moves: [put(4)], ended: null } });
+    clock.now = 19_000;
+    camp.goOn();
+    comeBack('anna', 'anna2');
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna2', 'ben2'], moves: [put(4)], ended: null } });
+    play('ben2', 0, 1);
+    expect(cleo.at(-1)).toMatchObject({ type: 'played', move: put(0) });
+
+    // Only one of them, and then neither
+    camp.leave('anna2');
+    camp.leave('ben2');
+    camp.join(
+      'ben3',
+      { type: 'join', name: 'ben', look: randomLook(), camp: null, browser: 'browser of ben', was: 'ben2' },
+      () => {},
+    );
+    clock.now = 60_000;
+    camp.goOn();
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: [null, 'ben3'], ended: { winner: 1, how: 'left' } } });
+    camp.leave('ben3');
+    clock.now = 120_000;
+    camp.goOn();
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: [null, null] } });
+  });
+
+  test('a table is free again if neither of two comes back', () => {
+    const { camp, clock, cleo, play } = sitDown();
+    play('anna', 4, 0);
+    camp.leave('anna');
+    camp.leave('ben');
+    clock.now = 60_000;
+    camp.goOn();
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: [null, null], moves: null } });
+  });
+
   test('whoever takes far too long has lost, and their seat is free again', () => {
     const { camp, clock, cleo } = sitDown();
     clock.now = THINK_TIME;

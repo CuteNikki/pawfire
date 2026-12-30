@@ -24,8 +24,8 @@ interface Table {
   state: TableState;
   /** The game, while there is one or the last one still stands there. */
   match: Match | null;
-  /** Who is gone, what they can be told by when they are back, and since when. */
-  away: { id: string; browser: string | null; since: number } | null;
+  /** Who is gone, by their ids: what they can be told by when they are back, and since when. It may be both. */
+  away: Map<string, { browser: string | null; since: number }>;
 }
 
 /** Who begins sits on that side, and the other one is the other side of the board. */
@@ -40,7 +40,7 @@ export class Tables {
     private now: () => number,
     private tell: (event: ServerEvent) => void,
   ) {
-    this.tables = props.map((prop) => ({ state: emptyTable(firstGame(prop)), match: null, away: null }));
+    this.tables = props.map((prop) => ({ state: emptyTable(firstGame(prop)), match: null, away: new Map() }));
   }
 
   get states() {
@@ -131,17 +131,17 @@ export class Tables {
     const found = this.seatOf(id);
     if (!found) return;
     const { table } = found;
-    if (this.isOn(table) && !table.away) table.away = { id, browser, since: this.now() };
+    if (this.isOn(table)) table.away.set(id, { browser, since: this.now() });
     else this.getUp(id);
   }
 
   /** Someone is back, with another id than before. Everyone knows that one, but nobody else knows their browser's. */
   comeBack(was: string, id: string, browser: string | null) {
     const found = this.seatOf(was);
-    const away = found?.table.away;
-    if (!found || away?.id !== was || browser === null || away.browser !== browser) return;
+    const away = found?.table.away.get(was);
+    if (!found || !away || browser === null || away.browser !== browser) return;
     const { at, table, seat } = found;
-    table.away = null;
+    table.away.delete(was);
     this.change(at, table, { ...table.state, seats: this.seated(table, seat, id) });
   }
 
@@ -149,9 +149,10 @@ export class Tables {
   goOn() {
     const now = this.now();
     for (const [at, table] of this.tables.entries()) {
-      const { away, match, state } = table;
-      if (away && now > away.since + COMES_BACK) this.getUp(away.id);
-      else if (match && this.isOn(table) && now > state.until)
+      const tooLate = [...table.away].filter(([, { since }]) => now > since + COMES_BACK);
+      for (const [id] of tooLate) this.getUp(id);
+      const { match, state } = table;
+      if (match && this.isOn(table) && now > state.until)
         this.free(at, table, seatOfSide(state, match.position.turn), 'slow');
     }
   }
@@ -166,7 +167,7 @@ export class Tables {
 
   private begin(at: number, table: Table, game: GameName, seats: TableState['seats'], first: Seat) {
     table.match = new Match(game);
-    table.away = null;
+    table.away.clear();
     this.change(at, table, { ...emptyTable(game), seats, first, moves: [], until: this.now() + THINK_TIME });
   }
 
@@ -177,7 +178,7 @@ export class Tables {
   /** Someone's seat is free again, in the middle of a game or not. */
   private free(at: number, table: Table, seat: Seat, how: 'left' | 'slow') {
     const isOn = this.isOn(table);
-    if (table.away?.id === table.state.seats[seat]) table.away = null;
+    table.away.delete(table.state.seats[seat] ?? '');
     const seats = this.seated(table, seat, null);
     const { state } = table;
     if (seats[otherSeat(seat)] === null) {
