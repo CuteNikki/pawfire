@@ -36,6 +36,13 @@ function isSame(block: PassingBlock, { player, account, browser, address }: Trac
   return browser === null || !block.others.has(browser);
 }
 
+/** All that someone can be told by. Where they are only counts for guests, see `isSame`. */
+const tracesOf = ({ player, account, browser, address }: Traces) => [
+  `player ${player}`,
+  ...(browser === null ? [] : [`browser ${browser}`]),
+  ...(account !== null || address === null ? [] : [`address ${address}`]),
+];
+
 /**
  * Whom players have blocked for now: guests, who have nothing else to block, and those with a blocked account,
  * who could come back as a guest.
@@ -43,6 +50,8 @@ function isSame(block: PassingBlock, { player, account, browser, address }: Trac
 export class PassingBlocks {
   /** By the account of whoever blocks them, or by the ban that keeps them from playing. */
   private blocks = new Map<string, PassingBlock[]>();
+  /** Who has a block with that in it, for nobody to have to look through all of them. It's gone together with the block. */
+  private blockers = new Map<string, Set<string>>();
 
   constructor(private now: () => number) {
     setInterval(() => this.sweep(), SWEEP).unref();
@@ -54,10 +63,31 @@ export class PassingBlocks {
   }
 
   private of(account: string) {
-    const left = (this.blocks.get(account) ?? []).filter(({ until }) => until > this.now());
-    if (left.length) this.blocks.set(account, left);
-    else this.blocks.delete(account);
+    const all = this.blocks.get(account) ?? [];
+    const left = all.filter(({ until }) => until > this.now());
+    if (left.length < all.length) this.keep(account, left);
     return left;
+  }
+
+  /** From now on, someone has these and no others. */
+  private keep(account: string, blocks: PassingBlock[]) {
+    // Those with an account may come back as a guest, so where they are counts as well
+    const allTraces = (some: PassingBlock[] = []) => some.flatMap((block) => tracesOf({ ...block, account: null }));
+    for (const trace of allTraces(this.blocks.get(account))) {
+      const those = this.blockers.get(trace);
+      those?.delete(account);
+      if (!those?.size) this.blockers.delete(trace);
+    }
+    for (const trace of allTraces(blocks))
+      this.blockers.set(trace, (this.blockers.get(trace) ?? new Set()).add(account));
+    if (blocks.length) this.blocks.set(account, blocks);
+    else this.blocks.delete(account);
+  }
+
+  /** Who keeps someone away, by their accounts or bans. */
+  blockersOf(who: Traces) {
+    const maybe = new Set(tracesOf(who).flatMap((trace) => [...(this.blockers.get(trace) ?? [])]));
+    return [...maybe].filter((account) => this.has(account, who));
   }
 
   /** `here` is everyone who plays right now. */
@@ -84,7 +114,7 @@ export class PassingBlocks {
     const rest = blocks.filter(
       (one) => one.account !== who.account || one.browser !== browser || one.address !== address,
     );
-    this.blocks.set(account, [...rest, block].slice(-MOST));
+    this.keep(account, [...rest, block].slice(-MOST));
   }
 
   /** What keeps someone away, if anything does. */
@@ -109,18 +139,20 @@ export class PassingBlocks {
     const left = blocks.filter((block) => block !== removed);
     // Someone else at the same address may still be blocked
     if (removed.browser !== null) for (const block of left) block.others.add(removed.browser);
-    this.blocks.set(account, left);
+    this.keep(account, left);
     return true;
   }
 
   /** Forgets all of them. */
   clear(account: string) {
-    this.blocks.delete(account);
+    this.keep(account, []);
   }
 
   /** Forgets how to tell someone whose account isn't blocked anymore. */
   forgive(account: string, other: string) {
-    const left = this.of(account).filter((block) => block.account !== other);
-    this.blocks.set(account, left);
+    this.keep(
+      account,
+      this.of(account).filter((block) => block.account !== other),
+    );
   }
 }

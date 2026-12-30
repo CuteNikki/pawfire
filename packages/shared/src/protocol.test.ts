@@ -9,6 +9,44 @@ const parse = (event: unknown) => parseClientEvent(JSON.stringify(event));
 const pose = { x: 1, y: 2, z: 3, yaw: 0, speed: 0, grounded: true };
 const look = randomLook();
 
+test('no number that others get is endless, or too large for their games', () => {
+  const point = { x: 1, z: 2 };
+  const place = { x: 1, y: 2, z: 3 };
+  // The way it's sent, as 1e999 becomes an endless one only when it's read, and JSON has no NaN
+  const read = (event: object, number: string) => parseClientEvent(JSON.stringify(event).replaceAll('"?"', number));
+  const events = [
+    ...Object.keys(pose)
+      .filter((part) => part !== 'grounded')
+      .map((part) => ({ type: 'move', pose: { ...pose, [part]: '?' } })),
+    ...['cast', 'release'].flatMap((type) =>
+      Object.keys(point).map((part) => ({ type, at: { ...point, [part]: '?' } })),
+    ),
+    ...Object.keys(place).flatMap((part) => [
+      { type: 'throw', from: { ...place, [part]: '?' }, velocity: place },
+      { type: 'throw', from: place, velocity: { ...place, [part]: '?' } },
+    ]),
+    { type: 'time', hour: '?' },
+    { type: 'emote', emote: 'dance', seed: '?' },
+    { type: 'sit-down', table: '?', seat: 0, game: 'chess' },
+    { type: 'play', move: { from: null, to: '?' }, at: 0 },
+    { type: 'play', move: { from: null, to: 1 }, at: '?' },
+    { type: 'rule', rule: 'dayMinutes', value: '?' },
+  ];
+  for (const event of events) {
+    expect(read(event, '2')).not.toBeNull();
+    for (const number of ['1e300', '-1e300', '1e17', '1e999', '-1e999', 'NaN', 'null', '"1"'])
+      expect({ event, number, read: read(event, number) }).toEqual({ event, number, read: null });
+  }
+  // Whoever joins like that starts at the fire
+  const join = { type: 'join', name: 'Mochi', look, at: { ...pose, yaw: '?' } };
+  expect(read(join, '2')).toMatchObject({ at: { yaw: 2 } });
+  expect(read(join, '1e300')).toEqual({ type: 'join', name: 'Mochi', look, camp: null, browser: null });
+  // Someone may well turn in one direction for hours
+  expect(read({ type: 'move', pose: { ...pose, yaw: '?' } }, '-150000.123')).toMatchObject({
+    pose: { yaw: -150000.123 },
+  });
+});
+
 test('reads the events it knows', () => {
   expect(parse({ type: 'join', name: '  Mochi ', look })).toEqual({
     type: 'join',

@@ -1,5 +1,5 @@
 /** For everyone together whose address can't be told. */
-const FOR_UNKNOWN = 50;
+export const FOR_UNKNOWN = 50;
 
 /** Counts up to `most` a minute for each address. */
 export function perMinute(most: number) {

@@ -386,6 +386,14 @@ export type ServerEvent =
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
+/**
+ * No number in a message is further from 0 than this: not a place, in metres, nor how far someone has ever turned, in radians. Other
+ * players' games get some of them as they are, and can't draw anyone who has turned by 1e300.
+ */
+const FURTHEST = 1e6;
+/** Also not what's no number at all, or endless. */
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Math.abs(value) <= FURTHEST;
+
 const isGait = (value: unknown) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= GAITS;
 
 const isLow = (value: unknown): value is Low => value === 1 || value === 2;
@@ -393,8 +401,7 @@ const isLow = (value: unknown): value is Low => value === 1 || value === 2;
 function parsePose(value: unknown): Pose | null {
   if (!isRecord(value)) return null;
   const { x, y, z, yaw, speed, grounded, flies, gait, low, dozes } = value;
-  const numbers = [x, y, z, yaw, speed];
-  if (!numbers.every((number) => Number.isFinite(number)) || typeof grounded !== 'boolean') return null;
+  if (![x, y, z, yaw, speed].every(isNumber) || typeof grounded !== 'boolean') return null;
   return {
     x,
     y,
@@ -412,10 +419,10 @@ function parsePose(value: unknown): Pose | null {
 function parsePlace(value: unknown): Place | null {
   if (!isRecord(value)) return null;
   const { x, y, z } = value;
-  return [x, y, z].every((number) => Number.isFinite(number)) ? ({ x, y, z } as Place) : null;
+  return [x, y, z].every(isNumber) ? ({ x, y, z } as Place) : null;
 }
 
-const isCell = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+const isCell = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0;
 /** Whether it's one of the possible ones is up to the game. */
 function parseMove(value: unknown): Move | null {
   if (!isRecord(value) || !isCell(value.to) || (value.from !== null && !isCell(value.from))) return null;
@@ -506,10 +513,10 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'time': {
       const { hour, moves, zone } = event;
       if (zone !== undefined) return isZone(zone) ? { type: 'time', zone } : null;
-      if (hour !== undefined && !Number.isFinite(hour)) return null;
+      if (hour !== undefined && !isNumber(hour)) return null;
       if (moves !== undefined && typeof moves !== 'boolean') return null;
       if (hour === undefined && moves === undefined) return null;
-      return { type: 'time', hour: hour as number | undefined, moves };
+      return { type: 'time', hour, moves };
     }
     case 'weather': {
       const { change } = event;
@@ -526,8 +533,8 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'cast':
     case 'release': {
       const { at } = event;
-      if (!isRecord(at) || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return null;
-      return { type: event.type, at: { x: at.x as number, z: at.z as number } };
+      if (!isRecord(at) || !isNumber(at.x) || !isNumber(at.z)) return null;
+      return { type: event.type, at: { x: at.x, z: at.z } };
     }
     case 'reel':
     case 'respawn':
