@@ -1,0 +1,103 @@
+import type { BunRequest } from 'bun';
+
+import { addressOf } from '../address';
+import { answer, goTo, onlyFrom, parseJson, safely, type Asked, type Handler, type Routes } from '../http';
+import { LINK } from '../program/pages';
+import { isPort } from '../program/sign-ins';
+import { perMinute } from '../rate-limit';
+import type { Accounts, Ids } from './accounts';
+import type { Connects } from './connects';
+import { isTicket, steamIdOf, type SteamApp } from './steam';
+
+/** How often those in one home can ask in a minute, as each time Steam or Discord is asked as well. */
+const TRIES = 20;
+/** The most a request can be, in bytes. Tickets take most of it. */
+const LARGEST = 8192;
+/** What the browser brings to the program, see `Connects`. */
+const GRANT = /^[\w-]{43}$/;
+
+/** Where someone goes on from here to Discord, to connect that. */
+const CONNECT = '/api/auth/discord/connect';
+
+export interface SteamSetup {
+  origin: string;
+  accounts: Accounts;
+  steam: SteamApp;
+  connects: Connects;
+  /** How many reverse proxies are in front of this server. */
+  proxies: number;
+  /** Who has sent a request, if they are signed in. */
+  whoIs: (request: BunRequest) => Promise<{ id: string } | null>;
+  /** Signs in whoever sent it. */
+  signIn: (request: BunRequest, token: string) => Promise<void>;
+  /** Sends a browser to Discord, and back to what `connects` knows by this link. */
+  connectAtDiscord: (request: BunRequest, link: string) => Response;
+  onConnected: (ids: Ids & { id: string }) => void;
+}
+
+/**
+ * Signing in with Steam, which only its version of the program can: Steam gives it a ticket, and tells this server whose that is. Whoever
+ * has an account connects the other one of Discord and Steam to it here, too.
+ */
+export function steamRoutes(setup: SteamSetup): Routes {
+  const { origin, accounts, steam, connects, proxies, whoIs, signIn, connectAtDiscord, onConnected } = setup;
+  const tries = perMinute(TRIES);
+
+  type Sent = Record<string, unknown>;
+  const fromProgram = (handle: (sent: Sent, request: BunRequest) => Promise<Response>): Handler =>
+    onlyFrom(origin, async (request, server: Asked) => {
+      const address = addressOf(request, server.requestIP(request)?.address, proxies);
+      if (tries.isOver(address)) return answer({ error: 'too often' }, 429);
+      tries.add(address);
+      const text = await request.text();
+      const sent = text.length <= LARGEST ? parseJson(text) : null;
+      return handle((typeof sent === 'object' && sent !== null ? sent : {}) as Sent, request);
+    });
+  /** Only with a good ticket. */
+  const withSteam = (handle: (steamId: string, request: BunRequest) => Promise<Response>) =>
+    fromProgram(async ({ ticket }, request) => {
+      const steamId = isTicket(ticket) ? await steamIdOf(steam, ticket) : null;
+      return steamId === null ? answer({ error: 'not a ticket' }, 400) : handle(steamId, request);
+    });
+  const connected = (id: string, { result, ids }: Awaited<ReturnType<Accounts['connectSteam']>>) => {
+    if (ids) onConnected({ id, ...ids });
+    return answer({ result });
+  };
+
+  return {
+    '/api/steam-sign-in': {
+      POST: withSteam(async (steamId, request) => {
+        await signIn(request, await accounts.signInFromSteam(steamId));
+        return answer({ status: 'accepted' });
+      }),
+    },
+    '/api/account/steam': {
+      PUT: withSteam(async (steamId, request) => {
+        const account = await whoIs(request);
+        if (!account) return answer({ error: 'signed out' }, 401);
+        return connected(account.id, await accounts.connectSteam(account.id, steamId));
+      }),
+    },
+    '/api/account/discord': {
+      POST: fromProgram(async ({ port }, request) => {
+        const account = await whoIs(request);
+        if (!account) return answer({ error: 'signed out' }, 401);
+        if (!isPort(port)) return answer({ error: 'not a port' }, 400);
+        return answer({ page: `${CONNECT}?link=${connects.start(account.id, port)}` });
+      }),
+      PUT: fromProgram(async ({ grant }, request) => {
+        const account = await whoIs(request);
+        if (!account) return answer({ error: 'signed out' }, 401);
+        const user = typeof grant === 'string' && GRANT.test(grant) ? connects.take(account.id, grant) : null;
+        if (!user) return answer({ error: 'nobody' }, 400);
+        return connected(account.id, await accounts.connectDiscord(account.id, user));
+      }),
+    },
+    [CONNECT]: {
+      GET: safely((request) => {
+        const link = new URL(request.url).searchParams.get('link') ?? '';
+        return connects.isWaiting(link) ? connectAtDiscord(request, link) : goTo(`${origin}${LINK}/not-connected`);
+      }),
+    },
+  };
+}

@@ -370,6 +370,16 @@ browser hands over then never gets to that program, as it's on another computer.
 in another network, and it takes no code from links on other websites.
 Set `SITE_URL` to where the website is, for the page to link to the terms.
 
+### Signing in with Steam
+
+The version of the program for Steam (`apps/godot/export-steam.sh`) gets a ticket from the Steam on the same computer and sends it to
+`POST /api/steam-sign-in`. The server asks Steam whose it is, with a Web API key that only publishers have, and signs them in. It's off
+without `STEAM_APP_ID` and `STEAM_KEY`. Of a Steam account, only the ID is saved.
+
+An account can have Discord, Steam or both. Whoever is signed in with one can connect the other, also there in the program: Steam with
+another ticket (`PUT /api/account/steam`), and Discord with the browser, which brings the program what it takes, as for signing in. If the
+other one has an account already, nothing changes, and the game says so: two accounts never become one. A ban counts for both from then on.
+
 ## Checks
 
 ```sh

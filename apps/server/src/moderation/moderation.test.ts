@@ -95,7 +95,12 @@ describe.skipIf(!url)('moderation', () => {
     const camps = new Camps(new CampStore(database), true, () => clock.now);
     return { camps, team: new Team(camps, new CampStore(database), new CampHistory(database), moderation) };
   };
-  const visitorOf = (who: Who): Visitor => ({ id: people[who], discordId: `discord ${who}`, role: roles[who] ?? null });
+  const visitorOf = (who: Who): Visitor => ({
+    id: people[who],
+    discordId: `discord ${who}`,
+    steamId: null,
+    role: roles[who] ?? null,
+  });
   const person = (who: Who | 'guest', more: Partial<Person> = {}): Person => ({
     player: crypto.randomUUID(),
     visitor: who === 'guest' ? null : visitorOf(who),
@@ -449,7 +454,7 @@ describe.skipIf(!url)('moderation', () => {
     expect(await pick('dev', 'nobody', 'nobody')).toBe('gone');
     for (const name of ['', ' ', 'ann', 'ben']) expect(await pick('dev', 'anna', name)).toBe('name');
     for (const who of ['mod', 'anna', 'ben'] as const) expect(await pick(who, 'anna', 'anna')).toBe('forbidden');
-    expect(await store.isGameModerator('discord anna')).toBe(false);
+    expect(await store.isGameModerator({ discordId: 'discord anna', steamId: null })).toBe(false);
 
     expect(await pick('dev', 'anna', ' Anna ')).toBe('done');
     expect(anna.heard.slice(-2)).toMatchObject([
@@ -468,14 +473,14 @@ describe.skipIf(!url)('moderation', () => {
     const forMods = (await moderation.answer(visitorOf('mod'))).playing;
     expect(forMods.some((one) => 'since' in one)).toBe(false);
     expect(await moderation.dropGameModerator(visitorOf('mod'), people.anna)).toBe(false);
-    expect(await store.isGameModerator('discord anna')).toBe(true);
+    expect(await store.isGameModerator({ discordId: 'discord anna', steamId: null })).toBe(true);
     expect(
       await Promise.all((['dev', 'mod', 'anna', 'ben'] as const).map((who) => moderation.isStaff(people[who]))),
     ).toEqual([true, true, true, false]);
     expect(await moderation.dropGameModerator(visitorOf('dev'), people.anna)).toBe(true);
     expect(anna.heard.at(-1)).toMatchObject({ type: 'role', role: null });
     expect(mod.heard.at(-1)).toMatchObject({ type: 'game-moderator', on: false, name: 'anna', by: 'dev' });
-    expect(await store.isGameModerator('discord anna')).toBe(false);
+    expect(await store.isGameModerator({ discordId: 'discord anna', steamId: null })).toBe(false);
 
     // In the menu they are nothing anymore, either
     const heard: ServerEvent[] = [];
@@ -713,7 +718,7 @@ describe.skipIf(!url)('moderation', () => {
       expect(await answered).toBe(404);
     }
     expect(moderation.mayWrite('anna')).toBe(true);
-    expect(await store.isGameModerator('discord anna')).toBe(false);
+    expect(await store.isGameModerator({ discordId: 'discord anna', steamId: null })).toBe(false);
     await server.stop(true);
   });
 });

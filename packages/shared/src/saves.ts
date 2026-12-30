@@ -25,21 +25,24 @@ export interface Person {
   picture: string;
 }
 
-/** What the server says about whoever asks. */
+/** What the server says about whoever asks. `steam` is there if it lets people in from Steam. */
 export type AccountAnswer =
   /** This server has no accounts. */
   | { status: 'off' }
-  | { status: 'guest' }
+  | { status: 'guest'; steam?: true }
   /** Nothing is saved yet right after signing in for the first time. */
   | {
       status: 'signed-in';
       id: string;
       person: Person | null;
+      /** Where they can sign in to it from. */
+      connected: { discord: boolean; steam: boolean };
       /** Whether they look after the whole game. */
       role: Role | null;
       revision: number;
       save: Save | null;
       privacy: Privacy;
+      steam?: true;
     };
 
 const has = (looks: Look[], look: Look) => looks.some((other) => sameLook(other, look));

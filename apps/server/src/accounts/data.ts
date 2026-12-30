@@ -26,10 +26,11 @@ function stateOf({ asked_by_them: byThem, state }: Friend) {
  */
 export async function dataOf(sql: SQL, id: string) {
   const [account]: Row[] = await sql`
-    SELECT discord_id, discord_name, discord_avatar, is_moderator, revision, save, privacy, created_at, saved_at
+    SELECT discord_id, steam_id, discord_name, discord_avatar, is_moderator, revision, save, privacy, created_at, saved_at
     FROM accounts WHERE id = ${id}`;
   if (!account) return null;
-  const discordId = String(account['discord_id']);
+  const discordId = account['discord_id'] as string | null;
+  const steamId = account['steam_id'] as string | null;
   const avatar = account['discord_avatar'] as string | null;
   const [
     sessions,
@@ -66,8 +67,8 @@ export async function dataOf(sql: SQL, id: string) {
       FROM kept_out JOIN accounts other ON other.id = account WHERE owner = ${id} ORDER BY kept_out.created_at`,
       sql`
       SELECT measure, name, look, reason, note, created_at AS "takenAt", until, lifted_at AS "liftedAt"
-      FROM measures WHERE discord_id = ${discordId} ORDER BY created_at`,
-      sql`SELECT count(*)::int AS count FROM reports WHERE discord_id = ${discordId}`,
+      FROM measures WHERE discord_id = ${discordId} OR steam_id = ${steamId} ORDER BY created_at`,
+      sql`SELECT count(*)::int AS count FROM reports WHERE discord_id = ${discordId} OR steam_id = ${steamId}`,
       sql`
       SELECT other.save->>'name' AS name, camp_moderators.created_at AS since
       FROM camp_moderators JOIN camps ON camps.id = camp JOIN accounts other ON other.id = account
@@ -96,11 +97,12 @@ export async function dataOf(sql: SQL, id: string) {
       savedAt: account['saved_at'],
       timesSaved: account['revision'],
     },
-    discord: {
+    discord: discordId && {
       id: discordId,
       name: account['discord_name'],
       picture: avatar && pictureOf({ id: discordId, avatar }),
     },
+    steam: steamId && { id: steamId },
     signedIn: sessions,
     /** Their name in the game, their characters and what they caught. */
     player: parseSave(account['save']),

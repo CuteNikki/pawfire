@@ -4,6 +4,7 @@ import type { Account, Accounts } from '../accounts/accounts';
 import { readBody } from '../accounts/requests';
 import { addressOf, areApart } from '../address';
 import { answer, goTo, onlyFrom, safely, type Asked, type Handler, type Routes } from '../http';
+import { perMinute } from '../rate-limit';
 import { LINK, lookRoutes, pages } from './pages';
 import { DEVICES, LASTS, readCode, SignIns, type Device } from './sign-ins';
 
@@ -13,8 +14,6 @@ const ASK_EVERY = 3;
 const STARTS = 20;
 const QUESTIONS = 600;
 const WRONG_CODES = 10;
-/** For everyone together whose address can't be told. */
-const FOR_UNKNOWN = 50;
 /** Secrets the program makes up are 32 bytes in base64url. */
 const SECRET = /^[\w-]{43}$/;
 
@@ -33,16 +32,6 @@ export interface ProgramSetup {
   whoIs: (request: BunRequest) => Promise<(Account & { person: { name: string; picture: string } | null }) | null>;
   /** Signs in whoever sent this request. */
   signIn: (request: BunRequest, token: string) => Promise<void>;
-}
-
-/** Counts up to `most` a minute for each address. */
-function perMinute(most: number) {
-  const counts = new Map<string | null, number>();
-  setInterval(() => counts.clear(), 60_000).unref();
-  return {
-    isOver: (address: string | null) => (counts.get(address) ?? 0) >= (address === null ? most * FOR_UNKNOWN : most),
-    add: (address: string | null) => void counts.set(address, (counts.get(address) ?? 0) + 1),
-  };
 }
 
 /** In the address after signing in, where nobody has to say yes once more. */
@@ -202,6 +191,8 @@ export function programRoutes(setup: ProgramSetup): Routes {
     },
     [`${LINK}/done`]: { GET: show(() => page.done()) },
     [`${LINK}/declined`]: { GET: show(() => page.declined()) },
+    [`${LINK}/connected`]: { GET: show(() => page.connected()) },
+    [`${LINK}/not-connected`]: { GET: show(() => page.notConnected()) },
     ...lookRoutes,
   };
 }

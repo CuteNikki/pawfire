@@ -39,7 +39,7 @@ export interface SignIn {
 }
 
 /** Programs only get ports that nobody has reserved. */
-const isPort = (port: unknown): port is number =>
+export const isPort = (port: unknown): port is number =>
   typeof port === 'number' && Number.isInteger(port) && port >= 1024 && port <= 65_535;
 const newGrant = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 

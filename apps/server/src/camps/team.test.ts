@@ -93,6 +93,7 @@ describe.skipIf(!url)('those who look after a camp', () => {
   const visitorOf = (who: Who): Visitor => ({
     id: people[who],
     discordId: `discord ${who}`,
+    steamId: null,
     role: who === 'staff' ? 'moderator' : null,
   });
   const placeOf = async (who: Who) => {
@@ -272,7 +273,7 @@ describe.skipIf(!url)('those who look after a camp', () => {
       Array.from({ length: MOST_CAMP_MODERATORS + 4 }, async (_, n) => {
         const id = Bun.randomUUIDv7();
         await sql`INSERT INTO accounts (id, discord_id) VALUES (${id}, ${id})`;
-        const [player, visitor, look] = [`${n}`, { id, discordId: id, role: null }, randomLook()];
+        const [player, visitor, look] = [`${n}`, { id, discordId: id, steamId: null, role: null }, randomLook()];
         const [send, close] = [() => {}, () => {}];
         moderation.enter({ player, visitor, name: player, look, browser: null, address: null, camp, send, close });
         return player;

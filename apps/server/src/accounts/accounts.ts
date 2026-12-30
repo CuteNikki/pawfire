@@ -1,3 +1,5 @@
+import { SQL } from 'bun';
+
 import {
   keepUnknown,
   parsePrivacy,
@@ -24,11 +26,16 @@ export interface Account {
   revision: number;
   save: Save | null;
 }
+/** What Discord and Steam know someone by, which stays the same when they delete their account and come back. They have one or both. */
+export interface Ids {
+  discordId: string | null;
+  steamId: string | null;
+}
+/** How connecting an account went: `taken` if whom it's about has another one, and `other` if this one has somebody else already. */
+export type Connected = 'done' | 'taken' | 'other';
 /** Whoever is signed in, as far as the rest of the server needs to know. */
-export interface Visitor {
+export interface Visitor extends Ids {
   id: string;
-  /** What Discord knows them by, which stays the same when they delete their account and come back. */
-  discordId: string;
   role: Role | null;
 }
 interface Row {
@@ -37,12 +44,14 @@ interface Row {
   save: unknown;
 }
 interface Discord {
-  discord_id: string;
+  discord_id: string | null;
   discord_name: string | null;
   discord_avatar: string | null;
 }
 const personOf = ({ discord_id: id, discord_name: name, discord_avatar: avatar }: Discord): Person | null =>
-  name ? { name, picture: pictureOf({ id, avatar }) } : null;
+  id && name ? { name, picture: pictureOf({ id, avatar }) } : null;
+/** What the database calls it when there's one already. */
+const isTaken = (error: unknown) => error instanceof SQL.PostgresError && error.errno === '23505';
 const read = ({ id, revision, save }: Row): Account => ({ id, revision, save: parseSave(save) });
 
 export class Accounts {
@@ -53,17 +62,33 @@ export class Accounts {
   ) {}
 
   /** Finds or makes the account of someone from Discord, notes who they are there now, and gives back what goes into their cookie. */
-  async signIn({ id: discordId, name, avatar }: DiscordUser) {
-    const sql = await this.database.get();
-    const token = newToken();
-    await sql.begin(async (step) => {
-      await step`DELETE FROM sessions WHERE expires_at < now()`;
-      const [account]: { id: string }[] = await step`
+  signIn({ id: discordId, name, avatar }: DiscordUser) {
+    return this.begin(
+      (step) => step`
         INSERT INTO accounts (id, discord_id, discord_name, discord_avatar)
         VALUES (${Bun.randomUUIDv7()}, ${discordId}, ${name}, ${avatar})
         ON CONFLICT (discord_id) DO UPDATE
         SET discord_name = excluded.discord_name, discord_avatar = excluded.discord_avatar
-        RETURNING id`;
+        RETURNING id`,
+    );
+  }
+
+  /** The same for someone from Steam. */
+  signInFromSteam(steamId: string) {
+    return this.begin(
+      (step) => step`
+        INSERT INTO accounts (id, steam_id) VALUES (${Bun.randomUUIDv7()}, ${steamId})
+        ON CONFLICT (steam_id) DO UPDATE SET steam_id = excluded.steam_id
+        RETURNING id`,
+    );
+  }
+
+  private async begin(find: (step: SQL) => Promise<{ id: string }[]>) {
+    const sql = await this.database.get();
+    const token = newToken();
+    await sql.begin(async (step) => {
+      await step`DELETE FROM sessions WHERE expires_at < now()`;
+      const [account] = await find(step);
       if (!account) throw new Error('The account was neither found nor made');
       await step`
         INSERT INTO sessions (token_hash, account_id, expires_at)
@@ -83,13 +108,71 @@ export class Accounts {
     return session ? token : null;
   }
 
+  /** Lets someone sign in to their account from Discord as well. */
+  connectDiscord(account: string, { id: discordId, name, avatar }: DiscordUser) {
+    return this.connect(
+      account,
+      { discordId },
+      (step) => step`
+        UPDATE accounts SET discord_id = ${discordId}, discord_name = ${name}, discord_avatar = ${avatar}
+        WHERE id = ${account} AND (discord_id IS NULL OR discord_id = ${discordId})
+        RETURNING discord_id, steam_id`,
+    );
+  }
+
+  /** Lets someone sign in to their account from Steam as well. */
+  connectSteam(account: string, steamId: string) {
+    return this.connect(
+      account,
+      { steamId },
+      (step) => step`
+        UPDATE accounts SET steam_id = ${steamId}
+        WHERE id = ${account} AND (steam_id IS NULL OR steam_id = ${steamId})
+        RETURNING discord_id, steam_id`,
+    );
+  }
+
+  /**
+   * Two accounts never become one: if there's one already, nothing changes. What was done about someone counts for both from then on,
+   * or deleting the account and coming back from the other place would end a ban.
+   */
+  private async connect(
+    account: string,
+    { discordId = null, steamId = null }: Partial<Ids>,
+    change: (step: SQL) => Promise<{ discord_id: string | null; steam_id: string | null }[]>,
+  ): Promise<{ result: Connected; ids: Ids | null }> {
+    const sql = await this.database.get();
+    try {
+      return await sql.begin(async (step) => {
+        const [other]: unknown[] = await step`
+          SELECT 1 FROM accounts WHERE (discord_id = ${discordId} OR steam_id = ${steamId}) AND id <> ${account}`;
+        if (other) return { result: 'taken', ids: null };
+        const [mine] = await change(step);
+        if (!mine) return { result: 'other', ids: null };
+        const ids = { discordId: mine.discord_id, steamId: mine.steam_id };
+        if (ids.discordId !== null && ids.steamId !== null) {
+          await step`UPDATE measures SET steam_id = ${ids.steamId} WHERE discord_id = ${ids.discordId} AND steam_id IS NULL`;
+          await step`UPDATE measures SET discord_id = ${ids.discordId} WHERE steam_id = ${ids.steamId} AND discord_id IS NULL`;
+          await step`UPDATE reports SET steam_id = ${ids.steamId} WHERE discord_id = ${ids.discordId} AND steam_id IS NULL`;
+          await step`UPDATE reports SET discord_id = ${ids.discordId} WHERE steam_id = ${ids.steamId} AND discord_id IS NULL`;
+        }
+        return { result: 'done', ids };
+      });
+    } catch (error) {
+      // They have just signed in from there for the first time, somewhere else
+      if (isTaken(error)) return { result: 'taken', ids: null };
+      throw error;
+    }
+  }
+
   /** Whose cookie it is, if they are still signed in. `renewed` when they now are for longer. */
   async find(
     token: string,
   ): Promise<(Account & Visitor & { person: Person | null; privacy: Privacy; renewed: boolean }) | null> {
     const sql = await this.database.get();
-    const [row]: (Row & Discord & { privacy: unknown; aging: boolean; is_moderator: boolean })[] = await sql`
-      SELECT accounts.id, revision, save, privacy, discord_id, discord_name, discord_avatar, is_moderator,
+    const [row]: (Row &
+      Discord & { steam_id: string | null; privacy: unknown; aging: boolean; is_moderator: boolean })[] = await sql`
+      SELECT accounts.id, revision, save, privacy, discord_id, steam_id, discord_name, discord_avatar, is_moderator,
         expires_at < now() + make_interval(days => ${SESSION_DAYS - RENEW_AFTER}) AS aging
       FROM sessions JOIN accounts ON accounts.id = account_id
       WHERE token_hash = ${hash(token)} AND expires_at > now()`;
@@ -98,11 +181,13 @@ export class Accounts {
       await sql`
         UPDATE sessions SET expires_at = now() + make_interval(days => ${SESSION_DAYS})
         WHERE token_hash = ${hash(token)}`;
-    const { discord_id: discordId } = row;
+    const { discord_id: discordId, steam_id: steamId } = row;
     return {
       ...read(row),
       discordId,
-      role: this.developers.has(discordId) ? 'developer' : row.is_moderator ? 'moderator' : null,
+      steamId,
+      // Never by an ID at Steam: those are numbers too, and could be somebody else's at Discord
+      role: discordId !== null && this.developers.has(discordId) ? 'developer' : row.is_moderator ? 'moderator' : null,
       person: personOf(row),
       privacy: parsePrivacy(row.privacy),
       renewed: row.aging,

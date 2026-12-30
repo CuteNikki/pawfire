@@ -82,7 +82,7 @@ const CLOSE_ERROR = 1011;
 const PROXIES = Number(Bun.env.PROXIES ?? 0);
 
 const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
-const { routes, visitors } = setUpAccounts(Bun.env, database, forgetAccount);
+const { routes, visitors } = setUpAccounts(Bun.env, database, forgetAccount, (ids) => moderation?.connect(ids));
 const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));

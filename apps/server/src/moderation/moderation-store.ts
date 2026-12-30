@@ -17,13 +17,13 @@ import {
   type StaffKind,
 } from '@campfire/shared';
 
+import type { Ids } from '../accounts/accounts';
 import { AT_IT } from '../camps/camp-history';
 import type { Database } from '../database';
 import { REMEMBERED } from '../recorder/voices';
 
 /** Whom something is about, whether they still play or not. Guests are only known by their browser. */
-export interface Whom {
-  discordId: string | null;
+export interface Whom extends Ids {
   browser: string | null;
   name: string;
   look: Look | null;
@@ -71,6 +71,7 @@ interface HappenedRow {
 
 interface WhomRow {
   discord_id: string | null;
+  steam_id: string | null;
   browser: string | null;
   name: string;
   look: unknown;
@@ -109,8 +110,12 @@ const SOUND_DAYS = 14;
 /** How long to wait for what someone says after a report, in ms, with some time to save it. */
 const SOUND_COMES = REMEMBERED + 10_000;
 
-const whomOf = ({ discord_id, browser, name, look }: WhomRow): Whom => ({
+/** Guests have nothing but their browser. */
+export const isGuest = ({ discordId, steamId }: Ids) => discordId === null && steamId === null;
+
+const whomOf = ({ discord_id, steam_id, browser, name, look }: WhomRow): Whom => ({
   discordId: discord_id,
+  steamId: steam_id,
   browser,
   name,
   look: parseSavedLook(look),
@@ -157,12 +162,12 @@ export class ModerationStore {
     return rows.map(takenOf);
   }
 
-  async add({ id, measure, discordId, browser, name, look, reason, note, by, at, until }: Taken) {
+  async add({ id, measure, discordId, steamId, browser, name, look, reason, note, by, at, until }: Taken) {
     const sql = await this.database.get();
     await sql`
-      INSERT INTO measures (id, measure, discord_id, browser, name, look, reason, note, taken_by, created_at, until)
-      VALUES (${id}, ${measure}, ${discordId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb, ${reason}, ${note},
-        ${by}, ${at}, ${until})`;
+      INSERT INTO measures (id, measure, discord_id, steam_id, browser, name, look, reason, note, taken_by, created_at, until)
+      VALUES (${id}, ${measure}, ${discordId}, ${steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb,
+        ${reason}, ${note}, ${by}, ${at}, ${until})`;
   }
 
   async lift(id: string, by: string) {
@@ -180,7 +185,8 @@ export class ModerationStore {
       )
       SELECT * FROM listed WHERE is_on OR place <= ${LISTED} ORDER BY created_at DESC`;
     return rows.map((row) => {
-      const { id, measure, name, look, reason, note, by, at, until, discordId } = takenOf(row);
+      const taken = takenOf(row);
+      const { id, measure, name, look, reason, note, by, at, until } = taken;
       return {
         id,
         measure,
@@ -191,7 +197,7 @@ export class ModerationStore {
         by,
         at: at.getTime(),
         until: until?.getTime() ?? null,
-        isGuest: discordId === null,
+        isGuest: isGuest(taken),
         liftedBy: row.lifted_by,
         isOn: isBan(measure) && row.is_on,
       };
@@ -199,7 +205,7 @@ export class ModerationStore {
   }
 
   async addReport(
-    { discordId, browser, name, look }: Whom,
+    { discordId, steamId, browser, name, look }: Whom,
     { reason, note }: Because,
     by: string,
     camp: string,
@@ -208,9 +214,9 @@ export class ModerationStore {
     const sql = await this.database.get();
     const id = Bun.randomUUIDv7();
     await sql`
-      INSERT INTO reports (id, discord_id, browser, name, look, reason, note, reported_by, camp, lines)
-      VALUES (${id}, ${discordId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb, ${reason}, ${note}, ${by},
-        ${camp}, ${JSON.stringify(lines)}::text::jsonb)`;
+      INSERT INTO reports (id, discord_id, steam_id, browser, name, look, reason, note, reported_by, camp, lines)
+      VALUES (${id}, ${discordId}, ${steamId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb, ${reason}, ${note},
+        ${by}, ${camp}, ${JSON.stringify(lines)}::text::jsonb)`;
     return id;
   }
 
@@ -242,7 +248,7 @@ export class ModerationStore {
     const rows: ReportRow[] = await sql`
       SELECT *, (
         SELECT count(*)::integer FROM measures
-        WHERE measures.discord_id = reports.discord_id OR measures.browser = reports.browser
+        WHERE measures.discord_id = reports.discord_id OR measures.steam_id = reports.steam_id OR measures.browser = reports.browser
       ) AS before, EXISTS (SELECT 1 FROM report_sounds WHERE report = reports.id) AS has_sound
       FROM reports WHERE handled_at IS NULL ORDER BY created_at LIMIT ${LISTED}`;
     return rows.map((row) => {
@@ -251,7 +257,7 @@ export class ModerationStore {
         id: row.id,
         name: whom.name,
         look: whom.look,
-        isGuest: whom.discordId === null,
+        isGuest: isGuest(whom),
         whom,
         reason: row.reason,
         note: row.note,
@@ -313,13 +319,15 @@ export class ModerationStore {
     const rows: HappenedRow[] = await sql`
       WITH happened AS (
         SELECT id::text AS key, 'measure' AS action, created_at AS at, taken_by, measure, until, name, look,
-          discord_id IS NULL AS is_guest, reason, note, NULL AS camp, NULL::jsonb AS edits
+          discord_id IS NULL AND steam_id IS NULL AS is_guest, reason, note, NULL AS camp, NULL::jsonb AS edits
         FROM measures
         UNION ALL
-        SELECT id || '-lift', 'lift', lifted_at, lifted_by, measure, until, name, look, discord_id IS NULL, reason, note, NULL, NULL
+        SELECT id || '-lift', 'lift', lifted_at, lifted_by, measure, until, name, look, discord_id IS NULL AND steam_id IS NULL,
+          reason, note, NULL, NULL
         FROM measures WHERE lifted_at IS NOT NULL
         UNION ALL
-        SELECT id::text, 'report', handled_at, handled_by, NULL, NULL, name, look, discord_id IS NULL, reason, note, camp, NULL
+        SELECT id::text, 'report', handled_at, handled_by, NULL, NULL, name, look, discord_id IS NULL AND steam_id IS NULL,
+          reason, note, camp, NULL
         FROM reports WHERE handled_at IS NOT NULL
         UNION ALL
         SELECT id::text, action, created_at, taken_by, NULL, NULL, name, look, false, NULL, note, camp, edits
@@ -351,9 +359,10 @@ export class ModerationStore {
     };
   }
 
-  async isGameModerator(discordId: string) {
+  async isGameModerator({ discordId, steamId }: Ids) {
     const sql = await this.database.get();
-    const [row]: unknown[] = await sql`SELECT 1 FROM accounts WHERE discord_id = ${discordId} AND is_moderator`;
+    const [row]: unknown[] = await sql`
+      SELECT 1 FROM accounts WHERE (discord_id = ${discordId} OR steam_id = ${steamId}) AND is_moderator`;
     return row !== undefined;
   }
 
@@ -389,10 +398,11 @@ export class ModerationStore {
     return { name: cleanName(row?.name), look: parseSavedLook(row?.look) };
   }
 
-  async discordOf(account: string) {
+  async idsOf(account: string): Promise<Ids> {
     const sql = await this.database.get();
-    const [row]: { discord_id: string }[] = await sql`SELECT discord_id FROM accounts WHERE id = ${account}`;
-    return row?.discord_id ?? null;
+    const [row]: { discord_id: string | null; steam_id: string | null }[] =
+      await sql`SELECT discord_id, steam_id FROM accounts WHERE id = ${account}`;
+    return { discordId: row?.discord_id ?? null, steamId: row?.steam_id ?? null };
   }
 
   async nameOf(account: string) {

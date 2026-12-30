@@ -24,6 +24,8 @@ services:
       DATABASE_URL: postgres://pawfire:${DATABASE_PASSWORD:?Set it in .env}@database:5432/pawfire
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      STEAM_APP_ID: ${STEAM_APP_ID:-}
+      STEAM_KEY: ${STEAM_KEY:-}
       DEVELOPERS: ${DEVELOPERS:-}
       LIVEKIT_URL: ${LIVEKIT_URL:-}
       # Where the game itself reaches it, to remember the last minute of what's said for reports

@@ -5,8 +5,11 @@ import { parseSave, type AccountAnswer } from '@campfire/shared';
 import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
 import { LINK } from '../program/pages';
 import { JUST_SIGNED_IN, programRoutes } from '../program/routes';
-import { SESSION_DAYS, type Accounts, type Visitor } from './accounts';
+import { SESSION_DAYS, type Accounts, type Ids, type Visitor } from './accounts';
+import { Connects } from './connects';
 import { discordUserOf, signInUrl, type DiscordApp } from './discord';
+import type { SteamApp } from './steam';
+import { steamRoutes } from './steam-routes';
 
 /** The most a save can be, in bytes. A full one has about a third of that. */
 const LARGEST = 32_768;
@@ -19,6 +22,8 @@ const DAY = 86_400;
 export interface AccountSetup {
   accounts: Accounts;
   discord: DiscordApp;
+  /** Without it, nobody can sign in with Steam. */
+  steam?: SteamApp | null;
   /** Where the game is open, such as https://example.com */
   origin: string;
   /** Where its website is, with the terms and the privacy policy, if there is one. */
@@ -27,6 +32,8 @@ export interface AccountSetup {
   proxies?: number;
   /** Hears of an account that was deleted. */
   onRemoved?: (account: string) => void;
+  /** Hears of an account that somebody can now get into from both Discord and Steam. */
+  onConnected?: (ids: Ids & { id: string }) => void;
 }
 
 /** Whether there are accounts, for a server that has none. */
@@ -47,14 +54,19 @@ export interface Visitors {
 const FOR_PROGRAM = 'program.';
 const isForProgram = (request: Request) =>
   new URL(request.url).searchParams.get('state')?.startsWith(FOR_PROGRAM) ?? false;
+/** The same for those who only connect their Discord, with the link they came with: see `Connects`. */
+const CONNECTS = /^connect\.([\w-]{43})\./;
+const linkOf = (request: Request) => CONNECTS.exec(new URL(request.url).searchParams.get('state') ?? '')?.[1] ?? null;
 
 export function accountRoutes({
   accounts,
   discord,
+  steam = null,
   origin,
   website = null,
   proxies = 0,
   onRemoved = () => {},
+  onConnected = () => {},
 }: AccountSetup): {
   routes: Routes;
   visitors: Visitors;
@@ -84,11 +96,14 @@ export function accountRoutes({
   const visitorOf = async (request: Request): Promise<Visitor | null> => {
     const token = new Bun.CookieMap(request.headers.get('Cookie') ?? '').get(SESSION);
     const account = token ? await accounts.find(token) : null;
-    return account && { id: account.id, discordId: account.discordId, role: account.role };
+    return account && { id: account.id, discordId: account.discordId, steamId: account.steamId, role: account.role };
   };
   const accountOf = async (request: Request) => (await visitorOf(request))?.id ?? null;
 
-  const failed = (request: Request) => goTo(`${origin}${isForProgram(request) ? LINK : '/'}?sign-in=failed`);
+  const connects = new Connects();
+  const notConnected = () => goTo(`${origin}${LINK}/not-connected`);
+  const failed = (request: Request) =>
+    linkOf(request) ? notConnected() : goTo(`${origin}${isForProgram(request) ? LINK : '/'}?sign-in=failed`);
 
   /** Sends someone to Discord, with something that only leads back in this browser. */
   function goToDiscord(request: BunRequest, mark = '', asks = false) {
@@ -103,13 +118,26 @@ export function accountRoutes({
     if (before) await accounts.signOut(before);
   }
 
+  const offers = steam ? ({ steam: true } as const) : {};
+
   const routes: Routes = {
     '/api/account': {
       GET: safely(async (request) => {
         const account = await whoIs(request);
-        if (!account) return answer({ status: 'guest' } satisfies AccountAnswer);
+        if (!account) return answer({ status: 'guest', ...offers } satisfies AccountAnswer);
         const { id, person, role, revision, save, privacy } = account;
-        return answer({ status: 'signed-in', id, person, role, revision, save, privacy } satisfies AccountAnswer);
+        const connected = { discord: account.discordId !== null, steam: account.steamId !== null };
+        return answer({
+          status: 'signed-in',
+          id,
+          person,
+          connected,
+          role,
+          revision,
+          save,
+          privacy,
+          ...offers,
+        } satisfies AccountAnswer);
       }),
       PUT: fromHere(async (request) => {
         const account = await whoIs(request);
@@ -173,14 +201,32 @@ export function accountRoutes({
         forget(request, STATE);
         // Someone else's link would sign people in to the account of whoever made it
         if (!state || searchParams.get('state') !== state) return failed(request);
+        const link = linkOf(request);
+        if (link && searchParams.has('error')) return notConnected();
         if (searchParams.get('error') === 'access_denied')
           return goTo(`${origin}${isForProgram(request) ? `${LINK}?sign-in=canceled` : '/'}`);
         const code = searchParams.get('code');
         if (!code) return failed(request);
+        if (link) {
+          const handed = connects.handOver(link, await discordUserOf(discord, code));
+          return handed ? goTo(`http://127.0.0.1:${handed.port}/?grant=${handed.grant}`) : notConnected();
+        }
         await signIn(request, await accounts.signIn(await discordUserOf(discord, code)));
         return goTo(`${origin}${isForProgram(request) ? `${LINK}?${JUST_SIGNED_IN}` : '/'}`);
       }, failed),
     },
+    ...(steam &&
+      steamRoutes({
+        origin,
+        accounts,
+        steam,
+        connects,
+        proxies,
+        whoIs,
+        signIn,
+        connectAtDiscord: (request, link) => goToDiscord(request, `connect.${link}.`, true),
+        onConnected,
+      })),
     ...programRoutes({ origin, accounts, website, proxies, cookie, prefix, whoIs, signIn }),
   };
 

@@ -23,10 +23,10 @@ import {
   type ServerEvent,
 } from '@campfire/shared';
 
-import type { Visitor } from '../accounts/accounts';
+import type { Ids, Visitor } from '../accounts/accounts';
 import type { Camp } from '../camps/camp';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
-import type { Deed, ModerationStore, Taken, Whom } from './moderation-store';
+import { isGuest, type Deed, type ModerationStore, type Taken, type Whom } from './moderation-store';
 
 /** Someone who plays, or wants to. */
 export interface Person extends Omit<Traces, 'account'> {
@@ -74,10 +74,16 @@ const tracesOf = ({ player, visitor, browser, address }: Person): Traces => ({
 /** What someone is known by once they've left. */
 const whomOf = ({ visitor, browser, name, look }: Person): Whom => ({
   discordId: visitor?.discordId ?? null,
+  steamId: visitor?.steamId ?? null,
   browser: visitor ? null : browser,
   name,
   look,
 });
+/** Whether both are the same at Discord or at Steam. */
+const isSame = (one: Ids, other: Ids | null) =>
+  other !== null &&
+  ((one.discordId !== null && one.discordId === other.discordId) ||
+    (one.steamId !== null && one.steamId === other.steamId));
 const barOf = ({ reason, note, until }: Taken): Bar => ({ reason, note, until: until?.getTime() ?? null });
 
 /** Looks after the whole game: who can't play, talk or write, who does something about it, and what gets reported. */
@@ -140,7 +146,7 @@ export class Moderation {
   }
 
   private isAbout(ban: Taken, who: Person) {
-    if (ban.discordId !== null && ban.discordId === who.visitor?.discordId) return true;
+    if (isSame(ban, who.visitor)) return true;
     // They may well have been at the same place as whom they banned
     if (who.visitor?.role) return false;
     if (ban.browser !== null && ban.browser === who.browser) return true;
@@ -203,6 +209,21 @@ export class Moderation {
 
   private get here() {
     return [...this.visits.values()].map(tracesOf);
+  }
+
+  /**
+   * Someone connected Discord or Steam to their account. As in the database, what's on for one of them is for both from now on, and that
+   * may be news to where they are right now.
+   */
+  connect({ id, discordId, steamId }: Ids & { id: string }) {
+    const ids = { discordId, steamId };
+    for (const [number, ban] of this.bans)
+      if (isSame(ban, ids))
+        this.bans.set(number, { ...ban, discordId: ban.discordId ?? discordId, steamId: ban.steamId ?? steamId });
+    for (const one of this.playing(id)) {
+      if (one.visitor) one.visitor = { ...one.visitor, ...ids };
+      this.check(one);
+    }
   }
 
   /** Everyone with that account, at a camp or in the menu. */
@@ -380,9 +401,7 @@ export class Moderation {
   }
 
   private isWhom({ visitor, browser }: Person, whom: Whom) {
-    return whom.discordId !== null
-      ? visitor?.discordId === whom.discordId
-      : !visitor && browser !== null && browser === whom.browser;
+    return isGuest(whom) ? !visitor && browser !== null && browser === whom.browser : isSame(whom, visitor);
   }
 
   /** The visits of whoever something is about, who may be there more than once. */
@@ -401,7 +420,7 @@ export class Moderation {
     const whom = there ? whomOf(there) : (report?.whom ?? null);
     if (!whom) return 'gone';
     if (!outranks(by.role, await this.roleFor(whom))) return 'staff';
-    if (measure === 'voice' && whom.discordId === null) return 'guest';
+    if (measure === 'voice' && isGuest(whom)) return 'guest';
     const visits = there && !this.visitsOf(whom).includes(there) ? [there] : this.visitsOf(whom);
     if (!isBan(measure) && !visits.length) return 'gone';
 
@@ -441,15 +460,15 @@ export class Moderation {
     return 'done';
   }
 
-  private async roleFor(whom: Pick<Whom, 'discordId'>): Promise<Role | null> {
-    if (whom.discordId === null) return null;
-    if (this.developers.has(whom.discordId)) return 'developer';
-    return (await this.store.isGameModerator(whom.discordId)) ? 'moderator' : null;
+  private async roleFor(whom: Ids): Promise<Role | null> {
+    if (isGuest(whom)) return null;
+    if (whom.discordId !== null && this.developers.has(whom.discordId)) return 'developer';
+    return (await this.store.isGameModerator(whom)) ? 'moderator' : null;
   }
 
   /** Whether an account looks after the whole game. */
   async isStaff(account: string) {
-    return (await this.roleFor({ discordId: await this.store.discordOf(account) })) !== null;
+    return (await this.roleFor(await this.store.idsOf(account))) !== null;
   }
 
   private async nameOf({ id }: Visitor) {
@@ -498,7 +517,7 @@ export class Moderation {
       .find(({ visitor, browser, camp }) => (visitor?.id ?? browser) === from && camp === other?.camp);
     if (!other || !me || other === me || other.camp.isHidden(player)) return 'gone';
     const whom = whomOf(other);
-    const pair = `${from} ${whom.discordId ?? whom.browser ?? player}`;
+    const pair = `${from} ${whom.discordId ?? whom.steamId ?? whom.browser ?? player}`;
     if (this.reported.has(pair)) return 'often';
     this.reported.set(pair, this.now());
     // Only what they could read themselves

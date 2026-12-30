@@ -189,6 +189,13 @@ export function pages({ website }: { website: string | null }) {
       whole('You are signed in', html`<p>Go back to the game, it goes on there. You can close this page.</p>`),
     declined: () =>
       whole('Nobody was signed in', html`<p>That game stays out of your account. You can close this page.</p>`),
+    connected: () =>
+      whole('Your Discord is connected', html`<p>Go back to the game, it goes on there. You can close this page.</p>`),
+    notConnected: () =>
+      whole(
+        'Nothing was connected',
+        html`<p>Go back to the game to see why, or to try again. You can close this page.</p>`,
+      ),
     broken: () =>
       whole(
         "That didn't work",
