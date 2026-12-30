@@ -28,9 +28,13 @@ Visits to the website and the game aren't logged. Only when a request fails, the
 
 ## Playing
 
-While you play, the server knows the name and the character you picked, where you are, what you do, what you write and how good your connection is, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last few things you wrote stay in memory while you play, in case someone [reports](#reports-and-bans) you. While the game's menu is open, your friends and your party can see that you're there, and the server knows your name and your character for that. A party is forgotten when everyone in it has closed the game.
+While you play, the server knows the name and the character you picked, where you are, what you do, what you write and how good your connection is, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last few things you wrote stay in memory while you play, in case someone [reports](#reports-and-bans) you. While the game's menu is open, your friends and your party can see that you're there, and the server knows your name and your character for that. A party is forgotten when everyone in it has closed the game. If its leader removes you from it, it remembers that until then, so that you only get back in if you're invited again.
 
-The game also keeps your IP address in memory while you play, together with a random number your browser made up. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. Your IP address is also remembered that long if you're banned from the game or kept out of a camp. For any of this, it's never written to a disk. The random number only is if someone reports you, or if a game moderator does something about it, see [Reports and bans](#reports-and-bans).
+The game also keeps your IP address in memory while you play, together with a random number your browser made up. If someone blocks you, or if you're banned or kept out of a camp, our server remembers both for up to a day, together with your name, your character and your account if you have one, so that you can't come right back, with or without that account. If you try to, the day can begin anew.
+
+If someone is blocked or banned, the random numbers of everyone else who plays from the same IP address right then are remembered as well, for just as long. That's how the server can tell that it isn't you who is blocked, for example if it's your sister.
+
+For any of this, your IP address is never written to a disk. The random number only is if someone reports you, or if a game moderator does something about it, see [Reports and bans](#reports-and-bans).
 
 **Legal basis:** letting you play (Art. 6(1)(b) GDPR), and for blocks, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR).
 
@@ -89,7 +93,7 @@ Owners of a camp and its camp moderators can keep players with an account out of
 
 ## Sharing a benchmark
 
-Settings > Graphics has a benchmark that measures how well the game runs. Its report stays on your device, unless you press "Share with the developers" at its end. Then it's sent to our server and stored there. It has what kind of device, system and browser you use, your graphics card, the size of your screen, your graphics settings, how fast and for how long your connection loaded the game, how full your battery was if your browser tells, and how smoothly everything ran. It doesn't have your name, your account or your IP address, so we can't tell whose it is, and can't find yours to delete it earlier either. Only the game's developers read it, to make the game run better.
+Settings > Graphics has a benchmark that measures how well the game runs. Its report stays on your device, unless you press "Share with the developers" at its end. Then it's sent to our server and stored there. It has what kind of device, system and browser you use, your graphics card, the size of your screen, your graphics settings, how fast and for how long your connection loaded the game, how full your battery was if your browser tells, and how smoothly everything ran. It doesn't have your name, your account or your IP address, so we can't tell whose it is, and can't find yours to delete it earlier either. So that nobody sends us too many, our server remembers for up to 20 minutes that something was shared from your IP address, only in its memory and without what it was. Only the game's developers read it, to make the game run better.
 
 **Legal basis:** your consent, which you give by pressing the button (Art. 6(1)(a) GDPR).
 
@@ -117,7 +121,8 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 - Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
 - Benchmarks you shared, for 90 days at most.
 - Notes about errors, for 14 days.
-- What the server only has in memory, until you leave, or a day for blocks and bans.
+- Your IP address, for up to 20 minutes after you shared a benchmark, and for up to a day after you were blocked, banned or kept out of a camp. The same day goes for your random number, also if it was someone else at your IP address who was blocked or banned.
+- What else the server only has in memory, until you leave or up to 10 minutes after that, such as your place in your party or at a board game.
 
 ## Your rights
 
