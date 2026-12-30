@@ -25,9 +25,19 @@ const Play = ({ variant }: { variant: Look }) => (
   </Button>
 );
 
-const WAYS: Record<Way, { title: string; about: string; icon: ReactNode; steps?: string[]; file?: string }> = {
+interface About {
+  title: string;
+  /** What it's called for those who have it. */
+  mine?: string;
+  about: string;
+  icon: ReactNode;
+  steps?: string[];
+  file?: string;
+}
+const WAYS: Record<Way, About> = {
   browser: {
     title: 'In your browser',
+    mine: 'In your browser',
     about: 'Nothing to install. Any up-to-date browser will do, on every system.',
     icon: <Globe aria-hidden />,
   },
@@ -56,6 +66,7 @@ const WAYS: Record<Way, { title: string; about: string; icon: ReactNode; steps?:
   },
   phone: {
     title: 'Phone and tablet',
+    mine: 'Pawfire on your phone',
     about:
       'Open it in your browser, and turn your phone sideways. Add it to your home screen, and it fills the screen.',
     icon: <Smartphone aria-hidden />,
@@ -65,7 +76,7 @@ const ORDER: Way[] = ['browser', 'windows', 'mac', 'linux', 'phone'];
 
 /** The way for the visitor's own system. */
 function Best({ way }: { way: Way }) {
-  const { title, about, icon, steps, file } = WAYS[way];
+  const { title, mine = `Pawfire for ${title}`, about, icon, steps, file } = WAYS[way];
   const isProgram = Boolean(steps);
   return (
     <section
@@ -74,9 +85,7 @@ function Best({ way }: { way: Way }) {
     >
       <div className='grid justify-items-start gap-4'>
         <span className='[&>svg]:size-11'>{icon}</span>
-        <h2 className='text-title leading-tight tracking-tight'>
-          {way === 'browser' ? title : `Pawfire for ${title}`}
-        </h2>
+        <h2 className='text-title leading-tight tracking-tight'>{mine}</h2>
         <p className='max-w-md text-muted-foreground'>{about}</p>
         {file ? <Get href={file} variant='default' /> : <Play variant='default' />}
       </div>
