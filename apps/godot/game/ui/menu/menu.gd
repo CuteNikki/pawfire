@@ -178,7 +178,7 @@ func _frame(which: StringName, inner: Dictionary, set_on := {}, kind := &"MenuHo
 func _home() -> Dictionary:
 	return _frame(&"", H.column([
 		H.of(TextureRect, { &"texture": UiIcon.logo(), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 40 if Ui.is_small() else 52 if Ui.is_short() else 70) }) if not Ui.is_narrow() else null,
-		UiScroll.beside_bar(H.view(HomeList, { &"open": show_page, &"join": join }, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })),
+		H.view(HomeList, { &"open": show_page, &"join": join }, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL }),
 	], _gap(&"")), {} if Ui.is_narrow() or Ui.is_flat() else { &"most": Vector2(HOME.x, HOME_LIST) })
 
 # Between the title and what's below it

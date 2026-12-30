@@ -2,7 +2,7 @@ class_name MenuEntries
 # What there is to open in a menu, and what there is to know about it already
 
 # In more than one column, there's room for the larger ones on any laptop
-static func _high(columns: int) -> int: return 44 if Ui.is_small() else 48 if Ui.is_short() and columns == 1 else 56
+static func _high(columns: int, is_tight: bool) -> int: return 44 if Ui.is_small() else 48 if is_tight or Ui.is_short() and columns == 1 else 56
 # On the menu that the game opens with, and on the one while playing
 static func columns(is_home: bool) -> int:
 	const THREE := 570
@@ -48,11 +48,11 @@ static func entry(icon: Variant, title: String, status: Variant, on_press: Calla
 
 static func _dot(across: int, down: int) -> Dictionary: return H.panel(&"Dot", null, { &"custom_minimum_size": Vector2(10, 10), &"size_flags_horizontal": across, &"size_flags_vertical": down })
 
-# In columns, as many as there's room for. One left over takes all of its line.
-static func entries(children: Array, columns: int) -> Dictionary:
+# In columns, as many as there's room for. One left over takes all of its line. `is_tight` is for more than there usually is.
+static func entries(children: Array, columns: int, is_tight := false) -> Dictionary:
 	var shown := children.filter(func(one: Variant) -> bool: return one != null)
-	for one: Dictionary in shown: one.set[&"least"] = Vector2(0, _high(columns))
-	return _in_columns(shown, columns, 6 if Ui.is_tiny() else 8)
+	for one: Dictionary in shown: one.set[&"least"] = Vector2(0, _high(columns, is_tight))
+	return _in_columns(shown, columns, 4 if is_tight else 6 if Ui.is_tiny() else 8)
 
 static func _in_columns(children: Array, columns: int, gap: int) -> Dictionary:
 	return H.lines(children, range(0, children.size(), columns).map(func(i: int) -> Array: return range(i, mini(i + columns, children.size()))), Vector2(gap, gap))

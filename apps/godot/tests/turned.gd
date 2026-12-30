@@ -24,6 +24,7 @@ func run() -> void:
 	for page: StringName in [&"", &"camps", &"character"]: await _both("before joining, " + page, _open_at_home.bind(page))
 	await _typing()
 	await _scrolled()
+	await _moved()
 	await _both("players", func() -> void: ui.hud.act(&"players", true))
 
 func _begin(wide: Vector2i) -> void:
@@ -81,6 +82,9 @@ func _both(what: String, open: Callable) -> void:
 		var other := range(mini(got.size(), wanted.size())).filter(func(i: int) -> bool: return got[i] != wanted[i])
 		is_true(wanted.size() > 0 and got.size() == wanted.size() and not other, "%s: %d wide is as if it was opened there: %s" % [what, wide.x, [got[other[0]], wanted[other[0]]] if other else [got.size(), wanted.size()]])
 
+# These are below the list in a large window and at the end of it in a small one. What has the focus there is found by its name again.
+const MOVES := ["nikki", "Quit", "Back to the fire", "Leave the camp", "Quit the game"]
+
 # Whoever is at something with a controller or types into it stays there, so all of that has to be the same as before
 func _turn(what: String, next: Vector2i) -> void:
 	var before := _within(func(one: Control) -> bool: return one.focus_mode == Control.FOCUS_ALL)
@@ -88,6 +92,8 @@ func _turn(what: String, next: Vector2i) -> void:
 	root.size = next
 	await _settle()
 	var lost := range(before.size()).filter(func(i: int) -> bool: return not is_instance_valid(before[i]) or not before[i].is_visible_in_tree())
+	var there := _within(func(one: Control) -> bool: return one.focus_mode == Control.FOCUS_ALL).map(func(one: Control) -> String: return one.accessibility_name)
+	lost = lost.filter(func(i: int) -> bool: return not (names[i] in MOVES and names[i] in there))
 	is_true(not lost, "%s: at %d wide, all there is to pick is still the same: lost %d of %d: %s" % [what, next.x, lost.size(), before.size(), lost.map(func(i: int) -> String: return names[i])])
 
 func _open_at_home(page: StringName) -> void:
@@ -207,6 +213,21 @@ func _said() -> Array: return ui.menu.find_children("*", "UiButton", true, false
 
 # Where all the words are, and what's to type into, which may be a number that's new each time. The clock may go on meanwhile.
 var _clock := RegEx.create_from_string("\\d+:\\d+")
+# With a controller on something that has another place after that
+func _moved() -> void:
+	await _begin(WIDE)
+	ui.set_device(&"pad")
+	ui.show_page(&"list")
+	await _settle()
+	for next: Vector2i in [NARROW, WIDE]:
+		for one in _within(func(one: Control) -> bool: return one.accessibility_name == "Leave the camp"): one.grab_focus()
+		await _settle()
+		root.size = next
+		await _settle()
+		var on := root.gui_get_focus_owner()
+		is_true(on != null and on.accessibility_name == "Leave the camp" and PadInput.is_in_sight(on), "at %d wide, the focus is still on Leave the camp" % next.x)
+	await _end()
+
 func _places() -> Array:
 	return _within(func(one: Control) -> bool: return one is Label or one is LineEdit).map(func(one: Control) -> String: return "%s at %s, %s" % [_clock.sub(one.text, "a time").left(20) if one is Label else "a field", one.global_position.round(), one.size.round()])
 

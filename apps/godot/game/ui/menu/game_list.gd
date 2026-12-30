@@ -2,6 +2,9 @@ class_name GameList
 extends UiView
 # What Escape opens while playing. Props: open(page), close().
 
+# How many entries there usually are
+const USUAL := 8
+
 func mounted() -> void:
 	watch(&"account", &"camps", &"look", &"my_name", &"friends", &"party", &"party_invites", &"catches", &"person", &"players", &"camp", &"reports", &"account_role", &"has_pad")
 	watch_screen()
@@ -19,19 +22,25 @@ func render() -> Variant:
 	var respawn := func() -> void:
 		Ui.game.respawn()
 		props.close.call()
-	return [UiScroll.around([
-		H.of(TextureRect, { &"texture": UiIcon.logo(), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 36 if Ui.is_small() else 70) }),
+	var is_small := Ui.is_small()
+	var entries: Array = [
+		entry.call(&"camp", &"tent", "Camp", "%d of %d here" % [state.players.size(), about.size] if about else ""),
+		entry.call(&"map", &"map", "Map", "See who is where", { &"action": &"map" }),
+		entry.call(&"camps", &"signpost", "Other camps", others) if state.account else null,
+		MenuLists.moderation(props.open),
+	] + MenuLists.own(props.open)
+	# As in HomeList: with more than usual they are closer together, and what's below them can always be seen
+	var is_tight := Ui.is_short() and not is_small and entries.size() - entries.count(null) > USUAL
+	var gap := 12 if is_small or is_tight else 20
+	var footer := MenuEntries.footer([
+		MenuLists.account(props.open) if state.account else null,
+		MenuEntries.footer_entry(&"flame-kindling", "Back to the fire", respawn),
+		MenuEntries.footer_entry(&"log-out", "Leave the camp", Ui.game.leave),
+		MenuLists.quit(),
+	])
+	return [H.column([UiScroll.around([
+		H.of(TextureRect, { &"texture": UiIcon.logo(), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 36 if is_small else 70) }),
 		MenuEntries.main("Keep playing", about.get("name", ""), props.close),
-		MenuEntries.entries([
-			entry.call(&"camp", &"tent", "Camp", "%d of %d here" % [state.players.size(), about.size] if about else ""),
-			entry.call(&"map", &"map", "Map", "See who is where", { &"action": &"map" }),
-			entry.call(&"camps", &"signpost", "Other camps", others) if state.account else null,
-			MenuLists.moderation(props.open),
-		] + MenuLists.own(props.open), MenuEntries.columns(false)),
-		MenuEntries.footer([
-			MenuLists.account(props.open) if state.account else null,
-			MenuEntries.footer_entry(&"flame-kindling", "Back to the fire", respawn),
-			MenuEntries.footer_entry(&"log-out", "Leave the camp", Ui.game.leave),
-			MenuLists.quit(),
-		]),
-	], 12 if Ui.is_small() else 20), MenuLists.refresh()]
+		MenuEntries.entries(entries, MenuEntries.columns(false), is_tight),
+		footer if is_small else null,
+	], gap), null if is_small else footer], gap), MenuLists.refresh()]

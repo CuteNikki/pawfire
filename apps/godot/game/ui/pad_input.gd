@@ -275,6 +275,7 @@ const AGAIN := 30
 var _was_on: Control
 var _was_in: UiScroll
 var _was_at := Rect2()
+var _was_named := ""
 var _without := 0
 var _went_on := -AccountPage.TWICE
 
@@ -286,6 +287,7 @@ func _keep_focus(layer: Control) -> void:
 	if on:
 		_without = 0
 		_was_at = on.get_global_rect()
+		_was_named = on.accessibility_name
 		_was_in = _list_of(on)
 		return
 	_without += 1
@@ -293,7 +295,9 @@ func _keep_focus(layer: Control) -> void:
 	# What a page begins with, if that doesn't take them away from what they see
 	var first := Menu.first_in(layer)
 	if not first: return
-	var next := first if _list_of(first) != _was_in or is_in_sight(first) else _closest()
+	# The same one may be elsewhere now, in a window that got another size
+	var same := controls_in(layer).filter(func(one: Control) -> bool: return _was_named != "" and one.accessibility_name == _was_named)
+	var next: Control = same[0] if same else first if _list_of(first) != _was_in or is_in_sight(first) else _closest()
 	_went_on = Time.get_ticks_msec()
 	if not next and layer == ui.menu: ui.menu.focus_first()
 	else: _take(next if next else first)
