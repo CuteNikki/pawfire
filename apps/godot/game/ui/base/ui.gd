@@ -39,8 +39,11 @@ static func color(name: StringName, alpha := 1.0) -> Color:
 	var found: Color = (UiColors.dark if is_dark else UiColors.light)[name]
 	return Color(found, found.a * alpha)
 
+# While something gets the focus that the player didn't go to
+static var is_quiet := false
+
 # Plays one of the interface's own sounds
-static func sound(name: StringName) -> void: game.play_sound(name)
+static func sound(name: StringName) -> void: if name != &"tick" or not is_quiet: game.play_sound(name)
 
 # While something on the screen needs a cursor. Playing holds the mouse otherwise. Both may be called twice.
 static func lend_cursor(to: Object) -> void: HeldMouse.lend(to)

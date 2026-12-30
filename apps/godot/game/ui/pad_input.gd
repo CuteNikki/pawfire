@@ -299,8 +299,10 @@ func _keep_focus(layer: Control) -> void:
 	var same := controls_in(layer).filter(func(one: Control) -> bool: return _was_named != "" and one.accessibility_name == _was_named)
 	var next: Control = same[0] if same else first if _list_of(first) != _was_in or is_in_sight(first) else _closest()
 	_went_on = Time.get_ticks_msec()
+	Ui.is_quiet = true
 	if not next and layer == ui.menu: ui.menu.focus_first()
 	else: _take(next if next else first)
+	Ui.is_quiet = false
 
 # The closest to where they were that can be seen in the same list and isn't rash, or null
 func _closest() -> Control:
