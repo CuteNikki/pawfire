@@ -174,6 +174,8 @@ var camp_team: CampTeamCalls
 var voices: VoiceCalls
 # What comes of what the server says
 var updates: CampUpdates
+# Those to the camp, to friends elsewhere and to the party are counted apart
+var paces: Dictionary[StringName, ChatPace] = { &"camp": ChatPace.new(), &"friend": ChatPace.new(), &"party": ChatPace.new() }
 var sounds: SessionSounds
 
 var connection: Connection
@@ -707,17 +709,24 @@ func write(on: bool, to := "") -> void: typing.write(on, to, ServerClock.here())
 func _tell_typing(on: bool, to: String) -> void: send({ type = "typing", on = on, to = to } if to else { type = "typing", on = on })
 # To everyone, or only to the player with the id `to`
 # What the player does, such as "looks at the stars", for everyone at the camp
-func say_action(text: String) -> void: send({ type = "chat", text = text, action = true })
+func say_action(text: String) -> void: _say({ type = "chat", text = text, action = true })
 # "dice" or "coin". What comes up is the server's to say.
-func roll(of: String) -> void: send({ type = "roll", of = of })
+func roll(of: String) -> void: _say({ type = "roll", of = of })
 # What came up, in a word
 static func side_of(event: Dictionary) -> String: return str(int(event.side)) if event.of == "dice" else "heads" if event.side == 1 else "tails"
-func say(text: String, to := "") -> void: send({ type = "chat", text = text, to = to } if to else { type = "chat", text = text })
+func say(text: String, to := "") -> void: _say({ type = "chat", text = text, to = to } if to else { type = "chat", text = text })
+func _say(event: Dictionary) -> void:
+	paces.camp.count(ServerClock.here())
+	send(event)
 # What goes to friends and the party goes through this, as the menu has a connection of its own
 func line_anywhere() -> Connection: return lobby.connection if is_in_menu() else connection
 # To a friend, wherever they are, by the id of the friendship
-func say_to_friend(text: String, friend: String) -> void: if line_anywhere(): line_anywhere().send({ type = "friend-chat", to = friend, text = text })
-func say_to_party(text: String) -> void: if line_anywhere(): line_anywhere().send({ type = "party-chat", text = text })
+func say_to_friend(text: String, friend: String) -> void: _say_anywhere({ type = "friend-chat", to = friend, text = text }, &"friend")
+func say_to_party(text: String) -> void: _say_anywhere({ type = "party-chat", text = text }, &"party")
+func _say_anywhere(event: Dictionary, whom: StringName) -> void:
+	if not line_anywhere(): return
+	paces[whom].count(ServerClock.here())
+	line_anywhere().send(event)
 # Opens the chat to write to someone, or to the party
 func write_to(someone: Dictionary) -> void: update({ whisper_to = someone, to_party = false, chat_opened = chat_opened + 1 })
 func write_to_party() -> void: update({ whisper_to = {}, to_party = true, chat_opened = chat_opened + 1 })

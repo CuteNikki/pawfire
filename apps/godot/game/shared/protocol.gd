@@ -74,6 +74,8 @@ class_name Protocol
 
 const MAX_NAME_LENGTH := 20
 const MAX_CHAT_LENGTH := 160
+# How many messages and rolls someone can send at once, and how long it takes to earn them back, in ms
+const CHATS := { most = 5, window = 5000 }
 # How often positions are sent, both ways, per second
 const SEND_RATE := 15
 # How many different dances there are

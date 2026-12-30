@@ -11,6 +11,7 @@ const BUZZ := 180
 const DELAY_EVERY := 2000
 # How long a picture from Discord may take, in seconds
 const TIMEOUT := 20.0
+const TOO_QUICK := "That's a lot at once. Try again in a moment."
 
 var session: Session
 # The World. It has a `player`, `controls` and a `table`.
@@ -172,6 +173,10 @@ func add_about(id: String, name: String, text: String, tone := "") -> void: sess
 func has_account() -> bool: return session.friend_calls.has_account()
 func has_parties() -> bool: return session.party_calls.has_parties()
 func is_barred(from: String) -> bool: return session.moderation.is_barred(from)
+func is_too_quick(whom: StringName) -> bool:
+	if session.paces[whom].has_room(ServerClock.here()): return false
+	session.chat.fail(TOO_QUICK)
+	return true
 func relation_to(id: String) -> String: return session.friend_calls.relation_to(id)
 
 # --- Playing

@@ -275,10 +275,10 @@ static func _do(asked: Dictionary) -> void:
 		"me":
 			if Ui.game.is_barred("chat"): return
 			if state.ghost.hidden: tell(UNSEEN, "error")
-			else: Ui.game.say_action(Texts.clean_text(asked.text, Protocol.MAX_CHAT_LENGTH))
+			elif not Ui.game.is_too_quick(&"camp"): Ui.game.say_action(Texts.clean_text(asked.text, Protocol.MAX_CHAT_LENGTH))
 		"roll", "flip":
 			if state.ghost.hidden: tell(UNSEEN, "error")
-			else: Ui.game.roll("dice" if asked.name == "roll" else "coin")
+			elif not Ui.game.is_too_quick(&"camp"): Ui.game.roll("dice" if asked.name == "roll" else "coin")
 		# These need the chat out of their way first
 		"map": Ui.root.menu.open_map.call_deferred()
 		"players": Ui.root.hud.show_players.call_deferred()
@@ -302,7 +302,9 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
 		return { text = "", closes = false }
-	if not Ui.game.is_barred("chat"): Ui.game.say_to_party(message)
+	if Ui.game.is_barred("chat"): return { text = "", closes = true }
+	if Ui.game.is_too_quick(&"party"): return { text = line, closes = false }
+	Ui.game.say_to_party(message)
 	return { text = "", closes = true }
 
 static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) -> Dictionary:
@@ -322,7 +324,10 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 	# Only a name so far, so the message comes next
 	if is_asked and not message: return { text = "", closes = false }
 	if message and not Ui.game.is_barred("chat"):
-		if to and to.get("friend") and not state.players.has(to.id): Ui.game.say_to_friend(message, to.friend)
+		var is_elsewhere: bool = to and to.get("friend") and not state.players.has(to.id)
+		var goes_out: bool = to or not state.ghost.hidden
+		if goes_out and Ui.game.is_too_quick(&"friend" if is_elsewhere else &"camp"): return keep
+		if is_elsewhere: Ui.game.say_to_friend(message, to.friend)
 		elif to: Ui.game.whisper(message, to.id)
 		elif not state.ghost.hidden: Ui.game.say(message)
 		else: tell(UNSEEN, "error")

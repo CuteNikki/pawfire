@@ -276,6 +276,7 @@ await write('looks', {
     MEASURES: shared.MEASURES,
     GAME_NAMES: shared.GAME_NAMES,
     DANCE_MOVES: shared.DANCE_MOVES,
+    CHATS: shared.CHATS,
     HOLIDAYS: Object.fromEntries(shared.SEASONS.map((season) => [season, shared.natureOf(season)])),
   },
 });

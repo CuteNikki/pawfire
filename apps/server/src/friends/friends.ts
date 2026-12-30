@@ -1,4 +1,5 @@
 import {
+  CHATS,
   DEFAULT_PRIVACY,
   type AskResult,
   type BlockResult,
@@ -135,7 +136,7 @@ export class Friends {
       who,
       blockers: new Set<string>(),
       // Those who change in the menu who they are can't write more because of that
-      chats: this.visits.get(player)?.chats ?? new RateLimit(5, 5000, this.now()),
+      chats: this.visits.get(player)?.chats ?? new RateLimit(CHATS.most, CHATS.window, this.now()),
     };
     this.visits.set(player, present);
     if (account !== null) {
