@@ -1,0 +1,3 @@
+# Commits that only change how code is laid out. GitHub leaves them out of blame, and Git does after
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+605cccf3ea05be9ae5738d639fcbbf7881c8327d
