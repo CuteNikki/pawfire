@@ -20,6 +20,7 @@ func _enter_tree() -> void:
 	_measure()
 	Settings.the.changed.connect(_follow_setting)
 	Input.joy_connection_changed.connect(_follow_connection)
+	Input.get_connected_joypads().filter(Pad.is_one).map(Pad.meet)
 	look_at_pad()
 	get_window().size_changed.connect(_measure)
 
@@ -127,6 +128,7 @@ func _input(event: InputEvent) -> void:
 		use_pad(event.device)
 
 func use_pad(which: int) -> void:
+	Pad.meet(which)
 	Pad.follow(which)
 	set_device(&"pad")
 	_show_family.call_deferred()
@@ -136,15 +138,17 @@ func look_at_pad() -> void:
 	Pad.follow(Pad.which)
 	_show_family.call_deferred()
 
-# One that's plugged in is picked up next. Something else may be at its place, too.
+# One that's plugged in is picked up next, unless they play with another one. Something else may be at its place, too.
 func _follow_connection(which: int, is_there: bool) -> void:
 	Pad.forget(which, is_there)
-	if is_there: Pad.follow(which)
+	if is_there and Pad.is_one(which):
+		Pad.meet(which)
+		Pad.follow(Pad.which if Ui.device == &"pad" and Pad.is_connected_now() else which)
 	_show_family.call_deferred()
 
 var _shown_family := Pad.family
 
-# Once all is heard that came at the same time: in browsers, Steam's virtual controller may do the same as the real one next to it
+# Once all is heard that came at the same time, as two may do the same
 func _show_family() -> void:
 	if _shown_family == Pad.family: return
 	_shown_family = Pad.family

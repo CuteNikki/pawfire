@@ -115,6 +115,8 @@ func _recognizes() -> void:
 func _decides(ui: GameUi) -> void:
 	var was: StringName = Settings.of(&"button_icons")
 	Settings.change({ &"button_icons": &"auto" }, false)
+	is_true(Input.get_connected_joypads().all(func(one: int) -> bool: return Input.is_joy_known(one) or not one in Pad._connected), "a keyboard isn't one")
+	Pad._connected.clear()
 	var shown := [0]
 	var count := func() -> void: shown[0] += 1
 	ui.use_pad(NOWHERE)
@@ -148,13 +150,53 @@ func _decides(ui: GameUi) -> void:
 	ui.use_pad(NOWHERE + 1)
 	await _settle()
 	is_equal([Pad.family, shown[0]], [&"xbox", 1], "the one used last")
-	Pad.tell(NOWHERE, &"switch")
 	Input.joy_connection_changed.emit(NOWHERE, false)
 	Input.joy_connection_changed.emit(NOWHERE, true)
 	await _settle()
-	is_equal(Pad.recognized, &"xbox", "another one that's plugged in there is looked at anew")
+	is_equal([Pad.which, shown[0]], [NOWHERE + 1, 1], "one that's plugged in doesn't replace the one they play with")
+	Pad.tell(NOWHERE + 1, &"switch")
+	Input.joy_connection_changed.emit(NOWHERE + 1, false)
+	is_equal(Pad.which, NOWHERE + 1, "nothing changes as long as there's no other in use")
+	Pad._found[NOWHERE + 1] = &"playstation_4"
+	Input.joy_connection_changed.emit(NOWHERE + 1, true)
+	await _settle()
+	is_equal([Pad.which, Pad.recognized], [NOWHERE + 1, &"xbox"], "another one that's plugged in there is looked at anew")
+	ui.set_device(&"keys")
+	Input.joy_connection_changed.emit(NOWHERE, true)
+	is_equal(Pad.which, NOWHERE, "with nobody playing with one, it's the one that was just plugged in")
+	await _next_to_virtual(ui, shown)
 	ui.changed.disconnect(count)
 	Settings.change({ &"button_icons": was }, false)
+
+# Steam's virtual controller does everything that the real one does next to it, before it or after it
+func _next_to_virtual(ui: GameUi, shown: Array) -> void:
+	const REAL := NOWHERE
+	const VIRTUAL := NOWHERE + 1
+	Pad._found[REAL] = &"playstation_5"
+	Pad._found[VIRTUAL] = &"xbox"
+	Pad._connected[VIRTUAL] = true
+	ui.use_pad(VIRTUAL)
+	await _settle()
+	is_equal(Pad.family, &"playstation_5", "the real one, also if only the virtual one is heard")
+	shown[0] = 0
+	for order: Array in [[REAL, VIRTUAL], [VIRTUAL, REAL]]:
+		for i in 5:
+			for one: int in order:
+				ui.use_pad(one)
+				is_equal(Pad.which, REAL, "the real one in any order")
+			await process_frame
+	is_equal([Pad.family, shown[0]], [&"playstation_5", 0], "and nothing is drawn anew")
+	Pad.tell(VIRTUAL, &"switch")
+	ui.use_pad(VIRTUAL)
+	is_equal(Pad.family, &"switch", "but Steam knows best")
+	Pad.tell(VIRTUAL, &"")
+	Input.joy_connection_changed.emit(REAL, false)
+	ui.use_pad(VIRTUAL)
+	is_equal([Pad.which, Pad.family], [VIRTUAL, &"xbox"], "the virtual one, once it's alone")
+	Input.joy_connection_changed.emit(REAL, true)
+	is_equal(Pad.which, REAL, "a real one takes over from it as soon as it's there")
+	for one: int in [REAL, VIRTUAL]: Input.joy_connection_changed.emit(one, false)
+	await _settle()
 
 # Everything is as large as before with another controller
 func _shows(ui: GameUi) -> void:

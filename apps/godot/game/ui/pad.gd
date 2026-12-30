@@ -23,6 +23,8 @@ static var family := FIRST
 # What's known for sure about some controllers, such as from Steam, and what was found out about the others
 static var _told: Dictionary[int, StringName] = {}
 static var _found: Dictionary[int, StringName] = {}
+# Those that are connected, and whether each is only Steam's virtual one
+static var _connected: Dictionary[int, bool] = {}
 static var held: Dictionary[StringName, bool] = {}
 # What it does right now: &"play", only &"look" at the cat next to a menu, or go through a &"menu"
 static var mode := &"play"
@@ -36,11 +38,27 @@ const VIRTUAL := "28de11ff"
 
 # The one to go by from now on. Who decides: what the player picked, what was told, its numbers, its name, and Xbox for all others.
 static func follow(device: int) -> void:
-	which = device
-	if not device in _found and device >= 0: _found[device] = family_of(Input.get_joy_name(device), Input.get_joy_info(device))
-	recognized = _told.get(device, _found.get(device, FIRST))
+	which = _real(device)
+	if not which in _found and which >= 0: _found[which] = family_of(Input.get_joy_name(which), Input.get_joy_info(which))
+	recognized = _told.get(which, _found.get(which, FIRST))
 	var picked: StringName = Settings.of(&"button_icons")
 	family = picked if picked in Prompts.CONTROLLERS else recognized
+
+# Steam's virtual one does the same as a real one next to it, as browsers see both. Then it's the real one that counts, unless it's told
+# what the virtual one is.
+static func _real(device: int) -> int:
+	if not _connected.get(device, false) or device in _told: return device
+	var real := _connected.keys().filter(func(one: int) -> bool: return not _connected[one])
+	return device if not real else which if which in real else real[0]
+
+# Notes one that's connected
+static func meet(device: int) -> void:
+	if not device in _connected: _connected[device] = _numbers(Input.get_joy_name(device).to_lower(), Input.get_joy_info(device)) == VIRTUAL
+
+# Some keyboards say that they are one as well, such as Wooting's. Those only count once they do something.
+static func is_one(device: int) -> bool: return Input.is_joy_known(device) or not Input.get_joy_name(device)
+
+static func is_connected_now() -> bool: return which in _connected
 
 # What one of its buttons is called
 static func name_of(button: StringName) -> String: return Prompts.CONTROLLERS[family].buttons[button][0]
@@ -52,6 +70,7 @@ static func tell(device: int, controller: StringName) -> void:
 
 # Another one may be at its place from now on. What was told about one that's gone doesn't count for the next.
 static func forget(device: int, is_there: bool) -> void:
+	_connected.erase(device)
 	if is_there: _found.erase(device)
 	else: _told.erase(device)
 
