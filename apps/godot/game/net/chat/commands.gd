@@ -58,7 +58,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "unmute", short = "", needs = "@name", about = "You hear them again" },
 	{ name = "volume", short = "", needs = "@name 50", about = "How loud you hear them, from 0 to 200" },
 	{ name = "block", short = "", needs = "@name", about = "They can't come to your camp or talk to you" },
-	{ name = "unblock", short = "", needs = "name", about = "Lets them again" },
+	{ name = "unblock", short = "", needs = "@name", about = "Lets them again" },
 	{ name = "report", short = "", needs = "@name", about = "Tells the game moderators about them" },
 	{ name = "camp", short = "", needs = "code", about = "Which camp this is, or goes to another one" },
 	{ name = "invite", short = "", needs = "", about = "Copies the link to this camp" },
