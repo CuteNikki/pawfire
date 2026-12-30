@@ -45,8 +45,8 @@ static func row(label: String, children: Variant) -> Dictionary:
 static func button_row(label: String, about: String, button: Dictionary) -> Dictionary: return inset(H.row([_name(label, about), H.of(VBoxContainer, { &"size_flags_vertical": H.MIDDLE }, button)], 16))
 
 # On or off. All of the row turns it.
-static func switch_row(label: String, value: bool, on_change: Callable, about := "", is_off := false) -> Dictionary:
-	return H.button("", &"SwitchRow", func() -> void: on_change.call(not value), { &"is_off": is_off, &"least": Vector2(0, 48), &"accessibility_name": label, &"clicks": &"switch_off" if value else &"switch_on" }, H.row([
+static func switch_row(label: String, value: bool, on_change: Callable, about := "", is_off := false, is_rash := false) -> Dictionary:
+	return H.button("", &"SwitchRow", func() -> void: on_change.call(not value), { &"is_off": is_off, &"is_rash": is_rash, &"least": Vector2(0, 48), &"accessibility_name": label, &"clicks": &"switch_off" if value else &"switch_on" }, H.row([
 		_name(label, about),
 		H.of(TextureRect, { &"texture": UiTheme.switch_picture(value), &"stretch_mode": TextureRect.STRETCH_KEEP, &"size_flags_vertical": H.MIDDLE }),
 	], 16))

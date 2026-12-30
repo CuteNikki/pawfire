@@ -8,7 +8,8 @@ var _is_ending := false
 # Those that anyone can join, once they're known
 var _public: Variant = null
 
-func mounted() -> void: watch(&"party", &"party_invites", &"error", &"my_name", &"phase", &"chat")
+func mounted() -> void:
+	watch(&"party", &"party_invites", &"error", &"my_name", &"phase", &"chat")
 
 func _read() -> void:
 	var there: Variant = await Ui.game.read_public_parties()
@@ -42,14 +43,14 @@ func _own() -> Array:
 		H.text("Waiting for " + ", ".join(party.waiting.map(func(one: Dictionary) -> String: return one.name)), &"Muted") if party.waiting else null,
 		H.text("Invite friends who are online under Friends, or let anyone join." if is_menu else "Invite anyone at this camp in the list of players, or friends elsewhere under Friends.", &"Muted") if not others and not party.waiting else null,
 		Rows.group("", [
-			Rows.switch_row("Anyone can join", party.isPublic, func(on: bool) -> void: run(Ui.game.set_party_public.bind(on)), "Everyone comes along when you go to %s camp, also to private ones." % ("a" if is_menu else "another")) if leads \
-				else Rows.switch_row("Go along with " + leader, party.comesAlong, func(on: bool) -> void: run(Ui.game.set_comes_along.bind(on))),
+			Rows.switch_row("Anyone can join", party.isPublic, func(on: bool) -> void: run(Ui.game.set_party_public.bind(on)), "Everyone comes along when you go to %s camp, also to private ones." % ("a" if is_menu else "another"), false, true) if leads \
+				else Rows.switch_row("Go along with " + leader, party.comesAlong, func(on: bool) -> void: run(Ui.game.set_comes_along.bind(on)), "", false, true),
 		]),
 		People.sure("End the party for everyone?", "End party", _end, _set_ending.bind(false)) if _is_ending else People.buttons([
-			People.small("Bring everyone", run.bind(Ui.game.call_party), { &"kind": &"Primary" }) if leads and not is_menu and is_any.call(func(one: Dictionary) -> bool: return one.isOnline and not one.player) else null,
+			People.small("Bring everyone", run.bind(Ui.game.call_party), { &"kind": &"Primary", &"is_rash": true }) if leads and not is_menu and is_any.call(func(one: Dictionary) -> bool: return one.isOnline and not one.player) else null,
 			People.small("Message", _write) if is_any.call(func(one: Dictionary) -> bool: return one.isOnline) else null,
-			People.small("Leave party", run.bind(Ui.game.leave_party)),
-			People.small("End party", _set_ending.bind(true)) if leads and others else null,
+			People.small("Leave party", run.bind(Ui.game.leave_party), { &"is_rash": true }),
+			People.small("End party", _set_ending.bind(true), { &"is_rash": true }) if leads and others else null,
 		]),
 	]
 

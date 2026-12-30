@@ -39,7 +39,7 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 	for i in range(1, facts.size()): facts[i] = facts[i].left(1).to_lower() + facts[i].substr(1)
 	var fact := func(icon: StringName, text: String) -> Dictionary: return H.row([H.icon(icon, 14, &"muted-foreground"), H.label(text, &"Muted")], 4)
 	var button := H.button("", &"CampHere" if is_here else &"CampButton", func() -> void: props.join.call(target_of(camp)), {
-		&"size_flags_horizontal": H.FILL, &"disabled": is_here, &"accessibility_name": camp.name,
+		&"size_flags_horizontal": H.FILL, &"disabled": is_here, &"accessibility_name": camp.name, &"is_rash": not state.is_in_menu(),
 	}.merged({} if is_here else { &"is_off": state.is_busy() or is_full or (camp.accountsOnly and state.is_guest()) }), H.column([
 		H.column([
 			H.row([

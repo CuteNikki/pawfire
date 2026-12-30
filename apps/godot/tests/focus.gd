@@ -10,6 +10,22 @@ class Slow extends UiExample:
 	func read_own_camp() -> Variant:
 		await answers
 		return super()
+	# What nobody should do by pressing the same button twice
+	var did: Array[String] = []
+	func _do(what: String) -> bool:
+		did.append(what)
+		return true
+	func join(_target: Dictionary) -> void: _do("join")
+	func move(_target: Dictionary) -> void: _do("move")
+	func leave() -> void: _do("leave")
+	func drop_friend(_id: String) -> bool: return _do("drop friend")
+	func unblock(_id: String) -> bool: return _do("unblock")
+	func leave_party() -> bool: return _do("leave party")
+	func end_party() -> bool: return _do("end party")
+	func call_party() -> bool: return _do("call party")
+	func set_party_public(_on: bool) -> bool: return _do("party public")
+	func set_comes_along(_on: bool) -> bool: return _do("comes along")
+	func sign_out() -> bool: return _do("sign out")
 
 var ui: GameUi
 var game := Slow.new()
@@ -35,11 +51,54 @@ func run() -> void:
 				is_equal(_on(), "Back", "%s: nobody signs out by pressing the same button twice" % device)
 				continue
 			is_true(_on() not in ["Back", "Close", ""], "%s: %s begins on %s" % [device, page, _on()])
+	await _careful()
 	await _question()
 	await _comes_back()
 	await _stays()
 	ui.queue_free()
 	await process_frame
+
+# Pressing the button that led to a page once more does nothing that can't be taken back, whoever is there
+func _careful() -> void:
+	var friends := func(there: Dictionary) -> Dictionary: return { &"friends": UiState.the.friends.merged({ friends = [], asking = [], asked = [], blocked = [] }, true).merged(there, true) }
+	var asked := [UiExample.acquaintance("b1", "Clover", UiExample.bun)]
+	var blocked := [UiExample.acquaintance("c1", "Grumble", UiExample.bear, { isGuest = false })]
+	var me := { id = "m1", name = "Shot", look = UiExample.ginger, player = "p1", isOnline = true, inMenu = false, camp = null }
+	var other := { id = "m2", name = "Biscuit", look = UiExample.fox, player = null, isOnline = true, inMenu = false, camp = { code = "BCDFGH", name = "Mochi's camp" } }
+	var party := func(there: Dictionary) -> Dictionary: return { &"party": UiState.the.party.merged({ you = "m1", leader = "m1", waiting = [], members = [me] }, true).merged(there, true) }
+	var cases := {
+		"friends, only one asked": [&"friends", friends.call({ asked = asked })],
+		"friends, only one blocked": [&"friends", friends.call({ blocked = blocked })],
+		"friends, one asked and one blocked": [&"friends", friends.call({ asked = asked, blocked = blocked })],
+		"alone in a party": [&"party", party.call({})],
+		"leads one that's elsewhere": [&"party", party.call({ members = [me, other] })],
+		"leads one that's offline": [&"party", party.call({ members = [me, other.merged({ isOnline = false, camp = null }, true)] })],
+		"follows someone elsewhere": [&"party", party.call({ leader = "m2", members = [other, me] })],
+		"follows someone offline": [&"party", party.call({ leader = "m2", members = [me, other.merged({ isOnline = false, camp = null }, true)] })],
+		"other camps": [&"camps", {}],
+		"an account": [&"account", {}],
+	}
+	var channels: Dictionary = UiState.the.channels
+	UiState.the.change({ &"channels": channels.merged({ &"party": {} }, true) })
+	for what: String in cases:
+		var before := {}
+		for name: StringName in cases[what][1]: before[name] = UiState.the.get(name)
+		UiState.the.change(cases[what][1])
+		ui.show_page(&"list")
+		await _settle()
+		ui.show_page(cases[what][0])
+		await _settle()
+		game.did.clear()
+		var on := _on()
+		var one := root.gui_get_focus_owner() as UiButton
+		if one: one.pressed.emit()
+		await _settle()
+		is_true(on != "" and game.did.is_empty(), "%s: begins on %s, which does %s" % [what, on, game.did])
+		ui.chat.close()
+		ui.menu.close()
+		UiState.the.change(before)
+		await _settle()
+	UiState.the.change({ &"channels": channels })
 
 func _question() -> void:
 	ui.show_page(&"camp")

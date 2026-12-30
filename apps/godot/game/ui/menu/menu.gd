@@ -278,9 +278,9 @@ func focus_first() -> void:
 		_focus_on(first)
 		return
 
-# The first one there's something to do with, or the one with this mark
+# The first one there's something to do with that isn't rash, or the one with this mark
 static func find_button(node: Node, mark := &"") -> UiButton:
-	return _find(node, func(one: UiButton) -> bool: return one.mark == mark if mark else one.accessibility_name not in WAYS_OUT)
+	return _find(node, func(one: UiButton) -> bool: return one.mark == mark if mark else not one.is_rash and one.accessibility_name not in WAYS_OUT)
 
 static func _find(node: Node, check: Callable) -> UiButton:
 	if node is CanvasItem and not node.visible: return null

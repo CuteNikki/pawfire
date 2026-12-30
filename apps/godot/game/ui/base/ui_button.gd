@@ -28,6 +28,9 @@ var holds := true
 var clicks := &"click"
 # Finds it again, such as after coming back from what it opened
 var mark := &""
+# Whether it does something at once that nobody should do by pressing the same button twice: it leaves, takes away, unblocks or lets
+# others in. No page begins on it, see Menu.
+var is_rash := false
 
 # Has what it's in scroll to it
 var seen := false:

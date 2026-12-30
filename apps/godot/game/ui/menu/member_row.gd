@@ -4,7 +4,8 @@ extends UiView
 
 var _is_open := false
 
-func mounted() -> void: watch(&"party", &"channels", &"phase", &"is_moving", &"volumes")
+func mounted() -> void:
+	watch(&"party", &"channels", &"phase", &"is_moving", &"volumes")
 
 func _open(on: bool) -> void:
 	_is_open = on
@@ -24,7 +25,7 @@ func render() -> Variant:
 		&"status": "You" if is_you else Status.of_member(member),
 		&"mark": People.badge(&"crown", "Leads the party") if state.party.get("leader") == member.id else null,
 		&"buttons": [
-			People.short("Join", func() -> void: props.join.call(CampList.target_of(member.camp)), state.is_busy()) if not is_you and not member.player and member.camp else null,
+			People.short("Join", func() -> void: props.join.call(CampList.target_of(member.camp)), state.is_busy(), "Join " + member.name, not state.is_in_menu()) if not is_you and not member.player and member.camp else null,
 			People.more_button(member.name, _open.bind(not _is_open)) if can_decide or has_voice else null,
 		],
 		&"below": [
