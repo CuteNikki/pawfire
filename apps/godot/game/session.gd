@@ -30,8 +30,8 @@ signal voice_left(chat: StringName)
 signal settings_wanted(change: Dictionary)
 # /fly was typed. Taking off is only asking the server with `set_flying`, but coming down is up to whoever moves the player.
 signal flying_wanted(on: bool)
-# A new year began where the player is, at that moment on the server's clock in ms, and they are at a camp
-signal year_began(at: float)
+# A new year began where the player is, and they are at a camp: what the server's clock says, and what it said then, in ms
+signal year_began(now: float, at: float)
 
 const ERRORS := {
 	full = "The camp is full right now. Try again in a bit.",
@@ -268,7 +268,7 @@ func step() -> void:
 	if new_year.begins(now) and camp:
 		chat.add_line("", "Happy New Year!", "news")
 		sound_wanted.emit(&"won", 1.0)
-		year_began.emit(clock.time() - NewYear.since_midnight())
+		year_began.emit(clock.time(), clock.time() - NewYear.since_midnight())
 	if look_due_at > 0 and now >= look_due_at: show_look()
 	# While nobody looks at the game, no frame comes that would get anything ready, and nobody sees that it isn't
 	if _wait and (now >= _wait.until or browser.is_hidden()): _wait.end()

@@ -235,8 +235,9 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	fireflies.update(dark * (1.0 - maxf(weather_now.rain, weather_now.snow)) * (1.0 - season_now.share_of("winter")), seconds, particles)
 	celebrate()
 
-# It's midnight where the player is, and the year began at `began`, on the server's clock in ms
-func greet(began: float) -> void: if fireworks: fireworks.greet(now, began)
+# It's midnight where the player is, and the year began at `began`, on the server's clock in ms. `at` is what that says by now, as the
+# sky's own may be old after nothing was shown for a while.
+func greet(at: float, began: float) -> void: if fireworks: fireworks.greet(at, began)
 
 func celebrate() -> void:
 	if season != _wanted: _prepare()

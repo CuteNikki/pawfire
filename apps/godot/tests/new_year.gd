@@ -31,6 +31,17 @@ func midnight() -> void:
 	var asleep := NewYear.new()
 	asleep.begins(0, moment("2026-12-31T20:00:00"))
 	is_equal(asleep.begins(1000, moment("2027-01-03T09:00:00")), false, "nor when the computer wakes up days later")
+	var dozed := NewYear.new()
+	dozed.begins(0, moment("2026-12-31T23:59:00"))
+	is_equal(dozed.begins(1000, moment("2027-01-01T00:00:40")), true, "but it still is right after midnight")
+	var late := NewYear.new()
+	late.begins(0, moment("2026-12-31T23:59:00"))
+	is_equal(late.begins(1000, moment("2027-01-01T08:10:00")), false, "nor on the next morning")
+	late.begins(2000, moment("2026-12-31T23:59:59"))
+	is_equal(late.begins(3000, moment("2027-01-01T00:00:01")), false, "and that isn't made up for later")
+	var wrong := NewYear.new()
+	wrong.begins(0, moment("1970-01-01T00:00:10"))
+	is_equal(wrong.begins(1000, moment("2027-01-01T15:00:00")), false, "nor when the clock is only set by then")
 
 func at_the_camp() -> void:
 	var session := Session.new(Storage.new("user://test-new-year"), "http://127.0.0.1:1")
@@ -42,7 +53,7 @@ func at_the_camp() -> void:
 	session.apply({ type = "season", id = null, campSeason = { season = "christmas" }, change = "christmas" })
 	is_equal(said.call().size(), 1, "nothing about Christmas")
 	var began: Array[float] = []
-	session.year_began.connect(func(at: float) -> void: began.append(at))
+	session.year_began.connect(func(_now: float, at: float) -> void: began.append(at))
 	var sounds: Array[StringName] = []
 	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds.append(sound))
 	session.step()
@@ -51,13 +62,13 @@ func at_the_camp() -> void:
 	session.step()
 	is_equal(began.size(), 1, "which goes along with fireworks")
 	is_equal(sounds, [&"won"], "and with a sound")
-	is_true(began[0] <= session.clock.time() and began[0] > session.clock.time() - NewYear.MINUTE - 1000.0, "for a year that just began")
+	is_true(began[0] <= session.clock.time() and began[0] > session.clock.time() - 15 * NewYear.MINUTE - 1000.0, "for a year that just began")
 	is_equal(said.call()[-1], "Happy New Year!", "everyone at a camp is greeted")
 	session.camp = {}
 	session.step()
 	is_equal(said.call().size(), 2, "but not in the menu")
 	is_equal([began.size(), sounds.size()], [1, 1], "nor are there fireworks or a sound")
-	is_near(NewYear.since_midnight(moment("2027-01-01T00:00:01")), 1000.0, "how long ago midnight was", 0.01)
+	is_near(NewYear.since_midnight(moment("2027-01-01T00:01:10")), 70000.0, "how long ago midnight was", 0.01)
 	session.free()
 
 # Goes on until then, a picture every so many ms, and returns how bright the island was lit meanwhile
@@ -117,6 +128,13 @@ func in_the_sky() -> void:
 	fireworks.greet(AT * 3.0, AT * 3.0)
 	fireworks.update(AT * 3.0 + 4000.0, 1.0, 1.0, false)
 	is_true(fireworks.rockets.all(func(one: Fireworks.Rocket) -> bool: return one.at < AT * 3.0 + 4000.0), "the rest of the row stays away when New Year ends meanwhile")
+	# A browser that showed nothing for a while still has the sky's clock of then
+	var heaven := Heaven.new()
+	heaven.fireworks = other
+	heaven.now = AT
+	heaven.greet(AT + 40000.0, AT + 1000.0)
+	is_true(other._midnight[0].at >= AT + 40000.0, "all of the row goes up for someone who comes back late")
+	heaven.free()
 	# With `began` on the clock of a server that starts again right after that
 	other.update(AT, 1.0)
 	other.greet(AT, AT)
