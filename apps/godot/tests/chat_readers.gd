@@ -237,11 +237,12 @@ func _taken_back() -> void:
 
 # A party that they come into between /pc and the message isn't the one it's for
 func _another_party() -> void:
-	for way: String in ["/pc ", "/pc"]:
+	for way: String in ["/pc ", "/pc", "/pc without a list"]:
 		await _begin()
 		UiState.the.change({ &"party": _party("p") })
-		await _letters(way)
-		if way == "/pc": await _enter()
+		await _letters(way.trim_suffix(" without a list"))
+		if way.ends_with("list"): _press(KEY_ESCAPE)
+		if not way.ends_with(" "): await _enter()
 		is_equal(_now(), ["", "party"], "'%s' is for the party" % way)
 		UiState.the.change({ &"party": _party("q") })
 		await _letters("secret")

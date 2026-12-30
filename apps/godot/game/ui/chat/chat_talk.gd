@@ -494,7 +494,6 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
 		is_message = is_message or line != typed
-		if is_message: begun_in = UiState.the.party.id
 		return { text = "", closes = false }
 	if Ui.game.is_blocking():
 		tell(BLOCKING, "error")
