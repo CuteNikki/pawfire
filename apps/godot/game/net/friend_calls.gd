@@ -107,7 +107,7 @@ func tell_after(change: Callable, who: Dictionary, what: String) -> void:
 # Whether the player has an account. Tells them if they need one.
 func has_account() -> bool:
 	if session.account == "signed-in": return true
-	session.chat.fail("Sign in first, under Menu > Account" if session.account else "There are no accounts on this server")
+	session.chat.fail("Sign in first, from the menu" if session.account else "There are no accounts on this server")
 	return false
 
 # Asks someone at the camp to be friends, or says yes if they had asked, and tells in the chat how it went

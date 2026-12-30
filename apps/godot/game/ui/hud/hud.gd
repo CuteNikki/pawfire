@@ -199,7 +199,7 @@ func _notification(what: int) -> void:
 # --- Talking
 
 func _say_why(channel: StringName) -> void:
-	Ui.game.add_line("", "You can't talk while you listen without being seen" if UiState.the.channels[channel].get("unseen") else "Guests can only listen. Sign in under Menu > Account to talk", "error")
+	Ui.game.add_line("", "You can't talk while you listen without being seen" if UiState.the.channels[channel].get("unseen") else "Guests can only listen. Sign in from the menu to talk", "error")
 
 func _has_talk(channel: StringName) -> bool: return Settings.of(&"voice") and not UiState.the.channels[channel].is_empty()
 

@@ -42,7 +42,7 @@ static func rows() -> Array:
 			SettingsPage.pick("In the background", &"background", { &"all": "Everything", &"messages": "Messages", &"nothing": "Nothing" }, "What you hear from another tab or app. Messages includes voice chat."),
 		]),
 		Rows.group("Voice chat", [Rows.inset(H.text(NO_VOICES, &"Muted"))]) if not Ui.game.has_voices() else Rows.group("Voice chat", [
-			SettingsPage.switch("Hear and talk to others", &"voice", "With players nearby, and with your party wherever they are." + (" Guests can only listen. Sign in under Account to talk." if is_guest else "")),
+			SettingsPage.switch("Hear and talk to others", &"voice", "With players nearby, and with your party wherever they are." + (" Guests can only listen. Sign in from the menu to talk." if is_guest else "")),
 			SettingsPage.slide("How far you hear others", &"hears_until", Settings.VOICE_DISTANCE, " m", "Voices get quieter until then.", { &"is_off": is_off }),
 			SettingsPage.slide("How far others hear you", &"heard_until", Settings.VOICE_DISTANCE, " m", "Nobody further away gets your voice, however far they hear.", { &"is_off": is_silent }),
 			_volume("Volume of players nearby", &"voice_volume", { &"is_off": is_off }),
