@@ -43,8 +43,6 @@ that parts made at the same time fit together. What shapes and sounds are still 
 | `made`             | Files made by converters, never by hand. Compressed `.res` and `.scn`                                  |
 | `tests`            | `godot --headless --path . --script tests/<name>.gd`, ends with exit code 0 or 1                       |
 
-`main.gd`, `online.gd`, `convert.gd` and the scenes at the top are the old engine test. They go once `game/main.tscn` can do all that.
-
 ## Shared by everyone
 
 - `Here.land` (`game/here.gd`) is the `Land` of the island the player is on.
