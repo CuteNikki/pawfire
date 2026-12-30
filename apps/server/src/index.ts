@@ -26,6 +26,7 @@ import { Camps } from './camps/camps';
 import { IslandMaker } from './camps/island-maker';
 import { campRoutes } from './camps/routes';
 import { Team } from './camps/team';
+import { WrongCodes } from './camps/wrong-codes';
 import { openDatabase } from './database';
 import { openFiles } from './files';
 import { FriendStore } from './friends/friend-store';
@@ -121,6 +122,11 @@ const NOT_SENT = "That message wasn't sent, as it has a word that isn't allowed 
 const NOT_NAMED = "Your name has a word that isn't allowed here, so the others see you as Someone. Pick another one.";
 const CAMP_NOT_NAMED = "The camp can't be called that, as it has a word that isn't allowed here.";
 
+/** Why someone can't join right now, after "You can't play until", and in how many ms to try again. */
+const TOO_MANY_CODES =
+  "Too many camp codes that don't exist were tried from your network. You can join everyone's camp right away.";
+const TRY_AGAIN = 60_000;
+
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
 
@@ -215,6 +221,7 @@ function forgetAccount(account: string) {
 }
 
 const programs = new Programs();
+const wrongCodes = new WrongCodes();
 
 /** Everyone at a camp, by their ids. */
 const sockets = new Map<string, Socket>();
@@ -287,6 +294,23 @@ function sendAway(socket: Socket, code: number, reason: string) {
   else socket.close(code, reason);
 }
 
+/** Doesn't let someone in for now. What a ban says is all that every game shows, whatever the reason is. */
+function turnAway(socket: Socket, note: string) {
+  tell(socket, {
+    type: 'measure',
+    measure: 'game',
+    reason: 'other',
+    note,
+    until: Date.now() + TRY_AGAIN,
+    lifted: false,
+  });
+  sendAway(socket, CLOSE_BANNED, 'Not right now');
+}
+
+/** Whether someone was at a camp a moment ago and comes back, by the id they had there. */
+const comesBack = (was: string | undefined, camp: Camp) =>
+  was !== undefined && (sockets.get(was)?.data.camp === camp || moderation?.hasLeft(was, camp) === true);
+
 /** Does something once it's clear who they are. What's too much until then is left out, and nobody is told. */
 function whenSettled(data: SocketData, act: (visitor: Visitor | null) => unknown) {
   if (data.unsettled >= MOST_UNSETTLED) return;
@@ -298,12 +322,18 @@ function whenSettled(data: SocketData, act: (visitor: Visitor | null) => unknown
 }
 
 async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }>) {
-  const camp = await camps.find(event.camp);
+  const { camp: code } = event;
+  const camp = await camps.find(code);
+  const { id, address } = socket.data;
+  if (code !== null && wrongCodes.isOver(address) && !(camp && comesBack(event.was, camp))) {
+    turnAway(socket, TOO_MANY_CODES);
+    return;
+  }
   if (!camp) {
+    if (code !== null) wrongCodes.add(address, code);
     sendAway(socket, CLOSE_GONE, 'There is no such camp');
     return;
   }
-  const { id, address } = socket.data;
   const { look, browser, was } = event;
   const name = nameIn(event.name);
   const guest: Person = { player: id, visitor: null, name, look, browser, address };
@@ -469,9 +499,9 @@ const server = Bun.serve<SocketData>({
   port: Number(Bun.env.PORT ?? 3002),
   routes: {
     ...routes,
-    ...campRoutes(camps, visitors),
+    ...campRoutes(camps, visitors, PROXIES, wrongCodes),
     ...nameRoutes(PROXIES),
-    ...joinRoutes(camps, programs, visitors, PROXIES),
+    ...joinRoutes(camps, programs, visitors, PROXIES, wrongCodes),
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
     ...(moderation && doors && team && visitors && moderationRoutes(moderation, doors, team, visitors)),

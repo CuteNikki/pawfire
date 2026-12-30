@@ -276,6 +276,11 @@ export class Moderation {
     return this.visits.has(player);
   }
 
+  /** Whether someone left a camp a moment ago, for those who lost the connection. */
+  hasLeft(player: string, camp: Camp) {
+    return this.left.find(player)?.camp === camp;
+  }
+
   /** Whether someone at a camp or in the menu can write. */
   mayWrite(player: string) {
     const one = this.visits.get(player) ?? this.waiting.get(player);

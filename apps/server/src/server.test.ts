@@ -11,6 +11,7 @@ import {
   CLOSE_FULL,
   CLOSE_GONE,
   CLOSE_KICKED,
+  newCode,
   randomLook,
   type CampListing,
   type ClientEvent,
@@ -27,7 +28,7 @@ const ORIGIN = 'http://game.test';
 const PATIENCE = 5000;
 const MOMENT = 200;
 /** Where players connect from. */
-const HOMES = { home: '192.0.2.1', elsewhere: '192.0.2.2', busy: '192.0.2.3' };
+const HOMES = { home: '192.0.2.1', elsewhere: '192.0.2.2', busy: '192.0.2.3', guesser: '192.0.2.4' };
 
 /** With headers, which only Bun's own has. */
 const Connection = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
@@ -120,10 +121,16 @@ describe.skipIf(!url)('the server', () => {
     'X-Forwarded-For': HOMES[home],
     ...(who && { Cookie: `session=${who.session}` }),
   });
-  async function ask(who: Someone | null, method: string, path: string, body?: unknown) {
+  async function ask(
+    who: Someone | null,
+    method: string,
+    path: string,
+    body?: unknown,
+    home: keyof typeof HOMES = 'home',
+  ) {
     const response = await fetch(new URL(`/api/${path}`, address), {
       method,
-      headers: headersOf(who),
+      headers: headersOf(who, home),
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     return { status: response.status, body: (await response.json()) as unknown };
@@ -237,6 +244,49 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(3 * MOMENT);
     expect(again.seen.closed).toBeNull();
     for (const { close } of [guest, again]) close();
+  });
+
+  test('nobody finds a camp by trying codes, and whoever was at one gets back to it', async () => {
+    const code = await makeCamp(await person('anna'));
+    const joins = (camp: string | null, was?: string) =>
+      ({ type: 'join', name: 'Guest', look: randomLook(), camp, browser: null, ...(was && { was }) }) as const;
+    const look = async (camp: string, home: keyof typeof HOMES = 'guesser') =>
+      (await ask(null, 'GET', `camps/${camp}`, undefined, home)).status;
+    const there = await connect(null, 'guesser');
+    const player = await there.join(code);
+
+    // An old link is only one of them, however often it's followed, and what can't be a code is none
+    const old = newCode();
+    for (let i = 0; i < 20; i++) expect([await look(old), await look('nowhere')]).toEqual([404, 404]);
+    const wrong = await connect(null, 'guesser');
+    wrong.does(joins(newCode()));
+    await until(() => wrong.seen.closed !== null);
+    expect([wrong.seen.closed, wrong.get('measure')]).toEqual([CLOSE_GONE, []]);
+    // Also not with many at once
+    const answers = await Promise.all(Array.from({ length: 40 }, () => look(newCode())));
+    expect(answers.filter((status) => status === 404)).toHaveLength(8);
+    expect(answers.filter((status) => status === 429)).toHaveLength(32);
+
+    // Which one is right isn't told either
+    expect([await look(code), await look(code, 'elsewhere'), await look(newCode(), 'elsewhere')]).toEqual([
+      429, 200, 404,
+    ]);
+    for (const event of [joins(code), joins(newCode()), joins(newCode(), player)]) {
+      const one = await connect(null, 'guesser');
+      one.does(event);
+      await until(() => one.seen.closed !== null);
+      expect([one.seen.closed, one.get('welcome')]).toEqual([CLOSE_BANNED, []]);
+      expect(one.get('measure')[0]).toMatchObject({ measure: 'game', reason: 'other', lifted: false });
+      expect(one.get('measure')[0]?.note).toContain('camp codes');
+    }
+    // Before the server knows that they are gone, and after
+    there.close();
+    for (const event of [joins(code, player), joins(null)]) {
+      const one = await connect(null, 'guesser');
+      one.does(event);
+      await until(() => one.get('welcome').length > 0);
+      one.close();
+    }
   });
 
   test('what someone writes in the first moment counts like everything else', async () => {
