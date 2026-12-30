@@ -1,5 +1,6 @@
 import { cleanText, MAX_NAME_LENGTH } from '@campfire/shared';
 
+import { NAMES } from './hateful-words';
 import { findHateful } from './word-filter';
 
 /** What someone is called for the others, if they have no name yet, or one that isn't allowed. Nobody is kept from playing for that. */
@@ -16,4 +17,5 @@ export function nameIn(name: string | null | undefined) {
 export const campNameIn = (name: string) => (isAllowed(name) ? name : CAMP);
 
 /** Whether a player or a camp can be called like that. */
-export const isAllowed = (name: string) => findHateful(name) === null;
+export const isAllowed = (name: string) =>
+  NAMES.includes(name.toLowerCase().replace(/'s camp$/, '')) || findHateful(name) === null;

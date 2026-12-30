@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { isAllowed } from './names';
 import { Talk } from './talk';
 import { findHateful } from './word-filter';
 
@@ -152,6 +153,11 @@ describe('hateful words', () => {
       '#1',
     );
     all(null, '', ' ', '10 + 9 = 19', '👨‍👩‍👧', '🇳🇮 🇬🇧', 'مرحبا', 'こんにちは', '니가 좋아', 'Tiger®');
+  });
+
+  test('can be what someone is called where that is a name', () => {
+    expect(['Kike', 'KIKE', "Kike's camp", 'Kiké', 'Ben1994'].map(isAllowed)).toEqual([true, true, true, false, true]);
+    expect(['dirty kike', 'Kikes', 'Nigger', 'n i g g a', 'nigger1994'].map(isAllowed)).not.toContain(true);
   });
 
   test('are in none of the texts of the game and the website', async () => {

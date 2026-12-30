@@ -116,3 +116,6 @@ export const HARMLESS = [
   // A surname
   'neggers',
 ];
+
+/** These can be what someone is called, and their camp "...'s camp", though nobody can write them. */
+export const NAMES = ['kike'];
