@@ -22,8 +22,6 @@ const NO_PARTY := "You aren't in a party. /party create starts one"
 const ONLY_OWNERS := "Only owners can, at camps of their own"
 const ONLY_OWNER := "Only the camp's owner can change that"
 const ONLY_TEAM := "Only the camp's owner and its camp moderators can change that"
-# The commands that are about someone at the camp
-const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
 var session: Session
 var text := ""
@@ -331,4 +329,4 @@ func complete(picked: Dictionary) -> void:
 			if picked.command.name == "help":
 				show_help()
 				write("")
-			else: write("/%s %s" % [picked.command.name, "@" if picked.command.name in WITH_NAME else ""])
+			else: write("/%s %s" % [picked.command.name, "@" if Commands.begins_with_name(picked.command) else ""])

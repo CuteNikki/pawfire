@@ -20,8 +20,6 @@ const FAILED := "That didn't work. Try again in a moment."
 const UNHEARD := "You aren't connected right now. Send it again in a moment"
 # The commands that do nothing without a connection. All others work anyway, are told once it's back, or say themselves if they failed.
 const CONNECTED: Array[String] = ["me", "roll", "flip", "announce", "respawn", "snowball", "cook", "pat", "hug", "fly", "vanish", "goto", "bring"]
-# The commands that are about someone at the camp
-const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
 # Whom the player picked for the line they write, see Commands
 static var meant := {}
@@ -491,7 +489,7 @@ static func complete(picked: Dictionary, typed: String, rest: String) -> Diction
 			var asked := Commands.read("/gamerules %s %s" % [picked.rule, picked.value], [], circle())
 			if asked.has("change"): set_rule(asked.rule, asked.change)
 		"command":
-			if picked.command.name != "help": return write.call("/%s %s" % [picked.command.name, "@" if picked.command.name in WITH_NAME else ""])
+			if picked.command.name != "help": return write.call("/%s %s" % [picked.command.name, "@" if Commands.begins_with_name(picked.command) else ""])
 			show_help()
 			return write.call("")
 	return write.call("", 0, true)

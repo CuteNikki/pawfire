@@ -222,6 +222,9 @@ static func is_reply(line: String) -> bool:
 static func is_whole(command: Dictionary, line: String) -> bool:
 	return not command.needs and is_called(command, line.strip_edges().trim_prefix("/").to_lower())
 
+# Whether what comes after a command is someone's name
+static func begins_with_name(command: Dictionary) -> bool: return command.needs.begins_with("@name")
+
 # How to write a command
 static func usage_of(command: Dictionary) -> String: return "/%s %s" % [command.name, command.needs] if command.needs else "/" + command.name
 

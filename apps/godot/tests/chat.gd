@@ -5,6 +5,7 @@ func run() -> void:
 	loudness()
 	shortened()
 	field()
+	begins_names()
 	await typed_field()
 	writing()
 	await refused()
@@ -30,6 +31,12 @@ func shortened() -> void:
 	var dots := { text = "...", mention = false }
 	is_equal(ChatLinesView.cut(parts, 10), [parts[0], { text = " waves", mention = false }, dots], "names stay names in a message that's too long")
 	is_equal(ChatLinesView.cut(parts, 15), [parts[0], parts[1].merged({ text = " waves at " }, true), { text = "@D", mention = true }, dots], "also in the middle of one")
+
+# Whoever picks a command that goes on with a name only has to write the name
+func begins_names() -> void:
+	for command in Commands.COMMANDS: if command.name != "help":
+		var name := "@" if command.name in ["whisper", "mute", "unmute", "volume", "block", "unblock", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"] else ""
+		is_equal(ChatTalk.complete({ kind = "command", command = command }, "/", "").text, "/%s %s" % [command.name, name], "goes on after /" + command.name)
 
 func field() -> void:
 	var session := Session.new(Storage.new("user://test-chat"), "http://127.0.0.1:1")
