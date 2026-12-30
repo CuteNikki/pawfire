@@ -10,6 +10,7 @@ const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
 const ONLY_LEADER := "Only the leader of the party can do that"
 const BLOCKED := "You blocked {name}. Unblock them first"
+const BLOCKING := "You're blocking someone right now. Send it again in a moment"
 const OTHER_PARTY := "You're in another party now. Send it again if they should read this"
 const SIGNED_OUT := "You're signed out now. Send it again if everyone should read this"
 const UNSEEN := "Nobody sees you right now, so you can't write to everyone"
@@ -363,6 +364,9 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if not message:
 		UiState.the.change({ &"to_party": true, &"whisper_to": {} })
 		return { text = "", closes = false }
+	if Ui.game.is_blocking():
+		tell(BLOCKING, "error")
+		return { text = line, closes = false }
 	if begun_in != null and begun_in != UiState.the.party.id:
 		begun_in = UiState.the.party.id
 		return _ask_first(OTHER_PARTY, line)

@@ -209,6 +209,7 @@ func has_account() -> bool: return session.friend_calls.has_account()
 func has_parties() -> bool: return session.party_calls.has_parties()
 func is_barred(from: String) -> bool: return session.moderation.is_barred(from)
 func relation_to(id: String) -> String: return session.friend_calls.relation_to(id)
+func is_blocking() -> bool: return session.friend_calls.is_blocking()
 
 # --- Playing
 func emote(name: String, its_move := "") -> void: world.player.emote(StringName(name), its_move)

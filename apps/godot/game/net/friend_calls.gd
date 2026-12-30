@@ -33,6 +33,9 @@ func relation_to(player: String) -> String:
 		for one: Dictionary in session.friends.get(KINDS[kind], []): if one.player == player: return kind
 	return ""
 
+# Whether the server hasn't said yet that it blocked someone. Until then, they may still be in the player's party.
+func is_blocking() -> bool: return INF in _blocking.values()
+
 # Everyone at the camp who is a friend, or in the player's party, by their ids
 func close_ones() -> Dictionary:
 	var found := {}

@@ -47,6 +47,8 @@ func run() -> void:
 	await is_shown("block_a_reader")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
+	await block_a_member()
+	await is_shown("block_a_member")
 	await block_a_friend()
 	await is_shown("block_a_friend")
 	await have_help_with_a_camp()
@@ -609,6 +611,34 @@ func keep_someone_out() -> void:
 	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
 	is_equal([kept.size(), kept[0].name, kept[0].isGuest], [1, "Cat", true], "who can't come")
 	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can again")
+
+# Someone in the same party, who is in it until the server has heard of that
+func block_a_member() -> void:
+	const TEXTS := ["about them", "among us"]
+	cat.join({ code = ada.camp.about.code, name = "" })
+	await until(func() -> bool: return ada.players.has(cat.you) and ada.players.has(bee.you), "all at her camp")
+	ada.party_calls.create()
+	await until(func() -> bool: return not ada.party.is_empty(), "a party")
+	for session: Session in [bee, cat]:
+		type(ada, "/party invite @" + session.my_name)
+		await until(func() -> bool: return session.party_invites.size() == 1, "invited")
+		type(session, "/party join ada")
+		await until(func() -> bool: return not session.party.is_empty(), "joins")
+	await until(func() -> bool: return ada.party.members.size() == 3, "three of them")
+	ada.friend_calls.block_player(cat.you, "Cat")
+	is_equal(ChatTalk.send("/pc " + TEXTS[0]), { text = "/pc " + TEXTS[0], closes = false }, "nothing goes to the party yet")
+	is_equal(lines_of(ada).back(), ChatTalk.BLOCKING, "and it says why")
+	await until(func() -> bool: return not ada.friend_calls.is_blocking(), "until the server knows")
+	is_equal(ChatTalk.send("/pc " + TEXTS[1]), { text = "", closes = true }, "then it's only for the others")
+	await says(bee, TEXTS[1])
+	await until(func() -> bool: return cat.party.is_empty(), "Cat isn't in it anymore")
+	is_equal([TEXTS[0] in lines_of(bee), lines_of(cat).filter(func(line: String) -> bool: return line in TEXTS)], [false, []], "Cat reads none of it")
+	ChatTalk.write_to_everyone()
+	type(ada, "/party disband")
+	await until(func() -> bool: return ada.party.is_empty() and bee.party.is_empty(), "over")
+	await until(func() -> bool: return ada.friends.blocked.size() == 1, "on the list")
+	await ada.friend_calls.unblock(ada.friends.blocked[0].id)
+	await until(func() -> bool: return ada.friends.blocked.is_empty(), "not anymore")
 
 # Also by the friendship, which is what they go by when they are somewhere else
 func block_a_friend() -> void:
