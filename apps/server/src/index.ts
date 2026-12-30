@@ -496,32 +496,38 @@ const server = Bun.serve<SocketData>({
             .catch(cantTell);
           return;
         }
-        // They know, as the game tells them when they try
         const writes = event.type === 'chat' || event.type === 'party-chat' || event.type === 'friend-chat';
-        if (writes && moderation?.mayWrite(data.id) === false) return;
-        if (event.type === 'friend-chat' || event.type === 'party-chat') {
-          write(data, event);
-          return;
-        }
-        // Nobody is told that it did nothing
-        if ((event.type === 'touch' || event.type === 'offer') && friends?.areApart(data.id, event.to)) return;
-        const whispersTo = event.type === 'chat' ? event.to : undefined;
-        // Whoever comes back has another id. Those that nobody sees must sound just like those who left. Older games don't know this
-        // one, and would send the next line to everyone after `whisper-closed`.
-        if (whispersTo !== undefined && !data.camp?.reaches(data.id, whispersTo)) {
-          tell(socket, { type: 'whisper-gone', to: whispersTo });
-          return;
-        }
-        if (whispersTo !== undefined && friends?.hears(whispersTo, data.id) === false) {
-          tell(socket, { type: 'whisper-closed', to: whispersTo });
-          return;
-        }
-        const typesTo = event.type === 'typing' && event.on && (event.to ?? null);
-        if (typesTo !== false) {
-          if (moderation?.mayWrite(data.id) === false) return;
-          if (typesTo !== null && friends?.hears(typesTo, data.id) === false) return;
-        }
-        data.camp?.handle(data.id, event);
+        const act = () => {
+          // They know, as the game tells them when they try
+          if (writes && moderation?.mayWrite(data.id) === false) return;
+          if (event.type === 'friend-chat' || event.type === 'party-chat') {
+            write(data, event);
+            return;
+          }
+          // Nobody is told that it did nothing
+          if ((event.type === 'touch' || event.type === 'offer') && friends?.areApart(data.id, event.to)) return;
+          const whispersTo = event.type === 'chat' ? event.to : undefined;
+          // Whoever comes back has another id. Those that nobody sees must sound just like those who left. Older games don't know this
+          // one, and would send the next line to everyone after `whisper-closed`.
+          if (whispersTo !== undefined && !data.camp?.reaches(data.id, whispersTo)) {
+            tell(socket, { type: 'whisper-gone', to: whispersTo });
+            return;
+          }
+          if (whispersTo !== undefined && friends?.hears(whispersTo, data.id) === false) {
+            tell(socket, { type: 'whisper-closed', to: whispersTo });
+            return;
+          }
+          const typesTo = event.type === 'typing' && event.on && (event.to ?? null);
+          if (typesTo !== false) {
+            if (moderation?.mayWrite(data.id) === false) return;
+            if (typesTo !== null && friends?.hears(typesTo, data.id) === false) return;
+          }
+          data.camp?.handle(data.id, event);
+        };
+        // Before it's clear who they are, nobody knows whether they may write. They are let in first once it is.
+        if (writes && moderation?.isHere(data.id) === false)
+          void data.visitor.then(() => !data.isGone && moderation.isHere(data.id) && act());
+        else act();
         return;
       }
       if (data.joining) return;
