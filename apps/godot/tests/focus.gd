@@ -123,7 +123,12 @@ func _question() -> void:
 	is_equal(_on(), "Voice chat", "and leads back to where they were")
 
 func _comes_back() -> void:
-	for page: StringName in [&"party", &"settings", &"camps"]:
+	var usual := root.size
+	const LARGE := Vector2i(1280, 720)
+	for how: Array in [[LARGE, &"party"], [LARGE, &"settings"], [LARGE, &"camps"], [Vector2i(640, 360), &"settings"]]:
+		root.size = how[0]
+		ui.set_device(&"keys")
+		var page: StringName = how[1]
 		ui.show_page(&"list")
 		await _settle()
 		ui.show_page(page)
@@ -132,6 +137,10 @@ func _comes_back() -> void:
 		await _settle()
 		var at := root.gui_get_focus_owner() as UiButton
 		is_equal(at.mark if at else &"", page, "back at what leads to it")
+		var list: UiScroll = ui.menu.find_children("*", "UiScroll", true, false)[0]
+		is_true(not at or list.get_global_rect().encloses(at.get_global_rect()), "%s: which can be seen" % root.size)
+	root.size = usual
+	await _settle()
 
 # What was pressed may be gone afterwards, wherever that was. The next key begins anew, and does nothing else.
 func _never_lost() -> void:

@@ -282,7 +282,9 @@ func _focus_soon() -> void:
 	if is_unasked: return
 	var from := find_button(self, _left) if _left else null
 	_left = &""
-	if from: _focus_on(from)
+	if from:
+		_focus_on(from)
+		UiScroll.bring_into_view(from)
 	else: focus_first()
 
 static func _focus_on(what: Control) -> void: what.grab_focus(Ui.device != &"pad")
