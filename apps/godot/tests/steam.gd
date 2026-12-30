@@ -33,7 +33,7 @@ func run() -> void:
 	presence()
 	await invitations()
 	await connects()
-	pages()
+	await pages()
 
 func clear(folder: String) -> void:
 	for inside in DirAccess.get_directories_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray(): clear(folder.path_join(inside))
@@ -316,6 +316,12 @@ func pages() -> void:
 	session.signing_in = { state = "waiting", code = "ABCD-EFGH" }
 	session.accounts.program.open()
 	is_equal(steam.pages, ["https://pawfire.xyz/terms", "http://127.0.0.1:1/link?code=ABCD-EFGH"], "in Steam's own browser")
+	steam.pages.clear()
+	for i in 3: WebPage.open("https://pawfire.xyz/privacy")
+	is_equal(steam.pages, ["https://pawfire.xyz/privacy"], "once for a button that's held or pressed several times")
+	await create_timer(WebPage.PAUSE / 1000.0 + 0.1).timeout
+	WebPage.open("https://pawfire.xyz/privacy")
+	is_equal(steam.pages.size(), 2, "and again for whoever asks for it later")
 	root.add_child(program)
 	root.remove_child(program)
 	is_equal(WebPage.shows.is_valid(), false, "until Steam is gone")

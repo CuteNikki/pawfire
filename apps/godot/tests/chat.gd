@@ -366,6 +366,13 @@ func only_leaders() -> void:
 		state.change({ &"party": party.merged({ leader = "m1" }, true) })
 		ChatTalk.send(line)
 		is_equal(Ui.game.led, [action + " m2"], line + " as the leader")
+	# Going to them says itself that the leader has nowhere to go
+	for one: Array in [[party, ["go"]], [party.merged({ leader = "m1" }, true), ["go"]], [{}, []]]:
+		Ui.game.led.clear()
+		state.change({ &"party": one[0] })
+		ChatTalk.send("/party go")
+		is_equal(Ui.game.led, one[1], "/party go, led by %s" % one[0].get("leader"))
+	is_equal(state.chat[-1].parts[0].text, ChatTalk.NO_PARTY, "without a party there's nobody to go to")
 	state.change({ &"party": before })
 
 # A name that another one begins with stays what it is, however often Enter is pressed
@@ -395,6 +402,9 @@ func held_keys(chat: ChatBox) -> void:
 	_press(KEY_BACKSPACE)
 	is_equal(state.whisper_to, {}, "pressing it once more is for whom it was")
 
+# The other names of /w
+const WHISPERS: Array[String] = ["whisper", "msg", "tell", "dm", "message", "MSG"]
+
 # A whisper only goes to someone if it's clear who that is: nobody comes first for having whispered last, or for being here
 func whispers_to_whom(chat: ChatBox) -> void:
 	var state := UiState.the
@@ -403,25 +413,43 @@ func whispers_to_whom(chat: ChatBox) -> void:
 	var bees := { b = _one("b", "Bee"), c = _one("c", "Bee") }
 	var whispers := func(line: String, wanted: Dictionary, why: String) -> void:
 		Ui.game.whispers = {}
+		Ui.game.to_friends = {}
+		Ui.game.said.clear()
 		chat.open()
 		await _types(chat, "")
 		for i in line.length(): await _types(chat, line.left(i + 1))
 		# The menu takes it when it opens
 		chat._field.grab_focus()
 		_press(KEY_ENTER)
-		is_equal([Ui.game.whispers, state.whisper_to], [wanted, {}] if not wanted else [wanted, state.whisper_to], "%s, %s" % [line, why])
+		is_equal([Ui.game.whispers.merged(Ui.game.to_friends), state.whisper_to], [wanted, {}] if not wanted else [wanted, state.whisper_to], "%s, %s" % [line, why])
+		is_equal(Ui.game.said, [], "%s, %s: nobody else reads it" % [line, why])
 		await process_frame
 		ChatTalk.write_to_everyone()
 	state.change({ &"players": bees, &"last_whisper": "c" })
 	for line: String in ["/w bee", "/w @bee", "/w bee secret"]: await whispers.call(line, {}, "with two of them")
+	for name: String in WHISPERS: await whispers.call("/%s bee secret" % name, {}, "with two of them")
 	state.change({ &"players": { b = bees.b }, &"friends": { friends = [friend.call("f", "Bee", true)] }, &"last_whisper": "" })
 	for line: String in ["/w bee", "/w bee secret"]: await whispers.call(line, {}, "a stranger here, and a friend elsewhere")
 	state.change({ &"friends": { friends = [friend.call("f", "Bee Two", false)] } })
 	await whispers.call("/w bee two secret", {}, "a friend who isn't online")
 	await whispers.call("/w bee secret", { b = "secret" }, "someone else")
+	for name: String in WHISPERS:
+		await whispers.call("/%s bee secret" % name, { b = "secret" }, "someone at the camp")
+		for line: String in ["/%s", "/%s nobody secret", "/%s@bee secret"]: await whispers.call(line % name, {}, "for nobody")
+		# As soon as it's clear who reads it, the field shows that
+		await _types(chat, "")
+		await _types(chat, "/%s bee" % name)
+		_press(KEY_TAB)
+		await process_frame
+		is_equal([chat._field.text, state.whisper_to.get("id")], ["", "b"], "/%s goes on with a whisper once someone is picked" % name)
+		ChatTalk.write_to_everyone()
 	# From the menu, where names are enough
 	state.change({ &"phase": &"menu", &"players": {}, &"friends": { friends = [friend.call("f", "Bee", true), friend.call("g", "Bee", true)] } })
 	ChatTalk.write_to_everyone()
+	for name: String in WHISPERS: await whispers.call("/%s bee secret" % name, {}, "two friends")
+	state.change({ &"friends": { friends = [friend.call("f", "Bee", true)] } })
+	for name: String in WHISPERS: await whispers.call("/%s bee secret" % name, { f = "secret" }, "a friend, from the menu")
+	state.change({ &"friends": { friends = [friend.call("f", "Bee", true), friend.call("g", "Bee", true)] } })
 	await whispers.call("bee", {}, "two friends")
 	await _types(chat, "be")
 	await _types(chat, "bee")
@@ -703,6 +731,7 @@ class Says:
 	func remove_member(id: String) -> bool:
 		led.append("kick " + id)
 		return true
+	func go_to_leader() -> void: led.append("go")
 	func has_parties() -> bool: return true
 	func ask_player(player: String, _name: String) -> void: asked.append(player)
 	func invite_to_party(id: String, _name: String, _look := {}) -> bool:

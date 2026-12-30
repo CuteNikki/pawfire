@@ -8,6 +8,9 @@ const BLOCKED := "You blocked {name}. Unblock them first"
 
 var session: Session
 
+# Which run of the server the player's party is on, or "" without one or on an older server
+var run := ""
+
 func _init(its_session: Session) -> void: session = its_session
 
 # Guests can be in parties too, so it says who they are
@@ -126,6 +129,27 @@ func call_all() -> bool:
 	if worked: session.chat.add_line("", "You called your party to this camp")
 	return worked
 
+# The server only keeps parties until it's started anew. Nobody else could tell whoever comes back after that where theirs is.
+func keep_track(event: Dictionary) -> void:
+	var its_run: String = event.get("run", "")
+	if run and its_run and its_run != run and not event.party: session.chat.add_line("", "Your party ended, as the server was started anew")
+	run = its_run if event.party else ""
+
+# Goes to the camp where the leader is, or says why not. Whoever leads without being seen is just somewhere else.
+func go_to_leader() -> void:
+	if is_leader():
+		fail("You lead the party. At a camp, /party warp brings the others to you")
+		return
+	var leader: Dictionary = others().filter(func(one: Dictionary) -> bool: return one.id == session.party.leader)[0]
+	var who := session.chat.who_is(leader.id, leader.name, leader.look)
+	if not leader.isOnline: fail("{name} is away for a moment", who)
+	elif leader.inMenu: fail("{name} is in the menu, and not at a camp", who)
+	elif leader.player: session.chat.add_about(who, "{name} is here with you already")
+	# The server says no more about it than for the list of the party
+	elif not leader.camp: fail("{name} is at another camp. They can bring you there with /party warp", who)
+	elif session.is_moving or session.phase == "joining": fail("You're on your way to a camp already")
+	else: session.follow({ name = leader.name, look = leader.look, camp = leader.camp }, session.is_in_menu())
+
 # Tells in the chat what happened
 func hear(news: Dictionary) -> void:
 	var in_menu := session.is_in_menu()
@@ -138,7 +162,7 @@ func hear(news: Dictionary) -> void:
 		declined = "{name} doesn't want to join the party right now",
 		removed = "You aren't in the party anymore",
 		promoted = "You lead the party now" if is_leader() else "{name} leads the party now",
-		called = "{name} wants everyone at %s. Go there under %sParty" % [news.get("camp"), "" if in_menu else "Menu > "],
+		called = "{name} wants everyone at %s. Go there with /party go or under %sParty" % [news.get("camp"), "" if in_menu else "Menu > "],
 		public = "Anyone can join the party now",
 		private = "The party is only for those with an invite now",
 		ended = "{name} ended the party",

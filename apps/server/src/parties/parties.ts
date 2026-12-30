@@ -24,6 +24,10 @@ interface Member {
   /** Since when they don't have the game open, or null while they do. */
   awaySince: number | null;
   chats: RateLimit;
+  /** What they heard last about the party. */
+  told: Party | null;
+  /** Where the leader has called them, who may go there also if they couldn't see it otherwise. */
+  called: Camp | null;
 }
 
 interface Group {
@@ -64,6 +68,8 @@ const PLACE_KEPT = 2 * 60_000;
  */
 export class Parties {
   private groups = new Set<Group>();
+  /** Tells those who come back that the server was started anew, and no party is there from before. */
+  private run = crypto.randomUUID();
 
   constructor(
     private friends: Friends,
@@ -77,7 +83,9 @@ export class Parties {
     };
     friends.onVanished = (account) => {
       const mine = this.groupOf(account);
-      if (mine) this.tellInvited(mine.group, account);
+      if (!mine) return;
+      this.tellSeers(mine.group);
+      this.tellInvited(mine.group, account);
     };
     friends.onTie = (account, other) => this.retie(account, other);
     friends.membersWith = (account) => this.groupOf(account)?.group.members ?? [];
@@ -104,7 +112,7 @@ export class Parties {
       isPublic,
       waiting: [...invited].map(([account, { name }]) => ({ name, player: this.friends.meets(me.account, account) })),
       members: members.map((member): PartyMember => {
-        const { about } = this.friends.campSeen(me.account, member.account) ?? {};
+        const { about } = this.friends.campSeen(me.account, member.account) ?? this.calledTo(members, me, member) ?? {};
         const player = member === me ? null : this.friends.meets(me.account, member.account);
         return {
           id: member.id,
@@ -119,6 +127,12 @@ export class Parties {
     };
   }
 
+  /** The camp of whoever leads, for those who were called there. Someone hidden looks as if they weren't there. */
+  private calledTo([leader]: Member[], me: Member, member: Member) {
+    const visit = member === leader ? this.friends.where(member.account) : undefined;
+    return visit?.camp && visit.camp === me.called && !visit.isHidden?.() ? visit.camp : null;
+  }
+
   private tell(account: string, news: PartyNews | null = null) {
     const visits = this.friends.visitsOf(account);
     if (!visits.length) return;
@@ -131,13 +145,21 @@ export class Parties {
       invite.told = player;
       return [{ id, name: by.name, look: by.look, player, friend: invite.friend }];
     });
-    const event: ServerEvent = { type: 'party', party: mine && this.describe(mine.group, mine.me), invites, news };
+    const party = mine && this.describe(mine.group, mine.me);
+    if (mine) mine.me.told = party;
+    const event: ServerEvent = { type: 'party', party, invites, news, run: this.run };
     // The menu may be open in another window
     for (const visit of visits) visit.send(event);
   }
 
   private tellAll({ members }: Group, news: PartyNews | null = null, except?: string) {
     for (const { account } of members) this.tell(account, account === except ? null : news);
+  }
+
+  /** Someone vanished or can be seen again, or called the others. Members who see all just as before would notice by hearing of it. */
+  private tellSeers(group: Group) {
+    for (const member of group.members)
+      if (!Bun.deepEquals(member.told, this.describe(group, member))) this.tell(member.account);
   }
 
   /** Those someone has invited hear by what id they see them now. */
@@ -199,11 +221,12 @@ export class Parties {
     if (!visit) return;
     Object.assign(me, { name: visit.name, look: visit.look, awaySince: null });
     this.give(group, me);
+    if (group.members[0] === me && group.camp !== visit.camp) {
+      group.camp = visit.camp;
+      this.call(group);
+    }
     this.tellAll(group);
     this.tellInvited(group, account);
-    if (group.members[0] !== me || group.camp === visit.camp) return;
-    group.camp = visit.camp;
-    this.call(group);
   }
 
   /** Someone opened the menu, or changed there who they are. */
@@ -239,8 +262,10 @@ export class Parties {
     const to = leader && this.friends.where(leader.account)?.camp;
     if (!to) return;
     const { code, name } = to.about;
-    for (const { account, comesAlong } of others) {
+    for (const member of others) {
+      const { account, comesAlong } = member;
       const visit = this.friends.where(account);
+      member.called = visit && (comesAlong || isAsked) ? to : null;
       if (!visit || visit.camp === to) continue;
       if (comesAlong) visit.send({ type: 'follow', name: leader.name, look: leader.look, camp: { code, name } });
       else if (isAsked) this.tell(account, { kind: 'called', ...faceOf(leader), camp: name });
@@ -256,8 +281,10 @@ export class Parties {
   /** The leader wants everyone at their camp. False if someone else does. */
   bring(account: string) {
     const group = this.ledBy(account);
-    if (group) this.call(group, true);
-    return group !== null;
+    if (!group) return false;
+    this.call(group, true);
+    this.tellSeers(group);
+    return true;
   }
 
   /** The leader lets anyone join, or only those with an invite. */
@@ -351,6 +378,8 @@ export class Parties {
       comesAlong: true,
       awaySince: null,
       chats: new RateLimit(5, 5000, this.now()),
+      told: null,
+      called: null,
     };
   }
 
@@ -444,7 +473,7 @@ export class Parties {
     if (!mine || !other || other === mine.me || mine.group.members[0] !== mine.me) return false;
     const { group } = mine;
     group.members = [other, ...group.members.filter((member) => member !== other)];
-    group.camp = this.friends.where(other.account)?.camp ?? null;
+    this.follow(group, other);
     this.tellAll(group, { kind: 'promoted', ...faceOf(other) });
     return true;
   }
@@ -461,6 +490,12 @@ export class Parties {
     }
   }
 
+  /** Whoever leads next has everyone where they are, and hasn't called anyone yet. */
+  private follow(group: Group, { account }: Member) {
+    group.camp = this.friends.where(account)?.camp ?? null;
+    for (const member of group.members) member.called = null;
+  }
+
   private take(group: Group, member: Member, kind: 'left' | 'removed') {
     const led = group.members[0] === member;
     group.members = group.members.filter((one) => one !== member);
@@ -470,9 +505,8 @@ export class Parties {
         group.invited.delete(other);
         this.tell(other);
       }
-    // Whoever leads next has everyone where they are
     const [next] = group.members;
-    if (led && next) group.camp = this.friends.where(next.account)?.camp ?? null;
+    if (led && next) this.follow(group, next);
     this.tell(member.account, kind === 'removed' ? { kind, ...faceOf() } : null);
     this.tellAll(group, { kind: 'left', ...faceOf(member) });
     this.endIfAlone(group);

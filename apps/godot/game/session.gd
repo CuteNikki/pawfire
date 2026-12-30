@@ -427,6 +427,8 @@ func fail(reason: String, line: int) -> void:
 	if not is_line(connection, line): return
 	if reason in ["gone", "blocked"]: camp_calls.set_target({})
 	leave(text)
+	# With a page open in the menu, nobody sees what went wrong there
+	tell_followed(text)
 
 func take(event: Dictionary, arrived: float, line: int) -> void:
 	if waiting.size() >= MANY and event.type == "moves" and _joins_last(event, arrived, line): return
@@ -548,6 +550,7 @@ func hear_from_party(event: Dictionary) -> void:
 	if not event.party: voice_left.emit(&"party")
 	# It says who of them is in it
 	friend_calls.read()
+	party_calls.keep_track(event)
 	if event.news: party_calls.hear(event.news)
 
 # Keeps everything here up to date with what the server said

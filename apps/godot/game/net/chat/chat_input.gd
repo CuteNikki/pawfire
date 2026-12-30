@@ -177,8 +177,7 @@ func write_to_party(message: String) -> void:
 
 func show_help() -> void:
 	for command in Commands.commands_for(session.my_role(), session.is_in_menu(), session.camp_rank() == CampTeam.OWNER):
-		var is_shorter: bool = command.short and command.short.length() < command.name.length()
-		session.chat.add_line(Commands.usage_of(command), "%s. Short: /%s" % [command.about, command.short] if is_shorter else command.about)
+		session.chat.add_line(Commands.usage_of(command), Commands.help_of(command))
 
 # Tells the player what time, weather or season it is, or changes it for everyone
 func change(what: String, to: Variant) -> void:
@@ -269,7 +268,7 @@ func set_party(asked: Dictionary) -> void:
 	if is_alone and asked.action != "create" and not session.party:
 		session.chat.fail(NO_PARTY)
 		return
-	if is_alone and not asked.action in ["create", "leave"] and not calls.is_leader():
+	if is_alone and not asked.action in ["create", "leave", "go"] and not calls.is_leader():
 		session.chat.fail("Only the leader of the party can do that")
 		return
 	match asked.action:
@@ -277,6 +276,7 @@ func set_party(asked: Dictionary) -> void:
 		"leave": calls.leave()
 		"public": calls.set_public(true)
 		"private": calls.set_public(false)
+		"go": calls.go_to_leader()
 		"warp": calls.call_all()
 		"disband": calls.end()
 		"invite": calls.invite(asked.to.id, asked.to.name)

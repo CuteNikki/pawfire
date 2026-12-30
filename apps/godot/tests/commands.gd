@@ -70,7 +70,8 @@ func own_ones() -> void:
 	for typed: String in ["/light", "/lantern", "/torch", "/lamp", "/LAMP"]: is_equal(Commands.read(typed, others), { name = "light" }, typed)
 	for one: String in Commands.ALONE_WORDS: if not one in Commands.STAFF: is_equal(Commands.read("/" + one, others), { name = one }, "/" + one)
 	for one in Commands.COMMANDS: is_equal(one.name in Commands.ALONE_WORDS, not one.needs and not one.name in ["friend", "party"], "whether there's more to say for /" + one.name)
-	for alias: String in Commands.ALIASES: is_equal(Commands.read("/" + alias, others), { name = Commands.ALIASES[alias] }, "/" + alias)
+	for alias: String in Commands.ALIASES: is_equal(Commands.read("/" + alias, others), Commands.read("/" + Commands.ALIASES[alias], others), "/" + alias)
+	whispers(others)
 	is_equal(Commands.read("/me  looks at @Mo ", others), { name = "me", text = "looks at @Mo" }, "what someone does")
 	is_true(Commands.read("/me", others).has("error"), "but not nothing")
 	is_equal(Commands.FOOD_WORDS.keys(), Cooking.FOODS, "a word for each food")
@@ -96,6 +97,7 @@ func own_ones() -> void:
 	is_true(Commands.read("/hug", others).has("error"), "a hug for nobody")
 	only_names(others)
 	same_names()
+	parties()
 	for typed: String in ["/r hi there", "/reply hi there"]: is_equal(Commands.read(typed, others, answers), { name = "whisper", to = others[1], text = "hi there" }, typed)
 	is_true(Commands.read("/r hi", others).has("error"), "nobody whispered")
 	is_equal(names.call("/r ", answers), ["Mochi"], "who gets the answer")
@@ -109,6 +111,24 @@ func own_ones() -> void:
 	is_equal(names.call("/hug mo"), ["Mo", "Mochi"], "whom to hug")
 	var light: Dictionary = Commands.COMMANDS.filter(func(one: Dictionary) -> bool: return one.name == "light")[0]
 	is_equal([Commands.is_whole(light, "/lamp "), Commands.is_whole(light, "/lam")], [true, false], "Enter sends it once it's all there")
+
+# However it's called, it finds the same people, and takes nothing away from what begins the same
+func whispers(others: Array) -> void:
+	var names := func(typed: String, circle := Commands.NOBODY) -> Array:
+		return Commands.suggest(typed, others, circle).map(func(way: Dictionary) -> String: return way.command.name if way.kind == "command" else way.word)
+	var moss := { id = "f4", name = "Moss", friend = "f4" }
+	var elsewhere := Commands.NOBODY.merged({ elsewhere = [moss] }, true)
+	var menu := elsewhere.merged({ inMenu = true }, true)
+	for alias: String in ["msg", "tell", "dm", "message"]:
+		for typed: String in ["/%s @Mochi  psst", "/%s mochi psst"]: is_equal(Commands.read(typed % alias, others), { name = "whisper", to = others[1], text = "psst" }, typed % alias)
+		for circle: Dictionary in [elsewhere, menu]: is_equal(Commands.read("/%s Moss psst" % alias, others, circle).get("to"), moss, "/%s to a friend elsewhere" % alias)
+		for typed: String in ["/%s", "/%s ", "/%s nobody hi", "/%s@Mochi hi"]: is_true(Commands.read(typed % alias, others).has("error"), "'%s' is for nobody" % (typed % alias))
+		for typed: String in ["/%s ", "/%s @", "/%s Mo", "/%s @Moss"]: is_equal(Commands.suggest(typed % alias, others, elsewhere), Commands.suggest(typed % "w", others, elsewhere), "whom '%s' is for" % (typed % alias))
+		is_equal(names.call("/" + alias), ["whisper"], "/" + alias)
+	is_equal([names.call("/me"), names.call("/m", menu)], [["me", "whisper"], ["whisper"]], "/me is there first")
+	for typed: String in ["/m", "/t", "/d"]: is_equal([names.call(typed)[0] != "whisper", "whisper" in names.call(typed)], [true, true], typed + " begins with others")
+	var whisper: Dictionary = Commands.COMMANDS[0]
+	is_equal([Commands.help_of(whisper), Commands.is_whole(whisper, "/msg")], [whisper.about + ". Short: /w or /msg", false], "how it's explained")
 
 # A name alone is enough to ask someone, or to say yes to them
 func only_names(others: Array) -> void:
@@ -135,10 +155,17 @@ func only_names(others: Array) -> void:
 	is_equal(ways.call("/p @", asked), [cy, others[0], others[1], moss].map(func(one: Dictionary) -> Array: return ["person", "/p ", one]), "and /party, also friends elsewhere")
 	is_equal(Commands.read("/party @Moss", others, asked).to, moss, "who can be asked by name")
 
+# Whoever leads has nobody to go to
+func parties() -> void:
+	for role: String in ["", "member", "leader"]:
+		for in_menu: bool in [false, true]:
+			var words := Commands.party_words_for(Commands.NOBODY.merged({ role = role, inMenu = in_menu }, true))
+			is_equal(["go" in words, "warp" in words], [role == "member", role == "leader" and not in_menu], "who goes and who calls, as '%s'%s" % [role, " in the menu" if in_menu else ""])
+
 # It's never up to chance who of them is blocked
 func same_names() -> void:
 	var others := [{ id = "1", name = "Mochi" }, { id = "2", name = "mochi" }, { id = "3", name = "Mo" }]
-	for typed: String in ["/block @Mochi", "/w @Mochi psst", "/friend @Mochi", "/party invite @mochi", "/volume @Mochi 50"]:
+	for typed: String in ["/block @Mochi", "/w @Mochi psst", "/msg @Mochi psst", "/tell @Mochi psst", "/dm @Mochi psst", "/message @Mochi psst", "/friend @Mochi", "/party invite @mochi", "/volume @Mochi 50"]:
 		is_equal(Commands.read(typed, others), { error = "There is more than one Mochi. Type @ and pick the right one from the list" }, typed)
 		is_equal(Commands.read(typed, others, Commands.NOBODY.merged({ meant = others[1] }, true)).get("to"), others[1], typed + " for the one who was picked")
 	is_equal(Commands.read("/block @Mo", others).get("to"), others[2], "a name that only begins the same")
@@ -150,14 +177,14 @@ func gone_ones() -> void:
 	var bee := { id = "p1", name = "Bee" }
 	var two := { id = "p2", name = "Bee Two" }
 	var staff := Commands.NOBODY.merged({ staff = "moderator", owns = true }, true)
-	var lines: Array[String] = ["/friend", "/friend add", "/party", "/party invite", "/party join", "/whisper"]
+	var lines: Array[String] = ["/friend", "/friend add", "/party", "/party invite", "/party join", "/whisper", "/msg", "/message"]
 	for one in ["mute", "unmute", "volume", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]: lines.append("/" + one)
 	for line in lines:
 		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = { id = "p3", name = "Bee" } }, true)), { error = "Bee isn't there anymore" }, line + " for another one of that name")
 		is_equal(Commands.read(line + " @Bee Two", [bee], staff.merged({ meant = two }, true)), { error = "Bee Two isn't there anymore" }, line + " for one with a longer name")
 		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = { name = "Bee" } }, true)), { error = "There is more than one Bee. Type @ and pick the right one from the list" }, line + " when nobody was picked of two")
 		is_equal(Commands.read(line + " @Bee", [bee], staff.merged({ meant = two }, true)).get("to"), bee, line + " for someone else after all")
-		if line.trim_prefix("/") in Commands.GOES_ON: continue
+		if line.trim_prefix("/") in Commands.GOES_ON or Commands.ALIASES.has(line.trim_prefix("/")): continue
 		for rest: String in [" Two", " <3", "!", " 🦊"]: is_equal(Commands.read(line + " @Bee" + rest, [bee], staff), { error = "Write only the name after " + line }, line + " for what may be another name")
 	for line: String in ["/mute @Mo 🦊", "/block @Mo!", "/party @Mo 🦊"]:
 		is_equal(Commands.read(line, [{ id = "p4", name = "Mo" }]), { error = "Write only the name after " + line.get_slice(" ", 0) }, line + " isn't for Mo")

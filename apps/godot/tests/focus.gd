@@ -26,6 +26,9 @@ class Slow extends UiExample:
 	func set_party_public(_on: bool) -> bool: return _do("party public")
 	func set_comes_along(_on: bool) -> bool: return _do("comes along")
 	func sign_out() -> bool: return _do("sign out")
+	func sign_in() -> void: _do("sign in")
+	func open_sign_in() -> void: _do("open sign in")
+	func cancel_sign_in() -> void: _do("cancel sign in")
 
 var ui: GameUi
 var game := Slow.new()
@@ -57,6 +60,7 @@ func run() -> void:
 	await _stays()
 	await _never_lost()
 	await _sent_out()
+	await _signs_out()
 	await _writes_on()
 	await _stays_in()
 	await _asks_in_sight()
@@ -200,6 +204,49 @@ func _sent_out() -> void:
 	await _settle()
 	is_equal(_on(), "Play now", "whoever leaves goes on from there")
 	UiState.the.change({ &"phase": &"playing" })
+	await _settle()
+
+# Every further press of the key that signed out would open the browser to sign in again
+func _signs_out() -> void:
+	var before := {}
+	for one: StringName in [&"account", &"person", &"connected", &"signing_in"]: before[one] = UiState.the.get(one)
+	for device: StringName in [&"keys", &"pad"]:
+		ui.set_device(device)
+		var south := func() -> void:
+			if device == &"pad": ui._pad._press_in(ui.menu, &"south")
+			else: await _press(KEY_ENTER)
+		# At a camp that one is only at with an account, the game is in its menu again
+		for is_left: bool in [false, true]:
+			var what := "%s, %s" % [device, "out of the camp" if is_left else "at the camp"]
+			UiState.the.change(before.merged({ &"phase": &"playing", &"error": "" }))
+			await _settle()
+			ui.show_page(&"account")
+			await _settle()
+			_called("Sign out").grab_focus()
+			game.did.clear()
+			await south.call()
+			UiState.the.change({ &"account": &"guest", &"person": {}, &"connected": {} })
+			if is_left: UiState.the.change({ &"phase": &"menu" })
+			await _settle()
+			is_equal(_on(), "", "%s: nothing takes the focus" % what)
+			for i in 3: await south.call()
+			await _hold(KEY_ENTER)
+			is_equal([_on(), game.did], ["", ["sign out"]], "%s: signing out once is all that comes of it" % what)
+			if device == &"pad": ui._pad._move(ui.menu, Vector2.DOWN)
+			else: await _press(KEY_DOWN)
+			is_equal([_on(), game.did], ["Play now" if is_left else "Back", ["sign out"]], "%s: until they go on" % what)
+	ui.set_device(&"keys")
+	UiState.the.change({ &"phase": &"playing", &"error": "" })
+	await _settle()
+	# Nor does any other page begin on what opens the browser
+	for signing_in: Dictionary in [{}, { state = "waiting", code = "ABCD-EFGH", address = "https://pawfire.xyz/link" }]:
+		UiState.the.change({ &"signing_in": signing_in })
+		for page: StringName in [&"account", &"friends", &"own-camp"]:
+			ui.show_page(page)
+			await _settle()
+			is_equal(_on(), "Back", "%s of a guest%s" % [page, ", signing in" if signing_in else ""])
+	ui.menu.close()
+	UiState.the.change(before)
 	await _settle()
 
 # However often it's pressed, what's behind a question can't be reached

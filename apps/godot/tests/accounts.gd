@@ -40,6 +40,8 @@ func run() -> void:
 	await is_shown("have_a_party")
 	await sign_out_at_a_camp()
 	await is_shown("sign_out_at_a_camp")
+	await sign_out_where_only_accounts_are()
+	await is_shown("sign_out_where_only_accounts_are")
 	await end_it_elsewhere()
 	await is_shown("end_it_elsewhere")
 	await keep_secrets()
@@ -58,6 +60,10 @@ func run() -> void:
 	await is_shown("be_nobody_yet")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
+	await call_someone_kept_out()
+	await is_shown("call_someone_kept_out")
+	await go_to_the_leader()
+	await is_shown("go_to_the_leader")
 	await block_a_member()
 	await is_shown("block_a_member")
 	await block_the_leader()
@@ -460,6 +466,25 @@ func sign_out_at_a_camp() -> void:
 	is_equal(eve.error, Session.ERRORS.guest, "which says why")
 	is_equal(await ada.camp_calls.change_own(details.merged({ accountsOnly = false }, true), []), true, "for everyone again")
 	for session: Session in [eve, phone]: session.queue_free()
+
+# Whoever has no name as a guest is out of the camp at once
+func sign_out_where_only_accounts_are() -> void:
+	var eve := new_player("eve", "eve")
+	eve.update({ my_name = "" })
+	await until(func() -> bool: return eve.account == "guest", "plays as a guest")
+	await sign_in(eve, IDS.eve)
+	eve.update({ my_name = "Evelyn" })
+	await until(func() -> bool: return not eve.accounts.is_news(), "says her name only then")
+	var own: Dictionary = (await ada.camp_calls.read_own()).camp
+	var details := { name = own.name, isPublic = own.isPublic, accountsOnly = true, voice = own.voice, size = own.size, tags = own.tags, island = own.island, seed = own.seed }
+	is_equal(await ada.camp_calls.change_own(details, []), true, "a camp for accounts")
+	eve.join({ code = own.code, name = "" })
+	await until(func() -> bool: return eve.phase == "playing", "goes there")
+	is_equal(await eve.accounts.sign_out(), true, "signs out")
+	await until(func() -> bool: return eve.phase == "menu", "and is in the menu")
+	is_equal([eve.lobby.called(), eve.error], ["", Session.ERRORS.guest], "which says why, also without a name")
+	is_equal(await ada.camp_calls.change_own(details.merged({ accountsOnly = false }, true), []), true, "for everyone again")
+	eve.queue_free()
 
 # The account goes on another device, or the server's answer gets lost on the way: the game finds out, and the player can stay as a guest
 func end_it_elsewhere() -> void:
@@ -886,6 +911,73 @@ func keep_someone_out() -> void:
 	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
 	is_equal([kept.size(), kept[0].name, kept[0].isGuest], [1, "Cat", true], "who can't come")
 	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can again")
+
+# The leader calls everyone to a camp that doesn't let one of them in. Only that one reads it, wherever they are.
+func call_someone_kept_out() -> void:
+	const WHY := "You couldn't go along with Ada. " + Session.ERRORS.blocked
+	cat.join({ code = ada.camp.about.code, name = "" })
+	await until(func() -> bool: return cat.phase == "playing" and ada.players.has(cat.you), "all at her camp")
+	type(ada, "/party invite @cat")
+	await until(func() -> bool: return cat.party_invites.size() == 1, "invited")
+	type(cat, "/party join ada")
+	await until(func() -> bool: return cat.party.get("members", []).size() == 2, "joins")
+	ada.camp_team.send_out(cat.you, "Cat", true)
+	await until(func() -> bool: return cat.phase == "menu" and ada.party.members.any(func(one: Dictionary) -> bool: return one.inMenu), "kept out, and still in the party")
+	var lines := lines_of(ada).size()
+	type(ada, "/party warp")
+	await says(cat, WHY)
+	is_equal(cat.phase, "menu", "is still in the menu")
+	cat.join({})
+	await until(func() -> bool: return cat.phase == "playing", "at everyone's camp")
+	is_true(WHY not in lines_of(cat), "with a new chat")
+	type(ada, "/party warp")
+	await says(cat, WHY)
+	is_equal([cat.phase, cat.is_moving], ["playing", false], "is still there")
+	is_equal(lines_of(ada).slice(lines).filter(func(line: String) -> bool: return line != "You called your party to this camp"), [], "Ada hears nothing of it")
+	type(ada, "/party disband")
+	await until(func() -> bool: return ada.party.is_empty() and cat.party.is_empty(), "over")
+	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
+	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can come again")
+	cat.leave()
+
+# Whoever doesn't come along by themselves goes after the leader once they want to, also where nobody comes without an invite
+func go_to_the_leader() -> void:
+	const ELSEWHERE := "Ada is at another camp. They can bring you there with /party warp"
+	var own: Dictionary = (await ada.camp_calls.read_own()).camp
+	var details := { name = own.name, isPublic = false, accountsOnly = own.accountsOnly, voice = own.voice, size = own.size, tags = own.tags, island = own.island, seed = own.seed }
+	is_equal(await ada.camp_calls.change_own(details, []), true, "a private camp")
+	cat.join({ code = own.code, name = "" })
+	await until(func() -> bool: return cat.phase == "playing" and ada.players.has(cat.you), "all at her camp")
+	type(ada, "/party invite @cat")
+	await until(func() -> bool: return cat.party_invites.size() == 1, "invited")
+	type(cat, "/party join ada")
+	await until(func() -> bool: return cat.party.get("members", []).size() == 2, "joins")
+	await cat.party_calls.set_comes_along(false)
+	type(cat, "/party go")
+	await says(cat, "Ada is here with you already")
+	type(ada, "/party go")
+	await says(ada, "You lead the party. At a camp, /party warp brings the others to you")
+	cat.leave()
+	await until(func() -> bool: return cat.party.get("members", []).any(func(one: Dictionary) -> bool: return one.name == "Ada" and one.player == null), "goes to the menu")
+	type(cat, "/party go")
+	await says(cat, ELSEWHERE)
+	is_equal(cat.phase, "menu", "and isn't told where")
+	type(ada, "/party warp")
+	await says(cat, "Ada wants everyone at %s. Go there with /party go or under Party" % own.name)
+	is_equal(cat.phase, "menu", "doesn't come along by themselves")
+	type(cat, "/party go")
+	await until(func() -> bool: return cat.phase == "playing" and ada.players.has(cat.you), "but goes there")
+	await says(cat, "You went along with Ada")
+	ada.move_to_camp({})
+	await until(func() -> bool: return Camps.is_hub(ada.camp.about) and cat.party.members.any(func(one: Dictionary) -> bool: return one.name == "Ada" and one.camp and one.camp.code == null), "the leader goes to everyone's camp")
+	type(cat, "/party go")
+	await until(func() -> bool: return Camps.is_hub(cat.camp.about) and ada.players.has(cat.you), "and Cat after her")
+	type(ada, "/party disband")
+	await until(func() -> bool: return ada.party.is_empty() and cat.party.is_empty(), "over")
+	is_equal(await ada.camp_calls.change_own(details.merged({ isPublic = own.isPublic }, true), []), true, "as it was")
+	ada.join({ code = own.code, name = "" })
+	await until(func() -> bool: return ada.phase == "playing" and not Camps.is_hub(ada.camp.about), "and back there")
+	cat.leave()
 
 # Someone in the same party, who is in it until the server has heard of that
 func block_a_member() -> void:

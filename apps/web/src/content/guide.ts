@@ -214,10 +214,15 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
     id: 'people',
     title: 'People',
     commands: [
-      { name: 'whisper', usage: '/w @name hi', about: 'Only they can read it.' },
+      { name: 'whisper', usage: '/w @name hi', about: 'Only they can read it. /msg does the same.' },
       { name: 'reply', usage: '/r hi', about: 'Answers the last whisper.' },
       { name: 'friend', usage: '/friend add @name', about: 'Asks someone to be friends.' },
-      { name: 'party', usage: '/party invite @name', about: 'Asks someone into your party.' },
+      {
+        name: 'party',
+        usage: '/party invite @name',
+        about:
+          'Asks someone into your party. /party go takes you to its leader, and /party warp brings the others to you.',
+      },
       { name: 'partychat', usage: '/pc hi', about: 'Only your party can read it.' },
       { name: 'volume', usage: '/volume @name 50', about: 'Makes their voice louder or quieter, from 0 to 200.' },
     ],

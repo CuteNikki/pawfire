@@ -146,7 +146,7 @@ func become_guest() -> void:
 func _be_guest() -> void:
 	leave_account()
 	if session.lobby.called(): _come_again()
-	elif session.phase != "menu": session.leave()
+	elif session.phase != "menu": session.leave(Session.ERRORS.guest if session.camp.get("about", {}).get("accountsOnly", false) else "")
 
 # The server says that they aren't signed in anymore. Whoever wanted that, here or in another window, leaves the account's characters to it.
 # What it didn't get stays here rather than nowhere.
@@ -195,6 +195,7 @@ func leave_account() -> void:
 	# Somebody else may sit here by now
 	session.chat.clear()
 	session.voice_left.emit(&"party")
+	session.party_calls.run = ""
 	# Whoever looks after the game doesn't anymore. The server shows them to everyone again, and in the air they come down.
 	if session.ghost.flying: session.flying_wanted.emit(false)
 	session.update({
