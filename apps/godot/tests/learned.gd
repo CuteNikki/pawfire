@@ -24,6 +24,7 @@ func run() -> void:
 	await _first_minutes()
 	await _knows_already()
 	await _snowballs()
+	_gets_up()
 	await _everywhere()
 	_keeps_it()
 	ui.queue_free()
@@ -77,9 +78,11 @@ func _first_minutes() -> void:
 	await _settle()
 	is_equal(_pass(60), &"", "that's all of them")
 	someone.goes = &""
+	Learned.master(&"up")
 	is_true(not _row()._has_more(), "nobody waits for more")
 	# Whoever does nothing isn't told for good
 	_start_anew(true)
+	Learned.master(&"up")
 	_row()._went = { &"walk": 0.0, &"run": 0.0 }
 	var seen := {}
 	for i in 600: seen[_pass(0.25)] = true
@@ -112,6 +115,31 @@ func _snowballs() -> void:
 	is_equal(_pass(HintRow.TICK), &"", "and then they know")
 	someone.throws = false
 	UiState.the.change({ &"snowball": &"" })
+
+# A log or the ground says nothing itself about how to get off it again
+func _gets_up() -> void:
+	_start_anew(false)
+	for time in Learned.ENOUGH:
+		someone.plays = ["sit", "lieLeft", "sleep"][time]
+		is_equal(_pass(1), &"", "not at once, time %d" % (time + 1))
+		is_equal(_pass(2), &"up", "how to get up, time %d" % (time + 1))
+		is_equal(_pass(HintRow.UP_LASTS), &"", "for a moment, time %d" % (time + 1))
+		is_equal(_pass(20), &"", "and only once, time %d" % (time + 1))
+		someone.plays = ""
+		_pass(1)
+	someone.plays = "sit"
+	is_equal(_pass(5), &"", "they know by then")
+	_start_anew(false)
+	is_equal(_pass(5), &"up", "someone else doesn't")
+	someone.plays = "wave"
+	is_equal(_pass(HintRow.TICK), &"", "gone once they are up")
+	someone.plays = ""
+	ui.set_device(&"pad")
+	is_equal(HintRow.words(&"up")[1], "Get up", "with a controller")
+	ui.set_device(&"touch")
+	is_equal(HintRow.words(&"up")[1], "Walk to get up", "and for fingers")
+	ui.set_device(&"keys")
+	Learned.master(&"throw")
 
 func _everywhere() -> void:
 	# The world has it otherwise
