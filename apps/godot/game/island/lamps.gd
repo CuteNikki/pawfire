@@ -52,8 +52,9 @@ const PIXELS_EACH := 3
 # see game/light.gdshaderinc. Nothing that's lit and seen through can do without: Godot would draw all of them once for every light,
 # one kind after the other, and where they are in front of each other, that adds up to far too much.
 const ONE_ROUND := 1 << 4
-# The layer of the table that the lamp with shadows stands on, see `_leave_out`
-const OWN_TABLE := 1 << 5
+# The layer of what the lamp with shadows shines through, so close to it that it would only make everything dark: the table that it
+# stands on, see `_leave_out`, and the swim ring of whoever holds one
+const SHINES_THROUGH := 1 << 5
 # The layer of what only these two have shadows of, and the sun has not
 const CASTS := 1 << 6
 # The layers of what's close enough to the fire with shadows for its light and in its shadow, and the same for the lamp. `Near` has things
@@ -172,7 +173,7 @@ var dark := 1.0
 var fire_light := make_light(true)
 var lamp_light := make_light(false)
 var _by_fire := Near.new(BY_FIRE, FIRE_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS))
-var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS | Figure.HAS_LIGHT | OWN_TABLE))
+var _by_lamp := Near.new(BY_LAMP, LAMP_CASTS, LIGHTS, ~(Crowd.SUN_ONLY | Crowd.PLANTS | Figure.HAS_LIGHT | SHINES_THROUGH))
 var picture: ImageTexture
 var numbers := PackedFloat32Array()
 var fire_color := Color(FIRE_COLOR).srgb_to_linear()
@@ -339,7 +340,7 @@ func _leave_out(cast: MeshInstance3D) -> void:
 	if cast == _left_out: return
 	if _left_out: _left_out.layers = 1
 	_left_out = cast
-	if cast: cast.layers = OWN_TABLE
+	if cast: cast.layers = SHINES_THROUGH
 	Near.is_due = true
 
 

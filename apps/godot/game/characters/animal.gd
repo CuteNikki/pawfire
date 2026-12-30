@@ -275,7 +275,7 @@ var has_lamp := false:
 		if value == has_lamp: return
 		has_lamp = value
 		figure.carry_light(value)
-		Lamps.Near.is_due = true
+		_let_light_through()
 ## Whether it's so far away that `FarShadows` has its shadow.
 var is_far := false
 var has_floatie := false:
@@ -665,6 +665,7 @@ func _show_floatie() -> void:
 		_floatie = MeshInstance3D.new()
 		_floatie.mesh = SwimRing.shape()
 		add_child(_floatie)
+		_let_light_through()
 		_color_floatie()
 		_floatie.visible = false
 	# Whoever comes with one has it on already
@@ -687,6 +688,12 @@ func _ring_size() -> float:
 	const PAST := 1.9
 	var left := _ring - 1.0
 	return lerpf(SMALLEST, 1.0, 1.0 + (PAST + 1.0) * left * left * left + PAST * left * left)
+
+
+## Its own lantern would only see the inside of the ring.
+func _let_light_through() -> void:
+	if _floatie: _floatie.layers = Lamps.SHINES_THROUGH if has_lamp else 1
+	Lamps.Near.is_due = true
 
 
 func _color_floatie() -> void: _floatie.material_override = SwimRing.paint(Paints.cloth(look.floatie))
