@@ -1,11 +1,13 @@
-// Other letters and other colors for the name, next to the same paw: bun earlier/wordmarks.ts FOLDER_WITH_TYPEFACES PICTURE OUT letters|colors [FACE]
+// Other letters and other colors for the name, next to the same paw: bun earlier/wordmarks.ts FOLDER_WITH_TYPEFACES PICTURE OUT letters|colors|two [FACE]
+// `two` shows the last two where a logo lives, on the covers for Steam: PICTURE is the folder with their scenes then.
 import * as fontkit from 'fontkit';
 import { chromium } from 'playwright';
 
 import { PAD, PAW, TOES } from '../marks';
 
 const [FACES, PICTURE, OUT, WHAT, CHOSEN = 'fredoka'] = process.argv.slice(2);
-if (!FACES || !PICTURE || !OUT) throw new Error('bun earlier/wordmarks.ts TYPEFACES PICTURE OUT letters|colors [FACE]');
+if (!FACES || !PICTURE || !OUT)
+  throw new Error('bun earlier/wordmarks.ts TYPEFACES PICTURE OUT letters|colors|two [FACE]');
 
 interface Colors {
   title: string;
@@ -103,7 +105,8 @@ const DROP = 'M.12-1.25C.16-.72.72-.4.72.28.72.74.4 1 0 1-.4 1-.72.74-.72.28-.72
 const EM = 200;
 let count = 0;
 /** Letters and paw as one drawing, with a line of the same width around both. */
-function logo({ file, weight, gap = 0 }: (typeof LETTERS)[string], colors: Colors, edge = 13, deep = 8) {
+function logo({ file, weight, gap = 0 }: (typeof LETTERS)[string], colors: Colors, stacked = false) {
+  const [edge, deep] = [13, 8];
   const opened = fontkit.openSync(file.startsWith('/') ? file : `${FACES}/${file}.ttf`) as fontkit.Font;
   const font = weight ? opened.getVariation({ wght: weight }) : opened;
   const has = font.hasGlyphForCodePoint(305);
@@ -122,9 +125,11 @@ function logo({ file, weight, gap = 0 }: (typeof LETTERS)[string], colors: Color
       flame = { x: x + ((minX + maxX) / 2) * scale, y: Math.min(...parts.map(top)) };
     }
     letters += `<path transform="translate(${x} 0)" d="${parts.join('')}"/>`;
-    x += positions[i]!.xAdvance * scale + gap * EM;
+    // The flame needs room next to the f
+    x += positions[i]!.xAdvance * scale + (i === 3 ? gap + 0.03 : gap) * EM;
   });
-  const size = 0.41;
+  x -= gap * EM;
+  const size = stacked ? 0.62 : 0.41;
   const paws = [
     ...TOES.map(
       ([a, b, w, h, turn]) =>
@@ -133,7 +138,9 @@ function logo({ file, weight, gap = 0 }: (typeof LETTERS)[string], colors: Color
     `<path d="${PAD}"/>`,
   ];
   const wide = PAW.width * size;
-  const place = `translate(${-wide - 34 - (PAW.x - PAW.width / 2) * size} ${-440 * size + 3}) scale(${size})`;
+  const place = stacked
+    ? `translate(${x / 2 - PAW.x * size} ${-440 * size - 205}) scale(${size})`
+    : `translate(${-wide - 34 - (PAW.x - PAW.width / 2) * size} ${-440 * size + 3}) scale(${size})`;
   const drop = `<path transform="translate(${flame.x} ${flame.y - 44}) rotate(3) scale(29)" d="${DROP}"/>`;
   const around = colors.line
     ? `<g fill="${colors.line}" stroke="${colors.line}" stroke-width="${edge * 2}" stroke-linejoin="round">${letters}</g>` +
@@ -164,26 +171,51 @@ function logo({ file, weight, gap = 0 }: (typeof LETTERS)[string], colors: Color
     steps(colors.letters, letters, -0.7 * EM, 0.7 * EM, shares) +
     `<g transform="${place}">${mark.join('')}</g>` +
     `<g fill="${colors.flame[0]}">${drop}</g><path transform="translate(${flame.x} ${flame.y - 34}) rotate(3) scale(15)" d="${DROP}" fill="${colors.flame[1]}"/>`;
-  const [left, top] = [-wide - 34 - edge - 4, -218];
-  const box = `${left} ${top} ${x - left + edge + 4} ${218 + 62}`;
+  const [left, top] = stacked ? [-edge - 4, -456] : [-wide - 34 - edge - 4, -218];
+  const box = `${left} ${top} ${x - left + edge + 4} ${62 - top}`;
   const icon = `<svg viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="${colors.icon}"/><g transform="translate(256 262) scale(.72) translate(-256 -268)">${colors.line ? `<g fill="${colors.line}" stroke="${colors.line}" stroke-width="56" stroke-linejoin="round">${paws.join('')}<g transform="translate(0 18)">${paws.join('')}</g></g>` : ''}${mark.join('')}</g></svg>`;
   return { svg: `<svg viewBox="${box}">${inside}</svg>`, icon };
 }
 
-const picture = `data:image/webp;base64,${Buffer.from(await Bun.file(PICTURE).bytes()).toString('base64')}`;
+const inline = async (path: string) =>
+  `data:image/webp;base64,${Buffer.from(await Bun.file(path).bytes()).toString('base64')}`;
+const picture = WHAT === 'two' ? '' : await inline(PICTURE);
 const cell = (title: string, i: number, { svg, icon }: ReturnType<typeof logo>, dark: boolean) =>
   `<section><div class="scene">${svg}</div><div class="plain"><b>${WHAT === 'colors' ? String.fromCodePoint(65 + i) : i + 1}</b><span>${title}</span><div class="small ${dark ? 'on-dark' : ''}">${svg}</div>${icon}</div></section>`;
 const cells =
   WHAT === 'colors'
     ? COLORS.map((colors, i) => cell(colors.title, i, logo(LETTERS[CHOSEN]!, colors), !colors.line))
     : Object.values(LETTERS).map((one, i) => cell(one.title, i, logo(one, NOW), false));
-const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-const page = await browser.newPage({ viewport: { width: 1840, height: 1000 } });
-await page.setContent(`<style>
+
+/** One of the last two on everything a logo is on: covers, lists, upright, the website and the dark menus. */
+async function everywhere(one: (typeof LETTERS)[string]) {
+  const wide = logo(one, NOW);
+  const scene = async (name: string) => `background-image:url(${await inline(`${PICTURE}/steam-${name}.webp`)})`;
+  return `<section class="all"><h1>${one.title}</h1>
+<div class="cover header" style="${await scene('header')}">${wide.svg}</div>
+<div class="row"><div class="cover upright" style="${await scene('library')}">${logo(one, NOW, true).svg}</div>
+<div class="column"><div class="cover list" style="${await scene('behind')}">${wide.svg}</div>
+<div class="cover list tiny" style="${await scene('behind')}">${wide.svg}</div>
+<div class="site">${wide.svg}<i>Download</i><i>News</i></div>
+<div class="menu">${logo(one, { ...NOW, line: '#75608a' }).svg}</div></div></div></section>`;
+}
+const TWO = `body{margin:0;padding:24px;display:grid;grid-template-columns:repeat(2,920px);gap:24px;background:#fff;font:600 22px Nunito,sans-serif;color:#2b2030}
+.all{display:grid;gap:20px}h1{margin:0;font-size:34px}svg{display:block}.cover{background-size:cover;background-position:50%;display:grid;place-items:center;border-radius:12px}
+.header{height:430px;align-items:start}.header svg{width:590px;margin-top:14px}
+.row{display:grid;grid-template-columns:400px 1fr;gap:20px}.upright{height:600px;align-items:start}.upright svg{width:350px;margin-top:34px}
+.column{display:grid;gap:20px;align-content:space-between;justify-items:start}.list{width:462px;height:174px;background-position:50% 78%}.list svg{width:440px}.tiny{width:120px;height:45px;border-radius:4px}.tiny svg{width:114px}
+.site{width:100%;box-sizing:border-box;height:84px;background:#fbeedd;border-radius:12px;display:flex;align-items:center;gap:28px;padding:0 24px}.site svg{width:170px}.site i{font-style:normal}
+.menu{width:100%;height:190px;background:#2b2030;border-radius:12px;display:grid;place-items:center}.menu svg{width:380px}`;
+const SHEET = `
 body{margin:0;padding:20px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:20px;background:#fff;font:500 24px Nunito,sans-serif;color:#2b2030}
 section{border-radius:20px;overflow:hidden;border:2px solid #e8d9c6}
 .scene{height:300px;background:url(${picture}) 50% 60%/cover;display:grid;place-items:center}.scene svg{width:640px;display:block}
 .plain{height:92px;background:#fbeedd;display:flex;align-items:center;gap:18px;padding:0 24px}.plain b{font-size:36px}.plain span{flex:1}
-.plain>svg{width:64px}.small{width:190px;display:grid}.on-dark{background:#453a6b;padding:8px;border-radius:10px}</style>${cells.join('')}`);
+.plain>svg{width:64px}.small{width:190px;display:grid}.on-dark{background:#453a6b;padding:8px;border-radius:10px}`;
+
+const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
+const page = await browser.newPage({ viewport: { width: WHAT === 'two' ? 1912 : 1840, height: 1000 } });
+const shown = WHAT === 'two' ? await Promise.all([LETTERS.dynapuff!, LETTERS.chewy!].map(everywhere)) : cells;
+await page.setContent(`<style>${WHAT === 'two' ? TWO : SHEET}</style>${shown.join('')}`);
 await page.screenshot({ path: OUT, fullPage: true });
 await browser.close();
