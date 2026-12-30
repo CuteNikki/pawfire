@@ -18,7 +18,7 @@ func run() -> void:
 	for phase: String in ["menu", "playing"]:
 		session.phase = phase
 		_starts_anew(phase)
-		_goes(phase)
+		await _goes(phase)
 	session.free()
 
 func _hear(party: Variant, run := "", news: Variant = null) -> void:
@@ -74,3 +74,8 @@ func _goes(phase: String) -> void:
 	session.update({ is_moving = false, party = _party().merged({ leader = "me" }, true) })
 	session.party_calls.go_to_leader()
 	is_equal([_lines(), session.went], [["You're on your way to a camp already", "You lead the party. At a camp, /party warp brings the others to you"], []], phase + ", when there's nowhere to go")
+	# They would learn where that is
+	session.chat.lines = []
+	session.update({ ghost = { hidden = true, flying = false } })
+	is_equal([await session.party_calls.call_all(), _lines()], [false, ["You can't bring your party while nobody can see you"]], phase + ", a leader nobody sees calls nobody")
+	session.update({ ghost = { hidden = false, flying = false } })

@@ -230,6 +230,25 @@ test('whoever was called to a private camp sees where that is, for as long as th
   expect(cleo.party()?.members.map(({ camp }) => camp)).toEqual([null, null, expect.anything()]);
 });
 
+test('a leader who is somewhere without being seen takes nobody along', async () => {
+  const [anna, ben, cleo] = await together('ben', 'cleo');
+  parties.setComesAlong('cleo', false);
+  const ghost = { hidden: true };
+  const there = await go('anna', hidden, anna, () => ghost.hidden);
+  expect(parties.bring('anna')).toBe(false);
+  expect([ben.follows(), cleo.follows()]).toEqual([[], []]);
+  expect(cleo.news()).not.toContain('called');
+  expect(ben.party()?.members[0]).toMatchObject({ camp: null, player: null });
+
+  // Being seen again there calls nobody by itself
+  ghost.hidden = false;
+  await friends.vanish(there.player);
+  expect(ben.follows()).toEqual([]);
+  expect(parties.bring('anna')).toBe(true);
+  expect(ben.follows()).toEqual(['BCDFGH']);
+  expect(cleo.news()).toContain('called');
+});
+
 test('only those in the same party know where the others talk', async () => {
   const [anna, ben] = await together('ben');
   await go('cleo', everyones);

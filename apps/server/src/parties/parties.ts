@@ -256,11 +256,12 @@ export class Parties {
     this.tellInvited(mine.group, account);
   }
 
-  /** Those who come along follow the leader to where they are. */
+  /** Those who come along follow the leader to where they are, but not to where the leader is without being seen. */
   private call({ members }: Group, isAsked = false) {
     const [leader, ...others] = members;
-    const to = leader && this.friends.where(leader.account)?.camp;
-    if (!to) return;
+    const at = leader && this.friends.where(leader.account);
+    const to = at?.camp;
+    if (!leader || !to || at.isHidden?.()) return false;
     const { code, name } = to.about;
     for (const member of others) {
       const { account, comesAlong } = member;
@@ -270,6 +271,7 @@ export class Parties {
       if (comesAlong) visit.send({ type: 'follow', name: leader.name, look: leader.look, camp: { code, name } });
       else if (isAsked) this.tell(account, { kind: 'called', ...faceOf(leader), camp: name });
     }
+    return true;
   }
 
   /** The party that an account leads, if it does. */
@@ -278,11 +280,10 @@ export class Parties {
     return group?.members[0]?.account === account ? group : null;
   }
 
-  /** The leader wants everyone at their camp. False if someone else does. */
+  /** The leader wants everyone at their camp. False if someone else leads, or nobody can see the leader there. */
   bring(account: string) {
     const group = this.ledBy(account);
-    if (!group) return false;
-    this.call(group, true);
+    if (!group || !this.call(group, true)) return false;
     this.tellSeers(group);
     return true;
   }

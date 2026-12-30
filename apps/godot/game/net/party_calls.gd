@@ -125,6 +125,7 @@ func end() -> bool: return await change("POST", "/end")
 func remove(id: String) -> bool: return await change("DELETE", "/members/" + id)
 func promote(id: String) -> bool: return await change("POST", "/members/%s/promote" % id)
 func call_all() -> bool:
+	if session.ghost.hidden: return fail("You can't bring your party while nobody can see you")
 	var worked := await change("POST", "/call")
 	if worked: session.chat.add_line("", "You called your party to this camp")
 	return worked
