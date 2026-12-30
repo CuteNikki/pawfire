@@ -107,6 +107,12 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
           'Your friends and your party, unless you change it. In Settings > Privacy, you choose what they see, and who can whisper to you or invite you. These settings are there once you are signed in.',
       },
       {
+        id: 'discord-status',
+        question: 'What does Discord show about me?',
+        answer:
+          "If you have the program and Discord is open, your Discord profile shows that you play Pawfire, your animal, the camp and how many are there. At camps that everyone can come to, others also get a button to join you. The names of invite-only camps stay secret. In Settings > Privacy, you choose what's shown, or turn it off.",
+      },
+      {
         id: 'delete',
         question: 'How do I delete my account?',
         answer:

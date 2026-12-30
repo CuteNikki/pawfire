@@ -95,7 +95,7 @@ Settings > Graphics has a benchmark that measures how well the game runs. Its re
 
 ## Who else gets data
 
-- **Discord** learns that you sign in to Pawfire. In the game's menu, your browser loads your own picture from Discord, which sees your IP address when it does. Discord's [privacy policy](https://discord.com/privacy) applies there.
+- **Discord** learns that you sign in to Pawfire. In the game's menu, your browser loads your own picture from Discord, which sees your IP address when it does. If you play with the version for computers and Discord runs there too, the game also tells it that you play Pawfire, as which animal, at which camp and how many are there, and Discord shows that in your profile for others to join you. It doesn't tell the name of an invite-only camp unless you turn that on for your own, and Settings > Privacy has switches to tell less or nothing (Art. 6(1)(f) GDPR). Discord's [privacy policy](https://discord.com/privacy) applies there.
 - **GitHub** keeps the version for Windows and Linux. If you use that one, it asks GitHub for updates each time you start it. GitHub sees your IP address then, just like when you download it. GitHub's [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) applies there. We do this so that everyone plays the same version, without the flaws of older ones (Art. 6(1)(f) GDPR).
 - **Other players** get what you show and say in the game, as described above.
 

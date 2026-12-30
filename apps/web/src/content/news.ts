@@ -12,6 +12,12 @@ export interface NewsEntry {
 /** What players got, the newest first. */
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: 'discord-status',
+    date: '2026-12-30',
+    title: 'Hello, Discord',
+    text: "With the program, your Discord profile now shows that you're at Pawfire: your animal, the camp and how many are there. Friends can join you with a button. In Settings > Privacy, you choose what others see, or turn it off.",
+  },
+  {
     id: 'rebuilt',
     date: '2026-12-30',
     title: 'Pawfire, built anew',
@@ -61,12 +67,6 @@ export const NEWS: readonly NewsEntry[] = [
     title: 'Holidays all year',
     text: "Next to Christmas, the island now celebrates Valentine's Day, Easter, Pride, Halloween and New Year. Each comes by itself when it's time. On December 31, look up after dark.",
     film: 'christmas',
-  },
-  {
-    id: 'your-controls',
-    date: '2026-12-26',
-    title: 'Your keys, your thumbs',
-    text: 'Pick your own keys in Settings > Controls. On a phone, choose which thumb walks and how big the buttons are. You can also test your microphone, and make each player louder or quieter.',
   },
   {
     id: 'online',
