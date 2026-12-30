@@ -162,7 +162,7 @@ static func is_question(line: String, who: Dictionary) -> bool:
 	if not line.begins_with(SLASH): return false
 	var command := in_line(line, who)
 	if not command or command.begins_with_name(): return false
-	if command.is_shown: return line == command.path
+	if command.is_shown: return slash.search(line).get_string(1) == line and not line.ends_with(" ")
 	if command.subs: return command.usual != "" and slash.search(line).get_string(3) == ""
 	return command.ask.is_valid() and read(line, who).get("is_question", false)
 

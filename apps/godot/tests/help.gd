@@ -130,6 +130,14 @@ func _by_words() -> void:
 	is_equal([chat._text, chat._hint().get("about")], ["/help xyzzy", HelpOption.NOTHING], "which stays")
 	await _press(KEY_ESCAPE)
 	is_equal(chat._text, "/help", "and is left as any other")
+	# As it's called elsewhere
+	for typed: String in ["/?", "/commands"]:
+		await _types(typed)
+		is_equal([_titles()[0], chat._highlighted(chat._suggested())], ["People", 0], typed)
+		await _press(KEY_ENTER)
+		is_equal([chat._text, _titles()[0]], [typed + " ", "People"], typed + " and Enter")
+		await _press(KEY_ENTER)
+		is_equal(chat._text, "/help people", typed + " leads on")
 
 func _where_they_are() -> void:
 	var names := func(who: Dictionary) -> Array: return HelpOption._groups(who).map(func(group: Dictionary) -> String: return group.name)

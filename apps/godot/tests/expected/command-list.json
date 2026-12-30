@@ -873,7 +873,10 @@
       },
       {
         "about": "What there is, and how it's written",
-        "also": [],
+        "also": [
+          "commands",
+          "?"
+        ],
         "in_menu": true,
         "is_alone": false,
         "is_optional": false,

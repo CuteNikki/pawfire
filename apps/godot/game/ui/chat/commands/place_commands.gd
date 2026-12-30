@@ -7,7 +7,7 @@ static func all() -> Array[Command]: return [
 	# These need the chat out of their way first
 	Command.new("map", [], "Shows the island", { run = func(_asked: Dictionary) -> void: Ui.root.menu.open_map.call_deferred() }),
 	Command.new("respawn", ["stuck"], "Takes you back to the fire", { needs_line = true, run = func(_asked: Dictionary) -> void: Ui.game.respawn() }),
-	Command.new("help", [], "What there is, and how it's written", { example = "party, snow", in_menu = true, is_shown = true, options = [HelpOption.new()] }),
+	Command.new("help", ["commands", "?"], "What there is, and how it's written", { example = "party, snow", in_menu = true, is_shown = true, options = [HelpOption.new()] }),
 ]
 
 static func _tell_camp(_asked: Dictionary) -> void:

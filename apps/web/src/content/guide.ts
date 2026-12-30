@@ -368,7 +368,12 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
       { name: 'invite', about: "Copies the link to the camp you're at." },
       { name: 'map', about: 'Shows the island.' },
       { name: 'respawn', about: "Takes you back to the fire when you're stuck.", also: ['stuck'] },
-      { name: 'help', needs: 'word', about: 'Shows what there is, by groups, or whatever has to do with that word.' },
+      {
+        name: 'help',
+        needs: 'word',
+        about: 'Shows what there is, by groups, or whatever has to do with that word.',
+        also: ['commands', '?'],
+      },
     ],
   },
   {
