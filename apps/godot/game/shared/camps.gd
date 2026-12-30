@@ -61,6 +61,10 @@ static func parse_code(value: Variant) -> String:
 	for letter in code: if not letter in CODE_LETTERS: return ""
 	return code
 
+# What to send when someone changes a part of a camp. It's all in there for older servers, and `changed` says what counts, as the
+# rest may be older than what the camp is like by now.
+static func with_change(about: Dictionary, part: Dictionary) -> Dictionary: return about.merged(part, true).merged({ changed = part.keys() }, true)
+
 # Reads what someone wants their camp to be like, or returns an empty one if something is wrong with it
 static func parse_details(value: Variant) -> Dictionary:
 	if not value is Dictionary: return {}

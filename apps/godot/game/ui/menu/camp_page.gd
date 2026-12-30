@@ -34,7 +34,7 @@ func render() -> Variant:
 	var is_new: bool = state.players.get(state.you, {}).get("isCampModerator") != null
 	return Tabs.of([
 		["Camp", [invite, CampDetails.rows(CampDetails.only(about), Ui.game.change_details, is_owner)]],
-		["Island", H.keyed("%s %d" % [about.island, about.seed], H.view(IslandPicker, { &"island": about.island, &"seed": about.seed, &"is_new": false, &"change": func(picked: Dictionary) -> void: Ui.game.change_details(CampDetails.only(about).merged(picked, true)) }))] if is_owner else null,
+		["Island", H.keyed("%s %d" % [about.island, about.seed], H.view(IslandPicker, { &"island": about.island, &"seed": about.seed, &"is_new": false, &"change": func(picked: Dictionary) -> void: Ui.game.change_details(Camps.with_change(CampDetails.only(about), picked)) }))] if is_owner else null,
 		["Time and weather", sky],
 		["People", [H.view(CampModerators, { &"camp": address, &"name": about.name, &"is_here": true }) if is_new else null, H.view(KeptOutList, { &"camp": address })], 24],
 		["History", H.view(CampHistory, { &"camp": address })] if is_new else null,

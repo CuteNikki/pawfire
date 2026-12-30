@@ -4,6 +4,8 @@ extends "res://tests/checks.gd"
 
 class Asked extends UiExample:
 	var said: Array[String] = []
+	# What a camp should be like
+	var sent: Array[Dictionary] = []
 	# As from a server without camp moderators and histories
 	var is_old := false
 	func read_camp_history(camp: String, before: String) -> Dictionary:
@@ -15,6 +17,12 @@ class Asked extends UiExample:
 	func read_camp_moderators(camp: String) -> Variant:
 		said.append("read camp moderators")
 		return super(camp)
+	func change_details(details: Dictionary) -> void:
+		sent.append(details)
+		super(details)
+	func change_own_camp(details: Dictionary, events: Array) -> bool:
+		sent.append(details)
+		return super(details, events)
 	func read_own_camp() -> Variant:
 		var own: Dictionary = super()
 		if is_old: own.erase("hasTeam")
@@ -32,6 +40,7 @@ func run() -> void:
 	await read_what_is_shown()
 	await tell_players_apart()
 	await change_the_hub()
+	await say_what_changed()
 	await ask_before_removing()
 	await know_old_servers()
 	keep_words_apart()
@@ -91,6 +100,30 @@ func change_the_hub() -> void:
 	UiState.the.change({ &"players": others, &"camp": UiState.the.camp.merged({ mayChange = false }, true) })
 	await settle()
 	is_true(not "Room for" in words() and not "Season" in words(), "nobody else does: %s" % [words()])
+
+# What else is sent along may be older than what the camp is like by then, so the server only takes what's said to have changed
+func say_what_changed() -> void:
+	for page: Dictionary in [H.view(CampPage), H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass })]:
+		await show(page)
+		for label: String in ["Only players with an account", "Voice chat"]:
+			there.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.accessibility_name == label)[0].pressed.emit()
+			await settle()
+		for option: String in ["Everyone", "With an invite", "2", "8", "Quiet", "Chill"]: await press(option)
+		var name_field: SettledField = there.find_children("*", "SettledField", true, false)[0]
+		name_field.settled.emit("Foxes")
+		await settle()
+		await press("Island")
+		await press("Another one")
+		await press("Use this island")
+		await press("Switch")
+		var parts := asked.sent.map(func(one: Dictionary) -> Array: return one.get("changed", []))
+		var told := {}
+		for part: Array in parts: told[",".join(part)] = true
+		is_equal(told.keys(), ["accountsOnly", "voice", "isPublic", "size", "tags", "name", "island,seed"], "only what they changed")
+		for one in asked.sent: is_true(Camps.parse_details(one) != {}, "with everything that older servers need: %s" % [one])
+	asked.sent.clear()
+	ChatTalk.send("/seed 5")
+	is_equal(asked.sent.map(func(one: Dictionary) -> Array: return [one.changed, one.seed]), [[["seed"], 5]], "and the seed from the chat")
 
 func tell_players_apart() -> void:
 	await show([H.view(ModerationPage, { &"go": func() -> void: pass }), H.view(AskingDialog)])

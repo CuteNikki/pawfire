@@ -132,7 +132,7 @@ static func _set_seed(wanted: Variant) -> void:
 	if wanted == null: tell("The seed of this island is %d, and its size is %s" % [about.seed, about.island])
 	# Everyone's stays where it is, also on a server without accounts, where anyone can change the rest
 	elif not about.code: tell("Only owners can, at camps of their own", "error")
-	elif _may_change(): Ui.game.change_details(about.merged({ seed = wanted }, true))
+	elif _may_change(): Ui.game.change_details(Camps.with_change(about, { seed = wanted }))
 
 # Says which camp this is, or goes to the one with that code
 static func _set_camp(code: String) -> void:

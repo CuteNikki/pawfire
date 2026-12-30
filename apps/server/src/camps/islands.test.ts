@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { openSky, randomLook, type CampAbout, type CampDetails } from '@campfire/shared';
+import { openSky, parseClientEvent, randomLook, type CampAbout, type CampDetails } from '@campfire/shared';
 
 import { Camp } from './camp';
 import type { CampStore } from './camp-store';
@@ -111,7 +111,8 @@ test('only the island waits, and nothing else that changes meanwhile is lost', (
   expect(camp.about).toEqual({ ...about, seed: 3, size: 8, name: 'Otters', tags: ['chill'] });
 });
 
-test("a camp's owner gets the last island they picked, from the menu and at the camp, and nobody else picks any", async () => {
+/** Anna's camp, which Ben helps with. */
+async function openAnnas() {
   const clock = { now: 0 };
   const stored = { id: 'id', owner: 'anna', campModerators: ['ben'], about, sky: openSky(0, new Date()) };
   const store = {
@@ -124,6 +125,11 @@ test("a camp's owner gets the last island they picked, from the menu and at the 
   const camps = new Camps(store, true, () => clock.now);
   const camp = await camps.find('BCDFGH');
   if (!camp) throw new Error('There is no camp');
+  return { clock, camps, camp };
+}
+
+test("a camp's owner gets the last island they picked, from the menu and at the camp, and nobody else picks any", async () => {
+  const { clock, camps, camp } = await openAnnas();
   const pickAs = (account: string, seed: number) =>
     camps.changeFrom(camp, account, account, { type: 'details', details: { ...details, island: 'small', seed } });
 
@@ -147,4 +153,35 @@ test("a camp's owner gets the last island they picked, from the menu and at the 
   camp.join('ben', { type: 'join', name: 'Ben', look, camp: 'BCDFGH', browser: null }, () => {}, 'ben');
   camps.changeFrom(camp, 'ben', 'ben', { type: 'details', details: { ...details, name: 'Our corner', seed: 100 } });
   expect(camp.about).toMatchObject({ name: 'Our corner', island: 'small', seed: 20 });
+});
+
+test('what someone changes comes with an old island when the last one waits, and that one still comes', async () => {
+  const { clock, camps, camp } = await openAnnas();
+  /** As the game sends it, which has seen nothing of what changed since the camp opened. */
+  const send = (changes: Partial<CampDetails>) => {
+    const event = parseClientEvent(
+      JSON.stringify({ type: 'details', details: { ...details, ...changes, changed: Object.keys(changes) } }),
+    );
+    if (event?.type !== 'details') throw new Error('It is not read');
+    camps.changeFrom(camp, 'anna', 'anna', event);
+  };
+  camp.join(
+    'anna',
+    { type: 'join', name: 'Anna', look: randomLook(), camp: 'BCDFGH', browser: null },
+    () => {},
+    'anna',
+  );
+  send({ island: 'small', seed: 2 });
+  for (let seed = 3; seed <= 10; seed++) send({ seed });
+  // Twice, as when someone clicks again before the answer
+  for (const change of [{ voice: false }, { size: 8 }, { size: 8 }, { name: 'Foxes' }]) send(change);
+  const [own] = await Promise.all([
+    camps.own('anna', { ...details, tags: ['chill'] }, [], ['tags']),
+    camps.own('anna', { ...details, isPublic: false }, [], ['isPublic']),
+  ]);
+  expect(own).toMatchObject({ camp: { island: 'small', seed: 10 } });
+  clock.now += 30_000;
+  camps.move();
+  const changed: Partial<CampDetails> = { name: 'Foxes', isPublic: false, voice: false, size: 8, tags: ['chill'] };
+  expect(camp.about).toEqual({ ...about, ...changed, island: 'small', seed: 10 });
 });

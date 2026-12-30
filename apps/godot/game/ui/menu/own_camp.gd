@@ -65,7 +65,7 @@ func render() -> Variant:
 	return H.column([
 		Tabs.of([
 			["Camp", [H.view(InviteRow, { &"code": camp.code }) if camp.code else null, CampDetails.rows(CampDetails.only(camp), _change)]],
-			["Island", H.keyed("%s %d" % [camp.island, camp.seed], H.view(IslandPicker, { &"island": camp.island, &"seed": camp.seed, &"is_new": false, &"change": func(picked: Dictionary) -> void: _change(CampDetails.only(_own.camp).merged(picked, true)) }))],
+			["Island", H.keyed("%s %d" % [camp.island, camp.seed], H.view(IslandPicker, { &"island": camp.island, &"seed": camp.seed, &"is_new": false, &"change": func(picked: Dictionary) -> void: _change(Camps.with_change(CampDetails.only(_own.camp), picked)) }))],
 			["Time and weather", H.view(SkySettings, { &"sky": _own.sky, &"now": _now, &"is_patient": true, &"change": _change_sky, &"about": "This is for everyone at the camp, right away." })],
 			["People", [H.view(CampModerators, { &"camp": CampTeamCalls.OWN, &"name": camp.name, &"is_here": false }) if has_team else null, H.view(KeptOutList, { &"camp": CampTeamCalls.OWN })], 24],
 		] + ([["History", H.view(CampHistory, { &"camp": CampTeamCalls.OWN })]] if has_team else []), _tab, _pick),

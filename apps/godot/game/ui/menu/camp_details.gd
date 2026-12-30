@@ -4,7 +4,7 @@ class_name CampDetails
 
 static func rows(details: Dictionary, change: Callable, is_owner := true, is_hub := false) -> Dictionary:
 	var sizes := Camps.HUB_SIZES if is_hub else Camps.CAMP_SIZES
-	var merge := func(part: Dictionary) -> void: change.call(details.merged(part, true))
+	var merge := func(part: Dictionary) -> void: change.call(Camps.with_change(details, part))
 	var name_it := func(typed: String) -> void:
 		var name := Texts.clean_text(typed, Camps.MAX_CAMP_NAME_LENGTH)
 		if name and name != details.name: merge.call({ name = name })

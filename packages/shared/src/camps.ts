@@ -143,3 +143,15 @@ export function parseDetails(value: unknown, sizes: readonly number[] = CAMP_SIZ
   if (found.length > MOST_TAGS) return null;
   return { name: cleaned, isPublic, accountsOnly, voice, size: Number(size), tags: found, island, seed };
 }
+
+const DETAILS = ['name', 'isPublic', 'accountsOnly', 'voice', 'size', 'tags', 'island', 'seed'] as const;
+export type CampDetail = (typeof DETAILS)[number];
+
+/**
+ * Reads which of the details someone changed, as they send all of them, and the rest may be older than what the camp is like by
+ * now. Null from games that don't say it.
+ */
+export function parseChanged(value: unknown): CampDetail[] | null {
+  const changed = (value as { changed?: unknown } | null | undefined)?.changed;
+  return Array.isArray(changed) ? DETAILS.filter((detail) => changed.includes(detail)) : null;
+}

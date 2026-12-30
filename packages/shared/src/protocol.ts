@@ -1,4 +1,13 @@
-import { CAMP_SIZES, HUB_SIZES, parseCode, parseDetails, type CampAbout, type CampDetails } from './camps';
+import {
+  CAMP_SIZES,
+  HUB_SIZES,
+  parseChanged,
+  parseCode,
+  parseDetails,
+  type CampAbout,
+  type CampDetail,
+  type CampDetails,
+} from './camps';
 import { isFood, type Food, type Snack } from './cooking';
 import type { Catch } from './fish';
 import type { FriendNews } from './friends';
@@ -161,7 +170,8 @@ export type ClientEvent =
   /** They are away for a while, or back. The game says so once they move. */
   | { type: 'afk'; on: boolean }
   /** Changes what the camp is like: its name, who can come, and how many. */
-  | { type: 'details'; details: CampDetails }
+  /** `changed` are those they changed, or null from games that don't say it. */
+  | { type: 'details'; details: CampDetails; changed?: CampDetail[] | null }
   /** Changes what time it is for the whole camp. */
   | ({ type: 'time' } & TimeChange)
   /** Picks the weather or the season for the whole camp, which stays until someone lets it go on. */
@@ -472,7 +482,7 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'details': {
       // Which of the sizes a camp can have, only the camp knows
       const details = parseDetails(event.details, [...CAMP_SIZES, ...HUB_SIZES]);
-      return details && { type: 'details', details };
+      return details && { type: 'details', details, changed: parseChanged(event.details) };
     }
     case 'time': {
       const { hour, moves, zone } = event;
