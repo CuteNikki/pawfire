@@ -233,7 +233,10 @@
         left = DRAWS.map((name) => [name, Object.getOwnPropertyDescriptor(gl, name)]);
         for (const name of DRAWS) gl[name] = () => {};
       } else if (!on && left) {
-        for (const [name, before] of left) before ? Object.defineProperty(gl, name, before) : delete gl[name];
+        for (const [name, before] of left) {
+          if (before) Object.defineProperty(gl, name, before);
+          else delete gl[name];
+        }
         left = null;
       }
     },
