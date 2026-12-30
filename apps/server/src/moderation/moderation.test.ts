@@ -258,6 +258,43 @@ describe.skipIf(!url)('moderation', () => {
     expect(JSON.stringify(await sql`SELECT * FROM measures`)).not.toContain('1.2.3');
   });
 
+  test('hateful words from many windows are one line in the list, which stands for all of them', async () => {
+    const windows = ['one', 'two', 'three'];
+    const list = async () => {
+      await Bun.sleep(50);
+      return (await moderation.answer(visitorOf('mod'))).measures;
+    };
+    const tried = async () => (await list()).map((one) => one.tried);
+    const mayWrite = () => windows.map((one) => moderation.mayWrite(one));
+    for (const one of windows) visit('guest', hub, { player: one, browser: one, address: '1.2.3.4' });
+    visit('guest', hub, { player: 'far', browser: 'far', address: '1.2.3.5' });
+    visit('ben', hub, { address: '1.2.3.4' });
+    for (const one of [...windows, 'far', 'ben']) {
+      moderation.silence(one, `from ${one}`);
+      clock.now += 1000;
+    }
+    expect(await tried()).toEqual(['from ben', 'from far', 'from one']);
+    expect(mayWrite()).toEqual([false, false, false]);
+    await moderation.lift(visitorOf('mod'), (await list())[2]?.id ?? '');
+    expect(mayWrite()).toEqual([true, true, true]);
+    expect([moderation.mayWrite('far'), moderation.mayWrite('ben')]).toEqual([false, false]);
+    // After that it's a new one, for an hour each
+    moderation.silence('two', 'two again');
+    moderation.silence('one', 'one again');
+    clock.now += HOUR / 2;
+    moderation.silence('three', 'three again');
+    expect((await tried())[0]).toBe('two again');
+    clock.now += HOUR / 2;
+    moderation.goOn();
+    expect(mayWrite()).toEqual([true, true, false]);
+    // Whoever looks after the game can still end that one
+    const [last] = await list();
+    expect(last?.tried).toBe('three again');
+    await moderation.lift(visitorOf('mod'), last?.id ?? '');
+    expect(mayWrite()).toEqual([true, true, true]);
+    expect(await list()).toHaveLength(5);
+  });
+
   test('whoever looks after the game can quote someone', async () => {
     for (const who of ['mod', 'dev'] as const) {
       visit(who);

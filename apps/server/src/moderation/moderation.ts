@@ -116,6 +116,8 @@ export class Moderation {
   private bans = new Map<string, Taken>();
   /** What else tells banned players apart, by the ids of their bans. Addresses are never written down. */
   private passing: PassingBlocks;
+  /** From where the automatic bans came that are on, by their ids. Only one from each place is in the list. */
+  private automatic = new Map<string, { place: string; isInList: boolean }>();
   /** When someone was last reported, by who did and who it was. */
   private reported = new Map<string, number>();
   /** Those who left a while ago or can't be seen anymore. */
@@ -164,7 +166,7 @@ export class Moderation {
       this.cleanAt = now + CLEAN;
       this.store.clean().catch((error: unknown) => console.error('Deleting what is long over:', error));
     }
-    for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.end(ban);
+    for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.runOut(ban);
     for (const [who, at] of this.reported) if (now - at > REPORTED) this.reported.delete(who);
     for (const [who, at] of this.unseen) if (now - at > SAME_VISIT) this.unseen.delete(who);
     this.left.goOn(now);
@@ -587,8 +589,21 @@ export class Moderation {
     const visits = this.visitsOf(taken);
     // Without anything to know them by, they are still there
     this.begin(taken, here && !visits.includes(here) ? [here] : visits);
+    // They could come from the same place a hundred times, which would leave no room in the list for anything else
+    const place = placeOf(tracesOf(me));
+    const isInList = this.automaticFrom(place).length === 0;
+    this.automatic.set(taken.id, { place, isInList });
+    if (isInList) this.writeDown(taken);
+  }
+
+  /** The automatic bans that are on for whoever wrote something from there. */
+  private automaticFrom(place: string | undefined) {
+    return [...this.automatic].flatMap(([id, one]) => (one.place === place ? (this.bans.get(id) ?? []) : []));
+  }
+
+  private writeDown(ban: Taken) {
     this.store
-      .add(taken)
+      .add(ban)
       .then((ids) => this.fillIn(ids))
       .catch((error: unknown) => console.error('Writing down an automatic ban:', error));
   }
@@ -621,6 +636,7 @@ export class Moderation {
   private end(ban: Taken) {
     const those = this.everyone.filter((one) => this.isAbout(ban, one));
     this.bans.delete(ban.id);
+    this.automatic.delete(ban.id);
     this.passing.clear(ban.id);
     const { measure, reason, note } = ban;
     for (const one of those) {
@@ -633,11 +649,23 @@ export class Moderation {
     }
   }
 
-  /** Ends a ban early. */
+  /** The time of a ban is over. If it was in the list for others from the same place, one of them is now, so that they can be ended. */
+  private runOut(ban: Taken) {
+    const { place, isInList } = this.automatic.get(ban.id) ?? {};
+    this.end(ban);
+    const next = isInList && this.automaticFrom(place).find(({ until }) => until && until.getTime() > this.now());
+    if (!place || !next) return;
+    this.automatic.set(next.id, { place, isInList });
+    this.writeDown(next);
+  }
+
+  /** Ends a ban early, and the others that it's in the list for. */
   async lift(by: Visitor, id: string) {
     const ban = this.bans.get(id);
     if (!ban) return false;
+    const others = this.automaticFrom(this.automatic.get(id)?.place);
     this.end(ban);
+    for (const other of others) if (other.id !== id) this.end(other);
     await this.store.lift(id, await this.nameOf(by));
     return true;
   }
