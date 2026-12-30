@@ -1,4 +1,4 @@
-import { DOUBTFUL, HARMLESS, HATEFUL, IN_PARTS } from './hateful-words';
+import { DOUBTFUL, DOUBTFUL_INSULTS, HARMLESS, HATEFUL, IN_PARTS, INSULTED, INSULTS } from './hateful-words';
 
 /** `clear` for a hateful word that is one for sure, `unclear` for what may be one, and null for everything else. */
 export type Found = 'clear' | 'unclear' | null;
@@ -107,7 +107,7 @@ interface Wanted {
   /** Whether it also counts after other letters, and before them. */
   mayBegin: boolean;
   mayGoOn: boolean;
-  how: 'clear' | 'unclear' | 'parts';
+  how: 'clear' | 'unclear' | 'parts' | 'half';
 }
 
 const wantedOf = (how: Wanted['how']) => (entry: string) => {
@@ -115,9 +115,40 @@ const wantedOf = (how: Wanted['how']) => (entry: string) => {
   const last = 1 << (letters.length - 1);
   return { letters, last, mayBegin: entry.startsWith('*'), mayGoOn: entry.endsWith('*'), how };
 };
+
+/** Two words after each other. */
+interface Pair {
+  halves: string[];
+  how: 'clear' | 'unclear';
+  /** Whether it's the same as one word. */
+  mayJoin: boolean;
+  /** What else may be at the end of it, also with longer letters. */
+  ending: RegExp;
+}
+const isPair = (entry: string) => entry.includes(' ');
+const pairOf = (how: Pair['how']) => (entry: string) => ({
+  halves: entry.split(' '),
+  how,
+  mayJoin: false,
+  ending: /^s*$/,
+});
+const ENDING_OF_GROUP = /^(e*n*|s+|n+e+n+|i+n+(e+n+)?)$/;
+const insultOf = (how: Pair['how']) => (insult: string) =>
+  INSULTED.map((group) => ({ halves: [insult, group], how, mayJoin: true, ending: ENDING_OF_GROUP }));
+const PAIRS: Pair[] = [
+  ...HATEFUL.filter(isPair).map(pairOf('clear')),
+  ...DOUBTFUL.filter(isPair).map(pairOf('unclear')),
+  ...INSULTS.flatMap(insultOf('clear')),
+  ...DOUBTFUL_INSULTS.flatMap(insultOf('unclear')),
+];
+/** What may be between two words that belong together. */
+const GAP = /^[\s_-]+$/;
+
+const HALVES = [...new Set(PAIRS.flatMap(({ halves }) => halves))];
 const WORDS: Wanted[] = [
-  ...HATEFUL.map(wantedOf('clear')),
-  ...DOUBTFUL.map(wantedOf('unclear')),
+  ...HALVES.map(wantedOf('half')),
+  ...HATEFUL.filter((entry) => !isPair(entry)).map(wantedOf('clear')),
+  ...DOUBTFUL.filter((entry) => !isPair(entry)).map(wantedOf('unclear')),
   ...IN_PARTS.map(wantedOf('parts')),
 ];
 const harmless = HARMLESS.map((entry) => ({
@@ -153,6 +184,8 @@ interface Written {
   isLetter: boolean[];
   /** The number of the word it's in, as far as there are spaces or anything else in between. */
   words: number[];
+  /** What is after each of the words. */
+  gaps: string[];
 }
 
 /** The letter in a box or a circle, if it's one. */
@@ -164,7 +197,7 @@ function unboxed(char: string) {
 
 /** Takes a text apart. Without `signs`, those only separate what's around them. */
 function read(text: string, signs: boolean): Written {
-  const written: Written = { letters: [], places: [], isLetter: [], words: [] };
+  const written: Written = { letters: [], places: [], isLetter: [], words: [], gaps: [] };
   const plain = isPlain(text)
     ? text
     : text.replace(ARABIC_FORMS, 'ء').normalize('NFKD').replace(FILLERS, '').replace(MARKS, '').replaceAll('ß', 'ss');
@@ -183,9 +216,10 @@ function read(text: string, signs: boolean): Written {
     else if (box) add(box, true, char.codePointAt(0) === BOXED_B ? PLACES_OF_BOXED_B : undefined);
     else if ((char >= '0' && char <= '9') || (signs && (char in SIGNS || HIDDEN.includes(char)))) add(char, false);
     // The joiner between emojis can't be seen
-    else if (char !== '\u200d' && wasThere) {
-      word++;
+    else if (char !== '\u200d') {
+      if (wasThere) word++;
       wasThere = false;
+      if (word) written.gaps[word - 1] = (written.gaps[word - 1] ?? '') + char;
     }
   }
   return written;
@@ -259,6 +293,12 @@ function isNumber({ letters, words }: Written, from: number, end: number) {
   return run >= NUMBER || longest > NUMBER;
 }
 
+const countGuessed = ({ letters }: Written, from: number, end: number) =>
+  letters.slice(from, end + 1).filter((letter) => HIDDEN.includes(letter)).length;
+/** Whether at least half of it are letters. */
+const hasLetters = ({ isLetter }: Written, from: number, end: number) =>
+  isLetter.slice(from, end + 1).filter(Boolean).length * 2 >= end + 1 - from;
+
 /** Whether the next word is "than". Then it's probably "bigger" with a slip of a finger, as those keys are next to each other. */
 function isCompared({ letters, words }: Written, end: number) {
   const next = words.indexOf((words[end] as number) + 1, end);
@@ -273,7 +313,7 @@ function inWords(written: Written, candidates: Candidates): Found {
   const isTogether = (one: number, next: number) => words[one] === words[next] && isLetter[one] && isLetter[next];
   let found: Found = null;
   for (const { i, wanted } of candidates) {
-    if (wanted.how === 'parts') continue;
+    if (wanted.how !== 'clear' && wanted.how !== 'unclear') continue;
     for (const at of beginnings(written, i)) {
       const isInside = isTogether(at - 1, at);
       if (isInside && !wanted.mayBegin) continue;
@@ -283,13 +323,50 @@ function inWords(written: Written, candidates: Candidates): Found {
       const end = endOf(written, i, at, isEnd);
       if (end < 0 || isHarmless(written, at)) continue;
       const size = end + 1 - at;
-      const guessed = letters.slice(at, end + 1).filter((letter) => HIDDEN.includes(letter)).length;
+      const guessed = countGuessed(written, at, end);
       if (guessed && size - guessed < ENOUGH) continue;
       if (isNumber(written, at, end)) continue;
       // One letter too many may be another word, such as a name, but not two
       const isExact = !isInside && !guessed && size !== wanted.letters.length + 1;
-      const hasLetters = isLetter.slice(at, end + 1).filter(Boolean).length * 2 >= size;
-      if (wanted.how === 'clear' && isExact && hasLetters && !isCompared(written, end)) return 'clear';
+      if (wanted.how === 'clear' && isExact && hasLetters(written, at, end) && !isCompared(written, end))
+        return 'clear';
+      found = 'unclear';
+    }
+  }
+  return found;
+}
+
+/** Looks for two words that are only hateful together. */
+function inPairs(written: Written, candidates: Candidates): Found {
+  const { letters, isLetter, words, gaps } = written;
+  const isThere = new Set(candidates.map(({ i }) => i));
+  let found: Found = null;
+  for (const { halves, how, mayJoin, ending } of PAIRS) {
+    const [first, second] = halves.map((half) => HALVES.indexOf(half)) as [number, number];
+    if (!isThere.has(first) || !isThere.has(second)) continue;
+    for (const at of beginnings(written, first)) {
+      if (words[at - 1] === words[at] && isLetter[at - 1]) continue;
+      let isWhole = false;
+      let last = -1;
+      endOf(written, first, at, (middle) => {
+        const from = middle + 1;
+        const isJoined = words[from] === words[middle];
+        if (isJoined ? !mayJoin : !GAP.test(gaps[words[middle] as number] ?? '')) return false;
+        last = endOf(written, second, from, (one) => {
+          if (words[one] !== words[from]) return false;
+          let after = one + 1;
+          while (words[after] === words[one] && isLetter[after]) after++;
+          const rest = letters.slice(one + 1, after).join('');
+          // Something against them has a hyphen after it, or goes on: "Ausländer-Hetze"
+          isWhole = ending.test(rest) && !(after < words.length && gaps[words[one] as number] === '-');
+          // The "Türkei" isn't more of the same
+          return isWhole || (isJoined && !rest.startsWith('i'));
+        });
+        return last >= 0;
+      });
+      if (last < 0) continue;
+      if (how === 'clear' && isWhole && !countGuessed(written, at, last) && hasLetters(written, at, last))
+        return 'clear';
       found = 'unclear';
     }
   }
@@ -304,7 +381,7 @@ function inWords(written: Written, candidates: Candidates): Found {
 function inPieces(written: Written, candidates: Candidates, since: number) {
   const { words } = written;
   for (const { i, wanted } of candidates) {
-    if (wanted.how === 'unclear') continue;
+    if (wanted.how !== 'clear' && wanted.how !== 'parts') continue;
     for (const at of beginnings(written, i)) {
       if (words[at] === words[at - 1]) continue;
       const isEnd = (end: number) => {
@@ -331,7 +408,9 @@ export function findHateful(text: string, before = ''): Found {
   const candidates = mayHave(written);
   if (candidates.length) {
     const found = inWords(written, candidates);
-    if (found) return found;
+    if (found === 'clear') return found;
+    const together = inPairs(written, candidates) ?? found;
+    if (together) return together;
     if (inPieces(written, candidates, 0)) return 'unclear';
   }
   // Once more without the signs, which may only be between the letters

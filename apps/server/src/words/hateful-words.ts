@@ -9,7 +9,8 @@
  *
  * Everything is in small letters, without accents. Capitals, longer letters (niiigger), digits and signs for letters (n1gg3r),
  * accents, lookalikes from other alphabets and spaces between the letters are found by themselves, see word-filter.ts.
- * A star at the end stands for more letters. With one at both ends, the word also counts in the middle of a longer one.
+ * A star at the end stands for more letters. With one at both ends, the word also counts in the middle of a longer one. With a space, it's
+ * two words after each other, also with a hyphen in between, or for more than one of them ("rag heads").
  */
 
 /** These only ever mean hate. Nobody gets the line, and whoever wrote it can't write for an hour. */
@@ -24,8 +25,7 @@ export const HATEFUL = [
   'nigguz',
   'niglet*',
   'nignog*',
-  'scheissneger*',
-  'drecksneger*',
+  'nig nog',
   'jigaboo*',
   'ниггер*',
   'нигга*',
@@ -33,8 +33,6 @@ export const HATEFUL = [
   'judensau*',
   'judenschwein*',
   'saujude*',
-  'drecksjude*',
-  'scheissjude*',
   // Against gay people
   '*schwuchtel*',
   // Against trans people
@@ -50,25 +48,10 @@ export const HATEFUL = [
   'cameljockey*',
   'kummelturk*',
   'kuemmeltuerk*',
-  'drecksturk*',
-  'dreckstuerk*',
-  'scheissturk*',
-  'scheisstuerk*',
-  'drecksaraber*',
-  'scheissaraber*',
-  'drecksmoslem*',
-  'scheissmoslem*',
   // Against Roma
   'zigeunerpack*',
-  'dreckszigeuner*',
-  'scheisszigeuner*',
   // Against Latino people
   'wetback*',
-  // Against everyone from somewhere else
-  'drecksauslander*',
-  'drecksauslaender*',
-  'scheissauslander*',
-  'scheissauslaender*',
 ];
 
 /**
@@ -110,8 +93,17 @@ export const DOUBTFUL = [
   'spast',
   'spasten',
   'spastis',
-  // Against others. Some are also something sticky, a crack, a zipper, slime, people who like beans or lead camels, or how eyes look.
+  // Against others. Some are also something sticky, a crack, a zipper, slime, a towel, how
+  // eyes look, or people who like beans or are good with camels.
   'gook',
+  'camel jockey',
+  'camel jockies',
+  'rag head',
+  'towel head',
+  'slant eye',
+  'slant eyed',
+  'zipper head',
+  'dune coon',
   'schlitzauge*',
   'chink',
   'chinks',
@@ -134,6 +126,37 @@ export const DOUBTFUL = [
 
 /** These also count in two parts, such as "nig ger", as nobody writes such parts for anything else. */
 export const IN_PARTS = ['nigger', 'niggers', 'nigga', 'niggas', 'chingchong'];
+
+/**
+ * Groups of people that nobody means well after one of the German words in `INSULTS`. That costs an hour, whether it's one word or two:
+ * "Scheißtürke", "scheiß Türken". It has to be the whole word, so "scheiß Türkei-Urlaub" and "scheiß Ausländer-Hetze" are fine.
+ * Not in here: those that are also a country or a team ("Polen", "Russen"), "Schwarze" ("scheiß schwarze Nacht") and "Inder" ("in der"
+ * without the space).
+ */
+export const INSULTS = ['scheis', 'drecks'];
+/** After these, it's only not sent, as there are also horses that are called Araber. */
+export const DOUBTFUL_INSULTS = ['dreckige', 'dreckiger', 'dreckigen'];
+export const INSULTED = [
+  'neger',
+  'jude',
+  'judin',
+  'juedin',
+  'turke',
+  'turkin',
+  'tuerke',
+  'tuerkin',
+  'araber',
+  'moslem',
+  'muslim',
+  'kanake',
+  'kanacke',
+  'asiate',
+  'asiatin',
+  'polacke',
+  'zigeuner',
+  'auslander',
+  'auslaender',
+];
 
 /** Words that look like one from above and are none. A star stands for more letters here, too. */
 export const HARMLESS = [

@@ -87,7 +87,42 @@ describe('hateful words', () => {
       'Schlitzaugen',
     );
     all(null, 'gobbledygook', 'Zigeuner', 'Türke', 'Araber', 'Ausländer', 'gypsy', 'paki', 'spic and span', 'redskins');
-    all(null, 'rag head', 'wet back', 'towel head', 'mud slime', 'kitchen sink', 'despicable', 'cochin chicken');
+    all(null, 'wet back', 'mud slime', 'kitchen sink', 'despicable', 'cochin chicken');
+  });
+
+  test('can be two words', () => {
+    all('clear', 'scheiß Türke', 'du SCHEISS JUDE!', 'drecks Neger', 'Scheiß-Ausländer', 'diese scheiß  Tuerkinnen');
+    all(
+      'clear',
+      'Scheißtürken',
+      'Drecksjude',
+      'sch3iß türk3',
+      'scheis moslems',
+      'Scheiß Asiaten',
+      'nig nog',
+      'nig-nogs',
+    );
+    all('unclear', 'dreckige Juden', 'dreckiger Türke', 'drecksjudensau', 'scheiß J*de', 'rag heads', 'towel head');
+    all('unclear', 'camel jockey', 'camel jockies', 'slant eyed', 'zipper head', 'dune coons');
+    // Something else about them, or nothing at all
+    all(null, 'scheiß Türkei-Urlaub', 'die Scheißtürkei', 'scheiß Ausländer-Hetze', 'scheiß Judenhass', 'Scheiß Judo');
+    all(
+      null,
+      'So ein Scheiß! Türken sind nett',
+      'Scheiß, Juden',
+      'scheißegal, Jude',
+      'dreckige Hände',
+      'dreckige Arbeit',
+    );
+    all(
+      null,
+      'scheiß in der Schule',
+      'scheiß inder Schule',
+      'scheiß schwarze Nacht',
+      'scheiß Polen',
+      'dreckiger Marsianer',
+    );
+    all(null, 'big nog', 'nig noggin', 'rag headband', 'camel and a jockey', 'Jude, scheiß drauf');
   });
 
   test('never cost an hour where it may be a slip of a finger or another word', () => {
