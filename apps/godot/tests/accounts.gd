@@ -283,7 +283,7 @@ func make_friends() -> void:
 	await says(ada, "Cat plays without an account, and needs one to be friends")
 	bee.leave()
 	await until(func() -> bool: return FriendCalls.status_of(ada.friends.friends[0]) == "In the menu", "she went to the menu")
-	is_equal(FriendCalls.status_of(bee.friends.friends[0]), "At Cozier corner", "and sees where her friend is")
+	await until(func() -> bool: return FriendCalls.status_of(bee.friends.friends[0]) == "At Cozier corner", "and sees where her friend is")
 	type(ada, "/w bee are you coming back?")
 	await says(bee, "are you coming back?")
 	is_equal(bee.last_whisper, bee.friends.friends[0].id, "from a friend, in the menu")

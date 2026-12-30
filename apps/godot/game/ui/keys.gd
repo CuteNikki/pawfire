@@ -63,7 +63,12 @@ const NAMES: Dictionary[Key, String] = {
 	KEY_KP_DIVIDE: "Num /",
 	KEY_KP_PERIOD: "Num .",
 	KEY_KP_ENTER: "Num Enter",
+	KEY_ESCAPE: "Escape",
 }
+# As it's on most keyboards, where the whole name is long
+const SHORT: Dictionary[Key, String] = { KEY_ESCAPE: "Esc", KEY_INSERT: "Ins", KEY_DELETE: "Del", KEY_PAGEUP: "PgUp", KEY_PAGEDOWN: "PgDn" }
+# What's drawn on them on most keyboards: see `Prompts.SIGNS`
+const SIGNS: Dictionary[Key, StringName] = { KEY_SHIFT: &"arrow-big-up", KEY_SPACE: &"space", KEY_TAB: &"arrow-right-to-line", KEY_ENTER: &"corner-down-left", KEY_BACKSPACE: &"delete" }
 
 static func is_letter(code: int) -> bool: return code >= KEY_A and code <= KEY_Z
 static func is_pad_number(code: int) -> bool: return code >= KEY_KP_0 and code <= KEY_KP_9
@@ -100,6 +105,8 @@ static func name_of(code: int) -> String:
 		var letter := OS.get_keycode_string(label) if label else ""
 		if letter.length() == 1: return letter.to_upper()
 	return NAMES.get(code, OS.get_keycode_string(code as Key))
+
+static func short_of(code: int) -> String: return SHORT.get(code, name_of(code))
 
 static func of(action: StringName) -> int: return Settings.of(&"keys")[action]
 static func name_for(action: StringName) -> String: return name_of(of(action))

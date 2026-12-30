@@ -124,6 +124,8 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"dead_zone": DEAD_ZONE,
 	# Whether the right stick walks and the left one looks around
 	&"swap_sticks": TYPE_BOOL,
+	# Whose buttons are shown for a controller: one of `Prompts.CONTROLLERS`, or whichever it seems to be
+	&"button_icons": [&"auto", &"xbox", &"xbox_360", &"playstation_5", &"playstation_4", &"playstation_3", &"switch_2", &"switch", &"joy_con_left", &"joy_con_right", &"gamecube", &"wii_u", &"steam_deck", &"steam_controller", &"steam_controller_2015", &"steam_frame"],
 	# The names of keys on the buttons that do the same
 	&"show_keys": TYPE_BOOL,
 	# Whether controllers and phones shake for what shouldn't be missed
@@ -190,7 +192,7 @@ static func _defaults() -> Dictionary[StringName, Variant]:
 	var all: Dictionary[StringName, Variant] = {
 		&"auto_quality": true, &"frames": &"all", &"frames_away": &"all", &"vsync": &"on", &"display": &"window", &"monitor": "", &"performance": &"off", &"time": &"camp", &"weather": &"camp", &"season": &"camp",
 		&"aurora": &"camp", &"brightness": &"usual", &"colors": &"usual", &"theme": &"system", &"text_size": &"usual", &"interface_size": &"100", &"less_motion": false,
-		&"names": &"everyone", &"reverse_look": false, &"swap_sticks": false, &"show_keys": true, &"vibration": true, &"walk_side": &"left",
+		&"names": &"everyone", &"reverse_look": false, &"swap_sticks": false, &"button_icons": &"auto", &"show_keys": true, &"vibration": true, &"walk_side": &"left",
 		&"stick_place": &"thumb", &"always_run": false, &"touch_size": &"usual", &"run": &"hold", &"keys": Keys.USUAL.duplicate(),
 		&"background": &"messages", &"speakers_id": "", &"silenced": [], &"voice": true, &"microphone": &"push", &"party_microphone": &"push", &"microphone_id": "",
 		&"noise_suppression": false, &"echo_cancellation": false,
@@ -324,7 +326,7 @@ const PAGES: Dictionary[StringName, Array] = {
 	],
 	&"privacy": [&"discord", &"discord_camp", &"discord_doing", &"discord_join", &"discord_own", &"discord_animal"],
 	&"controls": [
-		&"sensitivity", &"pad_sensitivity", &"zoom_speed", &"field_of_view", &"run", &"reverse_look", &"dead_zone", &"swap_sticks",
+		&"sensitivity", &"pad_sensitivity", &"zoom_speed", &"field_of_view", &"run", &"reverse_look", &"dead_zone", &"swap_sticks", &"button_icons",
 		&"vibration", &"walk_side", &"stick_place", &"touch_size", &"touch_visibility", &"always_run", &"show_keys", &"keys",
 	],
 }
