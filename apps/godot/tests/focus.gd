@@ -31,6 +31,9 @@ func run() -> void:
 				await create_timer(LOOKS * 3).timeout
 			# There's nothing to press among the catches
 			if page == &"catches": continue
+			if page == &"account":
+				is_equal(_on(), "Back", "%s: nobody signs out by pressing the same button twice" % device)
+				continue
 			is_true(_on() not in ["Back", "Close", ""], "%s: %s begins on %s" % [device, page, _on()])
 	await _question()
 	await _comes_back()

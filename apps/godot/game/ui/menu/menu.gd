@@ -258,19 +258,22 @@ func _focus_soon() -> void:
 
 static func _focus_on(what: Control) -> void: what.grab_focus(Ui.device != &"pad")
 
+# Nobody signs out by pressing the same button twice
+func _first() -> UiButton: return null if page == &"account" and UiState.the.is_signed_in() else find_button(self)
+
 # The first thing there's something to do with. Without any, it's what leads out of there, until the page has been read and has more.
 func focus_first() -> void:
 	const LOOKS := 0.1
 	const MOST := 50
 	if Ui.device == &"touch": return
-	var first := find_button(self)
+	var first := _first()
 	var out := null if first else _find(self, func(one: UiButton) -> bool: return one.accessibility_name in WAYS_OUT)
 	if first or out: _focus_on(first if first else out)
 	if not out: return
 	for i in MOST:
 		await get_tree().create_timer(LOOKS).timeout
 		if not is_instance_valid(out) or not out.has_focus(): return
-		first = find_button(self)
+		first = _first()
 		if not first: continue
 		_focus_on(first)
 		return
