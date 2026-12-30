@@ -11,6 +11,7 @@ func run() -> void:
 			for i in 2: counts[i] += int(spot[3 + i])
 		is_true(counts[0] > 50 and counts[1] > 50, "enough of both: %s" % str(counts))
 	_shelters()
+	_ground_below()
 	_ground_pieces()
 
 # There's snow on the roof of a shelter, but none on the floor, the steps and the benches below it
@@ -39,6 +40,40 @@ func _shelters() -> void:
 				else: floors += 1
 				is_equal(Footing.felt_below(land, Vector3(x, below.height, z), 1.0, null), &"wood", "none below it")
 	is_true(roofs > 50 and floors > 50 and steps > 10, "enough of each: %d, %d, %d" % [roofs, floors, steps])
+
+# None on the ground below a roof without a floor and around a hot spring either, but right next to those there is
+func _ground_below() -> void:
+	const BESIDE := 1.0
+	const AROUND := 12
+	var below := 0
+	var next_to := 0
+	for island: Array in [[&"huge", 153], [&"small", 8], [&"large", 8]]:
+		Here.move_to(island[0], island[1])
+		var land := Here.land
+		var bare := Roofs.bare_below(land)
+		for one in bare:
+			is_true(Roofs.is_under(land, one.x, one.y), "the roof is above it")
+			for i in AROUND:
+				var way := Vector2(sin(i * TAU / AROUND), cos(i * TAU / AROUND))
+				var at := Vector2(one.x, one.y) + way * one.z * 0.8
+				var ground := Vector3(at.x, land.terrain_height(at.x, at.y), at.y)
+				is_true(Roofs.is_under(land, at.x, at.y), "only below the roof")
+				is_true(not Footing.keeps_snow(land, at.x, at.y), "nobody takes snow from below a roof")
+				if Surfaces.surface_at(land, at.x, at.y, ground.y, Footing.ABOVE).height > ground.y + Footing.ABOVE: continue
+				below += 1
+				is_true(Footing.felt_below(land, ground, 1.0, null) != &"snow", "nor walks on any at %s" % ground)
+				at = Vector2(one.x, one.y) + way * (one.z + BESIDE)
+				ground = Vector3(at.x, land.terrain_height(at.x, at.y), at.y)
+				if Roofs.is_under(land, at.x, at.y) or Surfaces.surface_at(land, at.x, at.y, ground.y, Footing.ABOVE).prop: continue
+				if not Footing.ground_at(land, at.x, at.y) in [&"grass", &"sand"] or Footing._is_by_fire(at.x, at.y): continue
+				next_to += 1
+				is_equal(Footing.felt_below(land, ground, 1.0, null), &"snow", "but next to it")
+		for spring in land.springs:
+			for i in AROUND:
+				var far := Spot.SPRING.radius + Terrain.SPRING_MELTS - 0.4
+				var at := Vector2(spring.x + sin(i * TAU / AROUND) * far, spring.z + cos(i * TAU / AROUND) * far)
+				is_true(not Footing.keeps_snow(land, at.x, at.y), "a hot spring melts it")
+	is_true(below > 30 and next_to > 20, "enough of both: %d, %d" % [below, next_to])
 
 # The ground's shader hears of every place without snow in all pieces it reaches, and of fires that burn down there
 func _ground_pieces() -> void:

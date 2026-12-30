@@ -61,6 +61,7 @@ static func felt_below(land: Land, at: Vector3, snow_cover: float, puddles: Pudd
 	# The step of a shelter is hardly higher than the ground
 	if is_on_ground(land, at) and not (prop and prop.kind == &"shelter"):
 		on = &"cloth" if Surfaces.is_under_tent(land, at.x, at.z) else ground_at(land, at.x, at.z)
+		if snow_cover >= DEEP and _is_bare(land, at.x, at.z): snow_cover = 0.0
 	else:
 		if prop: on = PropKinds.KINDS[prop.kind].floor
 		elif land.floor_height(at.x, at.z, at.y + ABOVE) > land.terrain_height(at.x, at.z) or _is_on_bench(land, at): on = &"wood"
@@ -84,13 +85,23 @@ static func felt_at(land: Land, x: float, z: float, on: StringName, snow_cover: 
 	if on == &"dirt" and puddles and puddles.is_in(x, z): return &"puddle"
 	if snow_cover < DEEP or not on or on == &"cloth" or on == &"wetSand" or on == &"dirt" and snow_blown < DEEP: return on
 	# It flies up from rocks and logs as well, where it's too thin for prints
-	var fire := Here.burning_near(x, z)
-	return on if sqrt((x - fire.x) ** 2 + (z - fire.z) ** 2) < MELTED else &"snow"
+	return on if _is_by_fire(x, z) else &"snow"
 
-# Whether snow stays on the ground at a spot, unlike near a fire, where everyone walks, where the waves get to, and on a step
-static func keeps_snow(land: Land, x: float, z: float) -> bool:
+static func _is_by_fire(x: float, z: float, margin := 0.0) -> bool:
 	var fire := Here.burning_near(x, z)
-	if sqrt((x - fire.x) ** 2 + (z - fire.z) ** 2) <= MELTED + SNOW_REACH or not ground_at(land, x, z) in [&"grass", &"sand"]: return false
+	return sqrt((x - fire.x) ** 2 + (z - fire.z) ** 2) < MELTED + margin
+
+# Whether no snow gets to the ground itself, or not within `margin` metres of a spot: below a roof without a floor, and around a
+# hot spring, though it lies on the rocks there
+static func _is_bare(land: Land, x: float, z: float, margin := 0.0) -> bool:
+	for spring in land.springs:
+		if sqrt((x - spring.x) ** 2 + (z - spring.z) ** 2) < Spot.SPRING.radius + Terrain.SPRING_MELTS + margin: return true
+	return Roofs.keeps_bare(land, x, z, margin)
+
+# Whether snow stays on the ground at a spot, unlike near a fire or a hot spring, below a roof, where everyone walks, where the
+# waves get to, and on a step
+static func keeps_snow(land: Land, x: float, z: float) -> bool:
+	if _is_by_fire(x, z, SNOW_REACH) or _is_bare(land, x, z, SNOW_REACH) or not ground_at(land, x, z) in [&"grass", &"sand"]: return false
 	var below := Surfaces.surface_at(land, x, z, land.terrain_height(x, z), ABOVE).prop
 	return not (below and below.kind == &"shelter")
 
