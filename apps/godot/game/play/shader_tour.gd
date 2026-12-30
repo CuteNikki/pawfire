@@ -112,7 +112,8 @@ func run(on: Node, looks := _looks()) -> void:
 	while next >= 0:
 		if shared.has(next): await go(on, gallery, shared[next])
 		shared.erase(next)
-		next = await helpers.next(on)
+		# Whoever is done may take long to end
+		next = await helpers.next(on) if shared else -1
 	helpers.stop()
 	on.tree_exiting.disconnect(helpers.stop)
 	for unit: Unit in shared.values(): await go(on, gallery, unit)
