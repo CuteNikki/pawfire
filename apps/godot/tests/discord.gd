@@ -124,13 +124,13 @@ func what_it_says() -> void:
 	for is_mine: bool in [false, true]:
 		at({ code = CODE, name = "Secret", isPublic = false, size = 4 }, 1, is_mine)
 		said = status.activity()
-		is_equal([said.details, said.party.size, said.has("buttons")], [DiscordStatus.INVITE_ONLY, [2, 4], false], "an invite-only camp stays secret, mine: %s" % is_mine)
+		is_equal([said.details, said.party.size, said.has("buttons")], [CampStatus.INVITE_ONLY, [2, 4], false], "an invite-only camp stays secret, mine: %s" % is_mine)
 		is_true(not JSON.stringify(said).contains(CODE) and not JSON.stringify(said).contains("Secret"), "neither its name nor its code are anywhere")
 	Settings.change({ &"discord_own": true }, false)
 	said = status.activity()
 	is_equal([said.details, said.buttons[0].url], ["Secret", "https://play.pawfire.xyz/join?camp=" + CODE], "unless its owner wants others to come")
 	at({ code = CODE, name = "Secret", isPublic = false, size = 4 }, 1)
-	is_equal(status.activity().details, DiscordStatus.INVITE_ONLY, "but never someone else's")
+	is_equal(status.activity().details, CampStatus.INVITE_ONLY, "but never someone else's")
 	Settings.change({ &"discord_own": false }, false)
 	at({}, 2)
 	Settings.change({ &"discord_join": false }, false)
@@ -210,7 +210,7 @@ func talk() -> void:
 	await play(40)
 	is_equal([fake.shown.size(), fake.pings >= 2], [size, true], "nothing changes, so it's only asked whether it's still there")
 	var lighthouse: Spot = Here.land.spots.filter(func(one: Spot) -> bool: return one.kind == &"lighthouse")[0]
-	is_equal(fake.shown[-1].state, DiscordStatus.AT_CAMP, "nobody knows yet where they are")
+	is_equal(fake.shown[-1].state, CampStatus.AT_CAMP, "nobody knows yet where they are")
 	session.last_pose = Pose.at(Vector3(lighthouse.x + 2, 1, lighthouse.z)).to_message()
 	await until(func() -> bool: return fake.shown[-1].state == "By the lighthouse", "right away after they came")
 	size = fake.shown.size()
@@ -222,7 +222,7 @@ func talk() -> void:
 	session.last_pose = Pose.at(Vector3(3, 1, 3)).to_message()
 	await until(func() -> bool: return fake.shown[-1].state == "Around the campfire", "gone there for longer")
 	Settings.change({ &"discord_doing": false }, false)
-	await until(func() -> bool: return fake.shown[-1].state == DiscordStatus.AT_CAMP, "turned off")
+	await until(func() -> bool: return fake.shown[-1].state == CampStatus.AT_CAMP, "turned off")
 	Settings.change({ &"discord_doing": true }, false)
 	session.last_pose = {}
 	fake.say(DiscordLine.PING, { a = 1 })
