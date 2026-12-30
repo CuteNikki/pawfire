@@ -36,7 +36,7 @@ const CONTROLLERS: Dictionary[StringName, Dictionary] = {
 	&"switch": {
 		&"name": "Nintendo Switch", &"vendor": "057e", &"names": "^(?!.*(wii|gamecube|left joy-con|joy-con.{0,3}\\(l\\)|right joy-con|joy-con.{0,3}\\(r\\))).*(nintendo|switch|joy-con)|^pro controller", &"steam": [8,10],
 		&"buttons": { &"left_stick": ["Left stick", 0], &"right_stick": ["Right stick", 1], &"south": ["B", 3], &"east": ["A", 2], &"west": ["Y", 5], &"north": ["X", 4], &"l1": ["L", 34], &"r1": ["R", 35], &"l2": ["ZL", 43], &"r2": ["ZR", 44], &"left": ["D-pad left", 38], &"right": ["D-pad right", 39], &"up_down": ["D-pad up and down", 40], &"view": ["Minus", 41], &"menu": ["Plus", 42] },
-		&"numbers": "057e2008 057e2009 0f0d00c1 0f0d0092 0f0d00f6 0f0d00dc 0e6f0180 0e6f0181 0e6f0184 0e6f0185 0e6f0186 0e6f0187 0e6f0188 0e6f018b 0e6f018c 0f0d00aa 20d6a712 20d6a713 20d6a714 20d6a715 20d6a716 20d6a718 33dd0001 33dd0002 33dd0003 0f0d00f0",
+		&"numbers": "057e2008 057e2009 0f0d00c1 0f0d0092 0f0d00f6 0f0d00dc 0e6f0180 0e6f0181 0e6f0184 0e6f0186 0e6f0187 0e6f0188 0e6f018b 0e6f018c 0f0d00aa 20d6a712 20d6a713 20d6a714 20d6a715 20d6a716 20d6a718 33dd0001 33dd0002 33dd0003 0f0d00f0",
 	},
 	&"joy_con_left": {
 		&"name": "Left Joy-Con, sideways", &"vendor": "", &"names": "left joy-con|joy-con.{0,3}\\(l\\)", &"steam": [],
@@ -51,7 +51,7 @@ const CONTROLLERS: Dictionary[StringName, Dictionary] = {
 	&"gamecube": {
 		&"name": "Nintendo GameCube", &"vendor": "", &"names": "gamecube", &"steam": [],
 		&"buttons": { &"left_stick": ["Stick", 45], &"right_stick": ["C stick", 52], &"south": ["A", 2], &"east": ["X", 4], &"west": ["B", 3], &"north": ["Y", 5], &"l1": ["ZL", 43], &"r1": ["Z", 53], &"l2": ["L", 54], &"r2": ["R", 55], &"left": ["D-pad left", 56], &"right": ["D-pad right", 57], &"up_down": ["D-pad up and down", 58], &"view": ["Minus", 41], &"menu": ["Start", 59] },
-		&"numbers": "057e0337 00791843 00791844 00791846 05e30681 09268888 1a34f705 057e2073 20d6a711",
+		&"numbers": "057e0337 00791843 00791844 00791846 05e30681 09268888 1a34f705 057e2073 0e6f0185 20d6a711",
 	},
 	&"wii_u": {
 		&"name": "Wii U", &"vendor": "", &"names": "wii ?u|wii remote pro controller", &"steam": [],

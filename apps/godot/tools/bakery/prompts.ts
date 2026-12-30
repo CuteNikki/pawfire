@@ -163,9 +163,9 @@ const CONTROLLERS: Record<string, Controller> = {
       l2: ['Nintendo Gamecube/gamecube_trigger_l', 'L'], r2: ['Nintendo Gamecube/gamecube_trigger_r', 'R'],
       menu: ['Nintendo Gamecube/gamecube_button_start', 'Start'],
     },
-    // The adapters that SDL knows, the one for Switch 2, and one by PowerA. That shares its numbers with their controller for Switch, but
-    // SDL goes by the letters of both.
-    numbers: ['057e0337', '00791843', '00791844', '00791846', '05e30681', '09268888', '1a34f705', '057e2073', '20d6a711'],
+    // SDL's list of them: adapters, the one for Switch 2, one by PDP, and one by PowerA. That shares its numbers with their controller for
+    // Switch, but SDL goes by the letters of both.
+    numbers: ['057e0337', '00791843', '00791844', '00791846', '05e30681', '09268888', '1a34f705', '057e2073', '0e6f0185', '20d6a711'],
     names: 'gamecube',
   },
   wii_u: {
