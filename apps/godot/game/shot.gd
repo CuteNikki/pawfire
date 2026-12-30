@@ -5,7 +5,7 @@ extends Node
 static var spec: Dictionary = read()
 
 static func read() -> Dictionary:
-	for argument in OS.get_cmdline_user_args():
+	for argument in Arguments.given():
 		if argument.begins_with("--shot="): return JSON.parse_string(argument.trim_prefix("--shot="))
 	return {}
 

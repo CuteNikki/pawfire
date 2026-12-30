@@ -5,10 +5,9 @@ extends RefCounted
 # player's, where Godot finds it once something is drawn with that shader. Without them, or if anything about them doesn't work, it only
 # takes longer.
 
-const Start := preload("res://start.gd")
 # Their folder, and what's in it besides those of their own: the numbers of the shaders that one of them has begun with, and of those that
 # are done
-const HOME := "user://helpers"
+const HOME := "user://" + Arguments.HELPERS
 const TAKEN := "taken"
 const DONE := "done"
 # How many there are at most, as more of them only wait for this one in the end, and how much memory there has to be for each, in bytes
@@ -40,7 +39,7 @@ var _running: Array[int] = []
 var _given: Dictionary[String, bool] = {}
 
 static func how_many() -> int:
-	for argument in OS.get_cmdline_user_args(): if argument.begins_with(WANTED): return argument.trim_prefix(WANTED).to_int()
+	for argument in Arguments.given(): if argument.begins_with(WANTED): return argument.trim_prefix(WANTED).to_int()
 	if OS.get_name() not in TRIED: return 0
 	@warning_ignore("integer_division")
 	return clampi(mini(OS.get_processor_count() / 2, int(OS.get_memory_info().available / ROOM)), 0, MOST)
@@ -76,7 +75,7 @@ static func _arguments() -> PackedStringArray:
 	if OS.has_feature("editor"): arguments.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	# Windows would have it on the taskbar if it didn't belong to this one
 	if OS.get_name() == "Windows": arguments.append_array(["--wid", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))])
-	arguments.append_array(["--", Start.HELPS + OS.get_user_data_dir()])
+	arguments.append_array(["--", Arguments.HELPS + OS.get_user_data_dir()])
 	# From the same version as this one
 	if Engine.has_meta(ProgramStart.PACK): arguments.append(ProgramStart.PACK_ARGUMENT + str(Engine.get_meta(ProgramStart.PACK)))
 	return arguments

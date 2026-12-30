@@ -234,7 +234,7 @@ func _init() -> void:
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else OldSettings.find()
 	values = read(saved)
 	# Only for this time: -- --settings={"season":"fall"}
-	for argument in OS.get_cmdline_user_args():
+	for argument in Arguments.given():
 		if argument.begins_with("--settings="): values = read(values.merged(JSON.parse_string(argument.trim_prefix("--settings=")), true))
 
 static func of(name: StringName) -> Variant: return the.values[name]

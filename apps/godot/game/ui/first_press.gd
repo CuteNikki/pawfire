@@ -9,7 +9,7 @@ signal came
 # Tools that play the game in a browser begin with this, as nobody is there to press anything
 const BY_ITSELF := "--begins"
 
-static func is_needed() -> bool: return OS.has_feature("web") and not BY_ITSELF in OS.get_cmdline_user_args()
+static func is_needed() -> bool: return OS.has_feature("web") and not BY_ITSELF in Arguments.given()
 
 static func come(parent: Node) -> void:
 	if not is_needed(): return

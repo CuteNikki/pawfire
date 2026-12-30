@@ -42,7 +42,7 @@ func _init(its_session: Session) -> void:
 	line.only = _argument()
 
 static func _argument() -> String:
-	for argument in OS.get_cmdline_user_args(): if argument.begins_with(ARGUMENT): return argument.trim_prefix(ARGUMENT)
+	for argument in Arguments.given(): if argument.begins_with(ARGUMENT): return argument.trim_prefix(ARGUMENT)
 	return ""
 
 # Only in the finished game, so that nobody's friends see someone trying something

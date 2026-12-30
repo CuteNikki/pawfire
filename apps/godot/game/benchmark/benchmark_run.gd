@@ -159,7 +159,7 @@ func _play_all(chosen: Dictionary) -> void:
 	if _begin(BenchmarkScenes.for_costs().name): await _find_costs()
 
 static func _wanted_words() -> PackedStringArray:
-	for argument in OS.get_cmdline_user_args(): if argument.begins_with(ONLY): return argument.trim_prefix(ONLY).split(",", false)
+	for argument in Arguments.given(): if argument.begins_with(ONLY): return argument.trim_prefix(ONLY).split(",", false)
 	return str(JavaScriptBridge.eval(ONLY_IN_PAGE, true)).split(",", false) if OS.has_feature("web") else PackedStringArray()
 
 # Goes on with the next step, unless it's over

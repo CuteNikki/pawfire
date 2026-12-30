@@ -113,7 +113,7 @@ func go_to(path: String) -> void: window.location.assign(path)
 # with an argument, such as -- --camp=BCDFGH
 func take_parameter(called: String) -> String:
 	if not window:
-		for argument in OS.get_cmdline_user_args(): if argument.begins_with("--%s=" % called): return argument.get_slice("=", 1)
+		for argument in Arguments.given(): if argument.begins_with("--%s=" % called): return argument.get_slice("=", 1)
 		return ""
 	var location: JavaScriptObject = window.location
 	var taken := ""

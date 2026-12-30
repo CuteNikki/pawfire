@@ -9,8 +9,10 @@ it still works, just without what Steam adds.
    SteamPipe > Depots. There's one depot for Windows and one for Linux, each only for its system. 480 is Steam's own test app: the game runs
    with it, but can't be uploaded.
 2. Launch options, under Installation > General: `Pawfire.exe` for Windows, and `Pawfire.x86_64` for Linux + SteamOS. No arguments.
-3. On the same page, switch on "Use launch command line". Friends then join without Steam asking about arguments first, and nobody can start
-   the game with others.
+3. On the same page, switch on "Use launch command line". **The game isn't safe without it:** what a friend's "Join game" starts it with could be
+   anything then. The game itself only takes the camp from that (`game/arguments.gd`), but Godot's own arguments still work, such as `--log-file` and
+   `--write-movie`, which write to any file. With the setting, none of it gets to the program, and only the game reads which camp it is. Friends also join
+   without Steam asking them about arguments first.
 4. Under Installation > Linux Runtime, pick the newest one. The voice chat needs glibc 2.38, which older ones don't have.
 5. Under Community > Rich Presence, upload `presence.vdf`. Without it, friends see that someone plays, but not where.
    [Steam's test page](https://steamcommunity.com/dev/testrichpresence) says what it makes of your own status.

@@ -7,6 +7,8 @@ const START := "res://start.tscn"
 # Somewhere else to get them from, or `none`. The helpers of a program (`ShaderHelpers`) are told which version that one has.
 const FROM := "--updates="
 const PACK := "--pack="
+# Steam's version only takes some arguments, and none of these. There are no updates either, so nothing of the game can be there too early.
+const ARGUMENTS := "res://game/arguments.gd"
 # These only try something, and that with the version they came with
 const TRYING: Array[String] = ["--server=", "--scene="]
 # Tells the game which file it's from, and nothing if that's the program's own: ProgramStart
@@ -67,7 +69,8 @@ func _grow() -> void:
 	window.move_to_center()
 
 static func _argument(name_: String) -> String:
-	for argument in OS.get_cmdline_user_args(): if argument.begins_with(name_): return argument.trim_prefix(name_)
+	var all: PackedStringArray = load(ARGUMENTS).given() if OS.has_feature("steam") else OS.get_cmdline_user_args()
+	for argument in all: if argument.begins_with(name_): return argument.trim_prefix(name_)
 	return ""
 
 func _looks() -> bool:

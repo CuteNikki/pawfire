@@ -14,7 +14,6 @@ func run() -> void:
 	await tickets()
 	presence()
 	await invitations()
-	servers()
 
 func clear(folder: String) -> void:
 	for inside in DirAccess.get_directories_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray(): clear(folder.path_join(inside))
@@ -157,8 +156,3 @@ func invitations() -> void:
 	await process_frame
 	steam.free()
 	clear(FOLDER)
-
-# With Steam, nobody can have a friend start the game with a server of theirs
-func servers() -> void:
-	for address: String in ["http://127.0.0.1:4000", "http://localhost:3002", "http://localhost"]: is_true(ServerAddress.is_here(address), "here: " + address)
-	for address: String in ["https://example.com", "http://127.0.0.1.example.com", "http://localhost@example.com", "http://localhost:1@example.com", "http://localhost:80/x", "x http://localhost"]: is_true(not ServerAddress.is_here(address), "not here: " + address)

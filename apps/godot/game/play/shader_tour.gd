@@ -49,7 +49,7 @@ var _all := 1.0
 var _from := 0
 
 static func is_due() -> bool:
-	if ALWAYS in OS.get_cmdline_user_args(): return true
+	if ALWAYS in Arguments.given(): return true
 	if OS.has_feature("web") or OS.has_feature("editor") or DisplayServer.get_name() == "headless" or Pipelines.are_needed(): return false
 	if _due < 0: _due = int(_done_before() != PackedStringArray([_driver(), _shaders()]))
 	return _due == 1

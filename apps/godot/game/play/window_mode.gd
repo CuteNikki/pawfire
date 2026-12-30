@@ -35,7 +35,7 @@ static func start(window: Window) -> void:
 	window.min_size = _points(SMALLEST)
 	window.size_changed.connect(_note.bind(window))
 	_note(window)
-	if window.mode != Window.MODE_WINDOWED or "--resolution" in OS.get_cmdline_args(): return
+	if window.mode != Window.MODE_WINDOWED or Arguments.has_size(): return
 	if window.size != _fitting(window, window.size) or not _is_on_a_screen(window): _place(window, window.size)
 
 static func _is_on_a_screen(window: Window) -> bool:

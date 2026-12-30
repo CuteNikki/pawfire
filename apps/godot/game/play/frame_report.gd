@@ -34,7 +34,7 @@ static func take() -> Dictionary[StringName, int]:
 	_spent = {}
 	return spent
 
-static func is_wanted() -> bool: return ARGUMENT in OS.get_cmdline_user_args()
+static func is_wanted() -> bool: return ARGUMENT in Arguments.given()
 
 func _process(seconds: float) -> void:
 	_times.append(seconds * 1000)
