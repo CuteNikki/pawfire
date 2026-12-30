@@ -18,13 +18,16 @@ export interface Left {
   who: string | null;
   whom: Whom;
   address: string | null;
+  /** The numbers of the last lines before they came and before they left. They could read those in between. */
+  from: number;
+  until: number;
   /** When they left. */
   at: number;
 }
 
 /** How long someone can still be reported after they left, in ms. The privacy policy says it, so change it there as well. */
 export const KEPT = 3 * 60_000;
-/** How many lines of all who left are kept until then, and how many are left once there were more. */
+/** How many lines of all who left are kept until then, where everyone counts like one more, and how many are left once there were more. */
 export const MOST_KEPT = 10_000;
 const ROOM = 9000;
 
@@ -37,13 +40,13 @@ interface Group {
   all: Left[];
 }
 
-const sizeOf = ({ lines }: Left) => lines.values().reduce((sum, { length }) => sum + length, 0);
+const sizeOf = ({ lines }: Left) => lines.values().reduce((sum, { length }) => sum + length, 1);
 const fullest = <Of>(sizes: Map<Of, number>) => [...sizes].reduce((most, one) => (one[1] > most[1] ? one : most));
 
 /** Those who left a while ago, for them to be reported. If it's too much, whoever filled it has the least of it left. */
 export class Kept {
   private groups = new Map<Camp, Map<string, Group>>();
-  /** How many lines there are of all of them. */
+  /** How many lines there are of all of them, and everyone counts like one. */
   many = 0;
 
   add(one: Left) {

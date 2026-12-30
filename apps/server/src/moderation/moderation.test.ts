@@ -447,6 +447,31 @@ describe.skipIf(!url)('moderation', () => {
       expect(await lines()).toEqual([['you smell']]);
     });
 
+    test('can report what they read before they lost the connection, and nobody else can say that they were them', async () => {
+      visit('mod');
+      visit('anna');
+      visit('guest', hub, { browser: 'guests' });
+      visit('ben');
+      moderation.hear('ben', 'all of you', null);
+      moderation.hear('ben', 'you smell', 'anna');
+      moderation.hear('ben', 'you too', 'guest');
+      leave('anna');
+      leave('guest');
+      moderation.hear('ben', 'she is gone', null);
+      visit('anna', hub, { player: 'anna2' });
+      visit('guest', hub, { player: 'guest2', browser: 'guests' });
+      visit('guest', hub, { player: 'someone else', browser: 'another' });
+      moderation.hear('ben', 'you again', 'anna2');
+      moderation.hear('ben', 'hello', null);
+      for (const from of [people.anna, 'guests', 'another'])
+        expect(await moderation.report(from, 'ben', because)).toBe('done');
+      expect(await lines()).toEqual([
+        ['all of you', 'you smell', 'you again', 'hello'],
+        ['all of you', 'you too', 'hello'],
+        ['hello'],
+      ]);
+    });
+
     test('has nothing kept that nobody else could read', async () => {
       visit('ben');
       for (let i = 0; i < 12; i++) moderation.hear('ben', 'x', null);
@@ -463,7 +488,6 @@ describe.skipIf(!url)('moderation', () => {
       visit('ben');
       visit('mod');
       moderation.handle('mod', { type: 'ghost', hidden: true });
-      expect(await moderation.report(people.anna, 'mod', because)).toBe('gone');
       moderation.handle('mod', { type: 'ghost', hidden: false });
       moderation.hear('mod', 'hello', null);
       moderation.handle('mod', { type: 'ghost', hidden: true });

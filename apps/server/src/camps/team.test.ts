@@ -113,8 +113,8 @@ describe.skipIf(!url)('those who look after a camp', () => {
     camp.join(who, { type: 'join', name: who, look, camp: null, browser: null }, send, visitor?.id ?? null);
     const close = (closed: number, why: string) => {
       Object.assign(seen, { closed, why });
-      camp.leave(who);
       moderation.leave(who);
+      camp.leave(who);
     };
     moderation.enter({ player: who, visitor, name: who, look, browser: `${who}s`, address: null, camp, send, close });
     return {
@@ -335,13 +335,17 @@ describe.skipIf(!url)('those who look after a camp', () => {
     await visit('ben');
     await pick('anna', 'ben');
     const staff = await visit('staff');
+    const cleo = await visit('cleo');
     expect(await sendOut('ben', 'staff')).toBe('staff');
     staff.does({ type: 'ghost', hidden: true });
+    moderation.leave('cleo');
+    cleo.camp.leave('cleo');
     const report = { reason: 'spam', note: '' } as const;
-    for (const player of ['staff', 'nobody']) {
+    // Just like someone who left, who can still be reported for a while
+    for (const player of ['staff', 'cleo', 'nobody']) {
       expect([await sendOut('anna', player), await sendOut('ben', player, true)]).toEqual(['gone', 'gone']);
       expect(await pick('anna', player)).toBe('gone');
-      expect(await moderation.report(people.anna, player, report)).toBe('gone');
+      expect(await moderation.report(people.anna, player, report)).toBe(player === 'nobody' ? 'gone' : 'done');
     }
     expect(staff.seen.closed).toBeNull();
     expect(await team.placeOf(people.staff, code)).toBeNull();

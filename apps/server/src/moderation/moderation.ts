@@ -49,6 +49,8 @@ interface Visit extends Presence {
   lines: Lines;
   /** The number of the last line before they came, which they couldn't read. */
   from: number;
+  /** Their account was deleted, so nothing is kept of them. */
+  isDeleted: boolean;
 }
 
 const HOUR = 60 * 60_000;
@@ -281,7 +283,7 @@ export class Moderation {
 
   /** Someone came to a camp. */
   enter(presence: Presence) {
-    const visit: Visit = { ...presence, lines: new Map(), from: this.said };
+    const visit: Visit = { ...presence, lines: new Map(), from: this.said, isDeleted: false };
     this.visits.set(visit.player, visit);
     if (!this.check(visit) || !visit.visitor?.role) return;
     visit.camp.setRole(visit.player, visit.visitor.role);
@@ -348,20 +350,22 @@ export class Moderation {
   }
 
   /**
-   * Whoever is gone can still be reported for a while, so that nobody gets out of it by coming back. It's the same for those who can't be
+   * Whoever is gone can still be reported for a while, so that nobody gets out of it by coming back, and can report what they read
+   * themselves once they are back. It's the same for those who can't be
    * seen from now on, as nobody may notice a difference. Those who already couldn't be are long gone for everyone.
    */
   private keep(visit: Visit) {
-    const { player, camp, lines, address } = visit;
-    if (!lines.size || camp.isHidden(player)) return;
-    this.left.add({ player, camp, lines, address, who: whoIs(visit), whom: whomOf(visit), at: this.now() });
+    const { player, camp, lines, address, from } = visit;
+    if (visit.isDeleted || camp.isHidden(player)) return;
+    const [who, whom] = [whoIs(visit), whomOf(visit)];
+    this.left.add({ player, camp, lines, address, who, whom, from, until: this.said, at: this.now() });
     visit.lines = new Map();
   }
 
   /** An account is deleted, and with it what was written with it. */
   forget(account: string) {
     this.left.forget(account);
-    for (const visit of this.visits.values()) if (visit.visitor?.id === account) visit.lines = new Map();
+    for (const visit of this.visits.values()) if (visit.visitor?.id === account) visit.isDeleted = true;
   }
 
   /** Sends someone away who can't play, and tells the others what they can't do. */
@@ -573,13 +577,16 @@ export class Moderation {
     if (this.reported.has(pair)) return 'often';
     this.reported.set(pair, this.now());
     // Only what they could read themselves
-    const visits = [...this.left.at(camp).filter(isThem), ...(other ? [other] : [])];
+    const left = this.left.at(camp);
+    const visits = [...left.filter(isThem), ...(other ? [other] : [])];
+    // Also what they read before they lost the connection. Nobody else knows their account or what their browser goes by.
+    const mine = [...left.filter((one) => one.who === from), { ...me, until: Infinity }];
     const inOrder = (lines: Line[]) => lines.toSorted((one, next) => one.number - next.number);
-    const linesTo = (to: string | null) =>
-      inOrder(visits.flatMap(({ lines }) => lines.get(to) ?? []).filter(({ number }) => number > me.from)).slice(
-        -LINES,
-      );
-    const lines = inOrder([...linesTo(null), ...linesTo(me.player)]).map(({ text }) => text);
+    const linesTo = (all: (string | null)[]) =>
+      inOrder(visits.flatMap(({ lines }) => all.flatMap((to) => lines.get(to) ?? [])));
+    const forAll = linesTo([null]).filter(({ number }) => mine.some((one) => one.from < number && number <= one.until));
+    const forMe = linesTo(mine.map((one) => one.player));
+    const lines = inOrder([...forAll.slice(-LINES), ...forMe.slice(-LINES)]).map(({ text }) => text);
     try {
       const id = await this.store.addReport(whom, because, me.name, camp.about.name, lines);
       if (because.reason === 'voice' && other) this.onVoiceReport(id, other, me);
