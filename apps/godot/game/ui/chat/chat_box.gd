@@ -31,8 +31,6 @@ var _has_moved := false
 var _seen := {}
 # What was sent before, to go through with the arrows
 var _sent := SentLines.new()
-# Whether what's picked changes along with the line in the field, and not because the player picked it
-var _is_putting := false
 # Whether the player has typed something of the text, and not only brought it back
 var _has_typed := false
 # The text for which the suggestions were closed
@@ -65,12 +63,11 @@ func mounted() -> void:
 func _hear(name: StringName) -> void:
 	ChatTalk.keep_up(name)
 	if name in [&"players", &"friends", &"party"]: _sent.keep_up(ChatTalk.found_again)
-	if name in [&"whisper_to", &"to_party"] and not _is_putting and not ChatTalk.is_keeping_up:
-		_has_picked()
-		_is_for_other()
-	# The player picked it just now, so what's there already is for this party
-	if name in [&"chat_opened", &"to_party"] and UiState.the.to_party and _text: ChatTalk.begun_in = UiState.the.party.get("id", "")
-	if name == &"chat_opened": open()
+	# The player picked someone just now, whom what's there already is for as well
+	if name == &"chat_opened":
+		ChatTalk.has_picked()
+		ChatTalk.follow(_text)
+		open()
 	if name == &"chat": _look_for_list()
 	if name != &"account": return
 	# Nor is anything they sent before for whoever has another account, or none
@@ -104,7 +101,6 @@ func open(text := "") -> void:
 	if text and text != _text:
 		_text = text
 		_end_walk()
-		ChatTalk.is_message = false
 		_forget()
 		_seen.clear()
 		if is_open:
@@ -130,7 +126,7 @@ func close(is_sent := false) -> void:
 	if not is_open: return
 	is_open = false
 	_list = -1
-	if not _text: _is_for_other()
+	if not _text: ChatTalk.begun_in = null
 	# It's gone with the next frame, unless someone opens the chat again before that
 	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
@@ -150,8 +146,9 @@ func _input(event: InputEvent) -> void:
 
 # --- Typing
 
-# Whether there's something for whoever is picked, sent or not. Commands say themselves whom they are for.
-func has_message() -> bool: return _text.strip_edges() != "" and not ChatTalk.is_command(_text)
+# Whether there's something for whoever is picked, sent or not. Commands say themselves whom they are for, but nothing that's typed for only
+# someone may end up without them.
+func has_message() -> bool: return _text.strip_edges() != "" and (ChatTalk.is_private() or not Commands.is_command(_text))
 
 # Only what the player types counts as writing, not that they look at what they sent before, nor that something else is drawn anew
 func _tell_writing() -> void:
@@ -163,9 +160,11 @@ func _tell_writing() -> void:
 
 func _type(text: String) -> void:
 	if text != _text:
-		# Whoever writes on after a name still means the same one
-		var meant := _meant() if _text and text.begins_with(_text) else {}
-		if text.get_slice(" ", 0) != _text.get_slice(" ", 0): _seen.clear()
+		# As long as their name is there, it's about the same one
+		var is_other := text.get_slice(" ", 0) != _text.get_slice(" ", 0)
+		var meant := {} if is_other else _meant()
+		if not Mentions.is_in(text, meant): meant = {}
+		if is_other: _seen.clear()
 		_text = text
 		_forget()
 		ChatTalk.meant = meant
@@ -184,9 +183,8 @@ func _hear_typed(text: String) -> void:
 func _take_reader() -> void:
 	ChatTalk.seen = _seen.values()
 	var next := ChatTalk.take_reader(_text, _field.caret_column)
-	if not next: return
-	_has_picked()
-	_write(next.merged({ closes = false }))
+	if next: _write(next.merged({ closes = false }))
+	else: ChatTalk.mean(_text)
 
 func _forget() -> void:
 	_choice = {}
@@ -271,10 +269,7 @@ func _submit() -> void:
 	ChatTalk.seen = _seen.values()
 	var kept := ChatTalk.sent(line) if line.strip_edges() else {}
 	var next := ChatTalk.send(line)
-	if next.text != line and kept.has("said"): _has_picked()
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
-	# Those are picked when it's brought back, so only the message is left of it
-	if next.text != line and kept.has("said"): kept = kept.merged({ text = kept.said, is_message = true }, true) if kept.said else {}
 	if kept and not ChatTalk.is_asking() and not _has_failed_in_private(line, next.text): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
@@ -285,12 +280,12 @@ func _submit() -> void:
 # field, to be corrected.
 func _has_failed_in_private(line: String, left: String) -> bool:
 	if left != line: return false
-	return Commands.is_private(line, ChatTalk.circle()) or not ChatTalk.is_command(line) and (UiState.the.whisper_to or UiState.the.to_party)
+	var who := ChatTalk.circle()
+	return Commands.is_private(line, who) or ChatTalk.is_private() and (Commands.is_public(line, who) or not Commands.is_command(line))
 
 func _complete(picked: Dictionary) -> void:
 	_list = -1
 	var next := ChatTalk.complete(picked, _typed(), _text.substr(_typed().length()))
-	if picked.has("writes"): _has_picked()
 	if next.has("sent"):
 		_sent.add(ChatTalk.sent(next.sent))
 		_end_walk()
@@ -315,20 +310,15 @@ func _go(way: int, found: Array[Dictionary], at: int) -> bool:
 # Whether they have somewhere to go there. Before the first line there's nothing, but after the last one, the menu goes on below the chat.
 func _go_through(way: int) -> bool:
 	ChatTalk.seen = _seen.values()
+	if not _sent.is_walking(): ChatTalk.picked = { to = UiState.the.whisper_to, is_party = UiState.the.to_party }
 	var line := _sent.go(way, ChatTalk.with_readers(_text).merged({ at = _field.caret_column, closed_for = _closed_for }), ChatTalk.can_go_again)
 	if line: _put(line)
 	return not line.is_empty() or way < 0 and _sent.is_walking()
 
-# So what's typed next is a new line, with commands
-func _is_for_other() -> void:
-	ChatTalk.is_message = false
-	if not _text: ChatTalk.begun_in = null
-
 # Has a line in the field as it was, with whom it's for. Commands aren't for anyone who is picked, and nor is nothing.
 func _put(line: Dictionary) -> void:
-	var readers := line if line.has("to") and line.text else _sent.picked
-	_pick(readers.to, readers.is_party)
-	ChatTalk.is_message = line.is_message
+	var readers := line if line.has("to") and line.text else ChatTalk.picked
+	ChatTalk.show_reader(readers.to, readers.is_party)
 	_has_typed = false
 	_text = line.text
 	_field.shown = _text
@@ -342,19 +332,10 @@ func _put(line: Dictionary) -> void:
 	# The arrows go on through the lines until this one is changed
 	_closed_for = line.get("closed_for", _text)
 
-func _pick(to: Dictionary, is_party: bool) -> void:
-	ChatTalk.is_message = false
-	_is_putting = true
-	UiState.the.change({ &"whisper_to": to, &"to_party": is_party })
-	_is_putting = false
-
 # A line for more to read than those who were picked before doesn't make the next one be for all of them too
 func _pick_back() -> void:
-	var before := _sent.picked
-	if ChatTalk.secrecy_of(before.to, before.is_party) > ChatTalk.secrecy_of(UiState.the.whisper_to, UiState.the.to_party): _pick(before.to, before.is_party)
-
-# The player says whom they write to, which may be whoever the line in the field is for already
-func _has_picked() -> void: _sent.picked = { to = UiState.the.whisper_to, is_party = UiState.the.to_party }
+	var before := ChatTalk.picked
+	if ChatTalk.secrecy_of(before.to, before.is_party) > ChatTalk.secrecy_of(UiState.the.whisper_to, UiState.the.to_party): ChatTalk.show_reader(before.to, before.is_party)
 
 func _end_walk() -> void:
 	if _sent.is_walking(): _pick_back()
@@ -382,6 +363,10 @@ func _on_key(event: InputEvent) -> void:
 	if not takes: return
 	get_viewport().set_input_as_handled()
 	rerender()
+
+func _write_to_everyone() -> void:
+	ChatTalk.write_to_everyone()
+	ChatTalk.follow(_text)
 
 # Whom it's for is in the field again, so whoever only wanted a wrong letter gone writes on to the same one. It's for everyone once they
 # have taken that away as well.
@@ -433,7 +418,7 @@ func _reader() -> Dictionary:
 		face,
 		H.icon(&"lock" if whom else &"headset" if state.to_party else &"users-round", 14, ink),
 		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS }),
-		H.button("", &"IconButton", ChatTalk.write_to_everyone, {
+		H.button("", &"IconButton", _write_to_everyone, {
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
 		}) if not ChatTalk.answers and (state.whisper_to or state.to_party) else null,

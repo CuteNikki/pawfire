@@ -1,0 +1,372 @@
+extends "res://tests/sent_lines.gd"
+# What's typed for someone, or for the party, never gets to everyone, whatever happens to the line before it's sent. Each part that has a
+# letter is something that once went wrong. The last one does things in any order, with a seed that stays the same, and looks after
+# every line who read what.
+
+const SEED := 20261230
+const STEPS := 4000
+
+# Keeps who read what. Bee is a friend, so "b1", "b2" and "f" are all Bee, but "c1" and "c2" are two who are called Cat.
+class Hears:
+	extends Says
+	var heard: Array[Array] = []
+	static func who(id: String) -> String: return "b" if id == "f" or id.begins_with("b") else id
+	func say(text: String) -> void:
+		super(text)
+		heard.append(["everyone", text])
+	func say_action(text: String) -> void:
+		super(text)
+		heard.append(["everyone", text])
+	func whisper(text: String, id: String) -> void:
+		super(text, id)
+		heard.append([who(id), text])
+	func say_to_friend(text: String, id: String) -> void:
+		super(text, id)
+		heard.append([who(id), text])
+	func say_to_party(text: String) -> void:
+		super(text)
+		heard.append([UiState.the.party.id, text])
+
+func run() -> void:
+	Ui.game = Says.new()
+	ui = GameUi.new()
+	root.add_child(ui)
+	await process_frame
+	chat = ui.chat
+	for part: Callable in [_a, _b, _c, _d, _e, _f, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _longer_name, _another_cat, _joined_since, _in_any_order]:
+		await _begin()
+		await part.call()
+	ui.free()
+
+func _now() -> Array: return [chat._field.text if chat.is_open else chat._text, _reader()]
+
+# Goes to another camp, together with Bee. The session knows a friend by the friendship until they are there.
+func _next_camp(id: String) -> void:
+	var bee: Dictionary = UiState.the.whisper_to
+	if bee.get("friend"): UiState.the.change({ &"whisper_to": { id = bee.friend, name = bee.name, friend = bee.friend } })
+	UiState.the.change({ &"players": { "me": _one("me", "Ada"), id: _one(id, "Bee") } })
+	UiState.the.change({ &"friends": _friend(id) })
+	await process_frame
+
+func _a() -> void:
+	UiState.the.change({ &"friends": _friend("b") })
+	await _letters("/w @Bee /me loves you")
+	await _goes([KEY_ESCAPE])
+	await _next_camp("n")
+	chat.open()
+	is_equal(_now(), ["/me loves you", "n"], "A: Bee is still Bee at the next camp")
+	await _enter()
+	is_equal([_read(), Ui.game.did], [[[], {}, {}, []], []], "A: nobody else hears of it")
+
+func _b() -> void:
+	UiState.the.change({ &"friends": _friend("b"), &"party": _party("p") })
+	await _sends("/w @Bee old")
+	ChatTalk.write_to_everyone()
+	await _letters("/pc ")
+	is_equal([await _goes([KEY_UP]), _reader()], ["old", "b"], "B: an old whisper")
+	await _goes([KEY_ESCAPE])
+	await _next_camp("n")
+	chat.open()
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["", "party"], "B: the party is still picked after it")
+
+func _c() -> void:
+	await _sends("/w @Bee old")
+	ChatTalk.write_to_everyone()
+	await _letters("/w @Bee ")
+	await _goes([KEY_UP])
+	ChatTalk.write_to_everyone()
+	is_equal([await _goes([KEY_DOWN]), _reader()], ["", "everyone"], "C: everyone is picked by now")
+	await _letters("/w @Bee secret")
+	await _enter()
+	is_equal(_read(), [[], { b = "secret" }, {}, []], "C: and a whisper is one again")
+
+func _d() -> void:
+	UiState.the.change({ &"party": _party("p") })
+	await _sends("/pc before")
+	await _letters("/w @Bee ")
+	is_equal([await _goes([KEY_UP]), _reader()], ["before", "party"], "D: a line for the party")
+	UiState.the.write_to()
+	chat._field.select_all()
+	_press(KEY_DELETE)
+	await process_frame
+	is_equal(_now(), ["", "party"], "D: the party was picked once more")
+	await _letters("news")
+	await _enter()
+	is_equal(_read(), [[], {}, {}, ["before", "news"]], "D: so it reads the next line")
+
+func _e() -> void:
+	for typed: Array in [["/roll", "/roll", "b"], ["/w @Cat secret", "secret", "c"], ["/volume @Cat 50", "/volume @Cat 50", "b"]]:
+		await _begin()
+		await _sends("/w @Bee old")
+		ChatTalk.write_to_everyone()
+		Ui.game.whispers.clear()
+		await _goes([KEY_UP])
+		chat._field.select_all()
+		await _letters(typed[0])
+		is_equal(_now(), [typed[1], typed[2]], "E: '%s' over an old whisper" % typed[0])
+		await _enter()
+		is_equal(_read(), [[], { c = "secret" } if typed[2] == "c" else {}, {}, []], "E: '%s' is nothing to say to Bee" % typed[0])
+		is_equal([Ui.game.did, Ui.game.volumes], [[], { c = 50 } if "volume" in typed[0] else {}], "E: '%s' is a command again" % typed[0])
+
+func _f() -> void:
+	for all_at_once: bool in [false, true]:
+		await _begin()
+		if all_at_once:
+			ChatTalk.pick(BEE)
+			await _types(chat, "/me loves you")
+		else: await _letters("/w @Bee /me loves you")
+		UiState.the.write_to(CAT)
+		await process_frame
+		is_equal(_now(), ["/me loves you", "c"], "F: Cat is picked")
+		await _enter()
+		is_equal([_read(), Ui.game.did], [[[], {}, {}, []], []], "F: and nobody else hears of it")
+
+# A line that was begun as something else
+func _low() -> void:
+	await _letters("/w @Bee /")
+	await _goes([KEY_ESCAPE])
+	chat.open("/")
+	await process_frame
+	await _letters("w @Cat secret")
+	await _enter()
+	is_equal(_read(), [[], { c = "secret" }, {}, []], "Cat is meant")
+
+# Whoever goes somewhere else with a line in the field still has it for the same one, whatever it begins with
+func _to_the_menu() -> void:
+	for message: String in ["/me loves you", "loves you"]:
+		await _begin()
+		await _letters("/w @Bee " + message)
+		await _goes([KEY_ESCAPE])
+		is_true(chat.has_message(), "'%s' isn't forgotten" % message)
+		UiState.the.change({ &"phase": &"menu", &"players": {} })
+		await process_frame
+		chat.open()
+		is_equal(_now(), [message, "b"], "'%s' is for Bee in the menu" % message)
+		# As the menu does on the way to a camp
+		if not chat.has_message(): ChatTalk.write_to_everyone()
+		UiState.the.change({ &"phase": &"playing", &"players": { me = _one("me", "Ada"), c = _one("c", "Cat") } })
+		await process_frame
+		await _enter()
+		is_equal([_read(), Ui.game.did, _now()], [[[], {}, {}, []], [], [message, "b"]], "'%s' is for nobody without Bee" % message)
+
+# Nobody sees what's in front of the slash
+func _hidden_letters() -> void:
+	for before: String in [" ", "\u00a0", "\u200b", "\u2060 "]:
+		for line: String in ["/w @Bee secret", "/w @Dog secret", "/pc secret", "/r secret", "/msg @Bee secret"]:
+			await _begin()
+			await _types(chat, before + line)
+			await _enter()
+			is_equal(Ui.game.said, [], "'%s' behind %d is never for everyone" % [line, before.unicode_at(0)])
+
+# Whoever is picked from the list while a line from before is in the field stays picked after it
+func _picked_from_the_list() -> void:
+	for pick: Array in [["/w @B", "b"], ["/partyc", "party"]]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p") })
+		await _sends("hello")
+		ChatTalk.pick(CAT)
+		await _goes([KEY_UP])
+		chat._field.select_all()
+		await _letters(pick[0])
+		_press(KEY_TAB)
+		await process_frame
+		is_equal(_now(), ["", pick[1]], pick[0] + " is picked over a line from before")
+		is_equal([await _goes([KEY_UP, KEY_DOWN]), _reader()], ["", pick[1]], pick[0] + ", and not Cat after looking on")
+
+# Somebody whose name begins the same isn't meant once the one who was is gone
+func _longer_name() -> void:
+	var bee := { me = _one("me", "Ada"), b = _one("b", "Bee") }
+	UiState.the.change({ &"players": bee.merged({ t = _one("t", "Bee Two") }) })
+	UiState.the.write_to({ id = "t", name = "Bee Two" })
+	await process_frame
+	_press(KEY_BACKSPACE)
+	await process_frame
+	is_equal(_now(), ["/w @Bee Two", "everyone"], "written out")
+	UiState.the.change({ &"players": bee })
+	_press(KEY_BACKSPACE)
+	await process_frame
+	await _letters("o secret")
+	await _enter()
+	is_equal(_read(), [[], {}, {}, []], "Bee reads nothing that was for Bee Two")
+
+# Nor is somebody else who has the same name by the time a line is sent, whether something of it was changed since or not
+func _another_cat() -> void:
+	for changes: Array in [[], [KEY_BACKSPACE]]:
+		for line: String in ["/w @Cat /me secret", "/volume @Cat 50"]:
+			await _begin()
+			await _types(chat, line)
+			UiState.the.change({ &"players": { me = _one("me", "Ada"), n = _one("n", "Cat") } })
+			await _goes(changes)
+			await _enter()
+			is_equal([_read(), Ui.game.volumes], [[[], {}, {}, []], {}], "'%s' isn't about the other Cat after %d changes" % [line, changes.size()])
+
+# A line for the party that was begun without one isn't for one that they join later, whoever is picked meanwhile
+func _joined_since() -> void:
+	for picks: Callable in [UiState.the.write_to.bind(BEE), func() -> void: chat._write_to_everyone()]:
+		await _begin()
+		await _types(chat, "/pc secret")
+		picks.call()
+		await process_frame
+		UiState.the.change({ &"party": _party("p") })
+		await _enter()
+		is_equal(_read(), [[], {}, {}, []], "they are asked first")
+
+# --- In any order
+
+var _chance := RandomNumberGenerator.new()
+# Whom each secret may get to: "everyone", "b", "c1" or the id of a party. That's whom it was typed for, and whoever the player picked while
+# it was in the field, as it's still among the lines from before for the others.
+var _for := {}
+var _camp := 0
+var _party_number := 0
+var _did: Array[String] = []
+
+func _in_any_order() -> void:
+	_chance.seed = SEED
+	_games.append(Ui.game)
+	Ui.game = Hears.new()
+	_set_camp()
+	var ways := {
+		_types_secret: 8, _types_whisper: 6, _types_for_party: 4, _types_loud: 5, _types_begun: 3, _looks_back: 9, _looks_on: 6, _presses_enter: 12, _erases: 3, _replaces_all: 3, _escapes: 4,
+		_picks_everyone: 3, _picks_someone: 4, _picks_the_party: 3, _picks_from_list: 3, _goes_on_to_camp: 3, _changes_party: 3, _to_and_from_menu: 2, _opens_with_slash: 1,
+	}
+	var all: Array[Callable] = []
+	for way: Callable in ways: for i: int in ways[way]: all.append(way)
+	var sent := 0
+	for step in STEPS:
+		var way := all[_chance.randi_range(0, all.size() - 1)]
+		_did.append("%s%s" % [way.get_method(), _now()])
+		if not chat.is_open and way != _escapes: chat.open()
+		await way.call()
+		await process_frame
+		var heard: Array = Ui.game.heard
+		sent += heard.size()
+		for one: Array in heard:
+			for secret: String in _for:
+				if not secret in one[1] or "everyone" in _for[secret] or one[0] in _for[secret]: continue
+				is_true(false, "step %d: %s reads '%s', which was for %s, after %s" % [step, one[0], one[1], _for[secret], ", ".join(_did.slice(-12))])
+				return
+		heard.clear()
+	is_true(sent > STEPS / 40, "%d lines were read" % sent)
+	var only := func(start: String) -> int: return _for.values().filter(func(whom: Array) -> bool: return whom.all(func(one: String) -> bool: return one.begins_with(start))).size()
+	for start: String in ["everyone", "b", "c", "party"]: is_true(only.call(start) > STEPS / 100, "%d of them are only for %s" % [only.call(start), start])
+
+func _in_the_field() -> Array: return _for.keys().filter(func(secret: String) -> bool: return secret in chat._text)
+
+# Whom something is for that's typed now
+func _reads() -> String:
+	var reader := _reader()
+	return _party_id() if reader == "party" else reader if reader == "everyone" else Hears.who(reader)
+
+func _party_id() -> String: return UiState.the.party.get("id", "no party")
+func _cat() -> String: return "c%d" % _camp
+
+# Mostly within one frame, as that's quicker
+func _put(text: String) -> void: await _letters(text, _chance.randf() < 0.1)
+
+func _secret(whom: String) -> String:
+	var secret := "s%05d" % _for.size()
+	_for[secret] = [whom]
+	return secret
+
+# The player says whom all of it is for
+func _means(whom: String) -> void: for secret: String in _in_the_field(): _for[secret].append(whom)
+
+# After "/w @Bee" it's for Bee, as it is for whoever a wrong command is
+func _types_secret() -> void:
+	var typed: String = chat._text
+	var whom := _reads()
+	if typed.begins_with("/w @Bee"): whom = "b"
+	elif typed.begins_with("/w @Cat"): whom = _cat()
+	elif typed.begins_with("/pc"): whom = _party_id()
+	await _put(" " + _secret(whom))
+
+func _anew() -> void:
+	if chat._text: chat._field.select_all()
+
+func _types_whisper() -> void:
+	_anew()
+	var whom: String = ["b", _cat()][_chance.randi_range(0, 1)]
+	var line := "/w @%s %s%s" % ["Bee" if whom == "b" else "Cat", "/me " if _chance.randf() < 0.3 else "", _secret(whom)]
+	if _chance.randf() < 0.5: await _put(line)
+	else: await _types(chat, line)
+
+func _types_for_party() -> void:
+	_anew()
+	await _put("/pc " + _secret(_party_id()))
+
+func _types_loud() -> void:
+	_anew()
+	await _put("/me " + _secret(_reads()))
+
+func _types_begun() -> void:
+	_anew()
+	await _put(["/w @Bee ", "/w @Cat ", "/pc ", "/w @Bee", "/"][_chance.randi_range(0, 4)])
+
+func _looks_back() -> void: _press(KEY_UP)
+func _looks_on() -> void: _press(KEY_DOWN)
+func _escapes() -> void: _press(KEY_ESCAPE)
+
+func _presses_enter() -> void:
+	var before := UiState.the.chat
+	_press(KEY_ENTER)
+	# They were asked whether the party that they are in now should read it, and the next Enter says yes
+	if UiState.the.chat != before and UiState.the.chat[-1].parts[0].text == ChatTalk.OTHER_PARTY:
+		_means(UiState.the.party.id)
+		ChatTalk._asked_at = -ChatTalk.READING
+
+func _erases() -> void: for i in _chance.randi_range(1, 4): _press(KEY_BACKSPACE)
+
+func _replaces_all() -> void:
+	chat._field.select_all()
+	_press(KEY_DELETE)
+
+func _picks_everyone() -> void:
+	chat._write_to_everyone()
+	_means("everyone")
+
+func _picks_someone() -> void:
+	var id: String = ["b%d" % _camp, _cat()][_chance.randi_range(0, 1)]
+	if not UiState.the.players.has(id): return
+	UiState.the.write_to(ChatTalk.whispered(id, UiState.the.players[id].name))
+	_means(Hears.who(id))
+
+func _picks_the_party() -> void:
+	if not UiState.the.party: return
+	UiState.the.write_to()
+	_means(UiState.the.party.id)
+
+func _picks_from_list() -> void:
+	_anew()
+	await _put(["/w @B", "/w @C", "/partyc"][_chance.randi_range(0, 2)])
+	_press(KEY_TAB)
+
+# Bee comes along, Cat is another one each time
+func _goes_on_to_camp() -> void:
+	_camp += 1
+	var to: Dictionary = UiState.the.whisper_to
+	if to.get("friend"): UiState.the.change({ &"whisper_to": { id = to.friend, name = to.name, friend = to.friend } })
+	_set_camp()
+
+func _set_camp() -> void:
+	UiState.the.change({ &"players": { "me": _one("me", "Ada"), "b%d" % _camp: _one("b%d" % _camp, "Bee"), "c%d" % _camp: _one("c%d" % _camp, "Cat") } })
+	UiState.the.change({ &"friends": _friend("b%d" % _camp) })
+
+func _changes_party() -> void:
+	_party_number += 1
+	UiState.the.change({ &"party": {} if _chance.randf() < 0.3 else _party("party %d" % _party_number) })
+
+func _to_and_from_menu() -> void:
+	UiState.the.change({ &"phase": &"menu", &"players": {}, &"friends": _friend(null) })
+	await process_frame
+	chat.open()
+	for i in _chance.randi_range(0, 2):
+		await process_frame
+		_press(KEY_UP)
+	if not chat.has_message(): ChatTalk.write_to_everyone()
+	_camp += 1
+	UiState.the.change({ &"phase": &"playing" })
+	_set_camp()
+
+func _opens_with_slash() -> void:
+	if not chat._text: chat.open("/")

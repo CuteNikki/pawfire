@@ -5,6 +5,8 @@ const NOBODY_PICKED := { &"whisper_to": {}, &"to_party": false }
 
 var ui: GameUi
 var chat: ChatBox
+# What's still on the screen may ask the one from before something
+var _games := []
 
 func run() -> void:
 	Ui.game = Says.new()
@@ -19,13 +21,15 @@ func run() -> void:
 
 # Everyone is there again, and nothing was sent yet
 func _begin() -> void:
+	_games.append(Ui.game)
 	Ui.game = Says.new()
 	chat._sent.clear()
 	ChatTalk.wrote = {}
 	UiState.the.change({
 		&"phase": &"playing", &"you": "me", &"account": &"signed-in", &"players": { me = _one("me", "Ada"), b = _one("b", "Bee"), c = _one("c", "Cat") }, &"last_whisper": "",
 		&"friends": {}, &"party": {}, &"party_invites": [],
-	}.merged(NOBODY_PICKED))
+	})
+	ChatTalk.write_to_everyone()
 	chat.open()
 	await _types(chat, "")
 
@@ -204,7 +208,7 @@ func _in_a_row() -> void:
 	is_equal([await _goes([KEY_UP]), await _goes([KEY_UP]), await _goes([KEY_UP]), await _goes([KEY_UP])], ["same", "other", "same", "same"], "twice in a row is once")
 	ChatTalk.write_to_everyone()
 	await _sends("hi")
-	UiState.the.change({ &"whisper_to": { id = "b", name = "Bee" } })
+	ChatTalk.pick({ id = "b", name = "Bee" })
 	await _sends("hi")
 	await _goes([KEY_UP])
 	is_equal(_reader(), "b", "but not if it's for someone else")
@@ -213,7 +217,7 @@ func _in_a_row() -> void:
 
 # However a whisper is brought back, only the one it was for reads it
 func _whispers() -> void:
-	UiState.the.change({ &"whisper_to": { id = "b", name = "Bee" } })
+	ChatTalk.pick({ id = "b", name = "Bee" })
 	await _sends("secret")
 	ChatTalk.write_to_everyone()
 	await _sends("hello")
@@ -242,7 +246,7 @@ func _whispers() -> void:
 	is_equal(await _goes([KEY_UP]), "hello", "none of them")
 	# Nor for someone who can't write to Bee
 	await _begin()
-	UiState.the.change({ &"whisper_to": { id = "b", name = "Bee" } })
+	ChatTalk.pick({ id = "b", name = "Bee" })
 	await _sends("secret")
 	ChatTalk.write_to_everyone()
 	Ui.game.relations = { b = "blocked" }
@@ -276,7 +280,7 @@ func _parties() -> void:
 	for line: String in ["secret", "/pc secret"]:
 		await _begin()
 		UiState.the.change({ &"party": _party("p") })
-		if line == "secret": UiState.the.change({ &"to_party": true })
+		if line == "secret": ChatTalk.pick({}, true)
 		await _sends(line)
 		ChatTalk.write_to_everyone()
 		Ui.game.to_party.clear()
@@ -302,7 +306,7 @@ func _parties() -> void:
 func _back_to_whom() -> void:
 	await _sends("hello")
 	for way: Array in [[[KEY_ENTER], ["hello"], "sent"], [[KEY_DOWN], [], "left"]]:
-		UiState.the.change({ &"whisper_to": { id = "b", name = "Bee" } })
+		ChatTalk.pick({ id = "b", name = "Bee" })
 		Ui.game.said.clear()
 		is_equal([await _goes([KEY_UP]), _reader()], ["hello", "everyone"], "it's for everyone")
 		await _goes(way[0])
@@ -312,13 +316,13 @@ func _back_to_whom() -> void:
 	await _types(chat, "")
 	is_equal(_reader(), "b", "also when it's taken away")
 	await _goes([KEY_DOWN, KEY_UP])
-	UiState.the.change({ &"whisper_to": { id = "c", name = "Cat" } })
+	ChatTalk.pick({ id = "c", name = "Cat" })
 	ChatTalk.write_to_everyone()
 	await _enter()
 	is_equal(_reader(), "everyone", "unless they picked someone else meanwhile")
 	# Commands aren't for whoever is picked
 	await _sends("/volume @Cat 50")
-	UiState.the.change({ &"whisper_to": { id = "b", name = "Bee" } })
+	ChatTalk.pick({ id = "b", name = "Bee" })
 	is_equal([await _goes([KEY_UP]), _reader()], ["/volume @Cat 50", "b"], "a command leaves that alone")
 	await _enter()
 	is_equal(_reader(), "b", "also once it's sent")
@@ -326,7 +330,7 @@ func _back_to_whom() -> void:
 const BEE := { id = "b", name = "Bee" }
 const CAT := { id = "c", name = "Cat" }
 
-func _pick(one: Dictionary) -> void: UiState.the.change({ &"whisper_to": one, &"to_party": false })
+func _pick(one: Dictionary) -> void: ChatTalk.pick(one)
 
 # Whoever is picked while a line from before is in the field is whom they write to after it
 func _picks_meanwhile() -> void:
@@ -422,7 +426,8 @@ func _stays_private() -> void:
 func _drafts() -> void:
 	# The party that it's for is another one by then
 	await _sends("hello")
-	UiState.the.change({ &"party": _party("p"), &"to_party": true })
+	UiState.the.change({ &"party": _party("p") })
+	ChatTalk.pick({}, true)
 	await _letters("a draft")
 	await _goes([KEY_UP])
 	UiState.the.change({ &"party": _party("q") })
@@ -462,7 +467,8 @@ func _drafts() -> void:
 
 # A line that they are asked about first wasn't sent yet
 func _asked_first() -> void:
-	UiState.the.change({ &"party": _party("p"), &"to_party": true })
+	UiState.the.change({ &"party": _party("p") })
+	ChatTalk.pick({}, true)
 	await _letters("secret")
 	UiState.the.change({ &"party": _party("q") })
 	_press(KEY_ENTER)
@@ -523,8 +529,8 @@ func _seen_before() -> void:
 func _picks_the_same() -> void:
 	for way: String in ["/pc ", "/pc", "/pc without a list", "/w @Bee ", "/w @Bee"]:
 		await _begin()
-		UiState.the.change({ &"party": _party("p"), &"to_party": way.begins_with("/pc") })
-		if way.begins_with("/w"): _pick(BEE)
+		UiState.the.change({ &"party": _party("p") })
+		ChatTalk.pick({} if way.begins_with("/pc") else BEE, way.begins_with("/pc"))
 		await _sends("before")
 		_pick(CAT)
 		is_equal([await _goes([KEY_UP]), _reader()], ["before", "party" if way.begins_with("/pc") else "b"], "a line from before")

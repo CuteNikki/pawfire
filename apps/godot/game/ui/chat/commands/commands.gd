@@ -114,10 +114,18 @@ static func is_question(line: String, who: Dictionary) -> bool:
 	if command.subs: return command.usual != "" and slash.search(line).get_string(3) == ""
 	return command.ask.is_valid() and read(line, who).get("is_question", false)
 
+# Whether that's a command, right or wrong, and nothing to say
+static func is_command(line: String) -> bool: return slash.search(line) != null
+
 # Whether a line is for someone, or for the party, whether that worked or not
 static func is_private(line: String, who: Dictionary) -> bool:
 	var command := in_line(line, who)
 	return command != null and command.writes != &""
+
+# Whether everyone would read what's in it, whether that worked or not
+static func is_public(line: String, who: Dictionary) -> bool:
+	var command := in_line(line, who)
+	return command != null and command.is_public
 
 # Whether a line is all there is to say for the command that it begins with
 static func is_whole(line: String, who: Dictionary) -> bool:
@@ -143,7 +151,8 @@ static func message_from(line: String, at: int, who: Dictionary) -> int:
 		from += length
 	if at <= from: return -1
 	while from < line.length() and not line[from].strip_edges(): from += 1
-	return from
+	# That would be a command by itself, without what's in front of it
+	return -1 if is_command(line.substr(from)) else from
 
 # --- Suggesting
 

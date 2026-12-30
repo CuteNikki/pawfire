@@ -9,5 +9,5 @@ static func all() -> Array[Command]: return [
 	Command.new("moderate", [], "Warns, kicks or bans them from the whole game", {
 		rank = Command.MODERATOR, options = [PersonOption.new()], run = func(asked: Dictionary) -> void: UiState.the.change({ &"asking": { about = "measure", target = { player = asked.to.id }, measure = "warn", name = asked.to.name } }),
 	}),
-	Command.new("announce", [], "Everyone who plays reads it", { rank = Command.DEVELOPER, needs_line = true, options = [MessageOption.new()], run = func(asked: Dictionary) -> void: Ui.game.announce(asked.text) }),
+	Command.new("announce", [], "Everyone who plays reads it", { is_public = true, rank = Command.DEVELOPER, needs_line = true, options = [MessageOption.new()], run = func(asked: Dictionary) -> void: Ui.game.announce(asked.text) }),
 ]

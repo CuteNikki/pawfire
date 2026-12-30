@@ -20,6 +20,9 @@ static func name_at_start(text: String, people: Array) -> Dictionary:
 		if not letter.search(text.substr(length)): best = one
 	return best
 
+# Whether someone's name is anywhere in a text
+static func is_in(text: String, someone: Dictionary) -> bool: return someone.get("name", "") != "" and someone.name.to_lower() in text.to_lower()
+
 # Finds the names in a message, and writes them the way their owners do
 static func split(text: String, people: Array) -> Array[Dictionary]:
 	var parts: Array[Dictionary] = []

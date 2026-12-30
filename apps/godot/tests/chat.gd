@@ -57,7 +57,6 @@ func field() -> void:
 	is_equal(ChatTalk.complete(found[0], "hi @mo", ""), { text = "hi @Moss ", at = 9, closes = false }, "finished")
 	is_equal([ChatTalk.complete(ChatTalk.suggest("/w bee")[0], "/w bee", "").text, session.whisper_to.get("id")], ["", "b"], "whom to whisper to")
 	ChatTalk.write_to_everyone()
-	ChatTalk.is_message = false
 	ChatTalk.send("/weather snow")
 	is_equal([session.chat.lines[-1].tone, session.chat.lines[-1].parts[0].text], ["error", Command.ONLY_OWNERS], "only for owners")
 	var before := session.chat.lines.size()

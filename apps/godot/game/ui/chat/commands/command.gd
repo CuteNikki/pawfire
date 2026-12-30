@@ -62,6 +62,9 @@ var is_first := Callable()
 # Whom what's typed after it is written to: WHISPER or PARTY, or nothing if it's no message
 var writes := &""
 
+# Whether everyone reads what comes of it as something the player says
+var is_public := false
+
 # Where it belongs in the help, the id of one of Commands.groups
 var group := &""
 # How it's written, with the command that it's a part of
