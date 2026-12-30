@@ -123,7 +123,5 @@ func finish() -> void:
 	secret = ""
 	door.close()
 	await session.accounts.check()
-	if session.account == "signed-in": session.update({ signing_in = {} })
-	else: show("failed")
-	# At the camp they are still a guest, as the line to it is from before
-	if session.account == "signed-in" and not session.phase == "menu": session.come_again()
+	# Otherwise that has shown it and has brought them to the camp as who they are now, which may also still come
+	if session.account != "signed-in": show("failed")

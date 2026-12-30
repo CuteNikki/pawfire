@@ -209,6 +209,8 @@ func signed_in(answer: Dictionary) -> void:
 	# Someone else's, whose session ended
 	if copy and copy.id != answer.id: leave_account()
 	_news += 1
+	# The line to the camp is from before that
+	var was_guest := session.account == "guest"
 	var theirs := Saves.parse_save(answer.get("save"))
 	if copy:
 		# It goes on here. What reached the server is newer than what stayed behind on this device.
@@ -230,8 +232,10 @@ func signed_in(answer: Dictionary) -> void:
 		connected = answer.connected if answer.get("connected") is Dictionary else {},
 		account_role = answer.role if answer.get("role") else "",
 		privacy = Privacy.parse_privacy(answer.get("privacy")),
+		signing_in = {},
 	})
 	show(copy.mine)
+	if was_guest: _come_again()
 
 func check() -> void:
 	ask_at = 0
@@ -255,14 +259,13 @@ func check() -> void:
 			if copy: _be_out()
 			else: session.update({ account = "guest" })
 		null:
-			# It goes on with what's on this device
-			if not copy:
-				# Servers without accounts do answer
-				if answer.status < HTTPClient.RESPONSE_BAD_REQUEST or answer.status >= HTTPClient.RESPONSE_INTERNAL_SERVER_ERROR: ask_at = ServerClock.here() + RETRY
-				return
+			# Servers without accounts do answer
+			var is_unreached: bool = answer.status < HTTPClient.RESPONSE_BAD_REQUEST or answer.status >= HTTPClient.RESPONSE_INTERNAL_SERVER_ERROR
+			if is_unreached or _is_in_doubt: ask_at = ServerClock.here() + RETRY
+			# It goes on with what's on this device, but who they are there and what others see of them is only known once there's an answer
+			if not copy: return
 			session.update({ account = "signed-in" })
 			schedule(RETRY)
-			if _is_in_doubt: ask_at = ServerClock.here() + RETRY
 
 # Goes to Discord, which leads back here. The program stays, and has a browser do that.
 func sign_in() -> void:
