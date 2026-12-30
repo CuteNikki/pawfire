@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 interface Props {
-  as?: 'div' | 'ul' | 'article';
+  as?: 'div' | 'ul' | 'li' | 'article';
   className?: string;
   children: ReactNode;
   /** Those with a higher one come a little later. */

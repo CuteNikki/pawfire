@@ -1,9 +1,8 @@
 import { Button } from '@/components/ui/button';
-import { newest } from '@/lib/pictures';
 import { GAME_URL } from '@/lib/site';
 
 import { Arrives } from './arrives';
-import { Film } from './film';
+import { Clip } from './clip';
 
 /** How far below the first one each layer of the sunset lies. */
 const LAYERS = [0, 22, 48, 68, 88, 114, 138, 158, 176];
@@ -38,10 +37,8 @@ export const Ending = () => (
       data-night
       className='relative grid bg-linear-to-b from-night from-60% to-night-deep text-center text-night-foreground'
     >
-      <Film
-        wide='/pictures/dock'
-        poster={newest('/pictures/dock.webp')}
-        aria-label='A cat with a lantern and a fox sitting at the end of the dock under the northern lights'
+      <Clip
+        name='dock'
         // On phones it's as high as it has to be, with much of it cut off
         className='h-[clamp(23rem,33vw,42rem)] w-full mask-[linear-gradient(transparent,#000_45%,#000_86%,transparent)] object-cover object-bottom'
       />

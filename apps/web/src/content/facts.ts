@@ -30,6 +30,7 @@ export const FILMS = {
   fishing: 'An axolotl on the dock pulling a fish out of the water, next to a cat and a mouse',
   cooking: 'A raccoon at the campfire handing a golden marshmallow to a red panda, who eats it',
   christmas: 'Three friends in winter clothes waving in front of the Christmas tree while it snows',
+  crowd: 'Many animals around a big campfire, sitting on logs, dancing and waving',
   dock: 'A cat with a lantern and a fox sitting at the end of the dock under the northern lights',
 } as const;
 
@@ -37,7 +38,6 @@ export type Film = keyof typeof FILMS;
 
 /** The pictures without a film, as .webp. */
 export const PICTURES = {
-  crowd: 'Many animals sitting around a big campfire',
   phone: 'The game on a phone, with a stick for walking and buttons for jumping and crouching',
 } as const;
 

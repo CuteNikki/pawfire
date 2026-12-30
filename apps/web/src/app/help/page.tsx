@@ -1,0 +1,49 @@
+import type { Metadata } from 'next';
+
+import { Answers } from '@/components/site/answers';
+import { WithContents } from '@/components/site/contents';
+import { More } from '@/components/site/more';
+import { PageHeader } from '@/components/site/page-header';
+import { Button } from '@/components/ui/button';
+import { CONTACT } from '@/content/facts';
+import { QUESTION_GROUPS } from '@/content/help';
+
+export const metadata: Metadata = {
+  title: 'Help',
+  description: 'Answers to what players ask: starting, friends and camps, accounts, problems and safety.',
+  alternates: { canonical: '/help' },
+};
+
+const PARTS = [...QUESTION_GROUPS.map(({ id, title }) => ({ id, title })), { id: 'contact', title: 'Ask us' }];
+
+export default function Page() {
+  return (
+    <>
+      <PageHeader title='Help' host={{ animal: 'bear', outfit: 4 }}>
+        Something isn&apos;t clear, or doesn&apos;t work? The answer may be here already.
+      </PageHeader>
+      <WithContents parts={PARTS}>
+        <div className='grid gap-14'>
+          {QUESTION_GROUPS.map(({ id, title, questions }) => (
+            <section key={id} id={id}>
+              <h2 className='mb-2 text-[1.75rem] leading-tight tracking-tight'>{title}</h2>
+              <Answers questions={questions} name='help' />
+            </section>
+          ))}
+          <section id='contact' className='grid justify-items-start gap-4 rounded-xl border bg-card p-6 md:p-8'>
+            <h2 className='text-[1.75rem] leading-tight tracking-tight'>Still stuck?</h2>
+            <p className='max-w-xl text-muted-foreground'>
+              Write to us, and a person answers. Tell us what happened, and what you play on.
+            </p>
+            <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
+              <Button asChild>
+                <a href={`mailto:${CONTACT}`}>Write an email</a>
+              </Button>
+              <More href='/guide'>How to play</More>
+            </div>
+          </section>
+        </div>
+      </WithContents>
+    </>
+  );
+}

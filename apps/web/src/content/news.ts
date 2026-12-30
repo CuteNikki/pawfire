@@ -68,6 +68,6 @@ export const NEWS: readonly NewsEntry[] = [
     date: '2026-12-26',
     title: 'The fire is lit',
     text: 'Pawfire is online. There are 13 animals, a big island for everyone, camps of your own, fishing, cooking and four board games. Come and sit down.',
-    picture: 'crowd',
+    film: 'crowd',
   },
 ];

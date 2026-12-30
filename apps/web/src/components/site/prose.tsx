@@ -8,7 +8,7 @@ import { idOf } from '@/lib/headings';
 const COMPONENTS: Components = {
   h1: ({ children }) => <h1 className='text-title leading-tight tracking-tight'>{children}</h1>,
   h2: ({ children }) => (
-    <h2 id={idOf(String(children))} className='mt-12 scroll-mt-20 text-2xl leading-tight'>
+    <h2 id={idOf(String(children))} className='mt-12 text-2xl leading-tight'>
       {children}
     </h2>
   ),

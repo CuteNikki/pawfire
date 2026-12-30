@@ -30,7 +30,7 @@ export const CHAPTERS: readonly Chapter[] = [
       { title: 'Animals around you', text: 'If you stand still near flowers, a butterfly may land on your head.' },
       { title: 'A map', text: 'It shows the whole island and where everyone is.' },
     ],
-    picture: 'crowd',
+    film: 'crowd',
   },
   {
     id: 'character',
@@ -43,7 +43,6 @@ export const CHAPTERS: readonly Chapter[] = [
       { title: 'More than one', text: `Keep up to ${LIMITS.characters} characters and switch between them.` },
       { title: 'All of it is free', text: 'Nothing is locked, and nothing costs money.' },
     ],
-    film: 'dancing',
   },
   {
     id: 'together',
@@ -128,7 +127,7 @@ export const CHAPTERS: readonly Chapter[] = [
         text: `Up to ${LIMITS.party} friends who move from camp to camp together and hear each other everywhere.`,
       },
     ],
-    film: 'dock',
+    film: 'cooking',
   },
   {
     id: 'safe',

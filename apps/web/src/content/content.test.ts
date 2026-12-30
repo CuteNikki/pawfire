@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { expect, test } from 'bun:test';
 import { icons } from 'lucide-react';
 
 import {
