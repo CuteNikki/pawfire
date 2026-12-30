@@ -2,7 +2,7 @@ import type { BunRequest } from 'bun';
 
 import type { Account, Accounts } from '../accounts/accounts';
 import { readBody } from '../accounts/requests';
-import { addressOf, areApart } from '../address';
+import { addressOf, areApart, networkOf } from '../address';
 import { answer, goTo, onlyFrom, safely, type Asked, type Handler, type Routes } from '../http';
 import { perMinute } from '../rate-limit';
 import { COMPARED, LINK, lookRoutes, pages } from './pages';
@@ -63,6 +63,8 @@ export function programRoutes(setup: ProgramSetup): Routes {
   const questions = perMinute(QUESTIONS);
   const wrongCodes = perMinute(WRONG_CODES);
   const whereIs = (request: Request, server: Asked) => addressOf(request, server.requestIP(request)?.address, proxies);
+  const networkIs = (request: Request, server: Asked) =>
+    networkOf(request, server.requestIP(request)?.address, proxies);
 
   const fromProgram = (
     handle: (secret: string, request: BunRequest, grant: string | undefined) => Response | Promise<Response>,
@@ -101,7 +103,7 @@ export function programRoutes(setup: ProgramSetup): Routes {
         starts.add(address);
         const { secretHash, device, port } = await readBody(request);
         const known = typeof device === 'string' && Object.hasOwn(DEVICES, device) ? (device as Device) : 'other';
-        const started = signIns.start(secretHash, known, address, port);
+        const started = signIns.start(secretHash, known, address, port, networkIs(request, server));
         if (!started) return answer({ error: 'not now' }, 429);
         return answer({
           code: started.code,
@@ -157,7 +159,7 @@ export function programRoutes(setup: ProgramSetup): Routes {
         if (!account) return page.signInFirst(found, wentWrong === 'failed', isHere);
         if (isHere && searchParams.has(JUST_SIGNED_IN)) return handOver(request, code, account.id);
         if (isHere) return page.continueHere(found, account);
-        return page.ask(found, account, areApart(found.address, address));
+        return page.ask(found, account, areApart(found.network, networkIs(request, server)));
       }),
     },
     [`${LINK}/code`]: {

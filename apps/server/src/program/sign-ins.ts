@@ -29,6 +29,8 @@ export interface SignIn {
   device: Device;
   /** Where the program is, if that can be told. */
   address: string | null;
+  /** The same more exactly, see `networkOf`. */
+  network: string | null;
   until: number;
   /** The account it gets into, once someone has said yes. */
   account: string | null;
@@ -81,7 +83,7 @@ export class SignIns {
   }
 
   /** Null when it can't be one, or when there are too many already. */
-  start(secretHash: unknown, device: Device, address: string | null, port?: unknown) {
+  start(secretHash: unknown, device: Device, address: string | null, port?: unknown, network: string | null = null) {
     if (typeof secretHash !== 'string' || !HASH.test(secretHash) || this.all.has(secretHash)) return null;
     this.sweep();
     if (this.all.size >= MOST) return null;
@@ -95,6 +97,7 @@ export class SignIns {
       code,
       device,
       address,
+      network,
       until: this.now() + LASTS * 1000,
       account: null,
       port: isPort(port) ? port : null,

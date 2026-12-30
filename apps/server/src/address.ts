@@ -1,12 +1,12 @@
-/**
- * Everyone in a home shares the first 56 bits of an IPv6 address, and can use any of the rest. That's three of its eight parts, and half
- * of the fourth one.
- */
-const HOME_PARTS = 3;
-const HOME_HALF = 0xff00;
+/** An IPv6 address has eight parts of 16 bits. The first three and some bits of the next one say where it is. */
+const PARTS = 3;
+/** Everyone in a home shares the first 56 bits, and can use any of the rest. */
+const HOME = 0xff00;
+/** Those in one network share the first 64. A home can have many, but with some providers the one next to it is someone else's. */
+const NETWORK = 0xffff;
 
-/** The part of an IPv6 address that everyone in a home shares. An IPv4 one is shared as it is. */
-function homeOf(address: string) {
+/** The part of an IPv6 address that everyone in a home or a network shares. An IPv4 one is shared as it is. */
+function sharedPartOf(address: string, bits: number) {
   const v4 = /^(?:::ffff:)?(\d+(?:\.\d+){3})$/i.exec(address)?.[1];
   if (v4) return v4;
   if (!address.includes(':')) return null;
@@ -14,22 +14,26 @@ function homeOf(address: string) {
   const parts = start ? start.split(':') : [];
   const last = end ? end.split(':') : [];
   if (end !== undefined) parts.push(...Array<string>(Math.max(0, 8 - parts.length - last.length)).fill('0'), ...last);
-  const half = (parseInt(parts[HOME_PARTS] ?? '', 16) & HOME_HALF).toString(16);
-  return [...parts.slice(0, HOME_PARTS).map((part) => part.replace(/^0+(?=.)/, '')), half].join(':');
+  const next = (parseInt(parts[PARTS] ?? '', 16) & bits).toString(16);
+  return [...parts.slice(0, PARTS).map((part) => part.replace(/^0+(?=.)/, '')), next].join(':');
 }
 
 /**
- * Where a request comes from, or null if that can't be told. `proxies` is how many reverse proxies it went through:
+ * From which home a request comes, or null if that can't be told. `proxies` is how many reverse proxies it went through:
  * each adds who it heard from at the end, and anything before that may be made up.
  */
-export function addressOf(request: Request, direct: string | undefined, proxies: number) {
+export function addressOf(request: Request, direct: string | undefined, proxies: number, bits = HOME) {
   const forwarded = request.headers.get('X-Forwarded-For');
   // Without knowing the proxies, everyone would seem to be at the same place
-  if (proxies === 0) return forwarded === null && direct ? homeOf(direct) : null;
+  if (proxies === 0) return forwarded === null && direct ? sharedPartOf(direct, bits) : null;
   const from = forwarded?.split(',').at(-proxies)?.trim();
-  return from ? homeOf(from) : null;
+  return from ? sharedPartOf(from, bits) : null;
 }
 
-/** Whether two addresses are of different homes. An old kind of address and a new one can be of the same. */
+/** The same for the network, for warning someone: rather once too often at home than not at all about a stranger. */
+export const networkOf = (request: Request, direct: string | undefined, proxies: number) =>
+  addressOf(request, direct, proxies, NETWORK);
+
+/** Whether two addresses are of different homes, or different networks. An old kind of address and a new one can be of the same. */
 export const areApart = (one: string | null, other: string | null) =>
   one !== null && other !== null && one.includes(':') === other.includes(':') && one !== other;

@@ -256,12 +256,20 @@ describe.skipIf(!url)('signing in with the program', () => {
     for (const [there, here] of [
       ['203.0.113.7', '203.0.113.7'],
       ['203.0.113.7', '2001:db8:1:2::3'],
+      ['2001:db8:1:2::3', '2001:db8:1:2::4'],
     ]) {
       const [game, mine] = [program(there), browser(here)];
       await mine.open(await game.start());
       await mine.signIn('113');
       expect(await mine.page()).not.toContain('another network');
     }
+  });
+
+  test('warns about the network next door, which can be of a stranger', async () => {
+    const [game, mine] = [program('2001:db8:1:2::3'), browser('2001:db8:1:3::3')];
+    await mine.open(await game.start());
+    await mine.signIn('113');
+    expect(await mine.page()).toContain('another network');
   });
 
   test('takes no code from links on other websites', async () => {
