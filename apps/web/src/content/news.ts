@@ -15,7 +15,7 @@ export const NEWS: readonly NewsEntry[] = [
     id: 'discord-status',
     date: '2026-12-30',
     title: 'Hello, Discord',
-    text: "With the program, your Discord profile now shows that you're at Pawfire: your animal, the camp and how many are there. Friends can join you with a button. In Settings > Privacy, you choose what others see, or turn it off. Signing in got quicker, too: no more codes, only one click in your browser.",
+    text: "With the program, your Discord profile now shows that you're at Pawfire: your animal, the camp and what you're doing there. With a button, friends come right to you. In Settings > Privacy, you choose what others see, or turn it off. Signing in got quicker, too: no more codes, only one click in your browser.",
   },
   {
     id: 'rebuilt',
