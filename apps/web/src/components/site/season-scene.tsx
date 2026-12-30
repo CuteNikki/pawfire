@@ -113,7 +113,7 @@ function SeasonPicker({ season, onChange }: { season: Season; onChange: (season:
   return (
     <fieldset
       ref={box}
-      className='absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 rounded-full bg-background p-1.25 text-foreground shadow-float tall:bottom-[calc(var(--hills)+0.75rem)]'
+      className='absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 rounded-full bg-background p-1.25 text-foreground shadow-float'
     >
       <legend className='sr-only'>Season</legend>
       {mark && (
