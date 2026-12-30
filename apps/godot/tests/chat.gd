@@ -746,6 +746,7 @@ class Says:
 	var did: Array[String] = []
 	func say_action(text: String) -> void: did.append(text)
 	func roll(of: String) -> void: did.append(of)
+	func announce(_text: String) -> void: did.append("announce")
 	func change_sky(change: Dictionary) -> void: did.append(change.type)
 	func set_volume(id: String, percent: int) -> void: volumes[id] = percent
 	# What the leader did, and to whom

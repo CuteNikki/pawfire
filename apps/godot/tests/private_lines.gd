@@ -33,7 +33,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_a, _b, _c, _d, _e, _f, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _longer_name, _another_cat, _joined_since, _in_any_order]:
+	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _in_any_order]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -121,6 +121,17 @@ func _f() -> void:
 		await _enter()
 		is_equal([_read(), Ui.game.did], [[[], {}, {}, []], []], "F: and nobody else hears of it")
 
+# Each of those that everyone reads, for someone and for the party
+func _public_ones() -> void:
+	for line: String in ["/me loves you", "/roll", "/dice", "/flip", "/announce secret"]:
+		for is_party: bool in [false, true]:
+			await _begin()
+			UiState.the.change({ &"players": { me = _one("me", "Ada").merged({ role = "developer" }, true), b = _one("b", "Bee") }, &"party": _party("p") })
+			ChatTalk.pick({} if is_party else BEE, is_party)
+			await _types(chat, line)
+			await _enter()
+			is_equal([_read(), Ui.game.did, chat._text], [[[], {}, {}, []], [], line], "'%s' isn't sent while only %s can read" % [line, "the party" if is_party else "Bee"])
+
 # A line that was begun as something else
 func _low() -> void:
 	await _letters("/w @Bee /")
@@ -173,21 +184,31 @@ func _picked_from_the_list() -> void:
 		is_equal(_now(), ["", pick[1]], pick[0] + " is picked over a line from before")
 		is_equal([await _goes([KEY_UP, KEY_DOWN]), _reader()], ["", pick[1]], pick[0] + ", and not Cat after looking on")
 
+# The session forgets whoever isn't a friend on the way to another camp, and so does the chat
+func _forgotten() -> void:
+	await _sends("hello")
+	ChatTalk.pick(CAT)
+	UiState.the.change({ &"whisper_to": {} })
+	is_equal([await _goes([KEY_UP, KEY_DOWN]), _reader()], ["", "everyone"], "Cat isn't back after looking on")
+
 # Somebody whose name begins the same isn't meant once the one who was is gone
 func _longer_name() -> void:
 	var bee := { me = _one("me", "Ada"), b = _one("b", "Bee") }
-	UiState.the.change({ &"players": bee.merged({ t = _one("t", "Bee Two") }) })
-	UiState.the.write_to({ id = "t", name = "Bee Two" })
-	await process_frame
-	_press(KEY_BACKSPACE)
-	await process_frame
-	is_equal(_now(), ["/w @Bee Two", "everyone"], "written out")
-	UiState.the.change({ &"players": bee })
-	_press(KEY_BACKSPACE)
-	await process_frame
-	await _letters("o secret")
-	await _enter()
-	is_equal(_read(), [[], {}, {}, []], "Bee reads nothing that was for Bee Two")
+	for is_gone_before: bool in [false, true]:
+		await _begin()
+		UiState.the.change({ &"players": bee.merged({ t = _one("t", "Bee Two") }) })
+		UiState.the.write_to({ id = "t", name = "Bee Two" })
+		await process_frame
+		if is_gone_before: UiState.the.change({ &"players": bee })
+		_press(KEY_BACKSPACE)
+		await process_frame
+		is_equal(_now(), ["/w @Bee Two", "everyone"], "written out")
+		UiState.the.change({ &"players": bee })
+		_press(KEY_BACKSPACE)
+		await process_frame
+		await _letters("o secret")
+		await _enter()
+		is_equal(_read(), [[], {}, {}, []], "Bee reads nothing that was for Bee Two")
 
 # Nor is somebody else who has the same name by the time a line is sent, whether something of it was changed since or not
 func _another_cat() -> void:
@@ -199,6 +220,18 @@ func _another_cat() -> void:
 			await _goes(changes)
 			await _enter()
 			is_equal([_read(), Ui.game.volumes], [[[], {}, {}, []], {}], "'%s' isn't about the other Cat after %d changes" % [line, changes.size()])
+
+# Whoever takes a name away and writes it once more may mean any of those who have it
+func _name_anew() -> void:
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), b = _one("b", "Bee"), n = _one("n", "Bee") } })
+	await _letters("/volume @B")
+	await _goes([KEY_DOWN, KEY_TAB])
+	await _letters("5")
+	is_equal(ChatTalk.meant.get("id"), "n", "the second Bee is picked")
+	for i in "Bee 5".length(): _press(KEY_BACKSPACE)
+	await _letters("Bee 50")
+	await _enter()
+	is_equal(Ui.game.volumes, {}, "nobody knows which Bee")
 
 # A line for the party that was begun without one isn't for one that they join later, whoever is picked meanwhile
 func _joined_since() -> void:
