@@ -122,6 +122,10 @@ func _make() -> void:
 	if not film.has("plays"): root.add_child(Last.new(_aim))
 	await _until(func() -> bool: return session.phase == "playing" and world.others.size() >= film.guests.size() and world.scene.nature.is_made, "everyone")
 	if not film.has("plays"): for one: CanvasLayer in root.find_children("*", "CanvasLayer", true, false): one.visible = false
+	if film.get("wordless"):
+		for things: Things in root.find_children("*", "Things", true, false):
+			for one: MeshInstance3D in things.find_children("*", "MeshInstance3D", true, false):
+				if one.material_override in [things.paints.signs.whole, things.paints.signs.clear]: one.visible = false
 	stage.put(FilmStage._pose(film.me))
 	if film.has("plays"): world.orbit.yaw = film.me.yaw + PI
 	world.heaven.arrive()
@@ -183,6 +187,8 @@ func _aim() -> void:
 	heaven.dome.set_shader_parameter("time", _short + swing)
 	heaven.clouds.material.set_shader_parameter("time", _slow + swing)
 	heaven.clouds.rotation.y = fposmod((_slow + swing) * Clouds.DRIFT, TAU)
+	var faces: Array = film.get("faces", [])
+	for i in faces.size(): (world.others[FilmStage.id_of(i)] as Avatar).animal._face.wear(StringName(faces[i][0]), StringName(faces[i][1]))
 	# So that nobody blinks in the picture that's there before it moves
 	if film.has("cutouts") and _step < AWAKE: (world.others[FilmStage.id_of(0)] as Avatar).animal._face.wear(&"open", &"smile")
 	_come_back()

@@ -102,6 +102,10 @@ interface Film {
   cues?: Cue[];
   /** Whose food stays as it is, so that it looks the same in the end, and for how many seconds it has been over the fire. */
   still?: Record<number, number>;
+  /** Without the signs, for pictures that mustn't have any words in them. */
+  wordless?: boolean;
+  /** Which faces the guests make all the time, instead of what they feel like. */
+  faces?: [eyes: string, mouth: string][];
   /** Seen as whoever plays on a phone sees it, with everything on the screen, and what they look like. */
   plays?: string;
   /** Their fingers, each from when it touches the screen until it's lifted: when it's where, as shares of the picture. */
@@ -188,6 +192,68 @@ function opening(season: keyof typeof OPENINGS, time: 'day' | 'night', frame: ke
     view: viewOf(fire, from as Spot, to as Spot, more),
     waits: 6.5,
     seconds: 8,
+  };
+}
+
+/** Pictures for the page on Steam, which branding/src/steam.ts puts the logo on: how large, and from where it's seen. All are the same moment. */
+const SHELVES = {
+  main: { size: [2464, 1412], from: [0, 0.62, 5.3], to: [0, 1.5, 0], more: { fov: 41 } },
+  header: { size: [1840, 860], from: [0, 0.62, 5.3], to: [0, 1.18, 0], more: { fov: 32 } },
+  tall: { size: [1496, 1792], from: [0, 0.7, 5.3], to: [0, 1.6, 0], more: { fov: 46 } },
+  hero: { size: [3840, 1240], from: [0, 0.75, 6.7], to: [0, 1.42, 0], more: { fov: 31 } },
+  library: { size: [1200, 1800], from: [0, 0.7, 5.3], to: [0, 1.88, 0], more: { fov: 58.5 } },
+  behind: { size: [2876, 1620], from: [0, 0.75, 6.7], to: [0, 2.6, 0], more: { fov: 46 } },
+} satisfies Record<string, { size: [number, number]; from: Spot; to: Spot; more: object }>;
+interface Friend {
+  look: string;
+  /** To the right of the fire, and in front of it, in metres. */
+  at: [x: number, z: number];
+  does: Emote;
+  face: NonNullable<Film['faces']>[number];
+  food?: Food;
+}
+/** Two next to the fire with something on a stick, and the others behind it, where the flames are in front of nobody. */
+const SITTING: Friend[] = [
+  { look: 'cat/Rose', at: [-1.22, 0.3], does: 'sit', face: ['open', 'smile'], food: 'marshmallow' },
+  { look: 'dog/Golden', at: [1.22, 0.3], does: 'sit', face: ['open', 'smile'], food: 'marshmallow' },
+];
+const STANDING: Friend[] = [
+  { look: 'redPanda/Red panda', at: [-0.74, -0.95], does: 'wave', face: ['open', 'grin'] },
+  { look: 'raccoon/Raccoon', at: [0.74, -0.95], does: 'cheer', face: ['happy', 'grin'] },
+];
+const AROUND: Friend[] = [
+  { look: 'bunny/Lilac', at: [-2.32, -0.6], does: 'cheer', face: ['open', 'grin'] },
+  { look: 'otter/River otter', at: [2.32, -0.6], does: 'wave', face: ['open', 'smile'] },
+];
+/** Closer together than on the website, as these are often seen small. */
+function shelf(frame: keyof typeof SHELVES): Film {
+  const { fire, about } = openIsland();
+  const { size, from, to, more } = SHELVES[frame];
+  const eye = { x: from[0], z: from[2] };
+  const isNarrow = size[0] < size[1];
+  // The page itself is on top of the last one
+  const friends = frame === 'behind' ? [] : [...SITTING, ...STANDING, ...(isNarrow ? [] : AROUND)];
+  const [toasts, moves] = [0, 5.6];
+  return {
+    size: size as [number, number],
+    island: about,
+    sky: { season: 'spring', hour: 20.7 },
+    guests: friends.map(({ look, at: [x, z], does }): Guest => {
+      const [here, there] = [facing(x, z, eye), facing(x, z, { x: 0, z: 0 })];
+      return { look, ...pose(fire, x, z, here + sin(there - here) * 0.3), ...(does === 'sit' && { emote: does }) };
+    }),
+    me: beside(fire, fire.rotation, 9, 0),
+    view: viewOf(fire, from as Spot, to as Spot, more),
+    before: [
+      ...friends.flatMap(({ food }, who): Cue[] =>
+        food ? [{ at: toasts, who, event: { type: 'snack', how: 'cook', snack: { food, age: 0, isOver: true } } }] : [],
+      ),
+      ...friends.flatMap(({ does }, who) => (does === 'sit' ? [] : [emote(moves, who, does)])),
+    ],
+    faces: friends.map(({ face }) => face),
+    wordless: true,
+    waits: 0.9,
+    seconds: 0,
   };
 }
 
@@ -345,6 +411,9 @@ function place({ spot, turn, away, aside, season, dusk = 21 }: Place, time: 'day
 }
 
 const SCENES: Record<string, () => Film> = {
+  ...Object.fromEntries(
+    (Object.keys(SHELVES) as (keyof typeof SHELVES)[]).map((frame) => [`steam-${frame}`, () => shelf(frame)]),
+  ),
   ...Object.fromEntries(
     Object.entries(PLACES).flatMap(([name, about]) =>
       (['day', 'night'] as const).map((time) => [`place-${name}-${time}`, () => place(about, time)]),
