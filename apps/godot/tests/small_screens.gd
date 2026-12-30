@@ -15,6 +15,7 @@ func run() -> void:
 	root.add_child(ui)
 	await _suggestions()
 	await _switches()
+	await _lost()
 
 func _start(wide: Vector2i, device := &"touch") -> void:
 	root.size = wide
@@ -55,6 +56,22 @@ func _switches() -> void:
 		is_equal(starts.size(), 2, "%s: both rows are there" % wide)
 		is_equal(starts.get("Always run"), starts.get("Sensitivity"), "%s: rows with a switch begin where all others do" % wide)
 		ui.menu.close()
+
+func _lost() -> void:
+	await _start(Vector2i(1280, 720), &"keys")
+	UiState.the.change({ &"phase": &"reconnecting" })
+	await _settle()
+	is_equal(_told(), 1, "it says once that the connection is gone")
+	ui.show_page(&"list")
+	await _settle()
+	is_equal(_told(), 1, "and once with a menu open")
+	ui.menu.close()
+	await _settle()
+	is_equal(_told(), 1, "and after it")
+	UiState.the.change({ &"phase": &"playing" })
+
+func _told() -> int:
+	return ui.find_children("*", "Control", true, false).filter(func(one: Control) -> bool: return one.is_visible_in_tree() and _said(one) == Hud.LOST).size()
 
 func _said(one: Control) -> String:
 	var words: String = one.text if one is Label else one.get_parsed_text() if one is RichTextLabel else ""

@@ -346,7 +346,8 @@ func render() -> Variant:
 		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"visible": not (is_typing or is_behind) }),
 		H.made(placed(below, [
 			ghost() if not is_touch else null,
-			H.panel(&"Sign", H.label(LOST, &"Bold"), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })) if is_lost else null,
+			# The menu says it itself
+			H.panel(&"Sign", H.label(LOST, &"Bold"), H.THROUGH.merged({ &"size_flags_horizontal": H.MIDDLE })) if is_lost and not has_menu else null,
 			H.made(H.view(PartyOffer, { &"is_quiet": is_quiet, &"followed": _follow_accept }), func(offer: PartyOffer) -> void: _party_offer = offer),
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN), _measure.bind(&"middle")),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
