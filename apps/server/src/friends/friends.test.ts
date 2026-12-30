@@ -10,7 +10,7 @@ import { Friends } from './friends';
 import type { Traces } from './passing-blocks';
 import { friendRoutes } from './routes';
 
-/** These need a database of their own, which they empty: see the README. */
+/** These need a database of their own, which they empty: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 const details: CampDetails = {

@@ -8,10 +8,10 @@ export const Logo = ({ className }: { className?: string }) => (
   <Image
     src='/logo.svg'
     alt={SITE_NAME}
-    width={1049}
-    height={250}
+    width={1063}
+    height={282}
     unoptimized
     loading='eager'
-    className={cn('h-8.5 w-auto max-xs:h-7.5', className)}
+    className={cn('h-9.5 w-auto max-xs:h-8', className)}
   />
 );

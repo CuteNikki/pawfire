@@ -62,13 +62,7 @@ function whole(title: string, content: Html, status = 200) {
       </head>
       <body>
         <main>
-          <p class="logo">
-            <picture>
-              <source srcset="/paw-dark.svg" media="(prefers-color-scheme: dark)" />
-              <img src="/paw.svg" alt="" width="40" height="40" />
-            </picture>
-            Pawfire
-          </p>
+          <img class="logo" src="${LINK}/logo.svg" alt="Pawfire" width="166" height="44" />
           <h1>${title}</h1>
           ${content}
         </main>
@@ -214,6 +208,7 @@ const font = (path: string) =>
 /** What the pages look like. */
 export const lookRoutes: Routes = {
   [`${LINK}/style.css`]: serve(fileURLToPath(new URL('./pages.css', import.meta.url)), 'text/css', 'no-cache'),
+  [`${LINK}/logo.svg`]: serve(fileURLToPath(new URL('./logo.svg', import.meta.url)), 'image/svg+xml', 'no-cache'),
   [`${LINK}/fredoka.woff2`]: font('@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2'),
   [`${LINK}/nunito.woff2`]: font('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2'),
 };

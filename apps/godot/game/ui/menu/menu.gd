@@ -137,7 +137,7 @@ func _all_of(which: StringName) -> Array:
 # There's no room for it in the menu on a phone
 func _logo() -> Dictionary:
 	return H.keyed(&"logo", H.room(Vector4(0, Ui.safe.y + GAP, 0, 0), H.of(TextureRect, {
-		&"texture": UiIcon.logo(&"logo"), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 48), &"size_flags_vertical": 0, &"mouse_filter": MOUSE_FILTER_IGNORE,
+		&"texture": UiIcon.logo(), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 52), &"size_flags_vertical": 0, &"mouse_filter": MOUSE_FILTER_IGNORE,
 	})))
 
 # The menu that the game opens with is as high as what's in it, but for pages that change a lot
@@ -154,7 +154,7 @@ func _frame(which: StringName, inner: Dictionary, set_on := {}, kind := &"MenuHo
 
 func _home() -> Dictionary:
 	return _frame(&"", H.column([
-		H.of(TextureRect, { &"texture": UiIcon.logo(&"logo-dark" if Ui.is_dark else &"logo"), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 36 if Ui.is_small() else 48 if Ui.is_short() else 64) }) if not Ui.is_narrow() else null,
+		H.of(TextureRect, { &"texture": UiIcon.logo(), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 40 if Ui.is_small() else 52 if Ui.is_short() else 70) }) if not Ui.is_narrow() else null,
 		UiScroll.beside_bar(H.view(HomeList, { &"open": show_page, &"join": join }, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })),
 	], _gap(&"")), {} if Ui.is_narrow() or Ui.is_flat() else { &"most": Vector2(HOME.x, HOME_LIST) })
 
@@ -235,7 +235,7 @@ func join(target: Dictionary) -> void:
 func _make_room(rect: Rect2) -> void:
 	if not _is_home() and page != &"character": return
 	const FULL_WIDTH := 0.6
-	var logo := Ui.safe.y + (60.0 if page == &"" and Ui.is_narrow() else 0.0)
+	var logo := Ui.safe.y + (64.0 if page == &"" and Ui.is_narrow() else 0.0)
 	if rect.size.x < Ui.size.x * FULL_WIDTH: Ui.game.set_menu_size(rect.end.x, 0, 0)
 	else: Ui.game.set_menu_size(0, Ui.size.y - rect.position.y, logo)
 

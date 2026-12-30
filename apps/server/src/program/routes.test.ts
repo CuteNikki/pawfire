@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { setUpAccounts } from '../accounts';
 import { openDatabase } from '../database';
 
-/** These need a database of their own, which they empty: see the README. */
+/** These need a database of their own, which they empty: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 const hash = (secret: string) => new Bun.CryptoHasher('sha256').update(secret).digest('hex');
@@ -329,6 +329,7 @@ describe.skipIf(!url)('signing in with the program', () => {
   test('looks like the game', async () => {
     for (const [path, type] of [
       ['/link/style.css', 'text/css'],
+      ['/link/logo.svg', 'image/svg+xml'],
       ['/link/fredoka.woff2', 'font/woff2'],
       ['/link/nunito.woff2', 'font/woff2'],
     ] as const) {

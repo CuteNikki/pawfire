@@ -37,7 +37,7 @@ The music is written for Pawfire and played with recorded notes of real instrume
 
 ## Fonts and icons
 
-- [Fredoka](https://fonts.google.com/specimen/Fredoka) and [Nunito](https://fonts.google.com/specimen/Nunito), SIL Open Font License
+- [Fredoka](https://fonts.google.com/specimen/Fredoka), [Nunito](https://fonts.google.com/specimen/Nunito) and, in the logo, [DynaPuff](https://fonts.google.com/specimen/DynaPuff), SIL Open Font License
 - [Lucide](https://lucide.dev), ISC License
 
 ## Made with

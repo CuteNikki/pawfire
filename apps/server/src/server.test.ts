@@ -8,7 +8,7 @@ import { CLOSE_AGAIN, randomLook, type CampListing, type ClientEvent, type Serve
 
 import { openDatabase } from './database';
 
-/** This needs a database of its own, which it empties: see the README. */
+/** This needs a database of its own, which it empties: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 /** How long to wait for something that comes, in ms, and for what shouldn't. */

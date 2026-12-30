@@ -26,7 +26,23 @@ func _welcome() -> Dictionary:
 	event.campTime.hour = film.sky.hour
 	event.campWeather.merge({ picked = film.sky.weather, auroras = "always" if film.sky.get("aurora", false) else "never" }, true)
 	event.campSeason.season = film.sky.season
+	for at: String in film.get("tables", {}): event.tables[int(at)] = _table_of(film.tables[at])
 	return event
+
+# A table with a game on it, of which there's only where each piece went to, and from where if it had been on the board
+func _table_of(about: Dictionary) -> Dictionary:
+	var on := BoardMatch.new(about.game)
+	var moves := []
+	for spot: Variant in about.moves:
+		var from: Variant = int(spot[0]) if spot is Array else null
+		var to := int(spot[1] if spot is Array else spot)
+		var found := on.options.filter(func(option: Dictionary) -> bool: return option.from == from and option.to == to)
+		if not found: push_error("Nobody can play ", spot)
+		else:
+			moves.append(found[0])
+			on.play(found[0])
+	var seats: Array = about.seats.map(func(i: float) -> String: return id_of(int(i)))
+	return TableRules.empty_table(about.game).merged({ seats = seats, moves = moves, until = CLOCK * 2 }, true)
 
 func _make_other(i: int) -> Dictionary:
 	var guest: Dictionary = film.guests[i]

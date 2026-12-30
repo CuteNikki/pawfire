@@ -1,6 +1,6 @@
-// What the paw could be filled with, in the logo: bun styles.ts draws ../paw-styles.png
-import { png, svg } from './draw';
-import { C, CREAM, INK, line, oval, PAD, PAW, shape, TOES } from './marks';
+// What the paw could be filled with, in the logo: bun earlier/styles.ts draws ../../earlier/paw-styles.png
+import { png, svg } from '../draw';
+import { C, CREAM, INK, line, oval, PAD, PAW, shape, TOES } from '../marks';
 import { name, STYLES } from './names';
 
 const DROP = 'M.12-1.25C.16-.72.72-.4.72.28.72.74.4 1 0 1-.4 1-.72.74-.72.28-.72-.22-.12-.5.12-1.25Z';
@@ -213,6 +213,6 @@ const cells = MARKS.map((make, i) => {
 });
 const size = [COLUMNS * WIDE, Math.ceil(MARKS.length / COLUMNS) * HIGH] as const;
 await Bun.write(
-  new URL('../earlier/paw-styles.png', import.meta.url).pathname,
+  new URL('../../earlier/paw-styles.png', import.meta.url).pathname,
   png(svg(...size, `<rect width="${size[0]}" height="${size[1]}" fill="#ecd3b8"/>${cells.join('')}`), size[0]),
 );

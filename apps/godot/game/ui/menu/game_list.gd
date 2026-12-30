@@ -20,7 +20,7 @@ func render() -> Variant:
 		Ui.game.respawn()
 		props.close.call()
 	return [UiScroll.around([
-		H.of(TextureRect, { &"texture": UiIcon.logo(&"logo-dark" if Ui.is_dark else &"logo"), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 32 if Ui.is_small() else 64) }),
+		H.of(TextureRect, { &"texture": UiIcon.logo(), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 36 if Ui.is_small() else 70) }),
 		MenuEntries.main("Keep playing", about.get("name", ""), props.close),
 		MenuEntries.entries([
 			entry.call(&"camp", &"tent", "Camp", "%d of %d here" % [state.players.size(), about.size] if about else ""),

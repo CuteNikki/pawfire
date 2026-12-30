@@ -37,6 +37,6 @@ static func of(name: StringName) -> DPITexture:
 		_made[name] = DPITexture.create_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>%s</svg>" % Icons.ALL[name])
 	return _made[name]
 
-static func logo(name: StringName) -> DPITexture:
-	if not name in _made: _made[name] = DPITexture.create_from_string(Icons.LOGOS[name], 0.5)
-	return _made[name]
+static func logo() -> DPITexture:
+	if not &"logo" in _made: _made[&"logo"] = DPITexture.create_from_string(Icons.LOGO, 0.5)
+	return _made[&"logo"]

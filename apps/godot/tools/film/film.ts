@@ -10,9 +10,12 @@ import {
   EVERYONES_CAMP,
   Land,
   landOf,
+  seatAt,
+  tablesOn,
   topOf,
   type Emote,
   type Food,
+  type GameName,
   type LandSeed,
   type Point,
   type Prop,
@@ -102,8 +105,31 @@ interface Film {
   cues?: Cue[];
   /** Whose food stays as it is, so that it looks the same in the end, and for how many seconds it has been over the fire. */
   still?: Record<number, number>;
+  /** Without the signs, for pictures that mustn't have any words in them. */
+  wordless?: boolean;
+  /** Which faces the guests make all the time, instead of what they feel like. */
+  faces?: [eyes: string, mouth: string][];
   /** Seen as whoever plays on a phone sees it, with everything on the screen, and what they look like. */
   plays?: string;
+  /** `plays` is on a computer instead. */
+  computer?: true;
+  /** With what the game sounds like meanwhile, as `<name>.wav` next to it: only for scenes that are cut together afterwards. */
+  heard?: true;
+  /** The page of the menu that's open: see menu.gd. */
+  page?: string;
+  /** The buttons that are pressed there, by what's on them. */
+  presses?: string[];
+  /** And those that are pressed during the film, and keys that go down or up then. */
+  clicks?: [at: number, words: string][];
+  keys?: [at: number, key: string, isDown: boolean][];
+  /** The characters that whoever plays has saved. */
+  kept?: string[];
+  /** The face of whoever plays, instead of what they feel like. */
+  mine?: [eyes: string, mouth: string];
+  /** How much further around and up than usual their camera is, in radians, and how much further away. */
+  orbit?: { yaw?: number; pitch?: number; distance?: number };
+  /** What goes on at the tables of everyone's camp, by their numbers: who sits there, and where each piece went to. */
+  tables?: Record<number, { game: GameName; seats: [number, number]; moves: (number | [from: number, to: number])[] }>;
   /** Their fingers, each from when it touches the screen until it's lifted: when it's where, as shares of the picture. */
   fingers?: [at: number, x: number, y: number][][];
   /** Films of the first guest in each of these looks instead, cut out, and what they do: see fidgets.gd, or an emote. */
@@ -188,6 +214,68 @@ function opening(season: keyof typeof OPENINGS, time: 'day' | 'night', frame: ke
     view: viewOf(fire, from as Spot, to as Spot, more),
     waits: 6.5,
     seconds: 8,
+  };
+}
+
+/** Pictures for the page on Steam, which branding/src/steam.ts puts the logo on: how large, and from where it's seen. All are the same moment. */
+const SHELVES = {
+  main: { size: [2464, 1412], from: [0, 0.62, 5.3], to: [0, 1.5, 0], more: { fov: 41 } },
+  header: { size: [1840, 860], from: [0, 0.62, 5.3], to: [0, 1.18, 0], more: { fov: 32 } },
+  tall: { size: [1496, 1792], from: [0, 0.7, 5.3], to: [0, 1.6, 0], more: { fov: 46 } },
+  hero: { size: [3840, 1240], from: [0, 0.75, 6.7], to: [0, 1.42, 0], more: { fov: 31 } },
+  library: { size: [1200, 1800], from: [0, 0.7, 5.3], to: [0, 1.88, 0], more: { fov: 58.5 } },
+  behind: { size: [2876, 1620], from: [0, 0.75, 6.7], to: [0, 2.6, 0], more: { fov: 46 } },
+} satisfies Record<string, { size: [number, number]; from: Spot; to: Spot; more: object }>;
+interface Friend {
+  look: string;
+  /** To the right of the fire, and in front of it, in metres. */
+  at: [x: number, z: number];
+  does: Emote;
+  face: NonNullable<Film['faces']>[number];
+  food?: Food;
+}
+/** Two next to the fire with something on a stick, and the others behind it, where the flames are in front of nobody. */
+const SITTING: Friend[] = [
+  { look: 'cat/Rose', at: [-1.22, 0.3], does: 'sit', face: ['open', 'smile'], food: 'marshmallow' },
+  { look: 'dog/Golden', at: [1.22, 0.3], does: 'sit', face: ['open', 'smile'], food: 'marshmallow' },
+];
+const STANDING: Friend[] = [
+  { look: 'redPanda/Red panda', at: [-0.74, -0.95], does: 'wave', face: ['open', 'grin'] },
+  { look: 'raccoon/Raccoon', at: [0.74, -0.95], does: 'cheer', face: ['happy', 'grin'] },
+];
+const AROUND: Friend[] = [
+  { look: 'bunny/Lilac', at: [-2.32, -0.6], does: 'cheer', face: ['open', 'grin'] },
+  { look: 'otter/River otter', at: [2.32, -0.6], does: 'wave', face: ['open', 'smile'] },
+];
+/** Closer together than on the website, as these are often seen small. */
+function shelf(frame: keyof typeof SHELVES): Film {
+  const { fire, about } = openIsland();
+  const { size, from, to, more } = SHELVES[frame];
+  const eye = { x: from[0], z: from[2] };
+  const isNarrow = size[0] < size[1];
+  // The page itself is on top of the last one
+  const friends = frame === 'behind' ? [] : [...SITTING, ...STANDING, ...(isNarrow ? [] : AROUND)];
+  const [toasts, moves] = [0, 5.6];
+  return {
+    size: size as [number, number],
+    island: about,
+    sky: { season: 'spring', hour: 20.7 },
+    guests: friends.map(({ look, at: [x, z], does }): Guest => {
+      const [here, there] = [facing(x, z, eye), facing(x, z, { x: 0, z: 0 })];
+      return { look, ...pose(fire, x, z, here + sin(there - here) * 0.3), ...(does === 'sit' && { emote: does }) };
+    }),
+    me: beside(fire, fire.rotation, 9, 0),
+    view: viewOf(fire, from as Spot, to as Spot, more),
+    before: [
+      ...friends.flatMap(({ food }, who): Cue[] =>
+        food ? [{ at: toasts, who, event: { type: 'snack', how: 'cook', snack: { food, age: 0, isOver: true } } }] : [],
+      ),
+      ...friends.flatMap(({ does }, who) => (does === 'sit' ? [] : [emote(moves, who, does)])),
+    ],
+    faces: friends.map(({ face }) => face),
+    wordless: true,
+    waits: 0.9,
+    seconds: 0,
   };
 }
 
@@ -345,6 +433,9 @@ function place({ spot, turn, away, aside, season, dusk = 21 }: Place, time: 'day
 }
 
 const SCENES: Record<string, () => Film> = {
+  ...Object.fromEntries(
+    (Object.keys(SHELVES) as (keyof typeof SHELVES)[]).map((frame) => [`steam-${frame}`, () => shelf(frame)]),
+  ),
   ...Object.fromEntries(
     Object.entries(PLACES).flatMap(([name, about]) =>
       (['day', 'night'] as const).map((time) => [`place-${name}-${time}`, () => place(about, time)]),
@@ -686,6 +777,162 @@ const SCENES: Record<string, () => Film> = {
     };
   },
 };
+/** A moment of a film as a picture, for the page on Steam: 16:9, and what happens until then comes first. */
+function still(film: Film, at: number, more: Partial<Film> = {}): Film {
+  const { before = [], waits = 1, cues = [] } = film;
+  const begins = Math.max(0, ...before.map((cue) => cue.at)) + waits;
+  const all = [...before, ...cues.filter((cue) => cue.at <= at).map((cue) => ({ ...cue, at: cue.at + begins }))];
+  const last = Math.max(0, ...all.map((cue) => cue.at));
+  return { ...film, size: [2560, 1440], before: all, waits: begins + at - last, cues: [], seconds: 0, beat: 0, trims: [0, 0], ...more };
+}
+/** The presets from this one on are nods to characters of others, which don't belong in pictures that advertise the game. */
+const NODS = 20;
+const withoutNods = (film: Film): Film => ({
+  ...film,
+  guests: film.guests.map((guest) => {
+    const [kind = '', name = ''] = guest.look.split('/');
+    const at = PRESETS[kind]!.indexOf(name);
+    return at < NODS ? guest : { ...guest, look: `${kind}/${PRESETS[kind]![at - NODS / 2]}` };
+  }),
+});
+const says = (at: number, who: number, text: string): Cue => ({ at, who, event: { type: 'chat', text } });
+const cooks = (who: number, food: Food, age = 6): Cue => ({
+  at: 0,
+  who,
+  event: { type: 'snack', how: 'cook', snack: { food, age, isOver: true } },
+});
+/** Friends in the evening, as one of them sees it on a computer. */
+function evening(): Film {
+  const { fire, about } = openIsland();
+  const stage: Stage = { ...fire, rotation: fire.rotation + 0.35 };
+  const around = (turn: number, away: number) => pose(stage, sin(turn) * away, cos(turn) * away, turn + PI);
+  return {
+    size: [2560, 1440],
+    island: about,
+    sky: { season: 'summer', hour: 19.2 },
+    guests: [
+      { look: 'cat/Calico', name: 'Mochi', emote: 'sit', ...around(-1.75, 2.1) },
+      { look: 'raccoon/Camper', name: 'Biscuit', emote: 'sit', ...around(-2.55, 2.2) },
+      { look: 'bunny/Lilac', name: 'Juniper', ...around(-3.02, 2.9) },
+      { look: 'bear/Panda', name: 'Bao', emote: 'sit', ...around(2.2, 2.2) },
+      { look: 'otter/River otter', name: 'Pebble', ...around(1.75, 3.1) },
+    ],
+    me: pose(stage, 1.7, 3.2, PI + 0.16),
+    plays: 'fox/Little Red',
+    computer: true,
+    settings: { interface_size: '150' },
+    orbit: { pitch: -0.1, distance: -0.7 },
+    view: viewOf(fire, [0, 0, 0], [0, 0, 0]),
+    before: [
+      cooks(0, 'marshmallow'),
+      cooks(3, 'corn'),
+      says(3, 1, 'you made it!'),
+      says(4, 3, 'save me a marshmallow'),
+      says(5, 0, 'this one is for you'),
+      emote(6, 2, 'wave'),
+      emote(6.2, 4, 'cheer'),
+    ],
+    waits: 0.8,
+    seconds: 0,
+  };
+}
+/** Two at a table of everyone's camp. */
+function game(table: number, looks: [string, string], about: { game: GameName; moves: (number | [number, number])[] }): Film {
+  const { land, about: island } = openIsland(null);
+  const spot = tablesOn(land.props)[table]!;
+  const stage: Stage = { ...spot };
+  return {
+    size: [2560, 1440],
+    island,
+    sky: { season: 'summer', hour: 10 },
+    guests: looks.map((look, i) => ({ look, emote: 'sit', ...seatAt(spot, i as 0 | 1) })),
+    me: beside(stage, stage.rotation, 0, 6),
+    view: viewOf(stage, [1.95, 1.5, 0.95], [0, 0.7, 0], { fov: 42 }),
+    tables: { [table]: { seats: [0, 1], ...about } },
+    waits: 4,
+    seconds: 0,
+  };
+}
+const SHOTS: Record<string, () => Film> = {
+  evening,
+  crowd: () => withoutNods(still(SCENES.crowd!(), 5.2)),
+  fishing: () => still(SCENES.fishing!(), 4),
+  cooking: () => still(SCENES.cooking!(), 1.2),
+  dancing: () => still(SCENES.dancing!(), 1.1),
+  hug: () => still(SCENES.hug!(), 3.4),
+  aurora: () => still(SCENES.dock!(), 1),
+  christmas: () => still(SCENES.christmas!(), 4),
+  characters: () => ({ ...evening(), sky: { season: 'spring', hour: 10.5 }, plays: 'redPanda/Autumn hiker', me: pose(openIsland().fire, 1.5, 6, 2.2), page: 'character', presses: ['Outfit'], before: [], waits: 6, mine: ['open', 'smile'] }),
+  table: () =>
+    game(0, ['fox/Red fox', 'sheep/Cloud'], { game: 'chess', moves: [[12, 28], [52, 36], [6, 21], [57, 42], [5, 26], [61, 34], [11, 19]] }),
+};
+const SAVED = [
+  'redPanda/Autumn hiker',
+  'cat/Toadstool',
+  'bunny/Strawberry',
+  'axolotl/Puddle',
+  'mouse/Ballerina',
+  'dog/Puddles',
+  'deer/Ranger',
+  'fox/Artist',
+];
+/** A beat of the tune, in seconds: the trailer is cut on them. */
+const BEAT = 60 / 72;
+/** The scenes of the trailer, which branding/src/trailer.ts puts together. */
+const CLIPS: Record<string, () => Film> = {
+  dancing: () => SCENES.dancing!(),
+  fishing: () => SCENES.fishing!(),
+  cooking: () => SCENES.cooking!(),
+  hug: () => SCENES.hug!(),
+  // How it begins: walks towards the light of their fire at dusk, and sits down with them on the log
+  evening: () => {
+    const film = evening();
+    const { fire } = openIsland();
+    return {
+      ...film,
+      sky: { season: 'spring', hour: 20.7 },
+      me: pose({ ...fire, rotation: fire.rotation + 0.35 }, 0.8, 11.6, PI - 0.075),
+      before: film.before!.filter((cue) => 'event' in cue && cue.event.type === 'snack'),
+      waits: 3,
+      seconds: 7.4,
+      cues: [
+        emote(2, 2, 'wave'),
+        says(2.3, 1, 'you made it!'),
+        emote(4.6, 4, 'cheer'),
+        says(5, 3, 'save me a marshmallow'),
+      ],
+      keys: [
+        [0, 'W', true],
+        [2.65, 'W', false],
+        [3.4, 'F', true],
+        [3.5, 'F', false],
+      ],
+      glides: 0,
+    };
+  },
+  characters: () => ({
+    ...SHOTS.characters!(),
+    seconds: 5,
+    glides: 0,
+    kept: SAVED,
+    presses: ['Outfit', 'Presets'],
+    // One after the other, on every beat
+    clicks: [1, 2, 3, 4].map((i) => [i * BEAT, `Yours, number ${i + 1}`]),
+  }),
+  table: () => ({
+    ...SHOTS.table!(),
+    seconds: 5,
+    glides: 0,
+    cues: [{ at: 1.5, who: 1, event: { type: 'played', table: 0, move: { from: 51, to: 43 }, until: 2e6 } }],
+  }),
+  christmas: () => SCENES.christmas!(),
+  crowd: () => withoutNods(SCENES.crowd!()),
+  aurora: () => ({ ...SCENES.dock!(), seconds: 9 }),
+  end: () => ({ ...shelf('main'), seconds: 5, glides: 0 }),
+};
+for (const [name, film] of Object.entries(CLIPS))
+  SCENES[`clip-${name}`] = () => ({ ...film(), size: [1920, 1080], trims: [0, 0], heard: true });
+for (const [name, film] of Object.entries(SHOTS)) SCENES[`shot-${name}`] = film;
 /** Each island from high above, which are put together afterwards. */
 for (const [i, { island, share, turn }] of ISLANDS.entries())
   SCENES[`island-${i}`] = () => {
@@ -928,7 +1175,7 @@ async function shoot(name: string, film: Film) {
       '.',
       '--fixed-fps',
       '60',
-    ].concat(['--resolution', `${width}x${height}`, '--script', 'tools/film/film.gd']),
+    ].concat(film.heard ? ['--write-movie', `${DRAFTS}/${name}.avi`] : [], ['--resolution', `${width}x${height}`, '--script', 'tools/film/film.gd']),
     {
       cwd: ROOT,
       env: { ...process.env, FILM: `${DRAFTS}/${name}.json`, XDG_DATA_HOME: own, HIDDEN_SIZE: `${width} ${height}` },
@@ -939,6 +1186,12 @@ async function shoot(name: string, film: Film) {
   const said = await new Response(run.stdout).text();
   const wrong = said.split('\n').filter((line) => /ERROR|Never came|^SIZE/.test(line));
   if (wrong.length) console.log(name, wrong.slice(0, 12).join('\n'));
+  if (film.heard) {
+    // It has been listening since the program started
+    const since = Number(/^BEGINS (\d+)/m.exec(said)?.[1]) / 60;
+    await convert('-ss', String(since), '-i', `${DRAFTS}/${name}.avi`, '-vn', '-ar', '48000', `${DRAFTS}/${name}.wav`);
+    rmSync(`${DRAFTS}/${name}.avi`);
+  }
   if (!(await Bun.file(file).exists())) throw new Error(`Nothing was filmed of ${name}:\n${said.slice(-3000)}`);
   return file;
 }
@@ -948,7 +1201,7 @@ async function make(name: string) {
   const width = film.width ?? film.size[0];
   if (film.cutouts) return cutOut(name, file, film);
   if (!film.seconds) return toWebp(['-i', file], name, width);
-  if (name.startsWith('island-')) return;
+  if (name.startsWith('island-') || film.heard) return;
   const seam = film.seam ?? SEAM;
   const start = GLIDES + seam;
   const end = start + Math.round(film.seconds * FPS);

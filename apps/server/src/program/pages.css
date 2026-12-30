@@ -65,7 +65,6 @@ form {
   gap: var(--gap);
 }
 h1,
-.logo,
 .code {
   font-family: 'Fredoka', ui-rounded, system-ui, sans-serif;
   font-weight: 600;
@@ -75,12 +74,6 @@ h1 {
   line-height: 1.25;
 }
 .logo {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.25rem;
-}
-.logo img {
   display: block;
 }
 .code {

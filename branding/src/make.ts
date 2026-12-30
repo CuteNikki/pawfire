@@ -1,7 +1,7 @@
 // Draws everything in the folder above: bun make.ts
 import { png, svg } from './draw';
 import { C, CREAM, flame, INK, mallow, paw, PAW } from './marks';
-import { logo, STYLES } from './names';
+import { logo } from './names';
 import { toGame } from './to-game';
 
 const out = new URL('../', import.meta.url).pathname;
@@ -22,25 +22,26 @@ const icon = rings + pawAt(256, 249, 0.72, 28, 19);
 const litIcon = rings + pawAt(256, 249, 0.72, 28, 19, true);
 const favicon = pawAt(256, 256, 1.18, 24);
 
-const [outlined, , , plain] = STYLES as [(typeof STYLES)[number], unknown, unknown, (typeof STYLES)[number]];
-const EDGE = 16;
+/** Just enough for soft edges. Whoever shows it knows how much room it needs. */
+const EDGE = 2;
 const framed = (one: ReturnType<typeof logo>) => ({
   w: one.width + EDGE * 2,
   h: one.height + EDGE * 2,
   inside: put(EDGE, EDGE, 1, one.inside),
 });
 const logos = {
-  any: framed(logo(outlined)),
-  lit: framed(logo(outlined, { lit: true })),
-  night: framed(logo(plain, { fill: CREAM })),
+  any: framed(logo()),
+  lit: framed(logo({ lit: true })),
+  stacked: framed(logo({ stacked: true })),
+  night: framed(logo({ plain: true })),
 };
 
 const scene = async (file: string) =>
   `data:image/png;base64,${Buffer.from(await Bun.file(`${import.meta.dir}/${file}`).arrayBuffer()).toString('base64')}`;
 const [aurora, night] = await Promise.all(['scene-aurora.png', 'scene-night.png'].map(scene));
 const over = logos.any;
-const share = `<image href="${aurora}" width="1200" height="630"/>` + put(600 - over.w * 0.36, 42, 0.72, over.inside);
-const banner = `<image href="${night}" width="1360" height="480"/>` + put(34, 40, 0.62, over.inside);
+const share = `<image href="${aurora}" width="1200" height="630"/>` + put(600 - over.w * 0.36, 52, 0.72, over.inside);
+const banner = `<image href="${night}" width="1360" height="480"/>` + put(43, 49, 0.62, over.inside);
 
 await Promise.all([
   save('icon', FIELD, FIELD, icon, 1024),
@@ -50,6 +51,7 @@ await Promise.all([
   save('favicon', FIELD, FIELD, favicon, 64),
   save('paw', FIELD, FIELD, pawAt(256, 247, 1.1, 28, 19), 1024),
   save('logo', over.w, over.h, over.inside, 2000),
+  save('logo-stacked', logos.stacked.w, logos.stacked.h, logos.stacked.inside, 1200),
   save('logo-plain-on-dark', logos.night.w, logos.night.h, logos.night.inside, 2000),
   save('mascots/flame', FIELD, FIELD, flame(), 1024),
   save('mascots/marshmallow', FIELD, FIELD, mallow(), 1024),
