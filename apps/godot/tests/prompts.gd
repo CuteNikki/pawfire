@@ -73,6 +73,7 @@ func run() -> void:
 	await _decides(ui)
 	await _shows(ui)
 	_keys()
+	await _learns(ui)
 	ui.free()
 
 func _icons() -> void:
@@ -174,5 +175,58 @@ func _keys() -> void:
 	is_equal(words.call(KeyCap.key(KEY_PAGEUP)), ["Page up", [null, "PgUp"]], "short, but said in full")
 	is_equal(words.call(KeyCap.key("Ö")), ["Ö", [null, "Ö"]], "a letter")
 	for code in Keys.SIGNS: is_true(Keys.SIGNS[code] in Prompts.SIGNS, "a sign for " + Keys.name_of(code))
+
+# Browsers only know what's written on a key once it's typed: it's then there wherever that key already was
+func _learns(ui: GameUi) -> void:
+	const OTHERS := 0x0410
+	var was := Keys._written
+	var hint: HintRow = ui.hud.find_children("*", "HintRow", true, false)[0]
+	# How to get to where these letters are
+	var places: Dictionary[String, Callable] = {
+		"REFWASDBVT": func() -> void:
+			ui.menu.close()
+			await _settle()
+			Learned._times.erase("walk")
+			hint._now = &"walk"
+			hint._began = hint._time
+			hint.rerender(),
+		"M": ui.show_page.bind(&"list"),
+		"WASDC": func() -> void:
+			ui.show_page(&"settings")
+			await _settle()
+			for tab: UiButton in ui.menu.find_children("*", "UiButton", true, false): if tab.text == "Controls": tab.pressed.emit(),
+		"P": func() -> void:
+			ui.menu.close()
+			UiState.the.change({ &"is_photo": true }),
+	}
+	for wanted in places:
+		Keys._written = {}
+		Settings.the.changed.emit(&"keys")
+		await places[wanted].call()
+		await _settle()
+		var before := _written_on(root)
+		var letters := before.filter(func(words: String) -> bool: return words.length() == 1 and Keys.is_letter(words.unicode_at(0)))
+		is_true(Array(wanted.split("")).all(func(letter: String) -> bool: return letter in letters), "all of %s are shown: %s" % [wanted, before])
+		var drawn: Dictionary[Object, bool] = {}
+		for one: HudButton in root.find_children("*", "HudButton", true, false): one.draw.connect(func() -> void: drawn[one] = true, CONNECT_ONE_SHOT)
+		for code in range(KEY_A, KEY_Z + 1): Keys._written[code] = char(OTHERS + code - KEY_A)
+		Settings.the.changed.emit(&"keys")
+		await _settle()
+		is_equal(_written_on(root), before.map(func(words: String) -> String: return char(OTHERS + words.unicode_at(0) - KEY_A) if words in letters else words), "what's on the keys now")
+		for one: HudButton in root.find_children("*", "HudButton", true, false):
+			if one.is_visible_in_tree() and Keys.is_letter(one.key): is_true(one in drawn, "%s is drawn anew" % one.accessibility_name)
+	UiState.the.change({ &"is_photo": false })
+	Learned.forget_all()
+	Keys._written = was
+	Settings.the.changed.emit(&"keys")
+
+# Everything that's written on a key which can be seen now
+func _written_on(place: Node) -> Array:
+	var found := []
+	for one: Control in place.find_children("*", "Control", true, false):
+		if not one.is_visible_in_tree(): continue
+		if one is Label and String(one.theme_type_variation).begins_with("KeyName"): found.append(one.text)
+		elif one is HudButton and one.key: found.append(one.words)
+	return found
 
 func _settle() -> void: for i in 4: await process_frame

@@ -17,6 +17,7 @@ var _touched_at := 0
 
 func mounted() -> void:
 	watch_screen()
+	watch_settings(&"keys")
 	_follow(UiState.the.changed, func(name: StringName) -> void: if name in [&"is_photo", &"asking"]: _update(name == &"is_photo"))
 	props.ui.menu.page_changed.connect(func(page: StringName) -> void: _open(page != &""))
 	props.ui.chat.opened.connect(_open)
