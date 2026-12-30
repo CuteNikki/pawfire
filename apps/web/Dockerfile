@@ -1,14 +1,11 @@
+# syntax=docker/dockerfile:1
 # The website. Built with Bun, run on Node: Next's own standalone server, with just what it needs. Build it from the root
 # of the repository, as compose.yaml does: docker build -f apps/web/Dockerfile .
 FROM oven/bun:1.4.5-alpine AS build
 WORKDIR /app
 # Dependencies first, so a change to the code alone reuses them. The lockfile is about all packages, so it needs them all
 COPY package.json bun.lock ./
-COPY apps/game/package.json apps/game/
-COPY apps/godot/tools/package.json apps/godot/tools/
-COPY apps/server/package.json apps/server/
-COPY apps/web/package.json apps/web/
-COPY packages/shared/package.json packages/shared/
+COPY --parents apps/*/package.json apps/godot/tools/package.json packages/*/package.json ./
 RUN bun install --frozen-lockfile --filter '@campfire/web'
 COPY tsconfig.base.json ./
 COPY apps/web apps/web

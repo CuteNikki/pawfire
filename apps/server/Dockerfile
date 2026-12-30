@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # The game: its server, which also hands out the version for browsers. Build it from the root of the repository, as compose.yaml does:
 # docker build -f apps/server/Dockerfile .
 # Not the smaller one on Alpine, as there's no LiveKit for it that could listen to the voice chat, and no Godot
@@ -5,11 +6,7 @@ FROM oven/bun:1.4.5-slim AS packages
 WORKDIR /app
 # Dependencies first, so a change to the code alone reuses them. The lockfile is about all packages, so it needs them all
 COPY package.json bun.lock ./
-COPY apps/game/package.json apps/game/
-COPY apps/godot/tools/package.json apps/godot/tools/
-COPY apps/server/package.json apps/server/
-COPY apps/web/package.json apps/web/
-COPY packages/shared/package.json packages/shared/
+COPY --parents apps/*/package.json apps/godot/tools/package.json packages/*/package.json ./
 
 # The engine, and what it makes a version for browsers of. All the templates come in one big file, of which this needs one
 FROM packages AS godot
