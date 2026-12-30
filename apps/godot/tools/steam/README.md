@@ -42,13 +42,13 @@ A new version has to go to the server first if it changes what the two say to ea
 
 ## What's in here
 
-| File | What it is |
-| --- | --- |
-| `app.json` | The App ID and the depots, the only place for them |
-| `library.sh` | Gets [GodotSteam](https://codeberg.org/godotsteam/godotsteam) (MIT) and Valve's library for `library/`, which stays out of git |
-| `godotsteam.gdextension` | How the game loads them, only in this version |
-| `presence.vdf` | The words that friends see in Steam |
-| `scripts.ts`, `upload.sh` | What steamcmd goes by, and the upload |
+| File                      | What it is                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `app.json`                | The App ID and the depots, the only place for them                                                                             |
+| `library.sh`              | Gets [GodotSteam](https://codeberg.org/godotsteam/godotsteam) (MIT) and Valve's library for `library/`, which stays out of git |
+| `godotsteam.gdextension`  | How the game loads them, only in this version                                                                                  |
+| `presence.vdf`            | The words that friends see in Steam                                                                                            |
+| `scripts.ts`, `upload.sh` | What steamcmd goes by, and the upload                                                                                          |
 
 Valve lets its library go along with a game, but not into a public repository
 ([SDK agreement, 1.1](https://partner.steamgames.com/documentation/sdk_access_agreement)).

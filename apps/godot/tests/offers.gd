@@ -66,13 +66,13 @@ func _try_all(what: String, at: Vector2, from: Vector2) -> void:
 	for after in PRESSES:
 		_come(at, from)
 		for i in after: _step()
-		var kind: StringName = world.player.offer.get("kind", &"")
+		var kind: StringName = world.player.offers.offer.get("kind", &"")
 		offered[kind] = offered.get(kind, 0) + 1
 		if kind: _press(kind, "%s at %s, %d frames after they stopped" % [what, at, after])
 
 	for held in HOLDS:
 		_come(at, from, true)
-		var kind: StringName = world.player.offer.get("kind", &"")
+		var kind: StringName = world.player.offers.offer.get("kind", &"")
 		if kind not in [&"sit", &"cook"]: continue
 		on_the_way[kind] = on_the_way.get(kind, 0) + 1
 		_press(kind, "%s at %s, who walk on for %d frames" % [what, at, held], held)
@@ -83,9 +83,9 @@ func _try_all(what: String, at: Vector2, from: Vector2) -> void:
 func _come(at: Vector2, from: Vector2, is_brief := false) -> void:
 	var player := world.player
 	player.leave_plans()
-	player._offered_seat = {}
-	player.offer = {}
-	player._stands_for = 0.0
+	player.offers.offered_seat = {}
+	player.offers.offer = {}
+	player.resting.stands_for = 0.0
 	if world.me.angler.phase: world.me.angler.stop()
 	world.me.animal.stop_looping()
 	world.controls._held.clear()
@@ -96,7 +96,7 @@ func _come(at: Vector2, from: Vector2, is_brief := false) -> void:
 	world.controls._held[Keys.of(&"forward")] = true
 	for i in int(COMES / FRAME):
 		_step()
-		if is_brief and player.offer: return
+		if is_brief and player.offers.offer: return
 		if i > 20 and player.speed < 0.05: break
 	world.controls._held.clear()
 
@@ -104,20 +104,20 @@ func _step() -> void:
 	var player := world.player
 	player.walk(FRAME)
 	world.me.place(player.pose())
-	player.find_offer(FRAME)
+	player.offers.find(FRAME)
 
 func _press(kind: StringName, when: String, held := 0) -> void:
 	var player := world.player
 	var shown := world.above._spots[AboveWorld.offer_slot]
 	listener.said.clear()
-	if kind == &"cook": player.cook("corn")
-	else: player.take_offer()
+	if kind == &"cook": player.at_fire.cook("corn")
+	else: player.offers.take()
 	for i in int(TAKES / FRAME):
 		if i >= held: world.controls._held.clear()
 		if held == 0 and (player.emote_now() == &"sit" or _has_said(kind)): break
 		_step()
 	if kind != &"sit": if not _has_said(kind): problems.append("%s: offered to %s, and they don't" % [when, kind])
-	if kind == &"sit" and (player.emote_now() != &"sit" or Vector2(player.body.x - shown.x, player.body.z - shown.z).length() > THERE or absf(player.body.y - (shown.y)) > Player.ABOVE_SEAT + THERE):
+	if kind == &"sit" and (player.emote_now() != &"sit" or Vector2(player.body.x - shown.x, player.body.z - shown.z).length() > THERE or absf(player.body.y - (shown.y)) > Offers.ABOVE_SEAT + THERE):
 		problems.append("%s: they %s at %s instead of below %s" % [when, player.emote_now(), player.body.place(), shown])
 
 func _has_said(kind: StringName) -> bool: return listener.said.any(func(event: Dictionary) -> bool: return event.type == String(kind))

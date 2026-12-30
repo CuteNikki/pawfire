@@ -112,10 +112,10 @@ func changes() -> void:
 	for i in 60:
 		state.time = i * 1000.0 / 60.0
 		animal.update(state, 1.0 / 60.0)
-	is_true(animal._mesh.get_instance_shader_parameter(&"hem").length() > CLEARLY, "nobody sees how a scarf swings")
+	is_true(animal.figure.mesh.get_instance_shader_parameter(&"hem").length() > CLEARLY, "nobody sees how a scarf swings")
 	look.neck = "none"
 	animal.set_look(look)
-	for one: MeshInstance3D in [animal._mesh, animal._caster]: for what: StringName in [&"hem", &"legs"]:
+	for one: MeshInstance3D in [animal.figure.mesh, animal.figure.caster]: for what: StringName in [&"hem", &"legs"]:
 		is_equal(one.get_instance_shader_parameter(what), Vector4.ZERO, "%s without a scarf" % what)
 	animal.free()
 
@@ -143,7 +143,7 @@ func backs() -> void:
 		is_true((animal._cloth != null) == (clothes in hangs or back in hangs), "%s is wrong about whether it hangs" % what)
 		if back != "none":
 			var out: Array = CharacterShapes.info.backOut[clothes]
-			for one: MeshInstance3D in [animal._mesh, animal._caster]: is_equal(one.get_instance_shader_parameter(&"back_out"), Vector3(out[0], out[2 if back == "cape" else 1], 0.0), "how far out %s is" % what)
+			for one: MeshInstance3D in [animal.figure.mesh, animal.figure.caster]: is_equal(one.get_instance_shader_parameter(&"back_out"), Vector3(out[0], out[2 if back == "cape" else 1], 0.0), "how far out %s is" % what)
 		animal.free()
 	# Its collar and its clasp stay below what's tied over them
 	look.clothes = "sweater"
@@ -151,7 +151,7 @@ func backs() -> void:
 	for neck: String in Looks.NECKWEAR:
 		look.neck = neck
 		var animal := Animal.new(look, 0)
-		is_equal(animal._mesh.get_instance_shader_parameter(&"back_out").x <= 0.0, neck != "none", "whether a cape is below a %s" % neck)
+		is_equal(animal.figure.mesh.get_instance_shader_parameter(&"back_out").x <= 0.0, neck != "none", "whether a cape is below a %s" % neck)
 		animal.free()
 	look.neck = "none"
 	look.clothes = "none"
@@ -164,9 +164,9 @@ func backs() -> void:
 			state.time = i * 1000.0 / 60.0
 			animal.update(state, 1.0 / 60.0)
 		# It isn't told what it already is
-		var told: Variant = animal._mesh.get_instance_shader_parameter(&"back_turned")
+		var told: Variant = animal.figure.mesh.get_instance_shader_parameter(&"back_turned")
 		var turned: Vector4 = told if told != null else Vector4.ZERO
 		is_true(absf(turned.w - float(way != &"stands")) < NEARLY, "a cape lies on the back by %.2f of someone who %s" % [turned.w, way])
-		var turn := animal._hips_turn * animal._chest_turn
+		var turn := animal.trunk.hips_turn * animal.trunk.chest_turn
 		is_true(Quaternion(turned.x, turned.y, turned.z, sqrt(maxf(1.0 - turned.x ** 2 - turned.y ** 2 - turned.z ** 2, 0.0))).angle_to(turn) < CLEARLY, "how the back is turned of someone who %s" % way)
 		animal.free()

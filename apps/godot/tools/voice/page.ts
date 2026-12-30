@@ -92,7 +92,13 @@ class Voice {
     this.source = context.createMediaStreamSource(stream);
     // Not to be heard before it's known where they are
     this.panner = isPlaced
-      ? new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'linear', refDistance: LOUD_UNTIL, maxDistance: FAR, positionZ: FAR })
+      ? new PannerNode(context, {
+          panningModel: 'HRTF',
+          distanceModel: 'linear',
+          refDistance: LOUD_UNTIL,
+          maxDistance: FAR,
+          positionZ: FAR,
+        })
       : null;
     (this.panner ? this.source.connect(this.panner) : this.source).connect(this.gain).connect(main);
     this.meter = new Meter(this.source);
@@ -328,7 +334,8 @@ class Talk {
     const levels: Record<string, number> = {};
     for (const { identity, trackPublications } of this.room.remoteParticipants.values()) {
       const voice = this.voices.get(identity);
-      if (voice && [...trackPublications.values()].some(({ isMuted }) => !isMuted)) levels[identity] = voice.meter.read();
+      if (voice && [...trackPublications.values()].some(({ isMuted }) => !isMuted))
+        levels[identity] = voice.meter.read();
     }
     return { isConnected: isConnected && !isLost, isLost, isOn, hasFailed, levels };
   }
@@ -370,9 +377,16 @@ function step(text: string) {
   hasTestFailed = false;
   if (wants.isTested && !hasFailed) microphone.open().catch(() => (hasTestFailed = true));
   // Nobody listens anymore
-  else if (!wants.isTested && microphone.track && ![...talks.values()].some(({ usesMicrophone }) => usesMicrophone)) microphone.close();
+  else if (!wants.isTested && microphone.track && ![...talks.values()].some(({ usesMicrophone }) => usesMicrophone))
+    microphone.close();
   const rooms = Object.fromEntries(Object.keys(wants.rooms).map((name) => [name, talks.get(name)?.read() ?? NOWHERE]));
-  return JSON.stringify({ rooms, level: microphone.meter?.read() ?? -1, hasFailed, isAsking: microphone.isAsking, devices });
+  return JSON.stringify({
+    rooms,
+    level: microphone.meter?.read() ?? -1,
+    hasFailed,
+    isAsking: microphone.isAsking,
+    devices,
+  });
 }
 
 Object.assign(window, { pawfireVoices: { step } });

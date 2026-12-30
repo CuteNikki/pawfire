@@ -68,5 +68,5 @@ func render() -> Variant:
 			["Time and weather", H.view(SkySettings, { &"sky": _sky, &"now": _now, &"is_patient": false, &"change": _change_sky, &"about": "How it is when you open the camp. You can change it there at any time." })],
 		], _tab, _pick),
 		H.text(problem, &"Problem") if problem else null,
-		H.button("Joining..." if _is_busy or UiState.the.phase == &"joining" else "Make camp and join", &"Primary", _create, { &"least": Vector2(0, 40), &"is_off": _is_busy or UiState.the.is_busy() }),
+		H.button("Joining..." if _is_busy or UiState.the.phase == &"joining" else "Make camp and join", &"Primary", _create, { &"icon": &"tent", &"least": Vector2(0, 40), &"is_off": _is_busy or UiState.the.is_busy() }),
 	], 16)

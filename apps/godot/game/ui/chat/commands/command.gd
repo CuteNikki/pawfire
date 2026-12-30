@@ -66,6 +66,8 @@ var writes := &""
 
 # Whether everyone reads what comes of it as something the player says
 var is_public := false
+# Whether the server counts it among the messages at the camp, and leaves out what's too many of them, see ChatPace
+var is_paced := false
 
 # Where it belongs in the help, the id of one of Commands.groups
 var group := &""

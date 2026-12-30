@@ -64,7 +64,7 @@ func set_kind(shadows: String, distance: String) -> void:
 	shadow_enabled = shadows != "off"
 	if not shadow_enabled: return
 	shadow_caster_mask = 0xffffffff & ~Lamps.CASTS
-	if shadows == "static": shadow_caster_mask &= ~(MOVING | Animal.IS_ONE | Animal.HAS_LIGHT)
+	if shadows == "static": shadow_caster_mask &= ~(MOVING | Figure.IS_ONE | Figure.HAS_LIGHT)
 	# A millimetre is fine enough for how deep they are, and it's half of the memory
 	RenderingServer.directional_shadow_atlas_set_size(PIXELS[shadows], true)
 	# The same for every setting, only softer on a computer than on a phone: each quality takes shaders of its own

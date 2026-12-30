@@ -35,7 +35,7 @@ func since() -> Array[StringName]:
 	return all
 
 func say(event: Dictionary) -> void:
-	session.apply(event, 0.0)
+	session.updates.apply(event, 0.0)
 	session.heard.emit(event, 0.0)
 
 func pose_at(at: Vector3) -> Dictionary: return { x = at.x, y = at.y, z = at.z, yaw = 0.0, speed = 0.0, grounded = true, low = 0 }
@@ -126,17 +126,17 @@ func a_game_ends() -> void:
 func leaves() -> void:
 	session.was_you = ""
 	session.players[ANN] = { id = ANN, look = Looks.random_look(PawRandom.new(7).next), pose = pose_at(world.player.body.place()), emote = null, fishing = null, carries = null, snack = null }
-	world._be_welcomed({ players = [], tables = [] })
-	world._listen(1.0)
+	world.news._be_welcomed({ players = [], tables = [] })
+	world.listening.update(1.0)
 	world.me.lamp.on = true
 	world.me.angler.phase = &"wait"
 	world.me.animal.has_floatie = true
 	world.me.place(world.player.pose())
-	world._listen(1.0)
+	world.listening.update(1.0)
 	await create_timer(0.3).timeout
 	is_true(&"lantern" in await since(), "a lantern is lit")
 	world.stop()
 	for i in 3:
-		world._listen(1.0)
+		world.listening.update(1.0)
 		await create_timer(0.1).timeout
 	is_equal(await since(), [], "nothing is heard to end when they leave")

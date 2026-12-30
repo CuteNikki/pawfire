@@ -331,9 +331,9 @@ func _meet(higher := 0.0) -> Vector3:
 	if chest.origin.distance_to(theirs) > HANDS_FAR: return GRIP_GIVE
 	# Sticks don't float, so whoever holds it does so for as long as the other one can't get there
 	var to := chest.affine_inverse() * (chest.origin.lerp(theirs, 0.5) + Vector3.UP * (HANDS_ABOVE + higher))
-	if phase == &"get": return _animal.within_reach(_takes_left(), to)
-	if not _animal.has_lamp: to = _animal.within_reach(true, to)
-	return _animal.within_reach(false, to)
+	if phase == &"get": return (_animal.left_arm if _takes_left() else _animal.right_arm).within_reach(to)
+	if not _animal.has_lamp: to = _animal.left_arm.within_reach(to)
+	return _animal.right_arm.within_reach(to)
 
 
 # Gets it from the other paw once both are there. Returns whether they have it now.
@@ -348,7 +348,7 @@ func _take_over() -> bool:
 		_grip = from_world * _other._place.origin + _aim * HANDS_APART
 		stage = _other.stage
 		_other._let_go()
-	if _takes_left(): _animal.pass_paw(false)
+	if _takes_left(): _animal.right_arm.holds_at = _animal.left_arm.holds_at
 	_other = null
 	_drawn = 1.0
 	_start(&"hold")

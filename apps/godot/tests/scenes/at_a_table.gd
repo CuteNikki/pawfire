@@ -19,9 +19,9 @@ func _do(what: Array) -> void:
 			# Straight behind one of its benches, as if someone held the keys for that
 			var view: BoardView = world.scene.boards.views[int(what[1])]
 			var to := view.root * Vector3(0, 0, -1.6 if int(what[2]) == 1 else 1.6)
-			player._seat = { x = to.x, z = to.z, yaw = 0.0, left = 20.0, arrive = func() -> void: player._seat = {} }
-		"play": player.play_game(what[1])
-		"next": player.take_offer()
+			player.resting.seat = { x = to.x, z = to.z, yaw = 0.0, left = 20.0, arrive = func() -> void: player.resting.seat = {} }
+		"play": player.way_to_table.play_game(what[1])
+		"next": player.offers.take()
 		"spot":
 			var view: BoardView = world.scene.boards.views[int(what[1])]
 			var at := world.orbit.camera.unproject_position(view.board * BoardSizes.spot_of(view.game, int(what[2])))
@@ -29,7 +29,7 @@ func _do(what: Array) -> void:
 		"tell":
 			var table := world.table
 			JavaScriptBridge.eval("window.told = %s" % JSON.stringify({
-				place = [player.body.x, player.body.y, player.body.z], offer = player.offer.get("kind", ""), sits = table.sits, settled = table.is_settled, leans = table.leans,
+				place = [player.body.x, player.body.y, player.body.z], offer = player.offers.offer.get("kind", ""), sits = table.sits, settled = table.is_settled, leans = table.leans,
 				inside = table.is_inside, cursor = table.needs_cursor, held = HeldMouse.is_held(), emote = String(player.emote_now()),
 				board = UiState.the.board, frames = Engine.get_frames_per_second(), seen = world.me.animal.visible,
 			}))

@@ -14,7 +14,7 @@ func _ready() -> void:
 	var page: PackedStringArray = given.get("page", "home").split(":")
 	var example := UiExample.new()
 	Ui.game = example
-	# home:camps is a page of the menu that the game opens with, game:camps one while playing, and hub:camp one at everyone's camp
+	# home:benchmark-result is what came out of a benchmark. home:camps is a page of the menu that the game opens with, game:camps one while playing, and hub:camp one at everyone's camp
 	var is_home := page[0] == "home"
 	example.fill(given.get("account", "guest" if is_home and page.size() == 1 else "signed-in"), "menu" if is_home else "playing")
 	if page[0] == "hub": example.go_to_hub()
@@ -29,7 +29,8 @@ func _ready() -> void:
 			slot[0].visible = true
 	var ui := GameUi.new()
 	add_child(ui)
-	if page.size() > 1 and page[1] == "chat": ui.chat.open(page[2].replace("_", " ") if page.size() > 2 else "")
+	if page.size() > 1 and page[1].begins_with("benchmark"): ui.add_child(UiExample.benchmark(&"before" if page[1] == "benchmark" else &"result"))
+	elif page.size() > 1 and page[1] == "chat": ui.chat.open(page[2].replace("_", " ") if page.size() > 2 else "")
 	elif page.size() > 1 and page[1]: ui.show_page(StringName(page[1]))
 	await get_tree().create_timer(0.6).timeout
 	for step in page.slice(3 if page.size() > 1 and page[1] == "chat" else 2): await _do(step)

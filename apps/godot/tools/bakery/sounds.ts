@@ -5,10 +5,12 @@
 // after Pawfire's recipes or recordings changed: the same sounds come out as long as they didn't.
 import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename } from 'node:path';
+
 import { createRandom } from '../../../../packages/shared/src';
+import { GODOT } from '../godot';
+import { master } from './mastering';
 import { goAround, RATE, type Samples } from './original/sound/dsp';
 import { cook, filesOf, recipeOf, SOUND_NAMES, type SoundName } from './original/sound/recipes';
-import { master } from './mastering';
 import { PADDING } from './original/sound/recordings';
 
 const ROOT = `${import.meta.dir}/../..`;
@@ -22,7 +24,6 @@ const MORE = `${import.meta.dir}/own-sounds`;
  *  are finished as well. */
 const STEPS_IN_WATER: Record<string, string> = { splat: 'paws', splat_hard: 'paws', wade: 'lake' };
 const SETS = `${import.meta.dir}/puddles`;
-const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How well what's too long for QOA is kept, from -1 to 10. */
 const QUALITY = 2;
 /** Phones have to load, unpack and remember all of it, so what goes on starts over a bit sooner than in Pawfire. In seconds. */
@@ -35,13 +36,15 @@ const LONG = 5;
 
 export const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 /** Always the same ones, and others for each sound. */
-export const randomFor = (name: string, variant: number) => createRandom(SOUND_NAMES.findIndex((one) => one === name) * 100 + variant + 1);
+export const randomFor = (name: string, variant: number) =>
+  createRandom(SOUND_NAMES.findIndex((one) => one === name) * 100 + variant + 1);
 
 /** The ears of a sound in turns, as whole numbers. */
 export function wavOf(ears: readonly Samples[], rate = RATE) {
   const [count, length] = [ears.length, ears[0]?.length ?? 0];
   const bytes = new DataView(new ArrayBuffer(44 + length * count * 2));
-  const text = (at: number, word: string) => [...word].forEach((letter, i) => bytes.setUint8(at + i, letter.charCodeAt(0)));
+  const text = (at: number, word: string) =>
+    [...word].forEach((letter, i) => bytes.setUint8(at + i, letter.charCodeAt(0)));
   text(0, 'RIFF');
   bytes.setUint32(4, bytes.byteLength - 8, true);
   text(8, 'WAVEfmt ');
@@ -55,8 +58,10 @@ export function wavOf(ears: readonly Samples[], rate = RATE) {
   text(36, 'data');
   bytes.setUint32(40, length * count * 2, true);
   for (let i = 0; i < length; i++)
-    ears.forEach((samples, ear) => bytes.setInt16(44 + (i * count + ear) * 2, Math.round(Math.min(1, Math.max(-1, samples[i] ?? 0)) * 32767), true));
-  return bytes;
+    ears.forEach((samples, ear) =>
+      bytes.setInt16(44 + (i * count + ear) * 2, Math.round(Math.min(1, Math.max(-1, samples[i] ?? 0)) * 32767), true),
+    );
+  return bytes.buffer;
 }
 
 /** With a bit more of itself at both ends, as the recordings have, so that where it starts over is nowhere near an end. */
@@ -77,9 +82,30 @@ function run(command: string[]) {
 
 /** What comes out of a file, for each ear. */
 export function decode(file: string, rateWanted?: number) {
-  const says = run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_name,sample_rate,channels', '-of', 'csv=p=0', file]);
+  const says = run([
+    'ffprobe',
+    '-v',
+    'error',
+    '-show_entries',
+    'stream=codec_name,sample_rate,channels',
+    '-of',
+    'csv=p=0',
+    file,
+  ]);
   const [codec = '', rate, count] = says.toString().trim().split(',');
-  const raw = run(['ffmpeg', '-v', 'error', '-i', file, ...(rateWanted ? ['-ar', String(rateWanted)] : []), '-f', 'f32le', '-c:a', 'pcm_f32le', '-']);
+  const raw = run([
+    'ffmpeg',
+    '-v',
+    'error',
+    '-i',
+    file,
+    ...(rateWanted ? ['-ar', String(rateWanted)] : []),
+    '-f',
+    'f32le',
+    '-c:a',
+    'pcm_f32le',
+    '-',
+  ]);
   const all = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
   const ears = Array.from({ length: Number(count) }, (_, ear) => all.filter((_, i) => i % Number(count) === ear));
   return { codec, rate: rateWanted ?? Number(rate), ears };
@@ -88,7 +114,20 @@ export function decode(file: string, rateWanted?: number) {
 /** Makes a file smaller, which has to be a .wav. */
 async function encode(wav: string) {
   const exact = ['-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact'];
-  run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'libvorbis', '-q:a', String(QUALITY), ...exact, wav.replace('.wav', '.ogg')]);
+  run([
+    'ffmpeg',
+    '-v',
+    'error',
+    '-y',
+    '-i',
+    wav,
+    '-c:a',
+    'libvorbis',
+    '-q:a',
+    String(QUALITY),
+    ...exact,
+    wav.replace('.wav', '.ogg'),
+  ]);
   await rm(wav);
 }
 
@@ -110,11 +149,22 @@ export async function fileOf(url: string) {
 export async function variantsOf(name: SoundName) {
   const files = filesOf(name);
   const { variants = 1, loops = false } = recipeOf(name);
-  if (!files) return { rate: RATE, loops, isMade: true, all: Array.from({ length: variants }, (_, i) => cook(name, i, randomFor(name, i))) };
+  if (!files)
+    return {
+      rate: RATE,
+      loops,
+      isMade: true,
+      all: Array.from({ length: variants }, (_, i) => cook(name, i, randomFor(name, i))),
+    };
   const read = [];
   for (const file of files.slice(0, FEWER[name])) read.push(decode(await fileOf(file)));
   const rate = read[0]!.rate;
-  return { rate, loops, isMade: false, all: read.map(({ ears }) => (loops ? ears.map((ear) => cutLoop(ear, rate)) : ears)) };
+  return {
+    rate,
+    loops,
+    isMade: false,
+    all: read.map(({ ears }) => (loops ? ears.map((ear) => cutLoop(ear, rate)) : ears)),
+  };
 }
 
 if (import.meta.main) {

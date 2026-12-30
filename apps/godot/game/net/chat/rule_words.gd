@@ -44,9 +44,9 @@ static func rule_done(rule: String, value: Variant) -> String:
 	match rule:
 		"timeCycle": return "let time go on" if value else "stopped the time"
 		"dayMinutes": return "made a day go by in %s" % DAY_NAMES.real.to_lower() if value == REAL_DAY else "made a day take " + _long(value, DAY_NAMES, "min")
-		"weatherCycle": return Session.CALLED.go if value else Session.CALLED.stop
+		"weatherCycle": return CampUpdates.CALLED.go if value else CampUpdates.CALLED.stop
 		"weatherMinutes": return "made the weather last " + _long(value, SPELL_NAMES, "min")
-		"seasonCycle": return Session.TURNED.go if value else Session.TURNED.stop
+		"seasonCycle": return CampUpdates.TURNED.go if value else CampUpdates.TURNED.stop
 		"seasonDays": return "let the seasons follow the calendar" if value == null else "made a season last " + _long(value, YEAR_NAMES, "days")
 		"auroras": return { rare = "made northern lights rare", always = "called northern lights for every night", never = "turned off the northern lights" }.get(value, "changed the northern lights")
 	return "changed a rule of the camp"

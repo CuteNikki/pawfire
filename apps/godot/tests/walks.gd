@@ -68,15 +68,15 @@ static func _step(one: EveryWay, i: int) -> void:
 
 # Where a foot is, seen from its hips
 static func _foot(animal: Animal, is_left: bool) -> Transform3D:
-	return animal._left_leg * animal._left_foot if is_left else animal._right_leg * animal._right_foot
+	return animal.left_leg.place * animal.left_leg.foot if is_left else animal.right_leg.place * animal.right_leg.foot
 
-static func _foot_place(animal: Animal, is_left: bool) -> Transform3D: return animal.global_transform * animal._hips * _foot(animal, is_left)
+static func _foot_place(animal: Animal, is_left: bool) -> Transform3D: return animal.global_transform * animal.trunk.hips * _foot(animal, is_left)
 
 func _feet(named: StringName, style: int) -> void:
 	var one := _someone(named, style)
 	var animal := one.animal
 	# Soles are a little above the ground, or both would flicker
-	var ground := Animal.GAP + Animal.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+	var ground := Trunk.GAP + Trunk.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
 	for i in SETTLED: _step(one, i)
 	var slides := 0.0
 	var sinks := 0.0
@@ -114,7 +114,7 @@ func _slowly(named: StringName, style: int) -> void:
 		_step(one, i)
 		var now := PackedVector3Array()
 		for is_left: bool in [true, false]:
-			var foot := one.animal._hips * _foot(one.animal, is_left)
+			var foot := one.animal.trunk.hips * _foot(one.animal, is_left)
 			now.append(foot * LegJoints.TOES)
 			now.append(foot * LegJoints.HEEL)
 		if i > SETTLED: for k in now.size(): most = maxf(most, (now[k] - before[-1][k] * 2.0 + before[-2][k]).length() / FRAME)
@@ -127,14 +127,14 @@ func _on_a_slope(named: StringName, style: int, climb: Vector2) -> void:
 	var one := _someone(named, style)
 	var animal := one.animal
 	one.state.ground = Vector3(-climb.x, 1.0, -climb.y).normalized()
-	var level := Animal.GAP + Animal.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+	var level := Trunk.GAP + Trunk.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
 	var deepest := INF
 	var closest := INF
 	for i in SETTLED * 2:
 		_step(one, i)
 		if i < SETTLED: continue
 		for is_left: bool in [true, false]:
-			var foot := animal._hips * _foot(animal, is_left)
+			var foot := animal.trunk.hips * _foot(animal, is_left)
 			for spot: Vector3 in [LegJoints.TOES, LegJoints.HEEL]:
 				var at := foot * spot
 				var above := at.y - climb.dot(Vector2(at.x, at.z)) - level
@@ -236,9 +236,9 @@ func _goes_on(named: StringName, style: int) -> void:
 		one.step(i)
 		# From the hips, as those go up and down with every step
 		var now: Array[Vector3] = [
-			animal._hips.affine_inverse() * animal._chest * ArmSpots.paw(animal, true), animal._hips.affine_inverse() * animal._chest * ArmSpots.paw(animal, false),
+			animal.trunk.hips.affine_inverse() * animal.trunk.chest * ArmSpots.paw(animal, true), animal.trunk.hips.affine_inverse() * animal.trunk.chest * ArmSpots.paw(animal, false),
 			_foot(animal, true) * LegJoints.SOLE, _foot(animal, false) * LegJoints.SOLE,
-			animal._hips.affine_inverse() * (animal._head.origin + animal._head.basis.y * 0.3),
+			animal.trunk.hips.affine_inverse() * (animal.trunk.head.origin + animal.trunk.head.basis.y * 0.3),
 		]
 		if before and i > 5:
 			for k in 5:

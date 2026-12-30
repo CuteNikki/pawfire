@@ -338,10 +338,10 @@ func ears() -> void:
 		shape.create_from_faces(faces)
 		for species: String in Looks.SPECIES:
 			animal.set_look(look.merged({ species = species, hat = hat }, true))
-			var bones := animal._skeleton
-			var was := bones.get_bone_global_rest(Animal.EARS).origin - bones.get_bone_global_rest(Animal.HEAD).origin
-			var place := bones.get_bone_pose_position(Animal.EARS)
-			var size := bones.get_bone_pose_scale(Animal.EARS)
+			var bones := animal.figure.skeleton
+			var was := bones.get_bone_global_rest(Bones.EARS).origin - bones.get_bone_global_rest(Bones.HEAD).origin
+			var place := bones.get_bone_pose_position(Bones.EARS)
+			var size := bones.get_bone_pose_scale(Bones.EARS)
 			var last: int = EARS + CharacterShapes.species(species).ears.size()
 			var head := known["%s-covered-1" % species]
 			var count := 0
@@ -389,12 +389,12 @@ func bows() -> void:
 
 # Whether an ear comes through something on a head
 func cuts(animal: Animal, head: CharacterPart, shape: TriangleMesh) -> bool:
-	var bones := animal._skeleton
-	for i in animal._ears.turns.size(): bones.set_bone_pose_rotation(Animal.EARS + i, animal._ears.turns[i])
-	var back := bones.get_bone_global_pose(Animal.HEAD).affine_inverse()
+	var bones := animal.figure.skeleton
+	for i in animal._ears.turns.size(): bones.set_bone_pose_rotation(Bones.EARS + i, animal._ears.turns[i])
+	var back := bones.get_bone_global_pose(Bones.HEAD).affine_inverse()
 	var turned: Array[Transform3D] = []
-	for bind in animal._skin.get_bind_count():
-		turned.append(back * bones.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+	for bind in animal.figure.skin.get_bind_count():
+		turned.append(back * bones.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 	var at: Dictionary[int, Vector3] = {}
 	for i in head.positions.size():
 		if head.joints[i * JOINTS] < EARS: continue
@@ -438,7 +438,7 @@ func soles_free() -> void:
 		var pose := Joints.new()
 		way.call(pose, i / 10.0, 1.0)
 		for leg: float in [pose.left_leg, pose.right_leg]: bent[[snappedf(leg, 0.02), snappedf(pose.leg_spread, 0.02), snappedf(pose.chest_lean, 0.03), snappedf(pose.chest_twist, 0.03), snappedf(pose.chest_sway, 0.03)]] = way.get_method()
-	var to_hips := Transform3D(Basis.IDENTITY, -Animal.HIPS_AT)
+	var to_hips := Transform3D(Basis.IDENTITY, -Trunk.HIPS_AT)
 	for level in LEVELS:
 		var foot := foot_of(known["cat-body-%d" % level])
 		for clothes: String in Looks.CLOTHES:
@@ -455,12 +455,12 @@ func soles_free() -> void:
 				animal.pose = Joints.new()
 				animal.pose.rest = 1.0
 				animal.pose.leg_spread = one[1]
-				var leg := animal._leg(1.0, one[0])
+				var leg := animal.left_leg.at(animal.pose, one[0], 0.0, 0.0, 0.0, animal._planting(), animal._ring)
 				var bones: Dictionary[int, Transform3D] = {
 					0: to_hips,
-					LEFT_LEG: leg * Transform3D(Basis.IDENTITY, -Animal.LEG_AT),
-					RIGHT_LEG: animal._leg(-1.0, one[0]) * Transform3D(Basis.IDENTITY, -Animal.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
-					WAIST: Transform3D(Basis(Animal._turned(one[2], one[3], one[4])), Animal.CHEST_AT - Animal.HIPS_AT) * Transform3D(Basis.IDENTITY, -Animal.CHEST_AT),
+					LEFT_LEG: leg * Transform3D(Basis.IDENTITY, -Trunk.LEG_AT),
+					RIGHT_LEG: animal.right_leg.at(animal.pose, one[0], 0.0, 0.0, 0.0, animal._planting(), animal._ring) * Transform3D(Basis.IDENTITY, -Trunk.LEG_AT * Vector3(-1.0, 1.0, 1.0)),
+					WAIST: Transform3D(Basis(Trunk.turned(one[2], one[3], one[4])), Trunk.CHEST_AT - Trunk.HIPS_AT) * Transform3D(Basis.IDENTITY, -Trunk.CHEST_AT),
 				}
 				# Those of someone who sits do the same as their legs
 				bones[LEFT_FOOT] = bones[LEFT_LEG]
@@ -492,7 +492,7 @@ func foot_of(body: CharacterPart) -> TriangleMesh:
 
 # A raincoat goes on up into the head all around, with room to look up, so no fur of the neck shows above its collar
 func closes() -> void:
-	var up := Animal.HEAD_AT
+	var up := Trunk.HEAD_AT
 	for level in LEVELS:
 		var coat: CharacterPart = known["clothes-raincoat-%d" % level]
 		var top := -INF

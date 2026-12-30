@@ -22,10 +22,10 @@ static func all() -> Array[Command]: return [
 	Command.new("hug", [], "Opens your arms for them, or hugs them back", { needs_line = true, options = [_close_by()], run = _touch }),
 	Command.new("light", ["lantern", "torch", "lamp"], "Takes out your lantern or torch, or puts it away", { run = func(_asked: Dictionary) -> void: Ui.game.set_light(not UiState.the.light) }),
 	Command.new("floatie", [], "Puts one on, or takes it off", { run = func(_asked: Dictionary) -> void: Ui.game.toggle_floatie() }),
-	Command.new("me", [], "Tells everyone here what you do", { is_public = true, needs_line = true, options = [MessageOption.new({ example = "looks at the stars", hint = "What you do" })], run = _act }),
+	Command.new("me", [], "Tells everyone here what you do", { is_public = true, is_paced = true, needs_line = true, options = [MessageOption.new({ example = "looks at the stars", hint = "What you do" })], run = _act }),
 	Command.new("afk", ["away"], "Shows that you're away, until you move", { run = func(_asked: Dictionary) -> void: Ui.game.set_away(not UiState.the.players.get(UiState.the.you, {}).get("afk", false)) }),
-	Command.new("roll", ["dice"], "Rolls a die, for everyone to see", { is_public = true, needs_line = true, run = _roll.bind("dice") }),
-	Command.new("flip", ["coin"], "Flips a coin, for everyone to see", { is_public = true, needs_line = true, run = _roll.bind("coin") }),
+	Command.new("roll", ["dice"], "Rolls a die, for everyone to see", { is_public = true, is_paced = true, needs_line = true, run = _roll.bind("dice") }),
+	Command.new("flip", ["coin"], "Flips a coin, for everyone to see", { is_public = true, is_paced = true, needs_line = true, run = _roll.bind("coin") }),
 	Command.new("snowball", [], "Makes one, or throws it", { needs_line = true, run = func(_asked: Dictionary) -> void: Ui.game.snowball() }),
 	Command.new("cook", [], "At a fire that burns", { example = "marshmallow, corn", needs_line = true, options = [WordOption.new(&"food", FOODS)], run = func(asked: Dictionary) -> void: Ui.game.cook(asked.food) }),
 	# This needs the chat out of its way first

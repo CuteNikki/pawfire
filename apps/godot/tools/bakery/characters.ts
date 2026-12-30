@@ -2,7 +2,9 @@
 // Then characters.gd makes Godot files of them, in made/characters: characters.sh does both.
 import { mkdirSync } from 'node:fs';
 
-Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
+Reflect.set(globalThis, 'document', {
+  createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }),
+});
 /** How much longer legs are than in Pawfire, in metres: cloth cut through the feet of whoever sat. Everything else follows from it. */
 Reflect.set(globalThis, 'longerLegs', 0.025);
 /** And monkeys have a tail with a round curl at its end. */
@@ -11,7 +13,9 @@ const PAWFIRE = `${import.meta.dir}/../../../..`;
 const GAME = `${import.meta.dir}/original/game`;
 const OUT = `${import.meta.dir}/../../raw/characters`;
 mkdirSync(OUT, { recursive: true });
-const { BACKS, CLOTHES, FACES, GLASSES, HATS, NECKWEAR, randomLook, createRandom, SPECIES } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
+const { BACKS, CLOTHES, FACES, GLASSES, HATS, NECKWEAR, randomLook, createRandom, SPECIES } = await import(
+  `${PAWFIRE}/packages/shared/src/index.ts`
+);
 const { Cat } = await import(`${GAME}/cat.ts`);
 const { joinParts } = await import(`${GAME}/whole-cat.ts`);
 const shapes = await import(`${GAME}/cat-shapes.ts`);
@@ -21,16 +25,20 @@ const wardrobe = await import(`${GAME}/wardrobe.ts`);
 const { glassesFit } = await import(`${GAME}/glasses.ts`);
 const { FACES: faceShapes } = await import(`${GAME}/drafts/faces.ts`);
 const THREE = await import(`${import.meta.dir}/../node_modules/three/build/three.module.js`);
-const { mergeGeometries } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js`);
-const { seenOf, slim } = await import('./slim.ts');
-const { inStrips } = await import('./order.ts');
-const { roundOf, ROUNDEST } = await import('./line.ts');
-const { tailRim } = await import('./tail_rims.ts');
+const { mergeGeometries } = await import(
+  `${import.meta.dir}/../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js`
+);
+const { seenOf, slim } = await import('./slim');
+const { inStrips } = await import('./order');
+const { roundOf, ROUNDEST } = await import('./line');
+const { tailRim } = await import('./tail_rims');
 const { INK, piece: dyed, thinLine } = await import(`${GAME}/sewing.ts`);
 type Field = (x: number, y: number, z: number) => number;
 type Levels = Record<number, number>;
 /** How far off the shapes of each level are at most, in metres: less than a pixel from where on they're shown. */
-const LEVELS: Levels = Object.fromEntries((process.env.LEVELS ?? '0.001,0.003,0.008').split(',').map((error, level) => [level, Number(error)]));
+const LEVELS: Levels = Object.fromEntries(
+  (process.env.LEVELS ?? '0.001,0.003,0.008').split(',').map((error, level) => [level, Number(error)]),
+);
 /** The same for what's made of many small things, where half a millimetre more doesn't show. */
 const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
 // Their arms are flat, and end in a tip that bends down
@@ -42,11 +50,25 @@ const LEVELS_OF_RIMS: Levels = { 0: 0.0003, 1: 0.0006, 2: 0.001 };
 /** What's thin and lies on fur, which is made for each level by itself: straps, masks and what's over a head. */
 const LEVELS_OF_THIN: Levels = { 0: 0.0008, 1: 0.002, 2: 0.005 };
 /** Hats that are made for each level by themselves, and how far off they are then. */
-const MADE_BY_LEVEL: Record<string, Levels> = { bucket: LEVELS, headphones: LEVELS_OF_THIN, earmuffs: LEVELS_OF_THIN, chef: LEVELS_OF_THIN };
+const MADE_BY_LEVEL: Record<string, Levels> = {
+  bucket: LEVELS,
+  headphones: LEVELS_OF_THIN,
+  earmuffs: LEVELS_OF_THIN,
+  chef: LEVELS_OF_THIN,
+};
 /** Which level those are made for: see kit.ts. */
 const makeFor = (level: number) => Reflect.set(globalThis, 'draftLevel', level);
 /** How many triangles something may have at each level, by a part of its name, and how much further off it is with each try until then. */
-const MOST: Record<string, number[]> = { clothes: [7000, 2600, 1000], hat: [5700, 1800, 800], neck: [2600, 800, 300], glasses: [1200, 850, 300], face: [2000, 700, 250], back: [2100, 700, 250], head: [6600, 2300, 700], body: [6500, 2000, 750] };
+const MOST: Record<string, number[]> = {
+  clothes: [7000, 2600, 1000],
+  hat: [5700, 1800, 800],
+  neck: [2600, 800, 300],
+  glasses: [1200, 850, 300],
+  face: [2000, 700, 250],
+  back: [2100, 700, 250],
+  head: [6600, 2300, 700],
+  body: [6500, 2000, 750],
+};
 const COARSER = 1.04;
 /** How deep what's sewn on has to be inside of the cloth to be left out, in metres. */
 const SEWN_IN = 0.004;
@@ -60,12 +82,18 @@ const DEEP_AT = [DEEP, 0.006, 0.001];
 const HOLES = -0.14;
 /** Around where tails come out, cloth and fur are so close to each other that both have to be this much rounder. */
 const CARE = { more: 4, aside: 0.24, up: [0.05, 0.34] as const };
-const aroundTail = (x: number, y: number, z: number) => (z < HOLES && Math.abs(x) < CARE.aside && y > CARE.up[0] && y < CARE.up[1] ? CARE.more : 1);
+const aroundTail = (x: number, y: number, z: number) =>
+  z < HOLES && Math.abs(x) < CARE.aside && y > CARE.up[0] && y < CARE.up[1] ? CARE.more : 1;
 /**
  * Rough shapes are flat between their corners. For thin cloth that would let out what's right below, so all of it is this much further
  * out at each level, in metres. Thick cloth would cover the lines around tails instead.
  */
-const LOOSER: Record<string, number[]> = { shirt: [0, 0.002, 0.0055], sweater: [0, 0, 0.0035], overalls: [0, 0, 0.0035], raincoat: [0, -0.003, -0.002] };
+const LOOSER: Record<string, number[]> = {
+  shirt: [0, 0.002, 0.0055],
+  sweater: [0, 0, 0.0035],
+  overalls: [0, 0, 0.0035],
+  raincoat: [0, -0.003, -0.002],
+};
 
 /** The number of a piece for a hat that lies so close to the head that its line would sink into it: see outline.gdshader. */
 const CLOSE_HAT = 9;
@@ -110,8 +138,12 @@ const ON_RING = 0.0008;
 function withRings(part: any) {
   const from = part.shape;
   const names = Object.keys(from.attributes);
-  const all: Record<string, number[]> = Object.fromEntries(names.map((name) => [name, Array.from(from.getAttribute(name).array)]));
-  const sizes: Record<string, number> = Object.fromEntries(names.map((name) => [name, from.getAttribute(name).itemSize]));
+  const all: Record<string, number[]> = Object.fromEntries(
+    names.map((name) => [name, Array.from(from.getAttribute(name).array)]),
+  );
+  const sizes: Record<string, number> = Object.fromEntries(
+    names.map((name) => [name, from.getAttribute(name).itemSize]),
+  );
   const height = (corner: number) => all.position![corner * 3 + 1]!;
   let triangles: number[][] = [];
   for (let k = 0; k < from.index.count; k += 3) triangles.push([0, 1, 2].map((i) => from.index.getX(k + i)));
@@ -125,7 +157,11 @@ function withRings(part: any) {
       if (corner === undefined) {
         corner = all.position!.length / 3;
         const share = (y - height(a)) / (height(b) - height(a));
-        for (const name of names) for (let k = 0; k < sizes[name]!; k++) all[name]!.push(all[name]![a * sizes[name]! + k]! * (1 - share) + all[name]![b * sizes[name]! + k]! * share);
+        for (const name of names)
+          for (let k = 0; k < sizes[name]!; k++)
+            all[name]!.push(
+              all[name]![a * sizes[name]! + k]! * (1 - share) + all[name]![b * sizes[name]! + k]! * share,
+            );
         made.set(key, corner);
       }
       return corner;
@@ -134,25 +170,41 @@ function withRings(part: any) {
     // there would be gaps, which can't be simplified either.
     const side = (corner: number) => (Math.abs(height(corner) - y) < ON_RING ? 0 : Math.sign(height(corner) - y));
     triangles = triangles.flatMap((three) => {
-      const first = [0, 1, 2].find((i) => side(three[i]!) * side(three[(i + 1) % 3]!) < 0 && side(three[(i + 2) % 3]!) * side(three[i]!) <= 0);
+      const first = [0, 1, 2].find(
+        (i) => side(three[i]!) * side(three[(i + 1) % 3]!) < 0 && side(three[(i + 2) % 3]!) * side(three[i]!) <= 0,
+      );
       if (first === undefined) return [three];
       // Its edge to the next one is cut, and either the one after that lies on the ring, or the edge from there is cut too
       const [a, b, c] = [three[first]!, three[(first + 1) % 3]!, three[(first + 2) % 3]!];
       const toB = between(a, b);
-      if (!side(c)) return [[a, toB, c], [toB, b, c]];
+      if (!side(c))
+        return [
+          [a, toB, c],
+          [toB, b, c],
+        ];
       const toC = between(a, c);
-      return [[a, toB, toC], [toB, b, c], [toB, c, toC]];
+      return [
+        [a, toB, toC],
+        [toB, b, c],
+        [toB, c, toC],
+      ];
     });
   }
   const shape = new THREE.BufferGeometry();
-  for (const name of names) shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(all[name]!), sizes[name]!));
+  for (const name of names)
+    shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(all[name]!), sizes[name]!));
   return { ...part, shape: shape.setIndex(triangles.flat()) };
 }
 
 /** Which corners aren't worth drawing: whether that's so by where one is, what it's a piece of, and whether it can move by itself. */
 type Hides = (spot: [number, number, number], piece: number, isLoose: boolean, level: number) => boolean;
 /** How cloth is dyed that has ribs, tufts or a thin edge in its shape, by what it's on. Each of them would have a line of its own. */
-const KNITTED: Record<string, number[]> = { 'hat-beanie': [5], 'hat-santa': [2], 'hat-frog': [5], 'clothes-sweater': [6] };
+const KNITTED: Record<string, number[]> = {
+  'hat-beanie': [5],
+  'hat-santa': [2],
+  'hat-frog': [5],
+  'clothes-sweater': [6],
+};
 /** Clothes that hang down loosely around the legs. The raincoat goes along with those by itself. From how high up, down to where, in metres, and how easily it moves, from 0 to 1. See `cloth_moved` in loose_ends.gdshaderinc. */
 const HANGS: Record<string, [from: number, to: number, moves: number]> = { ...SKIRTS, cape: CAPE_HANGS };
 /** So far up it's surely cloth, in metres. */
@@ -167,14 +219,22 @@ const RIMS_NEARER = 1;
 /** From where on a knitted part faces down enough to be its lower edge, which does have a line, and how softly that begins. */
 const [LOWER_EDGE, SOFT_EDGE] = [0.5, 0.2];
 /** Shapes of clothes for below some neckwear are by what those are called: everything else about them is the same. */
-const SAME_AS: Record<string, string> = Object.fromEntries(Object.entries(wardrobe.BELOW_NECKWEAR as Record<string, Record<string, string>>).flatMap(([kind, others]) => Object.values(others).map((other) => [other, kind])));
-const isKnitted = (name: string, own: number) => (KNITTED[name]?.includes(Math.floor(own + 0.01) % 8)) ?? false;
+const SAME_AS: Record<string, string> = Object.fromEntries(
+  Object.entries(wardrobe.BELOW_NECKWEAR as Record<string, Record<string, string>>).flatMap(([kind, others]) =>
+    Object.values(others).map((other) => [other, kind]),
+  ),
+);
+const isKnitted = (name: string, own: number) => KNITTED[name]?.includes(Math.floor(own + 0.01) % 8) ?? false;
 /** How much of a corner of a head is in wool, whose lumps have no lines between them: only the ends of those would be seen, as if it were dirty. */
 const WOOL_ENDS = 0.03;
 function inWool(name: string, position: ArrayLike<number>, corner: number) {
   const [kind, part] = name.split('-') as [string, string];
   if ((part !== 'bare' && part !== 'covered') || !shapes.hasWool(kind)) return 0;
-  const far = shapes.HEADS[kind].crown.field(Math.abs(position[corner * 3]!), position[corner * 3 + 1]!, position[corner * 3 + 2]!);
+  const far = shapes.HEADS[kind].crown.field(
+    Math.abs(position[corner * 3]!),
+    position[corner * 3 + 1]!,
+    position[corner * 3 + 2]!,
+  );
   return Math.min(1, Math.max(0, 1 - far / WOOL_ENDS));
 }
 /** The legs of a body: from here up, in metres, they turn into the belly, where nothing is calmed anymore. */
@@ -198,17 +258,39 @@ function calmed(piece: ArrayLike<number>, position: ArrayLike<number>, normal: A
 }
 
 /** Fewer triangles for something at a level, that's off by up to so many metres. */
-interface Ready { made(off: number): Uint32Array; write(level: number, index: Uint32Array): void }
+interface Ready {
+  made(off: number): Uint32Array;
+  write(level: number, index: Uint32Array): void;
+}
 /** `hides` says what's never seen, and `under` what isn't with each of the things worn over it. Of all pieces, only `kept` corners count. */
-function ready(name: string, parts: any[], hides: Hides, under: Record<string, Hides> = {}, kept?: Set<number>, covers: Field[] = []): Ready {
+function ready(
+  name: string,
+  parts: any[],
+  hides: Hides,
+  under: Record<string, Hides> = {},
+  kept?: Set<number>,
+  covers: Field[] = [],
+): Ready {
   const shape = joinParts(parts, 0);
   const numbers = (key: string) => shape.getAttribute(key).array;
-  const [piece, fold, position, joints, weights] = ['piece', 'fold', 'position', 'skinIndex', 'skinWeight'].map(numbers);
+  const [piece, fold, position, joints, weights] = ['piece', 'fold', 'position', 'skinIndex', 'skinWeight'].map(
+    numbers,
+  );
   const all = position.length / 3;
-  const hidden = (by: Hides, level = 0) => Array.from({ length: all }, (_, i) => by([position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], piece[i], joints[i * 4] !== joints[0] || weights[i * 4] < 0.99, level));
+  const hidden = (by: Hides, level = 0) =>
+    Array.from({ length: all }, (_, i) =>
+      by(
+        [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]],
+        piece[i],
+        joints[i * 4] !== joints[0] || weights[i * 4] < 0.99,
+        level,
+      ),
+    );
   const never = hidden(hides);
   const facing = name.endsWith('-body') ? calmed(piece, position, numbers('normal')) : numbers('normal');
-  const seen = seenOf(shape.index.array, (i: number) => never[i]!).filter((corner: number) => !kept || kept.has(corner));
+  const seen = seenOf(shape.index.array, (i: number) => never[i]!).filter(
+    (corner: number) => !kept || kept.has(corner),
+  );
   // One after the other: both arms are in the same place before they're bound to their joints
   let from = 0;
   /** How round it is at each corner, for those that are drawn. */
@@ -228,7 +310,12 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
     from += alone.getAttribute('position').count;
     const [spots, ways] = [alone.getAttribute('position').array, alone.getAttribute('normal').array];
     const roundAt = roundOf(spots, ways);
-    return { alone, first, roundAt, seen: seen.filter((corner: number) => corner >= first && corner < from).map((corner: number) => corner - first) };
+    return {
+      alone,
+      first,
+      roundAt,
+      seen: seen.filter((corner: number) => corner >= first && corner < from).map((corner: number) => corner - first),
+    };
   });
   // The last number of its own is only for fabric, from 0 to 4: which piece it is and how much of a fold it's in go along
   const own = Float32Array.from(numbers('own'));
@@ -247,18 +334,48 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
   for (let k = 0; k < all; k++) {
     const number = (isBack ? BACK : name.startsWith('face-') ? FACE : close ? CLOSE_HAT : piece[k]) * 8;
     const folded = fold[k] * 0.9;
-    own[k * 4 + 3]! += number + (number >= ROUGH_FROM && fold[k] < WHOLE_FOLD ? Math.floor(folded / ROUGH_BY) * ROUGH_BY : folded);
+    own[k * 4 + 3]! +=
+      number + (number >= ROUGH_FROM && fold[k] < WHOLE_FOLD ? Math.floor(folded / ROUGH_BY) * ROUGH_BY : folded);
   }
   if (hanging && name.startsWith('clothes-') && called === cloth) {
     // How far ahead its front is at both ends, and how far out its sides are: further out than most corners there, which are
     // also of what's inside of it, but not as far as buttons
     const [from, to] = hanging;
-    around[name.split('-')[1]!] = [[2, 0], [0, 2]].flatMap(([out, aside]) => [from, to + ABOVE_HEM].map((y) => {
-      const there = Array.from({ length: all }, (_, k) => k).filter((k) => !ARMS.includes(joints[k * 4]) && Math.abs(position[k * 3 + aside!]!) < 0.04 && position[k * 3 + out!]! > 0.05 && Math.abs(position[k * 3 + 1]! - y) < 0.02).map((k) => position[k * 3 + out!]!).sort((a, b) => a - b);
-      return there[Math.floor(there.length * 0.8)] ?? 0;
-    }));
+    around[name.split('-')[1]!] = [
+      [2, 0],
+      [0, 2],
+    ].flatMap(([out, aside]) =>
+      [from, to + ABOVE_HEM].map((y) => {
+        const there = Array.from({ length: all }, (_, k) => k)
+          .filter(
+            (k) =>
+              !ARMS.includes(joints[k * 4]) &&
+              Math.abs(position[k * 3 + aside!]!) < 0.04 &&
+              position[k * 3 + out!]! > 0.05 &&
+              Math.abs(position[k * 3 + 1]! - y) < 0.02,
+          )
+          .map((k) => position[k * 3 + out!]!)
+          .sort((a, b) => a - b);
+        return there[Math.floor(there.length * 0.8)] ?? 0;
+      }),
+    );
   }
-  const made = (off: number) => Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, off, hanging && ((corner) => downThere(corner + first)), alone.getAttribute('piece').array[0] === 0 ? covers : [], isAround && off >= LEVELS[1]! ? aroundTail : undefined), (corner) => corner + first)));
+  const made = (off: number) =>
+    Uint32Array.from(
+      each.flatMap(({ alone, first, seen }) =>
+        Array.from(
+          slim(
+            alone,
+            seen,
+            off,
+            hanging && ((corner) => downThere(corner + first)),
+            alone.getAttribute('piece').array[0] === 0 ? covers : [],
+            isAround && off >= LEVELS[1]! ? aroundTail : undefined,
+          ),
+          (corner) => corner + first,
+        ),
+      ),
+    );
   const write = (i: number, few: Uint32Array) => {
     const index = inStrips(few);
     // The front of a triangle is on the other side there
@@ -268,47 +385,88 @@ function ready(name: string, parts: any[], hides: Hides, under: Record<string, H
     // Corners are in groups by what they're covered by, for each look to get only those it needs
     const versions = covered.map(([, hides]) => seenOf(index, (corner: number) => hides[corner]!));
     const groups = new Uint32Array(all);
-    versions.forEach((version, bit) => { for (const corner of version) groups[corner]! |= 1 << bit; });
+    versions.forEach((version, bit) => {
+      for (const corner of version) groups[corner]! |= 1 << bit;
+    });
     const used = [...new Set(index)].sort((a, b) => groups[a]! - groups[b]!);
     const place = (version: ArrayLike<number>, corners: number[]) => {
       const at = new Int32Array(all);
       corners.forEach((corner, k) => (at[corner] = k));
       return Int32Array.from(version, (corner) => at[corner]!);
     };
-    const pick = (from: ArrayLike<number>, size: number) => Float32Array.from({ length: used.length * size }, (_, k) => from[used[Math.floor(k / size)]! * size + (k % size)]!);
+    const pick = (from: ArrayLike<number>, size: number) =>
+      Float32Array.from(
+        { length: used.length * size },
+        (_, k) => from[used[Math.floor(k / size)]! * size + (k % size)]!,
+      );
     meshes[`${name}-${i}`] = {
-      position: pack.add(pick(looser?.[i] ? Float32Array.from(position, (at: number, k: number) => at + numbers('normal')[k] * looser[i]!) : position, 3)),
+      position: pack.add(
+        pick(
+          looser?.[i]
+            ? Float32Array.from(position, (at: number, k: number) => at + numbers('normal')[k] * looser[i]!)
+            : position,
+          3,
+        ),
+      ),
       normal: pack.add(pick(facing, 3)),
       own: pack.add(pick(own, 4)),
-      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : inWool(name, position, corner) * 255, (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255, downThere(corner) * 255]), Math.round)),
+      round: pack.add(
+        Uint8Array.from(
+          used.flatMap((corner) => [
+            (roundThere(corner) / ROUNDEST) * 255,
+            isKnitted(name, own[corner * 4 + 3]!)
+              ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255
+              : inWool(name, position, corner) * 255,
+            (name.startsWith('tail-') ? RIMS_NEARER : STRIPS_NEARER[i]!) * 255,
+            downThere(corner) * 255,
+          ]),
+          Math.round,
+        ),
+      ),
       joints: pack.add(Int32Array.from(pick(joints, 4))),
       weights: pack.add(pick(weights, 4)),
       index: pack.add(place(index, used)),
-      under: Object.fromEntries(versions.map((version, bit) => {
-        const corners = used.filter((corner) => groups[corner]! & (1 << bit));
-        // From where to where they are, as pairs
-        const runs: number[] = [];
-        used.forEach((corner, k) => {
-          if (!(groups[corner]! & (1 << bit))) return;
-          if (runs.at(-1) === k) runs[runs.length - 1] = k + 1;
-          else runs.push(k, k + 1);
-        });
-        return [covered[bit]![0], { index: pack.add(place(version, corners)), corners: runs }];
-      })),
+      under: Object.fromEntries(
+        versions.map((version, bit) => {
+          const corners = used.filter((corner) => groups[corner]! & (1 << bit));
+          // From where to where they are, as pairs
+          const runs: number[] = [];
+          used.forEach((corner, k) => {
+            if (!(groups[corner]! & (1 << bit))) return;
+            if (runs.at(-1) === k) runs[runs.length - 1] = k + 1;
+            else runs.push(k, k + 1);
+          });
+          return [covered[bit]![0], { index: pack.add(place(version, corners)), corners: runs }];
+        }),
+      ),
     };
   };
   return { made, write };
 }
 
-const mostOf = (name: string, level: number) => name.split('-').map((part) => MOST[part]).find((one) => one)?.[level] ?? Infinity;
+const mostOf = (name: string, level: number) =>
+  name
+    .split('-')
+    .map((part) => MOST[part])
+    .find((one) => one)?.[level] ?? Infinity;
 const perLevel = (levels: Levels) => Object.entries(levels).map(([level, error]) => [Number(level), error] as const);
-async function save(name: string, parts: any[], hides: Hides = () => false, under: Record<string, Hides> = {}, levels = LEVELS, covers: Field[] = []) {
+async function save(
+  name: string,
+  parts: any[],
+  hides: Hides = () => false,
+  under: Record<string, Hides> = {},
+  levels = LEVELS,
+  covers: Field[] = [],
+) {
   const { made, write } = ready(name, parts, hides, under, undefined, covers);
   for (const [level, error] of perLevel(levels)) {
     let off = error;
     let index = made(off);
     while (index.length / 3 > mostOf(name, level)) index = made((off *= COARSER));
-    if (off > error) console.log(`${name}-${level} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`);
+    if (off > error)
+      console.log(
+        `${name}-${level} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`,
+      );
     write(level, index);
   }
 }
@@ -319,7 +477,10 @@ function loosePieces(parts: any[]) {
   const all = ['position', 'normal', 'own', 'piece', 'fold'].map((name) => shape.getAttribute(name));
   const [{ array: spots, count }] = all as [{ array: Float32Array; count: number }];
   const up = Int32Array.from({ length: count }, (_, i) => i);
-  const top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i; };
+  const top = (i: number): number => {
+    while (up[i] !== i) i = up[i] = up[up[i]!]!;
+    return i;
+  };
   // Corners in the same place are the same one, whatever color they have
   const places = new Map<string, number>();
   for (let i = 0; i < count; i++) {
@@ -332,23 +493,40 @@ function loosePieces(parts: any[]) {
   for (let k = 0; k < index.length; k += 3) for (const by of [1, 2]) up[top(index[k + by]!)] = top(index[k]!);
   const pieces = new Map<number, number[]>();
   for (let i = 0; i < count; i++) pieces.set(top(i), [...(pieces.get(top(i)) ?? []), i]);
-  return new Map([...pieces.values()].map((corners) => {
-    const hash = new Bun.CryptoHasher('md5');
-    for (const { array, itemSize } of all as any[]) hash.update(Float32Array.from(corners.flatMap((corner) => Array.from({ length: itemSize }, (_, k) => array[corner * itemSize + k] as number))));
-    return [hash.digest('hex'), corners] as const;
-  }));
+  return new Map(
+    [...pieces.values()].map((corners) => {
+      const hash = new Bun.CryptoHasher('md5');
+      for (const { array, itemSize } of all as any[])
+        hash.update(
+          Float32Array.from(
+            corners.flatMap((corner) =>
+              Array.from({ length: itemSize }, (_, k) => array[corner * itemSize + k] as number),
+            ),
+          ),
+        );
+      return [hash.digest('hex'), corners] as const;
+    }),
+  );
 }
 
 /** One of several shapes of the same thing. */
-interface Version { parts: any[]; hides: Hides }
+interface Version {
+  parts: any[];
+  hides: Hides;
+}
 /**
  * Saves shapes that have a lot in common, each piece only once: which files each of them is made of. `named` says what those files are
  * called that some of them share, by their names.
  */
-function saveShared(versions: Record<string, Version>, levels: Levels, named: (sharedBy: string[]) => string | undefined) {
+function saveShared(
+  versions: Record<string, Version>,
+  levels: Levels,
+  named: (sharedBy: string[]) => string | undefined,
+) {
   const pieces = Object.entries(versions).map(([name, { parts }]) => [name, loosePieces(parts)] as const);
   const sharedBy = new Map<string, string[]>();
-  for (const [name, own] of pieces) for (const piece of own.keys()) sharedBy.set(piece, [...(sharedBy.get(piece) ?? []), name]);
+  for (const [name, own] of pieces)
+    for (const piece of own.keys()) sharedBy.set(piece, [...(sharedBy.get(piece) ?? []), name]);
   const files = new Map<string, { names: string[]; kept: Set<number> }>();
   for (const [piece, names] of sharedBy) {
     const key = names.join();
@@ -362,7 +540,9 @@ function saveShared(versions: Record<string, Version>, levels: Levels, named: (s
     const hides: Hides = (...of) => names.every((one) => versions[one]!.hides(...of));
     return { name, names, ...ready(name, versions[names[0]!]!.parts, hides, {}, kept) };
   });
-  const made: Record<string, Record<number, string[]>> = Object.fromEntries(Object.keys(versions).map((name) => [name, {}]));
+  const made: Record<string, Record<number, string[]>> = Object.fromEntries(
+    Object.keys(versions).map((name) => [name, {}]),
+  );
   for (const [level, error] of perLevel(levels)) {
     const each = all.map((file) => ({ ...file, off: error, index: file.made(error) }));
     for (const name of Object.keys(versions)) {
@@ -374,7 +554,10 @@ function saveShared(versions: Record<string, Version>, levels: Levels, named: (s
       made[name]![level] = own.filter(({ index }) => index.length).map((file) => file.name);
     }
     for (const { name, off, index, write } of each) {
-      if (off > error) console.log(`${name}-${level} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`);
+      if (off > error)
+        console.log(
+          `${name}-${level} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`,
+        );
       if (index.length) write(level, index);
     }
   }
@@ -384,26 +567,36 @@ function saveShared(versions: Record<string, Version>, levels: Levels, named: (s
 const plain = { ...randomLook(createRandom(1)), hat: 'none', glasses: 'none', clothes: 'none', neck: 'none' };
 const species: Record<string, unknown> = {};
 let any: any;
-const deep = (field: Field, by = DEEP): Hides => (spot) => field(...spot) < -by;
+const deep =
+  (field: Field, by = DEEP): Hides =>
+  (spot) =>
+    field(...spot) < -by;
 /** What no cloth lets out: fur has to be almost as deep in there as cloth is thick. */
-const underClothes = Object.fromEntries(CLOTHES.filter((kind: string) => kind !== 'none').map((kind: string) => {
-  const { body, arm } = wardrobe.coveredBy(kind) as { body: Field; arm?: Field };
-  return [kind, (([x, y, z], piece, isLoose, level) => {
-    if (piece === 1) return arm !== undefined && arm(x, y, z) < -DEEP_AT[level]!;
-    // A tail comes out of it, and moves there
-    return body(x, y, z) < -DEEP_AT[level]! && (z > HOLES || !isLoose);
-  }) satisfies Hides];
-}));
+const underClothes = Object.fromEntries(
+  CLOTHES.filter((kind: string) => kind !== 'none').map((kind: string) => {
+    const { body, arm } = wardrobe.coveredBy(kind) as { body: Field; arm?: Field };
+    return [
+      kind,
+      (([x, y, z], piece, isLoose, level) => {
+        if (piece === 1) return arm !== undefined && arm(x, y, z) < -DEEP_AT[level]!;
+        // A tail comes out of it, and moves there
+        return body(x, y, z) < -DEEP_AT[level]! && (z > HOLES || !isLoose);
+      }) satisfies Hides,
+    ];
+  }),
+);
 /** How far outside of each of the clothes something is, but only where tails come out: rough shapes would come out next to them, too. */
 const tailHoles = CLOTHES.filter((kind: string) => kind !== 'none').map((kind: string): Field => {
   const { body } = wardrobe.coveredBy(kind) as { body: Field };
   return (x, y, z) => (z > HOLES ? 0 : body(x, y, z));
 });
 /** The skull under a hat, but not the ears, which move. */
-const underHats = Object.fromEntries(HATS.filter((hat: string) => shapes.isCovered(hat)).map((hat: string) => {
-  const field = wardrobe.headWith(hat, 'cat') as Field;
-  return [hat, ((spot, _, isLoose) => !isLoose && field(...spot) < -DEEP) satisfies Hides];
-}));
+const underHats = Object.fromEntries(
+  HATS.filter((hat: string) => shapes.isCovered(hat)).map((hat: string) => {
+    const field = wardrobe.headWith(hat, 'cat') as Field;
+    return [hat, ((spot, _, isLoose) => !isLoose && field(...spot) < -DEEP) satisfies Hides];
+  }),
+);
 /**
  * The colored parts of ears have edges that go around them, and few triangles would make corners of those. So they're a picture for
  * each species, of how far each spot is from them as seen from the front. Corners only know the rest: how far they are from where
@@ -444,9 +637,23 @@ for (const kind of SPECIES) {
     const cat = new Cat({ ...plain, species: kind, hat: covered ? 'beanie' : 'none' });
     any = cat;
     const parts = cat.parts(cat.wears);
-    await save(`${kind}-${covered ? 'covered' : 'bare'}`, parts.filter(({ piece }: any) => piece === 'head').map((part: any) => withoutMap(part, kind)), undefined, covered ? underHats : {});
+    await save(
+      `${kind}-${covered ? 'covered' : 'bare'}`,
+      parts.filter(({ piece }: any) => piece === 'head').map((part: any) => withoutMap(part, kind)),
+      undefined,
+      covered ? underHats : {},
+    );
     if (covered) continue;
-    await save(`${kind}-body`, parts.filter(({ piece }: any) => piece === 'body' || piece === 'arm').map((part: any) => (part.piece === 'arm' ? withRings(part) : part)), undefined, underClothes, LEVELS, tailHoles);
+    await save(
+      `${kind}-body`,
+      parts
+        .filter(({ piece }: any) => piece === 'body' || piece === 'arm')
+        .map((part: any) => (part.piece === 'arm' ? withRings(part) : part)),
+      undefined,
+      underClothes,
+      LEVELS,
+      tailHoles,
+    );
     const { skeleton } = cat.whole;
     const { bones } = skeleton;
     species[kind] = {
@@ -457,13 +664,27 @@ for (const kind of SPECIES) {
       rests: skeleton.boneInverses.map((rest: any) => rest.toArray()),
       ears: shapes.earsOf(kind),
       aside: shapes.earsAside(kind),
-      tail: (({ line, end, light, kind: own }: any) => ({ short: !line, end, light: light ?? null, kind: own ?? 'plain' }))(shapes.tailOf(kind)),
+      tail: (({ line, end, light, kind: own }: any) => ({
+        short: !line,
+        end,
+        light: light ?? null,
+        kind: own ?? 'plain',
+      }))(shapes.tailOf(kind)),
     };
   }
 }
-const dressed = (look: object, ...pieces: string[]) => any.parts({ ...plain, species: 'cat', ...look }).filter(({ piece }: any) => pieces.includes(piece));
+const dressed = (look: object, ...pieces: string[]) =>
+  any.parts({ ...plain, species: 'cat', ...look }).filter(({ piece }: any) => pieces.includes(piece));
 /** How far down the line around a tail goes at most, in metres: not onto cuffs, nor over a hem. And which clothes go down to where legs move them. */
-const CUFFS: Record<string, number> = { overalls: 0.14, raincoat: 0.127, pyjamas: 0.14, dragon: 0.1, robe: 0.105, coat: 0.155, pinafore: 0.225 };
+const CUFFS: Record<string, number> = {
+  overalls: 0.14,
+  raincoat: 0.127,
+  pyjamas: 0.14,
+  dragon: 0.1,
+  robe: 0.105,
+  coat: 0.155,
+  pinafore: 0.225,
+};
 const LONG = Object.keys(CUFFS);
 /** A skirt or a loose shirt lies on a big tail, which has only a bit of a line above it then: none is better, up to so many metres. */
 const SHORTEST_RIMS: Record<string, number> = { pinafore: 0.3, pyjamas: 0.14 };
@@ -478,35 +699,76 @@ async function saveEach(name: string, parts: () => any[], hides: Hides, levels: 
 }
 /** Which animal has a line around its tail in which clothes. */
 const rims: string[] = [];
-const fur = Object.fromEntries(SPECIES.map((kind: string) => [kind, new Cat({ ...plain, species: kind }).parts({ ...plain, species: kind }).find(({ piece }: any) => piece === 'body').shape]));
+const fur = Object.fromEntries(
+  SPECIES.map((kind: string) => [
+    kind,
+    new Cat({ ...plain, species: kind }).parts({ ...plain, species: kind }).find(({ piece }: any) => piece === 'body')
+      .shape,
+  ]),
+);
 for (const kind of CLOTHES) {
   if (kind === 'none') continue;
   // Clothes are solid shapes, with a body and arms in them, and what's sewn on goes on below them
   const { body, arm } = wardrobe.coveredBy(kind) as { body: Field; arm?: Field };
-  const hides: Hides = (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP || (piece === 7 ? arm! : body)(...spot) < -SEWN_IN;
-  const worn = () => dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part));
+  const hides: Hides = (spot, piece) =>
+    (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP || (piece === 7 ? arm! : body)(...spot) < -SEWN_IN;
+  const worn = () =>
+    dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) =>
+      part.piece === 'sleeve' ? withRings(part) : part,
+    );
   if (BY_LEVEL.includes(kind)) await saveEach(`clothes-${kind}`, worn, hides, LEVELS_OF_CLOTHES);
   else await save(`clothes-${kind}`, worn(), hides, {}, LEVELS_OF_CLOTHES);
-  const tied = () => worn().map((part: any) => (part.piece === 'clothes' ? { ...part, shape: wardrobe.garmentShape(kind, true) } : part));
-  for (const other of new Set<string>(Object.values(wardrobe.BELOW_NECKWEAR[kind] ?? {}))) await saveEach(`clothes-${other}`, tied, hides, LEVELS_OF_CLOTHES);
+  const tied = () =>
+    worn().map((part: any) =>
+      part.piece === 'clothes' ? { ...part, shape: wardrobe.garmentShape(kind, true) } : part,
+    );
+  for (const other of new Set<string>(Object.values(wardrobe.BELOW_NECKWEAR[kind] ?? {})))
+    await saveEach(`clothes-${other}`, tied, hides, LEVELS_OF_CLOTHES);
   const [cloth] = dressed({ clothes: kind }, 'clothes');
   for (const animal of SPECIES) {
-    const shape = tailRim(THREE, cloth.shape, fur[animal], wardrobe.TAIL_OUT[kind], CUFFS[kind] ?? 0, LONG.includes(kind), shapes.tailOf(animal).line ? SHORTEST_RIMS[kind] : undefined);
+    const shape = tailRim(
+      THREE,
+      cloth.shape,
+      fur[animal],
+      wardrobe.TAIL_OUT[kind],
+      CUFFS[kind] ?? 0,
+      LONG.includes(kind),
+      shapes.tailOf(animal).line ? SHORTEST_RIMS[kind] : undefined,
+    );
     if (!shape) continue;
     rims.push(`${kind}-${animal}`);
-    await save(`tail-${kind}-${animal}`, [{ ...cloth, shape: dyed(thinLine(shape, 1), 'own', INK) }], undefined, {}, LEVELS_OF_RIMS);
+    await save(
+      `tail-${kind}-${animal}`,
+      [{ ...cloth, shape: dyed(thinLine(shape, 1), 'own', INK) }],
+      undefined,
+      {},
+      LEVELS_OF_RIMS,
+    );
   }
 }
 /** What's worn on the back is on the same joints as clothes. */
 const [clothed] = dressed({ clothes: 'shirt' }, 'clothes');
-for (const kind of BACKS) if (kind !== 'none') await saveEach(`back-${kind}`, () => [{ ...clothed, shape: wardrobe.backShape(kind) }], () => false, LEVELS_OF_CLOTHES);
+for (const kind of BACKS)
+  if (kind !== 'none')
+    await saveEach(
+      `back-${kind}`,
+      () => [{ ...clothed, shape: wardrobe.backShape(kind) }],
+      () => false,
+      LEVELS_OF_CLOTHES,
+    );
 /** What the shape of a hat is called that fits an animal. */
 const hatFile = (hat: string, kind: string) => {
   const fit = shapes.fitOf(hat, kind);
   return fit === 'usual' ? hat : `${hat}-${fit}`;
 };
 /** All of them, each with an animal that it fits. */
-const hatFiles = HATS.flatMap((hat: string) => [...new Map(SPECIES.map((kind: string) => [hatFile(hat, kind), kind]).reverse())].map(([name, kind]) => [hat, kind, name]));
+const hatFiles = HATS.flatMap((hat: string) =>
+  [...new Map(SPECIES.map((kind: string) => [hatFile(hat, kind), kind]).reverse())].map(([name, kind]) => [
+    hat,
+    kind,
+    name,
+  ]),
+);
 /** Which files hats are made of, by what their shape is called and by level. */
 const hatPieces: Record<string, Record<number, string[]>> = {};
 for (const hat of HATS) {
@@ -518,11 +780,32 @@ for (const hat of HATS) {
     parts: dressed({ hat, species: on }, 'hat'),
     // Many small things can't be joined with fewer triangles, so there are others for further away
     simpler: wardrobe.simplerHat(hat, on),
-    hides: deep(shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on)),
+    hides: deep(
+      shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on),
+    ),
   }));
   const some = (levels: Levels, shapeOf?: (version: (typeof versions)[number]) => unknown) => {
-    const named = (names: string[]) => (names.length === versions.length ? `hat-${hat}` : names.length > 1 ? undefined : names[0] === `hat-${hat}` ? `hat-${hat}-usual` : names[0]);
-    const made = saveShared(Object.fromEntries(versions.map((version) => [version.name, { hides: version.hides, parts: shapeOf ? version.parts.map((part: any) => ({ ...part, shape: shapeOf(version) })) : version.parts }])), levels, named);
+    const named = (names: string[]) =>
+      names.length === versions.length
+        ? `hat-${hat}`
+        : names.length > 1
+          ? undefined
+          : names[0] === `hat-${hat}`
+            ? `hat-${hat}-usual`
+            : names[0];
+    const made = saveShared(
+      Object.fromEntries(
+        versions.map((version) => [
+          version.name,
+          {
+            hides: version.hides,
+            parts: shapeOf ? version.parts.map((part: any) => ({ ...part, shape: shapeOf(version) })) : version.parts,
+          },
+        ]),
+      ),
+      levels,
+      named,
+    );
     for (const { name } of versions) hatPieces[name] = { ...hatPieces[name], ...made[name] };
   };
   const { 0: near, ...further } = LEVELS_OF_SMALL;
@@ -537,21 +820,44 @@ for (const hat of HATS) {
     some(further, ({ simpler }) => simpler);
   } else some(LEVELS);
 }
-for (const kind of NECKWEAR) if (kind !== 'none') await save(`neck-${kind}`, dressed({ neck: kind }, 'neckwear', 'bell'), (spot, piece) => piece === 3 && shapes.BODY(...spot) < -DEEP);
+for (const kind of NECKWEAR)
+  if (kind !== 'none')
+    await save(
+      `neck-${kind}`,
+      dressed({ neck: kind }, 'neckwear', 'bell'),
+      (spot, piece) => piece === 3 && shapes.BODY(...spot) < -DEEP,
+    );
 /** What glasses are called that fit an animal. */
 const glassesFile = (kind: string, species: string) => `glasses-${kind}-${glassesFit(species)}`;
 const worn = GLASSES.filter((kind: string) => kind !== 'none') as string[];
 const glassesPieces = saveShared(
-  Object.fromEntries(worn.flatMap((kind) => SPECIES.map((species: string) => [glassesFile(kind, species), species] as const).map(([name, species]: readonly [string, string]) => [name, { parts: dressed({ glasses: kind, species }, 'glasses'), hides: deep(shapes.SKULL, 0.004) }]))),
+  Object.fromEntries(
+    worn.flatMap((kind) =>
+      SPECIES.map((species: string) => [glassesFile(kind, species), species] as const).map(
+        ([name, species]: readonly [string, string]) => [
+          name,
+          { parts: dressed({ glasses: kind, species }, 'glasses'), hides: deep(shapes.SKULL, 0.004) },
+        ],
+      ),
+    ),
+  ),
   LEVELS_OF_GLASSES,
   // Lenses are the same on everyone, and arms on all glasses
   (names) => {
-    const [kinds, fits] = [1, 2].map((part) => new Set(names.map((name) => name.split('-')[part]!))) as [Set<string>, Set<string>];
+    const [kinds, fits] = [1, 2].map((part) => new Set(names.map((name) => name.split('-')[part]!))) as [
+      Set<string>,
+      Set<string>,
+    ];
     if (kinds.size === 1 && fits.size > 1) return `glasses-${[...kinds][0]}`;
     return kinds.size === worn.length && fits.size === 1 ? `glasses-arms-${[...fits][0]}` : undefined;
   },
 );
-const glasses = Object.fromEntries(worn.map((kind) => [kind, Object.fromEntries(SPECIES.map((species: string) => [species, glassesPieces[glassesFile(kind, species)]]))]));
+const glasses = Object.fromEntries(
+  worn.map((kind) => [
+    kind,
+    Object.fromEntries(SPECIES.map((species: string) => [species, glassesPieces[glassesFile(kind, species)]])),
+  ]),
+);
 
 // ---- What's worn on faces: made for each animal, on its real head
 /** Which files each of them is made of, by the animal and the level. */
@@ -563,8 +869,13 @@ for (const [kind, make] of Object.entries(faceShapes) as [string, (species: stri
   faces[kind] = Object.fromEntries(SPECIES.map((animal: string) => [animal, {}]));
   for (const [level, error] of perLevel(LEVELS_OF_THIN)) {
     makeFor(level);
-    const versions = SPECIES.map((animal: string) => [`face-${kind}-${animal}`, { parts: [{ ...part, shape: mergeGeometries(make(animal)) }], hides: () => false }]);
-    const files = saveShared(Object.fromEntries(versions), { [level]: error }, (names) => (names.length === 1 ? names[0] : undefined));
+    const versions = SPECIES.map((animal: string) => [
+      `face-${kind}-${animal}`,
+      { parts: [{ ...part, shape: mergeGeometries(make(animal)) }], hides: () => false },
+    ]);
+    const files = saveShared(Object.fromEntries(versions), { [level]: error }, (names) =>
+      names.length === 1 ? names[0] : undefined,
+    );
     for (const animal of SPECIES) Object.assign(faces[kind]![animal]!, files[`face-${kind}-${animal}`]);
   }
   makeFor(0);
@@ -578,23 +889,43 @@ const WAYS = Array.from({ length: 160 }, (_, i) => {
   return [Math.cos(i * 2.39996) * around, y, Math.sin(i * 2.39996) * around] as const;
 });
 const outermost = (spots: { x: number; y: number; z: number }[]) => {
-  const all = new Set(WAYS.map(([x, y, z]) => {
-    const far = (spot: { x: number; y: number; z: number }) => spot.x * x + spot.y * y + spot.z * z;
-    return spots.reduce((best, spot) => (far(spot) > far(best) ? spot : best));
-  }));
+  const all = new Set(
+    WAYS.map(([x, y, z]) => {
+      const far = (spot: { x: number; y: number; z: number }) => spot.x * x + spot.y * y + spot.z * z;
+      return spots.reduce((best, spot) => (far(spot) > far(best) ? spot : best));
+    }),
+  );
   return [...all].map(({ x, y, z }) => [x, y, z]);
 };
-const touching = Object.fromEntries(Object.entries(shapes.catShapes.touching).map(([name, spots]) => [name, outermost(spots as any)]));
-console.log(Object.entries(touching).map(([name, spots]) => `${name} ${spots.length} of ${(shapes.catShapes.touching as any)[name].length}`).join(', '));
-const hats = Object.fromEntries(HATS.map((hat: string) => [hat, {
-  edge: wardrobe.hatEdge(hat),
-  covers: shapes.isCovered(hat),
-  open: shapes.isOpen(hat),
-  files: Object.fromEntries(SPECIES.map((kind: string) => [kind, hatFile(hat, kind)])),
-  pieces: hat === 'none' ? {} : Object.fromEntries(SPECIES.map((kind: string) => [kind, hatPieces[`hat-${hatFile(hat, kind)}`]])),
-  taller: Object.fromEntries(SPECIES.map((kind: string) => [kind, shapes.tallerWith(kind, hat)])),
-  ears: Object.fromEntries(SPECIES.map((kind: string) => [kind, wardrobe.earRoom(hat, kind)]).filter(([, { size, down }]: any) => size !== 1 || down !== 0)),
-}]));
+const touching = Object.fromEntries(
+  Object.entries(shapes.catShapes.touching).map(([name, spots]) => [name, outermost(spots as any)]),
+);
+console.log(
+  Object.entries(touching)
+    .map(([name, spots]) => `${name} ${spots.length} of ${(shapes.catShapes.touching as any)[name].length}`)
+    .join(', '),
+);
+const hats = Object.fromEntries(
+  HATS.map((hat: string) => [
+    hat,
+    {
+      edge: wardrobe.hatEdge(hat),
+      covers: shapes.isCovered(hat),
+      open: shapes.isOpen(hat),
+      files: Object.fromEntries(SPECIES.map((kind: string) => [kind, hatFile(hat, kind)])),
+      pieces:
+        hat === 'none'
+          ? {}
+          : Object.fromEntries(SPECIES.map((kind: string) => [kind, hatPieces[`hat-${hatFile(hat, kind)}`]])),
+      taller: Object.fromEntries(SPECIES.map((kind: string) => [kind, shapes.tallerWith(kind, hat)])),
+      ears: Object.fromEntries(
+        SPECIES.map((kind: string) => [kind, wardrobe.earRoom(hat, kind)]).filter(
+          ([, { size, down }]: any) => size !== 1 || down !== 0,
+        ),
+      ),
+    },
+  ]),
+);
 /** How far a head reaches with each hat, in the directions of the table in game/characters/ways.gd. */
 const CELLS = 32;
 const cellWay = (i: number) => {
@@ -603,24 +934,77 @@ const cellWay = (i: number) => {
   if (up < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
   return new THREE.Vector3(x, up, y).normalize();
 };
-const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
-  const field = wardrobe.headWith(hat, on);
-  return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
-}));
+const crowns = Object.fromEntries(
+  hatFiles.map(([hat, on, name]: string[]) => {
+    const field = wardrobe.headWith(hat, on);
+    return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
+  }),
+);
 /** How far what's on a face goes out of a head in those directions, for paws not to go into it: the furthest around each of them, as tubes are thin. */
-const BESIDE = [[0, 0, 0], [0.05, 0, 0], [-0.05, 0, 0], [0, 0.05, 0], [0, -0.05, 0], [0, 0, 0.05], [0, 0, -0.05]] as const;
+const BESIDE = [
+  [0, 0, 0],
+  [0.05, 0, 0],
+  [-0.05, 0, 0],
+  [0, 0.05, 0],
+  [0, -0.05, 0],
+  [0, 0, 0.05],
+  [0, 0, -0.05],
+] as const;
 const FROM_OUTSIDE = 0.8;
 makeFor(2);
-const outOfFaces = Object.fromEntries(Object.entries(faceShapes).map(([kind, make]) => {
-  const shape = new THREE.Mesh(mergeGeometries((make as any)('cat')), new THREE.MeshBasicMaterial());
-  const head = shapes.groundOf('cat');
-  return [kind, Array.from({ length: CELLS * CELLS }, (_, i) => Math.max(0, ...BESIDE.map(([x, y, z]) => {
-    const way = cellWay(i).add(new THREE.Vector3(x, y, z)).normalize();
-    const [hit] = new THREE.Raycaster(way.clone().multiplyScalar(FROM_OUTSIDE), way.clone().negate(), 0, FROM_OUTSIDE).intersectObject(shape);
-    return hit ? FROM_OUTSIDE - hit.distance - shapes.onHead(way, head).length() : 0;
-  })))];
-}));
+const outOfFaces = Object.fromEntries(
+  Object.entries(faceShapes).map(([kind, make]) => {
+    const shape = new THREE.Mesh(mergeGeometries((make as any)('cat')), new THREE.MeshBasicMaterial());
+    const head = shapes.groundOf('cat');
+    return [
+      kind,
+      Array.from({ length: CELLS * CELLS }, (_, i) =>
+        Math.max(
+          0,
+          ...BESIDE.map(([x, y, z]) => {
+            const way = cellWay(i)
+              .add(new THREE.Vector3(x, y, z))
+              .normalize();
+            const [hit] = new THREE.Raycaster(
+              way.clone().multiplyScalar(FROM_OUTSIDE),
+              way.clone().negate(),
+              0,
+              FROM_OUTSIDE,
+            ).intersectObject(shape);
+            return hit ? FROM_OUTSIDE - hit.distance - shapes.onHead(way, head).length() : 0;
+          }),
+        ),
+      ),
+    ];
+  }),
+);
 makeFor(0);
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, faces, outOfFaces, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [from, , moves]]) => [kind, { moves, from, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, backOut: wardrobe.BACK_OUT, neckOut: wardrobe.NECK_OUT, belowNeckwear: wardrobe.BELOW_NECKWEAR, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', {
+  meshes,
+  ears: { ...EARS, map: pack.add(earMap) },
+  species,
+  hats,
+  glasses,
+  faces,
+  outOfFaces,
+  crowns,
+  touching,
+  thickness: wardrobe.THICKNESS,
+  tailOut: wardrobe.TAIL_OUT,
+  hangs: Object.fromEntries(
+    Object.entries(HANGS).map(([kind, [from, , moves]]) => [
+      kind,
+      { moves, from, around: around[kind] ?? [0, 0, 0, 0] },
+    ]),
+  ),
+  besideArm: wardrobe.BESIDE_ARM,
+  backOut: wardrobe.BACK_OUT,
+  neckOut: wardrobe.NECK_OUT,
+  belowNeckwear: wardrobe.BELOW_NECKWEAR,
+  rims,
+  soles: shapes.SOLES,
+  sculpted: shapes.JOINTS,
+  tail: shapes.TAIL,
+});
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();

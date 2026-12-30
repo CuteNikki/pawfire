@@ -52,28 +52,28 @@ func _watch(from: StringName, to: StringName, drop := 0.0) -> Vector2:
 	if drop: one.animal.position.y = drop
 	var animal := one.animal
 	var seen := Vector2.ZERO
-	var last := animal._hips_size.y - 1.0
+	var last := animal.trunk.hips_size.y - 1.0
 	var sudden := 0.0
 	var volume := 0.0
 	var off := 0.0
 	var stood := 0
 	for i in AFTER:
 		one.step()
-		var gives := animal._hips_size.y - 1.0
+		var gives := animal.trunk.hips_size.y - 1.0
 		seen = Vector2(minf(seen.x, gives), maxf(seen.y, gives))
 		sudden = maxf(sudden, absf(gives - last))
 		last = gives
-		volume = maxf(volume, absf(animal._hips_size.x * animal._hips_size.y * animal._hips_size.z - 1.0))
-		volume = maxf(volume, absf(animal._head_size.x * animal._head_size.y * animal._head_size.z - 1.0))
-		is_true(absf(animal._head_size.y - 1.0) <= absf(gives) * 0.5 + VOLUME, "%s: a head gives less than the body" % to)
+		volume = maxf(volume, absf(animal.trunk.hips_size.x * animal.trunk.hips_size.y * animal.trunk.hips_size.z - 1.0))
+		volume = maxf(volume, absf(animal.trunk.head_size.x * animal.trunk.head_size.y * animal.trunk.head_size.z - 1.0))
+		is_true(absf(animal.trunk.head_size.y - 1.0) <= absf(gives) * 0.5 + VOLUME, "%s: a head gives less than the body" % to)
 		# Some feet are lifted in a pose, but one of them is always down
 		stood = stood + 1 if one.state.grounded and not one.state.floating and animal.pose.rest == 0.0 else 0
 		if stood > 1:
 			var low := INF
-			for foot: Transform3D in [animal._left_leg * animal._left_foot, animal._right_leg * animal._right_foot]:
-				for spot: Vector3 in [LegJoints.SOLE, LegJoints.TOES, LegJoints.HEEL]: low = minf(low, (animal._hips * (foot * spot)).y)
+			for foot: Transform3D in [animal.left_leg.place * animal.left_leg.foot, animal.right_leg.place * animal.right_leg.foot]:
+				for spot: Vector3 in [LegJoints.SOLE, LegJoints.TOES, LegJoints.HEEL]: low = minf(low, (animal.trunk.hips * (foot * spot)).y)
 			# After a long fall it may have a paw down there as well, which other poses don't
-			if to in [&"jump", &"turn"]: off = maxf(off, absf(low - Animal.GAP))
+			if to in [&"jump", &"turn"]: off = maxf(off, absf(low - Trunk.GAP))
 	is_true(sudden < IN_A_FRAME, "%s > %s: it gives %.3f in a frame" % [from, to, sudden])
 	is_true(volume < VOLUME, "%s > %s: the volume is %.3f off" % [from, to, volume])
 	is_true(off < ON_GROUND, "%s > %s: feet are %.1f cm off the ground" % [from, to, off * 100.0])
@@ -98,7 +98,7 @@ func _stays_in_water() -> void:
 	var least := 0.0
 	for i in AFTER:
 		one.step()
-		if one.state.floating: least = minf(least, one.animal._hips_size.y - 1.0)
+		if one.state.floating: least = minf(least, one.animal.trunk.hips_size.y - 1.0)
 	is_true(least > -0.05, "water is softer than the ground: %.3f" % least)
 	one.animal.free()
 

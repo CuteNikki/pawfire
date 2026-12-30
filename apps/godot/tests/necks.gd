@@ -38,7 +38,7 @@ func run() -> void:
 func _collar_of_cape(clothes: String, neck: String) -> void:
 	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0)).merged({ clothes = clothes, neck = neck, back = "cape" }, true)
 	var animal := Animal.new(look, 0)
-	var out: Vector3 = animal._mesh.get_instance_shader_parameter(&"back_out")
+	var out: Vector3 = animal.figure.mesh.get_instance_shader_parameter(&"back_out")
 	for level in LEVELS:
 		var cape: CharacterPart = load(CharacterShapes.FOLDER + "back-cape-%d.res" % level)
 		var worn: CharacterPart = load(CharacterShapes.FOLDER + "clothes-%s-%d.res" % [clothes, level])
@@ -57,7 +57,7 @@ func _collar_of_cape(clothes: String, neck: String) -> void:
 func _look_at(clothes: String, neck: String, back: String) -> void:
 	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0)).merged({ clothes = clothes, neck = neck, back = back }, true)
 	var animal := Animal.new(look, 0)
-	var out: Vector3 = animal._mesh.get_instance_shader_parameter(&"back_out")
+	var out: Vector3 = animal.figure.mesh.get_instance_shader_parameter(&"back_out")
 	for level in LEVELS:
 		var what := "a %s with %s at level %d" % [neck, "clothes %s and back %s" % [clothes, back], level]
 		var over := PackedVector3Array()

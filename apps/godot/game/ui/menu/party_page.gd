@@ -47,28 +47,28 @@ func _own() -> Array:
 			Rows.switch_row("Anyone can join", party.isPublic, func(on: bool) -> void: run(Ui.game.set_party_public.bind(on)), "Everyone comes along when you go to %s camp, also to private ones." % ("a" if is_menu else "another"), false, true) if leads \
 				else Rows.switch_row("Go along with " + leader, party.comesAlong, func(on: bool) -> void: run(Ui.game.set_comes_along.bind(on)), "", false, true),
 		]),
-		People.sure("End the party for everyone?", "End party", _end, _set_ending.bind(false)) if _is_ending else People.buttons([
-			People.small("Bring everyone", run.bind(Ui.game.call_party), { &"kind": &"Primary", &"is_rash": true }) if leads and not is_menu and is_any.call(func(one: Dictionary) -> bool: return one.isOnline and not one.player) else null,
-			People.small("Message", _write) if is_any.call(func(one: Dictionary) -> bool: return one.isOnline) else null,
-			People.small("Leave party", run.bind(Ui.game.leave_party), { &"is_rash": true }),
-			People.small("End party", _set_ending.bind(true), { &"is_rash": true }) if leads and others else null,
+		People.sure("End the party for everyone?", &"x", "End party", _end, _set_ending.bind(false)) if _is_ending else People.buttons([
+			People.small(&"hand", "Bring everyone", run.bind(Ui.game.call_party), { &"kind": &"Primary", &"is_rash": true }) if leads and not is_menu and is_any.call(func(one: Dictionary) -> bool: return one.isOnline and not one.player) else null,
+			People.small(&"message-circle", "Message", _write) if is_any.call(func(one: Dictionary) -> bool: return one.isOnline) else null,
+			People.small(&"log-out", "Leave party", run.bind(Ui.game.leave_party), { &"is_rash": true }),
+			People.small(&"x", "End party", _set_ending.bind(true), { &"is_rash": true }) if leads and others else null,
 		]),
 	]
 
 func _none() -> Array:
 	var rows: Array = [People.nobody("Looking for some..." if _public == null else "There are none right now.")]
 	if _public: rows = _public.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
-		&"status": "%d of %d" % [one.size, Parties.PARTY_SIZE], &"buttons": People.short("Join party", run.bind(Ui.game.join_party.bind(one.id, one.name, one.look))),
+		&"status": "%d of %d" % [one.size, Parties.PARTY_SIZE], &"buttons": People.short(&"headset", "Join party", run.bind(Ui.game.join_party.bind(one.id, one.name, one.look))),
 	}))
 	return [
-		H.column([H.text(STAY, &"Large"), H.button("Create a party", &"Primary", run.bind(Ui.game.create_party), { &"least": Vector2(0, 40) })], 16),
+		H.column([H.text(STAY, &"Large"), H.button("Create a party", &"Primary", run.bind(Ui.game.create_party), { &"icon": &"plus", &"least": Vector2(0, 40) })], 16),
 		Rows.group("Public parties", rows),
 	]
 
 func render() -> Variant:
 	var state := UiState.the
 	if not state.called(): return UiScroll.around([
-		H.text(STAY + " Pick a name first, for the others to know you.", &"Large"), H.button("Pick a name", &"Primary", props.introduce, { &"least": Vector2(0, 40) }),
+		H.text(STAY + " Pick a name first, for the others to know you.", &"Large"), H.button("Pick a name", &"Primary", props.introduce, { &"icon": &"pencil", &"least": Vector2(0, 40) }),
 	])
 	return [
 		UiScroll.around([

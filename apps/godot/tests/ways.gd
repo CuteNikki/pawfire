@@ -79,7 +79,7 @@ func _stays_off(named: StringName, style: int) -> void:
 		one.step(i)
 		if i * FRAME < BEGINS: continue
 		for is_left: bool in [true, false]:
-			if (animal._left_holds if is_left else animal._right_holds) > 0.01: continue
+			if (animal.left_arm.holds if is_left else animal.right_arm.holds) > 0.01: continue
 			var paw := ArmSpots.paw(animal, is_left)
 			into = minf(into, maxf(absf(paw.x) - BAG.x, paw.z + BAG.y))
 	is_true(into > 0.0, "%s: a paw is %.1f cm in what's on the back" % [one.title, -into * 100.0])
@@ -124,7 +124,7 @@ func _look_at(one: EveryWay, clothes := "none") -> void:
 	for i in int(one.lasts / FRAME):
 		one.step(i)
 		for is_left: bool in [true, false]:
-			if (animal._left_holds if is_left else animal._right_holds) > 0.01: continue
+			if (animal.left_arm.holds if is_left else animal.right_arm.holds) > 0.01: continue
 			var paw := ArmSpots.paw(animal, is_left)
 			arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
 			head = minf(head, ArmSpots.out_of_head(animal, paw))

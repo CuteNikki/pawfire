@@ -122,7 +122,7 @@ func _looks() -> void:
 		one.step(i)
 		if animal.swimming.is_tired() and tired_at < 0: tired_at = i * FRAME
 		if animal.swimming.is_over() and over_at < 0: over_at = i * FRAME
-		if i > 60 and tired_at < 0: lowest = minf(lowest, (animal.global_transform * animal._head * MOUTH).y)
+		if i > 60 and tired_at < 0: lowest = minf(lowest, (animal.global_transform * animal.trunk.head * MOUTH).y)
 	is_true(lowest > MOUTH_OUT, "a mouth is %.1f cm above the water" % (lowest * 100.0))
 	is_near(tired_at, Swimming.TIRES, "when someone gets tired", 0.1)
 	is_near(over_at, Swimming.LASTS, "when it's over", 0.1)
@@ -161,7 +161,7 @@ func _soaks() -> void:
 		var lowest := INF
 		for i in 60 * ceili(maxf(12.0, one.lasts)):
 			one.step(i)
-			if i > 60: lowest = minf(lowest, (one.animal.global_transform * one.animal._head * MOUTH).y)
+			if i > 60: lowest = minf(lowest, (one.animal.global_transform * one.animal.trunk.head * MOUTH).y)
 		is_true(lowest > 0.0, "%s: a mouth is %.1f cm in the water" % [one.title, -lowest * 100.0])
 		is_true(one.animal._beat.eyes in [&"closed", &"cozy", &"happy"], "%s: eyes are %s" % [one.title, one.animal._beat.eyes])
 		one.animal.free()

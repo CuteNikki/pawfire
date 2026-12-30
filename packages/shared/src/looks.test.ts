@@ -3,21 +3,28 @@ import { expect, test } from 'bun:test';
 import {
   BACKS,
   BROWS,
+  CHEEKS,
+  CLOTH_PATTERNS,
   CLOTHES,
   EYE_SHAPES,
   FACES,
   FIRST_LOOKS,
   fitting,
+  GLASSES,
   HATS,
   LASHES,
+  LIGHTS,
   lookAt,
   LOOKS_VERSION,
   MOUTHS,
+  NECKWEAR,
   olderLook,
   parseLook,
   parseSavedLook,
+  PATTERNS,
   randomLook,
   readLooks,
+  SPECIES,
   WHISKERS,
   withUnknown,
   type Look,
@@ -109,6 +116,57 @@ test('older servers hear of nothing that they do not know', () => {
   for (const hat of HATS) expect(known.hat).toContain(olderLook({ ...look, hat }).hat);
   for (const mouth of MOUTHS) expect(known.mouth).toContain(olderLook({ ...look, mouth }).mouth);
   for (const clothes of CLOTHES) expect(known.clothes).toContain(olderLook({ ...look, clothes }).clothes);
+});
+
+/**
+ * All there was to pick in version 4, which games that people have know. Whatever is new isn't added here: it goes into `SINCE` along
+ * with a higher `LOOKS_VERSION`. Without that, an older game takes it off a character for good when it saves something else about it.
+ */
+const IN_VERSION_4: Partial<Record<keyof Look, string>> = {
+  species: 'cat dog fox bunny bear redPanda raccoon monkey mouse otter deer sheep axolotl',
+  pattern: 'plain socks tabby flame patches points mittens mask',
+  eyeShape: 'round almond dreamy button slit sparkly shiny tilted droopy tired fierce cartoon tiny heart star swirl',
+  lashes: 'none short long winged curled full lower doll',
+  brows: 'none dots lines thick bushy arched worried cross raised notched wavy',
+  mouth: 'cat smile fang smirk tiny tongue fangs grin underbite blep wobbly pout',
+  cheeks: 'none blush rosy freckles hearts lines',
+  whiskers: 'none short long curly droopy dots wide wavy bent single bushy moustache walrus',
+  neck: 'none collar bandana scarf bow',
+  neckPattern: 'plain stripes dots',
+  hat: 'none beanie santa straw flowers frog mushroom party crown witch antennae sprout ribbon tiara bucket headphones earmuffs chef',
+  glasses: 'none round square hearts stars shades',
+  face: 'none sleepmask foxmask eyepatch snorkel plaster blossom bandit',
+  clothes: 'none shirt sweater raincoat overalls pinafore hoodie pyjamas vest robe dragon sailor coat',
+  back: 'none backpack wings cape',
+  light: 'lantern torch',
+};
+test('whatever is newer than version 4 says so, for older games to leave it on', () => {
+  const options: Partial<Record<keyof Look, readonly string[]>> = {
+    species: SPECIES,
+    pattern: PATTERNS,
+    eyeShape: EYE_SHAPES,
+    lashes: LASHES,
+    brows: BROWS,
+    mouth: MOUTHS,
+    cheeks: CHEEKS,
+    whiskers: WHISKERS,
+    neck: NECKWEAR,
+    neckPattern: CLOTH_PATTERNS,
+    hat: HATS,
+    glasses: GLASSES,
+    face: FACES,
+    clothes: CLOTHES,
+    back: BACKS,
+    light: LIGHTS,
+  };
+  const look = randomLook();
+  for (const [part, all] of Object.entries(options) as [keyof Look, readonly string[]][]) {
+    const known = IN_VERSION_4[part]?.split(' ') ?? [];
+    for (const option of all) {
+      const seen = lookAt(4, { ...look, [part]: option } as Look)[part];
+      expect([part, option, seen === option]).toEqual([part, option, known.includes(option)]);
+    }
+  }
 });
 
 test('any color goes for whatever has one, and what is closest for older servers', () => {

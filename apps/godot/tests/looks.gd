@@ -45,7 +45,7 @@ func run() -> void:
 	var mine := {
 		LOOKS_VERSION = Looks.VERSION, COAT_COLORS = Looks.COAT_COLORS, EYE_COLORS = Looks.EYE_COLORS, NOSE_COLORS = Looks.NOSE_COLORS, BLUSH_COLORS = Looks.BLUSH_COLORS, CLOTH_COLORS = Looks.CLOTH_COLORS, EMOTES = Looks.EMOTES, EMOTE_SECONDS = Looks.EMOTE_SECONDS, SPECIES_COATS = Looks.SPECIES_COATS, HAT_COLORS = Looks.HAT_COLORS, GLASSES_COLORS = Looks.GLASSES_COLORS, FACE_COLORS = Looks.FACE_COLORS, CLOTHES_COLORS = Looks.CLOTHES_COLORS, BACK_COLORS = Looks.BACK_COLORS,
 		CATCH_INFO = Fish.CATCH_INFO, FINDS = Collection.FINDS, TABLES = TableRules.TABLES, TABLE = TableRules.TABLE, EVERYONES_CAMP = Camps.EVERYONES_CAMP, LIMITS = GameRules.LIMITS, REASONS = Moderation.REASONS,
-		BAN_HOURS = Moderation.BAN_HOURS, MEASURES = Moderation.MEASURES, GAME_NAMES = BoardGames.GAME_NAMES, DANCE_MOVES = Protocol.DANCE_MOVES, HOLIDAYS = {},
+		BAN_HOURS = Moderation.BAN_HOURS, MEASURES = Moderation.MEASURES, GAME_NAMES = BoardGames.GAME_NAMES, DANCE_MOVES = Protocol.DANCE_MOVES, CHATS = Protocol.CHATS, HOLIDAYS = {},
 	}
 	for season in Season.SEASONS: mine.HOLIDAYS[season] = Season.nature_of(season)
 	for constant: String in constants: is_equal(mine[constant], constants[constant], constant)

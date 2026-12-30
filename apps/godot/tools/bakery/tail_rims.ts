@@ -31,7 +31,11 @@ function backOf(position: ArrayLike<number>, index: ArrayLike<number>) {
   const squares = new Map<number, number[]>();
   const square = (x: number, y: number) => Math.floor(x / SQUARE) * 1000 + Math.floor(y / SQUARE);
   for (let i = 0; i < index.length; i += 3) {
-    const [xs, ys, zs] = [0, 1, 2].map((k) => [0, 1, 2].map((n) => position[index[i + n]! * 3 + k]!)) as [number[], number[], number[]];
+    const [xs, ys, zs] = [0, 1, 2].map((k) => [0, 1, 2].map((n) => position[index[i + n]! * 3 + k]!)) as [
+      number[],
+      number[],
+      number[],
+    ];
     if (Math.min(...zs) > 0 || Math.max(...ys) < LOWEST || Math.min(...ys) > HIGHEST) continue;
     for (let x = Math.floor(Math.min(...xs) / SQUARE); x <= Math.floor(Math.max(...xs) / SQUARE); x++)
       for (let y = Math.floor(Math.min(...ys) / SQUARE); y <= Math.floor(Math.max(...ys) / SQUARE); y++) {
@@ -45,13 +49,21 @@ function backOf(position: ArrayLike<number>, index: ArrayLike<number>) {
     let [back, within]: [number | null, Within] = [null, []];
     for (const i of squares.get(square(x, y)) ?? []) {
       const [a, b, c] = [0, 1, 2].map((n) => index[i + n]! * 3) as [number, number, number];
-      const [ax, ay, bx, by, cx, cy] = [position[a]! - x, position[a + 1]! - y, position[b]! - x, position[b + 1]! - y, position[c]! - x, position[c + 1]! - y];
+      const [ax, ay, bx, by, cx, cy] = [
+        position[a]! - x,
+        position[a + 1]! - y,
+        position[b]! - x,
+        position[b + 1]! - y,
+        position[c]! - x,
+        position[c + 1]! - y,
+      ];
       const [u, v, w] = [bx * cy - cx * by, cx * ay - ax * cy, ax * by - bx * ay];
       if ((u < 0 || v < 0 || w < 0) && (u > 0 || v > 0 || w > 0)) continue;
       const sum = u + v + w;
       if (!sum) continue;
       const z = (position[a + 2]! * u + position[b + 2]! * v + position[c + 2]! * w) / sum;
-      if (z < 0 && (back === null || z < back)) [back, within] = [z, [u, v, w].map((share, n) => [index[i + n]!, share / sum] as const)];
+      if (z < 0 && (back === null || z < back))
+        [back, within] = [z, [u, v, w].map((share, n) => [index[i + n]!, share / sum] as const)];
     }
     return back === null ? null : { z: back, within };
   };
@@ -69,7 +81,15 @@ const EVENED = 3;
  * `body` is the fur with its tail, `out` how far the cloth lets that out, and `down` how far down there's no hem yet. Nothing comes back
  * if there's no tail to be seen.
  */
-export function tailRim(THREE: any, cloth: any, body: any, out: number, down: number, isThin: boolean, shortest = SHORTEST) {
+export function tailRim(
+  THREE: any,
+  cloth: any,
+  body: any,
+  out: number,
+  down: number,
+  isThin: boolean,
+  shortest = SHORTEST,
+) {
   const position = cloth.getAttribute('position');
   const back = backOf(position.array, cloth.index.array);
   // Fur close to the body goes along with that instead, so the root of a tail is drawn out longer and thinner
@@ -81,9 +101,20 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
       if (joint >= 0 && joint < TAIL_JOINTS) fur[i * 3 + 2]! -= out * furWeights.getComponent(i, k);
     }
   // Not the rest of a long one, which goes up behind the cloth: it's cut off, and hollow there
-  const isRoot = (i: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (furJoints.getComponent(i, k) > TAIL_JOINT && furJoints.getComponent(i, k) < TAIL_JOINT + TAIL_JOINTS ? furWeights.getComponent(i, k) : 0), 0) < 0.5;
+  const isRoot = (i: number) =>
+    [0, 1, 2, 3].reduce(
+      (sum, k) =>
+        sum +
+        (furJoints.getComponent(i, k) > TAIL_JOINT && furJoints.getComponent(i, k) < TAIL_JOINT + TAIL_JOINTS
+          ? furWeights.getComponent(i, k)
+          : 0),
+      0,
+    ) < 0.5;
   const corners = Array.from(body.index.array as Uint32Array);
-  const furBack = backOf(fur, corners.filter((_, i) => [0, 1, 2].every((k) => isRoot(corners[i - (i % 3) + k]!))));
+  const furBack = backOf(
+    fur,
+    corners.filter((_, i) => [0, 1, 2].every((k) => isRoot(corners[i - (i % 3) + k]!))),
+  );
   /** Below 0 where fur is further back than the cloth or cut off, null where there's no cloth. */
   const isOut = (spot: Flat) => {
     const cloth = back(spot);
@@ -133,11 +164,15 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
     const sums = new Map<number, number>();
     if (!spot) return sums;
     const long = Math.hypot(spot[0], spot[1] - middle);
-    const inside = [WITHIN, WITHIN * 2, 0].map((by): Flat => [spot[0] * (1 - by / long), spot[1] - ((spot[1] - middle) * by) / long]);
+    const inside = [WITHIN, WITHIN * 2, 0].map((by): Flat => [
+      spot[0] * (1 - by / long),
+      spot[1] - ((spot[1] - middle) * by) / long,
+    ]);
     const fur = inside.map(furBack).find((at) => at);
     if (!fur) throw new Error('There is no fur where the line around a tail should be');
     for (const [corner, share] of fur.within)
-      for (let k = 0; k < 4; k++) add(sums, furJoints.getComponent(corner, k), share * furWeights.getComponent(corner, k));
+      for (let k = 0; k < 4; k++)
+        add(sums, furJoints.getComponent(corner, k), share * furWeights.getComponent(corner, k));
     return sums;
   });
   for (let n = 0; n < EVENED; n++) {
@@ -148,7 +183,12 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
       if (!spot || !last || !next) return own;
       edge[i] = [0, 1].map((k) => (last[k]! + spot[k]! * 2 + next[k]!) / 4) as unknown as Flat;
       const sums = new Map<number, number>();
-      for (const [from, by] of [[pulled[before]!, 0.25], [own, 0.5], [pulled[after]!, 0.25]] as const) for (const [joint, pull] of from) add(sums, joint, pull * by);
+      for (const [from, by] of [
+        [pulled[before]!, 0.25],
+        [own, 0.5],
+        [pulled[after]!, 0.25],
+      ] as const)
+        for (const [joint, pull] of from) add(sums, joint, pull * by);
       return sums;
     });
   }
@@ -158,13 +198,15 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
     const at = (begins + i) % edge.length;
     if (edge[at] && i < edge.length) run.push(at);
     else {
-      const long = run.slice(1).reduce((sum, k, n) => sum + Math.hypot(edge[k]![0] - edge[run[n]!]![0], edge[k]![1] - edge[run[n]!]![1]), 0);
+      const long = run
+        .slice(1)
+        .reduce((sum, k, n) => sum + Math.hypot(edge[k]![0] - edge[run[n]!]![0], edge[k]![1] - edge[run[n]!]![1]), 0);
       if (long < shortest) for (const k of run) edge[k] = null;
       run = [];
     }
   }
   /** How far it is from there to where it ends, along it. */
-  const left = edge.map((spot, i) =>
+  const left = edge.map((_, i) =>
     Math.min(
       ...[1, -1].map((way) => {
         let far = 0;
@@ -186,7 +228,9 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
     const [x, y] = [before[1] - after[1], after[0] - before[0]];
     const long = Math.hypot(x, y) || 1;
     const share = Math.min(1, left[i]! / THINNER);
-    const across = [-INSIDE * (THIN + (1 - THIN) * share), 0, WIDTH * (isThin ? THIN + (1 - THIN) * share : 1)].map((by): Flat => [spot[0] + (x / long) * by, spot[1] + (y / long) * by]);
+    const across = [-INSIDE * (THIN + (1 - THIN) * share), 0, WIDTH * (isThin ? THIN + (1 - THIN) * share : 1)].map(
+      (by): Flat => [spot[0] + (x / long) * by, spot[1] + (y / long) * by],
+    );
     // Beside the hem there may be no more cloth: it's as far back there as where it still was
     const own = (back(spot) ?? back([spot[0], spot[1] + STEP]))!.z;
     const backs = across.map((at) => back(at)?.z ?? own).map((z) => (Math.abs(z - own) > EDGE ? own : z));
@@ -210,7 +254,13 @@ export function tailRim(THREE: any, cloth: any, body: any, out: number, down: nu
   if (!index.length) return null;
   const count = spots.length / 3;
   const shape = new THREE.BufferGeometry().setIndex(index);
-  shape.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => (i % 3 === 1 ? -1 : 0)), 3));
+  shape.setAttribute(
+    'normal',
+    new THREE.BufferAttribute(
+      Float32Array.from({ length: count * 3 }, (_, i) => (i % 3 === 1 ? -1 : 0)),
+      3,
+    ),
+  );
   const [jointsOf, weightsOf] = [new Uint16Array(count * 4), new Float32Array(count * 4)];
   for (let i = 0; i < count; i++) {
     pulledBy[Math.floor(i / 3)]!.forEach(([joint, pull], k) => {

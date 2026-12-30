@@ -69,8 +69,8 @@ func _make_room(rect: Rect2) -> void:
 	if Ui.is_narrow(): Ui.game.set_menu_size(0, Ui.size.y - rect.position.y, 0)
 	else: Ui.game.set_menu_size(rect.end.x, 0, 0)
 
-static func _button(words: String, kind: StringName, on_press: Callable, icon := &"", is_off := false) -> Dictionary:
-	return H.button(words, kind, on_press, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": is_off }.merged({ &"icon": icon } if icon else {}))
+static func _button(words: String, kind: StringName, on_press: Callable, icon: StringName, is_off := false) -> Dictionary:
+	return H.button(words, kind, on_press, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": is_off, &"icon": icon })
 
 # --- Before it
 
@@ -82,7 +82,7 @@ func _before() -> Array:
 			H.text(ABOUT[0]), H.text(IN_BROWSER if OS.has_feature("web") else IN_PROGRAM), H.text(ABOUT[1]),
 			H.text("The result stays on your device, unless you share it.", &"Muted"),
 		], 12),
-		H.column([_button("Start", &"Primary", benchmark.start), _button("Back to the game", &"Outline", benchmark.close, &"arrow-left")]),
+		H.column([_button("Start", &"Primary", benchmark.start, &"play"), _button("Back to the game", &"Outline", benchmark.close, &"arrow-left")]),
 	]
 
 # --- While it runs
@@ -104,7 +104,7 @@ func _running() -> Array:
 					H.label(name, &"Bold", { &"size_flags_horizontal": H.FILL }),
 					H.label(_how_far(run) if run else "Done", &"MutedNumber"),
 				], 0, { &"size_flags_horizontal": H.FILL }),
-				H.button("Stop", &"Outline", _stop, { &"least": Vector2(72, 32), &"is_off": is_ending or run.why != "", &"size_flags_vertical": H.MIDDLE }),
+				H.button("Stop", &"Outline", _stop, { &"icon": &"square", &"least": Vector2(72, 32), &"is_off": is_ending or run.why != "", &"size_flags_vertical": H.MIDDLE }),
 			], 12),
 			H.of(LiveResults, { &"trace": run.probe.trace if run and run.probe else null }),
 			H.of(ProgressBar, { &"max_value": run.steps if run else 1, &"value": run.told_step if run else 1, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 6), &"accessibility_name": "Benchmark" }),
@@ -143,8 +143,8 @@ func _result() -> Array:
 		H.grid(2, [
 			_button("Copied" if _done == "copied" else "Copy report", &"Outline", _copy, &"check" if _done == "copied" else &"copy"),
 			_button("Save report", &"Outline", _save, &"download"),
-			_button("Run again", &"Outline", benchmark.start),
-			_button("Back", &"Outline", benchmark.close),
+			_button("Run again", &"Outline", benchmark.start, &"rotate-ccw"),
+			_button("Back", &"Outline", benchmark.close, &"arrow-left"),
 		]),
 	]
 

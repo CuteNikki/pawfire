@@ -207,6 +207,6 @@ static func _fly(actor: BenchmarkActor, since: float, _seconds: float) -> void:
 	player.body.y = FLIGHT.high
 	player.body.z = sin(turn) * FLIGHT.wide
 	# As fast as it is, and looking there, or they would only hover
-	player._drift = Vector3(-sin(turn), 0, cos(turn)) * pace
+	player.flight._drift = Vector3(-sin(turn), 0, cos(turn)) * pace
 	player.yaw = atan2(-sin(turn), cos(turn))
 	actor.look(player.yaw + FLIGHT_ASIDE, FLIGHT_PITCH)

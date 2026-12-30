@@ -26,6 +26,8 @@ import { isWeather, type CampWeather, type WeatherChange } from './weather';
 
 export const MAX_NAME_LENGTH = 20;
 export const MAX_CHAT_LENGTH = 160;
+/** How many messages and rolls someone can send at once, and how long it takes to earn them back, in ms. */
+export const CHATS = { most: 5, window: 5000 };
 /** What can be left to chance, and how many sides it has. */
 export const ROLLS = { dice: 6, coin: 2 } as const;
 export type Roll = keyof typeof ROLLS;

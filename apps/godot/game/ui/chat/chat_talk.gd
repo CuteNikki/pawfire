@@ -266,6 +266,7 @@ static func send(line: String) -> Dictionary:
 	if command.writes: return command.run.call(asked)
 	if not command.check.is_valid() or command.check.call():
 		if command.refusal(): tell(command.refusal(), "error")
+		elif command.is_paced and not UiState.the.ghost.hidden and Ui.game.is_too_quick(&"camp"): return stays
 		# Some of them wait for an answer, which the chat doesn't
 		else: command.run.call(asked)
 	return _is_done(not command.tells)
@@ -303,7 +304,9 @@ static func _to_party(typed: String, line: String) -> Dictionary:
 	if begun_in != null and begun_in != UiState.the.party.id:
 		begun_in = UiState.the.party.id
 		return _ask_first(OTHER_PARTY, line)
-	if not Ui.game.is_barred("chat"): Ui.game.say_to_party(message)
+	if Ui.game.is_barred("chat"): return _is_done()
+	if Ui.game.is_too_quick(&"party"): return { text = line, closes = false }
+	Ui.game.say_to_party(message)
 	return _is_done()
 
 static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) -> Dictionary:
@@ -328,7 +331,10 @@ static func _write(typed: String, line: String, to: Dictionary, is_asked: bool) 
 		is_cut_off = false
 		if not to: return _ask_first(SIGNED_OUT, line)
 	if message and not Ui.game.is_barred("chat"):
-		if to and to.get("friend") and not state.players.has(to.id): Ui.game.say_to_friend(message, to.friend)
+		var is_elsewhere: bool = to and to.get("friend") and not state.players.has(to.id)
+		var goes_out: bool = to or not state.ghost.hidden
+		if goes_out and Ui.game.is_too_quick(&"friend" if is_elsewhere else &"camp"): return keep
+		if is_elsewhere: Ui.game.say_to_friend(message, to.friend)
 		elif to: Ui.game.whisper(message, to.id)
 		elif not state.ghost.hidden: Ui.game.say(message)
 		else: tell(UNSEEN, "error")

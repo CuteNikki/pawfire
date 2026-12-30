@@ -236,3 +236,30 @@ func cook(food: String) -> void: print("asked: cook ", food)
 func take_offer() -> void: print("asked: take offer")
 func set_muted(id: String, _name: String, on: bool) -> void: print("asked: mute ", id, " ", on)
 func relation_to(id: String) -> String: return "friend" if id == "p2" else ""
+
+# The page of the benchmark before it, or with what came out of one that was made up
+static func benchmark(state := &"result") -> BenchmarkPage:
+	var frames: Array[Dictionary] = []
+	for i in 200: frames.append({
+		at = 0.0, gap = 60.0 if i % 90 == 80 else 7.0, scripts = 2.0, drawing = 1.0, card = 0.0, parts = { &"sky": 500, &"others": 1500 }, calls = 200.0, triangles = 90000.0,
+		shadow_triangles = 30000.0, interface_calls = 10.0, memory = 0.0, nodes = 900.0,
+	})
+	var played := FrameSums.of(frames, 7.0)
+	var scenes := ["Camp by day", "Rain", "Camp by night"].map(func(name: String) -> Dictionary: return {
+		name = name, loads = false, loading = 0.0, arriving = { slowest = 20.0, hitches = [], hitch_count = 0 }, played = played, flat = { all = 3.0, busy = 1.0 }, others = 0, nodes = 900, arithmetic = 1.0,
+	})
+	var made := Benchmark.new()
+	made.state = state
+	made.report = {
+		at = "2026-12-27 12:00", settings = Settings.usual, page = [1280, 720], pixels = [1280, 720], sharpness = 1.0, empty = played, refresh = 7.0,
+		machine = {
+			program = "Chrome", is_page = true, card = "A card", api = "WebGL 2.0", threads = 8, memory = 8, processor = "", screen = [1280, 720], ratio = 1.0, touch = false, isSecure = true, build = "Build 1",
+			loading = { engine = 900.0, island = 2500.0, files = 6, loaded = 30.0 },
+		},
+		scenes = scenes, qualities = [], costs = [], errors = [], stopped = {},
+	}
+	made.page.props = { &"benchmark": made }
+	made.page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# It goes along with its page
+	made.page.tree_exited.connect(made.free)
+	return made.page

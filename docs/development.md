@@ -40,7 +40,7 @@ The server listens on `HOST` (`localhost`) and `PORT` (`3002`). With `GAME_FILES
 Otherwise, a reverse proxy has to send `/ws`, `/api`, `/link` and `/join` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
 that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by the id their game made up.
 
-What it would take to get to consoles is in [docs/platforms.md](platforms.md), which is from before the game was made in Godot.
+What Steam and consoles want is in [platforms.md](platforms.md).
 
 ## Accounts
 
@@ -179,11 +179,11 @@ bun test
 bun run build
 ```
 
-The game has tests of its own, in `apps/godot`. Some compare it with what the server's rules say, which the first line writes down:
+The game has tests of its own. This runs all of them, which takes a few minutes, or only those that are named:
 
 ```sh
-bun tools/compare/all.ts
-godot --headless --path . --script tests/looks.gd
+bun apps/godot/tools/test.ts
+bun apps/godot/tools/test.ts looks chat
 ```
 
 The server's tests for accounts, friends and saved camps are skipped without a database. They need one of their own, as they empty it:
@@ -192,3 +192,5 @@ The server's tests for accounts, friends and saved camps are skipped without a d
 docker compose -f compose.dev.yaml exec database createdb -U pawfire pawfire_test
 TEST_DATABASE_URL=postgres://pawfire:pawfire@localhost:5435/pawfire_test bun test
 ```
+
+GitHub runs all of it for every push and pull request: [checks.yml](../.github/workflows/checks.yml).

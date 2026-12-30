@@ -48,9 +48,9 @@ func at_the_camp() -> void:
 	root.add_child(session)
 	var said := func() -> Array: return session.chat.lines.map(func(line: Dictionary) -> String: return "".join(line.parts.map(func(part: Dictionary) -> String: return part.text)))
 	session.camp = { season = { season = "christmas" } }
-	session.apply({ type = "season", id = null, campSeason = { season = "newyear" }, change = "newyear" })
+	session.updates.apply({ type = "season", id = null, campSeason = { season = "newyear" }, change = "newyear" })
 	is_equal(said.call(), ["New Year's Eve is here"], "the server's news")
-	session.apply({ type = "season", id = null, campSeason = { season = "christmas" }, change = "christmas" })
+	session.updates.apply({ type = "season", id = null, campSeason = { season = "christmas" }, change = "christmas" })
 	is_equal(said.call().size(), 1, "nothing about Christmas")
 	var began: Array[float] = []
 	session.year_began.connect(func(_now: float, at: float) -> void: began.append(at))
@@ -61,13 +61,13 @@ func at_the_camp() -> void:
 	session.new_year = Midnight.new()
 	session.step()
 	is_equal(began.size(), 1, "which goes along with fireworks")
-	is_equal(sounds, [&"won"], "and with a sound")
+	is_equal(sounds, [], "but without a sound, as nobody would know which one that is")
 	is_true(began[0] <= session.clock.time() and began[0] > session.clock.time() - 15 * NewYear.MINUTE - 1000.0, "for a year that just began")
 	is_equal(said.call()[-1], "Happy New Year!", "everyone at a camp is greeted")
 	session.camp = {}
 	session.step()
 	is_equal(said.call().size(), 2, "but not in the menu")
-	is_equal([began.size(), sounds.size()], [1, 1], "nor are there fireworks or a sound")
+	is_equal(began.size(), 1, "nor are there fireworks")
 	is_near(NewYear.since_midnight(moment("2027-01-01T00:01:10")), 70000.0, "how long ago midnight was", 0.01)
 	session.free()
 

@@ -1,7 +1,10 @@
 // bun tools/bakery/nature.ts: everything that grows on an island or lies around there, as Pawfire's own code makes it, and with
 // fewer and fewer triangles for further away. Writes raw/nature.json and raw/nature.bin, for nature.gd to turn into made/nature.res.
 import { mkdirSync } from 'node:fs';
-Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
+
+Reflect.set(globalThis, 'document', {
+  createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }),
+});
 export const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${import.meta.dir}/original/game`;
 const three = `${import.meta.dir}/../node_modules/three`;
@@ -25,10 +28,31 @@ moveTo(landOf(EVERYONES_CAMP));
 const air = { time: { value: 0 }, pushes: { value: [] }, sight: { value: new THREE.Vector3() } } as any;
 const shapes: Record<string, any> = {};
 const crowds: Record<string, any> = {};
-const PLANTS = ['bush', 'berries', 'red-mushroom', 'mushroom', 'daisy', 'lavender', 'fern', 'reeds', 'pebble', 'shell', 'star', 'tulip', 'rose', 'fallen', 'grass'];
+const PLANTS = [
+  'bush',
+  'berries',
+  'red-mushroom',
+  'mushroom',
+  'daisy',
+  'lavender',
+  'fern',
+  'reeds',
+  'pebble',
+  'shell',
+  'star',
+  'tulip',
+  'rose',
+  'fallen',
+  'grass',
+];
 const plants = new Plants(air) as any;
 PLANTS.forEach((name, i) => (crowds[name] = plants.all[i].crowd));
-Object.assign(crowds, { pine: makePines(air), oak: makeOaks(air), birch: makeBirches(air), 'old-tree': makeOldTrees(air) });
+Object.assign(crowds, {
+  pine: makePines(air),
+  oak: makeOaks(air),
+  birch: makeBirches(air),
+  'old-tree': makeOldTrees(air),
+});
 for (const [name, crowd] of Object.entries(crowds)) {
   shapes[name] = crowd.geometry;
   if (crowd.simple) shapes[`${name}-far`] = crowd.simple.geometry;
@@ -67,15 +91,28 @@ for (const [name, made] of Object.entries(shapes)) {
     let last = index.length;
     for (const error of ERRORS) {
       let less: Uint32Array;
-      if (!seen.length) [less] = MeshoptSimplifier.simplify(index, position, 3, 0, error, ['LockBorder', 'ErrorAbsolute']);
+      if (!seen.length)
+        [less] = MeshoptSimplifier.simplify(index, position, 3, 0, error, ['LockBorder', 'ErrorAbsolute']);
       else {
         const values = new Float32Array(corners * 3 * seen.length);
         seen.forEach((one, k) => {
           const { array } = shape.getAttribute(one);
-          for (let i = 0; i < corners; i++) for (let j = 0; j < 3; j++) values[i * seen.length * 3 + k * 3 + j] = array[i * 3 + j];
+          for (let i = 0; i < corners; i++)
+            for (let j = 0; j < 3; j++) values[i * seen.length * 3 + k * 3 + j] = array[i * 3 + j];
         });
         const weights = seen.flatMap((one) => Array(3).fill(LOOKS[one]! / scale));
-        [less] = MeshoptSimplifier.simplifyWithAttributes(index, position, 3, values, seen.length * 3, weights, null, 0, error, ['LockBorder', 'ErrorAbsolute']);
+        [less] = MeshoptSimplifier.simplifyWithAttributes(
+          index,
+          position,
+          3,
+          values,
+          seen.length * 3,
+          weights,
+          null,
+          0,
+          error,
+          ['LockBorder', 'ErrorAbsolute'],
+        );
       }
       // Not worth having one more of them
       if (less.length > last * 0.95 || !less.length) continue;
@@ -83,9 +120,25 @@ for (const [name, made] of Object.entries(shapes)) {
       lods.push({ error, index: put(less) });
     }
   }
-  const attribute = (one: string) => (shape.hasAttribute(one) ? put(Float32Array.from(shape.getAttribute(one).array)) : null);
-  header[name] = { position: put(position), normal: attribute('normal'), color: attribute('color'), root: attribute('root'), cap: attribute('cap'), index: put(index), lods };
-  console.log(name, position.length / 3, 'corners', index.length / 3, 'triangles', lods.map(({ error, index }) => `${error}: ${index.count / 3}`).join(' '));
+  const attribute = (one: string) =>
+    shape.hasAttribute(one) ? put(Float32Array.from(shape.getAttribute(one).array)) : null;
+  header[name] = {
+    position: put(position),
+    normal: attribute('normal'),
+    color: attribute('color'),
+    root: attribute('root'),
+    cap: attribute('cap'),
+    index: put(index),
+    lods,
+  };
+  console.log(
+    name,
+    position.length / 3,
+    'corners',
+    index.length / 3,
+    'triangles',
+    lods.map(({ error, index }) => `${error}: ${index.count / 3}`).join(' '),
+  );
 }
 const RAW = `${import.meta.dir}/../../raw`;
 mkdirSync(RAW, { recursive: true });
@@ -93,7 +146,7 @@ await Bun.write(`${RAW}/nature.json`, JSON.stringify(header));
 await Bun.write(`${RAW}/nature.bin`, new Blob(parts as BlobPart[]));
 console.log(Math.round(size / 1000), 'KB');
 
-// With --check, also where all of it stands at everyone's camp, for tests/nature_places.gd
+// With --check, also where all of it stands at everyone's camp
 if (process.argv.includes('--check')) {
   const all: Record<string, any> = {};
   for (const [name, crowd] of Object.entries(crowds)) {
@@ -106,9 +159,17 @@ if (process.argv.includes('--check')) {
         places.set([m[12], m[13], m[14], Math.atan2(m[8], m[10]), scale], copy * 5);
         colors.set(mesh.instanceColor.array.subarray(i * 3, i * 3 + 3), copy * 3);
       });
-    all[name] = { count, places: Buffer.from(places.buffer).toString('base64'), colors: Buffer.from(colors.buffer).toString('base64') };
+    all[name] = {
+      count,
+      places: Buffer.from(places.buffer).toString('base64'),
+      colors: Buffer.from(colors.buffer).toString('base64'),
+    };
   }
   await Bun.write(`${RAW}/nature-places.json`, JSON.stringify(all));
-  console.log(Object.entries(all).map(([name, { count }]) => `${name} ${count}`).join(', '));
+  console.log(
+    Object.entries(all)
+      .map(([name, { count }]) => `${name} ${count}`)
+      .join(', '),
+  );
 }
 process.exit();

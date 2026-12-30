@@ -121,7 +121,7 @@ func _at_fires(size: Vector2) -> void:
 		var fire := Here.land.fires[i]
 		for turned in 8:
 			var way := turned * TAU / 8
-			_stand(fire.x + sin(way) * Player.COOK_AT, fire.z + cos(way) * Player.COOK_AT, way + PI)
+			_stand(fire.x + sin(way) * AtFire.COOK_AT, fire.z + cos(way) * AtFire.COOK_AT, way + PI)
 			_open(size)
 			hidden += int(not _sees_face(_from_the_front()))
 			if not _sees_face(_camera()): is_true(false, "%d wide, behind the flames at (%.0f, %.0f), from %d degrees" % [size.x, fire.x, fire.z, turned * 45])
@@ -137,7 +137,7 @@ func _behind_a_friend(size: Vector2) -> void:
 	_open(size)
 	is_equal(_from_usual(), Vector2.ZERO, "%d wide, right from the front where there's nobody" % size.x)
 	var friend := _friend(Vector3(at.x, Here.land.floor_height(at.x, at.y + CLOSE), at.y + CLOSE))
-	var heads := PackedVector3Array([friend.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE])
+	var heads := PackedVector3Array([friend.animal.bone_place(Bones.HEAD) * AboveWorld.HEAD_MIDDLE])
 	_cover(size)
 	is_true(_sees_face(_camera(), heads), "%d wide, past a friend" % size.x)
 	var there := world.orbit.yaw

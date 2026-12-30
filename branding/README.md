@@ -15,8 +15,6 @@
 | `lit/`               | The same with a glowing paw, for special moments |
 | `loading/`           | The paw filling up, as a loop                    |
 | `mascots/`           | The flame and the marshmallow                    |
-| `website/`           | An idea for the website: open its `index.html`   |
-| `earlier/`           | Ideas from the way there, drawn by `src/earlier` |
 
 Everything is drawn by code. After changing something in `src`:
 

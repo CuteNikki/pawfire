@@ -130,8 +130,8 @@ func _told() -> Dictionary:
 	return {
 		at = Time.get_ticks_msec(), x = player.body.x, y = player.body.y, z = player.body.z, yaw = player.yaw, speed = player.speed, grounded = player.body.grounded,
 		camera = [camera.global_position.x, camera.global_position.y, camera.global_position.z], turned = [world.orbit.yaw, world.orbit.pitch, world.orbit.distance],
-		emote = me.animal.emote, sinking = player.sinking, floatie = me.animal.has_floatie, fishing = me.angler.phase, meal = me.skewer.phase, stage = me.skewer.stage,
-		snow = me.thrower.phase, light = me.lamp.on, offer = player.offer.get("kind", ""), neighbor = player.neighbor.get("id", ""), near_snow = UiState.the.snowball,
+		emote = me.animal.emote, sinking = player.water.sinking, floatie = me.animal.has_floatie, fishing = me.angler.phase, meal = me.skewer.phase, stage = me.skewer.stage,
+		snow = me.thrower.phase, light = me.lamp.on, offer = player.offers.offer.get("kind", ""), neighbor = player.neighbors.closest.get("id", ""), near_snow = UiState.the.snowball,
 		loops = loops, chat = UiState.the.chat.slice(-3).map(func(line: Dictionary) -> String: return line.title + "|" + "".join(line.parts.map(func(part: Dictionary) -> String: return str(part.get("text", part))))),
 		board = str(UiState.the.board), held = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,
 	}

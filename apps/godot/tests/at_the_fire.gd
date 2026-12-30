@@ -54,9 +54,9 @@ func _stand(at: Vector2, facing: Vector2) -> void:
 	world.me.animal.stop_looping()
 	player.move_to(Pose.at(Vector3(at.x, Surfaces.surface_at(Here.land, at.x, at.y, Here.land.floor_height(at.x, at.y) + 0.1, 0.0).height, at.y), atan2(facing.x - at.x, facing.y - at.y)))
 	world.me.place(player.pose())
-	player._seats = Seats.new()
-	player._stands_for = 100.0
-	for i in 60: player.find_offer()
+	player.resting.seats = Seats.new()
+	player.resting.stands_for = 100.0
+	for i in 60: player.offers.find()
 
 func _walk(until: Callable) -> void:
 	for i in int(TAKES / FRAME):
@@ -79,8 +79,8 @@ func _beside_a_log() -> void:
 		var from := Vector2(prop.x - land.fires[0].x, prop.z - land.fires[0].z)
 		if prop.kind != &"log" or from.length() > 4.0: continue
 		_stand(from.normalized() * BESIDE, Vector2.ZERO)
-		is_equal(world.player.offer.get("kind"), &"sit", "beside a log they're offered to sit")
-		is_true(_cooks(func() -> void: world.player.cook("marshmallow")) < Cooking.COOK_REACH, "someone can cook while they're offered to sit")
+		is_equal(world.player.offers.offer.get("kind"), &"sit", "beside a log they're offered to sit")
+		is_true(_cooks(func() -> void: world.player.at_fire.cook("marshmallow")) < Cooking.COOK_REACH, "someone can cook while they're offered to sit")
 
 # F sits down, and F again cooks, from every log around a fire but the outer ring
 func _from_every_seat(size: StringName, land_seed: int) -> void:
@@ -90,28 +90,28 @@ func _from_every_seat(size: StringName, land_seed: int) -> void:
 	for prop in land.props:
 		var fire := land.fire_near(prop.x, prop.z)
 		var from := Vector2(prop.x - fire.x, prop.z - fire.z)
-		if prop.kind not in Seats.KINDS or from.length() > Player.COOK_SEATED: continue
+		if prop.kind not in Seats.KINDS or from.length() > AtFire.COOK_SEATED: continue
 		for side: float in [-0.6, 0.6]:
 			var middle := Vector2(prop.x, prop.z) + from.orthogonal().normalized() * side
 			_stand(middle + from.normalized(), Vector2(fire.x, fire.z))
-			if world.player.offer.get("kind") != &"sit": continue
-			world.player.take_offer()
+			if world.player.offers.offer.get("kind") != &"sit": continue
+			world.player.offers.take()
 			_walk(func() -> bool: return world.player.emote_now() == &"sit")
-			for i in 60: world.player.find_offer()
+			for i in 60: world.player.offers.find()
 			var far := Exact.hypot(world.player.body.x - fire.x, world.player.body.z - fire.z)
 			if Vector2(fire.x - world.player.body.x, fire.z - world.player.body.z).dot(Vector2(sin(world.player.yaw), cos(world.player.yaw))) <= 0.0: continue
 			seats += 1
 			var what := "from %s, %.1f m from the fire" % [world.player.body.place(), far]
 			# One that's out is only offered to be lit from where the camp believes that
 			Here.set_lit(land.fires.find(fire), false)
-			world.player.find_offer()
-			var lights: bool = world.player.offer.get("kind") == &"kindle"
-			if lights != (far <= Player.KINDLES_SEATED) and not Here.burns_near(fire.x, fire.z): problems.append(what + ", out, they're offered %s" % world.player.offer)
+			world.player.offers.find()
+			var lights: bool = world.player.offers.offer.get("kind") == &"kindle"
+			if lights != (far <= AtFire.KINDLES_SEATED) and not Here.burns_near(fire.x, fire.z): problems.append(what + ", out, they're offered %s" % world.player.offers.offer)
 			Here.set_lit(land.fires.find(fire), true)
-			world.player.find_offer()
-			if world.player.offer.get("kind") != &"cook": problems.append(what + ", they're offered %s" % world.player.offer)
+			world.player.offers.find()
+			if world.player.offers.offer.get("kind") != &"cook": problems.append(what + ", they're offered %s" % world.player.offers.offer)
 			else:
-				var at := _cooks(func() -> void: world.player.cook("corn"))
+				var at := _cooks(func() -> void: world.player.at_fire.cook("corn"))
 				if at >= Cooking.COOK_REACH: problems.append(what + ", they only get to %.1f m" % at)
 	print("  %s:%d: %d seats at a fire" % [size, land_seed, seats])
 	is_true(seats > 0, "there are seats at a fire")
@@ -121,27 +121,27 @@ func _from_every_seat(size: StringName, land_seed: int) -> void:
 func _stays_a_moment() -> void:
 	var player := world.player
 	_stand(Vector2(0, BESIDE), Vector2.ZERO)
-	is_equal(player.offer.get("kind"), &"sit", "offered to sit")
-	var seat := player._offered_seat
-	player._seats = NoSeats.new()
-	for i in SEEN - 1: player.find_offer(FRAME)
-	is_equal(player.offer.get("kind"), &"sit", "that stays for a moment")
-	player.take_offer()
-	is_equal([player._seat.get("x"), player._seat.get("z")], [seat.x, seat.z], "and is still what the key does")
+	is_equal(player.offers.offer.get("kind"), &"sit", "offered to sit")
+	var seat := player.offers.offered_seat
+	player.resting.seats = NoSeats.new()
+	for i in SEEN - 1: player.offers.find(FRAME)
+	is_equal(player.offers.offer.get("kind"), &"sit", "that stays for a moment")
+	player.offers.take()
+	is_equal([player.resting.seat.get("x"), player.resting.seat.get("z")], [seat.x, seat.z], "and is still what the key does")
 	player.leave_plans()
-	for i in SEEN * 2: player.find_offer(FRAME)
-	is_true(player.offer.get("kind") != &"sit", "but not for longer")
-	player._seats = Seats.new()
-	for i in SEEN * 2: player.find_offer(FRAME)
-	is_equal(player.offer.get("kind"), &"sit", "offered again")
-	player._errand = { touch = &"pat", to = "", left = 1.0 }
-	player.find_offer(FRAME)
-	is_true(player.offer.get("kind") != &"sit", "gone at once for whoever is on their way to someone")
+	for i in SEEN * 2: player.offers.find(FRAME)
+	is_true(player.offers.offer.get("kind") != &"sit", "but not for longer")
+	player.resting.seats = Seats.new()
+	for i in SEEN * 2: player.offers.find(FRAME)
+	is_equal(player.offers.offer.get("kind"), &"sit", "offered again")
+	player.errands.errand = { touch = &"pat", to = "", left = 1.0 }
+	player.offers.find(FRAME)
+	is_true(player.offers.offer.get("kind") != &"sit", "gone at once for whoever is on their way to someone")
 	player.leave_plans()
-	for i in SEEN * 2: player.find_offer(FRAME)
-	player.take_offer()
-	player.find_offer(FRAME)
-	is_equal(player.offer.get("kind", &""), &"", "whoever takes it has it go away at once")
+	for i in SEEN * 2: player.offers.find(FRAME)
+	player.offers.take()
+	player.offers.find(FRAME)
+	is_equal(player.offers.offer.get("kind", &""), &"", "whoever takes it has it go away at once")
 	player.leave_plans()
 
 # Whoever walks around between the logs and the fire sees one hint after the other, and none that is gone again in a blink
@@ -155,10 +155,10 @@ func _passes_by() -> void:
 			var at := Vector2(0, far).rotated(i * FRAME * Movement.WALK_SPEED / far)
 			world.player.move_to(Pose.at(Vector3(at.x, Surfaces.surface_at(Here.land, at.x, at.y, 1.7, 0.0).height, at.y), 0.0))
 			world.me.place(world.player.pose())
-			var was: StringName = world.player.offer.get("kind", &"")
-			world.player.find_offer(FRAME)
+			var was: StringName = world.player.offers.offer.get("kind", &"")
+			world.player.offers.find(FRAME)
 			lasts += 1
-			if world.player.offer.get("kind", &"") == was: continue
+			if world.player.offers.offer.get("kind", &"") == was: continue
 			if lasts > 0: shortest[was] = mini(shortest.get(was, 1000), lasts)
 			lasts = 0
 			changes += 1

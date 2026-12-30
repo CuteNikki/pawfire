@@ -9,19 +9,19 @@ const ARM_FROM := 3
 
 static var _ways: Array[Vector3] = _all_around()
 
-static func turn(animal: Animal, is_left: bool) -> Quaternion: return animal._left_turn if is_left else animal._right_turn
+static func turn(animal: Animal, is_left: bool) -> Quaternion: return animal.left_arm.turn if is_left else animal.right_arm.turn
 
-static func shoulder(animal: Animal, is_left: bool) -> Vector3: return animal._left_at if is_left else animal._right_at
+static func shoulder(animal: Animal, is_left: bool) -> Vector3: return animal.left_arm.at if is_left else animal.right_arm.at
 
 static func _straight(animal: Animal, is_left: bool) -> Vector3:
-	return Vector3.DOWN * Animal.ARM_LENGTH * (1.0 + (animal._left_longer if is_left else animal._right_longer))
+	return Vector3.DOWN * Arm.LENGTH * (1.0 + (animal.left_arm.longer if is_left else animal.right_arm.longer))
 
 # The middle of a paw
 static func paw(animal: Animal, is_left: bool) -> Vector3: return shoulder(animal, is_left) + turn(animal, is_left) * _straight(animal, is_left)
 
 # The corner that the arm goes around
 static func elbow(animal: Animal, is_left: bool) -> Vector3:
-	return shoulder(animal, is_left) + turn(animal, is_left) * Animal._elbow(_straight(animal, is_left), animal._left_bend if is_left else animal._right_bend)
+	return shoulder(animal, is_left) + turn(animal, is_left) * ArmCurve.elbow_of(_straight(animal, is_left), animal.left_arm.bend if is_left else animal.right_arm.bend)
 
 # How far the lower part of an arm turns from where its upper part goes, in radians, and how far the paw is from hanging straight down
 static func bend(animal: Animal, is_left: bool) -> float:
@@ -37,21 +37,21 @@ static func length(animal: Animal, is_left: bool) -> float:
 
 # How far something is out of the head, or below 0 inside of it
 static func out_of_head(animal: Animal, spot: Vector3, hat := "none") -> float:
-	var on := animal._head.affine_inverse() * (animal._chest * spot)
+	var on := animal.trunk.head.affine_inverse() * (animal.trunk.chest * spot)
 	return on.length() - CharacterShapes.on_head(on.normalized(), hat).length()
 
 # The same with what's worn on the face
 static func out_of_face(animal: Animal, spot: Vector3) -> float:
-	var way := (animal._head.affine_inverse() * (animal._chest * spot)).normalized()
-	return out_of_head(animal, spot) - (Ways.between(animal._mask, way) if animal._mask else 0.0)
+	var way := (animal.trunk.head.affine_inverse() * (animal.trunk.chest * spot)).normalized()
+	return out_of_head(animal, spot) - (Ways.between(animal.trunk.mask, way) if animal.trunk.mask else 0.0)
 
 # The same for the closest spot of an arm. Without a hat, as brims are above it.
 static func arm_out_of_head(animal: Animal, is_left: bool) -> float:
 	var straight := _straight(animal, is_left)
-	var corner := Animal._elbow(straight, animal._left_bend if is_left else animal._right_bend)
-	var wrist := straight + (corner - straight).normalized() * Animal.WRIST_TO_PAW
+	var corner := ArmCurve.elbow_of(straight, animal.left_arm.bend if is_left else animal.right_arm.bend)
+	var wrist := straight + (corner - straight).normalized() * Arm.WRIST_TO_PAW
 	var least := INF
-	for i in range(ARM_FROM, 11): least = minf(least, out_of_head(animal, shoulder(animal, is_left) + turn(animal, is_left) * Animal._along_arm(corner, wrist, i / 10.0)))
+	for i in range(ARM_FROM, 11): least = minf(least, out_of_head(animal, shoulder(animal, is_left) + turn(animal, is_left) * ArmCurve.at(corner, wrist, i / 10.0)))
 	return least
 
 # How much steeper the lower part of an arm goes down than the upper one, in radians
@@ -62,7 +62,7 @@ static func drops(animal: Animal, is_left: bool) -> float:
 static func _down(way: Vector3) -> float: return asin(clampf(-way.normalized().y, -1.0, 1.0))
 
 # The same as `out_of_chest`, for the hips and what's below them
-static func out_of_hips(animal: Animal, spot: Vector3) -> float: return _out_of(&"hips", animal._hips.affine_inverse() * (animal._chest * spot))
+static func out_of_hips(animal: Animal, spot: Vector3) -> float: return _out_of(&"hips", animal.trunk.hips.affine_inverse() * (animal.trunk.chest * spot))
 
 # How far something is out of the chest without clothes: beyond its outermost corner, in the direction where that's the furthest
 static func out_of_chest(spot: Vector3) -> float: return _out_of(&"chest", spot)

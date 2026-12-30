@@ -50,7 +50,16 @@ function linksOf({ PUBLIC_URL, SITE_URL } = process.env) {
 /** A compressed copy has to be this much smaller, or it isn't worth unpacking. */
 const WORTH = 0.97;
 const COPIES = [
-  ['.br', (content: Buffer) => brotliCompressSync(content, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: content.length, [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS } })],
+  [
+    '.br',
+    (content: Buffer) =>
+      brotliCompressSync(content, {
+        params: {
+          [constants.BROTLI_PARAM_SIZE_HINT]: content.length,
+          [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS,
+        },
+      }),
+  ],
   ['.gz', (content: Buffer) => gzipSync(content, { level: 9 })],
 ] as const;
 const PAGES = [PAGE, ...COPIES.map(([ending]) => PAGE + ending)];
@@ -66,7 +75,9 @@ const filesIn = (folder: string) =>
 
 /** Returns what the page needs, without the page. */
 export function publish(from: string, to = from) {
-  const missing = [PAGE, `${ENGINE}.js`, `${ENGINE}.wasm`, PACK, SHADERS, ...NAMED].filter((name) => !Bun.file(join(from, name)).size);
+  const missing = [PAGE, `${ENGINE}.js`, `${ENGINE}.wasm`, PACK, SHADERS, ...NAMED].filter(
+    (name) => !Bun.file(join(from, name)).size,
+  );
   if (missing.length) throw new Error(`Nothing is published, as ${from} doesn't have ${missing.join(', ')}`);
   mkdirSync(to, { recursive: true });
   const before = filesIn(to).filter((name) => name !== BUILDS && !PAGES.includes(name));
@@ -127,11 +138,16 @@ function prepare(folder: string, to: string) {
   const named = Object.fromEntries(NAMED.map((name) => [name, moveNamed(name)]));
   const shaders = moveNamed(SHADERS);
   // Pictures of the page, which keep their names
-  for (const entry of readdirSync(folder, { withFileTypes: true })) if (entry.isFile() && entry.name !== BUILDS && !PAGES.includes(entry.name)) files.add(entry.name);
+  for (const entry of readdirSync(folder, { withFileTypes: true }))
+    if (entry.isFile() && entry.name !== BUILDS && !PAGES.includes(entry.name)) files.add(entry.name);
 
   const page = join(folder, PAGE);
   const replaced = readFileSync(page, 'utf8')
-    .replace(/GODOT_CONFIG = (\{.*\});/, (_, config) => `GODOT_CONFIG = ${JSON.stringify({ ...JSON.parse(config), executable: path, mainPack: pack, fileSizes: sizes })};`)
+    .replace(
+      /GODOT_CONFIG = (\{.*\});/,
+      (_, config) =>
+        `GODOT_CONFIG = ${JSON.stringify({ ...JSON.parse(config), executable: path, mainPack: pack, fileSizes: sizes })};`,
+    )
     .replace('<p id="build" aria-hidden="true"></p>', `<p id="build" aria-hidden="true">Build ${NUMBER}</p>`)
     .replace(`<script src="${ENGINE}.js">`, `<script src="${path}.js">`)
     .replace('</head>', () => [...linksOf().map((one) => `  ${one}\n  `), '</head>'].join(''))
@@ -143,7 +159,8 @@ function prepare(folder: string, to: string) {
     <link rel="preload" href="${pack}" as="fetch" crossorigin />
     <script src="${shaders}" async></script>`,
     );
-  for (const part of [pack, `${path}.js`, shaders, 'pawfireFiles = ', `Build ${NUMBER}`]) if (!replaced.includes(part)) throw new Error(`The page doesn't have ${part}`);
+  for (const part of [pack, `${path}.js`, shaders, 'pawfireFiles = ', `Build ${NUMBER}`])
+    if (!replaced.includes(part)) throw new Error(`The page doesn't have ${part}`);
   writeFileSync(page, replaced);
   compress(folder, PAGE);
   return [...files];

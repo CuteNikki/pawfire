@@ -79,11 +79,12 @@ static func fitting(says: Callable, room: float) -> String:
 		if _wide(words) <= room: return words
 	return says.call(1)
 
-func _button(words: String, does: Callable, action: StringName, which: StringName, kind := &"Soft", is_off := false) -> Dictionary:
+# The key for it, or an icon where there is none
+func _button(icon: StringName, words: String, does: Callable, action: StringName, which: StringName, kind := &"Soft", is_off := false) -> Dictionary:
 	var on := StringName(kind.trim_prefix("Soft"))
 	var key: Variant = KeyCap.action(action, which, on) if action else null
 	return H.of(UiButton, { &"theme_type_variation": StringName(kind + "Key") if key else kind, &"focus_mode": FOCUS_NONE, &"least": Vector2(0, 32), &"is_off": is_off, &"accessibility_name": words },
-		H.row([key, H.label(words, &"Bold", { &"theme_override_colors/font_color": Ui.color(KeyCap.COLORS[on][0]) })], 6), { &"pressed": does })
+		H.row([key if key else H.icon(icon, 16, KeyCap.COLORS[on][0]) if icon else null, H.label(words, &"Bold", { &"theme_override_colors/font_color": Ui.color(KeyCap.COLORS[on][0]) })], 6), { &"pressed": does })
 
 func render() -> Variant:
 	var board := UiState.the.board
@@ -100,15 +101,15 @@ func render() -> Variant:
 	# The seconds come later, and nothing should change for them
 	var beside := _wide("%ds" % HURRY) + GAP if is_on() and board.get("until") != null else 0.0
 	var buttons := []
-	if board.get("promotes"): buttons = PIECES.keys().map(func(piece: String) -> Dictionary: return _button(PIECES[piece], Ui.game.promote_pawn.bind(piece), &"", &"", &"SoftOn" if piece == board.promotes else &"Soft"))
+	if board.get("promotes"): buttons = PIECES.keys().map(func(piece: String) -> Dictionary: return _button(&"", PIECES[piece], Ui.game.promote_pawn.bind(piece), &"", &"", &"SoftOn" if piece == board.promotes else &"Soft"))
 	elif is_on(): buttons = [
-		_button("Look around" if board.get("looks", "board") == "board" else "Back to the board", Ui.game.next_at_table, &"offer", &"west"),
-		_button("Sure?" if _is_asked else "Give up", give_up, &"interact", &"north", &"SoftDanger" if _is_asked else &"Soft"),
+		_button(&"eye" if board.get("looks", "board") == "board" else &"arrow-left", "Look around" if board.get("looks", "board") == "board" else "Back to the board", Ui.game.next_at_table, &"offer", &"west"),
+		_button(&"flag", "Sure?" if _is_asked else "Give up", give_up, &"interact", &"north", &"SoftDanger" if _is_asked else &"Soft"),
 	]
 	else: buttons = [
-		_button(fitting(func(most: int) -> String: return "Waiting for " + (_cut(name, most) if name else "them"), room - BUTTON) if is_waiting else "Play again" if next == board.game else "Play " + BoardGames.GAME_NAMES[next].to_lower(), Ui.game.next_at_table, &"offer", &"west", &"SoftOn", is_waiting) if board.outcome and other != null else null,
-		_button("Other games", props.open.bind(&"games"), &"interact", &"north"),
-		_button("Get up", Ui.game.jump if Ui.device == &"pad" else Ui.game.get_up, &"jump", &"south"),
+		_button(Wheels.GAME_ICONS[next], fitting(func(most: int) -> String: return "Waiting for " + (_cut(name, most) if name else "them"), room - BUTTON) if is_waiting else "Play again" if next == board.game else "Play " + BoardGames.GAME_NAMES[next].to_lower(), Ui.game.next_at_table, &"offer", &"west", &"SoftOn", is_waiting) if board.outcome and other != null else null,
+		_button(&"dices", "Other games", props.open.bind(&"games"), &"interact", &"north"),
+		_button(&"person-standing", "Get up", Ui.game.jump if Ui.device == &"pad" else Ui.game.get_up, &"jump", &"south"),
 	]
 	return [H.panel(&"Table", H.column([
 		H.row([

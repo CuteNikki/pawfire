@@ -24,11 +24,15 @@ function makeCanvas() {
         return (...values: number[]) => {
           const id = gradients++;
           steps.push(['gradient', name, id, ...values]);
-          return { isGradient: true, id, addColorStop: (at: number, color: string) => steps.push(['stop', String(id), at, color]) };
+          return {
+            isGradient: true,
+            id,
+            addColorStop: (at: number, color: string) => steps.push(['stop', String(id), at, color]),
+          };
         };
       return (...values: unknown[]) => void steps.push(['call', name, ...values.map(known)]);
     },
-    set(target, name: string, value) {
+    set(_, name: string, value) {
       steps.push(['set', name, known(value)]);
       return true;
     },
@@ -37,12 +41,17 @@ function makeCanvas() {
   return canvas;
 }
 Reflect.set(globalThis, 'document', {
-  createElement: (kind: string) => (kind === 'canvas' ? makeCanvas() : { style: {}, append() {}, classList: { add() {}, toggle() {} } }),
+  createElement: (kind: string) =>
+    kind === 'canvas' ? makeCanvas() : { style: {}, append() {}, classList: { add() {}, toggle() {} } },
 });
 
 const THREE = await import(`${import.meta.dir}/../node_modules/three`);
-const { mergeVertices } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js`);
-const { MeshoptSimplifier } = await import(`${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+const { mergeVertices } = await import(
+  `${import.meta.dir}/../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js`
+);
+const { MeshoptSimplifier } = await import(
+  `${import.meta.dir}/../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`
+);
 await MeshoptSimplifier.ready;
 const shared = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 const { landOf, EVERYONES_CAMP, Land } = shared;
@@ -50,13 +59,40 @@ const at = (name: string) => import(`${G}/${name}.ts`);
 const { moveTo } = await at('here');
 moveTo(landOf(EVERYONES_CAMP));
 const { joinCorners } = await at('join-corners');
-const { isLineMaterial, OUTLINE_WIDTH } = await at('toon');
+const { isLineMaterial } = await at('toon');
 const { outside, CLEARS } = await at('outside');
 
 const air = { time: { value: 0 }, pushes: { value: [] }, sight: { value: new THREE.Vector3() } };
 
 /** What the shader does with a corner: see game/island/thing.gdshaderinc, which has the same list. */
-const KINDS = ['snowy', 'bare', 'snowy floor', 'stays', 'snowy tent', 'shines', 'line', 'line floor', 'line tent', 'line stays', 'glows', 'glimmers', 'snowy stays', 'coals', 'cloth', 'back wall', 'picture', 'snowy glimmers', 'capped', 'shines stays', 'gleams', 'flag', 'grin', 'ghost', 'writing', 'bare floor'];
+const KINDS = [
+  'snowy',
+  'bare',
+  'snowy floor',
+  'stays',
+  'snowy tent',
+  'shines',
+  'line',
+  'line floor',
+  'line tent',
+  'line stays',
+  'glows',
+  'glimmers',
+  'snowy stays',
+  'coals',
+  'cloth',
+  'back wall',
+  'picture',
+  'snowy glimmers',
+  'capped',
+  'shines stays',
+  'gleams',
+  'flag',
+  'grin',
+  'ghost',
+  'writing',
+  'bare floor',
+];
 /** The widest line there is, which 1 stands for. */
 const WIDEST = 0.02;
 /** How far off the finest shape and those further away may be, in metres. The last ones are the same as in Pawfire's detail.ts. */
@@ -81,10 +117,23 @@ interface Part {
   index: number[];
   lods: number[][];
 }
-const empty = (): Part => ({ places: [], normals: [], colors: [], uvs: [], more: [], index: [], lods: ERRORS.map(() => []) });
+const empty = (): Part => ({
+  places: [],
+  normals: [],
+  colors: [],
+  uvs: [],
+  more: [],
+  index: [],
+  lods: ERRORS.map(() => []),
+});
 
 /** The same triangles with fewer of them, off by no more than `error` metres. */
-function simpler(index: Uint32Array, position: Float32Array, seen: { array: Float32Array; size: number; weight: number }[], error: number): Uint32Array {
+function simpler(
+  index: Uint32Array,
+  position: Float32Array,
+  seen: { array: Float32Array; size: number; weight: number }[],
+  error: number,
+): Uint32Array {
   if (index.length < 60 * 3) return index;
   const flags = ['LockBorder', 'ErrorAbsolute'];
   if (!seen.length) return MeshoptSimplifier.simplify(index, position, 3, 0, error, flags)[0];
@@ -93,7 +142,8 @@ function simpler(index: Uint32Array, position: Float32Array, seen: { array: Floa
   const values = new Float32Array(corners * each);
   let start = 0;
   for (const { array, size } of seen) {
-    for (let i = 0; i < corners; i++) for (let k = 0; k < size; k++) values[i * each + start + k] = array[i * size + k]!;
+    for (let i = 0; i < corners; i++)
+      for (let k = 0; k < size; k++) values[i * each + start + k] = array[i * size + k]!;
     start += size;
   }
   const scale = MeshoptSimplifier.getScale(position, 3);
@@ -102,12 +152,27 @@ function simpler(index: Uint32Array, position: Float32Array, seen: { array: Floa
 }
 
 /** What a material does, as the number of its kind, and the color it has all over. */
-function kindOf(material: any): { kind: string; color: any; flip: boolean; double: boolean; isLine: boolean; width: number; same: boolean } {
+function kindOf(material: any): {
+  kind: string;
+  color: any;
+  flip: boolean;
+  double: boolean;
+  isLine: boolean;
+  width: number;
+  same: boolean;
+} {
   const key: string = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : '';
   const steep = /snowy-([\d.]+)/.exec(key)?.[1];
   const closest = /see-through-([\d.]+)/.exec(key)?.[1];
   const isLine = isLineMaterial(material) || material.defines?.LINE_WIDTH;
-  const base = { color: material.color, double: material.side === THREE.DoubleSide, same: key.includes('both-sides'), flip: false, isLine: Boolean(isLine), width: Number(material.defines?.LINE_WIDTH ?? 0) };
+  const base = {
+    color: material.color,
+    double: material.side === THREE.DoubleSide,
+    same: key.includes('both-sides'),
+    flip: false,
+    isLine: Boolean(isLine),
+    width: Number(material.defines?.LINE_WIDTH ?? 0),
+  };
   const give = (names: Record<string, string>) => {
     const name = names[closest ?? 'none'];
     if (!name) throw new Error(`A new kind: ${key} ${isLine}`);
@@ -135,7 +200,8 @@ function add(part: Part, mesh: any, kindName?: string, finest = FINEST, moreOf?:
   const kind = KINDS.indexOf(kindName ?? found.kind);
   if (kind < 0) throw new Error(`No kind ${kindName}`);
   let geometry = mesh.geometry.clone();
-  for (const name of Object.keys(geometry.attributes)) if (!['position', 'normal', 'color', 'uv', 'fold', 'cap'].includes(name)) geometry.deleteAttribute(name);
+  for (const name of Object.keys(geometry.attributes))
+    if (!['position', 'normal', 'color', 'uv', 'fold', 'cap'].includes(name)) geometry.deleteAttribute(name);
   const usesUv = ['cloth', 'back wall', 'picture', 'grin'].includes(kindName ?? '');
   if (!usesUv) geometry.deleteAttribute('uv');
   if (geometry.index) geometry = geometry.toNonIndexed();
@@ -157,13 +223,21 @@ function add(part: Part, mesh: any, kindName?: string, finest = FINEST, moreOf?:
     else {
       const paint = found.color ?? new THREE.Color(1, 1, 1);
       const isPainted = own && mesh.material.vertexColors;
-      color.set([paint.r * (isPainted ? own.getX(i) : 1), paint.g * (isPainted ? own.getY(i) : 1), paint.b * (isPainted ? own.getZ(i) : 1)], i * 3);
+      color.set(
+        [
+          paint.r * (isPainted ? own.getX(i) : 1),
+          paint.g * (isPainted ? own.getY(i) : 1),
+          paint.b * (isPainted ? own.getZ(i) : 1),
+        ],
+        i * 3,
+      );
     }
   }
   const uvs = new Float32Array(count * 2);
   if (usesUv && uv) uvs.set(uv.array);
   // Pictures begin at their top in Godot
-  if (kindName === 'picture' || kindName === 'grin') for (let i = 0; i < count; i++) uvs[i * 2 + 1] = 1 - uvs[i * 2 + 1]!;
+  if (kindName === 'picture' || kindName === 'grin')
+    for (let i = 0; i < count; i++) uvs[i * 2 + 1] = 1 - uvs[i * 2 + 1]!;
   if (cap) for (let i = 0; i < count; i++) uvs[i * 2] = cap.getX(i);
   const seen = [
     { array: normal, size: 3, weight: LOOKS.normal },
@@ -235,7 +309,8 @@ function cast(shadow: { places: number[]; index: number[] }, mesh: any) {
         if (place === undefined) {
           place = shadow.places.length / 3;
           places.set(corner, place);
-          for (let axis = 0; axis < 3; axis++) shadow.places.push(position[corner * 3 + axis]! + normal[corner * 3 + axis]! * off);
+          for (let axis = 0; axis < 3; axis++)
+            shadow.places.push(position[corner * 3 + axis]! + normal[corner * 3 + axis]! * off);
         }
         shadow.index.push(place);
       }
@@ -250,7 +325,8 @@ function layerOf({ map, emissiveMap }: any) {
   if (layer < 0) layer = layers.push({ map, emissiveMap }) - 1;
   return layer;
 }
-const stepsOf = (picture: any) => picture && { width: picture.image.width, height: picture.image.height, steps: picture.image.steps };
+const stepsOf = (picture: any) =>
+  picture && { width: picture.image.width, height: picture.image.height, steps: picture.image.steps };
 /** Writes down what's on them, for tools/bakery/pictures.ts. */
 async function savePictures(name: string) {
   const all = layers.map(({ map, emissiveMap }) => ({ map: stepsOf(map), shines: stepsOf(emissiveMap) }));
@@ -259,7 +335,17 @@ async function savePictures(name: string) {
 }
 
 const report: string[] = [];
-type Entry = { name: string; at: number; corners: number; index: number; lods: number[]; hasUv: boolean; hasMore: boolean; castCorners: number; castIndex: number };
+type Entry = {
+  name: string;
+  at: number;
+  corners: number;
+  index: number;
+  lods: number[];
+  hasUv: boolean;
+  hasMore: boolean;
+  castCorners: number;
+  castIndex: number;
+};
 /** One file for each set of things. */
 class Shelf {
   private entries: Entry[] = [];
@@ -276,7 +362,12 @@ class Shelf {
   }
 
   /** `pick` tells the kind of a mesh, or null to leave it out. */
-  put(name: string, root: any, pick: (mesh: any) => string | null | undefined = () => undefined, { finest, more }: { finest?: number; more?: MoreOf } = {}) {
+  put(
+    name: string,
+    root: any,
+    pick: (mesh: any) => string | null | undefined = () => undefined,
+    { finest, more }: { finest?: number; more?: MoreOf } = {},
+  ) {
     root.updateWorldMatrix(true, true);
     const at = this.size;
     const [part, shadow] = [empty(), { places: [] as number[], index: [] as number[] }];
@@ -288,7 +379,8 @@ class Shelf {
       if (mesh.castShadow) cast(shadow, mesh);
     });
     // Close enough to the real ones, and far easier to pack
-    const round = (values: number[], steps: number) => Float32Array.from(values, (value) => Math.round(value * steps) / steps);
+    const round = (values: number[], steps: number) =>
+      Float32Array.from(values, (value) => Math.round(value * steps) / steps);
     const hasUv = part.uvs.some((one) => one !== 0);
     this.push(round(part.places, 4096));
     this.push(round(part.normals, 100));
@@ -308,13 +400,28 @@ class Shelf {
     for (const lod of lods) this.push(Uint32Array.from(lod));
     this.push(round(shadow.places, 1024));
     this.push(Uint32Array.from(shadow.index));
-    this.entries.push({ name, at, corners: part.places.length / 3, index: part.index.length, lods: lods.map(({ length }) => length), hasUv, hasMore, castCorners: shadow.places.length / 3, castIndex: shadow.index.length });
-    report.push(`${this.name}/${name}: ${part.index.length / 3} triangles, ${lods.map(({ length }) => length / 3).join(' ')}, shadow ${shadow.index.length / 3}`);
+    this.entries.push({
+      name,
+      at,
+      corners: part.places.length / 3,
+      index: part.index.length,
+      lods: lods.map(({ length }) => length),
+      hasUv,
+      hasMore,
+      castCorners: shadow.places.length / 3,
+      castIndex: shadow.index.length,
+    });
+    report.push(
+      `${this.name}/${name}: ${part.index.length / 3} triangles, ${lods.map(({ length }) => length / 3).join(' ')}, shadow ${shadow.index.length / 3}`,
+    );
   }
 
   async save() {
     await Bun.write(`${OUT}/${this.name}.bin`, Buffer.concat(this.bytes));
-    await Bun.write(`${OUT}/${this.name}.json`, JSON.stringify({ errors: ERRORS, entries: this.entries, about: this.about }));
+    await Bun.write(
+      `${OUT}/${this.name}.json`,
+      JSON.stringify({ errors: ERRORS, entries: this.entries, about: this.about }),
+    );
   }
 }
 
@@ -350,8 +457,14 @@ const land = new Land(landOf(EVERYONES_CAMP));
   const kinds = [0, 1, 2, 3, 4];
   const { PROP_KINDS } = shared;
   for (const shape of kinds) {
-    const index = Math.max(0, shelters.findIndex((prop: any) => prop.shape === shape));
-    shelf.put(`shelter ${shape}`, outside(makeShelter(index, { shape }), air, PROP_KINDS.shelter.floor ? CLEARS.floors : CLEARS.usual));
+    const index = Math.max(
+      0,
+      shelters.findIndex((prop: any) => prop.shape === shape),
+    );
+    shelf.put(
+      `shelter ${shape}`,
+      outside(makeShelter(index, { shape }), air, PROP_KINDS.shelter.floor ? CLEARS.floors : CLEARS.usual),
+    );
   }
 
   const { makeRack } = await at('floatie');
@@ -380,8 +493,12 @@ const land = new Land(landOf(EVERYONES_CAMP));
   shelf.put('glass', makeLighthouse().children[1], () => 'shines stays');
   // The beams are only on an island with a lighthouse, which everyone's has
   const [beams] = (new Spots(air) as any).beams;
-  shelf.put('beams', new THREE.Mesh(beams.geometry, new THREE.MeshBasicMaterial()), () => 'shines stays', { finest: 0 });
-  shelf.put('bulb', new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial()), () => 'shines', { finest: 0 });
+  shelf.put('beams', new THREE.Mesh(beams.geometry, new THREE.MeshBasicMaterial()), () => 'shines stays', {
+    finest: 0,
+  });
+  shelf.put('bulb', new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial()), () => 'shines', {
+    finest: 0,
+  });
   await shelf.save();
 }
 
@@ -392,19 +509,28 @@ const extras = new Extras(land);
 const nowhere = (kind: string, shape = 0) => ({ kind, x: 0, y: 0, z: 0, rotation: 0, scale: 1, radius: 1, shape });
 const made = (season: string, kind: string) => usual(FESTIVITIES[season].make[kind](nowhere(kind), air));
 /** Those with a picture on them. */
-const pictured = (mesh: any) => (mesh.isMesh && mesh.material.map ? (mesh.material.transparent ? null : 'picture') : undefined);
+const pictured = (mesh: any) =>
+  mesh.isMesh && mesh.material.map ? (mesh.material.transparent ? null : 'picture') : undefined;
 /** What moves in a season, without where it is. */
 const movingOf = (season: string) => [...FESTIVITIES[season].moving(extras.in(season))];
 /** The small lights on something, seen from where it stands. */
 const lightsOf = (season: string, kind: string) =>
-  FESTIVITIES[season].bulbs([nowhere(kind)]).map(({ at: { x, y, z }, color, size, glow, faces }: any) => ({ at: [x, y, z], color, size: size < 0.01 ? 0 : size, glow, faces: Boolean(faces) }));
+  FESTIVITIES[season].bulbs([nowhere(kind)]).map(({ at: { x, y, z }, color, size, glow, faces }: any) => ({
+    at: [x, y, z],
+    color,
+    size: size < 0.01 ? 0 : size,
+    glow,
+    faces: Boolean(faces),
+  }));
 /** A bunch of balloons, in the middle of the world. Each corner knows which one it's of, and how far that leans. */
 async function balloons(shelf: Shelf, season: string) {
   const bunch: any = [...FESTIVITIES[season].moving([nowhere('balloons')])].at(-1);
   // As it's put together, before it sways
   usual(bunch.root);
   const whose = new Map<any, [number, number, number, number]>();
-  bunch.swaying.forEach(({ object, aside, ahead }: any, i: number) => object.traverse((one: any) => whose.set(one, [aside, ahead, i, 1])));
+  bunch.swaying.forEach(({ object, aside, ahead }: any, i: number) =>
+    object.traverse((one: any) => whose.set(one, [aside, ahead, i, 1])),
+  );
   const paints = new Map<any, any>();
   bunch.root.traverse((mesh: any) => {
     if (!mesh.isMesh || !mesh.material.transparent) return;
@@ -413,7 +539,10 @@ async function balloons(shelf: Shelf, season: string) {
     const color = mesh.parent.children[0].material.color;
     mesh.material = new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(0.8) });
   });
-  shelf.put('balloons', bunch.root, (mesh) => (paints.has(mesh) ? 'gleams' : undefined), { ...FESTIVE, more: (mesh) => whose.get(mesh) ?? [0, 0, 0, 0] });
+  shelf.put('balloons', bunch.root, (mesh) => (paints.has(mesh) ? 'gleams' : undefined), {
+    ...FESTIVE,
+    more: (mesh) => whose.get(mesh) ?? [0, 0, 0, 0],
+  });
 }
 
 {
@@ -433,7 +562,9 @@ async function balloons(shelf: Shelf, season: string) {
   shelf.put('heart', made('valentines', 'heart'), undefined, MANY);
   shelf.put('heartPole', made('valentines', 'heartPole'), undefined, FESTIVE);
   const [hearts] = movingOf('valentines') as any[];
-  shelf.put('small heart', new THREE.Mesh(hearts.root.geometry, new THREE.MeshToonMaterial()), () => 'stays', { finest: 0.02 });
+  shelf.put('small heart', new THREE.Mesh(hearts.root.geometry, new THREE.MeshToonMaterial()), () => 'stays', {
+    finest: 0.02,
+  });
   await balloons(shelf, 'valentines');
   shelf.about = { lights: { heart: lightsOf('valentines', 'heart') } };
   await shelf.save();
@@ -458,7 +589,13 @@ async function balloons(shelf: Shelf, season: string) {
     const slim = 1 - 0.13 * up - 0.05 * Math.max(0, up);
     position.setXYZ(i, position.getX(i) * slim, position.getY(i) * 1.3, position.getZ(i) * slim);
     const way = new THREE.Vector3().fromBufferAttribute(normal, i);
-    normal.setXYZ(i, ...way.setY(way.y / 1.3 + 0.13).normalize().toArray());
+    normal.setXYZ(
+      i,
+      ...way
+        .setY(way.y / 1.3 + 0.13)
+        .normalize()
+        .toArray(),
+    );
   }
   shelf.put('hidden egg simple', plain(small), () => 'picture', { finest: 0 });
   shelf.put('eggBasket', made('easter', 'eggBasket'), pictured, FESTIVE);
@@ -486,7 +623,13 @@ async function balloons(shelf: Shelf, season: string) {
         return found;
       }, []);
       const [wide, high, start] = [1.2, 0.74, 0.06];
-      const [columns, places, normals, colors, index]: [number, number[], number[], number[], number[]] = [22, [], [], [], []];
+      const [columns, places, normals, colors, index]: [number, number[], number[], number[], number[]] = [
+        22,
+        [],
+        [],
+        [],
+        [],
+      ];
       for (const { color, from, to } of stripes) {
         const paint = new THREE.Color(color);
         const rows = Math.max(1, Math.round((to - from) * 6));
@@ -505,7 +648,8 @@ async function balloons(shelf: Shelf, season: string) {
           }
       }
       const cloth = new THREE.BufferGeometry();
-      for (const [name, values] of Object.entries({ position: places, normal: normals, color: colors })) cloth.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
+      for (const [name, values] of Object.entries({ position: places, normal: normals, color: colors }))
+        cloth.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
       cloth.setIndex(index);
       const mesh = new THREE.Mesh(cloth, new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide }));
       mesh.castShadow = true;
@@ -514,7 +658,10 @@ async function balloons(shelf: Shelf, season: string) {
     });
     const pair = group(...both);
     // Each corner knows where it is on its own flag, and on which side of it
-    shelf.put(`flags ${pole}`, pair, () => 'flag', { finest: 0, more: (mesh, [px, py], isBehind) => [px, py - mesh.position.y, isBehind ? -1 : 1, 0] });
+    shelf.put(`flags ${pole}`, pair, () => 'flag', {
+      finest: 0,
+      more: (mesh, [px, py], isBehind) => [px, py - mesh.position.y, isBehind ? -1 : 1, 0],
+    });
   }
   await shelf.save();
 }
@@ -533,8 +680,15 @@ async function balloons(shelf: Shelf, season: string) {
   ghost.position.set(0, 0, 0);
   const sheet = ghost.children[0].material;
   shelf.put('ghost', ghost, (mesh) => (mesh.material === sheet ? 'ghost' : undefined), FESTIVE);
-  shelf.put('bat', new THREE.Mesh(bats.root.geometry, new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })), () => 'stays', FLYING);
-  shelf.about = { lights: { lanternPole: lightsOf('halloween', 'lanternPole'), grinningTree: lightsOf('halloween', 'grinningTree') } };
+  shelf.put(
+    'bat',
+    new THREE.Mesh(bats.root.geometry, new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+    () => 'stays',
+    FLYING,
+  );
+  shelf.about = {
+    lights: { lanternPole: lightsOf('halloween', 'lanternPole'), grinningTree: lightsOf('halloween', 'grinningTree') },
+  };
   await savePictures('halloween');
   await Bun.write(`${OUT}/grin.pictures.json`, JSON.stringify([{ map: stepsOf(grin.material.map) }]));
   await shelf.save();

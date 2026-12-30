@@ -18,10 +18,16 @@ func run() -> void:
 	heard.clear()
 	await create_timer(0.1).timeout
 	session.you = "ada"
-	session.play_sound_of({ type = "offer", id = "ben", to = "cleo" })
+	session.sounds.play_for({ type = "offer", id = "ben", to = "cleo" })
 	is_equal(heard, [], "what someone offers to others")
-	session.play_sound_of({ type = "offer", id = "ben", to = "ada" })
+	session.sounds.play_for({ type = "offer", id = "ben", to = "ada" })
 	is_equal(heard, [&"whisper"], "what someone offers to the player")
+	heard.clear()
+	session.sounds.play_for({ type = "camp-moderator", id = "ben", on = true })
+	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = false, camp = "Cozy" })
+	is_equal(heard, [], "someone else helps the owner, or the player doesn't anymore")
+	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = true, camp = "Cozy" })
+	is_equal(heard, [&"friendly"], "the player does")
 	Settings.change({ &"menu_volume": 40, &"hears_until": 30, &"silenced": [&"rain"] })
 	await process_frame
 	is_equal([Sounds.the().settings.menu_volume, soundscape.voice._settings.hears_until, Sounds.the().is_silenced(&"rain")], [40, 30, true], "settings")
@@ -30,7 +36,32 @@ func run() -> void:
 	soundscape.free()
 	_company(session)
 	_next_game(session)
+	_hug(session)
 	session.free()
+
+# Open arms are heard once, whether the "Hug?" that goes with them gets there or not
+func _hug(session: Session) -> void:
+	var sounds: Array[StringName] = []
+	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds.append(sound))
+	session.you = "ada"
+	var ask := func(id: String, to: String) -> void: session.sounds.play_for({ type = "emote", id = id, to = to, emote = "openArms", dance = null })
+	var whispers := { type = "chat", id = "ben", name = "Ben", text = "Hug?", to = "ada" }
+	ask.call("cleo", "ben")
+	is_equal(sounds, [], "arms that are open for someone else")
+	ask.call("ben", "ada")
+	is_equal(sounds, [&"whisper"], "open arms for the player")
+	session.sounds.play_for(whispers)
+	is_equal(sounds, [&"whisper"], "not again with the words")
+	session.sounds.play_for(whispers)
+	is_equal(sounds, [&"whisper", &"whisper"], "but whatever they whisper after that is")
+	# Whoever takes no whispers sees the arms all the same
+	session.players = { ben = { id = "ben", name = "Ben", look = session.look, role = null, number = 0.0 }, ada = { id = "ada", name = "Ada", look = session.look, role = null, number = 0.0 } }
+	var lines := session.chat.lines.size()
+	session.emote("openArms", -1, "ben")
+	session.handle({ type = "whisper-closed", to = "ben" }, 0.0, 0)
+	is_equal(session.chat.lines.size(), lines, "a hug they can still say yes to")
+	session.handle({ type = "whisper-closed", to = "ben" }, 0.0, 0)
+	is_equal(session.chat.lines.size(), lines + 1, "a whisper that didn't get there")
 
 # At everyone's camp only friends and the party are heard as they come and go
 func _company(session: Session) -> void:
@@ -40,8 +71,8 @@ func _company(session: Session) -> void:
 	session.camp = { about = { code = null } }
 	var hear := func(event: Dictionary) -> Array[StringName]:
 		sounds.clear()
-		session.play_sound_of(event)
-		session.apply(event)
+		session.sounds.play_for(event)
+		session.updates.apply(event)
 		return sounds.duplicate()
 	var comes := func(id: String, number: int) -> Array[StringName]:
 		return hear.call({ type = "joined", player = { id = id, number = number, name = id, look = { species = "cat" }, pose = { x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, speed = 0.0, grounded = true, low = 0 } } })
@@ -94,21 +125,21 @@ func _next_game(session: Session) -> void:
 	var sounds: Array[StringName] = []
 	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds.append(sound))
 	session.players = { ada = { name = "Ada" }, ben = { name = "Ben" } }
-	session.set_table(0, TableRules.empty_table("chess"))
+	session.updates.set_table(0, TableRules.empty_table("chess"))
 	var over: Dictionary = TableRules.empty_table("chess").merged({ seats = ["ada", "ben"], ended = { winner = null, how = "played" } }, true)
 	var hears := func(who: String, wants: Array) -> Array[StringName]:
 		sounds.clear()
 		session.you = who
 		var event := { type = "table", table = 0, state = over.merged({ wants = wants }, true) }
-		session.play_sound_of(event)
+		session.sounds.play_for(event)
 		return sounds.duplicate()
 	for who: Array in [["ada", [null, "chess"]], ["ben", ["checkers", null]]]:
-		session.set_table(0, over)
+		session.updates.set_table(0, over)
 		is_equal(hears.call(who[0], [null, null]), [], "nobody wants to play yet")
 		is_equal(hears.call(who[0], who[1]), [&"whisper"], "the other one wants to")
 		is_equal(hears.call("cleo", who[1]), [], "but not from someone who watches")
-		session.set_table(0, over.merged({ wants = who[1] }, true))
+		session.updates.set_table(0, over.merged({ wants = who[1] }, true))
 		is_equal(hears.call(who[0], who[1]), [], "and only once")
 		is_equal(hears.call(who[0], who[1].map(func(game: Variant) -> Variant: return "ticTacToe" if game else null)), [&"whisper"], "or something else")
-	session.set_table(0, over)
+	session.updates.set_table(0, over)
 	is_equal(hears.call("ada", ["chess", null]), [], "nobody hears what they want themselves")

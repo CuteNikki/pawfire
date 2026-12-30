@@ -86,13 +86,13 @@ func _row(one: Dictionary) -> Dictionary:
 				H.text(device_of(one.start), &"Bold"),
 				H.text("Build %s. %s" % [said(one.start, "Build ").get_slice(" ", 0).trim_suffix(","), ModerationCalls.moment_of(one.at)], &"Muted"),
 			], 2, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
-			People.short("Close" if is_open else "Open", _look_into.bind(one.id)),
+			People.short(&"chevrons-up" if is_open else &"chevrons-down", "Close" if is_open else "Open", _look_into.bind(one.id)),
 		], 12),
 		H.column([
 			findings(one.start).map(func(line: String) -> Dictionary: return H.text(line.trim_prefix("- "))),
-			People.sure("Delete it for all developers?", "Delete", _drop.bind(one.id), _set_deleting.bind(false)) if _is_deleting else People.buttons([
-				People.small("Copy", _copy, { &"is_off": _text == "" }), People.small("Save", _save.bind(one.at), { &"is_off": _text == "" }),
-				People.small("Delete", _set_deleting.bind(true)),
+			People.sure("Delete it for all developers?", &"trash-2", "Delete", _drop.bind(one.id), _set_deleting.bind(false)) if _is_deleting else People.buttons([
+				People.small(&"copy", "Copy", _copy, { &"is_off": _text == "" }), People.small(&"download", "Save", _save.bind(one.at), { &"is_off": _text == "" }),
+				People.small(&"trash-2", "Delete", _set_deleting.bind(true)),
 			]),
 			H.text(_done, &"Muted") if _done else null,
 		], 8) if is_open else null,

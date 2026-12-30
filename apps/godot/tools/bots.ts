@@ -15,11 +15,25 @@ export function bots(address: string, count: number) {
     const placeAt = (seconds: number) => {
       const turn = i * 2.4 + (seconds * speed) / away;
       const [x, z] = [Math.cos(turn) * away, Math.sin(turn) * away];
-      return { x, y: land.floorHeight(x, z), z, yaw: walks ? Math.atan2(-Math.sin(turn), Math.cos(turn)) : Math.atan2(-x, -z), speed, grounded: true };
+      return {
+        x,
+        y: land.floorHeight(x, z),
+        z,
+        yaw: walks ? Math.atan2(-Math.sin(turn), Math.cos(turn)) : Math.atan2(-x, -z),
+        speed,
+        grounded: true,
+      };
     };
     let timer: ReturnType<typeof setInterval> | undefined;
     socket.onopen = () => {
-      say({ type: 'join', name: `${NAMES[i % NAMES.length]} ${i + 1}`, look: randomLook(createRandom(i + 1)), camp: null, browser: null, at: placeAt(0) });
+      say({
+        type: 'join',
+        name: `${NAMES[i % NAMES.length]} ${i + 1}`,
+        look: randomLook(createRandom(i + 1)),
+        camp: null,
+        browser: null,
+        at: placeAt(0),
+      });
       const from = performance.now();
       const move = () => say({ type: 'move', pose: placeAt((performance.now() - from) / 1000) });
       move();
@@ -27,7 +41,8 @@ export function bots(address: string, count: number) {
       if (i % 6 === 2) say({ type: 'emote', emote: 'sit' });
       timer = setInterval(() => {
         if (walks) move();
-        if (Math.random() < 0.02 / SEND_RATE) say({ type: 'chat', text: WORDS[Math.floor(Math.random() * WORDS.length)] });
+        if (Math.random() < 0.02 / SEND_RATE)
+          say({ type: 'chat', text: WORDS[Math.floor(Math.random() * WORDS.length)] });
       }, 1000 / SEND_RATE);
     };
     socket.onclose = () => clearInterval(timer);

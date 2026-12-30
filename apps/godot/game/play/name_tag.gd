@@ -45,6 +45,7 @@ const ICONS := { &"whisper": &"lock", &"warning": &"triangle-alert" }
 const COLORS := { &"usual": [&"card", &"card-foreground"], &"whisper": [&"whisper", &"card-foreground"], &"warning": [&"destructive-fill", &"white"], &"action": [&"card", &"muted-foreground"] }
 
 class Bubble:
+	var text := ""
 	var words: TextParagraph
 	var size: Vector2
 	var kind: StringName
@@ -150,6 +151,11 @@ func hush() -> void:
 	_remark = null
 	queue_redraw()
 
+func remark() -> String: return _remark.text if _remark else ""
+
+# The same, but only if it's still this one
+func take_back(text: String) -> void: if _remark and remark() == text: hush()
+
 # What they do right now, in words such as "waves", or nothing for an empty text
 func act(text: String, seconds := 0.0) -> void:
 	if not text and _action == null: return
@@ -182,6 +188,7 @@ func update(seconds: float) -> void:
 
 func _bubble(parts: Array, seconds: float, kind: StringName) -> Bubble:
 	var bubble := Bubble.new()
+	bubble.text = "".join(parts.map(func(part: Dictionary) -> String: return part.text))
 	var words := TextParagraph.new()
 	words.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.max_lines_visible = LINES
@@ -194,10 +201,9 @@ func _bubble(parts: Array, seconds: float, kind: StringName) -> Bubble:
 		words.width = wide
 		return words.get_line_count()
 	words.width = EvenLines.narrowest(most, lines_at)
-	# As wide as its longest line, which the others are in the middle of
-	words.width = minf(ceilf(words.get_size().x) + 1.0, most)
+	# As wide as its longest line, which the others are in the middle of. The words keep their width, as they'd break elsewhere in less.
 	bubble.words = words
-	bubble.size = Vector2(words.width, words.get_size().y) + BUBBLE_PAD * 2
+	bubble.size = Vector2(minf(ceilf(words.get_size().x) + 1.0, words.width), words.get_size().y) + BUBBLE_PAD * 2
 	bubble.kind = kind
 	bubble.left = seconds
 	return bubble
@@ -286,12 +292,13 @@ func _draw_bubble(bubble: Bubble, bottom: float) -> float:
 	var at := Vector2(-bubble.size.x / 2.0, bottom - GAP - bubble.size.y).round()
 	var colors: Array = COLORS[bubble.kind]
 	draw_style_box(_box(Ui.color(colors[0]), roundi(bubble.size.y / 2.0) if bubble.kind == &"warning" else CORNER, true), Rect2(at, bubble.size))
-	bubble.words.draw(get_canvas_item(), at + BUBBLE_PAD, Ui.color(colors[1]))
+	var words_at := at + Vector2(roundf((bubble.size.x - bubble.words.width) / 2.0), BUBBLE_PAD.y)
+	bubble.words.draw(get_canvas_item(), words_at, Ui.color(colors[1]))
 	if bubble.kind in ICONS:
 		# In the middle of the first line
 		var side := ICON * Ui.text_scale
 		var spot := Vector2(bubble.words.get_line_object_rect(0, bubble.kind).position.x, (bubble.words.get_line_size(0).y - side) / 2.0)
-		draw_texture_rect(UiIcon.of(ICONS[bubble.kind]), Rect2(at + BUBBLE_PAD + spot, Vector2.ONE * side), false, Ui.color(&"whisper-foreground" if bubble.kind == &"whisper" else &"white"))
+		draw_texture_rect(UiIcon.of(ICONS[bubble.kind]), Rect2(words_at + spot, Vector2.ONE * side), false, Ui.color(&"whisper-foreground" if bubble.kind == &"whisper" else &"white"))
 	_takes(bubble.size.x, at.y)
 	return at.y
 

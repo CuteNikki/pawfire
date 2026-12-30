@@ -10,7 +10,7 @@ const LASTS := 5.0
 const STANDING := 6
 const SITTING := 4
 # How far the middle of a paw stays out of the head, and that of the other out of the chest, in metres
-const OUTSIDE := Animal.PAW_OUT - 0.002
+const OUTSIDE := Trunk.PAW_OUT - 0.002
 # On a swim ring there's less room below the head, so a paw presses into its cheek a little
 const OUTSIDE_ON_RING := 0.035
 const BELLY := 0.035
@@ -212,9 +212,9 @@ func _look_at_ways(what: String, hat: String, clothes: String) -> void:
 			_go(animal, state, FRAME * 4.0)
 			for is_left: bool in [true, false]:
 				# Where that is, is up to what's in it
-				if (animal._left_holds if is_left else animal._right_holds) > 0.5: continue
+				if (animal.left_arm.holds if is_left else animal.right_arm.holds) > 0.5: continue
 				var paw := ArmSpots.paw(animal, is_left)
-				head = minf(head, ArmSpots.out_of_head(animal, paw, animal._hat))
+				head = minf(head, ArmSpots.out_of_head(animal, paw, animal.trunk.hat))
 				chest = minf(chest, ArmSpots.out_of_chest(paw))
 				if (animal.pose.left_head if is_left else animal.pose.right_head) == 0.0: arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
 				long = maxf(long, ArmSpots.length(animal, is_left))

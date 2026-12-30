@@ -25,7 +25,7 @@ func _walks(named: StringName, style: int, speed: float) -> void:
 	var one := EveryWay.new({}).does(named, style)
 	var animal := one.animal
 	one.state.speed = speed
-	var level := Animal.GAP + Animal.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+	var level := Trunk.GAP + Trunk.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
 	var title := "%s at %.1f m/s" % [one.title, speed]
 	for i in SETTLED: _go(one)
 	var steps := animal.steps()
@@ -82,7 +82,7 @@ func _dances() -> void:
 	for named: StringName in [&"dance", &"cheer"]:
 		for style in EveryWay.styles(named):
 			var one := EveryWay.new({}).does(named, style)
-			var level := Animal.GAP + Animal.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
+			var level := Trunk.GAP + Trunk.LEG_AT.y - float(CharacterShapes.info.soles) - LegJoints.LENGTH
 			var stamps := 0
 			var highest := 0.0
 			var lifted := 0.0
@@ -118,7 +118,7 @@ func _dances() -> void:
 
 # Heels come down first, and toes leave last
 static func _high(animal: Animal, is_left: bool) -> float:
-	var foot := animal.global_transform * animal._hips * (animal._left_leg * animal._left_foot if is_left else animal._right_leg * animal._right_foot)
+	var foot := animal.global_transform * animal.trunk.hips * (animal.left_leg.place * animal.left_leg.foot if is_left else animal.right_leg.place * animal.right_leg.foot)
 	return minf((foot * LegJoints.HEEL).y, (foot * LegJoints.TOES).y)
 
 static func _has(times: PackedFloat64Array, wanted: float) -> bool:

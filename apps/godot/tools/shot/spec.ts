@@ -20,7 +20,44 @@ export interface Spec {
   height?: number;
 }
 export const LOOK = {
-  species: 'cat', coat: 'ginger', pattern: 'tabby', mark: 'cinnamon', eyes: 'leaf', otherEye: 'leaf', eyeShape: 'round', lashes: 'none', brows: 'none', nose: 'coral', mouth: 'cat', beans: 'coral', cheeks: 'blush', blush: 'pink', whiskers: 'short', neck: 'none', neckColor: 'cherry', neckPattern: 'plain', neckMark: 'chalk', hat: 'none', hatColor: 'pumpkin', hatPattern: 'plain', hatMark: 'chalk', glasses: 'none', glassesColor: 'coal', face: 'none', faceColor: 'lagoon', back: 'none', backColor: 'pine', backPattern: 'plain', backMark: 'sun', clothes: 'none', clothesColor: 'lagoon', clothesPattern: 'stripes', clothesMark: 'chalk', floatie: 'cherry', light: 'lantern', lightColor: 'cherry',
+  species: 'cat',
+  coat: 'ginger',
+  pattern: 'tabby',
+  mark: 'cinnamon',
+  eyes: 'leaf',
+  otherEye: 'leaf',
+  eyeShape: 'round',
+  lashes: 'none',
+  brows: 'none',
+  nose: 'coral',
+  mouth: 'cat',
+  beans: 'coral',
+  cheeks: 'blush',
+  blush: 'pink',
+  whiskers: 'short',
+  neck: 'none',
+  neckColor: 'cherry',
+  neckPattern: 'plain',
+  neckMark: 'chalk',
+  hat: 'none',
+  hatColor: 'pumpkin',
+  hatPattern: 'plain',
+  hatMark: 'chalk',
+  glasses: 'none',
+  glassesColor: 'coal',
+  face: 'none',
+  faceColor: 'lagoon',
+  back: 'none',
+  backColor: 'pine',
+  backPattern: 'plain',
+  backMark: 'sun',
+  clothes: 'none',
+  clothesColor: 'lagoon',
+  clothesPattern: 'stripes',
+  clothesMark: 'chalk',
+  floatie: 'cherry',
+  light: 'lantern',
+  lightColor: 'cherry',
 };
 export const ROOT = `${import.meta.dir}/../..`;
 export const PAWFIRE = `${ROOT}/../..`;
@@ -30,9 +67,23 @@ let land: { floorHeight(x: number, z: number): number } | null = null;
 /** Everything a picture needs, with places in the world. */
 export function complete(spec: Spec) {
   const { x, z, y, yaw } = spec.me ?? { x: 3, z: 3, yaw: 0 };
-  const me = { x, z, yaw, y: y ?? (land ??= new Land(landOf(EVERYONES_CAMP)) as NonNullable<typeof land>).floorHeight(x, z) };
+  const me = {
+    x,
+    z,
+    yaw,
+    y: y ?? (land ??= new Land(landOf(EVERYONES_CAMP)) as NonNullable<typeof land>).floorHeight(x, z),
+  };
   const place = ([a, b, c]: [number, number, number]) => (spec.near ? [a + me.x, b + me.y, c + me.z] : [a, b, c]);
-  const all = { fov: 50, time: 'noon' as const, weather: 'clear', season: 'summer', emote: '', wait: 3, width: 1280, height: 720 };
+  const all = {
+    fov: 50,
+    time: 'noon' as const,
+    weather: 'clear',
+    season: 'summer',
+    emote: '',
+    wait: 3,
+    width: 1280,
+    height: 720,
+  };
   return { ...all, ...spec, me, camera: place(spec.camera), at: place(spec.at), look: { ...LOOK, ...spec.look } };
 }
 

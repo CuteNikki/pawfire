@@ -11,24 +11,50 @@ class Listener extends Connection:
 	func send(event: Dictionary) -> void: said.append(event.duplicate(true))
 	func ping() -> void: said.append({ type = "ping" })
 
+# Everything the player is asked for ends up in the same list
+class FakePart extends RefCounted:
+	var asked: Array
+	func _init(its_asked: Array) -> void: asked = its_asked
+
+class FakeSnow extends FakePart:
+	func make_or_throw() -> void: asked.append(["make_or_throw"])
+
+class FakeOffers extends FakePart:
+	func take() -> void: asked.append(["take"])
+	func toggle_floatie() -> void: asked.append(["toggle_floatie"])
+
+class FakeErrands extends FakePart:
+	func touch(what: StringName) -> void: asked.append(["touch", what])
+	func touch_someone(what: StringName, id: String) -> void: asked.append(["touch_someone", what, id])
+	func accept_food() -> void: asked.append(["accept_food"])
+
+class FakeNeighbors extends FakePart:
+	var keeps := false
+	func dance_along() -> void: asked.append(["dance_along"])
+	func offer_food() -> void: asked.append(["offer_food"])
+
+class FakeFire extends FakePart:
+	func cook(food: String) -> void: asked.append(["cook", food])
+
+class FakeWay extends FakePart:
+	func play_game(game: String) -> void: asked.append(["play_game", game])
+
+class FakeFlight extends FakePart:
+	func fly(on: bool) -> void: asked.append(["fly", on])
+
 class FakePlayer extends RefCounted:
 	var asked := []
-	var keeps_neighbor := false
+	var snow := FakeSnow.new(asked)
+	var offers := FakeOffers.new(asked)
+	var errands := FakeErrands.new(asked)
+	var neighbors := FakeNeighbors.new(asked)
+	var at_fire := FakeFire.new(asked)
+	var way_to_table := FakeWay.new(asked)
+	var flight := FakeFlight.new(asked)
 	func emote(name: StringName, move := "") -> void: asked.append(["emote", name, move])
 	func stop_emote() -> void: asked.append(["stop_emote"])
 	func emote_now() -> StringName: return &"sit"
-	func snowball() -> void: asked.append(["snowball"])
-	func take_offer() -> void: asked.append(["take_offer"])
-	func touch(what: StringName) -> void: asked.append(["touch", what])
-	func touch_someone(what: StringName, id: String) -> void: asked.append(["touch_someone", what, id])
-	func toggle_floatie() -> void: asked.append(["toggle_floatie"])
 	func set_away(on: bool) -> void: asked.append(["set_away", on])
-	func dance_along() -> void: asked.append(["dance_along"])
-	func cook(food: String) -> void: asked.append(["cook", food])
-	func offer_food() -> void: asked.append(["offer_food"])
-	func accept_food() -> void: asked.append(["accept_food"])
-	func play_game(game: String) -> void: asked.append(["play_game", game])
-	func fly(on: bool) -> void: asked.append(["fly", on])
 
 class FakeControls extends RefCounted:
 	var asked := []
@@ -133,25 +159,25 @@ func at_a_camp() -> void:
 	var now := CampTime.calendar()
 	var sky := CampSky.open_sky(now, now)
 	var about := Camps.EVERYONES_CAMP.merged({ code = "BCDFGH", name = "Cozy corner" }, true)
-	session.be_welcomed({ you = "me", time = now, players = [player("me", 0, "Ada"), player("b", 1, "Bee")], lit = [], tables = [], about = about, mayChange = true, campTime = sky.time, campWeather = sky.weather, campSeason = sky.season }, ServerClock.here())
+	session.updates.be_welcomed({ you = "me", time = now, players = [player("me", 0, "Ada"), player("b", 1, "Bee")], lit = [], tables = [], about = about, mayChange = true, campTime = sky.time, campWeather = sky.weather, campSeason = sky.season }, ServerClock.here())
 	is_equal([state.phase, state.you, state.about().name, state.my_role()], ["playing", "me", "Cozy corner", "developer"], "at a camp")
 	is_equal(state.players.b, { name = "Bee", look = session.look, isOwner = false, isCampModerator = null, role = null, afk = null }, "who else is there, right away")
 	is_equal([state.camp.mayChange, state.camp.sky.time, state.camp.sky.weather, state.camp.sky.season], [true, sky.time, sky.weather, sky.season], "what it's like there")
 	news.clear()
-	session.apply({ type = "fishing", id = "b", at = { x = 1, z = 2 } })
+	session.updates.apply({ type = "fishing", id = "b", at = { x = 1, z = 2 } })
 	await process_frame
 	is_equal(news, [], "what doesn't show there isn't news")
-	session.apply({ type = "look", id = "b", look = Looks.random_look() })
+	session.updates.apply({ type = "look", id = "b", look = Looks.random_look() })
 	for text: String in ["one", "two"]: session.chat.add_line("", text)
 	is_equal(news, [], "what comes in bursts waits for the end of the frame")
 	await process_frame
 	news.sort()
 	is_equal([news, state.chat.size(), state.players.b.look], [["chat", "players"], session.chat.lines.size(), session.players.b.look], "and comes once")
 	is_equal([state.camp_rank(), state.camp_rank("b"), state.camp_address()], ["owner", "", CampTeamCalls.OWN], "whose camp it is")
-	session.apply({ type = "camp-moderator", id = "b", on = true })
+	session.updates.apply({ type = "camp-moderator", id = "b", on = true })
 	await process_frame
 	is_equal([state.camp_rank("b"), session.camp_rank("b"), state.players.b.role], ["camp-moderator", "camp-moderator", null], "helps with the camp, and with nothing else")
-	session.apply({ type = "left", id = "b" })
+	session.updates.apply({ type = "left", id = "b" })
 	await process_frame
 	is_equal(state.players.keys(), ["me"], "gone")
 
@@ -227,9 +253,9 @@ func asks_the_world() -> void:
 	game.play_game("chess")
 	game.set_flying(true)
 	game.set_flying(false)
-	is_equal(world.player.asked, [["emote", "dance", "floss"], ["stop_emote"], ["snowball"], ["take_offer"], ["touch", "hug"], ["touch_someone", "pat", "b"], ["toggle_floatie"], ["set_away", true], ["dance_along"], ["cook", "corn"], ["offer_food"], ["accept_food"], ["play_game", "chess"], ["fly", true], ["fly", false]], "what the player does")
+	is_equal(world.player.asked, [["emote", "dance", "floss"], ["stop_emote"], ["make_or_throw"], ["take"], ["touch", "hug"], ["touch_someone", "pat", "b"], ["toggle_floatie"], ["set_away", true], ["dance_along"], ["cook", "corn"], ["offer_food"], ["accept_food"], ["play_game", "chess"], ["fly", true], ["fly", false]], "what the player does")
 	game.keep_neighbor(true)
-	is_equal([world.player.keeps_neighbor, game.current_emote()], [true, "sit"], "and is")
+	is_equal([world.player.neighbors.keeps, game.current_emote()], [true, "sit"], "and is")
 	is_true(typeof(game.current_emote()) == TYPE_STRING, "as the interface wants it")
 	game.jump()
 	game.next_at_table()

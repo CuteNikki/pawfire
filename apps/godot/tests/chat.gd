@@ -6,6 +6,7 @@ func run() -> void:
 	shortened()
 	field()
 	begins_names()
+	too_quick()
 	await typed_field()
 	writing()
 	await refused()
@@ -67,9 +68,9 @@ func field() -> void:
 	for i in 2: session.chat.fail("Twice the same")
 	is_true(session.chat.lines[-2].parts != session.chat.lines[-1].parts, "said once")
 	var rolled := session.chat.lines.size()
-	for i in 2: session.apply({ type = "roll", id = "b", name = "Bee", of = "dice", side = 4.0 })
+	for i in 2: session.updates.apply({ type = "roll", id = "b", name = "Bee", of = "dice", side = 4.0 })
 	is_equal([session.chat.lines.size() - rolled, session.chat.lines[-1].parts[1].text], [2, " rolled a 4"], "the same number twice is news both times")
-	session.apply({ type = "chat", id = "b", name = "Bee", text = "is {name}", action = true })
+	session.updates.apply({ type = "chat", id = "b", name = "Bee", text = "is {name}", action = true })
 	is_equal(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text), ["Bee", " ", "is {name}"], "what someone does stays in their own words")
 	session.friends = { friends = [], asking = [], asked = [], blocked = [], unheard = { b = "a block" } }
 	session.party_calls.join_party_of("b", "Bee")
@@ -82,6 +83,33 @@ func field() -> void:
 	is_equal(session.chat.lines.size(), 0, "none of it goes along")
 	session.free()
 
+# A game whose server hears everything, as nothing is sent while there's no connection
+class Heard extends PawfireGame:
+	func is_heard() -> bool: return true
+
+# Whoever writes too much at once is told so, and keeps what they wrote. What the server would leave out isn't sent.
+func too_quick() -> void:
+	var pace := ChatPace.new()
+	for i in 5: pace.count(1000.0)
+	is_true(not pace.has_room(1000.0), "no more than five at once")
+	is_true(not pace.has_room(1900.0) and pace.has_room(2300.0), "and another one after a moment")
+	is_true(pace.has_room(9000.0), "all of them after a while")
+	var session := Session.new(Storage.new("user://test-quick"), "http://127.0.0.1:1")
+	root.add_child(session)
+	session.update({ phase = "playing", you = "me", camp = { about = Camps.EVERYONES_CAMP, mayChange = false }, players = { me = { id = "me", name = "Ada", look = session.look, role = null, number = 0.0 } } })
+	var before := Ui.game
+	Ui.game = Heard.new(session)
+	UiState.the.change({ &"phase": "playing", &"you": "me", &"players": session.players })
+	for i in Protocol.CHATS.most: is_equal(ChatTalk.send("hello %d" % i), { text = "", closes = true }, "message %d goes out" % i)
+	is_equal(ChatTalk.send("one more"), { text = "one more", closes = false }, "the next one stays in the field")
+	is_equal([session.chat.lines[-1].tone, session.chat.lines[-1].parts[0].text], ["error", PawfireGame.TOO_QUICK], "and they are told why")
+	var lines := session.chat.lines.size()
+	for command: String in ["/roll", "/flip", "/me looks at the stars"]: is_equal(ChatTalk.send(command), { text = command, closes = false }, "%s stays there as well" % command)
+	is_equal(session.chat.lines.size(), lines, "said once")
+	UiState.the.change({ &"phase": "menu", &"you": "", &"players": {} })
+	Ui.game = before
+	session.free()
+
 # The field tells about letters a little later than they are in it, and it may be drawn again before that
 # Everyone reads what someone changed, whichever of the ways to do that they took
 func rules(session: Session) -> void:
@@ -90,7 +118,7 @@ func rules(session: Session) -> void:
 	var said := {}
 	for rule: String in GameRules.RULE_NAMES: for typed: String in RuleWords.RULES[rule].values:
 		var value: Variant = GameRules.parse_rule(rule, RuleWords.TYPED.get(typed, typed.to_int() if typed.is_valid_int() else typed)).get("value")
-		session.apply({ type = "rule", id = "b", rule = rule, value = value }.merged(sky))
+		session.updates.apply({ type = "rule", id = "b", rule = rule, value = value }.merged(sky))
 		said[last.call()] = true
 		is_true(rule not in last.call(), "'%s' has no names from the code" % last.call())
 	is_equal(said.size(), GameRules.RULE_NAMES.map(func(rule: String) -> int: return RuleWords.RULES[rule].values.size()).reduce(func(sum: int, one: int) -> int: return sum + one), "and each of them is something else")
@@ -98,7 +126,7 @@ func rules(session: Session) -> void:
 		["dayMinutes", 10.0, "Bee made a day take 10 min"], ["dayMinutes", 60.0, "Bee made a day take 1 hour"], ["dayMinutes", 1440.0, "Bee made a day go by in real time"], ["dayMinutes", 90.0, "Bee made a day take 90 min"],
 		["weatherMinutes", 5.0, "Bee made the weather last 5 min"], ["seasonDays", 3.0, "Bee made a season last 3 days"], ["seasonDays", 1.0, "Bee made a season last 1 day"], ["gravity", 1.0, "Bee changed a rule of the camp"],
 	]:
-		session.apply({ type = "rule", id = "b", rule = one[0], value = one[1] }.merged(sky))
+		session.updates.apply({ type = "rule", id = "b", rule = one[0], value = one[1] }.merged(sky))
 		is_equal(last.call(), one[2], one[0])
 
 func islands(session: Session) -> void:
@@ -107,12 +135,12 @@ func islands(session: Session) -> void:
 	var about: Dictionary = Camps.EVERYONES_CAMP.merged({ code = "BCDFGH", name = "Cozy corner", island = "small", seed = 77 }, true)
 	session.camp = before.merged({ about = about }, true)
 	var lines := session.chat.lines.size()
-	session.apply({ type = "about", about = about.merged({ name = "Cozier corner", seed = 77.0 }, true) })
+	session.updates.apply({ type = "about", about = about.merged({ name = "Cozier corner", seed = 77.0 }, true) })
 	is_equal(session.chat.lines.size(), lines, "another name is no other island")
-	session.apply({ type = "about", about = about.merged({ seed = 78.0 }, true) })
+	session.updates.apply({ type = "about", about = about.merged({ seed = 78.0 }, true) })
 	is_equal(last.call(), "The camp is on another island now", "its owner did that from somewhere else")
 	session.players.b.isOwner = true
-	session.apply({ type = "about", about = about.merged({ island = "large" }, true) })
+	session.updates.apply({ type = "about", about = about.merged({ island = "large" }, true) })
 	is_equal(last.call(), "Bee picked another island", "who did that")
 	session.players.b.erase("isOwner")
 	session.camp = before

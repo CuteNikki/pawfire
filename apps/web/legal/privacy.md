@@ -1,6 +1,6 @@
 # Privacy
 
-_Last updated: December 30, 2026_
+_Last updated: December 31, 2026_
 
 What the game Pawfire and this website store about you, why, on what legal basis and for how long, as required by the General Data Protection Regulation (GDPR).
 

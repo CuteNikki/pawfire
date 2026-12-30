@@ -54,7 +54,7 @@ func run() -> void:
 			is_true(all[i].worst < OUT[LEVELS[i]], "with %s an arm is %.1f cm out of the cape: %s" % [what, all[i].worst * 100.0, all[i].how])
 			is_true(all[i].moved < MOST_MOVED, "with %s the cape is pulled %.1f cm" % [what, all[i].moved * 100.0])
 
-	for species in Animal.SHORT_TAILS: for clothes in WITH_TAILS:
+	for species in Figure.SHORT_TAILS: for clothes in WITH_TAILS:
 		var all: Array[Shapes] = [_shapes(species, clothes, 0, TAILS)]
 		for named in MOVES: for style in Poses.ways_of(named).size(): _goes(EveryWay.new({ species = species, back = "cape", clothes = clothes }).does(named, style), all)
 		print("  %s with %s: %.1f cm at most, %s" % [species, clothes, all[0].worst * 100.0, all[0].how])
@@ -82,7 +82,7 @@ func _goes(one: EveryWay, all: Array[Shapes]) -> void:
 		one.step(i, STEP)
 		if i * STEP < FROM or i % roundi(EVERY / STEP): continue
 		var bones: Array[Transform3D] = []
-		for bind in animal._skin.get_bind_count(): bones.append(animal._skeleton.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+		for bind in animal.figure.skin.get_bind_count(): bones.append(animal.figure.skeleton.get_bone_global_pose(animal.figure.skin.get_bind_bone(bind)) * animal.figure.skin.get_bind_pose(bind))
 		for shapes in all: _look_at(shapes, animal, bones, "%s after %.1f s" % [one.title, i * STEP])
 	animal.free()
 
@@ -118,25 +118,25 @@ func _placed(part: CharacterPart, corner: int, bones: Array[Transform3D]) -> Vec
 	return at
 
 func _turned(way: Vector3, animal: Animal) -> Vector3:
-	var turn := animal._back_turned
+	var turn := animal.figure._back_turned
 	return Quaternion(turn.x, turn.y, turn.z, sqrt(maxf(1.0 - turn.x * turn.x - turn.y * turn.y - turn.z * turn.z, 0.0))) * way
 
 # Where it hangs by itself, and where behind the arms
 func _on_back(at: Vector3, facing: Vector3, rest: Vector3, down: float, animal: Animal) -> Array[Vector3]:
-	var back_out: Vector3 = animal._mesh.get_instance_shader_parameter(&"back_out")
+	var back_out: Vector3 = animal.figure.mesh.get_instance_shader_parameter(&"back_out")
 	var by := (rest - known.BACK_MIDDLE as Vector3).normalized() * lerpf(back_out.x, back_out.y, smoothstep(0.0, known.BACK_BEHIND, -rest.z))
 	var around := Vector2(rest.x, rest.z)
 	if down > 0.0:
-		var closer: Vector2 = around.normalized() * maxf(around.length() - known.CAPE_LIES, 0.0) * known.CAPE_FLAT * animal._back_turned.w
+		var closer: Vector2 = around.normalized() * maxf(around.length() - known.CAPE_LIES, 0.0) * known.CAPE_FLAT * animal.figure._back_turned.w
 		by -= Vector3(closer.x, 0.0, closer.y)
 	at += _turned(by, animal) + _moved(at, rest, down, animal._cloth)
 	if down <= 0.0: return [at, at]
 	var way := _turned(Vector3(rest.x * known.CAPE_ASIDE, 0.0, -1.0).normalized(), animal)
-	var arms := animal._arms_shown
-	var thick: float = animal._mesh.get_instance_shader_parameter(&"left_shoulder").w
+	var arms := animal.figure._arms_shown
+	var thick: float = animal.figure.mesh.get_instance_shader_parameter(&"left_shoulder").w
 	var far := -INF
 	for i: int in [0, 1, 3, 4]: far = maxf(far, _behind_half(at, way, arms[i], arms[i + 1], thick))
-	var tail := animal._tail_shown
+	var tail := animal.figure._tail_shown
 	if tail.w > 0.0: far = maxf(far, _behind_half(at, way, Vector3(tail.x, tail.y, tail.z), Vector3(tail.x, tail.y, tail.z), tail.w))
 	far += (known.CAPE_THICK.x + known.CAPE_THICK.y * maxf(far, 0.0)) * smoothstep(-known.CAPE_OUTSIDE, known.CAPE_OUTSIDE, facing.dot(way))
 	far = maxf(far, 0.0) * smoothstep(known.CAPE_FREE.x, known.CAPE_FREE.y, down)

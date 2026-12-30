@@ -81,8 +81,8 @@ func _rings(seconds: float) -> Array[int]:
 	var hung: Array[Vector2] = []
 	for i in int(seconds / FRAME):
 		_animal.update(_state, FRAME)
-		hung.append(Vector2(_animal._bell_x, _animal._bell_z))
-		_now.bell = _animal.bell_speed
+		hung.append(Vector2(_animal.bell.back, _animal.bell.aside))
+		_now.bell = _animal.bell.speed
 		_now.steps = _animal.steps()
 		_now.hops = not _animal.step_side()
 		_now.speed = _state.speed

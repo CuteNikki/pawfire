@@ -93,5 +93,5 @@ func render() -> Variant:
 		_about(),
 		H.text(OwnCamp.PROBLEM, &"Problem") if _has_failed and not UiState.the.is_lost() else null,
 		Rows.group("", rows),
-		H.button("Show older ones", &"Outline", _go_on, { &"is_off": _is_busy, &"size_flags_horizontal": H.FILL }) if _past.get("next") else null,
+		H.button("Show older ones", &"Outline", _go_on, { &"icon": &"chevron-down", &"is_off": _is_busy, &"size_flags_horizontal": H.FILL }) if _past.get("next") else null,
 	], 16), H.every(REFRESH, _look)]

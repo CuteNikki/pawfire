@@ -107,6 +107,8 @@ interface Film {
   still?: Record<number, number>;
   /** Without the signs, for pictures that mustn't have any words in them. */
   wordless?: boolean;
+  /** What's set another way than for the other films. */
+  settings?: Record<string, string>;
   /** Which faces the guests make all the time, instead of what they feel like. */
   faces?: [eyes: string, mouth: string][];
   /** Seen as whoever plays on a phone sees it, with everything on the screen, and what they look like. */
@@ -146,7 +148,12 @@ const facing = (x: number, z: number, to: Point) => atan2(to.x - x, to.z - z);
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 /** From where a scene is seen. Heights are above the floor where the stage is. `tide` is how much higher than usual the sea is, and up to where `mown`
  * leaves out the grass in front of the camera, in metres. */
-function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number; tide?: number; mown?: number } = {}) {
+function viewOf(
+  stage: Stage,
+  from: Spot,
+  to: Spot,
+  more: { fov?: number; near?: number; tide?: number; mown?: number } = {},
+) {
   const spot = ([x, y, z]: Spot): Spot => {
     const at = beside(stage, stage.rotation, z, x);
     return [at.x, y, at.z];
@@ -310,14 +317,21 @@ interface Banner {
 }
 const BANNERS: Record<string, Banner> = {
   game: {
-    who: [['fox/Ranger', 1, 0, 'wave'], ['bunny/Strawberry', 2.05, -0.2, 'laugh']],
+    who: [
+      ['fox/Ranger', 1, 0, 'wave'],
+      ['bunny/Strawberry', 2.05, -0.2, 'laugh'],
+    ],
     turn: 0.2,
     away: 5,
     day: { season: 'summer', hour: 9 },
     night: { season: 'summer', hour: 22.5, moon: [0.9, 0.3] },
   },
   characters: {
-    who: [['cat/Blossom', 0.7, -0.1, 'shy'], ['raccoon/Forager', 1.7, 0.1, 'cheer'], ['dog/Puddles', 2.7, -0.1, 'wave']],
+    who: [
+      ['cat/Blossom', 0.7, -0.1, 'shy'],
+      ['raccoon/Forager', 1.7, 0.1, 'cheer'],
+      ['dog/Puddles', 2.7, -0.1, 'wave'],
+    ],
     turn: 0.9,
     away: 5,
     day: { season: 'spring', hour: 9.5 },
@@ -331,28 +345,40 @@ const BANNERS: Record<string, Banner> = {
     night: { season: 'fall', hour: 21 },
   },
   news: {
-    who: [['otter/Florist', 1.05, 0, 'gasp'], ['mouse/Ballerina', 2.05, 0, 'cheer']],
+    who: [
+      ['otter/Florist', 1.05, 0, 'gasp'],
+      ['mouse/Ballerina', 2.05, 0, 'cheer'],
+    ],
     turn: 0.45,
     away: 5,
     day: { season: 'winter', hour: 9.5 },
     night: { season: 'winter', hour: 22, moon: [0.88, 0.2] },
   },
   help: {
-    who: [['bear/Forest ranger', 1.05, 0, 'wave'], ['sheep/First day of school', 2.15, 0, 'yes']],
+    who: [
+      ['bear/Forest ranger', 1.05, 0, 'wave'],
+      ['sheep/First day of school', 2.15, 0, 'yes'],
+    ],
     turn: -1.1,
     away: 5,
     day: { season: 'summer', hour: 17.5 },
     night: { season: 'summer', hour: 22.5, moon: [0.86, 0.2] },
   },
   rules: {
-    who: [['deer/Winter coat', 1.05, 0, 'bow'], ['sheep/Meadow', 2.1, 0, 'love']],
+    who: [
+      ['deer/Winter coat', 1.05, 0, 'bow'],
+      ['sheep/Meadow', 2.1, 0, 'love'],
+    ],
     turn: 1.15,
     away: 5,
     day: { season: 'summer', hour: 17.5 },
     night: { season: 'summer', hour: 22 },
   },
   download: {
-    who: [['axolotl/Snorkeler', 1, 0, 'cheer'], ['redPanda/Autumn hiker', 2.1, -0.1, 'stretch']],
+    who: [
+      ['axolotl/Snorkeler', 1, 0, 'cheer'],
+      ['redPanda/Autumn hiker', 2.1, -0.1, 'stretch'],
+    ],
     turn: 1.35,
     away: 5,
     day: { season: 'fall', hour: 9 },
@@ -740,9 +766,17 @@ const SCENES: Record<string, () => Film> = {
       const { x, z, yaw } = pose(fire, sin(turn) * radius, cos(turn) * radius, turn + PI);
       const isFree =
         !land.isBlocked(x, z) &&
-        land.near(x, z).every((prop) => flatDistance(prop, { x, z }) > prop.radius + (prop.kind === 'log' ? 0.7 : 0.4)) &&
+        land
+          .near(x, z)
+          .every((prop) => flatDistance(prop, { x, z }) > prop.radius + (prop.kind === 'log' ? 0.7 : 0.4)) &&
         spots.every((spot) => flatDistance(spot, { x, z }) > 1.05);
-      if (!isFree || isAtEdge({ x, z }) || isHidden({ x, z }) || logs.some((log) => isBehind({ x, z }, log, isAcross(log) ? 1.3 : 0.75))) continue;
+      if (
+        !isFree ||
+        isAtEdge({ x, z }) ||
+        isHidden({ x, z }) ||
+        logs.some((log) => isBehind({ x, z }, log, isAcross(log) ? 1.3 : 0.75))
+      )
+        continue;
       const emotes: Emote[] = ring ? ['dance', 'cheer', 'dance', 'wave'] : ['sit'];
       spots.push({ x, z, yaw: turned({ x, z }, yaw), emote: emotes[spots.length % emotes.length]! });
     }
@@ -783,7 +817,17 @@ function still(film: Film, at: number, more: Partial<Film> = {}): Film {
   const begins = Math.max(0, ...before.map((cue) => cue.at)) + waits;
   const all = [...before, ...cues.filter((cue) => cue.at <= at).map((cue) => ({ ...cue, at: cue.at + begins }))];
   const last = Math.max(0, ...all.map((cue) => cue.at));
-  return { ...film, size: [2560, 1440], before: all, waits: begins + at - last, cues: [], seconds: 0, beat: 0, trims: [0, 0], ...more };
+  return {
+    ...film,
+    size: [2560, 1440],
+    before: all,
+    waits: begins + at - last,
+    cues: [],
+    seconds: 0,
+    beat: 0,
+    trims: [0, 0],
+    ...more,
+  };
 }
 /** The presets from this one on are nods to characters of others, which don't belong in pictures that advertise the game. */
 const NODS = 20;
@@ -837,7 +881,11 @@ function evening(): Film {
   };
 }
 /** Two at a table of everyone's camp. */
-function game(table: number, looks: [string, string], about: { game: GameName; moves: (number | [number, number])[] }): Film {
+function game(
+  table: number,
+  looks: [string, string],
+  about: { game: GameName; moves: (number | [number, number])[] },
+): Film {
   const { land, about: island } = openIsland(null);
   const spot = tablesOn(land.props)[table]!;
   const stage: Stage = { ...spot };
@@ -862,9 +910,30 @@ const SHOTS: Record<string, () => Film> = {
   hug: () => still(SCENES.hug!(), 3.4),
   aurora: () => still(SCENES.dock!(), 1),
   christmas: () => still(SCENES.christmas!(), 4),
-  characters: () => ({ ...evening(), sky: { season: 'spring', hour: 10.5 }, plays: 'redPanda/Autumn hiker', me: pose(openIsland().fire, 1.5, 6, 2.2), page: 'character', presses: ['Outfit'], before: [], waits: 6, mine: ['open', 'smile'] }),
+  characters: () => ({
+    ...evening(),
+    sky: { season: 'spring', hour: 10.5 },
+    plays: 'redPanda/Autumn hiker',
+    me: pose(openIsland().fire, 1.5, 6, 2.2),
+    page: 'character',
+    presses: ['Outfit'],
+    before: [],
+    waits: 6,
+    mine: ['open', 'smile'],
+  }),
   table: () =>
-    game(0, ['fox/Red fox', 'sheep/Cloud'], { game: 'chess', moves: [[12, 28], [52, 36], [6, 21], [57, 42], [5, 26], [61, 34], [11, 19]] }),
+    game(0, ['fox/Red fox', 'sheep/Cloud'], {
+      game: 'chess',
+      moves: [
+        [12, 28],
+        [52, 36],
+        [6, 21],
+        [57, 42],
+        [5, 26],
+        [61, 34],
+        [11, 19],
+      ],
+    }),
 };
 const SAVED = [
   'redPanda/Autumn hiker',
@@ -1106,7 +1175,15 @@ async function convert(...args: string[]) {
 /** The other encoder makes films of a single picture, which servers don't shrink. */
 const WEBP = ['-c:v', 'libwebp', '-quality', '92'];
 const toWebp = (input: string[], name: string, width: number, trimmed = '') =>
-  convert(...input, '-vf', `${trimmed}scale=${width}:-2:flags=lanczos`, '-frames:v', '1', ...WEBP, `${OUT}${name}.webp`);
+  convert(
+    ...input,
+    '-vf',
+    `${trimmed}scale=${width}:-2:flags=lanczos`,
+    '-frames:v',
+    '1',
+    ...WEBP,
+    `${OUT}${name}.webp`,
+  );
 
 /** Half the size for browsers that can read it, and one that all of them can. What `input` calls `film` is what they show. */
 async function encode(name: string, input: string[]) {
@@ -1175,7 +1252,12 @@ async function shoot(name: string, film: Film) {
       '.',
       '--fixed-fps',
       '60',
-    ].concat(film.heard ? ['--write-movie', `${DRAFTS}/${name}.avi`] : [], ['--resolution', `${width}x${height}`, '--script', 'tools/film/film.gd']),
+    ].concat(film.heard ? ['--write-movie', `${DRAFTS}/${name}.avi`] : [], [
+      '--resolution',
+      `${width}x${height}`,
+      '--script',
+      'tools/film/film.gd',
+    ]),
     {
       cwd: ROOT,
       env: { ...process.env, FILM: `${DRAFTS}/${name}.json`, XDG_DATA_HOME: own, HIDDEN_SIZE: `${width} ${height}` },
@@ -1215,7 +1297,12 @@ async function make(name: string) {
     await encode(`${name}-narrow`, ['-i', file, '-filter_complex', `${whole};${cut}`]);
   }
   if (name in FILMS)
-    await encode(`${name}-small`, ['-i', file, '-filter_complex', seamless([start - seam], end - start, seam, SMALL, trimmed)]);
+    await encode(`${name}-small`, [
+      '-i',
+      file,
+      '-filter_complex',
+      seamless([start - seam], end - start, seam, SMALL, trimmed),
+    ]);
   // What's there before it plays is where it begins
   await toWebp(['-ss', String(start / FPS), '-i', file], name, width, trimmed);
   console.log(name, `${((end - start) / FPS).toFixed(1)} s`);
@@ -1288,9 +1375,11 @@ if (wanted.includes('animals')) {
 }
 if (wanted.includes('islands')) await joinIslands();
 if (wanted.includes('share') && !process.env.PICTURES)
-  for (const one of ['share', 'status']) await Bun.$`bun ${new URL(`../../../../branding/src/${one}.ts`, import.meta.url).pathname}`;
+  for (const one of ['share', 'status'])
+    await Bun.$`bun ${new URL(`../../../../branding/src/${one}.ts`, import.meta.url).pathname}`;
 // They take a lot of room. Islands are still needed until all of them are there.
 if (!process.env.KEEP && !process.env.CUT)
   for (const name of scenes)
     if (wanted.includes('islands') || !name.startsWith('island-'))
-      for (const end of ['.mkv', '.json', '.rgba', '-user']) rmSync(`${DRAFTS}/${name}${end}`, { recursive: true, force: true });
+      for (const end of ['.mkv', '.json', '.rgba', '-user'])
+        rmSync(`${DRAFTS}/${name}${end}`, { recursive: true, force: true });

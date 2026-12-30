@@ -22,7 +22,7 @@ func run() -> void:
 	session.pose_now = func() -> Pose: return pose
 	var player := { id = "me", number = 0.0, name = "Ada", look = session.look, pose = pose.to_message(), isOwner = true, role = "developer", emote = null, dance = null, floatie = false, light = false, fishing = null, carries = null, snack = null, snowball = false }
 	session.players = { me = player }
-	session.set_table(0, TableRules.empty_table("chess").merged({ seats = ["me", "x"], moves = [] }, true))
+	session.updates.set_table(0, TableRules.empty_table("chess").merged({ seats = ["me", "x"], moves = [] }, true))
 	var says := line.said
 	says.append(session.hello(true, { code = "BCDFGH", name = "" }))
 	says.append(session.hello(false, {}))

@@ -7,9 +7,10 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { chromium, type Page } from 'playwright';
+
 import { bots } from './bots';
 import { exportGame } from './export';
-import { chromium, type Page } from '../../../branding/src/node_modules/playwright-core';
 
 const ROOT = resolve(import.meta.dir, '..');
 const PAWFIRE = resolve(ROOT, '../..');
@@ -33,9 +34,17 @@ const server = Bun.spawn(['bun', `${PAWFIRE}/apps/server/src/index.ts`], {
 const address = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100 && !(await fetch(address).catch(() => null))?.ok; i++) await Bun.sleep(50);
 // With its sandbox, as players have it: without, NVIDIA's driver keeps finished shaders on the disk, and nobody sees how long they take
-const browser = await chromium.launch({ channel: 'chrome', headless: true, chromiumSandbox: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=LocalNetworkAccessChecks'] });
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  chromiumSandbox: true,
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=LocalNetworkAccessChecks'],
+});
 
-async function open(name = '', { width = 1280, height = 720, args: more = [] as string[], init = '', waits = false, ...others } = {}) {
+async function open(
+  name = '',
+  { width = 1280, height = 720, args: more = [] as string[], init = '', waits = false, ...others } = {},
+) {
   const args = waits ? more : ['--begins', ...more];
   const context = await browser.newContext({ viewport: { width, height }, ...others });
   const page: Page = await context.newPage();
@@ -44,7 +53,10 @@ async function open(name = '', { width = 1280, height = 720, args: more = [] as 
   if (args.length)
     await page.route(`${address}/`, async (route) => {
       const text = await (await route.fetch()).text();
-      await route.fulfill({ body: text.replace('"args":[]', `"args":${JSON.stringify(['--', ...args])}`), contentType: 'text/html' });
+      await route.fulfill({
+        body: text.replace('"args":[]', `"args":${JSON.stringify(['--', ...args])}`),
+        contentType: 'text/html',
+      });
     });
   const seen = new Set<string>();
   page.on('console', (message) => {

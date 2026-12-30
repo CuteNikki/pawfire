@@ -90,4 +90,4 @@ func _press(code: Key) -> void:
 
 func _settle() -> void: for i in 6: await process_frame
 func _field() -> UiField: return ui.menu.find_children("*", "UiField", true, false).filter(func(one: UiField) -> bool: return one.accessibility_name == "Name" and one.is_visible_in_tree()).pop_back()
-func _button(words: String) -> UiButton: return ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.text == words and one.is_visible_in_tree()).pop_back()
+func _button(words: String) -> UiButton: return ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.accessibility_name == words and one.is_visible_in_tree()).pop_back()
