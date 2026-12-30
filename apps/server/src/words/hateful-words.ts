@@ -3,9 +3,12 @@
  *
  * What belongs in here: hate words against groups of people, in English and German, that nobody needs for anything else.
  * What doesn't: ordinary swearing, words that are only rude, and words that are something harmless as well, also in another language.
- * If in doubt, leave it out, as a wrong one costs someone an hour. That's why some are missing: "coon" (short for raccoon), "retard"
- * (French for being late), "transe" (French for trance), "spasti" (Croatian for rescuing), "paki" (parcels in Polish), "spic" (spic and
- * span), "redskin" (a team), "dyke" and "Mongo" (names), "homo", "schwul" and "behindert" (ordinary words).
+ * If in doubt, leave it out, as a wrong one costs someone an hour. That's why some are missing:
+ * - names: "dyke", "Mongo", "wigger"
+ * - harmless in another language: "retard" (being late in French), "fagot" (firewood in French), "transe" (trance in French), "faget" (the
+ *   subject in Danish), "kaffer" (coffees in Norwegian), "spasti" (rescuing in Croatian), "paki" (parcels in Polish)
+ * - something else: "coon" (short for raccoon), "spic" (spic and span), "redskin" (a team), "kaffir" (a lime)
+ * - ordinary words: "homo", "schwul", "behindert"
  *
  * Everything is in small letters, without accents. Capitals, longer letters (niiigger), digits and signs for letters (n1gg3r),
  * accents, lookalikes from other alphabets and spaces between the letters are found by themselves, see word-filter.ts.
@@ -27,12 +30,24 @@ export const HATEFUL = [
   'nignog*',
   'nig nog',
   'jigaboo*',
+  'zigaboo*',
+  'jiggerboo*',
+  'spearchucker*',
+  'shitskin*',
+  'nigur',
+  'niigr',
+  'buschneger*',
+  'negersau*',
   'ниггер*',
   'нигга*',
   // Against Jewish people
   'judensau*',
   'judenschwein*',
   'saujude*',
+  'judenpack*',
+  'judenfotze*',
+  'judenhure*',
+  'dreckjude*',
   // Against gay people
   '*schwuchtel*',
   // Against trans people
@@ -43,6 +58,7 @@ export const HATEFUL = [
   'reisfresser*',
   // Against Turkish and Arab people, and Muslims
   'sandnigger*',
+  'dunecoon*',
   'raghead*',
   'towelhead*',
   'cameljockey*',
@@ -64,6 +80,9 @@ export const DOUBTFUL = [
   'nigas',
   'nigaz',
   'nigerr',
+  // Close to Niger, and a nickname
+  'niiger',
+  'niggs',
   // An l for an i, which no other word has there. Elsewhere, an l is always one.
   'nlgger*',
   'nlgga*',
@@ -85,10 +104,18 @@ export const DOUBTFUL = [
   'faggets',
   'faggit',
   'faggits',
+  'fagit',
+  'fagits',
+  'fagz',
+  'battyboy*',
+  'battyboi*',
+  'fudgepacker*',
+  'kampflesbe*',
   // Also a part of a car
   'tranny',
   'trannys',
   'trannies',
+  'trannie',
   'retarded',
   'spast',
   'spasten',
@@ -121,6 +148,33 @@ export const DOUBTFUL = [
   'kanaken',
   'kameltreiber*',
   'ziegenficker*',
+  'kanacke',
+  'kanacken',
+  'kanackenpack*',
+  'kaffern',
+  'scheissschwarze*',
+  'drecksschwarze*',
+  'untermensch*',
+  'junglebunny',
+  'junglebunnies',
+  'porchmonkey*',
+  'sandmonkey*',
+  'negress',
+  'nigress*',
+  'pickaninny',
+  'pickaninnies',
+  'golliwog*',
+  'whigger',
+  'whiggers',
+  'wigga',
+  'wiggas',
+  'reggin',
+  'reggins',
+  'pajeet*',
+  'currymuncher*',
+  'hooknose*',
+  'chinaman',
+  'chinamen',
   'itaker',
 ];
 

@@ -90,6 +90,27 @@ describe('hateful words', () => {
     all(null, 'wet back', 'mud slime', 'kitchen sink', 'despicable', 'cochin chicken');
   });
 
+  test('are also others for them, and against others', () => {
+    all('clear', 'zigaboo', 'spearchuckers', 'shitskin', 'nigur', 'Buschneger', 'Dreckjuden', 'Judenpack', 'dunecoons');
+    all('unclear', 'niiger', 'niggs', 'junglebunnies', 'porchmonkey', 'pajeet', 'Kanackenpack', 'Untermenschen');
+    all('unclear', 'whigger', 'reggin', 'golliwog', 'chinaman', 'fagz', 'trannie', 'Scheißschwarzer');
+    all(
+      null,
+      'Wigger',
+      'faget',
+      'kaffer',
+      'Kaffee',
+      'fagot',
+      'kaffir lime',
+      'jungle bunny',
+      'sand monkey',
+      'Kampf',
+      'négresses',
+      'whiggery',
+    );
+    all(null, 'reggae', 'regging', 'Judo', 'dreckschwarz', 'chinatown', 'hook nose', 'battery', 'tigress');
+  });
+
   test('can be two words', () => {
     all('clear', 'scheiß Türke', 'du SCHEISS JUDE!', 'drecks Neger', 'Scheiß-Ausländer', 'diese scheiß  Tuerkinnen');
     all(
@@ -274,8 +295,8 @@ describe('hateful words', () => {
       // A busy computer only makes some of them slower
       return Math.min(...rounds);
     });
-    // About 0.03 ms on its own
-    expect(Math.max(...times)).toBeLessThan(0.3);
+    // About 0.05 ms on its own
+    expect(Math.max(...times)).toBeLessThan(0.5);
   });
 });
 
