@@ -6,7 +6,7 @@ What the game Pawfire and this website store about you, why, on what legal basis
 
 ## In short
 
-You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. How well the game runs on your device is only sent to us if you press a button for it. There are no ads, no analytics and no trackers, and nothing is sold.
+You can play without an account, and then nothing about you is stored on our server for longer than 10 minutes after you leave, unless you share a benchmark, something goes wrong, you or someone at your IP address is blocked or reported, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. How well the game runs on your device is only sent to us if you press a button for it. There are no ads, no analytics and no trackers, and nothing is sold.
 
 ## Who is responsible
 
