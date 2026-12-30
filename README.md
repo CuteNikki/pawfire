@@ -1,19 +1,29 @@
 # Pawfire
 
-A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, on a big island with up to 100 players or at a camp of your own with up to 49 friends.
+A cozy multiplayer island, for the browser and as a program for Linux and Windows. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, on a big island with up to 100 players or at a camp of your own with up to 49 friends.
 
 It's still early, and there's more to come.
 
 ## Run it
 
-You need [Bun](https://bun.sh).
+You need [Bun](https://bun.sh) for the server and [Godot 4.8](https://godotengine.org), called `godot` here, for the game.
 
 ```sh
 bun install
 bun run dev
 ```
 
-Open http://localhost:5173 in two windows to see yourself from the other side.
+That's the server. The game is started next to it, where the first line is only needed once:
+
+```sh
+godot --headless --path apps/godot --import
+godot --path apps/godot
+```
+
+Start it twice to see yourself from the other side. It goes to the server at http://localhost:3002, or to another one with
+`-- --server=http://localhost:4000` at the end. Godot complains about a library that's missing: the voice chat of the program needs
+[godot-livekit](https://github.com/NodotProject/godot-livekit) in `apps/godot/addons/godot-livekit/bin`. Everything else works
+without it.
 
 It plays with a keyboard and mouse, a controller, or on a phone. The hints on screen follow whatever was used last.
 
@@ -22,38 +32,39 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | WASD or arrows | Walk. A short tap only turns, also while sitting, lying or dancing                                                   |
 | Shift          | Run                                                                                                                  |
 | Space          | Jump, or get up                                                                                                      |
+| C              | Crouch. Hold it or press it again to crawl, and jump, run or press it once more to get up                            |
 | Mouse, scroll  | Look around, zoom. Esc gives the cursor back                                                                         |
-| Enter          | Chat. `/help` lists the commands, `@` finds names                                                                    |
+| Enter          | Chat. `/help` lists the commands, `@` finds names. `/` opens it with a command                                       |
 | Q              | Emote wheel: hold, point and let go, or tap and click                                                                |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                                                |
 | E              | Interact with whoever is next to you: pat, hug, whisper, add as a friend, block and more. Works like the emote wheel |
 | Escape         | The menu: your character, your catches, camps, friends, the settings. Again to go back                               |
 | F              | Do what's offered right there: light a fire, cook at it, fish, eat, take a floatie from the rack, or play at a table |
-| R              | Accept a hug from someone with open arms                                                                             |
+| R              | Accept a hug from someone with open arms, food that someone holds out to you, or an invitation to a party            |
 | T              | Take out your lantern or torch, or put it away                                                                       |
+| X              | Make a snowball where there's snow, and throw it                                                                     |
 | V              | Talk to those close by, while held                                                                                   |
 | B              | Talk to your party, while held                                                                                       |
 | Tab            | See who is here and how good their connection is, while held                                                         |
 | M              | The map of the island, with everyone on it                                                                           |
+| P              | Hide all buttons, names and the chat for a picture. Again to have them back                                          |
 
-The keys are the ones to start with, all but Escape and the numbers can be changed in Settings > Controls.
+The keys are the ones to start with, all but Escape, the arrows and the numbers can be changed in Settings > Controls.
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.
 
 The big island has smaller camps to find: a grove, a meadow, a cove by the sea and a lookout, each with a way that leads there. Their
 fires are out until someone lights them with F, and go out again a while after everyone has left. The one in the middle always burns.
-Whoever gets stuck can go back to it, with 'Back to the fire' in the menu or `/respawn`.
+Whoever gets stuck can go back to it, with 'Back to the fire' in the menu or `/respawn`. The tables with board games are only on the big island.
 
 At the fire, F puts something on a stick: a marshmallow, stick bread, a sausage, corn, mushrooms, or the fish on your rod. It
 takes 9 to 15 seconds to be just right, and burns if you forget it. Off the fire it can be eaten, or shared with someone
 next to you.
 
-For link previews with a picture, build it with the address it will be at: `PUBLIC_URL=https://example.com bun run build`.
-
-To try it on a phone in the same network, start it with `bun run phone` instead and open the address it prints under
-`Network`, which begins with `https`. The phone warns about the certificate once, as it's made on your computer: open it anyway, and load it again if nothing happens. That's the
-finished game, as `bun run dev` takes minutes to load there. Changes show after a reload.
+Nearly everything can be typed as well: `/wave` and all other emotes, `/dance disco`, `/pat @name`, `/hug @name`, `/light`, `/floatie`,
+`/snowball`, `/cook corn`, `/map`, `/players` and `/photo`. `/me looks at the stars` tells everyone what you do, `/afk` that you're away,
+and `/roll` and `/flip` leave it to luck. `/camp` says which camp this is, `/camp` with a code goes to another one, and `/invite` copies the link.
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
 or `/time go` changes it for everyone there. `/time Tokyo`, or another big city, lets the camp follow the real time there, and `/time here`
@@ -73,8 +84,8 @@ like that after the server has started again, and time has gone on meanwhile.
 
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 If the game doesn't run smoothly and nothing was picked there yet, it goes down with the quality by itself.
-The benchmark there, also at `/#benchmark`, plays through all kinds of places, weather and crowds, who write and talk too, by itself, without a server, in
-about three minutes. Its report says how fast each of them ran, what every slow moment went to, and what each part of the game costs. With a problem
+The benchmark there plays through all kinds of places, weather and crowds, who write and talk too, by itself, in
+about five minutes. Its report says how fast each of them ran, what every slow moment went to, and what each part of the game costs. With a problem
 that only one device has, a copy of that is the best place to start.
 Settings > View is about how you like to see the world: a time, weather and season of your own, brightness, colors, and light or dark menus.
 Settings > Controls has the keys, how fast looking around and zooming go,
@@ -82,8 +93,27 @@ the field of view, looking up and down the other way around, and running with on
 vibration and swapped sticks there. On phones it's about the stick and the buttons: which thumb walks, whether the stick stays in its corner, and their size and visibility.
 
 Everything makes a sound: steps on whatever is under them, bushes, water, the animals that are out, weather, menus and messages.
-Most of it is made by the game itself, in [recipes.ts](apps/game/src/sound/recipes.ts), and what's hard to make is
-[recorded](apps/game/src/sound/recordings/README.md). Settings > Audio says how loud nature, steps, messages and menus are. Single sounds, such as collar bells or waves, can be turned off there. http://localhost:5173/sounds.html plays each of them by itself while developing.
+Some of it is made in code, and what's hard to make is recorded: [made/sounds](apps/godot/made/sounds/README.md) says where from.
+Settings > Audio says how loud nature, steps, messages, menus and the music are. Single sounds, such as collar bells or waves, can be turned off there.
+
+## Export it
+
+The version for browsers needs Godot's export templates. This makes it, and starts a server that hands it out at http://localhost:3002:
+
+```sh
+GODOT=godot apps/godot/tools/web.sh build/web
+GAME_FILES=../godot/build/web bun run dev
+```
+
+It ends up in `apps/godot/build/web`. For link previews with a picture, make it with the address it will be at:
+`PUBLIC_URL=https://example.com`, in front of the first line.
+
+`apps/godot/export.sh` makes that one and the programs for Linux and Windows, all in `apps/godot/build`. It looks for Godot at
+`~/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`, and stops if shaders have changed since they were last tried.
+
+To try it on a phone in the same network, start `bun apps/godot/tools/serve.ts` after that, which needs Docker, and open port 5174 of your
+computer on it, such as `https://192.168.1.20:5174`. The phone warns about the certificate once, as it's made on your computer: open it anyway,
+and load it again if nothing happens.
 
 ## Camps
 
@@ -91,7 +121,7 @@ Everyone's camp is always open, and belongs to nobody. It's on a huge island, wi
 Whoever signs in can make one camp of their own under Camps: its
 name, how many fit in, whether it's on the list or only for those with an invite, and what the time and weather are like.
 The list says whether there's voice chat and how big the island is, and shows its map.
-Friends get there with its six-letter code or the link from Escape > Camp, also without an account unless the
+Friends get there with its code of six letters and numbers or the link from Escape > Camp, also without an account unless the
 owner only lets in players who have one.
 
 Only its owner can change a camp: there, in the menu or with the commands above, or from anywhere under Your camp in the menu that
@@ -111,8 +141,9 @@ There are places to find, more of them on larger islands: an old tree with lante
 a hot spring to sit in, a field of flowers, a grove of birches, a stranded boat and a lighthouse. Many islands have a tiny one next to
 them with a fire and one of those places, which only those with a floatie get to.
 
-Nothing of an island is stored or sent but its size and its seed. The server and every browser grow it by themselves from
-[land.ts](packages/shared/src/land.ts), with math that has the same result everywhere ([exact.ts](packages/shared/src/exact.ts)).
+Nothing of an island is stored or sent but its size and its seed. The server and every game grow it by themselves, from
+[land.ts](packages/shared/src/land.ts) and [land.gd](apps/godot/game/shared/land.gd), with math that has the same result everywhere
+([exact.ts](packages/shared/src/exact.ts)).
 
 ## Friends
 
@@ -123,15 +154,15 @@ an invite, friends just see that someone is online. They see each other's charac
 Friends can write to each other from any camp, and from the menu that the game opens with: with Message under Friends, or with `/w @name`,
 as for whispers to anyone at the same camp. It only gets to those who are online, and nothing of it is saved.
 
-Blocking someone, from the same places or with `/block @name`, keeps them out of your camp and hides what they write. The two can't pat or
-hug each other or hear each other's voice, they can't ask to be friends either, and they aren't told. For guests it lasts a day: the server knows them by an id their
-browser gives itself and by their IP address, which it only keeps in memory. That also keeps someone with a blocked account from coming back
+Players with an account can also block someone, from the same places or with `/block @name`. That keeps them out of your camp and hides what they write. The two can't pat or
+hug each other or hear each other's voice, they can't ask to be friends either, and they aren't told. If it's a guest who is blocked, it lasts a day: the server knows them by an id their
+game gives itself and by their IP address, which it only keeps in memory. That also keeps someone with a blocked account from coming back
 as a guest.
 
 ## Parties
 
 Up to 8 players can stay together in a party, at whichever camps they are. Guests can too, on servers that have accounts: the server knows
-them by the random id their browser made up, as it does for blocks. Party in the menu, also in the one that the game opens with, or `/party create` starts one, and
+them by the random id their game made up, as it does for blocks. Party in the menu, also in the one that the game opens with, or `/party create` starts one, and
 inviting someone does too: the interact wheel, the list of players and `/party invite @name` ask anyone at the same camp, and friends
 wherever they are. The leader can also make it public (`/party public`, and `/party private` again). Then it shows under Escape > Party for
 everyone, and anyone can join there or with `/party join @name`, except those the leader took out.
@@ -155,7 +186,7 @@ the same camp to them (`/bring @name`). Nobody can do any of that to someone of 
 who plays (`/announce`), and change the time, weather and season at everyone's camp.
 
 Bans are for the account at Discord, so deleting the account at Pawfire doesn't end them, and coming back as a guest doesn't either. Guests are
-known by the id their browser made up, and by their IP address for a day, which is only kept in memory.
+known by the id their game made up, and by their IP address for a day, which is only kept in memory.
 
 Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Join unseen,
 next to a report, takes whoever looks into it right next to that player, wherever they are, without anyone seeing it. If the report is about
@@ -183,15 +214,16 @@ Camp > History shows both of them who did what there in the last 90 days, and wh
 
 Under Settings > Privacy, players with an account choose what their friends and their party see (the camp they are at, only that they are
 online, or nothing), who can whisper to them and invite them to parties, and whether they take friend requests and invites to camps. It's
-saved with their account and kept by the server, so a changed browser can't get around it. Players at the same camp always see each other, a
+saved with their account and kept by the server, so a changed game can't get around it. Players at the same camp always see each other, a
 party always knows who of it is playing, and whoever leads a party still takes it along.
 
 ## Voice chat
 
 Players hear those who are close to them: from where they are on the screen, quieter the further away they are, and not at all from 20
-meters on. Voices from further away aren't sent to anyone, not even to a changed browser. A microphone beside someone's name shows that
+meters on. Settings > Audio changes that to anything from 5 to 40 meters: how far you hear others, and how far they
+hear you. Voices from further away aren't sent to anyone, not even to a changed game. A microphone beside someone's name shows that
 theirs is on, and fills up with how loud they are. Hold V to talk, or keep the microphone on with Settings > Audio, where voice chat can be
-turned off too. Owners can turn it off for their camp, where only parties hear each other then. The interact wheel (E), the list of players (Tab) and `/mute @name` turn off a single voice. The microphone beside their name
+turned off too. Owners can turn it off for their camp, where only parties hear each other then. The interact wheel (E), the list of players (Tab) and `/mute @name` turn off a single voice, and `/volume @name 50` makes it quieter or louder, up to 200. The microphone beside their name
 stays, struck through, so you still see that they talk to others. The server keeps whom you have muted with your account.
 
 On servers with accounts, only those who have one can talk: someone who bothers others would otherwise just be the next guest. Guests
@@ -233,11 +265,9 @@ elsewhere, has to go over them.
 
 ## How it's built
 
-- `apps/game`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
-  made in code: the characters are sculpted from
-  distance fields (`sculpt.ts`, `cat-shapes.ts`) and painted by shaders (`cat-paint.ts`).
-- `apps/godot`: the same game made again in Godot, for browsers and as a program of its own, and the one that goes online. It's going to
-  take the place of `apps/game` altogether: [PLAN.md](apps/godot/PLAN.md).
+- `apps/godot`: the game, in Godot and GDScript, for browsers and as a program of its own. [PLAN.md](apps/godot/PLAN.md) says how it's put
+  together. All models are made in code: the characters are sculpted from distance fields and painted by shaders. `tools/bakery` turns that
+  into the files in `made`.
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
 - `apps/web`: the website, on its own.
 - `packages/shared`: what the game and its server need to agree on: the shape of the islands, how players move, and the messages.
@@ -246,11 +276,11 @@ Players move on their own screen right away, and send their position 15 times a 
 there is always a next position to move towards. Those who are far away are heard of less often, shown a little later and
 drawn with fewer details, which is what lets a hundred of them be in one place.
 
-The server listens on `HOST` (`localhost`) and `PORT` (`3002`). With `GAME_FILES=apps/game/dist` it hands out the built game too.
+The server listens on `HOST` (`localhost`) and `PORT` (`3002`). With `GAME_FILES` it hands out the version for browsers too, from that folder.
 Otherwise, a reverse proxy has to send `/ws`, `/api` and `/link` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
-that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by their browser.
+that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by the id their game made up.
 
-What it would take to get to Steam and to consoles is in [docs/platforms.md](docs/platforms.md).
+What it would take to get to consoles is in [docs/platforms.md](docs/platforms.md), which is from before the game was made in Godot.
 
 ## Put it online
 
@@ -278,21 +308,21 @@ be open to the internet.
 ## Accounts
 
 Players can sign in with Discord to have their name, characters and catches on all their devices. Without an account, or on a
-server without accounts, everything stays in the browser. Of a Discord account, only the ID, name and picture are saved.
+server without accounts, everything stays in the browser, or in the program's own folder. Of a Discord account, only the ID, name and picture are saved.
 
 Accounts need a Postgres database and an app from Discord's
 [Developer Portal](https://discord.com/developers/applications):
 
 1. Start a database: `docker compose -f compose.dev.yaml up -d`
-2. In the app's OAuth2 settings, add the redirect `http://localhost:5173/api/auth/discord/callback`
+2. In the app's OAuth2 settings, add the redirect `http://localhost:3002/api/auth/discord/callback`
 3. Create `apps/server/.env.local`:
 
 ```sh
 DATABASE_URL=postgres://pawfire:pawfire@localhost:5435/pawfire
 DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
-# Where the game is opened in the browser
-PUBLIC_URL=http://localhost:5173
+# Where the server is, which is also where browsers open the game
+PUBLIC_URL=http://localhost:3002
 # Who looks after the game, see Moderation: IDs at Discord, separated by commas
 DEVELOPERS=
 ```
@@ -301,7 +331,7 @@ The server creates its tables by itself.
 
 ### Signing in outside of a browser
 
-A program that plays the game, on a computer or a console, never sees a browser's cookies. It makes up a secret, sends its SHA-256 hash to
+The game as a program never sees a browser's cookies. It makes up a secret, sends its SHA-256 hash to
 `POST /api/program-sign-in` and gets a code such as `BCDF-GHJK`. Then it opens `/link?code=BCDF-GHJK` in the browser, or shows the code to
 type in at `/link` on another device. The player signs in with Discord there and says yes to the code that their program shows. Meanwhile
 the program asks `POST /api/program-sign-in/session` with its secret, and gets the session as a cookie, once. All of that is over after ten
@@ -322,7 +352,14 @@ bun test
 bun run build
 ```
 
-The tests for accounts, friends and saved camps are skipped without a database. They need one of their own, as they empty it:
+The game has tests of its own, in `apps/godot`. Some compare it with what the server's rules say, which the first line writes down:
+
+```sh
+bun tools/compare/all.ts
+godot --headless --path . --script tests/looks.gd
+```
+
+The server's tests for accounts, friends and saved camps are skipped without a database. They need one of their own, as they empty it:
 
 ```sh
 docker compose -f compose.dev.yaml exec database createdb -U pawfire pawfire_test
