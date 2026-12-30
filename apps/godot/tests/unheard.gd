@@ -66,7 +66,7 @@ func run() -> void:
 	Ui.game = game
 	var state := UiState.the
 	state.change({
-		&"phase": &"reconnecting", &"you": "me", &"account_role": "developer", &"party": { you = "p", leader = "p", members = [] },
+		&"phase": &"reconnecting", &"you": "me", &"account_role": "developer", &"party": { id = "party", you = "p", leader = "p", members = [] },
 		&"players": { me = { name = "Ada", role = "developer" }, b = { name = "Bee", role = null } }, &"camp": { about = Camps.EVERYONES_CAMP, mayChange = true },
 	})
 	for line: String in SENT:
