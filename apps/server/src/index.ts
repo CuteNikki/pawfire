@@ -366,6 +366,11 @@ const server = Bun.serve<SocketData>({
           if (event.type === 'ghost') friends?.vanish(data.id).catch(cantTell);
           return;
         }
+        const { camp } = data;
+        if (event.type === 'details' && camp) {
+          void data.visitor.then((visitor) => camps.changeFrom(camp, data.id, visitor?.id ?? null, event));
+          return;
+        }
         if (event.type === 'look-into') {
           void moderation
             ?.lookInto(data.id, event.report)

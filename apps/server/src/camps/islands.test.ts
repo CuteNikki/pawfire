@@ -1,0 +1,127 @@
+import { expect, test } from 'bun:test';
+
+import { openSky, randomLook, type CampAbout, type CampDetails } from '@campfire/shared';
+
+import { Camp } from './camp';
+import type { CampStore } from './camp-store';
+import { Camps } from './camps';
+import { Islands } from './islands';
+
+/** How long an island takes here, in ms, and how often the server looks whose turn it is. */
+const TAKES = 350;
+const TICK = 50;
+const details: CampDetails = {
+  name: 'Cozy corner',
+  isPublic: true,
+  accountsOnly: false,
+  voice: true,
+  size: 4,
+  tags: [],
+  island: 'huge',
+  seed: 1,
+};
+const about: CampAbout = { ...details, code: 'BCDFGH' };
+const withSeed = (seed: number) => ({ ...details, seed });
+
+function begin() {
+  const clock = { now: 0 };
+  const islands = new Islands(() => clock.now);
+  const made: number[] = [];
+  const open = () => {
+    const camp = new Camp(undefined, undefined, undefined, about, { account: 'anna' });
+    camp.onEdit = () => {
+      made.push(camp.about.seed);
+      clock.now += TAKES;
+    };
+    return camp;
+  };
+  const pass = (ms: number) => {
+    for (const end = clock.now + ms; clock.now < end; clock.now += TICK) islands.goOn();
+  };
+  return { islands, made, open, pass, clock };
+}
+
+test('whoever picks many islands at once gets the last one, and the server goes on meanwhile', () => {
+  const { islands, made, open, pass, clock } = begin();
+  const camp = open();
+  for (let seed = 2; seed <= 41; seed++) expect(islands.pick(camp, withSeed(seed))).toBe(true);
+  expect(made).toEqual([2]);
+  expect(clock.now).toBe(TAKES);
+  expect(islands.wantedAt(camp)).toEqual(withSeed(41));
+  pass(2000);
+  expect(made).toEqual([2, 41]);
+  expect(islands.wantedAt(camp)).toBeNull();
+});
+
+test('someone who never stops takes only a part of the time', () => {
+  const { islands, made, open, clock } = begin();
+  const camp = open();
+  const minute = 60_000;
+  for (let seed = 2; clock.now < minute; seed++, clock.now += TICK) islands.pick(camp, withSeed(seed));
+  // Those at once, and then one every three seconds
+  expect(made.length).toBeLessThanOrEqual(5 + minute / 3000);
+  // Many of them at once don't take more than a third
+  const camps = Array.from({ length: 30 }, open);
+  const before = made.length;
+  for (const end = clock.now + minute; clock.now < end; clock.now += TICK)
+    for (const one of camps) islands.pick(one, withSeed(clock.now + 1));
+  expect((made.length - before) * TAKES).toBeLessThanOrEqual(minute / 3 + TAKES);
+});
+
+test('an island every few seconds is there right away, for as long as someone likes', () => {
+  const { islands, made, open, pass } = begin();
+  const camp = open();
+  for (let seed = 2; seed <= 100; seed++) {
+    islands.pick(camp, withSeed(seed));
+    expect(made.at(-1)).toBe(seed);
+    pass(3000 - TAKES);
+  }
+});
+
+test('whoever goes back to the island they are on stays there', () => {
+  const { islands, made, open, pass } = begin();
+  const camp = open();
+  islands.pick(camp, withSeed(2));
+  islands.pick(camp, withSeed(3));
+  expect(islands.pick(camp, withSeed(2))).toBe(false);
+  pass(10_000);
+  expect(made).toEqual([2]);
+});
+
+test("a camp's owner gets the last island they picked, from the menu and at the camp, and nobody else picks any", async () => {
+  const clock = { now: 0 };
+  const stored = { id: 'id', owner: 'anna', campModerators: ['ben'], about, sky: openSky(0, new Date()) };
+  const store = {
+    byOwner: async (account: string) => (account === 'anna' ? stored : null),
+    byCode: async () => stored,
+    save: async () => {},
+    everyones: async () => null,
+    saveEveryones: async () => {},
+  } as unknown as CampStore;
+  const camps = new Camps(store, true, () => clock.now);
+  const camp = await camps.find('BCDFGH');
+  if (!camp) throw new Error('There is no camp');
+  const pickAs = (account: string, seed: number) =>
+    camps.changeFrom(camp, account, account, { type: 'details', details: { ...details, island: 'small', seed } });
+
+  // Nobody is there yet, so none of these is really made
+  for (let seed = 2; seed <= 6; seed++)
+    expect(await camps.own('anna', withSeed(seed))).toMatchObject({ camp: { seed } });
+  for (let seed = 7; seed <= 20; seed++) pickAs('anna', seed);
+  // Their menu already knows, and what else they change comes right away
+  const own = await camps.own('anna', null, [{ type: 'weather', change: 'snow' }]);
+  expect(own).toMatchObject({ camp: { island: 'small', seed: 20 }, sky: { weather: { picked: 'snow' } } });
+  expect(camp.about.seed).toBe(6);
+  // It comes although the camp would have closed by then
+  clock.now += 61_000;
+  camps.goOn();
+  camps.move();
+  expect(await camps.find('BCDFGH')).toBe(camp);
+  expect(camp.about).toMatchObject({ island: 'small', seed: 20 });
+
+  // Someone who helps can change its name, but not where it is
+  const look = randomLook();
+  camp.join('ben', { type: 'join', name: 'Ben', look, camp: 'BCDFGH', browser: null }, () => {}, 'ben');
+  camps.changeFrom(camp, 'ben', 'ben', { type: 'details', details: { ...details, name: 'Our corner', seed: 100 } });
+  expect(camp.about).toMatchObject({ name: 'Our corner', island: 'small', seed: 20 });
+});

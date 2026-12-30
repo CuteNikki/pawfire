@@ -1,9 +1,11 @@
 import {
   changeSky,
+  isSizeFor,
   openSky,
   type CampDetails,
   type CampEdit,
   type CampListing,
+  type ClientEvent,
   type OwnCamp,
   type SkyChange,
 } from '@campfire/shared';
@@ -11,6 +13,7 @@ import {
 import { Camp, type Editor } from './camp';
 import { CampKeeper } from './camp-keeper';
 import type { CampStore, StoredCamp } from './camp-store';
+import { Islands } from './islands';
 
 /** How long a camp stays open after the last one has left, in ms, for someone who only lost their connection. */
 const LINGERS = 60_000;
@@ -34,6 +37,7 @@ export class Camps {
   /** By their codes. */
   private open = new Map<string, OpenCamp>();
   private opening = new Map<string, Promise<OpenCamp | null>>();
+  private islands: Islands;
 
   /** Hears when a camp's owner has turned the voice chat there on. */
   onVoice: (camp: Camp) => void = () => {};
@@ -46,6 +50,7 @@ export class Camps {
     private hasAccounts: boolean,
     private now: () => number = () => performance.now(),
   ) {
+    this.islands = new Islands(now);
     const camp = new Camp(undefined, undefined, undefined, undefined, hasAccounts ? 'nobody' : 'anyone');
     camp.onEdit = (by, edits) => this.onEdit(null, by, edits);
     camp.onVoice = () => this.onVoice(camp);
@@ -128,8 +133,18 @@ export class Camps {
     const code = (await this.ownedBy(account))?.code;
     const camp = code ? await this.find(code) : null;
     if (!camp) return null;
-    camp.change(details, changes);
-    return { camp: listingOf(camp), sky: camp.savedSky(), now: Date.now(), hasTeam: true };
+    camp.change(null, changes);
+    if (details && !this.islands.pick(camp, details)) camp.change(details, []);
+    // Their own menu goes on with what they picked, also if the camp isn't there yet
+    const about = { ...listingOf(camp), ...this.islands.wantedAt(camp) };
+    return { camp: about, sky: camp.savedSky(), now: Date.now(), hasTeam: true };
+  }
+
+  /** Someone at a camp wants it to be different. Only its owner can take it to another island. */
+  changeFrom(camp: Camp, player: string, account: string | null, event: Extract<ClientEvent, { type: 'details' }>) {
+    const { details } = event;
+    const isOwners = camp.isOwnedBy(account) && isSizeFor(camp.about, details.size);
+    if (!isOwners || !this.islands.pick(camp, details)) camp.handle(player, event);
   }
 
   /** Makes someone's camp, with the sky they want. Null if they have one already. */
@@ -155,6 +170,7 @@ export class Camps {
 
   /** For calling as often as positions are sent. */
   move() {
+    this.islands.goOn();
     for (const camp of this.all) {
       camp.sendMoves();
       camp.letBite();
@@ -172,7 +188,7 @@ export class Camps {
     const now = this.now();
     for (const [code, one] of this.open) {
       void one.keeper.update();
-      if (one.camp.size > 0) one.lastUsed = now;
+      if (one.camp.size > 0 || this.islands.wantedAt(one.camp)) one.lastUsed = now;
       else if (now - one.lastUsed > LINGERS && one.keeper.isSaved) this.open.delete(code);
     }
   }
