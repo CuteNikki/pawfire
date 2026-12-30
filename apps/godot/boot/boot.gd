@@ -11,6 +11,7 @@ const PACK := "--pack="
 const TRYING: Array[String] = ["--server=", "--scene="]
 # Tells the game which file it's from, and nothing if that's the program's own: ProgramStart
 const META := &"pack"
+const GOES: Array[StringName] = [&"ui_accept", &"ui_left", &"ui_right", &"ui_up", &"ui_down", &"ui_focus_next", &"ui_focus_prev"]
 const WEBSITE := "https://pawfire.xyz/#download"
 
 # As on the game's loading screen, so that one goes on where this ends: game/ui/loading_screen.gd
@@ -21,10 +22,13 @@ const LINE := 24.0
 const FAINT := 0.7
 const INK: Array[Color] = [Color("#4a3527"), Color("#f6e9dc")]
 const FONT := "res://made/ui/fonts/nunito-latin.woff2"
+const WEIGHT := 400
 const EMBER: Array[Color] = [Color("#b3491f"), Color("#ff9f70")]
 const ROOM := Vector2(18, 9)
 const GAP := 10
 const RADIUS := 12
+# Around the button that a key would press, as in the game: UiTheme
+const RING := 3
 # Nobody has to read it if there's an answer this soon, in seconds
 const SOON := 0.7
 
@@ -40,6 +44,7 @@ var _buttons := HBoxContainer.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_font.base_font = load(FONT)
+	_font.variation_opentype = { TextServerManager.get_primary_interface().name_to_tag("wght"): WEIGHT }
 	_font.opentype_features = { TextServerManager.get_primary_interface().name_to_tag("tnum"): 1 }
 	_buttons.add_theme_constant_override(&"separation", GAP)
 	add_child(_buttons)
@@ -102,7 +107,9 @@ func _say(what: String, more := "") -> void:
 
 # The first one of two is what most want
 func _offer(choices: Dictionary[String, Callable]) -> void:
-	for old in _buttons.get_children(): old.queue_free()
+	for old in _buttons.get_children():
+		_buttons.remove_child(old)
+		old.queue_free()
 	for words in choices:
 		var button := Button.new()
 		button.text = words
@@ -110,7 +117,7 @@ func _offer(choices: Dictionary[String, Callable]) -> void:
 		button.add_theme_font_override(&"font", _font)
 		button.add_theme_font_size_override(&"font_size", WORDS_SIZE)
 		var is_main: bool = choices.size() > 1 and words == choices.keys()[0]
-		for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+		for state: StringName in [&"normal", &"hover", &"pressed"]:
 			var box := StyleBoxFlat.new()
 			box.bg_color = EMBER[_look] if is_main else Color(INK[_look], 0.08 if state == &"normal" else 0.14)
 			if is_main and state != &"normal": box.bg_color = box.bg_color.lerp(INK[_look], 0.1)
@@ -120,11 +127,30 @@ func _offer(choices: Dictionary[String, Callable]) -> void:
 			box.content_margin_top = ROOM.y
 			box.content_margin_bottom = ROOM.y
 			button.add_theme_stylebox_override(state, box)
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.border_color = Color(INK[_look], FAINT)
+		ring.set_border_width_all(RING)
+		ring.set_corner_radius_all(RADIUS + RING * 2)
+		ring.set_expand_margin_all(RING * 2)
+		button.add_theme_stylebox_override(&"focus", ring)
 		for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color", &"font_hover_pressed_color"]:
 			button.add_theme_color_override(state, _back if is_main else INK[_look])
 		button.pressed.connect(choices[words])
 		_buttons.add_child(button)
 	_place.call_deferred()
+
+# Keys and controllers go through them. The first press only shows which one it would be: whoever starts the program with a key may have
+# pressed it once too often.
+func _input(event: InputEvent) -> void:
+	if not _buttons.get_child_count() or not event.is_pressed() or event.is_echo(): return
+	var pad := event as InputEventJoypadButton
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	if event.is_action(&"ui_cancel") or pad and pad.button_index == JOY_BUTTON_B: _buttons.get_child(-1).pressed.emit()
+	elif not focused and (pad or GOES.any(event.is_action)): _buttons.get_child(0).grab_focus()
+	elif focused and pad and pad.button_index == JOY_BUTTON_A: focused.pressed.emit()
+	else: return
+	get_viewport().set_input_as_handled()
 
 func _place() -> void:
 	_buttons.reset_size()
