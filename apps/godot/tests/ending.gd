@@ -23,7 +23,7 @@ func _early() -> void:
 		is_true(await ends([moment], PATIENCE, "early"), "one that's closed %s ends" % moment)
 		# Only an update that has arrived whole may be there, and no start with it is counted
 		var left := Array(DirAccess.get_files_at(Early.FOLDER)).filter(func(name: String) -> bool: return name not in ["101-game.pck", "101-game.pck.txt", "101-game.pck.starts-0"])
-		is_equal(left, [], "%s, and leaves nothing half done" % moment)
+		is_equal(left, [Early.CLOSES], "%s, and leaves nothing half done" % moment)
 	_clean()
 
 func _clean() -> void:

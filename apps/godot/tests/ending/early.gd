@@ -1,15 +1,28 @@
 extends SceneTree
-# Closes the window of a program that has only begun: -- MOMENT, with what must never happen as a file in FOLDER
+# Closes the window of a program that has only begun: -- MOMENT, with what happens as files in FOLDER, where only CLOSES may be at the end
 
 const Updates := preload("res://boot/updates.gd")
 const Tests := preload("res://tests/updates.gd")
 const FOLDER := "user://ending-test"
+const CLOSES := "closes"
 const NEEDS := "engine-1"
 const MOMENTS: Array[String] = ["at once", "looking", "asking", "downloading", "starting", "loading"]
 const SIZE := 1_000_000
 
 class Boot extends "res://boot/boot.gd":
 	func _looks() -> bool: return true
+
+# What the game has made but not put into the tree yet, which has to go too
+class Part extends Node:
+	var number: int
+	func _init(its_number: int) -> void:
+		number = its_number
+		FileAccess.open(FOLDER.path_join("part %d is still there" % number), FileAccess.WRITE).close()
+	func _notification(what: int) -> void: if what == NOTIFICATION_PREDELETE: DirAccess.remove_absolute(FOLDER.path_join("part %d is still there" % number))
+
+class Halfway extends Node:
+	var part := Part.new(1)
+	var more: Array[Part] = [Part.new(2)]
 
 var _key := Crypto.new().generate_rsa(2048)
 var _moment := OS.get_cmdline_user_args()[0]
@@ -22,7 +35,9 @@ func _initialize() -> void:
 	if _moment == "loading": _loads()
 	else: _boots()
 
-func _close() -> void: root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+func _close() -> void:
+	_note(CLOSES)
+	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 
 static func _note(what: String) -> void: FileAccess.open(FOLDER.path_join(what), FileAccess.WRITE).close()
 
@@ -59,7 +74,7 @@ func _boots() -> void:
 
 # What another thread is at needs what's in the tree until it's done, like start.gd with the game
 func _loads() -> void:
-	var scene := Node.new()
+	var scene := Halfway.new()
 	root.add_child(scene)
 	scene.tree_exiting.connect(func() -> void: if _works: _note("was gone too early"))
 	Aside.run(func() -> void:
@@ -67,4 +82,5 @@ func _loads() -> void:
 		OS.delay_msec(500)
 		_works = false)
 	await process_frame
+	_note(CLOSES)
 	Ending.begin(self)

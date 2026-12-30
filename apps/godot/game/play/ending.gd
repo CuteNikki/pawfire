@@ -24,13 +24,36 @@ static func begin(tree: SceneTree) -> void:
 	RenderingServer.render_loop_enabled = false
 	# What another thread is at may need the game, like what start.gd loads, and all of Godot if that's a script
 	while Aside.is_busy(): await tree.process_frame
+	var left_out := _left_out(tree)
 	for part in tree.root.get_children(): part.queue_free()
 	await tree.process_frame
+	for part in left_out: if is_instance_valid(part) and not part.get_parent(): part.free()
 	# There may be few frames while the window is away
 	Engine.max_fps = 0
 	if OS.has_feature("threads"): await _finish_tasks(tree)
 	if OS.get_name() == "Linux" and DisplayServer.get_name() != "headless": look_after(OS.get_process_id(), "/proc/self/stat")
 	tree.quit()
+
+# What parts of the game have already made, but haven't put into the tree yet, as they still load. It wouldn't go with them, and Godot
+# crashes at the end if there's something to see among that.
+static func _left_out(tree: SceneTree) -> Array[Node]:
+	var left: Array[Node] = []
+	var all: Array[Node] = [tree.root]
+	var names_of := {}
+	while all:
+		var node: Node = all.pop_back()
+		all.append_array(node.get_children())
+		var script: Script = node.get_script()
+		if not script: continue
+		if not names_of.has(script):
+			names_of[script] = script.get_script_property_list().filter(func(one: Dictionary) -> bool: return one.type in [TYPE_OBJECT, TYPE_ARRAY]).map(func(one: Dictionary) -> String: return one.name)
+		for name: String in names_of[script]:
+			var parts: Variant = node.get(name)
+			for part: Variant in parts if parts is Array else [parts]:
+				if not is_instance_valid(part) or not part is Node or part.get_parent() or part.is_inside_tree() or part in left: continue
+				left.append(part)
+				all.append(part)
+	return left
 
 static func look_after(id: int, stat: String) -> void:
 	var line := FileAccess.open(stat, FileAccess.READ)
