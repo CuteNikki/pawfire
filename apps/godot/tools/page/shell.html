@@ -396,15 +396,22 @@
       }
       const doing = document.getElementById('doing');
       let words = doing.textContent;
-      function tell(its = words) {
-        words = its;
+      function show() {
         rise(far.loaded * LOADED + far.island * ISLAND + (window.pawfireShaders?.part ?? 0) * (1 - LOADED - ISLAND));
         // All of it is only there once the game says so
         const now = `${words}, ${Math.min(Math.floor(part * 100), 99)}%`;
         // The same words again would be drawn again as well
         if (doing.textContent !== now) doing.textContent = now;
       }
-      const looks = setInterval(tell, SHADERS_LOOK);
+      // How often it goes on, in ms. Each time, the page waits for the graphics card, which is busy with the shaders, and more often than that
+      // it would stutter.
+      const GOES_ON = 500;
+      const looks = setInterval(show, GOES_ON);
+      function tell(its) {
+        if (its === words) return;
+        words = its;
+        show();
+      }
       // The game says what it's doing, and how much of the island is there, from 0 to 1: BrowserPage.show_progress
       window.pawfireProgress = (its, island) => {
         far.island = Math.max(far.island, island);

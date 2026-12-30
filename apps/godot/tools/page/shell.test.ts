@@ -59,6 +59,7 @@ async function load() {
   const elements: Record<string, ReturnType<typeof element>> = { loading: Object.assign(element(), { querySelector: () => paw }), start: element(), doing: element() };
   const shaders = { areComing: false, stops: false, part: 0 };
   let looks: (() => void) | null = null;
+  let every = 0;
   let draws: ((now: number) => void) | null = null;
   const window = createContext({
     isOver: false,
@@ -66,7 +67,10 @@ async function load() {
     matchMedia: () => ({ matches: false }),
     addEventListener() {},
     performance: { now: () => 0 },
-    setInterval: (look: () => void) => (looks = look),
+    setInterval: (look: () => void, after: number) => {
+      looks = look;
+      every = after;
+    },
     clearInterval: () => (looks = null),
     requestAnimationFrame: (draw: (now: number) => void) => (draws = draw),
     pawfireShaders: shaders,
@@ -77,6 +81,7 @@ async function load() {
     shaders,
     paw,
     look: () => looks?.(),
+    every: () => every,
     draw(now: number) {
       const last = draws;
       draws = null;
@@ -114,6 +119,20 @@ test('one number counts everything while it loads, and never goes back', async (
   expect(before).toBeGreaterThan(90);
   game.pawfireWaits(true);
   expect(light()).toBe(1);
+});
+
+test('the number only goes on now and then, as each time waits for the graphics card', async () => {
+  const { game, shaders, look, said, every } = await load();
+  expect(every()).toBeGreaterThanOrEqual(400);
+  game.pawfireProgress('Putting up the camp', 0.1);
+  const before = said();
+  for (let i = 2; i < 10; i++) {
+    shaders.part = i / 10;
+    game.pawfireProgress('Putting up the camp', i / 10);
+    expect(said()).toBe(before);
+  }
+  look();
+  expect(said()).not.toBe(before);
 });
 
 test('the paw that waits for a press is drawn picture by picture', async () => {
