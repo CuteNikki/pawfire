@@ -105,6 +105,10 @@ var base := 0.0
 var rockets: Array[Rocket] = []
 # The light of all of them together that falls onto the island
 var light := Color.BLACK
+# None of the show go up from then until then, on the server's clock in ms
+var _rests_from := INF
+var _rests_until := INF
+var _is_over := false
 
 func _init() -> void:
 	multimesh = MultiMesh.new()
@@ -202,8 +206,9 @@ static func _make(its_turn: int, random: PawRandom, style: PawRandom, kinds: Arr
 
 static func _spot(way: float, away: float, high: float) -> Vector3: return Vector3(sin(way) * away, high, cos(way) * away)
 
-# `now` is the server's clock in ms
-func update(now: float, dark: float, share := 1.0) -> void:
+# `now` is the server's clock in ms. Once it doesn't go on anymore, those in the air still burst and burn out.
+func update(now: float, dark: float, share := 1.0, goes_on := true) -> void:
+	if goes_on == _is_over: _end(now, not goes_on)
 	var there := smoothstep(FIRST, ALL, dark)
 	visible = there > 0 and share > 0
 	light = Color.BLACK
@@ -227,12 +232,17 @@ func update(now: float, dark: float, share := 1.0) -> void:
 		var bright := minf(1.0, since / LIGHT_COMES) * exp(-since * LIGHT_FADES) * one.reach / REACH.y
 		light += one.color * bright * there * LIGHTS_UP * (CALMER if WeatherNow.less_motion else 1.0)
 
+# The show ends, or goes on after all
+func _end(now: float, is_over: bool) -> void:
+	_is_over = is_over
+	if is_over: _rests_from = now
+	_rests_until = INF if is_over else now
+	# Some of those that are ready haven't gone up yet
+	turn = 0
+
 func launch(material: ShaderMaterial) -> void:
 	rockets.clear()
-	for back in TURNS:
-		for one in rockets_of(turn - back):
-			var ends := one.at + (RISE + one.glow + SMOKE_STAYS) * 1000.0
-			if ends > base and rockets.size() < MOST: rockets.append(one)
+	for back in TURNS: for one in rockets_of(turn - back): if one.at < _rests_from or one.at >= _rests_until: _add(one)
 	multimesh.visible_instance_count = rockets.size() * PARTS
 	var spots := PackedVector4Array()
 	var looks := PackedVector4Array()
@@ -245,3 +255,8 @@ func launch(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("spots", spots)
 	material.set_shader_parameter("looks", looks)
 	material.set_shader_parameter("colors", colors)
+
+# If there's still something of it to be seen
+func _add(one: Rocket) -> void:
+	var ends := one.at + (RISE + one.glow + SMOKE_STAYS) * 1000.0
+	if ends > base and rockets.size() < MOST: rockets.append(one)

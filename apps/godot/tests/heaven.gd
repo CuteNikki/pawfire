@@ -70,6 +70,7 @@ func _initialize() -> void:
 		check(where, "flash", now.flash, step.flash)
 	heaven.free()
 	live_through_days()
+	_burn_out()
 	print("Furthest off, as a share: ", worst)
 	print("%d numbers are wrong" % wrong if wrong else "All as in Pawfire")
 	quit(1 if wrong else 0)
@@ -122,3 +123,39 @@ func _begins_in_winter() -> void:
 	heaven.change_weather(1.0 / 60)
 	check("the first moment of winter", "snow", heaven.weather_now.snow_cover, Heaven.WINTER_SNOW)
 	heaven.free()
+
+# When New Year is over, what's in the air burns out, and nothing goes up anymore
+func _burn_out() -> void:
+	var camera := Camera3D.new()
+	var heaven := Heaven.new()
+	root.add_child(camera)
+	root.add_child(heaven)
+	var sky := CampSky.open_sky(0.0, 0.0, func() -> float: return 0.5)
+	var clock := [100000.0]
+	var goes_on := func(season: String, seconds: float) -> void:
+		for i in roundi(seconds / STEP):
+			clock[0] += STEP * 1000.0
+			heaven.follow(sky, clock[0], { season = season, hour = 0.0, weather = "clear" })
+			heaven.update(STEP, Vector3.ZERO, camera)
+	goes_on.call("newyear", 10.0)
+	var ended: float = clock[0] + STEP * 1000.0
+	expect(heaven.fireworks.rockets.any(func(one: Fireworks.Rocket) -> bool: return one.at < ended), "some are in the air")
+	goes_on.call("christmas", 0.2)
+	expect(heaven.fireworks != null and heaven.fireworks.rockets.size() > 0, "they burn out")
+	expect(heaven.fireworks == null or heaven.fireworks.rockets.all(func(one: Fireworks.Rocket) -> bool: return one.at < ended), "no new ones once it's over")
+	goes_on.call("newyear", 0.2)
+	expect(heaven.fireworks != null and heaven.fireworks.rockets.all(func(one: Fireworks.Rocket) -> bool: return one.at < ended or one.at >= ended + 200.0), "none in the middle of the sky when it goes on after all")
+	goes_on.call("newyear", 5.0)
+	expect(heaven.fireworks.rockets.any(func(one: Fireworks.Rocket) -> bool: return one.at >= ended + 200.0), "and new ones go up")
+	goes_on.call("christmas", 9.0)
+	expect(heaven.fireworks == null, "nothing is left after that")
+	goes_on.call("newyear", 5.0)
+	heaven.arrive()
+	goes_on.call("christmas", STEP)
+	expect(heaven.fireworks == null, "nor of those of another camp")
+	goes_on.call("newyear", 5.0)
+	goes_on.call("christmas", STEP)
+	heaven.update(STEP, Vector3.ZERO, camera)
+	expect(heaven.fireworks == null, "nor in the menu, where the clock stands still")
+	heaven.free()
+	camera.free()
