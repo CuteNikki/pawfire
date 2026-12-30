@@ -1315,6 +1315,26 @@ describe('those who look after the game', () => {
     expect(anna.length).toBe(length);
   });
 
+  test('what someone hidden changes at the camp is there for everyone, but not who did it', () => {
+    const { camp, clock, join } = withRoles();
+    const [dev, anna] = [join('dev', 'developer', { hidden: true }), join('anna')];
+    dev.length = anna.length = 0;
+    const changes = [
+      { type: 'time', hour: 5 },
+      { type: 'weather', change: 'fog' },
+      { type: 'season', change: 'christmas' },
+      { type: 'rule', rule: 'auroras', value: 'always' },
+    ] as const;
+    for (const change of changes) {
+      clock.now += 1000;
+      camp.handle('dev', change);
+      const { time: campTime, weather: campWeather, season: campSeason } = camp.sky;
+      expect(anna.splice(0)).toEqual([{ type: 'camp', campTime, campWeather, campSeason }]);
+      expect(dev.splice(0)).toMatchObject([{ type: change.type, id: 'dev' }]);
+    }
+    expect(camp.sky).toMatchObject({ season: { season: 'christmas' } });
+  });
+
   test('everyone hears how good the connections are, except of those who are hidden', () => {
     const clock = { now: 0 };
     const camp = new Camp(() => clock.now, undefined, undefined, undefined, 'nobody');

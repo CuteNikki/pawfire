@@ -153,9 +153,6 @@ const GIVE_REACH = 3.2;
 /** Where to put someone next to someone else: how far away in metres, and how many spots around them to look at. */
 const BESIDE = { away: 1.4, spots: 8 };
 
-/** What a hidden player does that everyone still hears about, without who it was. */
-const FOR_EVERYONE: readonly ServerEvent['type'][] = ['time', 'weather', 'season', 'rule', 'chat'];
-
 /** From where on the numbers are of those nobody sees, or a missing one would tell. They fit into one byte, and there's never room for as many as this. */
 const UNSEEN = 200;
 
@@ -633,6 +630,8 @@ export class Camp {
         this.note({ player: id, account: member.account }, (now) => {
           this.sky = changeSky(this.sky, event, now, this.today());
           this.broadcast(this.changed(id, event));
+          // The others only see what it's like now
+          if (member.hidden) this.broadcast({ type: 'camp', ...this.skyParts }, id);
         });
         return;
       case 'details':
@@ -1079,7 +1078,7 @@ export class Camp {
   }
 
   private broadcast(event: ServerEvent, except?: string) {
-    const about = 'id' in event && !FOR_EVERYONE.includes(event.type) ? event.id : null;
+    const about = 'id' in event ? event.id : null;
     const isSecret = about !== null && this.isHidden(about);
     for (const [id, member] of this.members) {
       if (id !== except && (!isSecret || id === about)) member.send(event);
