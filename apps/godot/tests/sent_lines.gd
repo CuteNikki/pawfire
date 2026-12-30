@@ -217,15 +217,15 @@ func _whispers_by_command() -> void:
 		# Somebody else whispers since then
 		UiState.the.change({ &"last_whisper": "c" })
 		Ui.game.whispers.clear()
-		is_equal([await _goes([KEY_UP]), _reader()], [line, "b"], line)
+		is_equal([await _goes([KEY_UP]), _reader()], ["secret", "b"], line + " comes back without its beginning")
 		is_true("Bee" in _labels(chat) and not "Cat" in _labels(chat), line + " shows whom it's for")
 		await _enter()
 		is_equal(_read(), [[], { b = "secret" }, {}, []], line + " goes to Bee again")
 		ChatTalk.write_to_everyone()
 		await _goes([KEY_UP])
-		await _types(chat, "secret")
+		await _types(chat, "secret 2")
 		await _enter()
-		is_equal(_read(), [[], { b = "secret" }, {}, []], line + " without its beginning")
+		is_equal(_read(), [[], { b = "secret 2" }, {}, []], line + " that's changed")
 		ChatTalk.write_to_everyone()
 		is_equal([await _goes([KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN]), _reader()], ["", "everyone"], line + ": back to what they were typing")
 		UiState.the.change({ &"players": { me = _one("me", "Ada"), c = _one("c", "Cat") } })
@@ -239,7 +239,7 @@ func _parties() -> void:
 		await _sends(line)
 		ChatTalk.write_to_everyone()
 		Ui.game.to_party.clear()
-		is_equal([await _goes([KEY_UP]), _reader()], [line, "party"], line + " for the party")
+		is_equal([await _goes([KEY_UP]), _reader()], ["secret", "party"], line + " for the party")
 		await _types(chat, "secret 2")
 		await _enter()
 		is_equal(_read(), [[], {}, {}, ["secret 2"]], line + " is only for them")
@@ -288,15 +288,17 @@ func _same_names() -> void:
 		await _begin()
 		await _sends(line)
 		ChatTalk.write_to_everyone()
-		for what: String in ["whispers", "blocked", "volumes"]: Ui.game.get(what).clear()
 		var others := { me = _one("me", "Ada"), x = _one("x", "Bee") }
 		# Bee is called something else, or gone
 		for there: Dictionary in [others.merged({ b = _one("b", "Bea") }), others]:
+			for what: String in ["whispers", "blocked", "volumes"]: Ui.game.get(what).clear()
 			UiState.the.change({ &"players": there })
 			await _types(chat, "")
 			await _goes([KEY_UP])
 			await _enter()
-			is_equal([_read(), Ui.game.blocked, Ui.game.volumes], [[[], {}, {}, []], [], {}], "%s isn't about another Bee, with %d there" % [line, there.size()])
+			# It's still Bee, whatever they are called
+			var whispers := { b = "secret" } if line.begins_with("/w") and there.has("b") else {}
+			is_equal([_read(), Ui.game.blocked, Ui.game.volumes], [[[], whispers, {}, []], [], {}], "%s isn't about another Bee, with %d there" % [line, there.size()])
 
 # Whoever is a friend is still the same one anywhere
 func _another_camp() -> void:
@@ -308,7 +310,7 @@ func _another_camp() -> void:
 		UiState.the.change({ &"players": { me2 = _one("me2", "Ada"), n = _one("n", "Bee") }, &"you": "me2" })
 		if tie: UiState.the.change({ &"friends": _friend("n") })
 		Ui.game.whispers.clear()
-		is_equal([await _goes([KEY_UP]), _reader()], ["/w @Bee secret", "n"] if tie else ["", "everyone"], "at the next camp, %s" % (tie if tie else "a stranger"))
+		is_equal([await _goes([KEY_UP]), _reader()], ["secret", "n"] if tie else ["", "everyone"], "at the next camp, %s" % (tie if tie else "a stranger"))
 		await _enter()
 		is_equal(Ui.game.whispers, { n = "secret" } if tie else {}, "and who gets it")
 
@@ -322,8 +324,8 @@ func _in_the_menu() -> void:
 	await _types(chat, "")
 	is_equal(chat._suggested().size() > 0, true, "there's a list of whom to write to")
 	Ui.game.whispers.clear()
-	is_equal([await _goes([KEY_UP]), _reader()], ["/w @Bee secret", "f"], "what was sent to a friend")
-	is_equal(await _goes([KEY_UP]), "/w @Bee secret", "but not to a camp, where they aren't anymore")
+	is_equal([await _goes([KEY_UP]), _reader()], ["secret", "f"], "what was sent to a friend")
+	is_equal(await _goes([KEY_UP]), "secret", "but not to a camp, where they aren't anymore")
 	is_equal([await _goes([KEY_DOWN]), chat._suggested().size() > 0], ["", true], "and the list is back")
 	await _goes([KEY_DOWN, KEY_ENTER])
 	is_equal(_reader(), "f", "down is the way into the list")
@@ -332,7 +334,7 @@ func _in_the_menu() -> void:
 	await _types(chat, "whom for?")
 	chat._submit()
 	await _types(chat, "")
-	is_equal(await _goes([KEY_UP]), "/w @Bee secret", "what's for nobody yet isn't sent")
+	is_equal(await _goes([KEY_UP]), "secret", "what's for nobody yet isn't sent")
 
 func _another_account() -> void:
 	for next: StringName in [&"guest", &"signed-in"]:

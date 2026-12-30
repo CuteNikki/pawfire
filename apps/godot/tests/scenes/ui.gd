@@ -72,6 +72,15 @@ func _do(words: String) -> void:
 		Ui.root.chat.open()
 		await get_tree().process_frame
 		return
+	# The same without sending it, as someone types it, such as type=/w_@Biscuit_hi
+	if words.begins_with("type="):
+		for letter in words.trim_prefix("type=").replace("_", " "):
+			var event := InputEventKey.new()
+			event.unicode = letter.unicode_at(0)
+			event.pressed = true
+			get_viewport().push_input(event)
+			await get_tree().process_frame
+		return
 	# A key, such as key=81
 	if words.begins_with("key="):
 		for is_down: bool in [true, false]:

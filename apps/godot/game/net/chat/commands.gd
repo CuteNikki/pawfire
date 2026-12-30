@@ -193,6 +193,7 @@ static var begun_food := RegEx.create_from_string("(?i)^/cook\\s+(\\p{L}*)$")
 static var percent := RegEx.create_from_string("^(\\d{1,3})\\s*%?$")
 static var begun_dance := RegEx.create_from_string("(?i)^/(?:emote\\s+)?dance\\s+(\\p{L}*)$")
 static var begun_whisper := RegEx.create_from_string("(?is)^/(?:w|whisper|msg|tell|dm|message)\\s+@?(.*)$")
+static var begun_message := RegEx.create_from_string("(?i)^/(?:(?:w|whisper|msg|tell|dm|message)(\\s+@?)|(?:r|reply|pc|partychat)(?=\\s))")
 static var begun_mention := RegEx.create_from_string("(?<!\\S)@[^@]*$")
 
 static func year_words() -> Dictionary:
@@ -487,6 +488,26 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 	if command.name == "volume": return read_volume(to, words.substr(to.name.length()).strip_edges())
 	if command.name != "whisper": return { name = command.name, to = to }
 	return { name = "whisper", to = to, text = words.substr(to.name.length()).strip_edges() }
+
+# Where the message begins in a line that's for someone, or for the party, once it's clear who reads it, or -1. A name that could still
+# become somebody else's isn't clear yet, nor is one that the cursor (`at`) is still in.
+static func message_from(line: String, at: int, others: Array, circle: Dictionary) -> int:
+	var found := begun_message.search(line)
+	if not found: return -1
+	var from := found.get_end()
+	var asked := read(line, others, circle)
+	if not asked.has("text"): return -1
+	if found.get_string(1):
+		var typed := line.substr(from).to_lower()
+		var length: int = asked.to.name.length()
+		if not typed.substr(length): return -1
+		for one: Dictionary in others + circle.elsewhere + circle.friends + circle.get("seen", []):
+			if one.name.length() > length and one.name.to_lower().begins_with(typed): return -1
+		from += length
+	if at <= from: return -1
+	while from < line.length() and not line[from].strip_edges(): from += 1
+	# That would be a command without what's in front of it
+	return -1 if line.substr(from).begins_with("/") else from
 
 # Whether a line is a whole question, such as what time it is, and more would only change that
 static func is_question(line: String) -> bool:

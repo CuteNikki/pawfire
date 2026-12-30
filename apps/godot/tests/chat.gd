@@ -328,7 +328,7 @@ func one_name_in_another(chat: ChatBox) -> void:
 		var both := short.merged({ l = _one("l", names[1]) })
 		for way: Array in [["/w @%s secret", "whispers", "secret"], ["/volume @%s 50", "volumes", 50]]:
 			var line: String = way[0] % names[1]
-			var gone := [{}, [names[1] + " isn't there anymore"]]
+			var gone := func(left: int) -> Array: return [{}, [names[1] + (" isn't here anymore" if way[1] == "whispers" and left == line.length() else " isn't there anymore")]]
 			var place := line.find(names[1])
 			# How many letters are there when the longer one leaves: all of them, the name, and less than that. Or they stay.
 			for left: int in [line.length(), place + names[1].length(), place + names[1].length() - 1, place + names[0].length() + 1, -1]:
@@ -340,7 +340,7 @@ func one_name_in_another(chat: ChatBox) -> void:
 					await _types(chat, line.left(i + 1))
 					if i + 1 == left: state.change({ &"players": short })
 				_press(KEY_ENTER)
-				is_equal([Ui.game.get(way[1]), state.chat.map(func(said: Dictionary) -> String: return said.parts[0].text)] if left >= 0 else Ui.game.get(way[1]), gone if left >= 0 else { l = way[2] }, "%s after %d letters" % [line, left])
+				is_equal([Ui.game.get(way[1]), state.chat.map(func(said: Dictionary) -> String: return said.parts[0].text)] if left >= 0 else Ui.game.get(way[1]), gone.call(left) if left >= 0 else { l = way[2] }, "%s after %d letters" % [line, left])
 		# Picked from the list
 		for leaves: bool in [false, true]:
 			state.change({ &"players": both, &"chat": [] })
@@ -524,7 +524,7 @@ func another_camp(chat: ChatBox) -> void:
 		await _types(chat, "/r begun")
 		# There's another one of that name. The server says who is who a moment after they are there, which says nothing until then.
 		state.change({ &"players": { x = _one("x", "Bee"), new = _one("new", "Bee") }, &"last_whisper": "" })
-		is_equal([state.whisper_to.id, chat._text], ["b", "/r begun"], "nobody else is taken for them, with " + tie)
+		is_equal([state.whisper_to.id, chat._text], ["b", "begun"], "nobody else is taken for them, with " + tie)
 		if tie: state.change({ StringName(tie): party.call("new") if tie == "party" else friends.call("new") })
 		Ui.game.whispers = {}
 		_press(KEY_ENTER)
@@ -617,7 +617,7 @@ func another_party(chat: ChatBox) -> void:
 		state.change({ &"chat": [] })
 		_press(KEY_ENTER)
 		for sending: Callable in [chat._on_sent, chat._submit]: for i in 2: sending.call()
-		is_equal([Ui.game.to_party, state.chat, chat._text], [[], [], line], "nor for pressing it twice")
+		is_equal([Ui.game.to_party, state.chat, chat._text], [[], [], "secret"], "nor for pressing it twice")
 		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
 		await sends.call(["secret"], "", "until it's sent once more")
 		chat.open()

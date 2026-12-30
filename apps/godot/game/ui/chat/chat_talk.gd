@@ -296,9 +296,9 @@ static func set_party(action: String, to := {}) -> void:
 static func with_readers(line: String) -> Dictionary:
 	return { text = line, to = UiState.the.whisper_to, is_party = UiState.the.to_party, begun_in = begun_in, answers = answers, meant = meant, seen = seen }
 
-# The same for one that's sent now, to send it again later. Whoever a command such as /w writes to is picked then as well, so that it's
-# still only for them when the command is taken out of it. Other commands have no `to`: they aren't for whoever is picked. Nothing for
-# a message of which nobody has said yet whom it's for.
+# The same for one that's sent now, to send it again later. Whoever a command such as /w writes to is picked then as well, and `said` is
+# the message without the command. Other commands have no `to`: they aren't for whoever is picked. Nothing for a message of which nobody
+# has said yet whom it's for.
 static func sent(line: String) -> Dictionary:
 	var kept := with_readers(line)
 	var asked := Commands.read(line, others(), circle())
@@ -307,8 +307,8 @@ static func sent(line: String) -> Dictionary:
 		"": return {} if needs_reader() else kept
 		"whisper":
 			if answers != null: kept.answers = asked.to
-			return kept.merged({ to = asked.to, is_party = false }, true)
-		"partychat": return kept.merged({ to = {}, is_party = true }, true)
+			return kept.merged({ to = asked.to, is_party = false, said = asked.text }, true)
+		"partychat": return kept.merged({ to = {}, is_party = true, said = asked.text }, true)
 	kept.erase("to")
 	return kept
 
@@ -328,6 +328,19 @@ static func is_there(one: Dictionary) -> bool:
 static func secrecy_of(to: Dictionary, is_party: bool) -> int: return 2 if to else 1 if is_party else 0
 
 # --- Sending
+
+# Whoever a line such as "/w @name hello" is for is picked as soon as that's clear, and only the message stays: { text, at: where the
+# cursor goes }, or nothing. Nobody is picked who can't be written to, as the line says why once it's sent.
+static func take_reader(line: String, at: int) -> Dictionary:
+	if not line.begins_with("/"): return {}
+	var from := Commands.message_from(line, at, others(), circle())
+	if from < 0: return {}
+	var asked := Commands.read(line, others(), circle())
+	var is_party: bool = asked.name == "partychat"
+	if not (UiState.the.party if is_party else is_there(asked.to)): return {}
+	# Before the text is another one, so that it's for nobody else at any time
+	UiState.the.change({ &"whisper_to": {} if is_party else asked.to, &"to_party": is_party })
+	return { text = line.substr(from), at = maxi(at - from, 0) }
 
 # Whether others see that the player writes `text`: { on, to: the id of the only one who does, or "" }. Not for commands, nor for
 # friends elsewhere and the party, whom it isn't above their heads for.

@@ -163,6 +163,14 @@ func _type(text: String) -> void:
 	_closed_for = null
 	rerender()
 
+# What the player types themselves. Everything here happens before the next key, so there's no moment in which Enter would send a whisper
+# to someone else.
+func _hear_typed(text: String) -> void:
+	_type(text)
+	ChatTalk.seen = _seen.values()
+	var next := ChatTalk.take_reader(text, _field.caret_column)
+	if next: _write(next.merged({ closes = false }))
+
 func _forget() -> void:
 	_choice = {}
 	_has_moved = false
@@ -240,6 +248,9 @@ func _submit() -> void:
 	var kept := ChatTalk.sent(line) if line.strip_edges() else {}
 	var next := ChatTalk.send(line)
 	# Whoever is asked first whether that's really meant for them hasn't sent it to them yet
+	# Those are picked when it's brought back, so only the message is left of it, unless that would be a command then
+	if next.text != line and kept.has("said") and not kept.said.begins_with("/"):
+		kept = kept.merged({ text = kept.said, answers = null }, true) if kept.said else {}
 	if kept and not ChatTalk.is_asking(): _sent.add(kept)
 	if next.text != line: _end_walk()
 	_write(next)
@@ -381,7 +392,7 @@ func _form(is_alone: bool) -> Dictionary:
 		H.keyed(&"field", H.made(H.of(UiField, {
 			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",
-		}, null, { &"typed": _type, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
+		}, null, { &"typed": _hear_typed, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
 		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
 	], 6)))
 
