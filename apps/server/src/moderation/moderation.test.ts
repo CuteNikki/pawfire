@@ -396,12 +396,14 @@ describe.skipIf(!url)('moderation', () => {
     visit('mod');
     const ben = visit('ben');
     await act('mod', 'ben', 'chat', 1);
+    // So that it's clear which one is the last
+    clock.now += 1;
     await act('dev', 'ben', 'chat');
     const ids = async () => (await store.measures()).filter(({ isOn }) => isOn).map(({ id }) => id);
     const [last = '', first = ''] = await ids();
     ben.types();
     expect(await moderation.lift(visitorOf('mod'), last)).toBe(true);
-    expect(ben.types()).toEqual([]);
+    expect(ben.types()).toEqual(['bars']);
     expect(moderation.mayWrite('ben')).toBe(false);
     expect(await moderation.lift(visitorOf('mod'), first)).toBe(true);
     expect(ben.types()).toEqual(['measure', 'bars']);
