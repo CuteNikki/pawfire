@@ -38,9 +38,9 @@ While you're at a camp, and until 3 minutes after you left it, our server rememb
 
 After the 3 minutes, all of that is forgotten, apart from what's needed for blocks and bans, see below. It's only written to a disk if someone reports you, or if you write a hateful word, as described under [Reports and bans](#reports-and-bans), and even then without your IP address.
 
-The game keeps your IP address in memory while you play, and for those 3 minutes if you have no account, together with a random number your browser made up. If someone blocks you, or if you're banned or kept out of a camp, our server remembers both for up to a day, together with your name, your character and your account if you have one, so that you can't come right back, with or without that account. If you try to, the day can begin anew.
+The game keeps your IP address in memory while you play, and for those 3 minutes if you have no account, together with a random number your browser made up. If someone blocks you, or if a game moderator bans you or you're kept out of a camp, our server remembers both for up to a day, together with your name, your character and your account if you have one, so that you can't come right back, with or without that account. If you try to, the day can begin anew.
 
-If someone is blocked or banned, the random numbers of everyone else who plays from the same IP address right then are remembered as well, for just as long. That's how the server can tell that it isn't you who is blocked, for example if it's your sister.
+If someone is blocked or banned like that, the random numbers of everyone else who plays from the same IP address right then are remembered as well, for just as long. That's how the server can tell that it isn't you who is blocked, for example if it's your sister.
 
 For any of this, your IP address is never written to a disk. The random number only is if someone reports you, if you write a hateful word, or if a game moderator does something about it, see [Reports and bans](#reports-and-bans).
 
@@ -93,7 +93,7 @@ Players can report each other to those who look after the game. A report has who
 
 If a game moderator warns you, sends you out or bans you, we store what it was, the reason, until when it lasts and who did it, together with your name and character in the game. So that a ban can't be escaped, it's stored with your Discord ID and stays when you delete your account. If you play without an account, it's stored with the random number your browser made up.
 
-Our server checks every message by itself for a few hateful words, such as those against Black, Jewish, gay or trans people. If it finds one, nobody gets the message, and you're told. As a word can also be written over several messages, the server remembers the end of what you wrote last until you leave. If it's clearly such a word, you also can't write for an hour. We store that like any other ban, together with the message you tried to send. Only you and the game moderators can see that message: you in the download of your data, if you have an account. The names of players and camps are checked as well, but nobody is banned for those.
+Our server checks every message by itself for a few hateful words, such as those against Black, Jewish, gay or trans people. If it finds one, nobody gets the message, and you're told. As a word can also be written over several messages, the server remembers the end of what you wrote last until you leave. If it's clearly such a word, you also can't write for an hour. That goes for your account and the browser you wrote it in, but not for anyone else at your IP address. We store it like any other ban, together with the message you tried to send. If you have no account, our server also remembers your IP address for that hour, only in its memory, so that we store no more than one such ban at a time from there. Only you and the game moderators can see that message: you in the download of your data, if you have an account. The names of players and camps are checked as well, but nobody is banned for those.
 
 So that nobody abuses it, we also store what those who look after the game do: whom they made game moderator or removed, what they announced or changed at everyone's camp, and when they were at a camp without being seen. That has their name, the camp and the name and character of whoever it was about.
 
@@ -132,7 +132,7 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 - Benchmarks you shared, for 90 days at most.
 - Notes about errors, for 14 days.
 - That you were at a camp, with your name, your character, your account and the last things you wrote there, until 3 minutes after you left it. Without an account, it's your random number and your IP address instead of the account.
-- Your IP address, for up to 10 minutes after you signed in to the game outside of your browser, for up to 20 minutes after you shared a benchmark, and for up to a day after you were blocked, banned or kept out of a camp. The same day goes for your random number, also if it was someone else at your IP address who was blocked or banned.
+- Your IP address, for up to 10 minutes after you signed in to the game outside of your browser, for up to 20 minutes after you shared a benchmark, for an hour after you wrote a hateful word without an account, and for up to a day after you were blocked, kept out of a camp or banned by a game moderator. The same day goes for your random number, also if it was someone else at your IP address who was blocked or banned.
 - What else the server only has in memory, until you leave or a few minutes after that, at most 3 without an account and 10 with one, such as your place in your party or at a board game.
 
 ## Your rights
