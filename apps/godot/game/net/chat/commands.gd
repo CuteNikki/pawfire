@@ -76,7 +76,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "floatie", short = "", needs = "", about = "Puts one on, or takes it off" },
 	{ name = "me", short = "", needs = "looks at the stars", about = "Tells everyone here what you do" },
 	{ name = "afk", short = "", needs = "", about = "Shows that you're away, until you move" },
-	{ name = "roll", short = "", needs = "", about = "Rolls a dice, for everyone to see" },
+	{ name = "roll", short = "", needs = "", about = "Rolls a die, for everyone to see" },
 	{ name = "flip", short = "", needs = "", about = "Flips a coin, for everyone to see" },
 	{ name = "snowball", short = "", needs = "", about = "Makes one, or throws it" },
 	{ name = "cook", short = "", needs = "marshmallow, corn", about = "At a fire that burns" },

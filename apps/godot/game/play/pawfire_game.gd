@@ -218,6 +218,7 @@ func current_emote() -> String: return String(world.player.emote_now())
 func pace() -> StringName:
 	if not world.controls.direction(): return &""
 	return &"run" if world.player.speed > lerpf(Movement.WALK_SPEED, Movement.RUN_SPEED, 0.5) else &"walk"
+func is_on_foot() -> bool: return world.player.sinking < 0 and not world.player.is_in_water() and not world.player.flight and not world.player.is_busy()
 func jump() -> void: world.controls.jump()
 func sink(is_down: bool) -> void: world.controls.sink(is_down)
 func snowball() -> void: world.player.snowball()

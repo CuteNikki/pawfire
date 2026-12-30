@@ -47,7 +47,7 @@ export const NEWS: readonly NewsEntry[] = [
     id: 'chat-commands',
     date: '2026-12-30',
     title: 'More to type',
-    text: "Roll a dice with /roll, flip a coin with /flip, or tell everyone what you're doing with /me. /afk shows that you're away. Every emote works from the chat now, such as /wave.",
+    text: "Roll a die with /roll, flip a coin with /flip, or tell everyone what you're doing with /me. /afk shows that you're away. Every emote works from the chat now, such as /wave.",
   },
   {
     id: 'hats',

@@ -29,6 +29,8 @@ static var offer_slot := _slot()
 static var prompts := _prompts()
 # The first hints, which what there is to press here isn't behind, or nothing while there are none
 static var hint: Control
+# The chat, whose corner stays free as well
+static var chat: ChatBox
 # Where a wheel is right now, which is in front of all of this
 static var wheel := Rect2()
 
@@ -102,11 +104,15 @@ func update(camera: Camera3D) -> void:
 		var at := _spots[label]
 		if camera.is_position_behind(at):
 			label.visible = false
+			_sides.erase(label)
 			continue
 		var on_screen := camera.unproject_position(at)
 		var is_in_picture := on_screen.x > -PAST and on_screen.x < size.x + PAST and on_screen.y > -PAST and on_screen.y < size.y + PAST
 		label.visible = is_in_picture
-		if not is_in_picture: continue
+		if not is_in_picture:
+			# Back in it, it's where it belongs at once, instead of gliding there from another side
+			_sides.erase(label)
+			continue
 		label.position = on_screen
 		if _reaches.has(label): _wide[label] = _across(camera, at, _reaches[label])
 		if label.get_parent() == self: _shown.append(label)
@@ -136,13 +142,15 @@ static func _across(camera: Camera3D, at: Vector3, metres: float) -> float:
 	return camera.unproject_position(at).distance_to(camera.unproject_position(at + camera.global_basis.y * metres))
 
 # What's to press is never cut off by the edge of the screen, and never in front of what it's about, the head of the player or of whoever
-# is close by, that one's name, or what the player says, nor behind a hint
+# is close by, that one's name, or what the player says, nor where a hint or the chat is
 func _arrange_slots(camera: Camera3D) -> void:
 	if not neighbor_slot.visible and not offer_slot.visible: return
 	var taken: Array[Rect2] = []
 	for one: Vector3 in [head, friend_head]: if one != Vector3.INF and not camera.is_position_behind(one): taken.append(_around(camera.unproject_position(one), _across(camera, one, HEAD)))
 	if own and own.visible and own.has_bubbles(): taken.append(Rect2(own.position + own.box.position, own.box.size))
 	if is_instance_valid(hint) and hint.is_visible_in_tree(): taken.append(hint.get_global_rect())
+	var lines := chat.covers() if is_instance_valid(chat) and chat.is_visible_in_tree() else Rect2()
+	if lines: taken.append(lines)
 	for slot in [neighbor_slot, offer_slot]:
 		var inner: Control = slot.get_child(0) if slot.get_child_count() > 0 else null
 		if not slot.visible or not inner or not inner.visible or inner.size.x == 0: continue
@@ -180,9 +188,9 @@ func _beside(slot: Control, large: Vector2, taken: Array[Rect2], seconds: float)
 	_offsets[slot] = goes if before < 0 else (_offsets[slot] as Vector2).lerp(goes, 1.0 - exp(-GLIDES * seconds))
 	return (at + _offsets[slot]).round()
 
-# That way until it's in front of nothing anymore
-static func _past(side: Vector2, rect: Rect2, about: Rect2, taken: Array[Rect2]) -> Rect2:
-	rect = _next_to(side, rect, about)
+# That way until it's in front of nothing anymore, beginning on the screen: what it's about can be past the edge
+func _past(side: Vector2, rect: Rect2, about: Rect2, taken: Array[Rect2]) -> Rect2:
+	rect = _inside(_next_to(side, rect, about))
 	for i in TRIES:
 		var is_free := true
 		for one in taken:

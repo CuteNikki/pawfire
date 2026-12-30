@@ -30,6 +30,8 @@ var _closed_for: Variant = null
 var _field: UiField
 var _panel: Control
 var _lines: UiScroll
+# What's on top of the world while it's closed
+var _said: Control
 var _wait := Timer.new()
 # The newest line there is, and the one that a list begins with that they asked for last, by their keys, or -1
 var _last := -1
@@ -41,6 +43,7 @@ var _was_signed_in := false
 func mounted() -> void:
 	watch(&"chat", &"players", &"friends", &"party", &"party_invites", &"whisper_to", &"to_party", &"phase", &"bars")
 	watch_screen()
+	AboveWorld.chat = self
 	_follow(UiState.the.changed, _hear)
 	_was_signed_in = UiState.the.is_signed_in()
 	_wait.one_shot = true
@@ -263,6 +266,16 @@ func _enter(one: Dictionary) -> bool:
 
 # --- What it looks like
 
+# Where there's something to read right now, or its panel. The lines are as wide as their words, in a column that's as wide as it gets.
+func covers() -> Rect2:
+	if is_open: return _panel.get_global_rect() if is_instance_valid(_panel) else Rect2()
+	if not is_instance_valid(_said): return Rect2()
+	var all := Rect2()
+	for one: Control in _said.get_children():
+		var rect := Rect2(one.global_position, Vector2(one.get_combined_minimum_size().x, one.size.y))
+		all = all.merge(rect) if all else rect
+	return all
+
 func _reader() -> Dictionary:
 	var state := UiState.the
 	var whom: Dictionary = ChatTalk.answers if ChatTalk.answers else state.whisper_to
@@ -316,10 +329,10 @@ func render() -> Variant:
 	if not is_open:
 		var recent := _recent()
 		if not recent: return null
-		return H.room(edges, H.column(ChatGroups.group(recent).map(ChatLinesView.in_world.bind(width)), 8, {
+		return H.room(edges, H.made(H.column(ChatGroups.group(recent).map(ChatLinesView.in_world.bind(width)), 8, {
 			&"alignment": BoxContainer.ALIGNMENT_BEGIN if props.place.y == 0 else BoxContainer.ALIGNMENT_END, &"custom_minimum_size": Vector2(width, 0),
 			&"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN if props.place.x == 0 else Control.SIZE_SHRINK_END, &"mouse_filter": MOUSE_FILTER_IGNORE,
-		}), { &"mouse_filter": MOUSE_FILTER_IGNORE })
+		}), func(column: Control) -> void: _said = column), { &"mouse_filter": MOUSE_FILTER_IGNORE })
 	var found := _suggested()
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _highlighted(found), _complete))

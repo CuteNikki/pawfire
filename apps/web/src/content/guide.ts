@@ -228,7 +228,7 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
       { name: 'dance', usage: '/dance disco', about: 'Picks one of the dances.' },
       { name: 'hug', usage: '/hug @name', about: 'Opens your arms for someone close by.' },
       { name: 'me', usage: '/me looks at the stars', about: 'Tells everyone what you do.' },
-      { name: 'roll', usage: '/roll', about: 'Rolls a dice for everyone to see.' },
+      { name: 'roll', usage: '/roll', about: 'Rolls a die for everyone to see.' },
       { name: 'flip', usage: '/flip', about: 'Flips a coin.' },
       { name: 'afk', usage: '/afk', about: "Shows that you're away, until you move." },
     ],

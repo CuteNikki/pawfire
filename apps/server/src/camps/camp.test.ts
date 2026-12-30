@@ -276,7 +276,7 @@ test('what someone does is told apart from what they say', () => {
   ]);
 });
 
-test('everyone sees the same side of a dice or a coin, but not as a flood', () => {
+test('everyone sees the same side of a die or a coin, but not as a flood', () => {
   let next = 0;
   const camp = new Camp(
     () => 0,

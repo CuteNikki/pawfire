@@ -23,6 +23,7 @@ func run() -> void:
 	await _newcomer()
 	for page: StringName in [&"", &"camps", &"character"]: await _both("before joining, " + page, _open_at_home.bind(page))
 	await _typing()
+	await _scrolled()
 	await _both("players", func() -> void: ui.hud.act(&"players", true))
 
 func _begin(wide: Vector2i) -> void:
@@ -116,13 +117,12 @@ func _typing() -> void:
 	await _open(&"camp", "Island")
 	await _settle()
 	var number: SettledField = _within(func(one: Control) -> bool: return one is SettledField)[0]
-	var around: Node = number
-	while not around is UiScroll: around = around.get_parent()
+	var around := _scroll_of(number)
 	number.edit()
 	for next: Vector2i in [ON_ITS_SIDE, UPRIGHT]:
 		root.size = next
 		await _settle()
-		is_true((around as UiScroll).get_global_rect().encloses(number.get_global_rect()), "at %d wide, they see what they type" % next.x)
+		is_true(around.get_global_rect().encloses(number.get_global_rect()), "at %d wide, they see what they type" % next.x)
 	await _end()
 	# In the chat as well
 	await _begin(UPRIGHT)
@@ -135,6 +135,57 @@ func _typing() -> void:
 		await _settle()
 		is_true(is_instance_valid(writes) and writes.has_focus() and writes.is_editing(), "and stays that way at %d wide" % next.x)
 	await _end()
+
+# Whoever has scrolled on goes on from there, also when they pressed something further up before
+func _scrolled() -> void:
+	await _begin(WIDE)
+	await _open(&"settings", "Graphics")
+	await _settle()
+	var scroll := _scroll_of(_within(func(one: Control) -> bool: return one.accessibility_name == "Off")[0])
+	var pressed: Control = _within(func(one: Control) -> bool: return one is UiButton and scroll.is_ancestor_of(one))[0]
+	const DOWN := 600
+	for focused: Control in [pressed, null]:
+		var what := "with the focus further up" if focused else "without a focus"
+		root.size = WIDE
+		await _settle()
+		if focused: focused.grab_focus()
+		else: root.gui_release_focus()
+		await _settle()
+		scroll.scroll_vertical = DOWN
+		await _settle()
+		for i in 3:
+			root.size -= Vector2i(2, 0)
+			await _settle()
+		is_equal(scroll.scroll_vertical, DOWN, "a window that's a little smaller is still at the same place, %s" % what)
+		root.size = UPRIGHT
+		await _settle()
+		scroll.scroll_vertical = DOWN
+		await _settle()
+		var top := _first_in(scroll)
+		var at := top.global_position.y - scroll.global_position.y
+		root.size = ON_ITS_SIDE
+		await _settle()
+		is_near(top.global_position.y - scroll.global_position.y, at, "turned, \"%s\" is still at the top, %s" % [top.text, what], 1)
+		root.size = UPRIGHT
+		await _settle()
+		is_near(scroll.scroll_vertical, DOWN, "and back, %s" % what, 1)
+	# Someone with a controller, at the lowest there is to see
+	var seen := _within(func(one: Control) -> bool: return one is UiButton and scroll.is_ancestor_of(one) and scroll.get_global_rect().encloses(one.get_global_rect()))
+	seen.back().grab_focus()
+	await _settle()
+	for next: Vector2i in [ON_ITS_SIDE, UPRIGHT]:
+		root.size = next
+		await _settle()
+		is_true(scroll.get_global_rect().encloses(seen.back().get_global_rect()), "at %d wide, a controller still is at something they see" % next.x)
+	await _end()
+
+func _scroll_of(inner: Node) -> UiScroll:
+	while not inner is UiScroll: inner = inner.get_parent()
+	return inner
+
+func _first_in(scroll: UiScroll) -> Label:
+	for one: Label in _within(func(one: Control) -> bool: return one is Label and scroll.is_ancestor_of(one)): if one.global_position.y >= scroll.global_position.y: return one
+	return null
 
 # Beside each other, the buttons above the one to join with only have an icon
 func _newcomer() -> void:
@@ -154,9 +205,10 @@ func _newcomer() -> void:
 # What buttons say themselves
 func _said() -> Array: return ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.is_visible_in_tree()).map(func(one: UiButton) -> String: return "%s: %s" % [one.accessibility_name, one.text])
 
-# Where all the words are, and what's to type into, which may be a number that's new each time
+# Where all the words are, and what's to type into, which may be a number that's new each time. The clock may go on meanwhile.
+var _clock := RegEx.create_from_string("\\d+:\\d+")
 func _places() -> Array:
-	return _within(func(one: Control) -> bool: return one is Label or one is LineEdit).map(func(one: Control) -> String: return "%s at %s, %s" % [one.text.left(20) if one is Label else "a field", one.global_position.round(), one.size.round()])
+	return _within(func(one: Control) -> bool: return one is Label or one is LineEdit).map(func(one: Control) -> String: return "%s at %s, %s" % [_clock.sub(one.text, "a time").left(20) if one is Label else "a field", one.global_position.round(), one.size.round()])
 
 func _within(is_wanted: Callable) -> Array[Control]:
 	var there: Array[Control] = []
