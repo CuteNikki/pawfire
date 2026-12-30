@@ -1,6 +1,6 @@
 # Terms
 
-_Last updated: December 30, 2026_
+_Last updated: December 31, 2026_
 
 What you agree to when you sign in to Pawfire. The game is free, and you can play it without an account.
 
