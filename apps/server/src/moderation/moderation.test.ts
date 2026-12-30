@@ -777,6 +777,35 @@ describe.skipIf(!url)('moderation', () => {
     expect(await report()).toBe('done');
   });
 
+  test('guests at one address cannot bury the reports of others', async () => {
+    const mod = visit('mod');
+    visit('anna', hub, { address: '1.2.3.4' });
+    for (let i = 0; i < 30; i++) visit('guest', hub, { player: `them ${i}`, browser: `them ${i}`, address: '5.6.7.8' });
+    const report = (from: string, player: number) =>
+      moderation.report(from, `them ${player}`, { reason: 'insults', note: '' });
+    const reportsFrom = async (address: string | null, from: number) => {
+      const results: string[] = [];
+      for (let i = from; i < from + 7; i++) {
+        visit('guest', hub, { player: `guest ${i}`, browser: `guest ${i}`, address });
+        results.push(await report(`guest ${i}`, i));
+      }
+      return results;
+    };
+    const five = Array.from({ length: 5 }, () => 'done');
+    expect(await reportsFrom('1.2.3.4', 0)).toEqual([...five, 'too many', 'too many']);
+    expect(mod.heard.filter(({ type, ...event }) => type === 'reports' && 'news' in event && event.news)).toHaveLength(
+      5,
+    );
+    // Whoever has an account, or is somewhere else, still can. Without an address, nobody knows who belongs together.
+    expect(await report(people.anna, 0)).toBe('done');
+    expect(await reportsFrom('10.0.0.2', 10)).toEqual([...five, 'done', 'done']);
+    expect(await reportsFrom(null, 20)).toEqual([...five, 'done', 'done']);
+    expect(await report('guest 6', 6)).toBe('too many');
+    clock.now += KEPT + 1;
+    moderation.goOn();
+    expect(await report('guest 6', 6)).toBe('done');
+  });
+
   test('what is over is deleted after a year, without a restart', async () => {
     visit('mod');
     visit('ben');

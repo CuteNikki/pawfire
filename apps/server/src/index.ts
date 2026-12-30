@@ -16,7 +16,7 @@ import {
 
 import { readDevelopers, setUpAccounts } from './accounts';
 import type { Visitor } from './accounts/accounts';
-import { addressOf, publicNetworkOf } from './address';
+import { addressOf, networkOf, publicOnly } from './address';
 import { BenchmarkStore } from './benchmarks/benchmark-store';
 import { benchmarkRoutes } from './benchmarks/routes';
 import type { Camp } from './camps/camp';
@@ -559,7 +559,7 @@ const server = Bun.serve<SocketData>({
         isGuest: true,
         browser: null,
         address: addressOf(...from),
-        network: publicNetworkOf(...from),
+        network: publicOnly(networkOf(...from)),
         joining: false,
         camp: null,
         ping: null,

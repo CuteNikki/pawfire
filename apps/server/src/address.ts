@@ -37,11 +37,8 @@ export const networkOf = (request: Request, direct: string | undefined, proxies:
 /** Addresses of this machine or a network at home, which is all that comes through some proxies. */
 const PRIVATE = /^(?:127|10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)\.|^(?:0:0:0:|f[cd]|fe[89ab])/;
 
-/** The network of whoever plays, or null where everyone may seem to be at the same place. For what can keep others out. */
-export function publicNetworkOf(...from: Parameters<typeof networkOf>) {
-  const network = networkOf(...from);
-  return network === null || PRIVATE.test(network) ? null : network;
-}
+/** An address if it tells who is at the same place, or null where everyone may seem to be. For limits that others there could use up. */
+export const publicOnly = (address: string | null) => (address === null || PRIVATE.test(address) ? null : address);
 
 /** Whether two addresses are of different homes, or different networks. An old kind of address and a new one can be of the same. */
 export const areApart = (one: string | null, other: string | null) =>

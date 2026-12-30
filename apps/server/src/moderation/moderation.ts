@@ -24,6 +24,7 @@ import {
 } from '@campfire/shared';
 
 import type { Ids, Visitor } from '../accounts/accounts';
+import { publicOnly } from '../address';
 import type { Camp } from '../camps/camp';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
 import { Kept, KEPT, MOST_OF_ACCOUNT, MOST_OF_ADDRESS, placeOf, sizeOf, type Line, type Lines } from './kept';
@@ -84,6 +85,11 @@ const LINES = 12;
 const WHISPERED = 100;
 /** How long until someone can report the same person again, in ms. No longer than anything else is remembered of whoever left. */
 const REPORTED = KEPT;
+/**
+ * How many people the guests at one address can report in that time. With another browser each time they could bury every other report. A
+ * whole class that reports the same one doesn't need more.
+ */
+const MOST_REPORTS = 5;
 /** How long to wait before asking the database again, after it wasn't there, in ms. */
 const AGAIN = 10_000;
 /** Coming back to where someone was unseen within this long, in ms, is still the same visit. */
@@ -138,6 +144,8 @@ export class Moderation {
   private places = new Map<string, { all: Set<string>; inList: string }>();
   /** When someone was last reported, by who did and who it was. */
   private reported = new Map<string, number>();
+  /** When guests reported someone, by their addresses. */
+  private reports = new Map<string, number[]>();
   /** Those who left a while ago or can't be seen anymore. */
   private left = new Kept();
   /** How many lines there were. */
@@ -186,6 +194,7 @@ export class Moderation {
     }
     for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.runOut(ban);
     for (const [who, at] of this.reported) if (now - at > REPORTED) this.reported.delete(who);
+    for (const address of this.reports.keys()) this.recentReports(address);
     for (const [who, at] of this.unseen) if (now - at > SAME_VISIT) this.unseen.delete(who);
     this.left.goOn(now);
   }
@@ -728,8 +737,16 @@ export class Moderation {
     return true;
   }
 
+  /** When guests at an address reported someone, as far as that's not forgotten by now. */
+  private recentReports(address: string) {
+    const recent = (this.reports.get(address) ?? []).filter((at) => this.now() - at <= REPORTED);
+    if (recent.length) this.reports.set(address, recent);
+    else this.reports.delete(address);
+    return recent;
+  }
+
   /** Someone reports a player at the same camp, or one who was there a moment ago and may be back with another id. */
-  async report(from: string, player: string, because: Because): Promise<ReportResult> {
+  async report(from: string, player: string, because: Because): Promise<ReportResult | 'too many'> {
     const seen = this.visits.get(player);
     const gone = this.left.find(player);
     const camp = seen?.camp ?? gone?.camp;
@@ -745,7 +762,12 @@ export class Moderation {
     if (!whom || other === me || (!other && who === from)) return 'gone';
     const pair = `${from} ${whom.discordId ?? whom.steamId ?? whom.browser ?? player}`;
     if (this.reported.has(pair)) return 'often';
-    this.reported.set(pair, this.now());
+    const address = me.visitor ? null : publicOnly(me.address);
+    const others = address === null ? [] : this.recentReports(address);
+    if (others.length >= MOST_REPORTS) return 'too many';
+    const at = this.now();
+    this.reported.set(pair, at);
+    if (address !== null) this.reports.set(address, [...others, at]);
     // Only what they could read themselves
     const left = this.left.at(camp);
     const visits = [...left.filter(isThem), ...(other ? [other] : [])];
@@ -762,6 +784,11 @@ export class Moderation {
       if (because.reason === 'voice' && other) this.onVoiceReport(id, other, me);
     } catch (error) {
       this.reported.delete(pair);
+      if (address !== null)
+        this.reports.set(
+          address,
+          this.recentReports(address).filter((one) => one !== at),
+        );
       throw error;
     }
     await this.tellStaff({ name: whom.name, by: me.name, look: me.look });
