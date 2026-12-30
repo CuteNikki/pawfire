@@ -128,7 +128,7 @@ static func _button(theme: Theme, name: StringName, back: Variant, hover: Varian
 	theme.set_stylebox(&"pressed", name, look.call(hover))
 	theme.set_stylebox(&"hover_pressed", name, look.call(hover))
 	theme.set_stylebox(&"disabled", name, look.call(back))
-	theme.set_stylebox(&"focus", name, _ring(radius))
+	theme.set_stylebox(&"focus", name, _ring(radius, _paint(back)))
 	var hovered: StringName = more.get(&"hover_ink", ink) if hovers else ink
 	for state: StringName in [&"", &"_hover", &"_pressed", &"_focus", &"_hover_pressed", &"_disabled"]:
 		var color := Ui.color(hovered if state == &"_hover" else ink, more.get(&"off", 1.0) if state == &"_disabled" else 1.0)
@@ -152,15 +152,29 @@ static func _nothing(room: Vector4) -> StyleBoxEmpty:
 	style.content_margin_bottom = room.w
 	return style
 
-# How far the line goes around what has the focus
+# How far the line goes around what has the focus, and how much is between the two where it's hard to tell from the button itself
 const RING := 3
+const RING_GAP := 2
+# From where on two colors are easy to tell apart next to each other
+const CLEAR := 2.2
 
 # Around what the keys or the controller are at
-static func _ring(radius: int) -> StyleBoxFlat:
-	var ring := box(Color.TRANSPARENT, radius + RING)
-	ring.draw_center = false
+static func _ring(radius: int, back := Color.TRANSPARENT) -> StyleBox:
+	var ring := _frame(radius + RING, Ui.color(&"ring"), RING)
 	ring.set_expand_margin_all(RING)
-	return lined(ring, Ui.color(&"ring"), RING)
+	return ring if contrast(Ui.color(&"background").blend(back), Ui.color(&"ring")) >= CLEAR else FocusRing.of(ring, _frame(radius, Ui.color(&"background"), RING_GAP))
+
+static func _frame(radius: int, color: Color, width: int) -> StyleBoxFlat:
+	var frame := box(Color.TRANSPARENT, radius)
+	frame.draw_center = false
+	return lined(frame, color, width)
+
+# How far apart two colors are in light and dark, from 1 on
+static func contrast(one: Color, other: Color) -> float:
+	const HAZE := 0.05
+	var light := one.srgb_to_linear().get_luminance() + HAZE
+	var dark := other.srgb_to_linear().get_luminance() + HAZE
+	return maxf(light, dark) / minf(light, dark)
 
 static func _buttons(theme: Theme) -> void:
 	_button(theme, &"Primary", &"primary", [&"primary", 0.9], &"primary-foreground")
@@ -291,6 +305,8 @@ static func _fields(theme: Theme) -> void:
 		theme.set_font_size(&"font_size", type, TEXT_LARGE if Ui.is_coarse else TEXT)
 	theme.set_type_variation(&"ChatField", &"LineEdit")
 	for state: StringName in [&"normal", &"focus", &"read_only"]: theme.set_stylebox(state, &"ChatField", box(Color.TRANSPARENT, 0, sides(4, 4)))
+	# With the focus, while nothing is typed: see UiField
+	theme.set_stylebox(&"waits", &"ChatField", _ring(IN_CHAT))
 	# The switch
 	for state: Array in [[&"checked", true], [&"unchecked", false], [&"checked_disabled", true], [&"unchecked_disabled", false]]:
 		theme.set_icon(state[0], &"CheckButton", switch_picture(state[1]))
