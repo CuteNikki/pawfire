@@ -10,9 +10,12 @@ import {
   EVERYONES_CAMP,
   Land,
   landOf,
+  seatAt,
+  tablesOn,
   topOf,
   type Emote,
   type Food,
+  type GameName,
   type LandSeed,
   type Point,
   type Prop,
@@ -108,6 +111,18 @@ interface Film {
   faces?: [eyes: string, mouth: string][];
   /** Seen as whoever plays on a phone sees it, with everything on the screen, and what they look like. */
   plays?: string;
+  /** `plays` is on a computer instead. */
+  computer?: true;
+  /** The page of the menu that's open: see menu.gd. */
+  page?: string;
+  /** The buttons that are pressed there, by what's on them. */
+  presses?: string[];
+  /** The face of whoever plays, instead of what they feel like. */
+  mine?: [eyes: string, mouth: string];
+  /** How much further around and up than usual their camera is, in radians, and how much further away. */
+  orbit?: { yaw?: number; pitch?: number; distance?: number };
+  /** What goes on at the tables of everyone's camp, by their numbers: who sits there, and where each piece went to. */
+  tables?: Record<number, { game: GameName; seats: [number, number]; moves: (number | [from: number, to: number])[] }>;
   /** Their fingers, each from when it touches the screen until it's lifted: when it's where, as shares of the picture. */
   fingers?: [at: number, x: number, y: number][][];
   /** Films of the first guest in each of these looks instead, cut out, and what they do: see fidgets.gd, or an emote. */
@@ -755,6 +770,86 @@ const SCENES: Record<string, () => Film> = {
     };
   },
 };
+/** A moment of a film as a picture, for the page on Steam: 16:9, and what happens until then comes first. */
+function still(film: Film, at: number, more: Partial<Film> = {}): Film {
+  const { before = [], waits = 1, cues = [] } = film;
+  const begins = Math.max(0, ...before.map((cue) => cue.at)) + waits;
+  const all = [...before, ...cues.filter((cue) => cue.at <= at).map((cue) => ({ ...cue, at: cue.at + begins }))];
+  const last = Math.max(0, ...all.map((cue) => cue.at));
+  return { ...film, size: [2560, 1440], before: all, waits: begins + at - last, cues: [], seconds: 0, beat: 0, trims: [0, 0], ...more };
+}
+const says = (at: number, who: number, text: string): Cue => ({ at, who, event: { type: 'chat', text } });
+const cooks = (who: number, food: Food, age = 6): Cue => ({
+  at: 0,
+  who,
+  event: { type: 'snack', how: 'cook', snack: { food, age, isOver: true } },
+});
+/** Friends in the evening, as one of them sees it on a computer. */
+function evening(): Film {
+  const { fire, about } = openIsland();
+  const stage: Stage = { ...fire, rotation: fire.rotation + 0.35 };
+  const around = (turn: number, away: number) => pose(stage, sin(turn) * away, cos(turn) * away, turn + PI);
+  return {
+    size: [2560, 1440],
+    island: about,
+    sky: { season: 'summer', hour: 19.2 },
+    guests: [
+      { look: 'cat/Calico', name: 'Mochi', emote: 'sit', ...around(-1.75, 2.1) },
+      { look: 'raccoon/Camper', name: 'Biscuit', emote: 'sit', ...around(-2.55, 2.2) },
+      { look: 'bunny/Lilac', name: 'Juniper', ...around(-3.02, 2.9) },
+      { look: 'bear/Panda', name: 'Bao', emote: 'sit', ...around(2.2, 2.2) },
+      { look: 'otter/River otter', name: 'Pebble', ...around(1.75, 3.1) },
+    ],
+    me: pose(stage, 1.7, 3.2, PI + 0.16),
+    plays: 'fox/Little Red',
+    computer: true,
+    settings: { interface_size: '150' },
+    orbit: { pitch: -0.1, distance: -0.7 },
+    view: viewOf(fire, [0, 0, 0], [0, 0, 0]),
+    before: [
+      cooks(0, 'marshmallow'),
+      cooks(3, 'corn'),
+      says(3, 1, 'you made it!'),
+      says(4, 3, 'save me a marshmallow'),
+      says(5, 0, 'this one is for you'),
+      emote(6, 2, 'wave'),
+      emote(6.2, 4, 'cheer'),
+    ],
+    waits: 0.8,
+    seconds: 0,
+  };
+}
+/** Two at a table of everyone's camp. */
+function game(table: number, looks: [string, string], about: { game: GameName; moves: (number | [number, number])[] }): Film {
+  const { land, about: island } = openIsland(null);
+  const spot = tablesOn(land.props)[table]!;
+  const stage: Stage = { ...spot };
+  return {
+    size: [2560, 1440],
+    island,
+    sky: { season: 'summer', hour: 10 },
+    guests: looks.map((look, i) => ({ look, emote: 'sit', ...seatAt(spot, i as 0 | 1) })),
+    me: beside(stage, stage.rotation, 0, 6),
+    view: viewOf(stage, [1.95, 1.5, 0.95], [0, 0.7, 0], { fov: 42 }),
+    tables: { [table]: { seats: [0, 1], ...about } },
+    waits: 4,
+    seconds: 0,
+  };
+}
+const SHOTS: Record<string, () => Film> = {
+  evening,
+  crowd: () => still(SCENES.crowd!(), 5.2),
+  fishing: () => still(SCENES.fishing!(), 4),
+  cooking: () => still(SCENES.cooking!(), 1.2),
+  dancing: () => still(SCENES.dancing!(), 1.1),
+  hug: () => still(SCENES.hug!(), 3.4),
+  aurora: () => still(SCENES.dock!(), 1),
+  christmas: () => still(SCENES.christmas!(), 4),
+  characters: () => ({ ...evening(), sky: { season: 'spring', hour: 10.5 }, plays: 'redPanda/Autumn hiker', me: pose(openIsland().fire, 1.5, 6, 2.2), page: 'character', presses: ['Outfit'], before: [], waits: 6, mine: ['open', 'smile'] }),
+  table: () =>
+    game(0, ['fox/Red fox', 'sheep/Cloud'], { game: 'chess', moves: [[12, 28], [52, 36], [6, 21], [57, 42], [5, 26], [61, 34], [11, 19]] }),
+};
+for (const [name, film] of Object.entries(SHOTS)) SCENES[`shot-${name}`] = film;
 /** Each island from high above, which are put together afterwards. */
 for (const [i, { island, share, turn }] of ISLANDS.entries())
   SCENES[`island-${i}`] = () => {

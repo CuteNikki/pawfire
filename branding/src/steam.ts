@@ -1,5 +1,5 @@
 // The pictures for the game's page on Steam and for libraries there: bun steam.ts FOLDER [PICTURES]. What's behind the logo are the scenes
-// `steam-` of the film tool, taken beforehand with PICTURES=... bun run films steam. Sizes and rules:
+// `steam-` of the film tool, and its scenes `shot-` are the screenshots: PICTURES=... bun run films steam shot. Sizes and rules:
 // https://partner.steamgames.com/doc/store/assets
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -61,3 +61,13 @@ for (const [name, { size, scene, zoom = 1, around = [50, 50], logo, top }] of Ob
   await page.close();
 }
 await browser.close();
+
+/** What Steam shows first are the first four, when someone points at the game in a list. */
+const SHOTS = ['evening', 'dancing', 'fishing', 'aurora', 'characters', 'cooking', 'christmas', 'table', 'hug', 'crowd'];
+mkdirSync(`${TO}/screenshots`, { recursive: true });
+await Promise.all(
+  SHOTS.map((name, i) => {
+    const to = `${TO}/screenshots/${String(i + 1).padStart(2, '0')}-${name}.jpg`;
+    return Bun.$`ffmpeg -y -loglevel error -i ${FROM}/shot-${name}.webp -vf scale=out_range=pc,format=yuvj444p -q:v 1 ${to}`;
+  }),
+);

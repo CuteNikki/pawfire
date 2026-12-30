@@ -63,8 +63,8 @@ func _initialize() -> void:
 	if film.view.has("mown"): _mow(film.view.mown)
 	Settings.change(FINEST.merged(film.get("settings", {}), true), false)
 	if film.has("plays"):
-		Ui.is_coarse = true
-		Ui.device = &"touch"
+		Ui.is_coarse = not film.has("computer")
+		if Ui.is_coarse: Ui.device = &"touch"
 		# Someone who has played before needs no hints
 		for what: StringName in HintRow.FIRST: Learned.master(what)
 	change_scene_to_file("res://game/main.tscn")
@@ -130,6 +130,11 @@ func _make() -> void:
 	if film.has("plays"): world.orbit.yaw = film.me.yaw + PI
 	world.heaven.arrive()
 	world.heaven.season_now = SeasonNow.new()
+	if film.has("plays"): for what: String in film.get("orbit", {}): world.orbit.set(what, world.orbit.get(what) + film.orbit[what])
+	if film.has("page"): main.ui.show_page(StringName(film.page))
+	for words: String in film.get("presses", []):
+		await _wait(STEPS)
+		for button: Button in main.ui.find_children("*", "Button", true, false): if words in [button.text, button.accessibility_name] and button.is_visible_in_tree(): button.pressed.emit()
 	var since := 0.0
 	for cue: Dictionary in film.get("before", []):
 		await _wait(roundi((cue.at - since) * STEPS))
@@ -141,7 +146,9 @@ func _make() -> void:
 	if beat: await _until(func() -> bool: return fposmod(world.session.now() / SECOND - film.begins / film.fps, beat) < 1.0 / STEPS, "the beat")
 	print("SIZE ", root.size)
 	if film.has("cutouts"): await _cut_out()
-	else: await _shoot()
+	else:
+		if film.has("mine"): root.add_child(Last.new(func() -> void: world.me.animal._face.wear(StringName(film.mine[0]), StringName(film.mine[1]))))
+		await _shoot()
 	# Nothing has to be put away, and quitting takes a while
 	OS.kill(OS.get_process_id())
 
