@@ -40,6 +40,8 @@ var fit := DISTANCE
 var _posing := {}
 # Whether it's about what they have on their back
 var _is_behind := false
+# How large the screen was when the page last said how much of it it covers
+var _fitted_to := Vector2.ZERO
 var _shift := Vector2.ZERO
 # What the picture was last fitted to
 var _safe := Vector4.ZERO
@@ -57,7 +59,8 @@ func set_covered(its_left: float, its_bottom: float, its_top: float) -> void:
 	resize()
 	if not world.player.is_playing: world.orbit.snap(eyes())
 	# Further away than before, there may be something in between now
-	elif is_dressing() and not world.orbit.was_turned: _look_at_them()
+	elif is_dressing() and not world.orbit.was_turned: _look_at_them(_fitted_to == world.above.size)
+	_fitted_to = world.above.size
 
 # At the character from the front, as before playing
 func look_at_first() -> void:
@@ -78,6 +81,7 @@ func set_posing(on: bool) -> void:
 		orbit.finish_gliding()
 		_posing = { yaw = orbit.yaw, pitch = orbit.pitch, distance = orbit.distance }
 		_is_behind = false
+		_fitted_to = Vector2.ZERO
 		orbit.forget_turns()
 	else:
 		orbit.yaw += angle_difference(orbit.yaw, _posing.yaw)
@@ -95,11 +99,17 @@ func look_behind(on: bool) -> void:
 	_is_behind = on
 	_look_at_them()
 
-# The short way around to where nothing is in between, which can only be while they play
-func _look_at_them() -> void:
+# The short way around to where nothing is in between, which can only be while they play. Only when there's another picture to be seen,
+# so it doesn't go around with everyone who walks by, and if it `stays`, only for a better one.
+func _look_at_them(stays := false) -> void:
 	var orbit := world.orbit
-	var to := Vector2(world.player.yaw + (YAW_BEHIND if _is_behind else YAW), orbit.pitch)
-	if is_dressing(): to = ViewAside.on_face(orbit, eyes(), world.player.eyes(), to.x, PITCH, Here.extras.in_season(StringName(world.season_seen())) if Here.extras else Extras.NONE)
+	var player := world.player
+	var facing := player.yaw + (YAW_BEHIND if _is_behind else 0.0)
+	var to := Vector2(facing + (0.0 if _is_behind else YAW), orbit.pitch)
+	if is_dressing():
+		var others := Here.extras.in_season(StringName(world.season_seen())) if Here.extras else Extras.NONE
+		var heads := PackedVector3Array(world.others.values().filter(func(one: RemoteAvatar) -> bool: return one.visible).map(func(one: RemoteAvatar) -> Vector3: return one.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE))
+		to = ViewAside.on_them(orbit, eyes(), player.eyes(), Vector3(player.body.x, player.body.y, player.body.z), facing, Vector2(to.x, PITCH), others, heads, Vector2(orbit.yaw, orbit.pitch) if stays else Vector2.INF)
 	orbit.yaw += angle_difference(orbit.yaw, to.x)
 	orbit.pitch = to.y
 

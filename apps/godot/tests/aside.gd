@@ -175,9 +175,9 @@ func _from_the_front(orbit: OrbitCamera) -> void:
 				var eyes := Vector3(x, land.floor_height(x, z), z) + EYES
 				var front := way + PI
 				hidden += int(ViewAside._is_behind_fire(orbit.place_at(eyes, front, MenuView.PITCH), eyes))
-				var to := ViewAside.on_face(orbit, eyes, eyes, front, MenuView.PITCH, none)
+				var to := ViewAside.on_them(orbit, eyes, eyes, eyes - EYES, front, Vector2(front, MenuView.PITCH), none)
 				var at := orbit.place_at(eyes, to.x, to.y)
-				if ViewAside._is_behind_fire(at, eyes) or not ViewAside._has_room(at, eyes, none, none): is_true(false, "their face is hidden at the fire at (%.0f, %.0f), from %d degrees, %.1f m away" % [fire.x, fire.z, turned * 15, away])
+				if ViewAside._is_behind_fire(at, eyes) or not ViewAside._has_room(at, eyes, none, ViewAside._gone_at(at, eyes)): is_true(false, "their face is hidden at the fire at (%.0f, %.0f), from %d degrees, %.1f m away" % [fire.x, fire.z, turned * 15, away])
 				if absf(angle_difference(front, to.x)) > ViewAside.FRONT_MOST + 0.01: is_true(false, "and still seen from the front")
 	is_true(hidden > 40, "the flames would be in front of %d of them" % hidden)
 	var meadow := Vector3.INF
@@ -188,7 +188,7 @@ func _from_the_front(orbit: OrbitCamera) -> void:
 			meadow = at + EYES
 			break
 	is_true(meadow != Vector3.INF, "there's a meadow")
-	is_equal(ViewAside.on_face(orbit, meadow, meadow, 1.0, MenuView.PITCH, none), Vector2(1.0, MenuView.PITCH), "where it's right from the front, as ever")
+	is_equal(ViewAside.on_them(orbit, meadow, meadow, meadow - EYES, 1.0, Vector2(1.0, MenuView.PITCH), none), Vector2(1.0, MenuView.PITCH), "where it's right from the front, as ever")
 
 # All around the fire of everyone's camp, where the server lets people begin, who look at it
 func _where_they_begin(orbit: OrbitCamera) -> void:
