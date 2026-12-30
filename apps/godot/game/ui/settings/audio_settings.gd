@@ -6,6 +6,8 @@ const PERCENT := { "least": 0, "most": 100, "step": 5 }
 const NATURE := { &"wind": "Wind", &"waves": "Waves", &"river": "River", &"rain": "Rain", &"thunder": "Thunder", &"birds": "Birds", &"insects": "Insects" }
 const WORLD := { &"steps": "Steps", &"bell": "Collar bells", &"plants": "Plants", &"water": "Splashing", &"fishing": "Fishing", &"fire": "Fire", &"fireworks": "Fireworks", &"hugs": "Cuddles", &"eating": "Eating" }
 
+const NO_VOICES := "This version has no voice chat yet. You can hear and talk to others when you play in your browser."
+
 static func _volume(label: String, name: StringName, more := {}) -> Dictionary: return SettingsPage.slide(label, name, PERCENT, "%", "", more)
 
 # Turns sounds on and off, one kind at a time
@@ -39,7 +41,7 @@ static func rows() -> Array:
 			H.view(SpeakerSettings) if WindowMode.can_change() else null,
 			SettingsPage.pick("In the background", &"background", { &"all": "Everything", &"messages": "Messages", &"nothing": "Nothing" }, "What you hear from another tab or app. Messages includes voice chat."),
 		]),
-		Rows.group("Voice chat", [
+		Rows.group("Voice chat", [Rows.inset(H.text(NO_VOICES, &"Muted"))]) if not Ui.game.has_voices() else Rows.group("Voice chat", [
 			SettingsPage.switch("Hear and talk to others", &"voice", "With players nearby, and with your party wherever they are." + (" Guests can only listen. Sign in under Account to talk." if is_guest else "")),
 			SettingsPage.slide("How far you hear others", &"hears_until", Settings.VOICE_DISTANCE, " m", "Voices get quieter until then.", { &"is_off": is_off }),
 			SettingsPage.slide("How far others hear you", &"heard_until", Settings.VOICE_DISTANCE, " m", "Nobody further away gets your voice, however far they hear.", { &"is_off": is_silent }),

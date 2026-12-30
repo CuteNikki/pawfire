@@ -60,9 +60,13 @@ func _init(its_session: Session, its_line: VoiceLine = null) -> void:
 
 static func make_line() -> VoiceLine:
 	if OS.has_feature("web"): return VoicePage.new()
-	# Only where the plugin is
-	if ClassDB.class_exists(&"LiveKitRoom"): return load(PROGRAM).new()
-	return VoiceLine.new()
+	if is_possible(): return load(PROGRAM).new()
+	var none := VoiceLine.new()
+	none.carries = false
+	return none
+
+# In programs only where the plugin is, which there isn't for every system
+static func is_possible() -> bool: return OS.has_feature("web") or ClassDB.class_exists(&"LiveKitRoom")
 
 func change(changes: Dictionary) -> void:
 	for name: StringName in USUAL: if changes.has(name): _settings[name] = changes[name]
@@ -218,7 +222,7 @@ func _look() -> void:
 	var shown := {}
 	for chat in _rooms:
 		var one := _rooms[chat]
-		shown[chat] = {} if one.entry.is_empty() else { is_connected = one.is_connected, is_on = one.is_on, listens_only = one.entry.listensOnly, unseen = one.entry.unseen }
+		shown[chat] = {} if one.entry.is_empty() or not line.carries else { is_connected = one.is_connected, is_on = one.is_on, listens_only = one.entry.listensOnly, unseen = one.entry.unseen }
 	if shown == channels: return
 	channels = shown
 	channels_changed.emit()

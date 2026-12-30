@@ -50,6 +50,8 @@ class State extends RefCounted:
 	# How loud everyone is whose voice comes and whose microphone is on, from 0 to 1, without how loud the player has them
 	var levels := {}
 
+# Whether it carries any at all. Where it doesn't, there's nothing to see of the voice chat.
+var carries := true
 # How each room is, by what it's called
 var states: Dictionary[StringName, State] = {}
 # How loud the player is, or below 0 while their microphone is closed, and whether trying it didn't work

@@ -37,6 +37,7 @@ func run() -> void:
 	party()
 	await trying()
 	gone()
+	without()
 	session.free()
 
 func distances() -> void:
@@ -192,6 +193,16 @@ func trying() -> void:
 	line.has_failed = true
 	is_equal(await voice.try_microphone(true), false, "there is none")
 	line.has_failed = false
+
+# Where there's no plugin
+func without() -> void:
+	var none := VoiceLine.new()
+	none.carries = false
+	var silent := Voice.new(session, none)
+	root.add_child(silent)
+	silent.enter(Voice.NEAR, PASS)
+	is_equal(silent.channels[Voice.NEAR], {}, "nothing to see of a voice chat that can't be")
+	silent.free()
 
 func gone() -> void:
 	line.state_of(Voice.NEAR).is_lost = true
