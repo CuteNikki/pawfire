@@ -70,11 +70,40 @@ func run() -> void:
 	await process_frame
 	is_true(not ui.hud.has_wheel(), "and is closed without picking anything")
 	await _sounds(game, ui)
+	await _wheels(ui)
 	await _writes(game, ui)
 	await _stops(game, ui)
 	await _walks_on(ui)
 	await _crouches(game, ui)
 	ui.free()
+
+# The buttons with arrows point at everything in a wheel that can be picked, however many there are
+func _wheels(ui: GameUi) -> void:
+	const WAYS: Array[JoyButton] = [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT]
+	var press := func(button: JoyButton) -> void: for is_down: bool in [true, false]: _button(WHICH, button, is_down)
+	ui.hud.open_wheel(&"emotes")
+	var wheel := ui.hud.wheel()
+	for count in range(2, 10): for off: int in [-1, 0, count - 1]:
+		wheel.entries = range(count).map(func(i: int) -> Dictionary: return Wheels.slice(str(i), str(i), &"hand", i == off))
+		var reached: Array[int] = [-1]
+		for at in reached:
+			for button in WAYS:
+				wheel._pointed = at
+				press.call(button)
+				if wheel._pointed not in reached: reached.append(wheel._pointed)
+		reached.sort()
+		is_equal(reached, [-1] + range(count).filter(func(i: int) -> bool: return i != off), "all of %d, without number %d" % [count, off])
+	wheel.entries = range(4).map(func(i: int) -> Dictionary: return Wheels.slice(str(i), str(i), &"hand"))
+	for i in 4:
+		wheel._pointed = -1
+		press.call(WAYS[i])
+		is_equal(wheel._pointed, i, "with four, each arrow has its own")
+		press.call(WAYS[i])
+		is_equal(wheel._pointed, i, "and stays there")
+		press.call(WAYS[(i + 2) % 4])
+		is_equal(wheel._pointed, (i + 2) % 4, "and across it's the other side")
+	wheel.close()
+	await process_frame
 
 class Run extends Benchmark:
 	var did: Array[String] = []
