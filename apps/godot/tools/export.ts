@@ -1,4 +1,4 @@
-// What tools/play.ts and tools/pair.ts play with: the game as browsers get it, but with the tests, and what goes wrong while it's made.
+// What tools/play.ts plays with: the game as browsers get it, but with the tests, and what goes wrong while it's made.
 // With --release, it's as quick as the real one. With --later, what browsers get once the game runs (game/net/later.gd) really comes
 // later, as it does for players, and isn't there from the beginning.
 import { mkdirSync } from 'node:fs';

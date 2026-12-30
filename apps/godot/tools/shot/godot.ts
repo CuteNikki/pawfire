@@ -1,7 +1,6 @@
-// bun tools/shot/godot.ts '{"name":"fire","camera":[0,3,8],"at":[0,1,0],"time":"evening"}' [res://scene.tscn]: the same
-// picture as tools/shot/pawfire.ts takes, of the Godot version. Saves build/shots/<name>-godot.png, and both next to each other
-// as <name>.png if the other one is there. --no-export takes what was exported last.
-import { existsSync, mkdirSync } from 'node:fs';
+// bun tools/shot/godot.ts '{"name":"fire","camera":[0,3,8],"at":[0,1,0],"time":"evening"}' [res://scene.tscn]: how the game looks
+// from there, as build/shots/<name>.png. --no-export takes what was exported last.
+import { mkdirSync } from 'node:fs';
 import { chromium } from '../../../../branding/src/node_modules/playwright-core';
 import { complete, read, ROOT } from './spec';
 
@@ -48,19 +47,12 @@ for (const given of await read()) {
   await page.goto(`${server.url}index.html`);
   for (let i = 0; i < 300 && !isReady && !isBroken; i++) await Bun.sleep(100);
   if (!isReady) console.log('It never said SHOT: see game/shot.gd');
-  const [mine, theirs, both] = ['-godot', '-pawfire', ''].map((end) => `${ROOT}/build/shots/${given.name}${end}.png`) as [string, string, string];
+  const path = `${ROOT}/build/shots/${given.name}.png`;
   // Only the game itself takes this away, not the scenes for tests
   await page.addStyleTag({ content: '#loading { display: none }' });
-  await page.screenshot({ path: mine });
+  await page.screenshot({ path });
   await page.close();
-  if (existsSync(theirs)) {
-    const sheet = await browser.newPage({ viewport: { width: spec.width * 2, height: spec.height } });
-    const data = async (path: string) => `data:image/png;base64,${Buffer.from(await Bun.file(path).bytes()).toString('base64')}`;
-    await sheet.setContent(`<body style="margin:0;display:flex"><img src="${await data(theirs)}"><img src="${await data(mine)}">`);
-    await sheet.screenshot({ path: both });
-    await sheet.close();
-  }
-  console.log(existsSync(theirs) ? `${both} (left Pawfire, right Godot)` : mine);
+  console.log(path);
 }
 await browser.close();
 await server.stop(true);

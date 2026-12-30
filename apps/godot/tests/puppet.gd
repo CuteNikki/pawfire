@@ -1,5 +1,5 @@
 extends Node
-# What tools/pair.ts does to the game from outside. In the page, `puppet(json)` takes any of these and tells where the player is:
+# What tools, such as tools/shaders/record.ts, do to the game from outside. In the page, `puppet(json)` takes any of these and tells where the player is:
 #   me: { x, z, y, yaw }     puts the player there, on the ground without a `y`
 #   camera: [[x, y, z], [x, y, z], fov]     holds the camera there, looking at the second, or null to let go of it
 #   settings: { season = "fall" }     as in game/ui/settings.gd

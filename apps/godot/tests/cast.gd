@@ -1,6 +1,6 @@
 extends Node3D
-# Characters that stand where they're told to, for tools/pair.ts: `both.cast([...])` puts the same ones into both games. Each goes
-# through its own time in steps of a 60th of a second and then stands still, so that both are seen in the very same moment.
+# Characters that stand where they're told to, for tests/puppet.gd: `puppet({ cast: [...] })` puts them into the game. Each goes
+# through its own time in steps of a 60th of a second and then stands still, so that all are seen in the very same moment.
 #   look, x, z, y, yaw, who, emote, times, dance: { seed, since }     who it is, where and what it does
 #   seconds     how long it has been at it
 #   state: { speed, grounded, ... }     as in `Animal.State`

@@ -54,7 +54,7 @@ func _ready() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP
 	ui.changed.connect(world.stick.look_again)
 	add_child(QualityKeeper.new())
-	# Lets tests put the player and the camera where they want: tools/pair.ts
+	# Lets tests put the player and the camera where they want: tests/puppet.gd
 	if "--puppet" in OS.get_cmdline_user_args(): add_child(load("res://tests/puppet.gd").new(world))
 	if FrameReport.is_wanted(): add_child(FrameReport.new())
 	if SoundLog.is_wanted(): add_child(SoundLog.new())
