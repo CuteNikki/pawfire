@@ -56,6 +56,7 @@ func own_ones() -> void:
 		return all
 	is_equal(sorted.call(Commands.EMOTE_WORDS.keys()), sorted.call(Looks.EMOTES), "a command for each emote")
 	is_equal(sorted.call(Commands.DANCE_WORDS.keys()), sorted.call(Protocol.DANCE_MOVES), "and a word for each dance")
+	for one in Commands.COMMANDS: is_true(not "a dice" in one.about, "/%s: one of them is a die" % one.name)
 	var taken := Commands.ALIASES.keys()
 	for one in Commands.COMMANDS: taken.append_array([one.name, one.short] if one.short else [one.name])
 	for one: String in Commands.EMOTE_WORDS: is_true(not one in taken, "/%s is only an emote" % one)

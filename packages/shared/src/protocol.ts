@@ -219,7 +219,7 @@ export type ClientEvent =
   | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. An `action` is what they do, such as "looks at the stars", for everyone. */
   | { type: 'chat'; text: string; to?: string | undefined; action?: true | undefined }
-  /** Rolls a dice or flips a coin. The server does it, so nobody can pick what comes up. */
+  /** Rolls a die or flips a coin. The server does it, so nobody can pick what comes up. */
   | { type: 'roll'; of: Roll }
   /** They began to write something like that, or stopped again. Sending it does that too. */
   | { type: 'typing'; on: boolean; to?: string | undefined }
