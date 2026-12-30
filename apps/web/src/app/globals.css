@@ -80,7 +80,7 @@
   --meadow-shade: #2c4038;
 }
 
-/* The water above it fades into the footer, without a line in between */
+/* Waves cut off the water above it */
 html:has([data-night]) footer {
   --border: transparent;
 }
@@ -164,6 +164,11 @@ html:has([data-night]) footer {
 @keyframes slide {
   from {
     translate: 100% 0;
+  }
+}
+@keyframes drift {
+  to {
+    translate: -50% 0;
   }
 }
 @keyframes behind {

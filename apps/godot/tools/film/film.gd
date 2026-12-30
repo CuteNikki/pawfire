@@ -50,8 +50,6 @@ var _changed: Array[Resource] = []
 # While they glide: how the game last had them, and how they were put instead
 var _own := {}
 var _put := {}
-# What the water does where the picture is cut off, if it is
-var _glass: ShaderMaterial
 var _slow := 0.0
 var _short := 0.0
 
@@ -86,17 +84,6 @@ func _raise_sea(by: float) -> void:
 	for what: String in ["float depth = ", "float beach = "]: sea.code = sea.code.replace(what, what + "%f + " % by)
 	_changed.append(sea)
 
-# Right in front of the camera, where nothing closer is drawn
-func _put_glass() -> void:
-	_glass = ShaderMaterial.new()
-	_glass.shader = load("res://tools/film/glass.gdshader")
-	var pane := ColorRect.new()
-	pane.material = _glass
-	pane.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var layer := CanvasLayer.new()
-	layer.add_child(pane)
-	root.add_child(layer)
-
 func _wait(steps: int) -> void: for i in steps: await process_frame
 
 func _until(is_so: Callable, what: String) -> void:
@@ -127,7 +114,6 @@ func _make() -> void:
 	if not film.has("plays"): for one: CanvasLayer in root.find_children("*", "CanvasLayer", true, false): one.visible = false
 	stage.put(FilmStage._pose(film.me))
 	if film.has("plays"): world.orbit.yaw = film.me.yaw + PI
-	if film.view.has("glass"): _put_glass()
 	world.heaven.arrive()
 	world.heaven.season_now = SeasonNow.new()
 	var since := 0.0
@@ -175,10 +161,6 @@ func _aim() -> void:
 		heaven.tell("haze_near", view.far * 1.4)
 		heaven.tell("haze_far", view.far * 5.0)
 	if view.has("tide"): world.scene.nature.sea.position.y = view.tide
-	if _glass:
-		var falls: float = (camera.position.y - view.get("tide", 0.0)) / camera.near / tan(deg_to_rad(camera.fov / 2.0))
-		_glass.set_shader_parameter("line", 0.5 + falls / 2.0)
-		_glass.set_shader_parameter("round_now", along / film.loop)
 	if not _is_on:
 		_slow = SharedTime.slow()
 		_short = SharedTime.short()

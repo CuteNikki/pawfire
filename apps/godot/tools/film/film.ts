@@ -111,11 +111,8 @@ const pose = (stage: Stage, x: number, z: number, yaw: number): Pose => ({
 });
 const facing = (x: number, z: number, to: Point) => atan2(to.x - x, to.z - z);
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
-/**
- * From where a scene is seen. Heights are above the floor where the stage is. Everything closer than `near` is cut off, and with `glass` the
- * water ends there too: see glass.gdshader. `tide` is how much higher than usual the sea is, in metres.
- */
-function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number; glass?: boolean; tide?: number } = {}) {
+/** From where a scene is seen. Heights are above the floor where the stage is. `tide` is how much higher than usual the sea is, in metres. */
+function viewOf(stage: Stage, from: Spot, to: Spot, more: { fov?: number; near?: number; tide?: number } = {}) {
   const spot = ([x, y, z]: Spot): Spot => {
     const at = beside(stage, stage.rotation, z, x);
     return [at.x, y, at.z];
@@ -485,7 +482,7 @@ const SCENES: Record<string, () => Film> = {
       seam: 50,
     };
   },
-  /** Two on the side of the dock, looking at the northern lights, with the water standing against glass: the website goes on below it. */
+  /** Two on the side of the dock, looking at the northern lights. On the website, waves cut it off at the bottom. */
   pier() {
     const { dock, about } = openIsland();
     const across = 1.2;
@@ -496,7 +493,7 @@ const SCENES: Record<string, () => Film> = {
     });
     return {
       size: [2560, 1486],
-      trims: [100, 70],
+      trims: [100, 316],
       island: about,
       sky: { season: 'summer', hour: 23, aurora: true, later: 170 },
       guests: [
@@ -504,7 +501,7 @@ const SCENES: Record<string, () => Film> = {
         { look: 'cat/Rose', emote: 'sit', light: true, ...seat(-2.12, -0.12) },
       ],
       me: beside(stage, stage.rotation, -8, 0),
-      view: viewOf(stage, [0, 0.55, -6.4], [0, 0.55, 0], { fov: 60.3, near: 3.2, glass: true, tide: 0.5 }),
+      view: viewOf(stage, [0, 0.55, -6.4], [0, 0.55, 0], { fov: 60.3, tide: 0.5 }),
       waits: 5.5,
       seconds: 8,
       // The sea under northern lights moves a lot, but softly
