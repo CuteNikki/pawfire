@@ -246,6 +246,32 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [annas, again, cleos]) close();
   });
 
+  test('until it is clear who someone is, only their first lines wait, and nobody sees them write', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    await annas.join(null);
+    await Bun.sleep(MOMENT);
+    // They hear back about each one that counts
+    const lines = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+    await sql.begin(async (slow) => {
+      // The database takes its time to say who they are
+      await slow`LOCK TABLE sessions IN ACCESS EXCLUSIVE MODE`;
+      await bens.join(null);
+      for (const text of lines) bens.does({ type: 'chat', text, to: 'nobody' });
+      bens.does({ type: 'typing', on: true });
+      await Bun.sleep(MOMENT);
+      expect([bens.get('whisper-gone'), annas.get('typing')]).toEqual([[], []]);
+    });
+    await until(() => bens.get('whisper-gone').length > 0);
+    // From then on they all do
+    bens.does({ type: 'typing', on: true });
+    bens.does({ type: 'chat', text: 'eight', to: 'nobody' });
+    await until(() => annas.get('typing').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(bens.get('whisper-gone')).toHaveLength(6);
+    for (const { close } of [annas, bens]) close();
+  });
+
   test('whoever signs out is a guest from then on, also on the connection that they had', async () => {
     const [anna, ben] = [await person('anna'), await person('ben')];
     const phone = await elsewhere(ben);
