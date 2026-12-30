@@ -2,6 +2,7 @@
 // Godot only reads from the program's own file, and the plugin. Updates that don't have the same one don't fit: boot/updates.gd.
 // The plugin's files for Macs don't count, as they come and go without the others: a new one changes those for all systems.
 import { resolve } from 'node:path';
+
 import { GODOT } from './godot';
 
 const ROOT = resolve(import.meta.dir, '..');

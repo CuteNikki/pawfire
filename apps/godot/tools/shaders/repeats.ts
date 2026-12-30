@@ -132,7 +132,12 @@ const WAYS: number[] = [
 ];
 /** What some settings are before anyone says anything. */
 const BEFORE: Record<string, readonly unknown[]> = {
-  blendFuncSeparate: [WebGL2RenderingContext.ONE, WebGL2RenderingContext.ZERO, WebGL2RenderingContext.ONE, WebGL2RenderingContext.ZERO],
+  blendFuncSeparate: [
+    WebGL2RenderingContext.ONE,
+    WebGL2RenderingContext.ZERO,
+    WebGL2RenderingContext.ONE,
+    WebGL2RenderingContext.ZERO,
+  ],
   blendEquation: [WebGL2RenderingContext.FUNC_ADD],
   colorMask: [true, true, true, true],
 };
@@ -171,7 +176,8 @@ export const finishedPicture = { isOnlyShown: false };
 
 export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   const all = gl as unknown as Record<string, Call>;
-  const own = <Name extends keyof WebGL2RenderingContext>(name: Name) => (gl[name] as Call).bind(gl) as unknown as WebGL2RenderingContext[Name];
+  const own = <Name extends keyof WebGL2RenderingContext>(name: Name) =>
+    (gl[name] as Call).bind(gl) as unknown as WebGL2RenderingContext[Name];
   /** How many frames were shown, and how much was drawn. */
   let frame = 0;
   let draws = 0;
@@ -218,7 +224,8 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   const [enable, disable] = [own('enable'), own('disable')];
   const turn = (what: number, isOn: boolean) => {
     let setting = switches.get(what);
-    if (!setting) switches.set(what, (setting = newSetting((on) => (on ? enable(what) : disable(what)), [what === gl.DITHER])));
+    if (!setting)
+      switches.set(what, (setting = newSetting((on) => (on ? enable(what) : disable(what)), [what === gl.DITHER])));
     if (setting.wanted[0] !== isOn) want(setting, [isOn]);
   };
   gl.enable = (what) => turn(what, true);
@@ -255,7 +262,11 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     if (!isSame(scissor.wanted, args)) want(scissor, args);
   };
   const clip = navigator.maxTouchPoints ? (gl.getExtension('EXT_clip_control') as ClipControl | null) : null;
-  const upwards = newSetting(((isUp: boolean) => clip?.clipControlEXT(isUp ? clip.LOWER_LEFT_EXT : clip.UPPER_LEFT_EXT, clip.NEGATIVE_ONE_TO_ONE_EXT)) as AnyCall, [true]);
+  const upwards = newSetting(
+    ((isUp: boolean) =>
+      clip?.clipControlEXT(isUp ? clip.LOWER_LEFT_EXT : clip.UPPER_LEFT_EXT, clip.NEGATIVE_ONE_TO_ONE_EXT)) as AnyCall,
+    [true],
+  );
   const turnPage = (isNow: boolean) => {
     if (isNow === isTurned) return;
     isTurned = isNow;
@@ -377,8 +388,7 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     if (to && at === gl.COLOR_ATTACHMENT0) {
       to.colors = picture ?? undefined;
       if (picture) picture.owner = to;
-    }
-    else if (to) (to.depths ??= new Set()).add(at);
+    } else if (to) (to.depths ??= new Set()).add(at);
     attachPicture(target, at, kind, picture, level);
   };
   const drawColors = own('drawBuffers');
@@ -503,7 +513,14 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   let words: Uint32Array = new Uint32Array(0);
   /** Whether a small block has these numbers already. They're kept if not. */
   const holdsAlready = (buffer: WebGLBuffer, data: unknown, from: number, size: number) => {
-    if (!ArrayBuffer.isView(data) || !size || size > SMALL || size % 4 || (data.byteOffset + from) % 4 || !(data instanceof Uint8Array)) {
+    if (
+      !ArrayBuffer.isView(data) ||
+      !size ||
+      size > SMALL ||
+      size % 4 ||
+      (data.byteOffset + from) % 4 ||
+      !(data instanceof Uint8Array)
+    ) {
       buffer.holds = null;
       return false;
     }
@@ -564,7 +581,11 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   };
 
   // --- Shapes
-  const [bindCorners, createCorners, deleteCorners] = [own('bindVertexArray'), own('createVertexArray'), own('deleteVertexArray')];
+  const [bindCorners, createCorners, deleteCorners] = [
+    own('bindVertexArray'),
+    own('createVertexArray'),
+    own('deleteVertexArray'),
+  ];
   const newCorners = (object: WebGLVertexArrayObject | null): Corners => ({
     sources: [],
     triangles: null,
@@ -729,7 +750,15 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     source.divisor = divisor;
     putBack(at, source);
   };
-  const pointTo = (at: number, size: number, kind: number, isShare: boolean, isWhole: boolean, stride: number, from: number) => {
+  const pointTo = (
+    at: number,
+    size: number,
+    kind: number,
+    isShare: boolean,
+    isWhole: boolean,
+    stride: number,
+    from: number,
+  ) => {
     const source = sourceAt(at);
     if (
       source.buffer === numbers &&
@@ -751,7 +780,8 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     source.isWhole = isWhole;
     putBack(at, source);
   };
-  gl.vertexAttribPointer = (at, size, kind, isShare, stride, from) => pointTo(at, size, kind, !!isShare, false, stride, from);
+  gl.vertexAttribPointer = (at, size, kind, isShare, stride, from) =>
+    pointTo(at, size, kind, !!isShare, false, stride, from);
   gl.vertexAttribIPointer = (at, size, kind, stride, from) => pointTo(at, size, kind, false, true, stride, from);
   const deleteBuffer = own('deleteBuffer');
   gl.deleteBuffer = (which) => {
@@ -777,7 +807,10 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
     if (!/^vertexAttribI?\d/.test(name)) continue;
     const before = all[name]!.bind(gl) as AnyCall;
     all[name] = ((at: number, ...others: unknown[]) => {
-      const says = [name, ...others.map((one) => (typeof one === 'object' ? [...(one as Iterable<number>)].join() : one))].join();
+      const says = [
+        name,
+        ...others.map((one) => (typeof one === 'object' ? [...(one as Iterable<number>)].join() : one)),
+      ].join();
       if (same[at]?.says === says) return;
       // What it's said with may be in the memory of the game, which has something else there later
       const kept = others.map((one) => (typeof one === 'object' ? [...(one as Iterable<number>)] : one));
@@ -801,7 +834,10 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   };
   const placeOf = (target: number) => {
     // All six sides of one are the same picture
-    const whole = target >= gl.TEXTURE_CUBE_MAP_POSITIVE_X && target <= gl.TEXTURE_CUBE_MAP_NEGATIVE_Z ? gl.TEXTURE_CUBE_MAP : target;
+    const whole =
+      target >= gl.TEXTURE_CUBE_MAP_POSITIVE_X && target <= gl.TEXTURE_CUBE_MAP_NEGATIVE_Z
+        ? gl.TEXTURE_CUBE_MAP
+        : target;
     const key = unit * 0x10000 + whole;
     let place = places.get(key);
     if (!place) places.set(key, (place = { unit, target: whole, wanted: null, bound: null, isChanged: false }));
@@ -883,7 +919,13 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   const [askFence, forgetFence, awaitFence] = [own('getSyncParameter'), own('deleteSync'), own('clientWaitSync')];
   gl.fenceSync = () => ({ frame }) as unknown as WebGLSync;
   gl.getSyncParameter = (fence: WebGLSync, about: number) =>
-    !isFence(fence) ? askFence(fence, about) : about !== gl.SYNC_STATUS ? null : isDone(fence) ? gl.SIGNALED : gl.UNSIGNALED;
+    !isFence(fence)
+      ? askFence(fence, about)
+      : about !== gl.SYNC_STATUS
+        ? null
+        : isDone(fence)
+          ? gl.SIGNALED
+          : gl.UNSIGNALED;
   gl.deleteSync = (fence) => void (isFence(fence) || forgetFence(fence));
   gl.clientWaitSync = (fence, flags, longest) =>
     !isFence(fence) ? awaitFence(fence, flags, longest) : isDone(fence) ? gl.ALREADY_SIGNALED : gl.TIMEOUT_EXPIRED;
@@ -939,7 +981,13 @@ export function leaveOutRepeats(gl: WebGL2RenderingContext) {
   // The last thing there is to a frame: the finished picture, put onto the page
   const drawCorners = gl.drawArrays.bind(gl);
   gl.drawArrays = (kind, first, count) => {
-    if (clip && finishedPicture.isOnlyShown && !drawnTo && !isTurned && !switches.get(gl.RASTERIZER_DISCARD)?.wanted[0]) {
+    if (
+      clip &&
+      finishedPicture.isOnlyShown &&
+      !drawnTo &&
+      !isTurned &&
+      !switches.get(gl.RASTERIZER_DISCARD)?.wanted[0]
+    ) {
       const shown = places.get(gl.TEXTURE0 * 0x10000 + gl.TEXTURE_2D)?.wanted?.owner;
       if (shown && shown === finished) return;
       finished = shown ?? null;

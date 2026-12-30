@@ -6,16 +6,10 @@
 // for tests that run on a phone.
 import { mkdtempSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
-import {
-  createRandom,
-  EVERYONES_CAMP,
-  Land,
-  landOf,
-  randomLook,
-  SEND_RATE,
-} from '../../../packages/shared/src';
-import { certificateFor } from './certificate';
+
+import { createRandom, EVERYONES_CAMP, Land, landOf, randomLook, SEND_RATE } from '../../../packages/shared/src';
 import { DEVELOPERS, openDatabase, openDiscord, ways } from './accounts';
+import { certificateFor } from './certificate';
 import { openGame } from './files';
 
 const HERE = `${import.meta.dir}/../build`;
@@ -26,7 +20,13 @@ const GAME = 3012 + SHIFT;
 const PORTS = { phones: 5174 + SHIFT, computer: 5175 + SHIFT, database: 5440 + SHIFT };
 const PUBLIC_URL = `http://localhost:${PORTS.computer}`;
 const DATABASE = `pawfire-godot-database${AGAIN}`;
-const VOICE = { signals: 7890 + SHIFT, tcp: 7891 + SHIFT, udp: 7892 + SHIFT, name: `pawfire-godot-voice${AGAIN}`, key: 'test' };
+const VOICE = {
+  signals: 7890 + SHIFT,
+  tcp: 7891 + SHIFT,
+  udp: 7892 + SHIFT,
+  name: `pawfire-godot-voice${AGAIN}`,
+  key: 'test',
+};
 
 // Nobody else gets the secret, which is another one each time
 const secret = crypto.randomUUID() + crypto.randomUUID();
@@ -43,7 +43,18 @@ const config = {
 Bun.spawnSync(['docker', 'rm', '-f', VOICE.name], { stderr: 'ignore', stdout: 'ignore' });
 // On the network of this computer, so its firewall decides who gets in
 Bun.spawn(
-  ['docker', 'run', '--rm', '--name', VOICE.name, '--network', 'host', '-e', 'LIVEKIT_CONFIG', 'livekit/livekit-server:v1.14'],
+  [
+    'docker',
+    'run',
+    '--rm',
+    '--name',
+    VOICE.name,
+    '--network',
+    'host',
+    '-e',
+    'LIVEKIT_CONFIG',
+    'livekit/livekit-server:v1.14',
+  ],
   { env: { ...process.env, LIVEKIT_CONFIG: JSON.stringify(config) }, stdout: 'inherit', stderr: 'inherit' },
 );
 
@@ -51,8 +62,21 @@ const discord = openDiscord();
 // Started in an empty folder, or it would read the settings for developing, with their accounts and their database
 const game = Bun.spawn(['bun', `${PAWFIRE}/apps/server/src/index.ts`], {
   cwd: mkdtempSync(`${tmpdir()}/pawfire-godot-`),
-  env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(GAME), HOST: '127.0.0.1', LIVEKIT_URL: 'ws://voice', LIVEKIT_INSIDE_URL: `ws://127.0.0.1:${VOICE.signals}`, LIVEKIT_API_KEY: VOICE.key, LIVEKIT_API_SECRET: secret,
-    DATABASE_URL: await openDatabase(DATABASE, PORTS.database), PUBLIC_URL, DEVELOPERS, DISCORD_CLIENT_ID: 'test', DISCORD_CLIENT_SECRET: 'test', DISCORD_URL: discord.url.origin,
+  env: {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    PORT: String(GAME),
+    HOST: '127.0.0.1',
+    LIVEKIT_URL: 'ws://voice',
+    LIVEKIT_INSIDE_URL: `ws://127.0.0.1:${VOICE.signals}`,
+    LIVEKIT_API_KEY: VOICE.key,
+    LIVEKIT_API_SECRET: secret,
+    DATABASE_URL: await openDatabase(DATABASE, PORTS.database),
+    PUBLIC_URL,
+    DEVELOPERS,
+    DISCORD_CLIENT_ID: 'test',
+    DISCORD_CLIENT_SECRET: 'test',
+    DISCORD_URL: discord.url.origin,
   },
   stdout: 'inherit',
   stderr: 'inherit',
@@ -94,7 +118,14 @@ class Bot {
     };
     this.socket.onopen = () => {
       const look = randomLook(createRandom(i + 1));
-      say({ type: 'join', name: `${NAMES[i % NAMES.length]} ${i + 1}`, look, camp: null, browser: null, at: placeAt(0) });
+      say({
+        type: 'join',
+        name: `${NAMES[i % NAMES.length]} ${i + 1}`,
+        look,
+        camp: null,
+        browser: null,
+        at: placeAt(0),
+      });
       const from = performance.now();
       const move = () => say({ type: 'move', pose: placeAt((performance.now() - from) / 1000) });
       move();
@@ -102,7 +133,8 @@ class Bot {
       if (i % 6 === 2) say({ type: 'emote', emote: 'sit' });
       this.timer = setInterval(() => {
         if (i % 3 === 0) move();
-        if (Math.random() < 0.02 / SEND_RATE) say({ type: 'chat', text: WORDS[Math.floor(Math.random() * WORDS.length)] });
+        if (Math.random() < 0.02 / SEND_RATE)
+          say({ type: 'chat', text: WORDS[Math.floor(Math.random() * WORDS.length)] });
       }, 1000 / SEND_RATE);
     };
     this.socket.onclose = () => clearInterval(this.timer);
@@ -131,8 +163,10 @@ const websocket: Bun.WebSocketHandler<Link> = {
   open(socket) {
     const { up, waiting, voice } = socket.data;
     up.onopen = () => waiting.splice(0).forEach((message) => up.send(message));
-    up.onmessage = ({ data }) => 
-      void socket.send(typeof data === 'string' ? data.replace('"url":"ws://voice"', `"url":"${voice}"`) : (data as ArrayBuffer));
+    up.onmessage = ({ data }) =>
+      void socket.send(
+        typeof data === 'string' ? data.replace('"url":"ws://voice"', `"url":"${voice}"`) : (data as ArrayBuffer),
+      );
     up.onclose = ({ code, reason }) => socket.close(code >= 4000 ? code : 1011, reason);
   },
   message({ data: { up, waiting } }, given) {
@@ -154,11 +188,18 @@ async function fetchFor(request: Request, self: Bun.Server<Link>) {
     const game = server.headersFor(request);
     // Bun takes headers here, which browsers don't
     const options: Bun.WebSocketOptions = {
-      headers: isVoice ? (Authorization ? { Authorization } : {}) : { Origin: game.get('Origin') ?? '', Cookie: game.get('Cookie') ?? '' },
+      headers: isVoice
+        ? Authorization
+          ? { Authorization }
+          : {}
+        : { Origin: game.get('Origin') ?? '', Cookie: game.get('Cookie') ?? '' },
     };
     const up = new WebSocket(`ws://127.0.0.1:${isVoice ? VOICE.signals : GAME}${pathname}${search}`, options as never);
     up.binaryType = 'arraybuffer';
-    if (self.upgrade(request, { data: { up, waiting: [], voice: `${protocol === 'https:' ? 'wss' : 'ws'}://${host}` } })) return;
+    if (
+      self.upgrade(request, { data: { up, waiting: [], voice: `${protocol === 'https:' ? 'wss' : 'ws'}://${host}` } })
+    )
+      return;
     up.close();
     return new Response(null, { status: 400 });
   }

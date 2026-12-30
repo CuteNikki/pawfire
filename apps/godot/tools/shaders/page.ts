@@ -92,7 +92,16 @@ declare global {
       stops: boolean;
       /** How far those that are coming are, from 0 to 1, for the loading screen. */
       part: number;
-      prepare(season: string, shadows: boolean, scaled: boolean, phone: boolean, dark: boolean, how: How, samples: number, played: boolean): void;
+      prepare(
+        season: string,
+        shadows: boolean,
+        scaled: boolean,
+        phone: boolean,
+        dark: boolean,
+        how: How,
+        samples: number,
+        played: boolean,
+      ): void;
       made(): number;
       /** Whether the game does nothing with its finished picture but show it. */
       onlyShows(isTrue: boolean): void;
@@ -264,11 +273,13 @@ class Compiler {
     gl.shaderSource = (shader, text) => void (shader.text = text);
     gl.compileShader = () => {};
     // Whether it's right shows once it's linked, and to ask earlier would mean to wait
-    gl.getShaderParameter = (shader: WebGLShader, about: number) => (about === gl.COMPILE_STATUS ? true : own.getShaderParameter(shader, about));
+    gl.getShaderParameter = (shader: WebGLShader, about: number) =>
+      about === gl.COMPILE_STATUS ? true : own.getShaderParameter(shader, about);
     gl.attachShader = (program, shader) => void wantedOf(program).shaders.push(shader);
     gl.detachShader = () => {};
     gl.bindAttribLocation = (program, at, name) => void wantedOf(program).places.push([at, name]);
-    gl.transformFeedbackVaryings = (program: WebGLProgram, names: Iterable<string>, mode: number) => void (wantedOf(program).hands = [[...names], mode]);
+    gl.transformFeedbackVaryings = (program: WebGLProgram, names: Iterable<string>, mode: number) =>
+      void (wantedOf(program).hands = [[...names], mode]);
     gl.linkProgram = (program) => this.link(program, wantedOf(program));
     gl.deleteProgram = (program) => {
       if (program?.ready && !program.ready.isStandIn) {
@@ -282,7 +293,11 @@ class Compiler {
       const before = all[name]!.bind(gl);
       all[name] = (program, ...others) => before(program?.ready ?? program, ...others);
     }
-    const [locate, put, number] = [gl.getUniformLocation.bind(gl), gl.uniformBlockBinding.bind(gl), gl.uniform1i.bind(gl)];
+    const [locate, put, number] = [
+      gl.getUniformLocation.bind(gl),
+      gl.uniformBlockBinding.bind(gl),
+      gl.uniform1i.bind(gl),
+    ];
     const numbers = gl.uniform1iv.bind(gl) as (...args: unknown[]) => void;
     gl.getUniformLocation = (program, name) => {
       const place = locate(program, name);
@@ -294,7 +309,12 @@ class Compiler {
       number(place, unit);
     };
     // Godot says it this way for the pictures of materials, one at a time
-    gl.uniform1iv = (place: WebGLUniformLocation | null, units: Iterable<number> | ArrayLike<number>, from = 0, count = 0) => {
+    gl.uniform1iv = (
+      place: WebGLUniformLocation | null,
+      units: Iterable<number> | ArrayLike<number>,
+      from = 0,
+      count = 0,
+    ) => {
       if (place) place.unit = (units as ArrayLike<number>)[from];
       numbers(place, units, from, count);
     };
@@ -427,7 +447,12 @@ class Compiler {
     if (!sync) return;
     gl.flush();
     const until = performance.now() + RESTS;
-    while (performance.now() < until && !gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) await pause(LOOKS);
+    while (
+      performance.now() < until &&
+      !gl.isContextLost() &&
+      gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED
+    )
+      await pause(LOOKS);
     gl.deleteSync(sync);
   }
 
@@ -438,7 +463,11 @@ class Compiler {
 
   /** How many of those that the game had to make aren't among these. Takes a moment. */
   unknown(programs: readonly Program[]) {
-    const known = new Set(programs.map(({ vertex, fragment, places, hands }) => keyOf(this.textOf(vertex), this.textOf(fragment), places, hands)));
+    const known = new Set(
+      programs.map(({ vertex, fragment, places, hands }) =>
+        keyOf(this.textOf(vertex), this.textOf(fragment), places, hands),
+      ),
+    );
     return [...this.made].filter((key) => !known.has(key)).length;
   }
 
@@ -483,7 +512,11 @@ interface Taken {
 /** Enough for three corners of any shape, in bytes. */
 const ZEROS = 1024;
 /** What pictures are made of whose kind only says which numbers they have. */
-const EXACT: Record<number, number> = { [WebGL.RGBA]: WebGL.RGBA8, [WebGL.RGB]: WebGL.RGB8, [WebGL.DEPTH_COMPONENT]: WebGL.DEPTH_COMPONENT24 };
+const EXACT: Record<number, number> = {
+  [WebGL.RGBA]: WebGL.RGBA8,
+  [WebGL.RGB]: WebGL.RGB8,
+  [WebGL.DEPTH_COMPONENT]: WebGL.DEPTH_COMPONENT24,
+};
 
 /**
  * Draws nothing with a program, once. Drivers only finish one when it's first drawn with, however long ago it was linked, and everything
@@ -570,7 +603,8 @@ class Warmer {
     for (let i = 0; i < count(gl.ACTIVE_UNIFORMS); i++) {
       const uniform = gl.getActiveUniform(program, i);
       const kind = uniform && SAMPLERS[uniform.type];
-      if (uniform && kind !== undefined && kind !== null) taken.pictures.push({ name: uniform.name, size: uniform.size, kind });
+      if (uniform && kind !== undefined && kind !== null)
+        taken.pictures.push({ name: uniform.name, size: uniform.size, kind });
     }
     for (let i = 0; i < count(gl.ACTIVE_ATTRIBUTES); i++) {
       const { name, type } = gl.getActiveAttrib(program, i)!;
@@ -613,7 +647,8 @@ class Warmer {
       for (const { at, type } of taken.corners) {
         gl.enableVertexAttribArray(at);
         gl.vertexAttribDivisor(at, 0);
-        if (INTS.includes(type) || UINTS.includes(type)) gl.vertexAttribIPointer(at, 4, INTS.includes(type) ? gl.INT : gl.UNSIGNED_INT, 0, 0);
+        if (INTS.includes(type) || UINTS.includes(type))
+          gl.vertexAttribIPointer(at, 4, INTS.includes(type) ? gl.INT : gl.UNSIGNED_INT, 0, 0);
         else gl.vertexAttribPointer(at, 4, gl.FLOAT, false, 0, 0);
       }
       this.draw(program, taken);
@@ -622,7 +657,12 @@ class Warmer {
 
   private readonly done = new WeakMap<WebGLProgram, Set<string>>();
   /** The way it's drawn with, but with so many samples if there are any. Returns false if that has happened already. */
-  warmFor(program: WebGLProgram, number: number, [sources, [colors, others, recorded], blend, mask, coverage]: Way, wanted: number) {
+  warmFor(
+    program: WebGLProgram,
+    number: number,
+    [sources, [colors, others, recorded], blend, mask, coverage]: Way,
+    wanted: number,
+  ) {
     const { gl } = this;
     const samples = recorded && Math.min(wanted, this.smoothest);
     const key = `${number} ${samples}`;
@@ -708,7 +748,8 @@ window.pawfireShaders = {
   areComing: false,
   stops: false,
   part: 0,
-  prepare: (season, shadows, scaled, phone, dark, how, samples, played) => void prepare({ season, shadows, scaled, phone, dark, samples, played }, how),
+  prepare: (season, shadows, scaled, phone, dark, how, samples, played) =>
+    void prepare({ season, shadows, scaled, phone, dark, samples, played }, how),
   made: () => 0,
   onlyShows: (isTrue) => void (finishedPicture.isOnlyShown = isTrue),
   about: () => ({ count: 0, took: 0, longest: 0, unknown: 0 }),
@@ -748,7 +789,8 @@ async function fetchAll(path: string): Promise<Blob | null> {
 
 async function load() {
   const file = fetchAll(window.pawfireFiles?.[FILE] ?? FILE);
-  if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+  if (document.readyState === 'loading')
+    await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   const gl = document.querySelector('canvas')?.getContext('webgl2', ATTRIBUTES);
   if (!gl) return null;
   const compiler = new Compiler(gl, leaveOutRepeats(gl));
@@ -801,7 +843,8 @@ async function prepare(look: Look, how: How, isAhead = false) {
     const tell = () => (window.pawfireShaders.part = done++ / (count * 2));
     const make = async (program: Program) => {
       tell();
-      if (all.compiler.begin(program)) await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : program.rare ? AT_ONCE_SELDOM : AT_ONCE);
+      if (all.compiler.begin(program))
+        await all.compiler.wait(how === 'gently' ? AT_ONCE_GENTLY : program.rare ? AT_ONCE_SELDOM : AT_ONCE);
       // Whatever was asked for since then takes these too
       if (mine !== round || performance.now() < until) return;
       await pause();
@@ -829,7 +872,9 @@ async function prepare(look: Look, how: How, isAhead = false) {
       }
     }
     all.compiler.about.took += performance.now() - from;
-    performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}: ${how}`);
+    performance.mark(
+      `shaders for ${look.season}${look.shadows ? '' : ' without shadows'}${look.scaled ? ', scaled' : ''}: ${how}`,
+    );
   } catch {
     // Then the game makes them by itself
   } finally {

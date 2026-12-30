@@ -118,10 +118,13 @@
 
   // Only some browsers tell, none of them Safari
   let battery = null;
-  navigator.getBattery?.().then((found) => {
-    battery = found;
-    listen(found, 'chargingchange', () => (found.charging ? 'it was plugged in' : 'it was unplugged'));
-  }, () => {});
+  navigator.getBattery?.().then(
+    (found) => {
+      battery = found;
+      listen(found, 'chargingchange', () => (found.charging ? 'it was plugged in' : 'it was unplugged'));
+    },
+    () => {},
+  );
   let pressure = '';
   let presses = null;
   try {
@@ -140,8 +143,14 @@
   if (own) {
     const program = own.createProgram();
     for (const [kind, text] of [
-      [own.VERTEX_SHADER, 'uniform vec4 a; uniform vec4 b; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * b.xy + a.xy, 0, 1); }'],
-      [own.FRAGMENT_SHADER, 'precision highp float; uniform vec4 b; out vec4 c; void main() { c = vec4(fract(sin(gl_FragCoord.x * b.z) * 43758.5), b.w, 0.5, 1); }'],
+      [
+        own.VERTEX_SHADER,
+        'uniform vec4 a; uniform vec4 b; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * b.xy + a.xy, 0, 1); }',
+      ],
+      [
+        own.FRAGMENT_SHADER,
+        'precision highp float; uniform vec4 b; out vec4 c; void main() { c = vec4(fract(sin(gl_FragCoord.x * b.z) * 43758.5), b.w, 0.5, 1); }',
+      ],
     ]) {
       const shader = own.createShader(kind);
       own.shaderSource(shader, `#version 300 es\n${text}`);
@@ -176,8 +185,14 @@
   if (chip) {
     const program = chip.createProgram();
     for (const [kind, text] of [
-      [chip.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0, 1); }'],
-      [chip.FRAGMENT_SHADER, 'precision highp float; uniform int rounds; out vec4 c; void main() { vec4 a = gl_FragCoord.xyxy * 0.001; for (int i = 0; i < rounds; i++) a = a * a.yzwx * 0.5 + 0.3; c = a; }'],
+      [
+        chip.VERTEX_SHADER,
+        'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0, 1); }',
+      ],
+      [
+        chip.FRAGMENT_SHADER,
+        'precision highp float; uniform int rounds; out vec4 c; void main() { vec4 a = gl_FragCoord.xyxy * 0.001; for (int i = 0; i < rounds; i++) a = a * a.yzwx * 0.5 + 0.3; c = a; }',
+      ],
     ]) {
       const shader = chip.createShader(kind);
       chip.shaderSource(shader, `#version 300 es\n${text}`);
@@ -244,7 +259,14 @@
     news() {
       lookAwake();
       for (const name of window.pawfireShaders?.late() ?? []) say(`a shader was only made now: ${name}`);
-      const found = { ...latest, waits: frames ? waited / frames : 0, frames, events: events.splice(0), pressure, battery: battery?.level ?? -1 };
+      const found = {
+        ...latest,
+        waits: frames ? waited / frames : 0,
+        frames,
+        events: events.splice(0),
+        pressure,
+        battery: battery?.level ?? -1,
+      };
       frames = waited = 0;
       return JSON.stringify(found);
     },

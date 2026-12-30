@@ -2,7 +2,10 @@
 // there is to catch, and food before and after each bite. Writes raw/doing/doing.json and doing.bin, for doing.gd to turn into
 // made/doing/*.res. Styles only differ in their colors, so each kind is one shape with numbers of colors, and a list of those.
 import { mkdirSync } from 'node:fs';
-Reflect.set(globalThis, 'document', { createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }) });
+
+Reflect.set(globalThis, 'document', {
+  createElement: () => ({ getContext: () => null, style: {}, append() {}, classList: { add() {}, toggle() {} } }),
+});
 const PAWFIRE = `${import.meta.dir}/../../../..`;
 const G = `${import.meta.dir}/original/game`;
 const OUT = `${import.meta.dir}/../../raw/doing`;
@@ -11,7 +14,13 @@ const three = `${import.meta.dir}/../node_modules/three`;
 const THREE = await import(`${three}/build/three.module.js`);
 const { MeshoptSimplifier } = await import(`${three}/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;
-const { CATCHES, FOODS, STYLES = 60, randomLook, createRandom } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
+const {
+  CATCHES,
+  FOODS,
+  STYLES = 60,
+  randomLook,
+  createRandom,
+} = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 const { Cat } = await import(`${G}/cat.ts`);
 const { Lamp } = await import(`${G}/lamp.ts`);
 const { Angler } = await import(`${G}/fishing.ts`);
@@ -21,7 +30,12 @@ const { makeShoe } = await import(`${G}/shoes.ts`);
 const { STICK_COLOR } = await import(`${G}/wood.ts`);
 
 /** The same numbers as in game/doing/held.gdshaderinc. */
-const PLAIN = 0, INSIDE = 1, LINE = 2, SKIN = 3, LACE = 4, LACE_LINE = 5;
+const PLAIN = 0,
+  INSIDE = 1,
+  LINE = 2,
+  SKIN = 3,
+  LACE = 4,
+  LACE_LINE = 5;
 /** How far off fewer triangles may be, as a share of how long something is, and how much a normal and a color matter for that. */
 const OFF = { surface: 0.0016, line: 0.003 };
 const MATTERS = { normal: 0.004, color: 0.1 };
@@ -30,17 +44,53 @@ const FEW = 400;
 const EDIBLE = ['minnow', 'perch', 'mackerel', 'tuna'];
 /** Where each color of a skin can be found: how far along it, and how far up. */
 const SKINS: Record<string, [number, number][]> = {
-  minnow: [[0, 0.5], [0, 0.2], [0, -0.5]],
-  perch: [[0, 0], [0.3, 0], [0, -0.7]],
-  mackerel: [[0, 0.3], [0.2, 0.3], [0, -0.3]],
-  clownfish: [[0.1, 0], [0.42, 0], [0.53, 0]],
-  pufferfish: [[0.17, 0.17], [0, 0], [0, -0.5]],
-  tuna: [[0, 0.5], [0, 0.08], [0, -0.3]],
-  goldfish: [[0.112, 0.13], [0, 0], [0, -0.6]],
+  minnow: [
+    [0, 0.5],
+    [0, 0.2],
+    [0, -0.5],
+  ],
+  perch: [
+    [0, 0],
+    [0.3, 0],
+    [0, -0.7],
+  ],
+  mackerel: [
+    [0, 0.3],
+    [0.2, 0.3],
+    [0, -0.3],
+  ],
+  clownfish: [
+    [0.1, 0],
+    [0.42, 0],
+    [0.53, 0],
+  ],
+  pufferfish: [
+    [0.17, 0.17],
+    [0, 0],
+    [0, -0.5],
+  ],
+  tuna: [
+    [0, 0.5],
+    [0, 0.08],
+    [0, -0.3],
+  ],
+  goldfish: [
+    [0.112, 0.13],
+    [0, 0],
+    [0, -0.6],
+  ],
 };
 
 type Color = [number, number, number];
-interface Corner { at: number[]; normal: number[]; color: Color; kind: number; u: number; v: number; more?: number[] }
+interface Corner {
+  at: number[];
+  normal: number[];
+  color: Color;
+  kind: number;
+  u: number;
+  v: number;
+  more?: number[];
+}
 type Shape = { corners: Corner[]; index: number[] };
 const empty = (): Shape => ({ corners: [], index: [] });
 const join = (...shapes: Shape[]) => {
@@ -67,12 +117,25 @@ function read(geometry: any, kind: number | ((u: number, v: number) => number), 
     const way = spot.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize().toArray();
     const paint: Color = color ? [color.getX(i), color.getY(i), color.getZ(i)] : [0, 0, 0];
     const [u, v] = uv ? [uv.getX(i), uv.getY(i)] : [0, 0];
-    const name = [...at.map((n: number) => Math.round(n * 1e5)), ...way.map((n: number) => Math.round(n * 50)), ...paint.map((n: number) => Math.round(n * 1e4)), Math.round(u * 1e4), Math.round(v * 1e4)].join();
+    const name = [
+      ...at.map((n: number) => Math.round(n * 1e5)),
+      ...way.map((n: number) => Math.round(n * 50)),
+      ...paint.map((n: number) => Math.round(n * 1e4)),
+      Math.round(u * 1e4),
+      Math.round(v * 1e4),
+    ].join();
     let number = known.get(name);
     if (number === undefined) {
       const own = typeof kind === 'number' ? kind : kind(u, v);
       known.set(name, (number = shape.corners.length));
-      shape.corners.push({ at, normal: way, color: paint, kind: own, u: own === SKIN ? u * 2 - 1 : 0, v: own === SKIN ? v * 2 - 1 : 0 });
+      shape.corners.push({
+        at,
+        normal: way,
+        color: paint,
+        kind: own,
+        u: own === SKIN ? u * 2 - 1 : 0,
+        v: own === SKIN ? v * 2 - 1 : 0,
+      });
     }
     shape.index.push(number);
   }
@@ -85,11 +148,27 @@ function simpler(shape: Shape, long: number, off: number): Shape {
   const position = Float32Array.from(shape.corners.flatMap(({ at }) => at));
   const looks = Float32Array.from(shape.corners.flatMap(({ normal, color, u, v }) => [...normal, ...color, u, v]));
   const scale = MeshoptSimplifier.getScale(position, 3);
-  const weights = [...Array(3).fill((MATTERS.normal * long) / scale), ...Array(3).fill((MATTERS.color * long) / scale), 0.02, 0.02];
+  const weights = [
+    ...Array(3).fill((MATTERS.normal * long) / scale),
+    ...Array(3).fill((MATTERS.color * long) / scale),
+    0.02,
+    0.02,
+  ];
   const isLine = shape.corners[0]!.kind === LINE;
   const [index] = isLine
     ? MeshoptSimplifier.simplify(Uint32Array.from(shape.index), position, 3, 0, off * long, ['ErrorAbsolute'])
-    : MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(shape.index), position, 3, looks, 8, weights, null, 0, off * long, ['ErrorAbsolute']);
+    : MeshoptSimplifier.simplifyWithAttributes(
+        Uint32Array.from(shape.index),
+        position,
+        3,
+        looks,
+        8,
+        weights,
+        null,
+        0,
+        off * long,
+        ['ErrorAbsolute'],
+      );
   const used = new Map<number, number>();
   const kept = empty();
   for (const i of index) {
@@ -104,7 +183,10 @@ function simpler(shape: Shape, long: number, off: number): Shape {
 
 /** A mesh and the line around it. */
 const outlined = (mesh: any, long: number, kind: Parameters<typeof read>[1] = PLAIN, move?: any) =>
-  join(simpler(read(mesh.geometry, kind, move), long, OFF.surface), simpler(read(mesh.children[0].geometry, LINE, move), long, OFF.line));
+  join(
+    simpler(read(mesh.geometry, kind, move), long, OFF.surface),
+    simpler(read(mesh.children[0].geometry, LINE, move), long, OFF.line),
+  );
 
 const parts: Uint8Array[] = [];
 let size = 0;
@@ -114,7 +196,10 @@ const put = (values: Float32Array | Uint32Array) => {
   size += values.byteLength;
   return { at, count: values.length };
 };
-const files: Record<string, { shapes: Record<string, unknown>; palettes: Record<string, number[][]>; info: Record<string, unknown> }> = {};
+const files: Record<
+  string,
+  { shapes: Record<string, unknown>; palettes: Record<string, number[][]>; info: Record<string, unknown> }
+> = {};
 const slotOf = (color: Color, slots: string[]) => {
   const name = color.map((n) => n.toFixed(4)).join();
   if (!slots.includes(name)) slots.push(name);
@@ -141,7 +226,14 @@ function writePlain(file: string, name: string, shape: Shape) {
   files[file]!.palettes[name] = [slots.flatMap((slot) => slot.split(',').map(Number))];
 }
 /** One that has other colors in each style. `colors` gives those of every corner of the unchanged shape in a style. */
-function writeStyles(file: string, name: string, shape: Shape, tables: Map<string, Color>[], skins: Color[][], others: Record<string, Shape> = {}) {
+function writeStyles(
+  file: string,
+  name: string,
+  shape: Shape,
+  tables: Map<string, Color>[],
+  skins: Color[][],
+  others: Record<string, Shape> = {},
+) {
   // Two corners have the same number if they have the same colors in every style
   const all: string[] = [];
   const palette = tables.map((_, style) => (skins[style] ?? []).map((color) => color));
@@ -168,18 +260,29 @@ const lamp = new Lamp(cat, look);
 writePlain('tools', 'lantern', outlined(lamp.kinds.lantern.children[0], 0.25));
 writePlain('tools', 'torch', join(...lamp.kinds.torch.children.toReversed().map((mesh: any) => outlined(mesh, 0.4))));
 const angler = new Angler(cat, () => {});
-writePlain('tools', 'rod', join(...angler.parts.map((part: any, i: number) => {
-  const piece = outlined(part.children[0], 1);
-  for (const corner of piece.corners) corner.u = i;
-  return piece;
-})));
+writePlain(
+  'tools',
+  'rod',
+  join(
+    ...angler.parts.map((part: any, i: number) => {
+      const piece = outlined(part.children[0], 1);
+      for (const corner of piece.corners) corner.u = i;
+      return piece;
+    }),
+  ),
+);
 writePlain('tools', 'bobber', outlined(angler.bobber, 0.11));
 {
   // As in skewer.ts, but it doesn't have to be wet in some of its parts
   const [length, behind, thick, thin] = [0.8, 0.13, 0.013, 0.008];
   const { painted } = await import(`${G}/painted.ts`);
   const { outlined: drawn } = await import(`${G}/toon.ts`);
-  const stick = painted(new THREE.CylinderGeometry(thin, thick, length + behind, 7).rotateX(Math.PI / 2).translate(0, 0, (length - behind) / 2), STICK_COLOR);
+  const stick = painted(
+    new THREE.CylinderGeometry(thin, thick, length + behind, 7)
+      .rotateX(Math.PI / 2)
+      .translate(0, 0, (length - behind) / 2),
+    STICK_COLOR,
+  );
   writePlain('tools', 'stick', outlined(drawn(stick, null, undefined, true), 1));
 }
 
@@ -203,7 +306,9 @@ function stylesOf(kind: string, first: number, step: number) {
       const { data, width } = prize.picture.image;
       const pixel = (place: number) => Math.floor(((place + 1) / 2) * width);
       const at = (pixel(up) * width + pixel(along)) * 4;
-      return new THREE.Color().setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, THREE.SRGBColorSpace).toArray();
+      return new THREE.Color()
+        .setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, THREE.SRGBColorSpace)
+        .toArray();
     });
     const lace = prize.ends[0] ? prize.materials[1].color.toArray() : null;
     if (lace) table.set('lace', lace);
@@ -227,7 +332,15 @@ function laceOf({ at, length, thickness }: any, number: number, kind: number): S
       const along = (i / (POINTS - 1)) * length;
       // It ends in a point
       const thick = i === POINTS - 1 ? 0 : thickness;
-      shape.corners.push({ at: [Math.cos(turn) * thick, -along, Math.sin(turn) * thick], normal: [Math.cos(turn), 0, Math.sin(turn)], color: [-1, -1, -1], kind, u: number, v: along, more: [...at, thick] });
+      shape.corners.push({
+        at: [Math.cos(turn) * thick, -along, Math.sin(turn) * thick],
+        normal: [Math.cos(turn), 0, Math.sin(turn)],
+        color: [-1, -1, -1],
+        kind,
+        u: number,
+        v: along,
+        more: [...at, thick],
+      });
       if (i === POINTS - 1) continue;
       const [a, b] = [i * SIDES + side, i * SIDES + ((side + 1) % SIDES)];
       shape.index.push(a, b, a + SIDES, b, b + SIDES, a + SIDES);
@@ -244,8 +357,17 @@ for (const kind of CATCHES) {
       const { tables, skins } = stylesOf(kind, first, 3);
       for (const table of tables) if (table.has('lace')) table.set('-1.0000,-1.0000,-1.0000', table.get('lace')!);
       const shoe = makeShoe(first);
-      const laces = shoe.loose.flatMap((loose: any, i: number) => [laceOf(loose, i, LACE), laceOf(loose, i, LACE_LINE)]);
-      writeStyles('boots', name, join(outlined(prize.mesh, 1, PLAIN, new THREE.Matrix4().makeScale(x, x, x)), ...laces), tables, skins);
+      const laces = shoe.loose.flatMap((loose: any, i: number) => [
+        laceOf(loose, i, LACE),
+        laceOf(loose, i, LACE_LINE),
+      ]);
+      writeStyles(
+        'boots',
+        name,
+        join(outlined(prize.mesh, 1, PLAIN, new THREE.Matrix4().makeScale(x, x, x)), ...laces),
+        tables,
+        skins,
+      );
     }
     continue;
   }
@@ -253,7 +375,12 @@ for (const kind of CATCHES) {
   const long = 0.16 + size / 115;
   const { tables, skins } = stylesOf(kind, 0, 1);
   const prize = new Prize({ kind, style: 0, size });
-  const whole = outlined(prize.mesh, 1, prize.picture ? isSkin : PLAIN, new THREE.Matrix4().makeScale(1 / long, 1 / long, 1 / long));
+  const whole = outlined(
+    prize.mesh,
+    1,
+    prize.picture ? isSkin : PLAIN,
+    new THREE.Matrix4().makeScale(1 / long, 1 / long, 1 / long),
+  );
   const others: Record<string, Shape> = {};
   if (EDIBLE.includes(kind)) {
     const morsel = new Morsel({ kind, style: 0, size });
@@ -261,7 +388,11 @@ for (const kind of CATCHES) {
       morsel.bitten(bites);
       const [outside, inside, line] = morsel.rest.children.map((mesh: any) => mesh.geometry);
       const smaller = new THREE.Matrix4().makeScale(1 / long, 1 / long, 1 / long);
-      others[`${kind}-${bites}`] = join(simpler(read(outside, isSkin, smaller), 1, OFF.surface), simpler(read(inside, INSIDE, smaller), 1, OFF.surface * 1.5), simpler(read(line, LINE, smaller), 1, OFF.line));
+      others[`${kind}-${bites}`] = join(
+        simpler(read(outside, isSkin, smaller), 1, OFF.surface),
+        simpler(read(inside, INSIDE, smaller), 1, OFF.surface * 1.5),
+        simpler(read(line, LINE, smaller), 1, OFF.line),
+      );
     }
   }
   const file = kind === 'blahaj' ? 'blahaj' : 'fish';
@@ -283,13 +414,28 @@ for (const food of FOODS) {
   for (const bites of [1, 2]) {
     morsel.bitten(bites);
     const [outside, inside, line] = morsel.rest.children.map((mesh: any) => mesh.geometry);
-    all.push(join(simpler(read(outside, PLAIN), length * more, OFF.surface * 2), simpler(read(inside, INSIDE), length, OFF.surface * 3), simpler(read(line, LINE), length * more, OFF.line * 1.5)));
+    all.push(
+      join(
+        simpler(read(outside, PLAIN), length * more, OFF.surface * 2),
+        simpler(read(inside, INSIDE), length, OFF.surface * 3),
+        simpler(read(line, LINE), length * more, OFF.line * 1.5),
+      ),
+    );
   }
-  all.forEach((shape, bites) => write('foods', bites ? `${food}-${bites}` : food, shape, shape.corners.map(({ color, kind }) => (kind === LINE ? 0 : slotOf(color, slots)))));
+  all.forEach((shape, bites) =>
+    write(
+      'foods',
+      bites ? `${food}-${bites}` : food,
+      shape,
+      shape.corners.map(({ color, kind }) => (kind === LINE ? 0 : slotOf(color, slots))),
+    ),
+  );
   files.foods!.palettes[food] = [slots.flatMap((slot) => slot.split(',').map(Number))];
   files.foods!.info[food] = length;
 }
-for (const { palettes } of Object.values(files)) for (const [name, styles] of Object.entries(palettes)) console.log(name, styles.length, 'styles of', styles[0]!.length / 3, 'colors');
+for (const { palettes } of Object.values(files))
+  for (const [name, styles] of Object.entries(palettes))
+    console.log(name, styles.length, 'styles of', styles[0]!.length / 3, 'colors');
 await Bun.write(`${OUT}/doing.bin`, new Blob(parts as BlobPart[]));
 await Bun.write(`${OUT}/doing.json`, JSON.stringify(files));
 console.log((size / 1e6).toFixed(1), 'MB');

@@ -2,6 +2,7 @@
 // code 1 if one of them failed. Without names it's all of them, with those on a server of their own. What each has said is in build/tests.
 import { mkdirSync, readdirSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
+
 import { GODOT } from './godot';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -15,12 +16,16 @@ const PART_OF_ANOTHER = ['messages'];
 
 const options = process.argv.slice(2);
 const names = options.filter((one) => !one.startsWith('--'));
-const jobs = Number(options.find((one) => one.startsWith('--jobs='))?.slice('--jobs='.length)) || Math.ceil(availableParallelism() / 2);
+const jobs =
+  Number(options.find((one) => one.startsWith('--jobs='))?.slice('--jobs='.length)) ||
+  Math.ceil(availableParallelism() / 2);
 
 /** What can be started by itself: the others in the folder are parts that tests share. */
 async function findTests() {
   const found: string[] = [];
-  for (const file of readdirSync(`${ROOT}tests`).filter((one) => one.endsWith('.gd')).toSorted()) {
+  for (const file of readdirSync(`${ROOT}tests`)
+    .filter((one) => one.endsWith('.gd'))
+    .toSorted()) {
     const code = await Bun.file(`${ROOT}tests/${file}`).text();
     const isAbstract = code.startsWith('@abstract');
     if (!isAbstract && /^extends (SceneTree|"res:\/\/tests\/)/m.test(code)) found.push(file.slice(0, -'.gd'.length));
@@ -37,7 +42,8 @@ async function run(name: string) {
   const log = Bun.file(`${LOGS}/${name}.log`);
   // Settings and characters of whoever plays on this computer are left alone
   const env = { ...process.env, GODOT, XDG_DATA_HOME: `${tmpdir()}/pawfire-tests/${name}` };
-  const code = await Bun.spawn(command, { cwd: ROOT, env, stdin: 'ignore', stdout: log, stderr: log, timeout: LONGEST }).exited;
+  const code = await Bun.spawn(command, { cwd: ROOT, env, stdin: 'ignore', stdout: log, stderr: log, timeout: LONGEST })
+    .exited;
   const said = (await log.text()).split('\n').filter((line) => / right, |wrong:|SCRIPT ERROR/.test(line));
   const seconds = Math.round((performance.now() - began) / 1000);
   console.log(`${code === 0 ? 'ok    ' : 'FAILED'} ${name} (${seconds} s) ${said.at(-1)?.trim().slice(0, 140) ?? ''}`);
@@ -50,7 +56,8 @@ if (unknown.length > 0) throw new Error(`No such test: ${unknown.join(', ')}`);
 
 mkdirSync(LOGS, { recursive: true });
 // What the server's rules say, for the tests to compare with
-const written = await Bun.spawn(['bun', 'tools/compare/all.ts'], { cwd: ROOT, stdout: 'inherit', stderr: 'inherit' }).exited;
+const written = await Bun.spawn(['bun', 'tools/compare/all.ts'], { cwd: ROOT, stdout: 'inherit', stderr: 'inherit' })
+  .exited;
 if (written !== 0) throw new Error('tools/compare/all.ts failed');
 
 const waiting = names.length > 0 ? names : known;
@@ -61,5 +68,7 @@ await Promise.all(
     for (let name = waiting.shift(); name; name = waiting.shift()) if (!(await run(name))) failed.push(name);
   }),
 );
-console.log(failed.length > 0 ? `${failed.length} of ${count} failed: ${failed.toSorted().join(', ')}` : `All ${count} are right`);
+console.log(
+  failed.length > 0 ? `${failed.length} of ${count} failed: ${failed.toSorted().join(', ')}` : `All ${count} are right`,
+);
 process.exit(failed.length > 0 ? 1 : 0);

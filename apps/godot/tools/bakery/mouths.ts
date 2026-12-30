@@ -5,10 +5,10 @@ const { mouthLayers, MOUTH_SHAPES } = await import(`${import.meta.dir}/original/
 const { MOUTHS } = await import(`${PAWFIRE}/packages/shared/src/looks.ts`);
 
 const layers = Object.fromEntries(
-	[...MOUTHS, 'teeth'].map((kind: string) => [
-		kind,
-		Object.fromEntries(MOUTH_SHAPES.map((shape: string) => [shape, mouthLayers(shape, kind)])),
-	]),
+  [...MOUTHS, 'teeth'].map((kind: string) => [
+    kind,
+    Object.fromEntries(MOUTH_SHAPES.map((shape: string) => [shape, mouthLayers(shape, kind)])),
+  ]),
 );
 await Bun.write(`${import.meta.dir}/../../raw/characters/mouths.json`, JSON.stringify(layers));
 console.log(`${Object.keys(layers).length} mouths in ${MOUTH_SHAPES.length} shapes`);

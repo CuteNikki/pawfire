@@ -14,7 +14,10 @@ const HIDDEN = /(^|\/)\./;
 /** Whether a browser takes that: `gzip, br;q=0` is gzip only. */
 export function takes(accepted: string | null, encoding: string) {
   return (accepted ?? '').split(',').some((one) => {
-    const [name, ...parameters] = one.trim().toLowerCase().split(/\s*;\s*/);
+    const [name, ...parameters] = one
+      .trim()
+      .toLowerCase()
+      .split(/\s*;\s*/);
     return name === encoding && !parameters.some((parameter) => /^q=0(\.0*)?$/.test(parameter));
   });
 }
@@ -29,12 +32,17 @@ export function openGame(folder: string) {
     const file = Bun.file(join(folder, path));
     if (HIDDEN.test(path) || !(await file.exists())) return new Response(null, { status: 404 });
     const isNamed = path.startsWith(ASSETS);
-    const headers = { 'Content-Type': file.type, 'Cache-Control': isNamed ? 'public, max-age=31536000, immutable' : KEEPS_NOTHING, Vary: 'Accept-Encoding' };
+    const headers = {
+      'Content-Type': file.type,
+      'Cache-Control': isNamed ? 'public, max-age=31536000, immutable' : KEEPS_NOTHING,
+      Vary: 'Accept-Encoding',
+    };
     const accepted = request.headers.get('Accept-Encoding');
     if (isNamed)
       for (const { ending, encoding } of COPIES) {
         const copy = Bun.file(join(folder, path + ending));
-        if (takes(accepted, encoding) && (await copy.exists())) return new Response(copy, { headers: { ...headers, 'Content-Encoding': encoding } });
+        if (takes(accepted, encoding) && (await copy.exists()))
+          return new Response(copy, { headers: { ...headers, 'Content-Encoding': encoding } });
       }
     if (isNamed || !takes(accepted, 'gzip')) return new Response(file, { headers });
     const key = path + file.lastModified;

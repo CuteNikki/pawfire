@@ -7,7 +7,9 @@ const browser = await launch();
 let isDone = false;
 await open(browser, server.url.href, 'res://tests/scenes/sounds.tscn', (line, page) => {
   if (line.startsWith('HEAR'))
-    void heard(page).then((ears) => console.log(line.slice(5).padEnd(18), ears.map((one) => one.map((ear) => ear.toFixed(4)).join(' ')).join(' | ')));
+    void heard(page).then((ears) =>
+      console.log(line.slice(5).padEnd(18), ears.map((one) => one.map((ear) => ear.toFixed(4)).join(' ')).join(' | ')),
+    );
   else if (line === 'DONE') isDone = true;
   else if (!/^Godot Engine|OpenGL API|^\s*$|^Build config/.test(line)) console.log(line);
 });

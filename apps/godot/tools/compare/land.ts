@@ -5,6 +5,7 @@
  * Every file is one line of JSON that says what's in it, and then numbers with all of their digits, gzipped.
  */
 import { join } from 'node:path';
+
 import * as exact from '../../../../packages/shared/src/exact';
 import { Extras } from '../../../../packages/shared/src/extras';
 import { hasFish } from '../../../../packages/shared/src/fish';
@@ -16,15 +17,23 @@ import { ROCKS } from '../../../../packages/shared/src/rock';
 import { hasSnow, landingOf, SNOWBALL } from '../../../../packages/shared/src/snowballs';
 import * as surfaces from '../../../../packages/shared/src/surfaces';
 
-
 type Prop = Land['props'][number];
 
 /** All sizes and shapes, with everyone's camp. */
 const USUAL = [
-  'small:1', 'small:7', 'small:20261227', 'small:4294967295',
-  'medium:2', 'medium:99', 'medium:3141592653',
-  'large:3', 'large:77', 'large:1234567890',
-  'huge:153', 'huge:4', 'huge:2718281828',
+  'small:1',
+  'small:7',
+  'small:20261227',
+  'small:4294967295',
+  'medium:2',
+  'medium:99',
+  'medium:3141592653',
+  'large:3',
+  'large:77',
+  'large:1234567890',
+  'huge:153',
+  'huge:4',
+  'huge:2718281828',
 ];
 /** Fewer of them for the files that stay, as they'd be large, and many with `--whole`. */
 const [POINTS, WALKS, STEPS, THROWS] = process.argv.includes('--whole') ? [3000, 21, 1500, 400] : [1000, 14, 300, 60];
@@ -85,42 +94,75 @@ function ask(land: Land, sheet: Sheet, random: () => number) {
       spots.push({ x: deck.x + (random() * 2 - 1) * deck.length, z: deck.z + (random() * 2 - 1) * deck.length });
   for (const prop of land.props.filter((_, i) => i % 9 === 0 || i < 120))
     spots.push({ x: prop.x + (random() - 0.5) * 3, z: prop.z + (random() - 0.5) * 3 });
-  sheet.add('points', spots.flatMap((spot) => {
-    // Some questions are asked with a Vector3, which has half of the digits
-    const [x, z] = [Math.fround(spot.x), Math.fround(spot.z)];
-    const low = Math.fround(land.terrainHeight(x, z) + random() * 2 - 0.5);
-    const surface = surfaces.surfaceAt(land, x, z, low, 0.2);
-    const fire = land.fireNear(x, z);
-    const bank = land.river?.bank(x, z, []);
-    const near = land.river?.near(x, z);
-    return [
-      x, z, low,
-      land.coastDistance(x, z), land.beachHeight(x, z), land.terrainHeight(x, z), land.floorHeight(x, z),
-      land.floorHeight(x, z, low), Number(land.isDeep(x, z)), land.pathDistance(x, z), land.bareDistance(x, z),
-      land.onStrand(x, z), land.campDistance(x, z), land.woods(x, z), land.outAtSea(x, z), Number(land.isBlocked(x, z)),
-      land.fires.indexOf(fire), land.inSpring({ x, y: low, z }), land.near(x, z).length, Number(land.isHome({ x, z })),
-      land.deckAt(x, z) ? land.decks.indexOf(land.deckAt(x, z)!) : -1,
-      orElse(bank?.away, 1000), orElse(bank?.banks, 1000), orElse(near?.distance, 1000), orElse(near?.along, 1000),
-      orElse(near?.width, 1000),
-      surface.height, surface.prop ? land.props.indexOf(surface.prop) : -1,
-      Math.min(1000, surfaces.ceilingAt(land, x, z, low)), Number(surfaces.isUnderRoof(land, x, z)),
-      Number(surfaces.isUnderTent(land, x, z, 0.3)), Number(surfaces.hasRoofAbove(land, { x, y: low, z })),
-      Number(surfaces.isInFire(land, { x, y: low, z })), orElse(surfaces.planksOver(land, { x, y: low, z }, 0.4), 1000),
-      Number(isReachable(land, x, low, z)), Number(canFlyTo(land, x, z)),
-      Number(isInFlight(land, x, (low - 1) * 60, z)), Number(hasSnow(land, 'winter', { x, y: low, z })),
-      Number(hasFish(land, { x, z })),
-    ];
-  }));
+  sheet.add(
+    'points',
+    spots.flatMap((spot) => {
+      // Some questions are asked with a Vector3, which has half of the digits
+      const [x, z] = [Math.fround(spot.x), Math.fround(spot.z)];
+      const low = Math.fround(land.terrainHeight(x, z) + random() * 2 - 0.5);
+      const surface = surfaces.surfaceAt(land, x, z, low, 0.2);
+      const fire = land.fireNear(x, z);
+      const bank = land.river?.bank(x, z, []);
+      const near = land.river?.near(x, z);
+      return [
+        x,
+        z,
+        low,
+        land.coastDistance(x, z),
+        land.beachHeight(x, z),
+        land.terrainHeight(x, z),
+        land.floorHeight(x, z),
+        land.floorHeight(x, z, low),
+        Number(land.isDeep(x, z)),
+        land.pathDistance(x, z),
+        land.bareDistance(x, z),
+        land.onStrand(x, z),
+        land.campDistance(x, z),
+        land.woods(x, z),
+        land.outAtSea(x, z),
+        Number(land.isBlocked(x, z)),
+        land.fires.indexOf(fire),
+        land.inSpring({ x, y: low, z }),
+        land.near(x, z).length,
+        Number(land.isHome({ x, z })),
+        land.deckAt(x, z) ? land.decks.indexOf(land.deckAt(x, z)!) : -1,
+        orElse(bank?.away, 1000),
+        orElse(bank?.banks, 1000),
+        orElse(near?.distance, 1000),
+        orElse(near?.along, 1000),
+        orElse(near?.width, 1000),
+        surface.height,
+        surface.prop ? land.props.indexOf(surface.prop) : -1,
+        Math.min(1000, surfaces.ceilingAt(land, x, z, low)),
+        Number(surfaces.isUnderRoof(land, x, z)),
+        Number(surfaces.isUnderTent(land, x, z, 0.3)),
+        Number(surfaces.hasRoofAbove(land, { x, y: low, z })),
+        Number(surfaces.isInFire(land, { x, y: low, z })),
+        orElse(surfaces.planksOver(land, { x, y: low, z }, 0.4), 1000),
+        Number(isReachable(land, x, low, z)),
+        Number(canFlyTo(land, x, z)),
+        Number(isInFlight(land, x, (low - 1) * 60, z)),
+        Number(hasSnow(land, 'winter', { x, y: low, z })),
+        Number(hasFish(land, { x, z })),
+      ];
+    }),
+  );
   const out = Array.from({ length: 24 }, () => {
     const turn = random() * Math.PI * 2;
     const away = land.half * (0.4 + random() * 0.6);
     return { x: Math.sin(turn) * away, z: Math.cos(turn) * away };
   });
-  sheet.add('shores', out.flatMap(({ x, z }) => {
-    const shore = land.shoreNear(x, z);
-    return [x, z, shore.x, shore.z];
-  }));
-  sheet.add('buoys', land.buoys(7).flatMap(({ x, z }) => [x, z]));
+  sheet.add(
+    'shores',
+    out.flatMap(({ x, z }) => {
+      const shore = land.shoreNear(x, z);
+      return [x, z, shore.x, shore.z];
+    }),
+  );
+  sheet.add(
+    'buoys',
+    land.buoys(7).flatMap(({ x, z }) => [x, z]),
+  );
 }
 
 /** Players who wander around without looking where they go, from all kinds of places. */
@@ -169,20 +211,23 @@ function walk(land: Land, sheet: Sheet, random: () => number) {
 
 function throwBalls(land: Land, sheet: Sheet, random: () => number) {
   const hits = ['solid', 'branches', 'water'];
-  sheet.add('throws', Array.from({ length: THROWS }, () => {
-    const at = random() < 0.5 ? land.anywhere(random) : land.props[Math.floor(random() * land.props.length)]!;
-    const [x, z] = [at.x + random() * 6 - 3, at.z + random() * 6 - 3];
-    const from = { x: Math.fround(x), y: Math.fround(land.terrainHeight(x, z) + 0.95), z: Math.fround(z) };
-    const [turn, up] = [random() * Math.PI * 2, random() * 1.2 - 0.1];
-    const flat = Math.cos(up) * SNOWBALL.speed;
-    const velocity = {
-      x: Math.fround(Math.sin(turn) * flat),
-      y: Math.fround(Math.sin(up) * SNOWBALL.speed),
-      z: Math.fround(Math.cos(turn) * flat),
-    };
-    const { time, at: end, hit } = landingOf(land, { from, velocity });
-    return [from.x, from.y, from.z, velocity.x, velocity.y, velocity.z, time, end.x, end.y, end.z, hits.indexOf(hit)];
-  }).flat());
+  sheet.add(
+    'throws',
+    Array.from({ length: THROWS }, () => {
+      const at = random() < 0.5 ? land.anywhere(random) : land.props[Math.floor(random() * land.props.length)]!;
+      const [x, z] = [at.x + random() * 6 - 3, at.z + random() * 6 - 3];
+      const from = { x: Math.fround(x), y: Math.fround(land.terrainHeight(x, z) + 0.95), z: Math.fround(z) };
+      const [turn, up] = [random() * Math.PI * 2, random() * 1.2 - 0.1];
+      const flat = Math.cos(up) * SNOWBALL.speed;
+      const velocity = {
+        x: Math.fround(Math.sin(turn) * flat),
+        y: Math.fround(Math.sin(up) * SNOWBALL.speed),
+        z: Math.fround(Math.cos(turn) * flat),
+      };
+      const { time, at: end, hit } = landingOf(land, { from, velocity });
+      return [from.x, from.y, from.z, velocity.x, velocity.y, velocity.z, time, end.x, end.y, end.z, hits.indexOf(hit)];
+    }).flat(),
+  );
 }
 
 async function write(size: string, seed: number) {
@@ -192,28 +237,76 @@ async function write(size: string, seed: number) {
   sheet.say('size', size);
   sheet.say('seed', seed);
   sheet.say('character', land.character);
-  sheet.say('kinds', land.props.map(({ kind }) => kind));
-  sheet.say('boards', land.props.flatMap(({ kind, boards }) => (kind === 'sign' ? [boards] : [])));
-  sheet.say('ways', land.ways.map(({ to }) => to));
-  sheet.say('hangouts', land.hangouts.map(({ kind }) => kind));
-  sheet.say('spots', land.spots.map(({ kind }) => kind));
-  sheet.say('decks', land.decks.map(({ kind }) => kind));
+  sheet.say(
+    'kinds',
+    land.props.map(({ kind }) => kind),
+  );
+  sheet.say(
+    'boards',
+    land.props.flatMap(({ kind, boards }) => (kind === 'sign' ? [boards] : [])),
+  );
+  sheet.say(
+    'ways',
+    land.ways.map(({ to }) => to),
+  );
+  sheet.say(
+    'hangouts',
+    land.hangouts.map(({ kind }) => kind),
+  );
+  sheet.say(
+    'spots',
+    land.spots.map(({ kind }) => kind),
+  );
+  sheet.say(
+    'decks',
+    land.decks.map(({ kind }) => kind),
+  );
   sheet.add('camp', [land.spawn.x, land.spawn.z, land.heading, land.area, land.clearing, land.half]);
   const { snowman, tree, canes } = land.winter;
-  sheet.add('winter', [snowman, tree, ...canes].flatMap(({ x, z }) => [x, z]));
-  sheet.add('fires', land.fires.flatMap(({ x, z }) => [x, z]));
-  sheet.add('hangouts', land.hangouts.flatMap(({ x, z, heading, clearing }) => [x, z, heading, clearing]));
-  sheet.add('spots', land.spots.flatMap(({ x, z, heading, isApart }) => [x, z, heading, Number(isApart)]));
-  sheet.add('springs', land.springs.flatMap(({ x, z, water }) => [x, z, water]));
-  sheet.add('decks', land.decks.flatMap(({ x, z, rotation, length, half, top, arch }) => [x, z, rotation, length, half, top, arch]));
-  sheet.add('ways', land.ways.flatMap(({ half, spots }) => [half, spots.length, ...spots.flatMap(({ x, z }) => [x, z])]));
-  sheet.add('bends', (land.river?.bends ?? []).flatMap(({ x, z, width, along, turn }) => [x, z, width, along, turn]));
+  sheet.add(
+    'winter',
+    [snowman, tree, ...canes].flatMap(({ x, z }) => [x, z]),
+  );
+  sheet.add(
+    'fires',
+    land.fires.flatMap(({ x, z }) => [x, z]),
+  );
+  sheet.add(
+    'hangouts',
+    land.hangouts.flatMap(({ x, z, heading, clearing }) => [x, z, heading, clearing]),
+  );
+  sheet.add(
+    'spots',
+    land.spots.flatMap(({ x, z, heading, isApart }) => [x, z, heading, Number(isApart)]),
+  );
+  sheet.add(
+    'springs',
+    land.springs.flatMap(({ x, z, water }) => [x, z, water]),
+  );
+  sheet.add(
+    'decks',
+    land.decks.flatMap(({ x, z, rotation, length, half, top, arch }) => [x, z, rotation, length, half, top, arch]),
+  );
+  sheet.add(
+    'ways',
+    land.ways.flatMap(({ half, spots }) => [half, spots.length, ...spots.flatMap(({ x, z }) => [x, z])]),
+  );
+  sheet.add(
+    'bends',
+    (land.river?.bends ?? []).flatMap(({ x, z, width, along, turn }) => [x, z, width, along, turn]),
+  );
   sheet.add('pond', land.river?.pond ? [land.river.pond.x, land.river.pond.z, land.river.pond.radius] : []);
   sheet.add('props', propsOf(land.props));
-  sheet.add('racks', land.racks.map((rack) => land.props.indexOf(rack)));
+  sheet.add(
+    'racks',
+    land.racks.map((rack) => land.props.indexOf(rack)),
+  );
   const extras = new Extras(land);
   const seasonal = SEASONS.flatMap((season) => [...extras.in(season)]);
-  sheet.say('extraKinds', seasonal.map(({ kind }) => kind));
+  sheet.say(
+    'extraKinds',
+    seasonal.map(({ kind }) => kind),
+  );
   sheet.add('extras', propsOf(seasonal));
   ask(land, sheet, random);
   walk(land, sheet, random);
@@ -221,12 +314,29 @@ async function write(size: string, seed: number) {
   if (isWhole) {
     const side = land.half * 4 + 1;
     const at = (get: (x: number, z: number) => number) =>
-      Array.from({ length: side * side }, (_, i) => get((i % side) * 0.5 - land.half, Math.floor(i / side) * 0.5 - land.half));
-    sheet.add('wholeTerrain', at((x, z) => land.terrainHeight(x, z)));
-    sheet.add('wholeBeach', at((x, z) => land.beachHeight(x, z)));
-    sheet.add('wholeCoast', at((x, z) => land.coastDistance(x, z)));
-    sheet.add('wholePaths', at((x, z) => land.pathDistance(x, z)));
-    sheet.add('wholeBare', at((x, z) => land.bareDistance(x, z)));
+      Array.from({ length: side * side }, (_, i) =>
+        get((i % side) * 0.5 - land.half, Math.floor(i / side) * 0.5 - land.half),
+      );
+    sheet.add(
+      'wholeTerrain',
+      at((x, z) => land.terrainHeight(x, z)),
+    );
+    sheet.add(
+      'wholeBeach',
+      at((x, z) => land.beachHeight(x, z)),
+    );
+    sheet.add(
+      'wholeCoast',
+      at((x, z) => land.coastDistance(x, z)),
+    );
+    sheet.add(
+      'wholePaths',
+      at((x, z) => land.pathDistance(x, z)),
+    );
+    sheet.add(
+      'wholeBare',
+      at((x, z) => land.bareDistance(x, z)),
+    );
   }
   await sheet.write(join(folder, `land-${size}-${seed}.bin`));
   console.log(`${size}:${seed} ${land.props.length} things`);
@@ -242,10 +352,22 @@ if (!picked.length) {
   const sheet = new Sheet();
   const random = createRandom(1);
   sheet.say('kinds', SEASONAL_KINDS);
-  sheet.add('exact', Array.from({ length: 4000 }, () => {
-    const [x, y] = [(random() - 0.5) * 200, (random() - 0.5) * 20];
-    return [x, y, exact.sin(x), exact.cos(x), exact.atan2(y, x), exact.exp(-Math.abs(x)), exact.exp(y / 20), exact.hypot(x, y)];
-  }).flat());
+  sheet.add(
+    'exact',
+    Array.from({ length: 4000 }, () => {
+      const [x, y] = [(random() - 0.5) * 200, (random() - 0.5) * 20];
+      return [
+        x,
+        y,
+        exact.sin(x),
+        exact.cos(x),
+        exact.atan2(y, x),
+        exact.exp(-Math.abs(x)),
+        exact.exp(y / 20),
+        exact.hypot(x, y),
+      ];
+    }).flat(),
+  );
   sheet.add('rocks', ROCKS.flat());
   await sheet.write(join(folder, 'land-sums.bin'));
 }

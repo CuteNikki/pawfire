@@ -53,25 +53,51 @@ const LISTEN = `(() => {
 export default async ({ open, sleep }: any) => {
   const isPhone = process.argv.includes('--phone');
   const settings = { auto_quality: false, season: 'camp', ...(process.argv.includes('--low') && LOW) };
-  const page = await open('late', { init: LISTEN, width: WIDTH, height: HEIGHT, args: ['--puppet', `--settings=${JSON.stringify(settings)}`], ...(isPhone && PHONE) });
+  const page = await open('late', {
+    init: LISTEN,
+    width: WIDTH,
+    height: HEIGHT,
+    args: ['--puppet', `--settings=${JSON.stringify(settings)}`],
+    ...(isPhone && PHONE),
+  });
   const tell = (what: object) => page.evaluate((text: string) => (window as any).puppet(text), JSON.stringify(what));
   await page.until(/^ARRIVED/, 120);
   await sleep(6000);
   let count = 0;
   for (const [called, what, seconds] of STEPS) {
-    const from: { at: number; made: number } = await page.evaluate('({ at: performance.now(), made: pawfireShaders.made() })');
+    const from: { at: number; made: number } = await page.evaluate(
+      '({ at: performance.now(), made: pawfireShaders.made() })',
+    );
     await tell(what);
     await sleep(seconds * 1000);
-    const { late, frames, waits, prepared }: { prepared: [number, boolean][]; late: { at: number; says: string }[]; frames: [number, number, number][]; waits: [number, number, string, number?][] } = await page.evaluate(`({
+    const {
+      late,
+      frames,
+      waits,
+      prepared,
+    }: {
+      prepared: [number, boolean][];
+      late: { at: number; says: string }[];
+      frames: [number, number, number][];
+      waits: [number, number, string, number?][];
+    } = await page.evaluate(`({
       late: links.filter((one, i) => one.at >= ${from.at} && (links[i + 1]?.made ?? pawfireShaders.made()) > one.made),
       frames: frames.filter(([at]) => at >= ${from.at}),
       prepared: prepared.filter(([at]) => at >= ${from.at}),
       waits: waits.filter(([at]) => at >= ${from.at}),
     })`);
     const long = frames.filter(([, took]) => took > LONG);
-    console.log(`${called}: ${late.length} late, frames over ${LONG} ms: ${long.map(([at, took, busy]) => `${Math.round(took)} (${((at - from.at) / 1000).toFixed(1)} s, ${Math.round(busy)} of it the game)`).join(', ') || 'none'}`);
-    if (prepared.length) console.log(`  shaders were prepared: ${prepared.map(([at, is]) => `${is ? 'from' : 'until'} ${((at - from.at) / 1000).toFixed(1)} s`).join(' ')}`);
-    for (const [at, took, name, linked] of waits) console.log(`  ${((at - from.at) / 1000).toFixed(1)} s waited ${Math.round(took)} for ${name}${linked ? ` of one that was begun ${Math.round(at - linked)} ms before` : ''}`);
+    console.log(
+      `${called}: ${late.length} late, frames over ${LONG} ms: ${long.map(([at, took, busy]) => `${Math.round(took)} (${((at - from.at) / 1000).toFixed(1)} s, ${Math.round(busy)} of it the game)`).join(', ') || 'none'}`,
+    );
+    if (prepared.length)
+      console.log(
+        `  shaders were prepared: ${prepared.map(([at, is]) => `${is ? 'from' : 'until'} ${((at - from.at) / 1000).toFixed(1)} s`).join(' ')}`,
+      );
+    for (const [at, took, name, linked] of waits)
+      console.log(
+        `  ${((at - from.at) / 1000).toFixed(1)} s waited ${Math.round(took)} for ${name}${linked ? ` of one that was begun ${Math.round(at - linked)} ms before` : ''}`,
+      );
     for (const { at, says } of late) console.log(`  ${((at - from.at) / 1000).toFixed(1)} s ${nameOf(says)}`);
     count += late.length;
   }

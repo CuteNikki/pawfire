@@ -3,13 +3,7 @@
   "plugins": ["typescript", "react", "unicorn", "oxc", "jsx-a11y"],
   "categories": { "correctness": "error" },
   "rules": { "no-unused-vars": ["error", { "ignoreRestSiblings": true }] },
-  "ignorePatterns": [
-    "dist",
-    ".next",
-    "next-env.d.ts",
-    "apps/godot/build",
-    "apps/godot/tools/bakery/original"
-  ],
+  "ignorePatterns": ["dist", ".next", "next-env.d.ts", "apps/godot/build", "apps/godot/tools/bakery/original"],
   "overrides": [
     { "files": ["apps/web/**"], "plugins": ["typescript", "react", "unicorn", "oxc", "jsx-a11y", "nextjs"] },
     {

@@ -4,6 +4,7 @@
 // they only run what's next to them.
 import { mkdirSync } from 'node:fs';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
+
 import { exportGame, GODOT, heard as heardOn, launch, open, ROOT, serve } from '../sound/web';
 import { buildVoices } from './build';
 
@@ -25,11 +26,25 @@ const config = {
   keys: { [KEY]: SECRET },
   logging: { level: 'error' },
 };
-Bun.spawn(['docker', 'run', '--rm', '--name', NAME, '--network', 'host', '-e', 'LIVEKIT_CONFIG', 'livekit/livekit-server:v1.14'], {
-  env: { ...process.env, LIVEKIT_CONFIG: JSON.stringify(config) },
-  stdout: 'ignore',
-  stderr: 'ignore',
-});
+Bun.spawn(
+  [
+    'docker',
+    'run',
+    '--rm',
+    '--name',
+    NAME,
+    '--network',
+    'host',
+    '-e',
+    'LIVEKIT_CONFIG',
+    'livekit/livekit-server:v1.14',
+  ],
+  {
+    env: { ...process.env, LIVEKIT_CONFIG: JSON.stringify(config) },
+    stdout: 'ignore',
+    stderr: 'ignore',
+  },
+);
 
 interface Says {
   channels: Record<string, { is_connected?: boolean; is_on?: boolean }>;
@@ -74,8 +89,21 @@ const talks = (who: string, whom: string) => said.get(who)?.heard[whom]?.[0] ?? 
 
 async function entry(id: string, room: string, more = {}) {
   const token = new AccessToken(KEY, SECRET, { identity: id, ttl: 600 });
-  token.addGrant({ roomJoin: true, room, canPublish: true, canPublishSources: [TrackSource.MICROPHONE], canPublishData: false, canSubscribe: true });
-  return { url: `ws://127.0.0.1:${PORTS.signals}`, token: await token.toJwt(), listensOnly: false, unseen: false, ...more };
+  token.addGrant({
+    roomJoin: true,
+    room,
+    canPublish: true,
+    canPublishSources: [TrackSource.MICROPHONE],
+    canPublishData: false,
+    canSubscribe: true,
+  });
+  return {
+    url: `ws://127.0.0.1:${PORTS.signals}`,
+    token: await token.toJwt(),
+    listensOnly: false,
+    unseen: false,
+    ...more,
+  };
 }
 
 const server = serve();
@@ -85,12 +113,17 @@ const lines = (who: string) => (line: string) => {
 };
 const tellers = `--told-by=${telling.url.href}`;
 const program = process.env.PROGRAM?.split(' ') ?? [GODOT];
-const ada = Bun.spawn([...program, '--headless', '--audio-driver', 'Dummy', '--', `--scene=${SCENE}`, tellers, '--me=ada'], {
-  cwd: ROOT,
-  stdout: 'pipe',
-  stderr: 'inherit',
-});
-const [ben, mia] = await Promise.all(['ben', 'mia'].map((who) => open(browser, server.url.href, SCENE, lines(who), [tellers, `--me=${who}`])));
+const ada = Bun.spawn(
+  [...program, '--headless', '--audio-driver', 'Dummy', '--', `--scene=${SCENE}`, tellers, '--me=ada'],
+  {
+    cwd: ROOT,
+    stdout: 'pipe',
+    stderr: 'inherit',
+  },
+);
+const [ben, mia] = await Promise.all(
+  ['ben', 'mia'].map((who) => open(browser, server.url.href, SCENE, lines(who), [tellers, `--me=${who}`])),
+);
 /** How high it goes in both ears of a browser, at the highest within a second and a half, as the browser only beeps once a second. */
 async function peak(page: typeof ben) {
   const most = [0, 0];
@@ -133,7 +166,10 @@ try {
   tell('ben', 'update', { muted: { ada: true } });
   await Bun.sleep(1200);
   const muted = await peak(ben);
-  await until(`ben muted ada: ${shown(muted)}`, () => Math.max(...muted) < 0.002 && talks('ben', 'ada') && said.get('ben')!.heard.ada![2]);
+  await until(
+    `ben muted ada: ${shown(muted)}`,
+    () => Math.max(...muted) < 0.002 && talks('ben', 'ada') && said.get('ben')!.heard.ada![2],
+  );
   tell('ben', 'update', { muted: {}, volumes: { ada: 50 } });
   await Bun.sleep(1200);
   const half = await peak(ben);
@@ -151,7 +187,10 @@ try {
 
   tell('ben', 'press', { chat: 'near', down: true });
   await until('ada hears ben, from the browser', () => talks('ada', 'ben'));
-  await until('on her right', () => said.get('ada')!.ears[1] > 0.01 && said.get('ada')!.ears[1] > said.get('ada')!.ears[0] * 1.2);
+  await until(
+    'on her right',
+    () => said.get('ada')!.ears[1] > 0.01 && said.get('ada')!.ears[1] > said.get('ada')!.ears[0] * 1.2,
+  );
   console.log('  8 metres to the right:', shown(said.get('ada')!.ears));
   tell('ben', 'change', { echo_cancellation: true });
   await until('the microphone is opened anew', () => !talks('ada', 'ben'), 3);
