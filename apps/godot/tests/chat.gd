@@ -195,6 +195,7 @@ func refused() -> void:
 	await whispers_to_whom(chat)
 	await answers_whom(chat)
 	await another_party(chat)
+	await signed_out(chat)
 	await one_name_in_another(chat)
 	only_leaders()
 	await nothing_sent(chat)
@@ -464,6 +465,33 @@ func another_party(chat: ChatBox) -> void:
 	state.change({ &"party": before, &"to_party": false })
 	chat.open()
 	await _types(chat, "")
+
+# Whoever sits there next sees neither whom the account wrote to nor what, and what they write goes to nobody by itself
+func signed_out(chat: ChatBox) -> void:
+	var state := UiState.the
+	var before := {}
+	for part: StringName in SessionBridge.SAME + SessionBridge.NAMES + [&"players", &"chat", &"camp"]: before[part] = state.get(part)
+	var session := Session.new(Storage.new("user://test-chat"), "http://127.0.0.1:1")
+	root.add_child(session)
+	var bridge := SessionBridge.new(session)
+	var bee := { id = "f", name = "Bee", look = null, player = null, isOnline = true }
+	session.update({ account = "signed-in", friends = { friends = [bee], asking = [], asked = [], blocked = [] } })
+	chat.open()
+	state.change({ &"whisper_to": { id = "f", name = "Bee", friend = "f" } })
+	await _types(chat, "secret")
+	is_true("Bee" in _labels(chat), "writes to a friend in the menu")
+	session.update({ account = "guest" })
+	await process_frame
+	is_equal(["Bee" in _labels(chat), chat._field.text, chat._field.placeholder_text, state.whisper_to, session.whisper_to], [false, "", "Who is it for?", {}, {}], "signed out")
+	Ui.game.whispers = {}
+	await _types(chat, "hello")
+	chat._submit()
+	is_equal([chat._text, state.chat[-1].parts[0].text], ["hello", "Pick who that is for first"], "a line for nobody stays")
+	await _types(chat, "")
+	session.changed.disconnect(bridge._hear)
+	state.changed.disconnect(bridge._hear_interface)
+	session.free()
+	state.change(before)
 
 func _labels(chat: ChatBox) -> Array: return chat.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
 
