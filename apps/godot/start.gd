@@ -15,6 +15,7 @@ const HELPER := "res://game/play/shader_helper.gd"
 var _loaded := 0
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	var scene := GAME
 	for argument in Arguments.given():
 		if argument.begins_with(Arguments.HELPS): return add_child(load(HELPER).new(argument.trim_prefix(Arguments.HELPS)))
@@ -22,7 +23,9 @@ func _ready() -> void:
 	# The browser compiles what the menu takes while everything else loads
 	BrowserPage.prepare_shaders(Season.season_now())
 	var packed: PackedScene = await _load_aside(scene) if ProgramStart.is_program() else load(scene)
-	get_tree().change_scene_to_packed.call_deferred(packed)
+	if not Ending.is_near: get_tree().change_scene_to_packed.call_deferred(packed)
+
+func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST: Ending.begin(get_tree())
 
 # In a thread of its own, for the loading screen to go on meanwhile. Browsers have none, and a page that does that itself.
 func _load_aside(scene: String) -> PackedScene:
@@ -33,5 +36,6 @@ func _load_aside(scene: String) -> PackedScene:
 	await Aside.run(func() -> void:
 		for path in paths:
 			loaded.append(load(path))
-			_loaded += 1, func() -> void: LoadingScreen.part = LoadingScreen.LOADED * _loaded / paths.size())
-	return loaded.back()
+			_loaded += 1
+			if Ending.is_near: return, func() -> void: LoadingScreen.part = LoadingScreen.LOADED * _loaded / paths.size())
+	return loaded.back() as PackedScene
