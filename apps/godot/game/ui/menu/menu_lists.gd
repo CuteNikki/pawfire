@@ -45,8 +45,8 @@ static func moderation(open: Callable) -> Variant:
 
 # Who they are signed in as
 static func account(open: Callable) -> Dictionary:
-	var person: String = UiState.the.person.get("name", "")
-	return MenuEntries.footer_entry(H.of(PersonPicture, { &"side": 24 if Ui.is_small() else 32 }), "Sign in with Discord" if UiState.the.is_guest() else person if person else "Account", open.bind(&"account"), { &"mark": &"account" })
+	var person := AccountPage.name_of()
+	return MenuEntries.footer_entry(H.of(PersonPicture, { &"side": 24 if Ui.is_small() else 32 }), ("Sign in" if Ui.game.has_steam() else "Sign in with Discord") if UiState.the.is_guest() else person if person else "Account", open.bind(&"account"), { &"mark": &"account" })
 
 static func quit() -> Variant: return MenuEntries.footer_entry(&"power", "Quit the game", Ui.game.quit) if WindowMode.can_change() else null
 

@@ -31,8 +31,11 @@ func _init(its_take: Callable) -> void: take = its_take
 func open() -> int: return _server.get_local_port() if _server.listen(0, HERE) == OK else 0
 
 func close() -> void:
-	_server.stop()
+	stop_listening()
 	_callers.clear()
+
+# Whoever is there already still gets an answer
+func stop_listening() -> void: _server.stop()
 
 func step(now: float) -> void:
 	while _server.is_listening() and _server.is_connection_available():

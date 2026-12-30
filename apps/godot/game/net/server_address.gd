@@ -3,6 +3,8 @@ class_name ServerAddress
 # be given to it: -- --server=http://127.0.0.1:4000
 
 const LIVE := "https://play.pawfire.xyz"
+# The website about it, with the terms and the privacy policy
+const SITE := "https://pawfire.xyz"
 # For anything that isn't the finished game, so that nobody ends up in the real one while trying something
 const TRYING := "http://localhost:3002"
 const ARGUMENT := "--server="

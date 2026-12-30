@@ -26,6 +26,11 @@ var catches: Dictionary = {}
 var account := &""
 # Who they are at Discord: { name, picture: its address, or null }
 var person: Dictionary = {}
+# Where they can sign in to their account from: { discord, steam }, and whether the server lets people in from Steam at all
+var connected: Dictionary = {}
+var takes_steam := false
+# How far connecting the other one is: empty, or { state, to }, see game/net/steam/steam_sign_in.gd
+var connecting: Dictionary = {}
 # "moderator", "developer" or "", as the account says
 var account_role := ""
 # What others see of them, while they are signed in and the server has said so

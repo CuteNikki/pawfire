@@ -112,6 +112,12 @@ var catches := {}
 var account := ""
 # Who they are at Discord, while they are signed in and the server knows
 var person := {}
+# Where they can sign in to their account from, while they are: { discord, steam }, each whether they can
+var connected := {}
+# Whether the server lets people in from Steam, once it has said so
+var takes_steam := false
+# How far connecting the other one is, in Steam's version: game/net/steam/steam_sign_in.gd
+var connecting := {}
 # "moderator", "developer" or "", as the account says. It's all there is to go by without a camp.
 var account_role := ""
 # What others see of them, while they are signed in and the server has said so
@@ -176,6 +182,8 @@ var chat_opened := 0
 # Who whispered to the player last
 var last_whisper := ""
 
+# What only Steam's version has, or null: game/net/steam/steam_program.gd
+var steam: Node
 var storage: Storage
 var browser := BrowserPage.new()
 var api: Api

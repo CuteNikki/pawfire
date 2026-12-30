@@ -64,6 +64,9 @@ static func _app() -> int:
 # Who plays, or "" without Steam
 func player() -> String: return str(steam.getSteamID()) if steam else ""
 
+# What they are called there
+func name_of_player() -> String: return steam.getPersonaName() if steam else ""
+
 # What the game was started with, when Steam keeps that from the command line: a setting there
 func launched_with() -> String: return steam.getLaunchCommandLine() if steam else ""
 

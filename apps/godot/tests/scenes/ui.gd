@@ -55,6 +55,11 @@ func _do(words: String) -> void:
 		UiState.the.change({ &"asking": { about = "measure", target = { player = "p2" }, name = "Biscuit", measure = about } if about in ["warn", "chat", "game"] else { about = about, id = "p2", name = "Biscuit", look = UiExample.fox, camp = "Shot's camp", since = CampTime.calendar() - 4e9 } })
 		await get_tree().create_timer(0.3).timeout
 		return
+	# Steam's version for a guest, or an account with "discord", "steam" or "both", such as steam=discord/taken for how connecting the other one goes
+	if words.begins_with("steam="):
+		Ui.game.use_steam(words.trim_prefix("steam=").get_slice("/", 0), words.get_slice("/", 1) if "/" in words else "")
+		await get_tree().create_timer(0.3).timeout
+		return
 	# A setting, such as set=performance/details
 	if words.begins_with("set="):
 		Settings.change({ StringName(words.trim_prefix("set=").get_slice("/", 0)): StringName(words.get_slice("/", 1)) })

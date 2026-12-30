@@ -27,8 +27,9 @@ func _init(its_session: Session, its_world: Object = null) -> void:
 func play_sound(name: StringName) -> void: InterfaceSounds.play(name)
 func set_menu_open(on: bool) -> void: world.set_menu_open(on)
 
-# Whoever builds the page tells it where the terms are, or doesn't. With the program, the page to sign in on has them.
+# Whoever builds the page tells it where the terms are, or doesn't. With the program, the page to sign in on has them, but Steam needs none.
 func website() -> String:
+	if has_steam() and session.api.origin == ServerAddress.LIVE: return ServerAddress.SITE
 	if not OS.has_feature("web"): return ""
 	var link: JavaScriptObject = JavaScriptBridge.get_interface("document").querySelector("link[rel=terms-of-service]")
 	return str(link.href).trim_suffix("/terms") if link else ""
@@ -77,6 +78,13 @@ func picture_of_find(find: String, is_known: bool, then: Callable) -> Texture2D:
 func sign_in() -> void: session.accounts.sign_in()
 func open_sign_in() -> void: session.accounts.program.open()
 func cancel_sign_in() -> void: session.accounts.program.cancel()
+func has_steam() -> bool: return session.steam != null and session.steam.line.is_open() and session.takes_steam
+func steam_name() -> String: return session.steam.line.name_of_player() if session.steam else ""
+func sign_in_with_steam() -> void: session.steam.sign_in.start()
+func connect_steam() -> void: session.steam.sign_in.connect_steam()
+func connect_discord() -> void: session.steam.sign_in.connect_discord()
+func open_connect() -> void: session.steam.sign_in.open()
+func cancel_connect() -> void: session.steam.sign_in.cancel()
 func sign_out() -> bool: return await session.accounts.sign_out()
 func delete_account() -> bool: return await session.accounts.delete_account()
 func download_data() -> String: return await session.accounts.download_data()

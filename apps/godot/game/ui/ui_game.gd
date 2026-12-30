@@ -66,6 +66,14 @@ func sign_in() -> void: pass
 # While the program waits for that: opens the page again, or gives up
 func open_sign_in() -> void: pass
 func cancel_sign_in() -> void: pass
+# Whether the player can sign in with Steam here, and who they are there
+func has_steam() -> bool: return false
+func steam_name() -> String: return ""
+func sign_in_with_steam() -> void: pass
+func connect_steam() -> void: pass
+func connect_discord() -> void: pass
+func open_connect() -> void: pass
+func cancel_connect() -> void: pass
 func sign_out() -> bool: return true
 func delete_account() -> bool: return true
 # The name of the file, or "" if that didn't work

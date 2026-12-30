@@ -2,15 +2,17 @@ extends Node
 # What only Steam's version of the program has: whoever plays signs in without typing anything, friends see where they are and can
 # come along, and a controller is enough to type. main.gd makes it, and nothing in here is part of any other version.
 
-const Line := preload("res://game/net/steam/steam_line.gd")
+const SteamLine := preload("res://game/net/steam/steam_line.gd")
+const SignIn := preload("res://game/net/steam/steam_sign_in.gd")
 # Each player has a folder of their own, as several can take turns on one computer or Steam Deck. The first one goes on with what the
 # usual program has saved there.
 const FOLDER := "user://steam"
 # Whoever counts catches under the same in two places would lose some
 const NOT_TWICE: Array[String] = [Storage.COUNTER]
 
-var line := Line.new()
+var line := SteamLine.new()
 var session: Session
+var sign_in: SignIn
 
 # Another one than GodotSteam's is for tests
 func _init(given: Object = null) -> void:
@@ -32,8 +34,13 @@ func folder(all := FOLDER, usual := Storage.USUAL) -> String:
 			DirAccess.copy_absolute(usual.path_join(file), own.path_join(file), Storage.ONLY_ME)
 	return own
 
-func start(its_session: Session) -> void: session = its_session
+func start(its_session: Session) -> void:
+	session = its_session
+	session.steam = self
+	sign_in = SignIn.new(line, session)
 
-func _process(_delta: float) -> void: line.step()
+func _process(_delta: float) -> void:
+	line.step()
+	if session: sign_in.step(ServerClock.here())
 
 func _exit_tree() -> void: line.close()

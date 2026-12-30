@@ -137,7 +137,8 @@ func leave_account() -> void:
 	copy = {}
 	session.storage.write_account({})
 	session.storage.renew_counter()
-	session.update({ account = "guest", person = {}, account_role = "", privacy = {} })
+	if session.steam: session.steam.sign_in.cancel()
+	session.update({ account = "guest", person = {}, connected = {}, account_role = "", privacy = {} })
 	show(session.storage.read_guest())
 
 func signed_in(answer: Dictionary) -> void:
@@ -160,6 +161,7 @@ func signed_in(answer: Dictionary) -> void:
 	session.update({
 		account = "signed-in",
 		person = answer.person if answer.get("person") else {},
+		connected = answer.connected if answer.get("connected") is Dictionary else {},
 		account_role = answer.role if answer.get("role") else "",
 		privacy = Privacy.parse_privacy(answer.get("privacy")),
 	})
@@ -169,6 +171,7 @@ func check() -> void:
 	ask_at = 0
 	var answer := await session.api.ask("GET", ADDRESS)
 	var status: Variant = answer.body.get("status") if Api.is_fine(answer) and answer.body is Dictionary else null
+	if status: session.update({ takes_steam = answer.body.get("steam") == true })
 	match status:
 		"signed-in": signed_in(answer.body)
 		"guest":
