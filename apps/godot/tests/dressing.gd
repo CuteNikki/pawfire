@@ -7,6 +7,8 @@ const WIDE := Vector2(1280, 720)
 const COVERS := { UPRIGHT: Vector3(0, 602, 0), WIDE: Vector3(420, 0, 0) }
 # Beside logs around the fire of everyone's camp, and in the round shelter in the west: x, z, and which way they look
 const BEHIND_THINGS: Array[Vector3] = [Vector3(0, 4, 0), Vector3(-5.9, -4, 0), Vector3(-5.9, -4, 0.98), Vector3(-79.92, 44.37, 2.97), Vector3(-80.57, 43.82, 1.92)]
+# How far down the camera looks at most, in degrees
+const FROM_ABOVE := 22
 # How far away from someone a friend stands in front of them, in metres
 const CLOSE := 1.2
 
@@ -26,6 +28,7 @@ func run() -> void:
 		_behind_things(size)
 		_at_fires(size)
 		_behind_a_friend(size)
+	_beside_a_pine()
 	world.free()
 	session.free()
 
@@ -36,6 +39,8 @@ func _stand(x: float, z: float, yaw: float) -> void:
 
 # As the page does it, once it's there
 func _open(size: Vector2) -> void:
+	# What the page before it covered, which may have been about another size
+	world.view.set_covered(0, UPRIGHT.y * 0.9, 0)
 	world.view.set_posing(true)
 	_cover(size)
 
@@ -44,15 +49,24 @@ func _cover(size: Vector2) -> void: world.view.set_covered(COVERS[size].x, COVER
 func _camera() -> Vector3: return world.orbit.place_at(world.view.eyes(), world.orbit.yaw)
 func _from_the_front() -> Vector3: return world.orbit.place_at(world.view.eyes(), world.player.yaw + MenuView.YAW, MenuView.PITCH)
 
+# How far from there it is to the side and up, in radians
+func _from_usual() -> Vector2: return Vector2(angle_difference(world.player.yaw + MenuView.YAW, world.orbit.yaw), world.orbit.pitch - MenuView.PITCH).snappedf(0.001)
+
 func _sees_face(from: Vector3, heads := PackedVector3Array()) -> bool:
 	var face := world.player.eyes()
-	return not ViewAside._is_behind_fire(from, face) and ViewAside._has_room(from, face, Extras.NONE, Land.NOTHING) and not ViewAside._is_behind_anyone(from, face, heads)
+	return not ViewAside._is_behind_fire(from, face) and ViewAside._has_room(from, face, Extras.NONE, ViewAside._gone_at(from, face)) and not ViewAside._is_behind_anyone(from, face, heads)
 
 # How much of the rest, from the feet to the chin
 func _hidden(from: Vector3) -> Array:
 	var body := world.player.body
 	var things := ViewAside._things_around(world.player.eyes(), OrbitCamera.FURTHEST, Extras.NONE)
-	return ViewAside.BODY.map(func(part: float) -> bool: return ViewAside._is_hidden(from, Vector3(body.x, body.y, body.z).lerp(world.player.eyes(), part), things, PackedVector3Array()))
+	return ViewAside.BODY.map(func(part: float) -> bool: return ViewAside._is_hidden(from, Vector3(body.x, body.y, body.z).lerp(world.player.eyes(), part), things, PackedVector3Array(), ViewAside._gone_at(from, world.player.eyes())))
+
+# At the edge of a wood, with a pine to the left of the camera if it were as far away as on a phone
+func _beside_a_pine() -> void:
+	_stand(-34.59, 87.11, 2.76)
+	_open(WIDE)
+	is_equal(_from_usual(), Vector2.ZERO, "right from the front, whatever the page before it covered")
 
 func _behind_things(size: Vector2) -> void:
 	var before := 0
@@ -61,18 +75,24 @@ func _behind_things(size: Vector2) -> void:
 		var what := "%d wide at (%.1f, %.1f)" % [size.x, at.x, at.y]
 		_stand(at.x, at.y, at.z)
 		_open(size)
-		before += _hidden(_from_the_front()).count(true)
-		after += _hidden(_camera()).count(true)
+		var usual := _hidden(_from_the_front())
+		var seen := _hidden(_camera())
+		before += usual.count(true)
+		after += seen.count(true)
 		is_true(_sees_face(_camera()), "%s, sees their face" % what)
-		is_equal(_hidden(_camera()).slice(2), [false, false], "%s, and what they wear on their chest and around their neck" % what)
-		is_true(absf(angle_difference(world.player.yaw + MenuView.YAW, world.orbit.yaw)) + world.orbit.pitch - MenuView.PITCH <= ViewAside.FRONT_MOST + 0.01, "%s, not from the side and above at once" % what)
+		is_equal(seen.slice(3), [false, false, false], "%s, all of it" % what)
+		var aside := absf(angle_difference(world.player.yaw, world.orbit.yaw))
+		is_true(aside <= PI / 4 + 0.02 and world.orbit.pitch <= deg_to_rad(FROM_ABOVE), "%s, neither from the side nor from high up: %.0f and %.0f degrees" % [what, rad_to_deg(aside), rad_to_deg(world.orbit.pitch)])
+		# Only their feet or legs aren't worth it
+		if not usual.slice(2).has(true): is_equal(_from_usual(), Vector2.ZERO, "%s, right from the front, as ever" % what)
+		else: is_true(seen.count(true) <= usual.count(true), "%s, no less of them than right from the front" % what)
 		# The page may grow, or a phone be turned and back
 		var there := Vector2(world.orbit.yaw, world.orbit.pitch)
 		for i in 3:
 			_cover(size)
 			world.view.update(1.0)
 			is_equal(Vector2(world.orbit.yaw, world.orbit.pitch), there, "%s, stays where it is" % what)
-	is_true(after * 2 < before, "%d wide, a lot more to be seen: %d hidden, and %d straight from the front" % [size.x, after, before])
+	is_true(after < before - 4 if size == UPRIGHT else after <= before, "%d wide, more to be seen: %d hidden, and %d straight from the front" % [size.x, after, before])
 
 func _at_fires(size: Vector2) -> void:
 	var hidden := 0
@@ -95,19 +115,19 @@ func _behind_a_friend(size: Vector2) -> void:
 	var at := _meadow()
 	_stand(at.x, at.y, 0.0)
 	_open(size)
-	is_near(world.orbit.yaw, MenuView.YAW, "%d wide, straight from the front where there's nobody" % size.x, 0.001)
+	is_equal(_from_usual(), Vector2.ZERO, "%d wide, right from the front where there's nobody" % size.x)
 	var friend := _friend(Vector3(at.x, Here.land.floor_height(at.x, at.y + CLOSE), at.y + CLOSE))
 	var heads := PackedVector3Array([friend.animal.bone_place(Animal.HEAD) * AboveWorld.HEAD_MIDDLE])
 	_cover(size)
 	is_true(_sees_face(_camera(), heads), "%d wide, past a friend" % size.x)
 	var there := world.orbit.yaw
-	is_true(absf(there - MenuView.YAW) > 0.1, "%d wide, who is in front of them" % size.x)
+	is_true(absf(_from_usual().x) > 0.1, "%d wide, who is in front of them" % size.x)
 	for i in 30:
 		friend.position.x += 0.1
 		world.view.update(1.0 / 60)
 		is_equal(world.orbit.yaw, there, "%d wide, stays there while they walk" % size.x)
 	_cover(size)
-	is_equal(world.orbit.yaw, there, "%d wide, nor does it go back and forth with them" % size.x)
+	is_near(world.orbit.yaw, there, "%d wide, nor does it go back and forth with them" % size.x, 0.001)
 	world.others.erase("friend")
 	friend.free()
 

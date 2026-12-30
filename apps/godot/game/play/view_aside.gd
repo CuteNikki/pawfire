@@ -128,54 +128,61 @@ static func on_arrival(orbit: OrbitCamera, eyes: Vector3, behind: float, others:
 			if _has_room(orbit.place_at(eyes, way), eyes, others, Land.NOTHING): return way
 	return behind
 
-# How far to one side and how much further up at most, and in which steps, in radians, to look at someone's face. Further than that with
-# both together, only if there's no other way to see it.
-const FRONT_MOST := 1.05
-const FRONT_IN := 0.15
-const ONLY_THEN := 2.0
-const FRONT_HIGHER: Array[float] = [0.0, 0.25, 0.5]
+# How far to one side at most, and how much further up, and in which steps, in radians, to look at someone's face: about 45 and 20 degrees
+# in all, and less of one with more of the other, as that shows the side of it, or only the forehead
+const FRONT_MOST := 0.8
+const FRONT_IN := 0.13
+const FRONT_HIGHER: Array[float] = [0.0, 0.1, 0.2, 0.3]
 # How far from the middle of a fire a face can still be seen past the flames, and how high they are, in metres
 const FLAMES_WIDE := 0.8
 const FLAMES_HIGH := 1.5
 
-# Where to look for the rest of them, as parts of the way up from their feet to their eyes, which are far up in their large heads: feet,
-# hips, chest and chin
-const BODY: Array[float] = [0.1, 0.22, 0.38, 0.52]
-# How much worse it is if that's hidden than as much of an angle, in radians: most of all what they wear around their neck and on their
-# chest, but nobody is seen from the side only for their feet
-const HIDDEN: Array[float] = [0.25, 0.35, 0.45, 0.5]
+# Where to look for them, as parts of the way up from their feet to their eyes, which are far up in their large heads: feet, hips, chest,
+# right below their chin, mouth and eyes
+const BODY: Array[float] = [0.1, 0.25, 0.45, 0.54, 0.75, 1.0]
+# How much worse it is if that's hidden. The face is worth more than all they wear.
+const HIDDEN: Array[float] = [0.15, 0.25, 0.4, 2.0, 2.0, 2.0]
+# And how much worse another view is than the usual one, for every radian and at all. For legs alone it only goes a little.
+const TURNED := 0.5
+const UNUSUAL := 0.25
 # How finely it looks for what's in front of those, how far from their middle it begins, and how far trees and tables reach at most, in
 # metres
 const BODY_EVERY := 0.1
 const BODY_FROM := 0.25
 const WIDEST := 1.4
-# How high the backs of benches are, which nobody gets over, and how far around someone else their body reaches, in metres
-const RESTS := 0.95
+# Where the two boards to lean on are in shelters, from and to, how thick their seats and tables are, with nothing below, and how close to
+# the camera a shelter is seen through, see `see_through.gdshaderinc`, and how far around someone else their body reaches, in metres
+const BOARDS: Array[Vector2] = [Vector2(0.67, 0.81), Vector2(0.89, 1.04)]
+const SEAT := 0.12
+const SEEN_THROUGH := 1.25
 const WIDE_AS := 0.35
 
-# From where to see someone who looks towards `front`, as the yaw and how high up: where no fire, tree, table or anyone of `heads` is in
-# front of their face, and rather nothing in front of the rest of them, but as straight from the front as that goes. Or `now`, where the
-# camera is already, if none is better than that. The camera turns around `eyes`, their own are at `face`, and the feet at `feet`.
-static func on_them(orbit: OrbitCamera, eyes: Vector3, face: Vector3, feet: Vector3, front: float, up: float, others: Array[Prop], heads := PackedVector3Array(), now := Vector2.INF) -> Vector2:
-	var ways: Array[Vector3] = []
+# From where to see someone, as the yaw and how high up: as `usual` if nothing is in front of their face and little in front of the rest of
+# them. Or else from where no fire, tree, table or anyone of `heads` is in front of their face, and as little as possible in front of what
+# they wear, not too far from `facing`, where that is. `now`, where the camera is already, is as good as the usual one. The camera turns
+# around `eyes`, their own are at `face`, and the feet at `feet`.
+static func on_them(orbit: OrbitCamera, eyes: Vector3, face: Vector3, feet: Vector3, facing: float, usual: Vector2, others: Array[Prop], heads := PackedVector3Array(), now := Vector2.INF) -> Vector2:
+	var ways: Array[Vector3] = [Vector3(usual.x, usual.y, 0)]
+	var steps := ceili(FRONT_MOST / FRONT_IN)
 	for higher in FRONT_HIGHER:
-		for i in roundi(FRONT_MOST / FRONT_IN) + 1:
-			var worse := i * FRONT_IN + higher * LESS_HIGH
-			# Both at once leaves nothing of a face but the ears
-			if worse > FRONT_MOST + 0.01: worse += ONLY_THEN
-			for side: float in [1.0, -1.0] if i else [1.0]: ways.append(Vector3(front + side * i * FRONT_IN, up + higher, worse + (OTHER_SIDE if side < 0 else 0.0)))
+		for i in range(-steps, steps + 1):
+			var way := usual.x + i * FRONT_IN
+			if (i or higher) and absf(angle_difference(facing, way)) + higher <= FRONT_MOST: ways.append(Vector3(way, usual.y + higher, (absi(i) * FRONT_IN + higher) * TURNED + UNUSUAL + (OTHER_SIDE if i < 0 else 0.0)))
 	ways.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
 	if now != Vector2.INF: ways.push_front(Vector3(now.x, now.y, 0))
 	var things := _things_around(eyes, orbit.distance + WIDEST, others)
-	var best := Vector2(front, up)
+	var best := usual
 	var least := INF
 	for way in ways:
 		if way.z >= least: break
 		var at := orbit.place_at(eyes, way.x, way.y)
-		if _is_behind_fire(at, face) or not _has_room(at, face, others, Land.NOTHING) or _is_behind_anyone(at, face, heads): continue
+		# Trees go where the camera is in them
+		var gone := _gone_at(at, face)
+		if _is_behind_fire(at, face) or _is_behind_anyone(at, face, heads): continue
 		var worse := way.z
-		for i in BODY.size(): if worse < least and _is_hidden(at, feet.lerp(face, BODY[i]), things, heads): worse += HIDDEN[i]
-		if worse >= least: continue
+		# What counts most first, then most ways are soon out
+		for i in range(BODY.size() - 1, -1, -1): if worse < least and _is_hidden(at, feet.lerp(face, BODY[i]), things, heads, gone): worse += HIDDEN[i]
+		if worse >= least or not _has_room(at, face, others, gone): continue
 		least = worse
 		best = Vector2(way.x, way.y)
 	return best
@@ -195,7 +202,7 @@ static func _things_around(at: Vector3, far: float, others: Array[Prop]) -> Arra
 	return found
 
 # Whether something is between the camera and that part of them
-static func _is_hidden(from: Vector3, part: Vector3, things: Array[Prop], heads: PackedVector3Array) -> bool:
+static func _is_hidden(from: Vector3, part: Vector3, things: Array[Prop], heads: PackedVector3Array, gone: Array[Prop]) -> bool:
 	if _is_behind_fire(from, part) or _is_behind_anyone(from, part, heads): return true
 	var far := from.distance_to(part)
 	var begins := part.lerp(from, BODY_FROM / far)
@@ -208,14 +215,14 @@ static func _is_hidden(from: Vector3, part: Vector3, things: Array[Prop], heads:
 		var to := Vector2(prop.x - begins.x, prop.z - begins.z)
 		var wide := maxf(maxf(prop.reach, prop.radius), WIDEST * prop.scale)
 		var past := absf(to.cross(along))
-		if past > wide: continue
+		if past > wide or prop in gone: continue
 		# Only as far as it reaches along the way there
 		var half := sqrt(wide * wide - past * past)
 		var middle := to.dot(along)
 		var before := begins
 		for i in range(maxi(0, floori((middle - half) / BODY_EVERY)), ceili(minf(middle + half, way.length()) / BODY_EVERY)):
 			var at := begins.lerp(from, i * BODY_EVERY / way.length())
-			if _is_in_bench(prop, at) if prop.kind == &"shelter" else SnowballLanding._hits(prop, before.x, before.y, before.z, at.x, at.y, at.z) != &"": return true
+			if at.distance_to(from) > SEEN_THROUGH and _is_in_bench(prop, at) if prop.kind == &"shelter" else SnowballLanding._hits(prop, before.x, before.y, before.z, at.x, at.y, at.z) != &"": return true
 			before = at
 	return false
 
@@ -223,7 +230,11 @@ static func _is_hidden(from: Vector3, part: Vector3, things: Array[Prop], heads:
 static func _is_in_bench(prop: Prop, at: Vector3) -> bool:
 	var x := (at.x - prop.x) / prop.scale
 	var z := (at.z - prop.z) / prop.scale
-	return at.y < prop.y + minf(Shelters.floor_below(prop.shape, x * prop.aside - z * prop.ahead, x * prop.ahead + z * prop.aside), RESTS) * prop.scale
+	var up := (at.y - prop.y) / prop.scale
+	if up > BOARDS[-1].y: return false
+	var high := Shelters.floor_below(prop.shape, x * prop.aside - z * prop.ahead, x * prop.ahead + z * prop.aside)
+	if high < Shelters.WALL: return up < high and (up > high - SEAT or high == Shelters.ROUND.stump.height)
+	return BOARDS.any(func(board: Vector2) -> bool: return up > board.x and up < board.y)
 
 static func _is_behind_fire(from: Vector3, to: Vector3) -> bool:
 	for i in Here.land.fires.size():
