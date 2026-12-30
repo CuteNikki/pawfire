@@ -255,7 +255,7 @@ func _parties() -> void:
 		Ui.game.to_party.clear()
 		_press(KEY_ENTER)
 		is_equal([_read(), UiState.the.chat[-1].parts[0].text], [[[], {}, {}, []], ChatTalk.OTHER_PARTY], line + " asks first")
-		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		while ChatTalk.is_asking(): await process_frame
 
 # Bringing back what was for everyone doesn't make the next one be for everyone
 func _back_to_whom() -> void:

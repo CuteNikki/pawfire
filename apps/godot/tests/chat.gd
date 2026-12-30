@@ -619,7 +619,7 @@ func another_party(chat: ChatBox) -> void:
 		_press(KEY_ENTER)
 		for sending: Callable in [chat._on_sent, chat._submit]: for i in 2: sending.call()
 		is_equal([Ui.game.to_party, state.chat, chat._text], [[], [], "secret"], "nor for pressing it twice")
-		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		while ChatTalk.is_asking(): await process_frame
 		await sends.call(["secret"], "", "until it's sent once more")
 		chat.open()
 		await _types(chat, line)
@@ -674,7 +674,7 @@ func signed_out(chat: ChatBox) -> void:
 		await _types(chat, "ret")
 		for i in 2: chat._on_sent()
 		is_equal([Ui.game.said, chat._text, state.chat[-1].parts[0].text], [[], "ret", ChatTalk.SIGNED_OUT], "nobody reads the rest, " + way)
-		await create_timer(ChatTalk.READING / 1000.0 + 0.05).timeout
+		while ChatTalk.is_asking(): await process_frame
 		chat._on_sent()
 		is_equal(Ui.game.said, ["ret"], "until they want that, " + way)
 		chat.open()
