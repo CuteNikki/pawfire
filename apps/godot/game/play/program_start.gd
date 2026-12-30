@@ -25,7 +25,8 @@ static func keep(settings: Dictionary[String, Variant]) -> void:
 	if not is_program(): return
 	var before := _file().encode_to_text()
 	for setting in settings: put(_kept, setting, settings[setting])
-	if _kept.encode_to_text() != before: _kept.save(FILE)
+	var now := _kept.encode_to_text()
+	if now != before: WholeFile.write(FILE, now.to_utf8_buffer())
 
 # The menu is there, so this update may stay. The note does too, as it's from when this one was last started.
 static func works() -> void:

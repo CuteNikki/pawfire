@@ -265,10 +265,8 @@ static func keep_now() -> void: if _is_kept_soon: _keep()
 
 static func _keep() -> void:
 	_is_kept_soon = false
-	var file := FileAccess.open(FILE, FileAccess.WRITE)
 	# Without a place to keep them, they are only for this time
-	if file: file.store_string(JSON.stringify(the.values))
-	if file: file.close()
+	WholeFile.write(FILE, JSON.stringify(the.values).to_utf8_buffer())
 
 # Whether a setting can be this
 static func allows(name: StringName, value: Variant) -> bool:

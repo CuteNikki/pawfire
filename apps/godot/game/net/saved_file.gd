@@ -21,11 +21,7 @@ static func save(bytes: PackedByteArray, name: String, type: String, folder := "
 		path = await _ask(path)
 		_is_asking = false
 		if path == CANCELED: return path
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if not file: return ""
-	var is_saved := file.store_buffer(bytes)
-	file.close()
-	return path if is_saved else ""
+	return path if WholeFile.write(path, bytes) else ""
 
 # Shows the window with this in it, and returns what they made of it
 static func _ask(path: String) -> String:

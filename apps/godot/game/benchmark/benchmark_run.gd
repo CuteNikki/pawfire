@@ -373,18 +373,13 @@ static func _take_note() -> String:
 func _leave_trail() -> void:
 	note(name)
 	if OS.has_feature("web"): report.machine.shaders = Machine.shaders()
-	var file := FileAccess.open(TRAIL, FileAccess.WRITE)
-	if not file: return
-	file.store_var(report.merged({ stopped = { at = name, why = "program" } }, true))
-	file.close()
+	WholeFile.write(TRAIL, var_to_bytes(report.merged({ stopped = { at = name, why = "program" } }, true)))
 
 # What there was before the program ended in the middle of it, or an empty one. Phones do that to pages that need too much memory.
 static func take_trail() -> Dictionary:
 	var last := _take_note()
 	if not FileAccess.file_exists(TRAIL): return {}
-	var file := FileAccess.open(TRAIL, FileAccess.READ)
-	var found: Variant = file.get_var() if file else null
-	if file: file.close()
+	var found: Variant = bytes_to_var(FileAccess.get_file_as_bytes(TRAIL))
 	DirAccess.remove_absolute(TRAIL)
 	if not found is Dictionary or not found.has("scenes"): return {}
 	found.stopped.last = last

@@ -57,15 +57,8 @@ func write(key: String, value: Variant) -> void:
 		local.setItem(key, text)
 		return
 	DirAccess.make_dir_recursive_absolute(folder)
-	# A crash in the middle of it must not take the last save along
-	var file := FileAccess.open(path_of(key) + ".new", FileAccess.WRITE)
-	if file == null:
-		unwritten[key] = value
-		return
-	FileAccess.set_unix_permissions(path_of(key) + ".new", ONLY_ME)
-	file.store_string(text)
-	file.close()
-	DirAccess.rename_absolute(path_of(key) + ".new", path_of(key))
+	if WholeFile.write(path_of(key), text.to_utf8_buffer(), ONLY_ME): unwritten.erase(key)
+	else: unwritten[key] = value
 
 func erase(key: String) -> void:
 	unwritten.erase(key)

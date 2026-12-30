@@ -38,8 +38,7 @@ static func forget_all() -> void:
 
 static func _keep(what: String, times: int) -> void:
 	_times[what] = times
-	var file := FileAccess.open(FILE, FileAccess.WRITE)
-	if file: file.store_string(JSON.stringify(_times))
+	WholeFile.write(FILE, JSON.stringify(_times).to_utf8_buffer())
 
 static func _read() -> void:
 	if _is_read: return
