@@ -78,7 +78,7 @@ func run() -> void:
 		is_true(state.chat.is_empty() or state.chat[-1].parts[0].text != ChatTalk.UNHEARD or line.strip_edges() == "", "'%s' works anyway" % line)
 		state.change({ &"whisper_to": {}, &"to_party": false, &"chat": [] })
 	game.done = []
-	var picked := ChatTalk.complete({ kind = "weather", word = "rain" }, "/weather ra", "")
+	var picked := ChatTalk.complete(ChatTalk.suggest("/weather ra")[0], "/weather ra", "")
 	is_equal([picked.text, picked.at, picked.closes, game.done], ["/weather ra", 11, false, []], "nor is a suggestion lost")
 	game.hears = true
 	for line: String in SENT:

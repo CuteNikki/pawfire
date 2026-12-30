@@ -173,8 +173,9 @@ static func _help_of(command: Command) -> String:
 
 # Does something about someone, and says how it went
 static func about(one: Dictionary, does: Callable, done: String) -> void:
-	if await does.call(one.id): Ui.game.add_about(one.id, one.name, done)
-	else: tell(FAILED, "error")
+	var game := Ui.game
+	if await does.call(one.id): game.add_about(one.id, one.name, done)
+	else: game.add_line("", FAILED, "error")
 
 # --- Lines from before, see SentLines
 

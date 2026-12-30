@@ -34,33 +34,38 @@ func shortened() -> void:
 
 # Whoever picks a command that goes on with a name only has to write the name
 func begins_names() -> void:
-	for command in Commands.COMMANDS: if command.name != "help":
+	var staff := Circle.NOBODY.merged({ staff = "developer", owns = true }, true)
+	for command in Commands.usable(staff):
 		var name := "@" if command.name in ["whisper", "mute", "unmute", "volume", "block", "unblock", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"] else ""
-		is_equal(ChatTalk.complete({ kind = "command", command = command }, "/", "").text, "/%s %s" % [command.name, name], "goes on after /" + command.name)
+		var ways := Commands.suggest("/", staff).filter(func(way: Dictionary) -> bool: return way.title == "/" + command.name)
+		is_equal(ChatTalk.complete(ways[0], "/", "").text, "/%s %s" % [command.name, name], "goes on after /" + command.name)
 
 func field() -> void:
 	var session := Session.new(Storage.new("user://test-chat"), "http://127.0.0.1:1")
 	root.add_child(session)
 	session.phase = "playing"
 	session.you = "me"
-	session.camp = { about = Camps.EVERYONES_CAMP, mayChange = false }
+	session.camp = { about = Camps.EVERYONES_CAMP, mayChange = false, time = {}, weather = {}, season = {} }
 	for one: Array in [["me", "Ada"], ["b", "Bee"], ["m", "Moss"]]: session.players[one[0]] = { id = one[0], name = one[1], look = session.look, role = null, number = 0.0 }
-	var input := ChatInput.new(session)
-	input.type("hi @mo")
-	var found := input.suggestions()
-	is_equal([found.size(), found[0].kind, found[0].someone.name], [1, "mention", "Moss"], "a name")
-	input.complete(found[0])
-	is_equal([input.text, input.cursor], ["hi @Moss ", 9], "finished")
-	input.type("/w bee")
-	input.complete(input.suggestions()[0])
-	is_equal([input.text, session.whisper_to.get("id")], ["", "b"], "whom to whisper to")
-	input.type("/weather snow")
-	input.submit()
-	is_equal([session.chat.lines[-1].tone, session.chat.lines[-1].parts[0].text], ["error", ChatInput.ONLY_OWNERS], "only for owners")
-	input.type("/help")
+	var usual := [UiState.the, Ui.game]
+	UiState.the = UiState.new()
+	Ui.game = Connected.new(session)
+	var bridge := SessionBridge.new(session)
+	ChatTalk.write_to_everyone()
+	var found := ChatTalk.suggest("hi @mo")
+	is_equal([found.size(), found[0].has("is_mention"), found[0].someone.name], [1, true, "Moss"], "a name")
+	is_equal(ChatTalk.complete(found[0], "hi @mo", ""), { text = "hi @Moss ", at = 9, closes = false }, "finished")
+	is_equal([ChatTalk.complete(ChatTalk.suggest("/w bee")[0], "/w bee", "").text, session.whisper_to.get("id")], ["", "b"], "whom to whisper to")
+	ChatTalk.write_to_everyone()
+	ChatTalk.is_message = false
+	ChatTalk.send("/weather snow")
+	is_equal([session.chat.lines[-1].tone, session.chat.lines[-1].parts[0].text], ["error", Command.ONLY_OWNERS], "only for owners")
 	var before := session.chat.lines.size()
-	input.submit()
-	is_equal(session.chat.lines.size() - before, Commands.commands_for("", false, false).size(), "a line for each command")
+	ChatTalk.send("/help")
+	is_equal(session.chat.lines.size() - before, Commands.usable(Circle.NOBODY).size(), "a line for each command")
+	bridge = null
+	UiState.the = usual[0]
+	Ui.game = usual[1]
 	for i in 2: session.chat.fail("Twice the same")
 	is_true(session.chat.lines[-2].parts != session.chat.lines[-1].parts, "said once")
 	var rolled := session.chat.lines.size()
@@ -85,12 +90,12 @@ func rules(session: Session) -> void:
 	var last := func() -> String: return "".join(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text))
 	var sky := { campTime = {}, campWeather = {}, campSeason = {} }
 	var said := {}
-	for rule: String in GameRules.RULE_NAMES: for typed: String in Commands.RULES[rule].values:
-		var value: Variant = GameRules.parse_rule(rule, Commands.RULE_WORDS.get(typed, typed.to_int() if typed.is_valid_int() else typed)).get("value")
+	for rule: String in GameRules.RULE_NAMES: for typed: String in RuleWords.RULES[rule].values:
+		var value: Variant = GameRules.parse_rule(rule, RuleWords.TYPED.get(typed, typed.to_int() if typed.is_valid_int() else typed)).get("value")
 		session.apply({ type = "rule", id = "b", rule = rule, value = value }.merged(sky))
 		said[last.call()] = true
 		is_true(rule not in last.call(), "'%s' has no names from the code" % last.call())
-	is_equal(said.size(), GameRules.RULE_NAMES.map(func(rule: String) -> int: return Commands.RULES[rule].values.size()).reduce(func(sum: int, one: int) -> int: return sum + one), "and each of them is something else")
+	is_equal(said.size(), GameRules.RULE_NAMES.map(func(rule: String) -> int: return RuleWords.RULES[rule].values.size()).reduce(func(sum: int, one: int) -> int: return sum + one), "and each of them is something else")
 	for one: Array in [
 		["dayMinutes", 10.0, "Bee made a day take 10 min"], ["dayMinutes", 60.0, "Bee made a day take 1 hour"], ["dayMinutes", 1440.0, "Bee made a day go by in real time"], ["dayMinutes", 90.0, "Bee made a day take 90 min"],
 		["weatherMinutes", 5.0, "Bee made the weather last 5 min"], ["seasonDays", 3.0, "Bee made a season last 3 days"], ["seasonDays", 1.0, "Bee made a season last 1 day"], ["gravity", 1.0, "Bee changed a rule of the camp"],
@@ -370,7 +375,7 @@ func only_leaders() -> void:
 		Ui.game.led.clear()
 		state.change({ &"party": party })
 		ChatTalk.send(line)
-		is_equal([Ui.game.led, state.chat[-1].parts[0].text], [[], ChatTalk.ONLY_LEADER], line + " isn't for the others")
+		is_equal([Ui.game.led, state.chat[-1].parts[0].text], [[], Command.ONLY_LEADER], line + " isn't for the others")
 		state.change({ &"party": party.merged({ leader = "m1" }, true) })
 		ChatTalk.send(line)
 		is_equal(Ui.game.led, [action + " m2"], line + " as the leader")
@@ -380,7 +385,7 @@ func only_leaders() -> void:
 		state.change({ &"party": one[0] })
 		ChatTalk.send("/party go")
 		is_equal(Ui.game.led, one[1], "/party go, led by %s" % one[0].get("leader"))
-	is_equal(state.chat[-1].parts[0].text, ChatTalk.NO_PARTY, "without a party there's nobody to go to")
+	is_equal(state.chat[-1].parts[0].text, Command.NO_PARTY, "without a party there's nobody to go to")
 	state.change({ &"party": before })
 
 # A name that another one begins with stays what it is, however often Enter is pressed
@@ -610,7 +615,7 @@ func another_party(chat: ChatBox) -> void:
 		state.change({ &"party": party.call("p"), &"to_party": line == "secret", &"whisper_to": {} })
 		await _types(chat, line)
 		state.change({ &"party": {} })
-		await sends.call([], ChatTalk.NO_PARTY, line + " for a party that ended")
+		await sends.call([], Command.NO_PARTY, line + " for a party that ended")
 		state.change({ &"party": party.call("q") })
 		await sends.call([], ChatTalk.OTHER_PARTY, "isn't for the next one")
 		_press(KEY_ENTER, "", true)
@@ -711,6 +716,11 @@ func _types(chat: ChatBox, text: String) -> void:
 	chat._field.caret_column = text.length()
 	chat._field.text_changed.emit(text)
 	await process_frame
+
+# Without a server
+class Connected:
+	extends PawfireGame
+	func is_heard() -> bool: return true
 
 class Says:
 	extends UiGame

@@ -1,6 +1,7 @@
 extends "res://tests/checks.gd"
 # Two players in one program on a real server, started by tools/compare/run-session.ts, which says where to stand for what
 
+const Typist := preload("res://tests/typist.gd")
 const PATIENCE := 15.0
 
 var ada: Session
@@ -67,11 +68,7 @@ func last_line(session: Session, back := 1) -> String:
 	if session.chat.lines.size() < back: return ""
 	return "".join(session.chat.lines[-back].parts.map(func(part: Dictionary) -> String: return part.text))
 
-func type(session: Session, text: String) -> ChatInput:
-	var input := ChatInput.new(session)
-	input.type(text)
-	input.submit()
-	return input
+func type(session: Session, text: String) -> Dictionary: return Typist.send(session, text)
 
 # Loses the connection and comes back somewhere else, which is how anyone gets far quickly without walking
 func go(session: Session, spot: Dictionary, yaw := 0.0) -> void:

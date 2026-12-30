@@ -120,7 +120,7 @@ func _with_suggestions() -> void:
 	is_equal([await _goes([KEY_DOWN, KEY_DOWN, KEY_DOWN]), chat._suggested().size()], ["/", 0], "back to what they typed, as it was")
 	await _goes([KEY_UP, KEY_UP])
 	await _types(chat, "/time ni")
-	is_equal(chat._suggested()[0].get("word"), "night", "until they change it")
+	is_equal(chat._suggested()[0].get("title"), "night", "until they change it")
 	# One that goes on with a name would be finished with Enter otherwise
 	await _sends("/block @Bee")
 	Ui.game.blocked.clear()
@@ -193,11 +193,11 @@ func _picked_ones() -> void:
 	is_equal(await _goes([KEY_UP]), "/time night", "a time that was picked")
 	var lines := {}
 	for typed: String in ["/", "/time b", "/weather ", "/season ", "/gamerules day", "/gamerules dayMinutes ", "/dance ", "/emote ", "/wa", "/cook ", "/friend ", "/party ", "/help"]:
-		for way in ChatTalk.suggest(typed): if ChatTalk.line_of(way): lines[ChatTalk.line_of(way)] = way
+		for way in ChatTalk.suggest(typed): if way.has("line"): lines[way.line] = way
 	for line: String in lines:
-		var read := Commands.read(line, ChatTalk.others(), ChatTalk.circle())
-		# Those with a name to come are only written, and so aren't sent yet
-		is_true(not read.has("error") or lines[line].kind in ["command", "friend", "party"], "'%s' is what was picked" % line)
+		# Those with something to come are only written, and so aren't sent yet
+		is_true(not Commands.read(line, ChatTalk.circle()).has("error") or not lines[line].runs, "'%s' is what was picked" % line)
+	is_true(lines.values().any(func(way: Dictionary) -> bool: return way.runs), "some of them are sent at once")
 
 func _in_a_row() -> void:
 	for line: String in ["same", "same", "other", "same"]: await _sends(line)

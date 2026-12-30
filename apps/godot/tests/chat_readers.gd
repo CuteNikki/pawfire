@@ -326,7 +326,7 @@ func _slashes() -> void:
 	# Names can still be in it
 	await _begin()
 	await _letters("/w @Bee /me and @C")
-	is_equal(chat._suggested().map(func(one: Dictionary) -> String: return one.kind), ["mention"], "whoever is mentioned")
+	is_equal(chat._suggested().map(func(one: Dictionary) -> bool: return one.get("is_mention", false)), [true], "whoever is mentioned")
 
 # The page of a phone has the field, and only hears a little later that something was taken out of it
 func _on_a_phone() -> void:

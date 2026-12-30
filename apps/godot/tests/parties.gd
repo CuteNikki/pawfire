@@ -1,6 +1,7 @@
 extends "res://tests/checks.gd"
 # What someone in a party reads about it, without a server: the test plays that
 
+const Typist := preload("res://tests/typist.gd")
 const ENDED := "Your party ended, as the server was started anew"
 const MOSS := { id = "m", name = "Moss", look = {}, player = null, isOnline = true, inMenu = false, camp = null }
 
@@ -65,7 +66,7 @@ func _goes(phase: String) -> void:
 		var party := _party()
 		party.members = [MOSS.merged(one[0], true), { id = "me", name = "Ada", look = {}, player = null, isOnline = true, inMenu = false, camp = null }]
 		_hear(party)
-		ChatInput.new(session).set_party(Commands.read("/party go", [], Commands.NOBODY.merged({ role = "member", inMenu = phase == "menu" }, true)))
+		Typist.send(session, "/party go")
 		is_equal([_lines(), session.went], [[one[1]] if one[1] else [], [] if one[1] else [[one[0].camp, phase == "menu"]]], "%s, with a leader who is %s" % [phase, one[0]])
 	session.chat.lines = []
 	session.went.clear()

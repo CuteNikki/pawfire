@@ -1,6 +1,7 @@
 extends "res://tests/checks.gd"
 # Accounts, friends, parties, camps of one's own and moderation, on a server started by tools/compare/run-accounts.ts
 
+const Typist := preload("res://tests/typist.gd")
 const Faulty := preload("res://tests/faulty_api.gd")
 const PATIENCE := 10.0
 # At a Discord made up by the script, the code is who signs in. The last one runs the game.
@@ -117,9 +118,7 @@ func type(session: Session, text: String) -> void:
 	if session == ada:
 		ChatTalk.send(text)
 		return
-	var input := ChatInput.new(session)
-	input.type(text)
-	input.submit()
+	Typist.send(session, text)
 
 # What a browser does on the way to Discord and back
 func sign_in(session: Session, id: String) -> void:
@@ -263,7 +262,7 @@ func have_a_camp() -> void:
 	await says(ada, "Cat joined")
 	is_equal(bee.camp.mayChange, false, "who can't change it")
 	type(bee, "/weather rain")
-	await says(bee, ChatInput.ONLY_TEAM)
+	await says(bee, Command.ONLY_TEAM)
 	type(ada, "/seed 78")
 	await until(func() -> bool: return bee.island.seed == 78 and ada.island.seed == 78, "another island for everyone")
 
@@ -1116,7 +1115,7 @@ func have_help_with_a_camp() -> void:
 	type(bee, "/weather storm")
 	await until(func() -> bool: return cat.weather() == "storm", "a storm for everyone")
 	type(bee, "/seed 5")
-	await says(bee, ChatInput.ONLY_OWNER)
+	await says(bee, Command.ONLY_OWNER)
 	bee.change_details(about.merged({ name = "Cosiest corner", seed = 5, size = 2, isPublic = false }, true))
 	await until(func() -> bool: return ada.camp.about.name == "Cosiest corner", "another name")
 	is_equal(ada.camp.about, about.merged({ name = "Cosiest corner" }, true), "and nothing else")
@@ -1161,7 +1160,7 @@ func have_help_with_a_camp() -> void:
 	await says(bee, "You aren't a camp moderator of Cosiest corner anymore")
 	is_equal([bee.camp_rank(), await bee.camp_team.read_kept_out(about.code)], ["", null], "nor can she do any of it")
 	type(bee, "/weather rain")
-	await until(func() -> bool: return lines_of(bee)[-1] == ChatInput.ONLY_TEAM, "and is told so")
+	await until(func() -> bool: return lines_of(bee)[-1] == Command.ONLY_TEAM, "and is told so")
 
 # Only a developer can, by typing the name, and everyone who looks after the game hears about it
 func pick_a_game_moderator() -> void:
