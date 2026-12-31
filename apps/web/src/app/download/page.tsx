@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 
 import { Downloads } from '@/components/site/download/downloads';
 import { Answers } from '@/components/site/parts/answers';
@@ -10,6 +9,9 @@ export const metadata: Metadata = {
   description: 'Get Pawfire for your computer, where it runs best, or play it in your browser.',
   alternates: { canonical: '/download' },
 };
+
+/** All of it at once, for those without scripts as well: only the server knows which program is theirs. */
+export const instant = false;
 
 const QUESTIONS = [
   {
@@ -45,10 +47,7 @@ export default function Page() {
         Pawfire runs best as a program on your computer. Or play right here in your browser. It&apos;s free either way.
       </PageHeader>
       <div className='shell grid gap-16 pt-10 pb-24'>
-        {/* As high as what comes, which only the server can know for each visitor */}
-        <Suspense fallback={<div className='min-h-svh' />}>
-          <Downloads />
-        </Suspense>
+        <Downloads />
         <section>
           <h2 className='mb-2 text-[1.75rem] leading-tight tracking-tight'>Good to know</h2>
           <Answers questions={QUESTIONS} name='downloads' />
