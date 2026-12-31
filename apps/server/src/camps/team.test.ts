@@ -23,7 +23,7 @@ import { sendSlowly } from '../moderation/slowly';
 import { CampHistory } from './camp-history';
 import { CampStore } from './camp-store';
 import { Camps } from './camps';
-import { Team } from './team';
+import { MOST_CODES, Team } from './team';
 
 /** These need a database of their own, which they empty: see docs/development.md. */
 const url = Bun.env['TEST_DATABASE_URL'];
@@ -264,6 +264,80 @@ describe.skipIf(!url)('those who look after a camp', () => {
       'anna pick-camp-moderator cleo',
       'anna pick-camp-moderator ben',
     ]);
+  });
+
+  test('only the owner gets a new code, of which the history tells without saying it', async () => {
+    const anna = await visit('anna');
+    await visit('ben');
+    await pick('anna', 'ben');
+    const before = await placeOf('anna');
+    expect(await team.recode(people.ben, await placeOf('ben'), code)).toBeNull();
+    const { ask, stop } = serve();
+    expect((await ask('ben', 'POST', `camps/${code}/code`, { code })).status).toBe(403);
+    expect((await ask('anna', 'POST', 'camps/mine/code', { code }, 'http://else.test')).status).toBe(403);
+    expect(anna.camp.about.code).toBe(code);
+    const told: string[] = [];
+    team.onRecoded = ({ about }) => void told.push(about.code ?? '');
+    const codes = new Set([code]);
+    const get = async (seen: string) => {
+      const { status, body } = await ask('anna', 'POST', 'camps/mine/code', { code: seen });
+      return status === 200 ? (body as { code: string }).code : status;
+    };
+    // At the same time, and again from a page that still shows the old one
+    const [first, second] = await Promise.all([get(code), get(code)]);
+    expect([second, await get(code)]).toEqual([first, first]);
+    let now = String(first);
+    codes.add(now);
+    for (let i = 1; i < MOST_CODES; i++) codes.add((now = String(await get(now))));
+    expect([await get(now), codes.size]).toEqual([429, MOST_CODES + 1]);
+    await stop();
+    expect(told).toEqual([...codes].slice(1));
+
+    // The camp is the same one, also after a restart, and none of its old codes leads anywhere
+    expect((await placeOf('anna')).id).toBe(before.id);
+    expect(await camps.find(now)).toBe(anna.camp);
+    const events = (await read()).events.filter(({ action }) => action === 'new-code');
+    expect(events.map(({ by, whom, edits }) => [by.name, whom, edits])).toEqual(
+      Array.from({ length: MOST_CODES }, () => ['anna', null, []]),
+    );
+    const data = await dataOf(sql, people.anna);
+    expect(data?.campHistory.find((one) => one['action'] === 'new-code')).toMatchObject({ about: null, by: 'anna' });
+    expect(JSON.stringify([events, data?.campHistory])).not.toMatch(new RegExp([...codes].join('|')));
+    start();
+    for (const old of codes) expect((await camps.look(old))?.name).toBe(old === now ? 'Cozy corner' : undefined);
+    code = now;
+    expect((await visit('ben')).camp.rankOf(people.ben)).toBe('camp-moderator');
+  });
+
+  test('nobody has an old code forever', async () => {
+    let now = 0;
+    const store = new CampStore(database);
+    const some = new Camps(store, true, () => now);
+    const camp = await some.find(code);
+    const guest = { type: 'join', name: 'Guest', look: randomLook(), camp: code, browser: 'g' } as const;
+    if (!camp) throw new Error('There is no camp');
+    camp.join('guest', guest, () => {});
+    const next = await some.recode(camp);
+    for (now = 0; now < 60 * 60_000; now += 60_000) some.goOn();
+    expect(await some.findAgain(code, 'g')).toBe(camp);
+    expect(await some.findAgain(code, 'x')).toBeNull();
+    camp.leave('guest', true);
+    some.left(camp, 'g', true);
+    const left = now;
+    // The camp has closed meanwhile, as nobody was there
+    for (; now < left + 170_000; now += 10_000) {
+      some.goOn();
+      await Bun.sleep(5);
+    }
+    expect(some.all).toHaveLength(1);
+    expect((await some.findAgain(code, 'g'))?.about.code).toBe(next ?? '');
+    now = left + 190_000;
+    some.goOn();
+    expect(await some.findAgain(code, 'g')).toBeNull();
+    expect(await some.recode(some.everyones)).toBeNull();
+    // Another camp can have it someday, and then it's that one's
+    await sql`DELETE FROM camps`;
+    expect(await some.recode(camp)).toBeNull();
   });
 
   test('there are never more than so many, however fast they are picked', async () => {

@@ -31,6 +31,9 @@ const PAGE = 50;
 /** Whoever changes more within so many seconds is still at it, so it's all listed together, up to so many changes. */
 export const AT_IT = { seconds: 120, most: 20 };
 
+/** What isn't about anyone. */
+const ABOUT_NOBODY: readonly CampAction[] = ['edit', 'new-code'];
+
 interface Row {
   id: string;
   action: CampAction;
@@ -58,7 +61,7 @@ function read(row: Row): CampEvent {
     at: row.created_at.getTime(),
     action: row.action,
     by: { name: nameIn(row.by_name), look: parseSavedLook(row.by_look) },
-    whom: row.action === 'edit' ? null : whom,
+    whom: ABOUT_NOBODY.includes(row.action) ? null : whom,
     edits: row.edits,
   };
 }

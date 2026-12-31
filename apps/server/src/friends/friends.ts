@@ -361,6 +361,18 @@ export class Friends {
     }
   }
 
+  /** A camp is joined with another code from now on, which those who see a friend there get. Nobody else hears that anything happened. */
+  async tellAgain(camp: Camp) {
+    const there = new Set<string>();
+    for (const visit of this.visits.values())
+      if (visit.camp === camp && visit.account !== null) there.add(visit.account);
+    const seers = new Set<string>();
+    for (const account of there)
+      for (const { account: other, kind } of await this.store.of(account))
+        if (kind === 'friend' && this.campSeen(other, account) === camp) seers.add(other);
+    for (const other of seers) this.tell(other, null);
+  }
+
   async of(account: string): Promise<FriendsAnswer> {
     const answer: FriendsAnswer = { friends: [], asking: [], asked: [], blocked: [], unheard: {}, muted: [] };
     /** The blocks by whose account is blocked. */

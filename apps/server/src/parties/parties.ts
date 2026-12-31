@@ -163,6 +163,11 @@ export class Parties {
       if (!Bun.deepEquals(member.told, this.describe(group, member))) this.tell(member.account);
   }
 
+  /** A camp is joined with another code from now on, which those get who see someone of their party there. */
+  tellAgain() {
+    for (const group of this.groups) this.tellSeers(group);
+  }
+
   /** Those someone has invited hear by what id they see them now. */
   private tellInvited({ invited }: Group, account: string) {
     // If that's as before, they'd notice someone who comes or goes unseen

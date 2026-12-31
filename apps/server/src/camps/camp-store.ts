@@ -136,6 +136,21 @@ export class CampStore {
       WHERE id = ${id}`;
   }
 
+  /** Gives a camp another code, made just like its first one. Null if there is no such camp anymore. */
+  async recode(id: string) {
+    const sql = await this.database.get();
+    // Another one, in case there already is a camp with the first one
+    for (;;) {
+      const code = newCode();
+      const changed: unknown[] = await sql`
+        UPDATE camps SET code = ${code} WHERE id = ${id} AND NOT EXISTS (SELECT 1 FROM camps WHERE code = ${code})
+        RETURNING id`;
+      if (changed.length) return code;
+      const there: unknown[] = await sql`SELECT 1 FROM camps WHERE id = ${id}`;
+      if (!there.length) return null;
+    }
+  }
+
   /** Those who help with a camp, in the order they were picked. Their accounts are only for the server. */
   async campModerators(camp: string): Promise<(CampModerator & { account: string })[]> {
     const sql = await this.database.get();

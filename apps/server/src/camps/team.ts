@@ -31,10 +31,18 @@ export interface Players {
 
 /** How often what's long over is deleted, in ms. */
 const CLEAN = 60 * 60_000;
+/** How many new codes a camp can get until then. */
+export const MOST_CODES = 5;
 
 /** Whom owners pick to help with their camps, and what all of them did there. */
 export class Team {
   private cleanAt = 0;
+  /** How many new codes camps got since then, by their ids. */
+  private codes = new Map<string, number>();
+  /** Those that are about to get one. */
+  private recoding = new Map<string, Promise<string | null>>();
+  /** Hears that a camp has another code. */
+  onRecoded: (camp: Camp) => void = () => {};
 
   constructor(
     private camps: Camps,
@@ -52,12 +60,33 @@ export class Team {
   goOn(now = Date.now()) {
     if (now < this.cleanAt) return;
     this.cleanAt = now + CLEAN;
+    this.codes.clear();
     this.history.clean().catch((error: unknown) => console.error('Deleting what is long over:', error));
   }
 
   /** The camp someone means, which has to be theirs or one they help with. Their own without a code. */
   placeOf(account: string, code: string | null): Promise<Place | null> {
     return this.camps.lookedAfterBy(account, code);
+  }
+
+  /**
+   * The owner wants another code for their camp instead of the one they see, which is gone then. If it isn't that one anymore, as they
+   * pressed twice or on another device, they get the one it has. Null if it's not up to them.
+   */
+  async recode(by: string, { id, camp, rank }: Place, seen: unknown): Promise<string | 'too often' | null> {
+    if (rank !== 'owner') return null;
+    const running = this.recoding.get(id);
+    if (running) return running;
+    if (seen !== camp.about.code) return camp.about.code;
+    if ((this.codes.get(id) ?? 0) >= MOST_CODES) return 'too often';
+    const recoding = this.camps.recode(camp).finally(() => this.recoding.delete(id));
+    this.recoding.set(id, recoding);
+    const code = await recoding;
+    if (code === null) return null;
+    this.codes.set(id, (this.codes.get(id) ?? 0) + 1);
+    void this.history.add(id, { action: 'new-code', by });
+    this.onRecoded(camp);
+    return code;
   }
 
   async campModerators({ id }: Place): Promise<CampModerator[]> {

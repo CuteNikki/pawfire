@@ -160,6 +160,17 @@ export class Camp {
     });
   }
 
+  /** It's joined with another code from now on. Nothing else changes for those who are there. */
+  recode(code: string) {
+    this.about = { ...this.about, code };
+    this.crowd.broadcast({ type: 'about', about: this.about });
+  }
+
+  /** Whether someone is there with this browser. */
+  has(browser: string) {
+    return this.crowd.values().some((member) => member.browser === browser);
+  }
+
   /** Changes something, and tells what is different then. */
   private note(by: Editor, change: (now: number) => void) {
     const now = this.time;

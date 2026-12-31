@@ -230,6 +230,19 @@ test('whoever was called to a private camp sees where that is, for as long as th
   expect(cleo.party()?.members.map(({ camp }) => camp)).toEqual([null, null, expect.anything()]);
 });
 
+test('a camp with a new code is where those who were called there still find it, and nobody else hears of it', async () => {
+  const [anna, ben, cleo] = await together('ben', 'cleo');
+  const dan = await go('dan', everyones);
+  parties.setComesAlong('cleo', false);
+  await go('anna', hidden, anna);
+  const told = [cleo.told(), dan.told()];
+  hidden.recode('CDFGHJ');
+  parties.tellAgain();
+  const there = ({ party }: Visit) => party()?.members.find(({ name }) => name === 'anna')?.camp;
+  expect([there(ben), there(cleo)]).toEqual([{ code: 'CDFGHJ', name: 'Cozy corner' }, null]);
+  expect([cleo.told(), dan.told()]).toEqual(told);
+});
+
 test('a leader who is somewhere without being seen takes nobody along', async () => {
   const [anna, ben, cleo] = await together('ben', 'cleo');
   parties.setComesAlong('cleo', false);

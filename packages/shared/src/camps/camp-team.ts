@@ -73,7 +73,8 @@ export function editsBetween(before: Record<CampPart, PartValue>, after: Record<
 }
 
 /** What the owner of a camp and those who help do there. */
-export type CampAction = 'edit' | 'send-out' | 'keep-out' | 'let-in' | 'pick-camp-moderator' | 'drop-camp-moderator';
+export type CampAction =
+  'edit' | 'new-code' | 'send-out' | 'keep-out' | 'let-in' | 'pick-camp-moderator' | 'drop-camp-moderator';
 
 /** Something that was done at a camp. */
 export interface CampEvent {
