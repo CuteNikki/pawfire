@@ -220,9 +220,27 @@ func _process(_seconds: float) -> void:
 	if way.length() > POINTED: _point(_slice_at(way))
 
 func press_pad(button: StringName) -> void:
-	if button == &"south": _pick(_pointed)
+	if PadInput.WAYS.has(button): _step(PadInput.WAYS[button])
+	elif button == &"south": _pick(_pointed)
 	elif button == &"east": _step_back()
 	elif button == &"menu": close()
+
+# There are more slices than directions, so each press goes to the next one that way around. From the other side it's straight across.
+func _step(way: Vector2) -> void:
+	const ACROSS := TAU / 3
+	var can := func(at: int) -> bool: return not slices()[posmod(at, slices().size())].get("is_off", false)
+	var off := wrapf(atan2(way.x, -way.y) - _pointed * _angle(), -PI, PI)
+	if _pointed >= 0 and absf(off) < ACROSS:
+		var turn := int(signf(off))
+		for i in range(1, roundi(absf(off) / _angle()) + 1):
+			if not can.call(_pointed + turn * i): continue
+			_point(posmod(_pointed + turn * i, slices().size()))
+			return
+		return
+	# The closest one to it that can be picked
+	var to := _slice_at(way)
+	for i in range(slices().size()):
+		for at: int in [to + i, to - i]: if can.call(at): return _point(posmod(at, slices().size()))
 
 # --- What it looks like
 

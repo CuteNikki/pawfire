@@ -239,7 +239,7 @@ static func _words(element: Variant) -> PackedStringArray:
 	var words := PackedStringArray()
 	if element is Array: for one: Variant in element: words.append_array(_words(one))
 	elif element is Dictionary:
-		if element.set.get(&"text"): words.append("a clock right now" if element.set.text.ends_with(" right now") else element.set.text)
+		if element.set.get(&"text"): words.append("a clock right now" if element.set.text.ends_with(" right now") else element.set.text.replace("\u00a0", " "))
 		words.append_array(_words(element.children))
 	return words
 

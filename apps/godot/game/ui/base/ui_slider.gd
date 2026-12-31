@@ -21,4 +21,8 @@ func _init() -> void:
 	value_changed.connect(func(next: float) -> void:
 		picked.emit(next)
 		Ui.sound(&"tick"))
+	for change: Signal in [focus_entered, focus_exited]: change.connect(queue_redraw)
 	drag_ended.connect(func(_has_changed: bool) -> void: let_go.emit(value))
+
+# Godot only has the knob glow a little, which is hard to see
+func _draw() -> void: if has_focus(true): draw_style_box(get_theme_stylebox(&"focus"), Rect2(Vector2.ZERO, size))

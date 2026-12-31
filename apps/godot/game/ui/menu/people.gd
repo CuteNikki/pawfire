@@ -47,7 +47,7 @@ static func official_badge() -> Dictionary: return badge(&"badge-check", "The of
 
 # With an icon, as all buttons with words have: the same one for the same thing everywhere, also in the wheel
 static func small(icon: StringName, words: String, on_press: Callable, more := {}) -> Dictionary:
-	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"icon": icon, &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words), &"is_rash": more.get(&"is_rash", false) })
+	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"icon": icon, &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"accessibility_name": more.get(&"label", words), &"is_rash": more.get(&"is_rash", false) })
 
 # For the end of a row. `label` is what it does to whom, for those who can't see the row.
 static func short(icon: StringName, words: String, on_press: Callable, is_off := false, label := words, is_rash := false) -> Dictionary: return small(icon, words, on_press, { &"flags": 0, &"is_off": is_off, &"label": label, &"is_rash": is_rash })
@@ -55,17 +55,10 @@ static func short(icon: StringName, words: String, on_press: Callable, is_off :=
 static func more_button(name: String, on_press: Callable) -> Dictionary:
 	return H.button("", &"IconButton", on_press, { &"icon": &"ellipsis", &"tooltip_text": "More", &"accessibility_name": "More about " + name })
 
-# Two next to each other, and the last one as wide as both if it's alone there. All that aren't null.
-static func buttons(all: Array) -> Variant:
+# Two next to each other if there's room, and the last one as wide as both if it's alone there. All that aren't null.
+static func buttons(all: Array, most := 2) -> Variant:
 	var shown := all.filter(func(one: Variant) -> bool: return one != null)
-	var rows := []
-	for i in range(0, shown.size(), 2): rows.append(H.row(shown.slice(i, i + 2).map(func(one: Dictionary) -> Dictionary: return _even(one))))
-	return H.column(rows) if rows else null
-
-static func _even(one: Dictionary) -> Dictionary:
-	one.set[&"custom_minimum_size"] = Vector2(1, 0)
-	one.set[&"size_flags_stretch_ratio"] = 1.0
-	return one
+	return H.equal(shown, most) if shown else null
 
 # In place of a list with nobody in it
 static func nobody(words: String) -> Dictionary: return Rows.inset(H.text(words, &"Muted"))
@@ -75,7 +68,7 @@ static func section(title: String, rows: Array) -> Variant: return Rows.group(ti
 
 # Asks once more, in place of what was clicked, which it's usually higher than
 static func sure(question: String, icon: StringName, action: String, on_yes: Callable, on_no: Callable) -> Dictionary:
-	return H.made(H.column([H.text(question), buttons([small(&"x", "Cancel", on_no), small(icon, action, on_yes, { &"kind": &"Danger" })])]), _show_all)
+	return H.made(H.column([H.text(question), buttons([small(&"x", "Cancel", on_no), small(icon, action, on_yes, { &"kind": &"Danger", &"is_rash": true })])]), _show_all)
 
 # Scrolls to all of it, and goes on with its first button for whoever has no mouse
 static func _show_all(asked: Control) -> void:

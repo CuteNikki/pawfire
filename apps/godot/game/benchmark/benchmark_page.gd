@@ -69,8 +69,8 @@ func _make_room(rect: Rect2) -> void:
 	if Ui.is_narrow(): Ui.game.set_menu_size(0, Ui.size.y - rect.position.y, 0)
 	else: Ui.game.set_menu_size(rect.end.x, 0, 0)
 
-static func _button(words: String, kind: StringName, on_press: Callable, icon: StringName, is_off := false) -> Dictionary:
-	return H.button(words, kind, on_press, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": is_off, &"icon": icon })
+static func _button(words: String, kind: StringName, on_press: Callable, icon: StringName, is_off := false, is_rash := false) -> Dictionary:
+	return H.button(words, kind, on_press, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": is_off, &"icon": icon, &"is_rash": is_rash })
 
 # --- Before it
 
@@ -139,8 +139,8 @@ func _result() -> Array:
 			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings%s." % (", and how much of your graphics card other programs used, without their names" if BenchmarkReport.others_of(report) else ""), &"Muted"),
 		], 16),
 		H.text(_done, &"Muted") if _done and _done != "copied" else null,
-		_button(SHARING[_shared], &"Primary", _share, &"check" if _shared == &"done" else &"send-horizontal", _shared in [&"going", &"done"]),
-		H.grid(2, [
+		_button(SHARING[_shared], &"Primary", _share, &"check" if _shared == &"done" else &"send-horizontal", _shared in [&"going", &"done"], true),
+		H.equal([
 			_button("Copied" if _done == "copied" else "Copy report", &"Outline", _copy, &"check" if _done == "copied" else &"copy"),
 			_button("Save report", &"Outline", _save, &"download"),
 			_button("Run again", &"Outline", benchmark.start, &"rotate-ccw"),

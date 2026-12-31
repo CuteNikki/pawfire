@@ -25,8 +25,15 @@ static func takes(event: InputEvent, ui: GameUi) -> bool:
 		var first := Menu.first_in(layer)
 		if first: first.grab_focus()
 		return first != null
+	if key == &"ui_accept" and not focused is LineEdit and not PadInput.is_in_sight(focused):
+		UiScroll.bring_into_view(focused)
+		return true
 	if key == &"ui_accept" or WAYS.has(key) and _has_use_for(focused, key): return false
-	# The arrows go through whatever lies on a page like a controller, as Godot also finds what's behind it, and misses what's scrolled away
+	# The arrows go through whatever lies on a page like a controller, as Godot also finds what's behind it, and misses what's scrolled away.
+	# Up and down go through all pages like that, which is how they are read.
+	if DIRECTIONS.has(key) and layer.is_ancestor_of(focused) and (layer != ui.menu or DIRECTIONS[key].y):
+		PadInput.go(layer, focused, DIRECTIONS[key])
+		return true
 	if layer == ui.menu or not WAYS.has(key):
 		var next: Control = focused.find_valid_focus_neighbor(WAYS[key]) if WAYS.has(key) else focused.find_next_valid_focus() if key == NEXT else focused.find_prev_valid_focus()
 		if not next or _is_part(next, layer, ui): return false

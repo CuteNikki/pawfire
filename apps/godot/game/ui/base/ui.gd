@@ -39,8 +39,28 @@ static func color(name: StringName, alpha := 1.0) -> Color:
 	var found: Color = (UiColors.dark if is_dark else UiColors.light)[name]
 	return Color(found, found.a * alpha)
 
-# Plays one of the interface's own sounds
-static func sound(name: StringName) -> void: game.play_sound(name)
+# While something gets the focus that the player didn't go to
+static var is_quiet := false
+static var _heard_in := -1
+static var _closes := false
+
+# Plays one of the interface's own sounds. Only one at once: what opens in place of something else is heard without that closing, and
+# what gets the focus along with anything else isn't heard as well.
+static func sound(name: StringName) -> void:
+	var frame := Engine.get_process_frames()
+	if name == &"tick":
+		if not is_quiet and _heard_in != frame: game.play_sound(name)
+		return
+	_heard_in = frame
+	if name == &"open": _closes = false
+	if name != &"close": game.play_sound(name)
+	elif not _closes:
+		_closes = true
+		_close.call_deferred()
+
+static func _close() -> void:
+	if _closes: game.play_sound(&"close")
+	_closes = false
 
 # While something on the screen needs a cursor. Playing holds the mouse otherwise. Both may be called twice.
 static func lend_cursor(to: Object) -> void: HeldMouse.lend(to)

@@ -31,6 +31,6 @@ func render() -> Variant:
 		],
 		&"below": [
 			People.volume(member.id, member.name) if has_voice else null,
-			People.buttons([People.small(&"crown", "Make leader", _promote), People.small(&"user-minus", "Remove", func() -> void: props.run.call(Ui.game.remove_member.bind(member.id)))]) if can_decide else null,
+			People.buttons([People.small(&"crown", "Make leader", _promote, { &"is_rash": true }), People.small(&"user-minus", "Remove", func() -> void: props.run.call(Ui.game.remove_member.bind(member.id)), { &"is_rash": true })]) if can_decide else null,
 		] if _is_open else null,
 	})

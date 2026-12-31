@@ -100,6 +100,11 @@ interface Film {
   seconds: number;
   /** Instead of SEAM. */
   seam?: number;
+  /**
+   * Everyone does exactly the same in all films with the same of these: they feel as if it was this season and hour, whatever is seen, and it
+   * begins `at` so many seconds after they came, as all their movements go by the camp's clock. Loading has to be over 4 seconds before that.
+   */
+  alike?: { season: string; hour: number; at: number };
   /** Begins when the server's clock is at a multiple of this, in seconds, as dances do. */
   beat?: number;
   cues?: Cue[];
@@ -202,6 +207,8 @@ const FRIENDS = [
   'redPanda/Red panda',
   'cat/Rose',
 ];
+/** The page turns one of these films into another one at the same second. In winter everyone is warm by the fire, and nothing else distracts them. */
+const ALIKE = { season: 'winter', hour: 12, at: 7.5 } satisfies Film['alike'];
 /** Everyone at the fire, with room in the sky for the headline. */
 function opening(season: keyof typeof OPENINGS, time: 'day' | 'night', frame: keyof typeof FRAMES): Film {
   const { fire, about } = openIsland();
@@ -219,7 +226,7 @@ function opening(season: keyof typeof OPENINGS, time: 'day' | 'night', frame: ke
     guests,
     me: beside(fire, fire.rotation, 9, 0),
     view: viewOf(fire, from as Spot, to as Spot, more),
-    waits: 6.5,
+    alike: ALIKE,
     seconds: 8,
   };
 }
@@ -1224,6 +1231,7 @@ async function shoot(name: string, film: Film) {
   if (process.env.CUT && (await Bun.file(file).exists())) return file;
   const told = {
     ...film,
+    name,
     sky: { weather: 'clear', ...sky },
     waits,
     fps: FPS,

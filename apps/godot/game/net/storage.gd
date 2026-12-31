@@ -17,6 +17,8 @@ const ISLAND := "campfire:island"
 const CAMP := "campfire:camp"
 # How loud friends are
 const VOLUMES := "campfire:volumes"
+# The colors of what they don't wear at the moment, see Wardrobe
+const COLORS := "campfire:colors"
 # The cookies of whoever is signed in, by the server they are for. Browsers have their own.
 const COOKIES := "campfire:cookies"
 # Nobody else on this computer gets to read what's saved: the cookies would let them in. On Windows, the folder is like that.

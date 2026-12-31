@@ -12,6 +12,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_behavior_recursive = MOUSE_BEHAVIOR_DISABLED
 
 func _enter_tree() -> void:
 	Ui.root = self
@@ -23,11 +24,13 @@ func _enter_tree() -> void:
 	Input.get_connected_joypads().filter(Pad.is_one).map(Pad.meet)
 	look_at_pad()
 	get_window().size_changed.connect(_measure)
+	get_window().window_input.connect(_look_for_mouse)
 
 func _exit_tree() -> void:
 	Settings.the.changed.disconnect(_follow_setting)
 	Input.joy_connection_changed.disconnect(_follow_connection)
 	get_window().size_changed.disconnect(_measure)
+	get_window().window_input.disconnect(_look_for_mouse)
 	if Ui.root == self: Ui.root = null
 
 func _follow_setting(name: StringName) -> void:
@@ -116,18 +119,44 @@ func set_device(device: StringName) -> void:
 	_shown_family = Pad.family
 	changed.emit()
 
+# Nothing looks touched, or says what it is, from where a mouse happens to lie. That's until someone uses it, and again once they go on
+# with the keys or a controller.
+var has_mouse := false
+# These don't do anything here by themselves, but may be a part of taking a picture of what the mouse is on
+const BESIDE_THE_POINT: Array[Key] = [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_PRINT, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE, KEY_VOLUMEUP]
+
+# Before Godot looks what's below it. Fingers are a mouse as well, for buttons, and so is a trackpad that only scrolls.
+func _look_for_mouse(event: InputEvent) -> void:
+	if has_mouse or not (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventGesture): return
+	has_mouse = true
+	mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED
+
+# Not while something is held with it
+func rest_mouse() -> void:
+	if not has_mouse or Input.get_mouse_button_mask(): return
+	has_mouse = false
+	mouse_behavior_recursive = MOUSE_BEHAVIOR_DISABLED
+
+# Godot only looks what's below the mouse when that moves. What's new is in the corner before it has its place, and a page may move as well.
+func _process(_seconds: float) -> void:
+	var on := get_viewport().gui_get_hovered_control() if has_mouse and not Input.get_mouse_button_mask() else null
+	if on and not Rect2(Vector2.ZERO, on.size).has_point(on.get_local_mouse_position()): get_viewport().update_mouse_cursor_state()
+
 func _input(event: InputEvent) -> void:
 	var is_real := event.device != InputEvent.DEVICE_ID_EMULATION
 	if event is InputEventScreenTouch and is_real: set_device(&"touch")
 	elif event is InputEventMouseButton and event.pressed and is_real: set_device(&"keys")
 	elif event is InputEventKey and event.pressed and not event.echo:
 		Keys.learn(event)
-		# Phones type with keys too
-		if not get_viewport().gui_get_focus_owner() is LineEdit: set_device(&"keys")
+		# Phones type with keys too, and whoever types may still point at something
+		if not get_viewport().gui_get_focus_owner() is LineEdit:
+			if event.keycode not in BESIDE_THE_POINT: rest_mouse()
+			set_device(&"keys")
 	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > PUSHED:
 		use_pad(event.device)
 
 func use_pad(which: int) -> void:
+	rest_mouse()
 	Pad.meet(which)
 	Pad.follow(which)
 	set_device(&"pad")

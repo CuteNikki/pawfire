@@ -2,6 +2,8 @@ extends "res://tests/checks.gd"
 # Whoever has no name yet and wants to a camp can type it at once, and the button that can't join yet says what's missing
 
 class Someone extends UiExample:
+	var joined := 0
+	func join(_target := {}) -> void: joined += 1
 	func change_name(name: String) -> void: UiState.the.change({ &"my_name": name })
 
 var ui: GameUi
@@ -14,6 +16,7 @@ func run() -> void:
 	ui = GameUi.new()
 	root.add_child(ui)
 	for device: StringName in [&"keys", &"touch"]: await _asks(device)
+	for device: StringName in [&"keys", &"pad", &"touch"]: await _sends(device)
 	await _types_on()
 	await _goes_back()
 	ui.queue_free()
@@ -52,6 +55,30 @@ func _asks(device: StringName) -> void:
 	await _settle()
 	is_true(_button("Enter a name to join") == null, "%s: with a name it joins" % device)
 	field.release_focus()
+
+# Enter joins at once, but on a phone that's how its keyboard is closed, and nobody has picked an animal before that
+func _sends(device: StringName) -> void:
+	ui.set_device(device)
+	UiState.the.change({ &"my_name": "" })
+	ui.menu.show_page(&"")
+	await _settle()
+	ui.menu.join(Camps.EVERYONES_CAMP)
+	await _settle()
+	var field := _field()
+	field.grab_focus()
+	field.edit()
+	field.text = "Juniper"
+	field.text_changed.emit("Juniper")
+	await _settle()
+	var game := Ui.game as Someone
+	game.joined = 0
+	field.text_submitted.emit("Juniper")
+	await _settle()
+	is_equal([game.joined, UiState.the.my_name], [0 if device == &"touch" else 1, "Juniper"], "%s: what Enter does after a name" % device)
+	if device != &"touch": return
+	is_true(field.is_visible_in_tree(), "touch: the page with the animals is still there")
+	(ui.menu.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.is_visible_in_tree() and one.accessibility_name.begins_with("Join "))[0] as UiButton).pressed.emit()
+	is_equal(game.joined, 1, "touch: the button joins")
 
 # There's no camp with that code, so they want to change it
 func _types_on() -> void:

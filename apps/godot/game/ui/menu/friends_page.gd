@@ -18,11 +18,11 @@ func render() -> Variant:
 		People.section("Want to be friends", state.friends.asking.map(func(one: Dictionary) -> Dictionary: return H.keyed(one.id, H.view(AskingRow, { &"one": one, &"run": run })))),
 		People.section("%d of %d online" % [online, friends.size()], friends.map(func(one: Dictionary) -> Dictionary: return H.keyed(one.id, H.view(FriendRow, { &"friend": one, &"run": run, &"join": props.join, &"write": props.write })))) if friends \
 			else H.text("No friends here yet. Walk up to someone at a camp and interact with them to ask, or find them in the list of players.", &"MutedLarge"),
-		People.section("Asked", state.friends.asked.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
+		People.section("Asked", state.friends.asked.map(func(one: Dictionary) -> Dictionary: return H.keyed(one.id, People.row(one, {
 			&"status": "Hasn't answered yet",
 			&"buttons": H.button("", &"IconButton", run.bind(Ui.game.drop_friend.bind(one.id)), { &"icon": &"x", &"tooltip_text": "Take it back", &"accessibility_name": "Don't ask %s anymore" % one.name, &"is_rash": true }),
-		}))),
-		People.section("Blocked", state.friends.blocked.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
+		})))),
+		People.section("Blocked", state.friends.blocked.map(func(one: Dictionary) -> Dictionary: return H.keyed(one.id, People.row(one, {
 			&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short(&"undo-2", "Unblock", run.bind(Ui.game.unblock.bind(one.id)), false, "Unblock " + one.name, true),
-		}))),
+		})))),
 	], 24), refresh]

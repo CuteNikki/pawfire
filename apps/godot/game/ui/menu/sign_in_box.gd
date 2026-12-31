@@ -31,7 +31,7 @@ func _waiting(signing_in: Dictionary) -> Dictionary:
 	return H.column([
 		H.text("Go on in your browser. After that, you're signed in here." if is_easy else "Go on in your browser. It asks whether this is your game, which has this code:", &"Large"),
 		null if is_easy else H.panel(&"MutedBox", H.label(signing_in.code, &"Code", { &"size_flags_horizontal": H.FILL, &"horizontal_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"custom_minimum_size": Vector2(0, 48), &"vertical_alignment": VERTICAL_ALIGNMENT_CENTER })),
-		H.grid(2, [
+		H.equal([
 			H.button("Open again", &"Primary", Ui.game.open_sign_in, { &"icon": &"external-link", &"is_rash": true, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 			H.button("Cancel", &"Outline", Ui.game.cancel_sign_in, { &"icon": &"x", &"is_rash": true, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 		]),

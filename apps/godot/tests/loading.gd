@@ -1,8 +1,10 @@
 extends "res://tests/checks.gd"
-# Whether the loading screen counts everything as one, and never goes back, and whether it waits for all shaders that it wants
+# Whether the loading screen counts everything as one, and never goes back, whether it knows the first start of a build, and whether it waits
+# for all shaders that it wants
 
 func run() -> void:
 	_counts()
+	_knows_the_first_start()
 	_waits()
 
 func _counts() -> void:
@@ -16,6 +18,16 @@ func _counts() -> void:
 	is_equal(screen.words(), "Putting up the camp, 96%", "and up")
 	LoadingScreen.part = 0.0
 	screen.free()
+
+func _knows_the_first_start() -> void:
+	var before := ProgramStart._kept
+	ProgramStart._kept = ConfigFile.new()
+	is_true(LoadingScreen.is_new(), "nothing was started here before")
+	ProgramStart.put(ProgramStart._kept, LoadingScreen.ARRIVED, Build.title())
+	is_true(not LoadingScreen.is_new(), "this build was")
+	ProgramStart.put(ProgramStart._kept, LoadingScreen.ARRIVED, "Build 1")
+	is_true(LoadingScreen.is_new(), "after an update it's another one")
+	ProgramStart._kept = before
 
 func _waits() -> void:
 	BrowserPage.waits_for_usual = false

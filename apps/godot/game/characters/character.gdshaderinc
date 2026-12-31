@@ -124,6 +124,14 @@ varying vec3 spot;
 varying vec3 egg;
 varying flat int piece;
 varying flat int dye;
+// How far it is from a pixel to the next ones, aside and down, where it stands and on what was never bent, and how large a pixel is there, in
+// metres. `fragment()` asks for them before any `if` or `discard`: after those, the answer isn't defined, and prints had thin lines along all triangles
+// on iPhones.
+varying vec3 stands_x;
+varying vec3 stands_y;
+varying vec3 spot_x;
+varying vec3 spot_y;
+varying float pixel;
 
 void vertex() {
 	own = CUSTOM0.xyz;
@@ -148,14 +156,12 @@ float below(float edge, float value) {
 	return 1.0 - smoothstep(edge - soft, edge + soft, value);
 }
 
-// How much longer an arm is right now where a spot is, for what's at some height on it
-float longer(float height) {
-	vec3 x = dFdx(stands_at);
-	vec3 y = dFdy(stands_at);
-	vec2 change = vec2(dFdx(height), dFdy(height));
-	float both = dot(x, y);
-	float area = dot(x, x) * dot(y, y) - both * both;
-	float steep = change.x * change.x * dot(y, y) - 2.0 * change.x * change.y * both + change.y * change.y * dot(x, x);
+// How much longer an arm is right now where a spot is
+float longer() {
+	vec2 change = vec2(spot_x.y, spot_y.y);
+	float both = dot(stands_x, stands_y);
+	float area = dot(stands_x, stands_x) * dot(stands_y, stands_y) - both * both;
+	float steep = change.x * change.x * dot(stands_y, stands_y) - 2.0 * change.x * change.y * both + change.y * change.y * dot(stands_x, stands_x);
 	return clamp(sqrt(max(area, 0.0) / max(steep, 1e-20)), 1.0, 3.0);
 }
 
@@ -232,7 +238,7 @@ vec3 body_color(vec3 p, float aside) {
 
 vec3 arm_color(vec3 p, float aside) {
 	float outward = p.x * aside;
-	float to_bands = min(abs(p.y + 0.07), abs(p.y + 0.115)) * longer(p.y) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
+	float to_bands = min(abs(p.y + 0.07), abs(p.y + 0.115)) * longer() - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
 	// On the palm, which faces ahead and down, with the toes towards the tip
 	vec3 q = p - vec3(0.0, -ARM_LENGTH, 0.006);
 	float to_beans = to_paw(vec2(q.x, dot(q, vec3(0.0, -0.893, -0.45))));
@@ -290,16 +296,19 @@ float to_wool(vec2 angles) {
 	return max(abs(length(curl) - 0.02) - 0.0035, curl.y - 0.004);
 }
 
+// How the angles of `head_color` change, in degrees, without the jump there is at the back
+vec2 turns(vec3 change) {
+	float flat_far = max(length(spot.xz), 1e-3);
+	return degrees(vec2((spot.z * change.x - spot.x * change.z) / flat_far, change.y - spot.y * dot(spot, change) / dot(spot, spot)) / flat_far);
+}
+
 vec3 head_color(vec3 ear) {
 	vec2 to_ear = textureLod(ears, vec3(abs(spot.x) / 0.6, 0.7 - spot.y, float(ear_layer)), 0.0).rg;
 	ear.xy = max(ear.xy, (to_ear * 2.0 - 1.0) * EARS_FAR);
 	vec3 look = normalize(spot);
 	vec2 angles = degrees(vec2(atan(look.x, look.z), asin(clamp(look.y, -1.0, 1.0))));
-	// At the back the angle jumps from one end to the other, which isn't a real step
-	vec2 dx = dFdx(angles);
-	vec2 dy = dFdy(angles);
-	dx.x -= 360.0 * round(dx.x / 360.0);
-	dy.x -= 360.0 * round(dy.x / 360.0);
+	vec2 dx = turns(spot_x);
+	vec2 dy = turns(spot_y);
 	const vec2 AROUND = vec2(1.0 / 360.0, -1.0 / 180.0);
 	vec2 around = angles * AROUND + 0.5;
 	// Degrees around get shorter towards the top, where a pixel would be all of them at once, and show a bit of everything
@@ -358,13 +367,19 @@ float turned(vec3 change, float laid) {
 // How much of a print is where a spot is on its sheet, by how that changes from pixel to pixel. Its dots stay round and its stripes as
 // wide as they are, however long an arm gets and however wide a belly is: they're measured in the world, by how far it is there right
 // now for one step across the sheet, and for one up it.
+// Pixels that are this close to being on one line on the sheet say nothing about how it lies
+const float FLAT = 1e-4;
 float printed(int print, vec2 sheet, vec2 sheet_x, vec2 sheet_y, float size) {
-	vec3 x = dFdx(stands_at);
-	vec3 y = dFdy(stands_at);
 	float area = sheet_x.x * sheet_y.y - sheet_x.y * sheet_y.x;
-	area = abs(area) < 1e-14 ? 1e-14 : area;
-	vec3 across = (x * sheet_y.y - y * sheet_x.y) / area;
-	vec3 up = (y * sheet_x.x - x * sheet_y.x) / area;
+	bool is_lost = !(abs(area) > max(FLAT * length(sheet_x) * length(sheet_y), 1e-14));
+	area = is_lost ? 1.0 : area;
+	vec3 across = (stands_x * sheet_y.y - stands_y * sheet_x.y) / area;
+	vec3 up = (stands_y * sheet_x.x - stands_x * sheet_y.x) / area;
+	// As if nothing were stretched
+	if (is_lost) {
+		across = vec3(size, 0.0, 0.0);
+		up = vec3(0.0, size, 0.0);
+	}
 	// From the middle of the closest stripe or dot, in metres
 	vec3 far;
 	float wide;
@@ -378,7 +393,7 @@ float printed(int print, vec2 sheet, vec2 sheet_x, vec2 sheet_y, float size) {
 		wide = 0.0117 * size;
 	}
 	vec3 way = far / max(length(far), 1e-6);
-	float soft = max(abs(dot(way, x)) + abs(dot(way, y)), 1e-6);
+	float soft = is_lost ? pixel : max(abs(dot(way, stands_x)) + abs(dot(way, stands_y)), 1e-6);
 	return 1.0 - smoothstep(wide - soft, wide + soft, length(far));
 }
 
@@ -389,21 +404,23 @@ float around(vec3 p, float radius, float each) {
 }
 
 // How much further it is along a tube than up, from its widest spot to one this much higher
-float curl(vec4 tube, float higher) {
-	float inward = length(vec2(spot.x, (spot.z - 0.005) * tube.w)) - tube.y;
+float curl(vec4 tube, vec3 p, float higher) {
+	float inward = length(vec2(p.x, (p.z - 0.005) * tube.w)) - tube.y;
 	return max(tube.z * atan(max(higher, 0.0), inward) - max(higher, 0.0), 0.0);
 }
 
+float up_neckwear(vec3 p) { return p.y + curl(neck_top, p, p.y - neck_top.x) - curl(neck_bottom, p, neck_bottom.x - p.y); }
+
 vec3 cloth_paint() {
-	float up = spot.y + curl(neck_top, spot.y - neck_top.x) - curl(neck_bottom, neck_bottom.x - spot.y);
 	if (cloth_print == 0) return cloth_color;
+	float up = up_neckwear(spot);
 	// Laid out flat: metres around the neck, and up. Stripes go aslant.
 	bool dots = cloth_print > 1;
 	float each = dots ? 0.044 : 0.052;
 	float laid = round(TAU * (dots ? 0.15 : 0.12) / each) * each;
 	vec2 sheet = vec2(atan(spot.x, spot.z) / TAU * laid, up);
-	vec2 sheet_x = vec2(turned(dFdx(spot), laid), dFdx(up));
-	vec2 sheet_y = vec2(turned(dFdy(spot), laid), dFdy(up));
+	vec2 sheet_x = vec2(turned(spot_x, laid), up_neckwear(spot + spot_x) - up);
+	vec2 sheet_y = vec2(turned(spot_y, laid), up_neckwear(spot + spot_y) - up);
 	mat2 lies = (dots ? mat2(1.0) : mat2(vec2(1.0), vec2(-1.0, 1.0))) * ((dots ? 0.074 : 0.062) / each);
 	return mix(cloth_color, cloth_mark, printed(cloth_print, lies * sheet, lies * sheet_x, lies * sheet_y, dots ? 0.574 : 0.72));
 }
@@ -433,18 +450,21 @@ vec3 fabric(vec3 dyed, vec3 mark, int print, float radius, float size) {
 	if (dye == DYE_DARK) return dyed * 0.78;
 	if (dye == DYE_WOVEN) return mix(own, own * 0.84, strand);
 	if (dye != DYE_PRINTED || print == 0) return dyed;
-	vec3 x = dFdx(spot);
-	vec3 y = dFdy(spot);
 	float laid = max(round(TAU * radius / size / 0.074), 1.0) * 0.074;
 	vec2 sheet = above && print > 1 ? spot.xz / size : vec2(atan(spot.x, spot.z) / TAU * laid, spot.y / size);
-	vec2 sheet_x = above && print > 1 ? x.xz / size : vec2(turned(x, laid), x.y / size);
-	vec2 sheet_y = above && print > 1 ? y.xz / size : vec2(turned(y, laid), y.y / size);
+	vec2 sheet_x = above && print > 1 ? spot_x.xz / size : vec2(turned(spot_x, laid), spot_x.y / size);
+	vec2 sheet_y = above && print > 1 ? spot_y.xz / size : vec2(turned(spot_y, laid), spot_y.y / size);
 	return mix(dyed, mark, printed(print, sheet, sheet_x, sheet_y, size));
 }
 
 void fragment() {
+	stands_x = dFdx(stands_at);
+	stands_y = dFdy(stands_at);
+	spot_x = dFdx(spot);
+	spot_y = dFdy(spot);
 	LEAVE_OUT;
 	BEGIN;
+	pixel = is_away * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	// Shade under the chin
 	float chin = below(NECK_HEIGHT - 0.055 + spot.x * spot.x * 1.2, spot.y);
 	float collar = below(NECK_HEIGHT + 0.004, spot.y);

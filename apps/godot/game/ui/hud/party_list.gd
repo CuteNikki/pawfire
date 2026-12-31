@@ -8,6 +8,13 @@ func mounted() -> void:
 	watch(&"party")
 	watch_screen()
 
+# Bits of a name would stick out next to the list of players that lies over it. All others stay as they are, where they are.
+func _process(_seconds: float) -> void:
+	if not UiPopover.opened and not _is_covered or get_child_count() == 0: return
+	_is_covered = UiPopover.opened != null
+	for row: Control in get_child(0).get_children(): row.modulate.a = 0.0 if _is_covered and UiPopover.opened.covers(row) else 1.0
+var _is_covered := false
+
 func _member(one: Dictionary) -> Dictionary:
 	# On phones there's chat next to it
 	var is_short := Ui.device == &"touch" and Ui.size.x < 640

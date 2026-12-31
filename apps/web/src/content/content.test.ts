@@ -368,3 +368,10 @@ test('the texts are written the way all of ours are', () => {
     expect(text).toBe(text.trim());
   }
 });
+
+// The list of keys has one of its own for phones
+test('phones have neither Escape nor E, so wherever those are said, so is what to tap', () => {
+  const said = TEXTS.filter((text) => text !== 'Escape' && /\bEscape\b|\bpress E\b/.test(text));
+  expect(said.length).toBeGreaterThan(0);
+  expect(said.filter((text) => !/on a phone|\btap\b/.test(text))).toEqual([]);
+});

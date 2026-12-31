@@ -5,8 +5,6 @@ extends UiView
 const HOURS := { 1: "1 hour", 24: "1 day", 168: "7 days", 720: "30 days", null: "For good" }
 # Where it starts for whoever has no mouse, if nothing may happen by accident
 const START := &"start"
-# How much more room than Cancel a button with many words needs on the narrowest phones
-const LONGER := 2.0
 # How large whoever is to look after the whole game is shown
 const PICTURE := 56.0
 # And everyone else, which is as high as the title
@@ -84,10 +82,11 @@ func _pick(name: StringName, value: Variant) -> void:
 	set(name, value)
 	rerender()
 
-func _why() -> Array:
+# `about` is what to know before writing down what happened
+func _why(about := "") -> Array:
 	return [
 		Rows.pick_row("Reason", ModerationCalls.REASON_NAMES, Moderation.REASONS, _reason, func(to: String) -> void: _pick(&"_reason", to)),
-		Rows.wide_row("What happened", H.of(UiField, { &"shown": _note, &"max_length": Moderation.MAX_NOTE_LENGTH, &"placeholder_text": "Optional", &"accessibility_name": "What happened" }, null, { &"typed": func(text: String) -> void: _note = text })),
+		Rows.wide_row("What happened", H.of(UiField, { &"shown": _note, &"max_length": Moderation.MAX_NOTE_LENGTH, &"placeholder_text": "Optional", &"accessibility_name": "What happened" }, null, { &"typed": func(text: String) -> void: _note = text }), about),
 	]
 
 func _take_measure() -> void:
@@ -175,8 +174,7 @@ func render() -> Variant:
 			Rows.group("", [
 				Rows.pick_row("What", ModerationCalls.MEASURE_NAMES, Moderation.MEASURES, _measure, func(to: String) -> void: _pick(&"_measure", to)),
 				Rows.pick_row("How long", HOURS, Moderation.BAN_HOURS, _hours, func(to: Variant) -> void: _pick(&"_hours", to), "", not Moderation.is_ban(_measure)),
-			] + _why()),
-			H.text("They get to read the reason and what happened, but not who did it.", &"Muted"),
+			] + _why("They get to read this and the reason, but not who did it.")),
 		]
 	elif asking.about == "report":
 		title = "Report " + name
@@ -211,9 +209,9 @@ func render() -> Variant:
 			H.column([
 				H.button("Cancel", &"Outline", close, { &"icon": &"x", &"size_flags_horizontal": H.FILL, &"mark": START }),
 				H.button("Make game moderator", &"Danger", _make_game_moderator, { &"icon": &"shield", &"size_flags_horizontal": H.FILL, &"is_off": _is_busy or not Moderation.is_name_of(name, _typed) }),
-			]) if is_warning else H.row([
+			]) if is_warning else H.equal([
 				H.button("Cancel", &"Outline", close, { &"icon": &"x", &"size_flags_horizontal": H.FILL }),
-				H.button(action, &"Primary" if is_good else &"Danger", does, { &"icon": icon, &"size_flags_horizontal": H.FILL, &"size_flags_stretch_ratio": LONGER if is_good and Ui.is_tiny() else 1.0, &"is_off": _is_busy }),
+				H.button(action, &"Primary" if is_good else &"Danger", does, { &"icon": icon, &"size_flags_horizontal": H.FILL, &"is_off": _is_busy }),
 			]),
 		], 16)))),
 	]

@@ -111,7 +111,9 @@ func _click(control: Control) -> void:
 		event.position = control.get_global_rect().get_center()
 		event.global_position = event.position
 		event.pressed = is_down
-		root.push_input(event)
+		# Like a real one, which the window hears of first
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
 	await _settle()
 
 # The button around some words
