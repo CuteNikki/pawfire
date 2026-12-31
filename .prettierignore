@@ -16,5 +16,3 @@ apps/godot/tools/shaders/never.ts
 apps/godot/tools/shaders/record.ts
 # tools/publish.ts looks for some of its lines as they are
 apps/godot/tools/page/shell.html
-# Until the branch for Steam is in, which changes it
-apps/godot/tools/compare/in-memory-stores.ts
