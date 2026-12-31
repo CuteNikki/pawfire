@@ -26,6 +26,8 @@ static var _found: Dictionary[int, StringName] = {}
 # Those that are connected, and whether each is only Steam's virtual one
 static var _connected: Dictionary[int, bool] = {}
 static var held: Dictionary[StringName, bool] = {}
+# Those of them that were pressed for a menu, a wheel or the chat, which nothing else goes by until they are pressed anew
+static var taken: Array[StringName] = []
 # What it does right now: &"play", only &"look" at the cat next to a menu, or go through a &"menu"
 static var mode := &"play"
 
@@ -59,6 +61,9 @@ static func meet(device: int) -> void:
 static func is_one(device: int) -> bool: return Input.is_joy_known(device) or not Input.get_joy_name(device)
 
 static func is_connected_now() -> bool: return which in _connected
+
+# Whether a button is held for playing
+static func plays(button: StringName) -> bool: return held.get(button, false) and not button in taken
 
 # What one of its buttons is called
 static func name_of(button: StringName) -> String: return Prompts.CONTROLLERS[family].buttons[button][0]

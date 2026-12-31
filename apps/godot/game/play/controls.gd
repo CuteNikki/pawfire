@@ -97,12 +97,12 @@ func means_to_run() -> bool: return runs() and not stick.runs
 func lift() -> float:
 	var by_key := float(_is_held(&"jump")) - float(holds_sink())
 	if by_key or Pad.mode != &"play": return by_key
-	return float(Pad.held.get(&"south", false)) - float(Pad.held.get(&"east", false))
+	return float(Pad.plays(&"south")) - float(Pad.plays(&"east"))
 
 # Whether they hold anything for that, even if it's both and they stay where they are
 func holds_lift() -> bool:
 	if _is_held(&"jump") or _is_held(&"sink"): return true
-	return Pad.mode == &"play" and (Pad.held.get(&"south", false) or Pad.held.get(&"east", false))
+	return Pad.mode == &"play" and (Pad.plays(&"south") or Pad.plays(&"east"))
 
 func jump() -> void: _jumped = true
 

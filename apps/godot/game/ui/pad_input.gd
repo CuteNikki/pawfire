@@ -72,6 +72,7 @@ func _hold(button: StringName, is_down: bool) -> void:
 	else: _lift(button)
 
 func _lift(button: StringName) -> void:
+	Pad.taken.erase(button)
 	if button == _chat_button: _chat_button = &""
 	if button == _wheel_button:
 		_wheel_button = &""
@@ -84,12 +85,14 @@ func _lift(button: StringName) -> void:
 func _press(button: StringName) -> void:
 	var wheel := ui.hud.wheel()
 	if wheel:
+		Pad.taken.append(button)
 		if button in WHEELS: wheel.close()
 		else: wheel.press_pad(button)
 		return
 	var layer := ui.layer()
 	# Whoever writes doesn't jump behind it, but can still talk
 	if not layer and ui.chat.is_open and ACTIONS.get(button, &"") not in TALKS: layer = ui.chat
+	if layer: Pad.taken.append(button)
 	if layer == ui.chat and not ui.layer() and WAYS.has(button) and WAYS[button].y:
 		_chat_button = button if ui.chat.goes_through(roundi(WAYS[button].y)) else &""
 		_wait = FIRST

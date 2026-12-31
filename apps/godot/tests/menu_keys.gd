@@ -31,6 +31,9 @@ func run() -> void:
 	UiState.the.change({ &"asking": {} })
 	ui.hud.open_wheel(&"emotes")
 	_press_all("with a wheel open", true)
+	ui.hud.wheel().close()
+	await process_frame
+	_holds_pad()
 	ui.free()
 	world.scene.free()
 	world.free()
@@ -56,6 +59,36 @@ func _press_all(when: String, does: bool) -> void:
 	world.me.tag.hush()
 	_key(&"snowball", true)
 	is_equal(world.me.tag.has_bubbles(), does, "makes a snowball %s" % when)
+
+func _button(button: JoyButton, is_down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = is_down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+# The same on a controller, whose buttons are for the chat while that's open. Then they are for playing again, but not those that closed it.
+func _holds_pad() -> void:
+	var controls := world.controls
+	var does := func(button: JoyButton) -> Array:
+		var before := world.orbit.distance
+		world._look(0.1)
+		var all := [controls.lift(), controls.holds_lift(), signf(roundf((world.orbit.distance - before) * 100))]
+		world.orbit.distance = before
+		_button(button, false)
+		return all
+	var playing := { JOY_BUTTON_A: [1.0, true, 0.0], JOY_BUTTON_DPAD_UP: [0.0, false, -1.0], JOY_BUTTON_DPAD_DOWN: [0.0, false, 1.0] }
+	for button: JoyButton in playing:
+		_button(button, true)
+		is_equal([Pad.mode, does.call(button)], [&"play", playing[button]], "%d flies up, or moves the camera" % button)
+		for text: String in ["", "/"]:
+			ui.chat.open(text)
+			_button(button, true)
+			is_equal(does.call(button), [0.0, false, 0.0], "but %d not while the chat is open with '%s'" % [button, text])
+			ui.chat._write({ text = "", closes = true })
+	ui.chat.open()
+	_button(JOY_BUTTON_B, true)
+	is_equal([ui.chat.is_open, does.call(JOY_BUTTON_B)], [false, [0.0, false, 0.0]], "whoever closes the chat doesn't fly down with that")
 
 # A thumb that is still on the stick when the menu opens doesn't walk on, but someone who writes can
 func _lets_go_of_the_stick() -> void:

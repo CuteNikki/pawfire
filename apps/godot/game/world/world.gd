@@ -444,9 +444,8 @@ func _look(seconds: float) -> void:
 		orbit.turn(Pad.look.x * pushed * PAD_TURNS)
 		orbit.tilt(Pad.look.y * pushed * PAD_TILTS)
 	# The arrows go through the menu, where the triggers have nothing else to do
-	var closer := &"r2" if Pad.mode == &"look" else &"up"
-	var further := &"l2" if Pad.mode == &"look" else &"down"
-	var zoom := float(Pad.held.get(further, false)) - float(Pad.held.get(closer, false))
+	var zoom := float(Pad.plays(&"down")) - float(Pad.plays(&"up"))
+	if Pad.mode == &"look": zoom = float(Pad.held.get(&"l2", false)) - float(Pad.held.get(&"r2", false))
 	if zoom: orbit.zoom(exp(zoom * PAD_ZOOMS * seconds))
 
 # Looks at the board while the player plays
