@@ -25,6 +25,6 @@ export const TabsTrigger = ({ className, ...props }: ComponentProps<typeof Primi
   />
 );
 
-export const TabsContent = ({ className, ...props }: ComponentProps<typeof Primitive.Content>) => (
-  <Primitive.Content data-slot='tabs-content' className={cn('outline-none', className)} {...props} />
+export const TabsContent = (props: ComponentProps<typeof Primitive.Content>) => (
+  <Primitive.Content data-slot='tabs-content' {...props} />
 );
