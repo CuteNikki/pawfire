@@ -1,4 +1,4 @@
-import { isUnderTent, PROP_KINDS, smoothstep, surfaceAt, topOf } from '@campfire/shared';
+import { isUnderTent, PROP_KINDS, smoothstep, surfaceAt, topOf } from '@pawfire/shared';
 
 import { burningNear, land } from './here';
 import { isInPuddle } from './puddles';

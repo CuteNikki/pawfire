@@ -5,7 +5,7 @@ import {
   type CampEvent,
   type CampHistoryAnswer,
   type Look,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Database } from '../database';
 import { nameIn } from '../words/names';

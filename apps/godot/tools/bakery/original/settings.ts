@@ -1,4 +1,4 @@
-import { SEASONS, WEATHERS, type Season, type Weather } from '@campfire/shared';
+import { SEASONS, WEATHERS, type Season, type Weather } from '@pawfire/shared';
 
 import { parseKeys, USUAL_KEYS, type Keys } from './keys';
 import { SOUND_KINDS, type SoundKind } from './sound/kinds';

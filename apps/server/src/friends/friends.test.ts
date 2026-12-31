@@ -1,7 +1,7 @@
 import { SQL } from 'bun';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
-import { randomLook, type CampDetails, type FriendNews } from '@campfire/shared';
+import { randomLook, type CampDetails, type FriendNews } from '@pawfire/shared';
 
 import { Camp } from '../camps/camp';
 import { openDatabase } from '../database';

@@ -1,4 +1,4 @@
-import { DANCE_MOVES, isLying, LYING, type Dance, type Emote, type Lying } from '@campfire/shared';
+import { DANCE_MOVES, isLying, LYING, type Dance, type Emote, type Lying } from '@pawfire/shared';
 
 import { FALLING, FLYING, HOVERING, SOARING } from './flying';
 import { turn } from './remote-motion';

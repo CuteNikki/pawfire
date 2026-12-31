@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, isUnderRoof, surfaceAt, topOf, type Point } from '@campfire/shared';
+import { between, createRandom, isUnderRoof, surfaceAt, topOf, type Point } from '@pawfire/shared';
 
 import { CHOSEN } from './chosen';
 import type { Figure } from './figure';

@@ -15,7 +15,7 @@ import {
   type Seat,
   type ServerEvent,
   type TableState,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 /** How long a seat is kept for someone who lost the connection in the middle of a game, in ms. */
 const COMES_BACK = 20_000;

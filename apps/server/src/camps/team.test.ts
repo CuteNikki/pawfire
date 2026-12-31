@@ -10,7 +10,7 @@ import {
   type CampHistoryAnswer,
   type ClientEvent,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Visitor } from '../accounts/accounts';
 import { dataOf } from '../accounts/data';

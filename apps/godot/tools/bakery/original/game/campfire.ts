@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, rockTriangles } from '@campfire/shared';
+import { between, createRandom, rockTriangles } from '@pawfire/shared';
 
 import { painted } from './painted';
 import { outlined, toon } from './toon';

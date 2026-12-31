@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { BED, TENT } from '@campfire/shared';
+import { BED, TENT } from '@pawfire/shared';
 
 import { tube } from './loft';
 import { snowless, stays } from './outside';

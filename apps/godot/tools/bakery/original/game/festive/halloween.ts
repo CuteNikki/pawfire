@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, CAMPFIRE, createRandom, type Prop } from '@campfire/shared';
+import { between, CAMPFIRE, createRandom, type Prop } from '@pawfire/shared';
 
 import type { Bulb } from '../fairy-lights';
 import { overTrees, waysAround } from '../flyways';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { randomLook } from '@campfire/shared';
+import { randomLook } from '@pawfire/shared';
 
 import { Camp } from '../camps/camp';
 import { Kept, KEPT, MOST_KEPT, MOST_OF_ADDRESS, MOST_SILENT, SILENT_OF_PLACE } from './kept';

@@ -10,7 +10,7 @@ import {
   type Point,
   type Pose,
   type Prop,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 /** Where players start around the fire: how far from it, and from the edge of its clearing, in metres. */
 const AROUND = { least: 4, edge: 1 };

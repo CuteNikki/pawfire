@@ -7,7 +7,7 @@ import {
   type CampDetails,
   type Privacy,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import { Camp } from '../camps/camp';
 import type { FriendStore } from '../friends/friend-store';

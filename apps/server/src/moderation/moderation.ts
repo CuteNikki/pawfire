@@ -21,7 +21,7 @@ import {
   type ReportResult,
   type Role,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Ids, Visitor } from '../accounts/accounts';
 import { publicOnly } from '../address';

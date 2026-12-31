@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { Catch, CatchKind } from '@campfire/shared';
+import type { Catch, CatchKind } from '@pawfire/shared';
 
 import { makeBlahaj } from './blahaj';
 import { painted } from './painted';

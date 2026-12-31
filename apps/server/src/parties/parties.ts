@@ -9,7 +9,7 @@ import {
   type PartyNews,
   type PublicParty,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Camp } from '../camps/camp';
 import type { Friends } from '../friends/friends';

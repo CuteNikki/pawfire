@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { ARCH, between, createRandom, type Prop } from '@campfire/shared';
+import { ARCH, between, createRandom, type Prop } from '@pawfire/shared';
 
 import { castShadows } from '../casters';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';

@@ -7,7 +7,7 @@ import {
   type IslandSize,
   type Sky,
   type Tag,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Database } from '../database';
 import { campNameIn, nameIn } from '../words/names';

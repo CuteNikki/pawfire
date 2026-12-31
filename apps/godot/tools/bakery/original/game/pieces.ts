@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { sideOf, type GameName, type Side } from '@campfire/shared';
+import { sideOf, type GameName, type Side } from '@pawfire/shared';
 
 import { castShadows } from './casters';
 import { painted } from './painted';

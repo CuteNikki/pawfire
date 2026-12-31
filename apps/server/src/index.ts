@@ -12,7 +12,7 @@ import {
   SEND_RATE,
   type ClientEvent,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import { readDevelopers, setUpAccounts } from './accounts';
 import type { Visitor } from './accounts/accounts';

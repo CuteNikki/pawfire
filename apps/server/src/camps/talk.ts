@@ -1,4 +1,4 @@
-import { ROLLS, type ClientEvent, type Player, type Roll, type ServerEvent } from '@campfire/shared';
+import { ROLLS, type ClientEvent, type Player, type Roll, type ServerEvent } from '@pawfire/shared';
 
 import type { Crowd, Member } from './crowd';
 

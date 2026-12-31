@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, createRandom } from '@campfire/shared';
+import { between, createRandom } from '@pawfire/shared';
 
 import { isAmongLeftOut } from '../chosen';
 import { fogUniforms, LOST_IN_FOG } from '../in-fog';

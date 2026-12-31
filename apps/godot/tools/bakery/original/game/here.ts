@@ -1,4 +1,4 @@
-import { EVERYONES_CAMP, Extras, Land, landOf, type LandSeed, type Point } from '@campfire/shared';
+import { EVERYONES_CAMP, Extras, Land, landOf, type LandSeed, type Point } from '@pawfire/shared';
 import { isBenchmark } from '@/benchmark/address';
 import { readIsland, writeIsland } from '@/storage';
 

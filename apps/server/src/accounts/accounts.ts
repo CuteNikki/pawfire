@@ -1,14 +1,6 @@
 import { SQL } from 'bun';
 
-import {
-  keepUnknown,
-  parsePrivacy,
-  parseSave,
-  type Person,
-  type Privacy,
-  type Role,
-  type Save,
-} from '@campfire/shared';
+import { keepUnknown, parsePrivacy, parseSave, type Person, type Privacy, type Role, type Save } from '@pawfire/shared';
 
 import type { Database } from '../database';
 import { dataOf } from './data';

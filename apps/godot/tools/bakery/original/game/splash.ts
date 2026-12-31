@@ -1,4 +1,4 @@
-import type { Point } from '@campfire/shared';
+import type { Point } from '@pawfire/shared';
 
 /** What the shapes here do to the water, which nobody sees while they are converted. */
 export interface Splashes {

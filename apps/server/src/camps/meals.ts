@@ -7,7 +7,7 @@ import {
   type Player,
   type ServerEvent,
   type Snack,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Crowd, Member } from './crowd';
 import type { Fires } from './fires';

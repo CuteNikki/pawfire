@@ -25,7 +25,7 @@ import {
   type ClientEvent,
   type Seat,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import { openDatabase } from './database';
 import { MOST_OF_ADDRESS } from './moderation/kept';

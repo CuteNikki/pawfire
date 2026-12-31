@@ -1,11 +1,4 @@
-import {
-  CLOSE_BLOCKED,
-  CLOSE_KICKED,
-  mayAct,
-  parseSavedLook,
-  type KeptOut,
-  type SendOutResult,
-} from '@campfire/shared';
+import { CLOSE_BLOCKED, CLOSE_KICKED, mayAct, parseSavedLook, type KeptOut, type SendOutResult } from '@pawfire/shared';
 
 import type { Camp } from '../camps/camp';
 import type { Place, Team } from '../camps/team';

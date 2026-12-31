@@ -4,6 +4,6 @@
   "printWidth": 120,
   "endOfLine": "lf",
   "plugins": ["@ianvs/prettier-plugin-sort-imports", "prettier-plugin-tailwindcss"],
-  "importOrder": ["<BUILTIN_MODULES>", "<THIRD_PARTY_MODULES>", "", "^@campfire/", "^@/", "", "^[./]"],
+  "importOrder": ["<BUILTIN_MODULES>", "<THIRD_PARTY_MODULES>", "", "^@pawfire/", "^@/", "", "^[./]"],
   "overrides": [{ "files": "apps/web/**", "options": { "tailwindStylesheet": "./apps/web/src/app/globals.css" } }]
 }

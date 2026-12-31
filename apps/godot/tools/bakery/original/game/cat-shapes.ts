@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { SPECIES, type Hat, type Neckwear, type Species } from '@campfire/shared';
+import { SPECIES, type Hat, type Neckwear, type Species } from '@pawfire/shared';
 
 import {
   ball,

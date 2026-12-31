@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { Prop } from '@campfire/shared';
+import type { Prop } from '@pawfire/shared';
 
 import { disposeTree, outline, outlined, toon } from '../toon';
 import { CREAM, part, type Moment, type Moving } from './parts';

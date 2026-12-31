@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { CLOTH_PATTERNS, type Cloth, type ClothPattern } from '@campfire/shared';
+import { CLOTH_PATTERNS, type Cloth, type ClothPattern } from '@pawfire/shared';
 
 import { NECK_HEIGHT } from './cat-shapes';
 import { CLOTH_PAINTS, colorOf } from './looks';

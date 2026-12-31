@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { FOODS as ALL_FOODS, CATCHES, isEdible, STAGE_STARTS, type Food, type Snack } from '@campfire/shared';
+import { FOODS as ALL_FOODS, CATCHES, isEdible, STAGE_STARTS, type Food, type Snack } from '@pawfire/shared';
 
 import { bite, toothMarks, withLine } from './bites';
 import { castShadows } from './casters';

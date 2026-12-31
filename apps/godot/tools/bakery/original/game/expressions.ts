@@ -1,4 +1,4 @@
-import type { PickedEmote, Touch } from '@campfire/shared';
+import type { PickedEmote, Touch } from '@pawfire/shared';
 
 import type { Feeling } from './awareness';
 import type { EyesShape } from './cat-paint';

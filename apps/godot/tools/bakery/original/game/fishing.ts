@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { BITE_TIME, CATCH_INFO, type Catch, type Point } from '@campfire/shared';
+import { BITE_TIME, CATCH_INFO, type Catch, type Point } from '@pawfire/shared';
 
 import type { Cat } from './cat';
 import type { EyesShape } from './cat-paint';

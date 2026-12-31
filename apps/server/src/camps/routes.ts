@@ -7,7 +7,7 @@ import {
   readClientEvent,
   type CampsAnswer,
   type SkyChange,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Visitors } from '../accounts/routes';
 import { addressOf } from '../address';

@@ -1,4 +1,4 @@
-import { FLIGHT, SEND_RATE, turnsAt, type Pose } from '@campfire/shared';
+import { FLIGHT, SEND_RATE, turnsAt, type Pose } from '@pawfire/shared';
 
 /** How far behind the server other players are shown, in ms, so the next position is usually there already. */
 export const PLAYBACK_DELAY = 150;

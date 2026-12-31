@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { CLOTH_PATTERNS, olderLook, type Look, type Species, type Whiskers } from '@campfire/shared';
+import { CLOTH_PATTERNS, olderLook, type Look, type Species, type Whiskers } from '@pawfire/shared';
 
 import { ARM_LENGTH, BELL_MIDDLE, earsAside, NECK_HEIGHT, tailOf } from './cat-shapes';
 import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, colorOf, EYE_PAINTS, NOSE_PAINTS } from './looks';

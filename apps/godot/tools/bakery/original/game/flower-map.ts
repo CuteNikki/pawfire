@@ -1,4 +1,4 @@
-import type { Point } from '@campfire/shared';
+import type { Point } from '@pawfire/shared';
 
 import type { Spot } from './scatter';
 

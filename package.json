@@ -1,5 +1,5 @@
 {
-  "name": "campfire",
+  "name": "pawfire",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
@@ -9,9 +9,9 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun --filter '@campfire/server' dev",
-    "dev:web": "bun --filter '@campfire/web' dev",
-    "build": "bun --filter '@campfire/web' build",
+    "dev": "bun --filter '@pawfire/server' dev",
+    "dev:web": "bun --filter '@pawfire/web' dev",
+    "build": "bun --filter '@pawfire/web' build",
     "films": "bun apps/godot/tools/film/film.ts",
     "typecheck": "bun --bun tsc && bun --filter '*' typecheck",
     "lint": "bun --bun oxlint",

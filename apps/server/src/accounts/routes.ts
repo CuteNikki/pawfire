@@ -1,6 +1,6 @@
 import type { BunRequest } from 'bun';
 
-import { parseSave, type AccountAnswer } from '@campfire/shared';
+import { parseSave, type AccountAnswer } from '@pawfire/shared';
 
 import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
 import { LINK } from '../program/pages';

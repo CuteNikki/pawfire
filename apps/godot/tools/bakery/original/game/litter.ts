@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, surfaceAt } from '@campfire/shared';
+import { between, surfaceAt } from '@pawfire/shared';
 
 import { smooth } from './cat-poses';
 import { land } from './here';

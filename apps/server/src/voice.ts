@@ -1,6 +1,6 @@
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 
-import type { VoicePass } from '@campfire/shared';
+import type { VoicePass } from '@pawfire/shared';
 
 /** How long a pass lets someone into the voice chat, in seconds. Nobody lets those be heard who aren't at the camp. */
 const LASTS = 24 * 60 * 60;

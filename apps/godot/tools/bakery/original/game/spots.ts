@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { beside, between, createRandom, OLD_TREE, SPRING, WRECK, wreckWidth, type Prop } from '@campfire/shared';
+import { beside, between, createRandom, OLD_TREE, SPRING, WRECK, wreckWidth, type Prop } from '@pawfire/shared';
 
 import { AURORA_MIRROR } from './aurora';
 import { box, colored, plankColor, shaded, sidePlank, wooden } from './carpentry';

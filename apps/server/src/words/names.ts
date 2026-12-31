@@ -1,4 +1,4 @@
-import { cleanText, MAX_NAME_LENGTH } from '@campfire/shared';
+import { cleanText, MAX_NAME_LENGTH } from '@pawfire/shared';
 
 import { NAMES } from './hateful-words';
 import { findHateful } from './word-filter';

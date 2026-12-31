@@ -9,7 +9,7 @@ import {
   parseMeasure,
   parseReport,
   STAFF_KINDS,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Visitor } from '../accounts/accounts';
 import { countAsking, isId, readBody } from '../accounts/requests';

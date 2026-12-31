@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, HUT, LONG, PLANKS, shelterKind, type Prop, type ShelterKind } from '@campfire/shared';
+import { between, createRandom, HUT, LONG, PLANKS, shelterKind, type Prop, type ShelterKind } from '@pawfire/shared';
 
 import { backrest, BEAM, bench, box, DEEP, leaning, plankColor, post, shaded, wooden } from './carpentry';
 import { WOOD } from './decks';

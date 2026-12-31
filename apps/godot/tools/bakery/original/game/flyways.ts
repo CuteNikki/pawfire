@@ -1,4 +1,4 @@
-import { PROP_KINDS, shelterKind, SHELTERS, type Prop } from '@campfire/shared';
+import { PROP_KINDS, shelterKind, SHELTERS, type Prop } from '@pawfire/shared';
 
 import { land } from './here';
 

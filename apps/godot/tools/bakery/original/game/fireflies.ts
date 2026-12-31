@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, createRandom, isUnderRoof } from '@campfire/shared';
+import { between, createRandom, isUnderRoof } from '@pawfire/shared';
 
 import { land } from './here';
 import { fogUniforms, LOST_IN_FOG } from './in-fog';

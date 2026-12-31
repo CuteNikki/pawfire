@@ -1,4 +1,4 @@
-import type { DistanceBudget, Player, ServerEvent, Throw } from '@campfire/shared';
+import type { DistanceBudget, Player, ServerEvent, Throw } from '@pawfire/shared';
 
 import type { Ping } from '../ping';
 import type { RateLimit } from '../rate-limit';

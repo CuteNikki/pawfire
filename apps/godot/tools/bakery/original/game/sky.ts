@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, createRandom, STRIKES, type Lightning } from '@campfire/shared';
+import { between, createRandom, STRIKES, type Lightning } from '@pawfire/shared';
 import type { Settings } from '@/settings';
 
 import { Aurora } from './aurora';

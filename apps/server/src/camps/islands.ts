@@ -1,4 +1,4 @@
-import { landOf, type CampDetails, type Land, type LandSeed } from '@campfire/shared';
+import { landOf, type CampDetails, type Land, type LandSeed } from '@pawfire/shared';
 
 import { RateLimit } from '../rate-limit';
 import type { Camp } from './camp';

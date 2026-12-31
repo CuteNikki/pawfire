@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { Prop } from '@campfire/shared';
+import type { Prop } from '@pawfire/shared';
 
 import { castShadows } from '../casters';
 import type { Bulb } from '../fairy-lights';

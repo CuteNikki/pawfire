@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { archAt, BEAMS, between, BRIDGE, createRandom, DOCK, PLANK, postsAlong, type Deck } from '@campfire/shared';
+import { archAt, BEAMS, between, BRIDGE, createRandom, DOCK, PLANK, postsAlong, type Deck } from '@pawfire/shared';
 
 import { CLEARS } from './outside';
 import { painted } from './painted';

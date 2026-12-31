@@ -13,7 +13,7 @@ import {
   type StaffEvent,
   type StaffHistoryAnswer,
   type StaffKind,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Ids } from '../accounts/accounts';
 import { holdIds, wholeIds } from '../accounts/ids';

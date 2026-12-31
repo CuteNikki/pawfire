@@ -9,7 +9,7 @@ import {
   type ClientEvent,
   type OwnCamp,
   type SkyChange,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import { Camp, type Editor } from './camp';
 import { CampKeeper } from './camp-keeper';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { HUB, Land, type LandSeed, type Point } from '@campfire/shared';
+import { HUB, Land, type LandSeed, type Point } from '@pawfire/shared';
 
 import { spawnPose } from './places';
 

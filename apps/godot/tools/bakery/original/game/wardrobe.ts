@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { Clothes, Hat, Neckwear, Species } from '@campfire/shared';
+import type { Clothes, Hat, Neckwear, Species } from '@pawfire/shared';
 
 import { backsOf, type BackKind } from './backs';
 import { inkBelow } from './bands';

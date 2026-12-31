@@ -1,7 +1,7 @@
 import { SQL } from 'bun';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { FIRST_LOOKS, lookAt, LOOKS_VERSION, randomLook, type Save } from '@campfire/shared';
+import { FIRST_LOOKS, lookAt, LOOKS_VERSION, randomLook, type Save } from '@pawfire/shared';
 
 import { setUpAccounts } from '.';
 import { openDatabase } from '../database';

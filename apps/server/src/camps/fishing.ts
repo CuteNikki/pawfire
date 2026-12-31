@@ -1,4 +1,4 @@
-import { between, BITE_TIME, CAST_REACH, hasFish, pickCatch, type Land, type Point } from '@campfire/shared';
+import { between, BITE_TIME, CAST_REACH, hasFish, pickCatch, type Land, type Point } from '@pawfire/shared';
 
 import type { Crowd, Member } from './crowd';
 import { SLACK } from './slack';

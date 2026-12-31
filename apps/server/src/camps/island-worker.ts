@@ -1,4 +1,4 @@
-import { Grids, Land, type LandSeed } from '@campfire/shared';
+import { Grids, Land, type LandSeed } from '@pawfire/shared';
 
 declare const self: Worker;
 

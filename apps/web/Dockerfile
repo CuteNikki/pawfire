@@ -6,7 +6,7 @@ WORKDIR /app
 # Dependencies first, so a change to the code alone reuses them. The lockfile is about all packages, so it needs them all
 COPY package.json bun.lock ./
 COPY --parents apps/*/package.json apps/godot/tools/package.json packages/*/package.json ./
-RUN bun install --frozen-lockfile --filter '@campfire/web'
+RUN bun install --frozen-lockfile --filter '@pawfire/web'
 COPY tsconfig.base.json ./
 COPY apps/web apps/web
 # Both are built into the pages

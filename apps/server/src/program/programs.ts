@@ -1,4 +1,4 @@
-import type { ServerEvent } from '@campfire/shared';
+import type { ServerEvent } from '@pawfire/shared';
 
 import { areApart } from '../address';
 

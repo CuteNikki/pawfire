@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, createRandom, type Prop } from '@campfire/shared';
+import { between, createRandom, type Prop } from '@pawfire/shared';
 
 import { CHOSEN } from '../chosen';
 import type { Bulb } from '../fairy-lights';

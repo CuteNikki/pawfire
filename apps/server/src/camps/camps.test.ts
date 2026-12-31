@@ -1,7 +1,7 @@
 import { SQL } from 'bun';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { randomLook, type CampDetails, type ClientEvent, type ServerEvent } from '@campfire/shared';
+import { randomLook, type CampDetails, type ClientEvent, type ServerEvent } from '@pawfire/shared';
 
 import { openDatabase } from '../database';
 import type { Camp } from './camp';

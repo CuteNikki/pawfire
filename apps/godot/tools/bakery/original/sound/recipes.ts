@@ -1,4 +1,4 @@
-import { between } from '@campfire/shared';
+import { between } from '@pawfire/shared';
 
 import { owl } from './animals';
 import {

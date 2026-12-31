@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { createRandom, isDark, RULES, TABLE, type GameName } from '@campfire/shared';
+import { createRandom, isDark, RULES, TABLE, type GameName } from '@pawfire/shared';
 
 import { bench, box, DEEP, plankColor } from './carpentry';
 import { WOOD } from './decks';

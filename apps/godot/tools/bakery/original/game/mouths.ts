@@ -1,4 +1,4 @@
-import type { Mouth, Species } from '@campfire/shared';
+import type { Mouth, Species } from '@pawfire/shared';
 
 /**
  * Every mouth in every shape, as layers of paths: 0, 0 is the middle of the head's front, one unit is a degree, and y points up.

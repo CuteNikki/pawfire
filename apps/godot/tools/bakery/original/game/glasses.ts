@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { GLASSES, SPECIES, type Glasses, type Species } from '@campfire/shared';
+import { GLASSES, SPECIES, type Glasses, type Species } from '@pawfire/shared';
 
 import { made } from './bands';
 import { groundOf, headField, onHead, SKULL } from './cat-shapes';

@@ -1,4 +1,4 @@
-import { parseCode } from '@campfire/shared';
+import { parseCode } from '@pawfire/shared';
 
 import type { Visitors } from '../accounts/routes';
 import { addressOf } from '../address';

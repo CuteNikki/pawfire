@@ -1,4 +1,4 @@
-import type { Season } from '@campfire/shared';
+import type { Season } from '@pawfire/shared';
 
 import { CHRISTMAS } from './christmas';
 import { EASTER } from './easter';

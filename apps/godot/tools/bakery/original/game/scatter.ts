@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, type Point } from '@campfire/shared';
+import { between, type Point } from '@pawfire/shared';
 
 import { Crowd } from './crowd';
 import { land } from './here';

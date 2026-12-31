@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { PLAYER_HEIGHT } from '@campfire/shared';
+import { PLAYER_HEIGHT } from '@pawfire/shared';
 
 /** How fast things on strings fall, in m/s^2, and how soon they stop swinging. */
 const GRAVITY = 9;

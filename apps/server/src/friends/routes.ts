@@ -1,6 +1,6 @@
 import type { BunRequest } from 'bun';
 
-import { parsePrivacyChanges, type AskResult, type BlockResult, type MuteResult } from '@campfire/shared';
+import { parsePrivacyChanges, type AskResult, type BlockResult, type MuteResult } from '@pawfire/shared';
 
 import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';

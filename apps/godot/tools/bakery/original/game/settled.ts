@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { HANGOUTS, type Point } from '@campfire/shared';
+import { HANGOUTS, type Point } from '@pawfire/shared';
 
 import { changeShader } from './scatter';
 

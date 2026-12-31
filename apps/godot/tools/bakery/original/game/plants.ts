@@ -17,7 +17,7 @@ import {
   type LeafyKind,
   type Nature,
   type Point,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';

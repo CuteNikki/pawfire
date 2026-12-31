@@ -10,7 +10,7 @@ import {
   type Privacy,
   type Senders,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Camp } from '../camps/camp';
 import { RateLimit } from '../rate-limit';

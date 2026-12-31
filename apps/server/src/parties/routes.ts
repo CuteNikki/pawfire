@@ -6,7 +6,7 @@ import {
   type PartyInviteResult,
   type PartyJoinResult,
   type PublicParty,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import { countAsking, isId, readBody } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';

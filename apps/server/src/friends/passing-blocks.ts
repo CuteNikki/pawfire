@@ -1,4 +1,4 @@
-import type { Look } from '@campfire/shared';
+import type { Look } from '@pawfire/shared';
 
 /** What tells players apart when they have no account. Only ever kept in memory, never in the database. */
 export interface Traces {

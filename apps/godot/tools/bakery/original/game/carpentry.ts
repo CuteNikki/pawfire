@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between } from '@campfire/shared';
+import { between } from '@pawfire/shared';
 
 import { WOOD } from './decks';
 import { painted } from './painted';

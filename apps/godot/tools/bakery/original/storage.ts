@@ -10,7 +10,7 @@ import {
   randomLook,
   type LandSeed,
   type Save,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 /** What whoever plays without an account made theirs. */
 const GUEST = 'campfire:look';

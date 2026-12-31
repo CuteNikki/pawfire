@@ -1,4 +1,4 @@
-import { FLIGHT } from '@campfire/shared';
+import { FLIGHT } from '@pawfire/shared';
 
 import type { Joints, Take } from './cat-poses';
 

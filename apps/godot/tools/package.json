@@ -1,5 +1,5 @@
 {
-  "name": "@campfire/godot-tools",
+  "name": "@pawfire/godot-tools",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "livekit-client": "^2.26.3"
   },
   "devDependencies": {
-    "@campfire/shared": "workspace:*",
+    "@pawfire/shared": "workspace:*",
     "@fontsource-variable/fredoka": "^5.3.1",
     "@types/three": "^0.188.0",
     "livekit-server-sdk": "^2.21.0",

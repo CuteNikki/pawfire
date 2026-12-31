@@ -1,7 +1,7 @@
 import { SQL } from 'bun';
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 
-import { CLOSE_BANNED, randomLook, type AccountAnswer, type Save, type ServerEvent } from '@campfire/shared';
+import { CLOSE_BANNED, randomLook, type AccountAnswer, type Save, type ServerEvent } from '@pawfire/shared';
 
 import { setUpAccounts } from '.';
 import { Camp } from '../camps/camp';

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Nature } from '@campfire/shared';
+import type { Nature } from '@pawfire/shared';
 
 import { changeShader } from './scatter';
 

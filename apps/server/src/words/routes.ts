@@ -1,4 +1,4 @@
-import { cleanText, MAX_CAMP_NAME_LENGTH } from '@campfire/shared';
+import { cleanText, MAX_CAMP_NAME_LENGTH } from '@pawfire/shared';
 
 import { addressOf } from '../address';
 import { answer, parseJson, safely, type Routes } from '../http';

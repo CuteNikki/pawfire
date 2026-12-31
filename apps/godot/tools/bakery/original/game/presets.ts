@@ -1,4 +1,4 @@
-import type { Look, Species } from '@campfire/shared';
+import type { Look, Species } from '@pawfire/shared';
 
 /** What most of them have in common. */
 const BASE: Look = {

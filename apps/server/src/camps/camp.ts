@@ -38,7 +38,7 @@ import {
   type Sky,
   type SkyChange,
   type Weather,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Ping } from '../ping';
 import { RateLimit } from '../rate-limit';

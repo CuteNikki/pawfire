@@ -26,7 +26,7 @@ import {
   type Role,
   type ServerEvent,
   type Snack,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import { Ping } from '../ping';
 import { Camp } from './camp';

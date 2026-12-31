@@ -1,4 +1,4 @@
-import { KINDLE_REACH, type Land, type Player } from '@campfire/shared';
+import { KINDLE_REACH, type Land, type Player } from '@pawfire/shared';
 
 import type { Crowd } from './crowd';
 

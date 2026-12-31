@@ -28,7 +28,7 @@ RUN set -e; \
   rm /tmp/godot.zip /tmp/templates.zip
 
 FROM godot AS client
-RUN bun install --frozen-lockfile --production --filter '@campfire/godot-tools'
+RUN bun install --frozen-lockfile --production --filter '@pawfire/godot-tools'
 COPY apps/godot apps/godot
 # Where it will be opened, for the picture in link previews
 ARG PUBLIC_URL
@@ -41,7 +41,7 @@ RUN cd apps/godot && (godot --headless --path . --import > /tmp/import.log 2>&1 
   && PUBLIC_URL="$PUBLIC_URL" SITE_URL="$SITE_URL" PAWFIRE_BUILD="${BUILD:-0 0}" GODOT=godot tools/web.sh /web
 
 FROM packages
-RUN bun install --frozen-lockfile --production --filter '@campfire/server'
+RUN bun install --frozen-lockfile --production --filter '@pawfire/server'
 COPY packages/shared packages/shared
 COPY apps/server apps/server
 COPY --from=client /web game

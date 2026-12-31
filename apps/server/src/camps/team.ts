@@ -6,7 +6,7 @@ import {
   type CampRank,
   type PickResult,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Camp } from './camp';
 import type { CampHistory } from './camp-history';

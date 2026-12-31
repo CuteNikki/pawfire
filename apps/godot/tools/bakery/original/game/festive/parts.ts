@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Prop, PropKind } from '@campfire/shared';
+import type { Prop, PropKind } from '@pawfire/shared';
 
 import type { Visitor } from '../creatures';
 import type { Bulb } from '../fairy-lights';

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { SNOWBALL } from '@campfire/shared';
+import { SNOWBALL } from '@pawfire/shared';
 
 import type { Cat } from './cat';
 import type { EyesShape } from './cat-paint';

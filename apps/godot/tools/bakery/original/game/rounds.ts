@@ -1,4 +1,4 @@
-import { createRandom } from '@campfire/shared';
+import { createRandom } from '@pawfire/shared';
 
 /** A number out of anything, the same one on every screen. */
 export function seedOf(...parts: readonly (string | number)[]) {

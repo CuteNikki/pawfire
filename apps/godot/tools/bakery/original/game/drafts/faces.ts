@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { FaceWear, Species } from '@campfire/shared';
+import type { FaceWear, Species } from '@pawfire/shared';
 
 import { inkBothSides } from '../bands';
 import { ball, cut, join, mirrored, sculpt, stick, wedge, type Field } from '../sculpt';

@@ -1,4 +1,4 @@
-import { MOST_FRIENDS, parsePrivacy, parseSavedLook, type AskResult, type Look, type Privacy } from '@campfire/shared';
+import { MOST_FRIENDS, parsePrivacy, parseSavedLook, type AskResult, type Look, type Privacy } from '@pawfire/shared';
 
 import type { Database } from '../database';
 import { nameIn } from '../words/names';

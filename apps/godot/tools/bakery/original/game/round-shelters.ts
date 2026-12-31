@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, BOAT, CAP, HULL, MUSHROOM, PLANKS, ROUND, ROUND_POSTS, ROUND_SIDES } from '@campfire/shared';
+import { between, BOAT, CAP, HULL, MUSHROOM, PLANKS, ROUND, ROUND_POSTS, ROUND_SIDES } from '@pawfire/shared';
 
 import { backrest, BEAM, bench, box, colored, DEEP, plankColor, post, shaded, wooden } from './carpentry';
 import { WOOD } from './decks';

@@ -11,7 +11,7 @@ import {
   type MeasureAsked,
   type Role,
   type ServerEvent,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Visitor } from '../accounts/accounts';
 import { Camp } from '../camps/camp';

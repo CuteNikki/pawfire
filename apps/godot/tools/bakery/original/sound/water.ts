@@ -1,4 +1,4 @@
-import { between } from '@campfire/shared';
+import { between } from '@pawfire/shared';
 
 import { add, filter, hit, noise, shape, silence, slide, swell, tone, type Curve } from './dsp';
 import type { Random } from './recipes';

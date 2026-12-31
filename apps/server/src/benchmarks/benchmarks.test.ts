@@ -1,7 +1,7 @@
 import { SQL, type BunRequest } from 'bun';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
-import type { Role } from '@campfire/shared';
+import type { Role } from '@pawfire/shared';
 
 import type { Visitors } from '../accounts/routes';
 import { openDatabase } from '../database';

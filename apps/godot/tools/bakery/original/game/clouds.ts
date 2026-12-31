@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom } from '@campfire/shared';
+import { between, createRandom } from '@pawfire/shared';
 
 import { AURORA_MIRROR } from './aurora';
 import { Daylight } from './daylight';

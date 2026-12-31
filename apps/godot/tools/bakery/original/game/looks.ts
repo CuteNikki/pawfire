@@ -25,7 +25,7 @@ import {
   type Pattern,
   type Species,
   type Whiskers,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 interface Paint {
   name: string;

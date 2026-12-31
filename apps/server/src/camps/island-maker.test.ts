@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { Land, type LandSeed } from '@campfire/shared';
+import { Land, type LandSeed } from '@pawfire/shared';
 
 import { IslandMaker } from './island-maker';
 

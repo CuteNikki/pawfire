@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { Light, Look } from '@campfire/shared';
+import type { Light, Look } from '@pawfire/shared';
 import type { Settings } from '@/settings';
 
 import type { Cat } from './cat';

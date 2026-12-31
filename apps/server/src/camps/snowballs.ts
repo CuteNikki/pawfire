@@ -7,7 +7,7 @@ import {
   type Player,
   type Season,
   type Throw,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Crowd, Member } from './crowd';
 import { SLACK } from './slack';

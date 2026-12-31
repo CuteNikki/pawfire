@@ -8,7 +8,7 @@ import {
   type CampAbout,
   type CampDetails,
   type LandSeed,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import { Camp } from './camp';
 import type { CampStore } from './camp-store';

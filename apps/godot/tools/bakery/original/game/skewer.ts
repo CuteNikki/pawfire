@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { doneness, stageAt, type Snack, type Stage } from '@campfire/shared';
+import { doneness, stageAt, type Snack, type Stage } from '@pawfire/shared';
 
 import type { Cat } from './cat';
 import type { EyesShape } from './cat-paint';

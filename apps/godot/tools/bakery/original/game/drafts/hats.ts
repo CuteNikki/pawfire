@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Species } from '@campfire/shared';
+import type { Species } from '@pawfire/shared';
 
 import { FOOT, inkAlong, inkBeside, made } from '../bands';
 import { hasWool, HEADS, onHead, SKULL, type Fit, type OpenHat } from '../cat-shapes';

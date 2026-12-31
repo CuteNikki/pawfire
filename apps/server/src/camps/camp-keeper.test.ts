@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { EVERYONES_CAMP, randomLook, type Sky } from '@campfire/shared';
+import { EVERYONES_CAMP, randomLook, type Sky } from '@pawfire/shared';
 
 import { Camp } from './camp';
 import { CampKeeper } from './camp-keeper';

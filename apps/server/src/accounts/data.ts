@@ -1,6 +1,6 @@
 import type { SQL } from 'bun';
 
-import { parsePrivacy, parseSave } from '@campfire/shared';
+import { parsePrivacy, parseSave } from '@pawfire/shared';
 
 import { pictureOf } from './discord';
 

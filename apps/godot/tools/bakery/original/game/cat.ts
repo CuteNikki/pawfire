@@ -13,7 +13,7 @@ import {
   type Hat,
   type Look,
   type Species,
-} from '@campfire/shared';
+} from '@pawfire/shared';
 
 import type { Feeling, Notice } from './awareness';
 import { castShadows } from './casters';
