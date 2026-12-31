@@ -55,12 +55,44 @@ func run() -> void:
 			var out := Vector2(sin(dock.rotation), cos(dock.rotation)).orthogonal()
 			var side := signf((Vector2(post.x, post.z) - Vector2(dock.x, dock.z)).dot(out))
 			_try_all("a post", Vector2(post.x, post.z), -out * side)
+	_turns_back(posts)
 	print("  offered: %s, and on the way: %s" % [offered, on_the_way])
 	for kind: StringName in [&"sit", &"cook"]: is_true(on_the_way.get(kind, 0) > HOLDS.size(), "'%s' was offered on the way" % kind)
 	for kind: StringName in [&"sit", &"cook", &"cast"]: is_true(offered.get(kind, 0) > PRESSES.size(), "'%s' was offered often enough" % kind)
 	for problem in problems: is_true(false, problem)
 	world.free()
 	session.free()
+
+# Whoever throws a catch back faces the water where they had their line again, wherever it was thrown: the camera looks that way, and the
+# next thing that's offered is there
+func _turns_back(posts: Array) -> void:
+	var player := world.player
+	for post: Prop in posts:
+		for i in 8:
+			var way := i * PI / 4
+			player.move_to(Pose.at(Vector3(post.x + sin(way), Here.land.floor_height(post.x + sin(way), post.z + cos(way), 2.5), post.z + cos(way)), way))
+			for frame in 5: _step()
+			var spot: Variant = player.angling.find_fish()
+			if spot == null: continue
+			player.offers.offered_fish = spot
+			player.angling.cast()
+			world.me.angler.carry({ kind = "perch", size = 20, style = 0 })
+			var fished := Vector2(world.me.angler.spot.x, world.me.angler.spot.z)
+			is_equal(fished, spot, "the line is where it was cast")
+			# As they show it to the camera
+			player.yaw = way + PI
+			player.angling.let_go(player.flat() - Vector2(sin(way), cos(way)) * 3.0)
+			is_near(angle_difference(player.heading, atan2(spot.x - player.body.x, spot.y - player.body.z)), 0.0, "back to where they fished", 0.001)
+			player.heading = null
+			world.me.angler.carry({ kind = "perch", size = 20, style = 0 })
+			world.me.angler.spot = Vector3(player.body.x + 30.0, 0.0, player.body.z)
+			var to := player.flat() - Vector2(sin(way), cos(way)) * 3.0
+			player.angling.let_go(to)
+			is_near(angle_difference(player.heading, atan2(to.x - player.body.x, to.y - player.body.z)), 0.0, "but not once they walked far from there", 0.001)
+			player.heading = null
+			world.me.angler.stop()
+			return
+	is_true(false, "nobody could fish anywhere")
 
 func _try_all(what: String, at: Vector2, from: Vector2) -> void:
 	for after in PRESSES:

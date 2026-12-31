@@ -34,10 +34,15 @@ func find_water() -> Variant:
 
 func let_go(to: Vector2) -> void:
 	if not me.angler.carried: return
+	var fished := Vector2(me.angler.spot.x, me.angler.spot.z)
 	session.release(to.x, to.y)
 	me.angler.release(to)
-	# Ready for the next one
-	if player.speed < 0.1 and player.emote_now() != &"sit": player.face_to(to.x, to.y)
+	if player.speed >= 0.1 or player.emote_now() == &"sit": return
+	# Ready for the next one: back to where they fished if they are still there, as the camera looks that way
+	if _is_in_reach(fished): to = fished
+	player.face_to(to.x, to.y)
+
+func _is_in_reach(spot: Vector2) -> bool: return spot.distance_to(Vector2(body.x, body.z)) <= CASTS.max() + 0.1 and Here.land.has_fish(spot.x, spot.y)
 
 func cast() -> void:
 	if not can_fish(): return
