@@ -17,6 +17,10 @@ func _init(more := {}) -> void:
 
 static func _clean(part: String) -> String: return Texts.gaps.sub(part.strip_edges().to_lower().trim_prefix(Commands.SLASH), " ", true)
 
+# What everyone reads is there too while only someone reads what's written, as it's still a command to know about. It says itself why it
+# doesn't work then.
+static func _for_anyone(who: Dictionary) -> Dictionary: return who.merged({ isPrivate = false }, true)
+
 # All that someone can use where they are, but for the one that they are looking at
 static func _usable(who: Dictionary) -> Array[Command]: return Commands.usable(who).filter(func(command: Command) -> bool: return not command.is_shown)
 
@@ -35,6 +39,7 @@ static func _with_parts(name: String, who: Dictionary) -> Command:
 	return null
 
 func suggest(part: String, asked: Dictionary, who: Dictionary) -> Array[Dictionary]:
+	who = _for_anyone(who)
 	var start: String = asked.command.path + " "
 	var typed := _clean(part)
 	var ways: Array[Dictionary] = []
@@ -81,6 +86,7 @@ static func _is_about(command: Command, typed: String) -> bool:
 
 # What's on top of the list: its title, other names of the command, and the line that leads back
 func heading(part: String, asked: Dictionary, who: Dictionary) -> Dictionary:
+	who = _for_anyone(who)
 	var top: String = asked.command.path
 	var typed := _clean(part)
 	if not typed: return { title = "", also = "", back = "" }

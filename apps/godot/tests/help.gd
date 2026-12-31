@@ -22,8 +22,27 @@ func run() -> void:
 	await _by_words()
 	await _where_they_are()
 	await _every_command()
+	await _while_someone_is_picked()
 	ui.queue_free()
 	await process_frame
+
+# What everyone would read is still there to look up, and says itself that it can't be sent now
+func _while_someone_is_picked() -> void:
+	UiState.the.change({ &"phase": &"playing" })
+	for is_party: bool in [false, true]:
+		await _types("/help fun")
+		var all := _titles()
+		is_true("/flip" in all and "/me" in all, "they are in there")
+		ChatTalk.pick({} if is_party else { id = "p2", name = "Biscuit" }, is_party)
+		await _types("")
+		await _types("/help fun")
+		is_equal(_titles(), all, "and stay there")
+		await _types("/help flip")
+		is_equal(_titles(), ["/flip"], "also by their names")
+		await _press(KEY_ENTER)
+		is_equal([chat._text.strip_edges(), chat._suggested(), chat._hint().get("about")], ["/flip", [], Commands.EVERYONE_READS], "where it says why not")
+		await _types("")
+		ChatTalk.write_to_everyone()
 
 func _settle() -> void: for i in WAIT: await process_frame
 
