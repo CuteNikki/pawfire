@@ -50,6 +50,8 @@ async function run(name: string) {
     : [GODOT, '--headless', '--audio-driver', 'Dummy', '--path', '.', '--script', `tests/${name}.gd`];
   const began = performance.now();
   const log = Bun.file(`${LOGS}/${name}.log`);
+  // Otherwise the end of a longer log from before stays in it
+  await Bun.write(log, '');
   // Settings and characters of whoever plays on this computer are left alone
   const env = { ...process.env, GODOT, XDG_DATA_HOME: `${tmpdir()}/pawfire-tests/${name}` };
   const code = await Bun.spawn(command, { cwd: ROOT, env, stdin: 'ignore', stdout: log, stderr: log, timeout: LONGEST })
