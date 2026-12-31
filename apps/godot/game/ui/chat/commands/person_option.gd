@@ -43,7 +43,7 @@ func read(typed: String, asked: Dictionary, who: Dictionary) -> Dictionary:
 		if Circle.ids_of(meant): return { error = GONE % meant.name }
 	elif not called: return { error = GONE % to.name }
 	elif called.size() == 1: return { value = to, rest = rest }
-	return { error = "There is more than one %s. Type @ and pick the right one from the list" % to.name }
+	return { error = "There is more than one %s. Type @ and pick the right one from the list" % to.name, unclear = to.name }
 
 # The same as once it's sent
 func hint_for(part: String, asked: Dictionary, who: Dictionary) -> String: return NOBODY_NOW if not part.trim_prefix("@") else read(part, asked, who).get("error", nobody_in_menu if who.inMenu and nobody_in_menu else nobody)

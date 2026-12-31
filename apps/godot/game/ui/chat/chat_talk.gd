@@ -219,9 +219,11 @@ static func take_reader(line: String, at: int) -> Dictionary:
 	pick({} if is_party else asked.to, is_party)
 	return { text = line.substr(from), at = maxi(at - from, 0) }
 
-# Whom a line names is certain once the whole name is there. Whoever else has it by the time it's sent isn't meant.
+# Whom a line names is certain once the whole name is there. Whoever else has it by the time it's sent isn't meant. If several have it, that
+# stays unclear until the player picks one, also once only one of them is left.
 static func mean(line: String) -> void:
-	var to: Dictionary = Commands.read(line, circle()).get("to", {}) if line.begins_with(Commands.SLASH) else {}
+	var asked := Commands.read(line, circle()) if line.begins_with(Commands.SLASH) else {}
+	var to: Dictionary = { name = asked.unclear } if asked.has("unclear") else asked.get("to", {})
 	if Mentions.is_in(line, to): meant = to
 
 # Whether others see that the player writes `text`: { on, to: the id of the only one who does, or "" }. Not for commands, nor for

@@ -33,7 +33,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _new_line_for_new_party, _replaced_at_once, _wide_slash, _not_kept, _not_offered, _at_the_next_camp, _undone, _in_any_order]:
+	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _new_line_for_new_party, _replaced_at_once, _wide_slash, _not_kept, _not_offered, _at_the_next_camp, _undone, _unclear_which, _in_any_order]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -435,6 +435,33 @@ func _undone() -> void:
 	_with_ctrl(KEY_Z)
 	await process_frame
 	is_equal(_now(), ["", "everyone"], "it doesn't come back for another Bee")
+
+# Which of two with the same name is meant isn't settled by one of them leaving
+func _unclear_which() -> void:
+	var paste := func(line: String) -> void:
+		chat._field.text = line
+		chat._field.caret_column = line.length()
+		chat._field.text_changed.emit(line)
+		await process_frame
+	var two := { me = _one("me", "Ada"), b = _one("b", "Bee"), x = _one("x", "Bee") }
+	for line: String in ["/w @Bee secret", "/friend add @Bee", "/friend @Bee", "/volume @Bee 50"]:
+		for types: Callable in [paste, _letters]:
+			await _begin()
+			UiState.the.change({ &"players": two })
+			await types.call(line)
+			for left: Dictionary in [two, { me = two.me, x = two.x }, { me = two.me, b = two.b }]:
+				UiState.the.change({ &"players": left })
+				await _enter()
+				is_equal([_read(), Ui.game.did, Ui.game.volumes, _now()], [[[], {}, {}, []], [], {}, [line, "everyone"]], "'%s' is for nobody while it isn't clear which Bee" % line)
+	await _begin()
+	UiState.the.change({ &"players": two })
+	await paste.call("/w @Bee secret")
+	await _enter()
+	UiState.the.change({ &"players": { me = two.me, x = two.x } })
+	await _types(chat, "")
+	await _letters("/w @Bee secret")
+	await _enter()
+	is_equal(_read(), [[], { x = "secret" }, {}, []], "but it is once it's written anew")
 
 # --- In any order
 
