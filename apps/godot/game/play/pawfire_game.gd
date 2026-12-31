@@ -101,7 +101,8 @@ func download_data() -> String: return await session.accounts.download_data()
 func change_privacy(changes: Dictionary) -> bool: return await session.accounts.change_privacy(changes)
 
 func picture_at(address: String, then: Callable) -> Texture2D:
-	if _pictures.get(address): return _pictures[address]
+	# Null for one that isn't there anymore
+	if _pictures.has(address) and not _waits_for.has(address): return _pictures[address]
 	var all: Array = _waits_for.get_or_add(address, [])
 	if then not in all: all.append(then)
 	if not _pictures.has(address):
@@ -121,7 +122,9 @@ func _fetch_picture(address: String) -> void:
 	request.queue_free()
 	if answer[0] == HTTPRequest.RESULT_SUCCESS:
 		var image := Image.new()
-		if answer[1] != HTTPClient.RESPONSE_OK or image.load_png_from_buffer(answer[3]) != OK: return
+		if answer[1] != HTTPClient.RESPONSE_OK or image.load_png_from_buffer(answer[3]) != OK:
+			_waits_for.erase(address)
+			return
 		image.generate_mipmaps()
 		_pictures[address] = ImageTexture.create_from_image(image)
 	else:

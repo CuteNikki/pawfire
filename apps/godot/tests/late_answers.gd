@@ -132,6 +132,12 @@ func _gets_the_picture() -> void:
 	Engine.time_scale = 100.0
 	await _until(func() -> bool: return game.picture_at(address, Callable()) != null, "and it comes")
 	Engine.time_scale = 1.0
+	# One that isn't there anymore is asked for once, and nobody waits for it for good
+	var gone := address + "?gone"
+	game.picture_at(gone, first)
+	_answer(door, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", [])
+	await _until(func() -> bool: return not game._waits_for.has(gone), "it's not there")
+	is_equal([game.picture_at(gone, second), game._waits_for.has(gone)], [null, false], "nor asked for again")
 	door.stop()
 	session.free()
 
