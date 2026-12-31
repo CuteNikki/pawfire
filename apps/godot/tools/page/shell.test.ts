@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
 import { createContext, runInContext } from 'node:vm';
+import { expect, test } from 'bun:test';
 
 /** What the page runs before anything else, with a browser that has this instead of its place to keep things. */
 async function begin(browsers: PropertyDescriptor) {
@@ -199,4 +199,42 @@ test('the paw that waits for a press is drawn picture by picture', async () => {
     return Number(/scale\((.*)\)/.exec(paw.style.transform)?.[1]);
   });
   expect(sizes.map((size) => size.toFixed(2))).toEqual(['1.00', '1.00', '1.05', '1.10', '1.00']);
+});
+
+/** A text field that the page puts on top of one of the game's, and what it tells the game. */
+async function coverField(stays: boolean) {
+  const page = await Bun.file(`${import.meta.dir}/shell.html`).text();
+  const fields = page.slice(page.indexOf('// The real text fields'), page.indexOf('window.pawfireFields = '));
+  const told: unknown[][] = [];
+  const element = () => Object.assign(new EventTarget(), { value: '', selectionStart: 0, selectionEnd: 0 });
+  const window = createContext({
+    document: { getElementById: element, createElement: element, body: { append() {} } },
+    pawfireHeard: (...what: unknown[]) => told.push(what),
+  });
+  runInContext('globalThis.window = globalThis', window);
+  runInContext(fields, window);
+  const cover = runInContext('cover', window) as (about: object) => { element: ReturnType<typeof element> };
+  const field = cover({ id: 1, name: 'Chat message', text: 'hello', stays }).element;
+  const type = (inputType: string, value: string) => {
+    for (const kind of ['beforeinput', 'input']) {
+      if (kind === 'input') field.value = value;
+      field.dispatchEvent(Object.assign(new Event(kind), { inputType }));
+    }
+  };
+  return { field, told, type };
+}
+
+test("a phone's keyboard can't undo anything in the chat, as that may have been for somebody else", async () => {
+  const { field, told, type } = await coverField(true);
+  type('insertText', 'hello you');
+  expect(told).toEqual([[1, 'text', 'hello you', 0]]);
+  for (const undoes of ['historyUndo', 'historyRedo']) type(undoes, 'a secret');
+  expect(told).toHaveLength(1);
+  expect(field.value).toBe('hello');
+});
+
+test('it can in all other fields', async () => {
+  const { told, type } = await coverField(false);
+  type('historyUndo', 'Hazel');
+  expect(told).toEqual([[1, 'text', 'Hazel', 0]]);
 });
