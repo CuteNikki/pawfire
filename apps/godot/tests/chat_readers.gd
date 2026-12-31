@@ -313,6 +313,8 @@ func _slashes() -> void:
 		ChatTalk.write_to_everyone()
 		await _enter()
 		is_equal([_read(), Ui.game.volumes, _now()], [[[], {}, {}, []], { c = 50 }, ["", now[1]]], "but other commands work")
+		ChatTalk.write_to_everyone()
+		is_equal([await _goes([KEY_UP]), _reader()], ["/volume @Cat 50", "everyone"], "and come back as the commands they are, for nobody")
 	# Names can be in a message
 	await _begin()
 	await _types(chat, "/w @Bee you and @C")
