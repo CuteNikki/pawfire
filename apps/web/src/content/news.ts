@@ -12,6 +12,12 @@ export interface NewsEntry {
 /** What players got, the newest first. */
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: 'easier-chat',
+    date: '2027-01-01',
+    title: 'Easier to chat',
+    text: "The chat now says what comes next in a command and asks what you meant after a typo. Arrow up brings back what you sent before. And if your camp's code got around, you can get a new one: everyone who's there stays.",
+  },
+  {
     id: 'mac',
     date: '2026-12-30',
     title: 'Pawfire for your Mac',
@@ -42,12 +48,6 @@ export const NEWS: readonly NewsEntry[] = [
     title: 'A bigger wardrobe',
     text: 'New clothes: a hoodie, pajamas, a dress, a festival robe, a dragon onesie and more. You can put on wings, a cape or a backpack, and a sleep mask, a fox mask or a flower on your face. Everything comes in any color.',
     film: 'dancing',
-  },
-  {
-    id: 'chat-commands',
-    date: '2026-12-30',
-    title: 'More to type',
-    text: "Roll a die with /roll, flip a coin with /flip, or tell everyone what you're doing with /me. /afk shows that you're away. Every emote works from the chat now, such as /wave.",
   },
   {
     id: 'hats',
