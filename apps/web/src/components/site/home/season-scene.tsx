@@ -78,6 +78,7 @@ function Place({
         <Film
           wide={file(season, time, 'wide')}
           tall={file(season, time, 'tall')}
+          jumps
           className={cn(FILLS, isFirst && 'transition-opacity duration-600 ease-out')}
         />
       )}
