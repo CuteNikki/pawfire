@@ -39,7 +39,7 @@ func render() -> Variant:
 	if how == "waiting":
 		return H.column([
 			H.text("Go on in your browser. The Discord you pick there gets connected to the Pawfire account of %s." % Ui.game.steam_name(), &"Large"),
-			H.grid(2, [
+			H.equal([
 				H.button("Open again", &"Primary", Ui.game.open_connect, { &"icon": &"external-link", &"is_rash": true, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 				H.button("Cancel", &"Outline", Ui.game.cancel_connect, { &"icon": &"x", &"is_rash": true, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 			]),

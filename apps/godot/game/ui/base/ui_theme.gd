@@ -113,7 +113,8 @@ static func _labels(theme: Theme) -> void:
 static func _button(theme: Theme, name: StringName, back: Variant, hover: Variant, ink: StringName, more := {}) -> void:
 	theme.set_type_variation(name, &"Button")
 	var radius: int = more.get(&"radius", RADIUS)
-	var room: Vector4 = more.get(&"room", sides(10 if Ui.is_small() else 16, 6))
+	# The narrowest phones hardly have room for an icon and words on each of two next to each other
+	var room: Vector4 = more.get(&"room", sides(5 if Rows.is_tight() else 10 if Ui.is_small() else 16, 6))
 	var line: Variant = more.get(&"line")
 	var look := func(color: Variant) -> StyleBox:
 		if color == null and not line and not more.has(&"shadow"): return _nothing(room)
@@ -136,7 +137,7 @@ static func _button(theme: Theme, name: StringName, back: Variant, hover: Varian
 		theme.set_color(StringName("icon%s_color" % (state if state else &"_normal")), name, color)
 	theme.set_font(&"font", name, UiFonts.of(more.get(&"family", &"sans"), more.get(&"weight", 700)))
 	theme.set_font_size(&"font_size", name, more.get(&"size", TEXT))
-	theme.set_constant(&"h_separation", name, more.get(&"gap", 8))
+	theme.set_constant(&"h_separation", name, more.get(&"gap", 4 if Rows.is_tight() else 8))
 	theme.set_constant(&"icon_max_width", name, more.get(&"icon", 16))
 
 static func _paint(color: Variant) -> Color:

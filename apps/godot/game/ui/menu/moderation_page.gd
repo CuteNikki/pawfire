@@ -86,11 +86,11 @@ func _playing(one: Dictionary) -> Dictionary:
 	for ban: String in one.bars: facts.append(ModerationCalls.MEASURE_NAMES[ban])
 	return H.keyed(one.player, People.row(one, {
 		&"mark": People.role_badge(one.role), &"status": ", ".join(facts),
-		&"below": H.row([
+		&"below": People.buttons([
 			People.small(&"navigation", "Go to", _go_to.bind(one.player)) if _is_at_camp() else null,
 			People.small(&"hand", "Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player) }) if _is_at_camp() else null,
 			People.small(&"gavel", "Warn or ban", _ask.bind({ player = one.player }, one.name, { look = one.look }), { &"is_off": not is_below }),
-		]) if one.player != state.you else null,
+		], 3) if one.player != state.you else null,
 	}))
 
 func _players() -> Array:

@@ -140,7 +140,7 @@ func _result() -> Array:
 		], 16),
 		H.text(_done, &"Muted") if _done and _done != "copied" else null,
 		_button(SHARING[_shared], &"Primary", _share, &"check" if _shared == &"done" else &"send-horizontal", _shared in [&"going", &"done"], true),
-		H.grid(2, [
+		H.equal([
 			_button("Copied" if _done == "copied" else "Copy report", &"Outline", _copy, &"check" if _done == "copied" else &"copy"),
 			_button("Save report", &"Outline", _save, &"download"),
 			_button("Run again", &"Outline", benchmark.start, &"rotate-ccw"),
