@@ -25,24 +25,33 @@ static func _two_lines(title: String, more: String, about: String, icon := &"") 
 	return H.column([H.row([
 		H.label(title, &"Bold"), H.label(more, &"", { &"size_flags_horizontal": H.FILL }) if more else null,
 		H.space() if icon and not more else null, H.icon(icon, RECENT_ICON, &"muted-foreground") if icon else null,
-	], 4), H.label(about, &"Small", { &"size_flags_horizontal": H.FILL })], 0)
+	], 4), H.text(about, &"Small")], 0)
 
 static func _inner(one: Dictionary) -> Dictionary:
-	if one.has("someone"): return H.row([LookPicture.of(People.look_of(one.someone.id), FACE), H.column([
-		H.label("@" + one.someone.name, &"Bold", { &"size_flags_horizontal": H.FILL }),
-		H.label(WhoIsWho.words(one.someone), &"Small", { &"size_flags_horizontal": H.FILL }) if one.get("is_shared", false) else null,
-	], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })])
+	if one.has("someone"): return H.row([LookPicture.of(People.look_of(one.someone.id), FACE), _name(one.someone, one.get("is_shared", false))])
 	if one.has("writes"): return H.row([MenuEntries.circle(H.icon(&"headset"), FACE), H.label("Party", &"Bold")])
 	if one.has("leads_on"): return _in_help(one)
 	return _two_lines(one.title, one.example, one.about, &"history" if one.get("is_recent", false) else &"")
 
+# Someone's name. If others have it too, there's also what tells them apart. How far away they are is always there as a whole, however long their
+# name is, as that may be all of it.
+static func _name(someone: Dictionary, is_shared: bool) -> Dictionary:
+	var words := WhoIsWho.words(someone, false, false) if is_shared else ""
+	var way := WhoIsWho.how_far(someone) if is_shared else ""
+	return H.column([
+		H.row([H.label("@" + someone.name, &"Bold", { &"size_flags_horizontal": H.FILL }), H.label(way, &"Small") if way else null], 6),
+		H.text(words, &"Small") if words else null,
+	], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })
+
 # One of a list that leads on to others, see HelpOption
 static func _in_help(one: Dictionary) -> Dictionary:
+	# What comes after it is worth more than its other names
+	var has_room: bool = one.get("also") and not (one.example and Ui.is_narrow())
 	return H.row([
 		MenuEntries.circle(H.icon(one.icon, SMALL_ICON, &"primary-icon"), FACE) if one.has("icon") else null,
 		H.column([
-			H.row([H.label(one.title, &"Bold"), H.label(one.example, &"Muted", { &"size_flags_horizontal": H.FILL }), H.label(one.also, &"Small") if one.get("also") else null], 6),
-			H.label(one.about, &"Small", { &"size_flags_horizontal": H.FILL }),
+			H.row([H.label(one.title, &"Bold"), H.label(one.example, &"Muted", { &"size_flags_horizontal": H.FILL }), H.label(one.also, &"Small") if has_room else null], 6),
+			H.text(one.about, &"Small"),
 		], 0, { &"size_flags_horizontal": H.FILL }),
 		H.icon(&"chevron-right", SMALL_ICON, &"muted-foreground") if one.leads_on else null,
 	])

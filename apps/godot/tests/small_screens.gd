@@ -20,6 +20,8 @@ func run() -> void:
 	root.add_child(ui)
 	await _suggestions()
 	await _long_names()
+	await _descriptions()
+	await _same_names()
 	await _switches()
 	await _lost()
 	await _middle()
@@ -65,6 +67,50 @@ func _long_names() -> void:
 	ChatTalk.write_to_everyone()
 	ui.chat.close()
 	UiState.the.change({ &"players": before })
+
+func _is_whole(label: Label) -> bool: return label.autowrap_mode != TextServer.AUTOWRAP_OFF or label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x <= label.size.x + 1
+
+func _rows() -> Array[Node]: return ui.chat._rows.find_children("*", "Label", true, false)
+
+# What a command does is there to read as a whole, also if that takes two lines, and with a party at the side
+func _descriptions() -> void:
+	var member := { name = "Bee", look = {}, isOnline = true, inMenu = true, camp = null, player = null }
+	UiState.the.change({ &"party": { id = "p", you = "m1", leader = "m1", isPublic = false, comesAlong = false, waiting = [], members = [member.merged({ id = "m1" }), member.merged({ id = "m2" })] } })
+	await _start(Vector2i(320, 568))
+	for text: String in ["/", "/help", "/help people", "/help fun", "/help your camp", "/help party", "/season ", "/dance "]:
+		ui.chat.open()
+		ui.chat._write({ text = text, closes = false })
+		await _settle()
+		for label: Label in _rows(): if label.theme_type_variation == &"Small": is_true(_is_whole(label), "%s: '%s' isn't cut off" % [text, label.text])
+		is_true(ui.chat._panel.size.x > 300, "%s: as wide as there's room" % text)
+	# Nor what's wrong with it, or comes next
+	ChatTalk.pick({}, true)
+	ui.chat._write({ text = "/me waves", closes = false })
+	await _settle()
+	var said := ui.chat._panel.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.text.replace("\u00a0", " ") == Commands.EVERYONE_READS)
+	is_true(said and _is_whole(said[0]), "why it can't be sent isn't cut off")
+	ChatTalk.write_to_everyone()
+	ui.chat._write({ text = "", closes = false })
+	ui.chat.close()
+	UiState.the.change({ &"party": {} })
+
+# Those with the same name are told apart by how far away they are, when there's nothing else
+func _same_names() -> void:
+	var before := UiState.the.players
+	var usual: Dictionary = before.values()[0]
+	var bear := usual.merged({ name = "Juniper the old bear", role = "moderator", isCampModerator = true }, true)
+	UiState.the.change({ &"you": "me", &"players": { me = usual.merged({ id = "me", name = "Ada" }, true), b = bear.merged({ id = "b" }, true), c = bear.merged({ id = "c" }, true) } })
+	game.there = { you = { x = 0.0, z = 0.0 }, others = { b = { x = 60.0, z = 0.0 }, c = { x = 30.0, z = 0.0 } } }
+	await _start(Vector2i(320, 568))
+	ui.chat.open()
+	ui.chat._write({ text = "/mute @J", closes = false })
+	await _settle()
+	for words: String in ["80 steps away", "40 steps away"]: is_true(_rows().any(func(label: Label) -> bool: return label.text == words and _is_whole(label)), "'%s' is there to read" % words)
+	is_true(_rows().all(func(label: Label) -> bool: return _is_whole(label) or label.text.begins_with("@")), "and all else but their names")
+	ui.chat._write({ text = "", closes = false })
+	ui.chat.close()
+	UiState.the.change({ &"players": before })
+	game.there = {}
 
 # Also once the window got that narrow, as browsers have it at first
 func _switches() -> void:

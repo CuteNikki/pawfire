@@ -717,7 +717,7 @@ func signed_out(chat: ChatBox) -> void:
 	session.free()
 	state.change(before)
 
-func _labels(chat: ChatBox) -> Array: return chat.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
+func _labels(chat: ChatBox) -> Array: return chat.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text.replace("\u00a0", " "))
 
 # Nothing is wrong with a line that has nothing in it yet, neither at a camp nor in the menu
 func nothing_sent(chat: ChatBox) -> void:

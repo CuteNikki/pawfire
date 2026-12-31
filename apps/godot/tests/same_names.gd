@@ -30,13 +30,13 @@ func _bees() -> void:
 	Ui.game.there = { you = { x = 0.0, z = 0.0 }, others = { x = { x = 1.0, z = 0.0 }, y = { x = 9.0, z = 0.0 }, c = { x = 3.0, z = 0.0 }, b = { x = 60.0, z = 0.0 } } }
 
 func _ids() -> Array: return chat._suggested().map(func(one: Dictionary) -> String: return one.someone.id)
-func _lines() -> Array: return chat.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return "Suggestion" in one.theme_type_variation).map(func(row: UiButton) -> Array: return row.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text))
+func _lines() -> Array: return chat.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return "Suggestion" in one.theme_type_variation).map(func(row: UiButton) -> Array: return row.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text.replace("\u00a0", " ")))
 
 func _apart() -> void:
 	_bees()
 	await _types(chat, "/mute @")
 	is_equal(_ids(), ["b", "x", "c", "y"], "the friend is the first Bee, and Cat stays where she is")
-	is_equal(_lines(), [["@Bee", "Friend, 80 steps away"], ["@Bee", "Right next to you"], ["@Cat"], ["@bee", "12 steps away"]], "only those with the same name have more than that")
+	is_equal(_lines(), [["@Bee", "80 steps away", "Friend"], ["@Bee", "Right next to you"], ["@Cat"], ["@bee", "12 steps away"]], "only those with the same name have more than that")
 	await _types(chat, "/mute @C")
 	is_equal(_lines(), [["@Cat"]], "nobody else is called Cat")
 
@@ -111,7 +111,7 @@ func _impostor() -> void:
 	UiState.the.change({ &"last_whisper": "x" })
 	await _types(chat, "/w @B")
 	is_equal(_ids().slice(0, 2), ["b", "x"], "the friend comes first, whoever wrote last")
-	for row: Array in _lines(): is_equal("Friend" in row[-1], row[-1] == "Friend, 80 steps away", "%s is what the server says" % [row])
+	for row: Array in _lines(): is_equal(row[-1] == "Friend", "80 steps away" in row, "%s is what the server says" % [row])
 
 func _in_menu() -> void:
 	var friends := _friend(null)

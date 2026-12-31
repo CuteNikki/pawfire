@@ -35,8 +35,9 @@ static func _known(one: Dictionary) -> Dictionary:
 # Their id at the camp, or "" if they are somewhere else
 static func id_here(one: Dictionary) -> String: return _known(one).id
 
-# What the player has to do with them, what they look after if there are no signs for that already, and where they are
-static func words(one: Dictionary, has_signs := false) -> String:
+# What the player has to do with them, what they look after if there are no signs for that already, and where they are. How far away they are
+# can be somewhere else, where there may be no room for all of it: see `how_far`.
+static func words(one: Dictionary, has_signs := false, has_way := true) -> String:
 	var known := _known(one)
 	var parts := PackedStringArray()
 	if known.friend: parts.append("Friend")
@@ -46,11 +47,16 @@ static func words(one: Dictionary, has_signs := false) -> String:
 		if there.get("role") and not has_signs: parts.append(People.ROLES[there.role].called)
 		if there.get("isOwner") and not has_signs: parts.append("owns this camp")
 		if there.get("isCampModerator") and not has_signs: parts.append("camp moderator")
-		parts.append(_how_far(known.id))
+		if has_way: parts.append(_how_far(known.id))
 	elif known.friend: parts.append(Status.of_friend(known.friend))
 	elif known.member: parts.append(Status.of_member(known.member))
 	var all := ", ".join(Array(parts).filter(func(part: String) -> bool: return part != "").map(func(part: String) -> String: return part.left(1).to_lower() + part.substr(1)))
-	return all.left(1).to_upper() + all.substr(1)
+	return _begun(all)
+
+static func _begun(words: String) -> String: return words.left(1).to_upper() + words.substr(1)
+
+# How far away someone at the camp is, or ""
+static func how_far(one: Dictionary) -> String: return _begun(_how_far(id_here(one)))
 
 static func _how_far(id: String) -> String:
 	var there := Ui.game.whereabouts()
