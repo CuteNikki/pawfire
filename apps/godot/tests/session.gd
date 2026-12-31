@@ -103,7 +103,7 @@ func talk() -> void:
 	await until(func() -> bool: return dots.call("bee") == [[ada.you, true], [ada.you, false], [ada.you, true], [ada.you, false]], "or nothing after all")
 	is_equal(dots.call("ada"), [], "and doesn't hear about herself")
 	type(ada, "/wisper Bee secret")
-	is_equal(last_line(ada), "There is no /wisper. Type /help to see what there is.", "never sends a wrong command")
+	is_equal(last_line(ada), "There is no /wisper. Did you mean /whisper?", "never sends a wrong command")
 	type(ada, "/pc hello")
 	is_equal(last_line(ada), "You aren't in a party. /party create starts one", "no party")
 	type(ada, "/party create")
