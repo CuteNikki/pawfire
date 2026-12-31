@@ -64,6 +64,18 @@ func _in_use() -> void:
 				_send(stick)
 		await _settle()
 		is_equal(_on(), "", "with %s in use, nothing is touched" % how)
+	# Two fingers on a trackpad only scroll, and don't move it
+	var scroll := InputEventPanGesture.new()
+	scroll.position = _middle("Friends")
+	scroll.delta = Vector2(0, 1)
+	_send(scroll)
+	is_true(ui.has_mouse, "a trackpad that scrolls counts as a mouse")
+	_move(_middle("Friends"))
+	for key: Key in [KEY_SHIFT, KEY_META, KEY_PRINT, KEY_VOLUMEUP]:
+		_press_key(key)
+		await _settle()
+		is_equal(_on(), "Friends", "%s leaves the mouse where it is" % OS.get_keycode_string(key))
+	_press_key(KEY_DOWN)
 	# Those who go on with the mouse don't have to move it for that
 	_click(_middle("Friends"), MOUSE_BUTTON_LEFT)
 	await _settle()

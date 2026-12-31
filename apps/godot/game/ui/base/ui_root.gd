@@ -122,10 +122,12 @@ func set_device(device: StringName) -> void:
 # Nothing looks touched, or says what it is, from where a mouse happens to lie. That's until someone uses it, and again once they go on
 # with the keys or a controller.
 var has_mouse := false
+# These don't do anything here by themselves, but may be a part of taking a picture of what the mouse is on
+const BESIDE_THE_POINT: Array[Key] = [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_PRINT, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE, KEY_VOLUMEUP]
 
-# Before Godot looks what's below it. Fingers are a mouse as well, for buttons.
+# Before Godot looks what's below it. Fingers are a mouse as well, for buttons, and so is a trackpad that only scrolls.
 func _look_for_mouse(event: InputEvent) -> void:
-	if has_mouse or not (event is InputEventMouse or event is InputEventScreenTouch): return
+	if has_mouse or not (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventGesture): return
 	has_mouse = true
 	mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED
 
@@ -148,7 +150,7 @@ func _input(event: InputEvent) -> void:
 		Keys.learn(event)
 		# Phones type with keys too, and whoever types may still point at something
 		if not get_viewport().gui_get_focus_owner() is LineEdit:
-			rest_mouse()
+			if event.keycode not in BESIDE_THE_POINT: rest_mouse()
 			set_device(&"keys")
 	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > PUSHED:
 		use_pad(event.device)
