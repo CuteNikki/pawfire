@@ -324,11 +324,11 @@ func _into_lists() -> void:
 	await _settle()
 	_called("Camp").grab_focus()
 	var seen: Array[String] = []
-	for i in 4:
+	for i in 5:
 		ui._pad._move(ui.menu, Vector2.DOWN)
 		await process_frame
 		seen.append(_on())
-	is_equal(seen, ["Copy invite", "Name", "With an invite", "Only players with an account"], "nothing is left out below the tabs")
+	is_equal(seen, ["Copy invite", "New code", "Name", "With an invite", "Only players with an account"], "nothing is left out below the tabs")
 	ui.menu.close()
 	await _settle()
 	ui.set_device(&"keys")
