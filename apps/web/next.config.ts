@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
       },
       // They nearly never change, and each page would ask whether they did
       {
-        source: '/pictures/:path*',
+        source: '/(pictures/.*|logo.svg)',
         headers: [
           {
             key: 'Cache-Control',
@@ -59,6 +59,12 @@ const nextConfig: NextConfig = {
             value: isDevelopment ? 'no-cache' : 'public, max-age=86400, stale-while-revalidate=604800',
           },
         ],
+      },
+      // With their version in the address, they have another one once they change
+      {
+        source: '/pictures/:path*',
+        has: [{ type: 'query', key: 'v' }],
+        headers: [{ key: 'Cache-Control', value: isDevelopment ? 'no-cache' : 'public, max-age=31536000, immutable' }],
       },
     ]),
 };
