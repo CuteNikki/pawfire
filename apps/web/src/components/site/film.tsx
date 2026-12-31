@@ -33,8 +33,8 @@ function fitsSmall({ clientWidth, clientHeight }: HTMLVideoElement) {
 /** Whether a browser can play the kind of films that takes half as much to load. */
 const playsAv1 = (film: HTMLVideoElement) => film.canPlayType('video/mp4; codecs="av01.0.12M.08"') === 'probably';
 /**
- * In those, Safari shows nothing new after a jump until the next picture that doesn't build on others, which can take five seconds. Its
- * `currentTime` goes on meanwhile. All browsers on iPhones do that.
+ * In those, Safari shows nothing new after a jump until the next picture that doesn't build on others, which can take five seconds. In the
+ * others it does. All browsers on iPhones are like that.
  */
 const freezesAfterJumps = () => navigator.vendor.startsWith('Apple');
 
