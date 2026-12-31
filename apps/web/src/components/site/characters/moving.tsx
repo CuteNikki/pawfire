@@ -47,10 +47,11 @@ export function CutOut({ picture, film, alt, sizes, loading = 'eager', isStill =
         loading={loading}
         className={cn(hasLoaded && 'invisible')}
       />
+      {/* Only one of them is there at a time, also for those who have it read out */}
       {moves && (
         <img
           src={film}
-          alt=''
+          alt={alt}
           decoding='async'
           className={cn('absolute inset-0 size-full', !hasLoaded && 'invisible')}
           onLoad={() => setLoaded(true)}
