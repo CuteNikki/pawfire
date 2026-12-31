@@ -15,6 +15,8 @@ interface Props extends ComponentProps<'video'> {
   /** Whether there's a smaller one of `wide`, with `-small` in its name. */
   hasSmall?: boolean;
   isPlaying?: boolean;
+  /** Whether it starts anywhere in between, and not only at its beginning. */
+  jumps?: boolean;
   /** For one of several on a page. Others play while anything of them is seen. */
   onlyInMiddle?: boolean;
 }
@@ -30,12 +32,17 @@ function fitsSmall({ clientWidth, clientHeight }: HTMLVideoElement) {
 }
 /** Whether a browser can play the kind of films that takes half as much to load. */
 const playsAv1 = (film: HTMLVideoElement) => film.canPlayType('video/mp4; codecs="av01.0.12M.08"') === 'probably';
+/**
+ * In those, Safari shows nothing new after a jump until the next picture that doesn't build on others, which can take five seconds. In the
+ * others it does. All browsers on iPhones are like that.
+ */
+const freezesAfterJumps = () => navigator.vendor.startsWith('Apple');
 
 /** Waits with the picture, too. React's types don't know yet that films can. */
 const LAZY = { loading: 'lazy' };
 
 /** A film without sound, which only plays while it's seen, and never for those who want less motion. */
-export function Film({ wide, tall, hasSmall, isPlaying = true, onlyInMiddle, className, ...props }: Props) {
+export function Film({ wide, tall, hasSmall, jumps, isPlaying = true, onlyInMiddle, className, ...props }: Props) {
   const film = useRef<HTMLVideoElement>(null);
   const isNear = useSeen(film, '50% 0px');
   const isSeen = useSeen(film, onlyInMiddle ? MIDDLE : '0px');
@@ -50,7 +57,8 @@ export function Film({ wide, tall, hasSmall, isPlaying = true, onlyInMiddle, cla
     const element = film.current;
     if (!element || !isWanted) return;
     const size = hasSmall && fitsSmall(element) ? '-small' : '';
-    const file = newest(`${name}${size}${playsAv1(element) ? '.av1' : ''}.mp4`);
+    const isSmallest = playsAv1(element) && !(jumps && freezesAfterJumps());
+    const file = newest(`${name}${size}${isSmallest ? '.av1' : ''}.mp4`);
     // Only its beginning is loaded until it plays
     if (element.getAttribute('src') !== file) element.src = file;
     if (!plays) return;
@@ -58,7 +66,7 @@ export function Film({ wide, tall, hasSmall, isPlaying = true, onlyInMiddle, cla
     element.play().catch(() => {});
     // Also when someone leaves the page, which would go on playing it unseen
     return () => element.pause();
-  }, [isWanted, plays, name, hasSmall]);
+  }, [isWanted, plays, name, hasSmall, jumps]);
 
   return (
     <video
