@@ -204,6 +204,29 @@ func _picks_commands(ui: GameUi) -> void:
 	is_equal([ui.chat._text, ui.chat.is_open], ["/wea", true], "it's for typing then")
 	await press.call(JOY_BUTTON_B)
 	is_equal(ui.chat.is_open, false, "and out of the chat")
+	# Held, it goes on by itself, as in a list
+	ui.chat.open("/")
+	await process_frame
+	var at := func() -> int: return ui.chat._highlighted(ui.chat._suggested())
+	const HOLDS := PadInput.FIRST + PadInput.NEXT * 4
+	_button(WHICH, JOY_BUTTON_DPAD_DOWN, true)
+	is_equal(at.call(), 1, "one step at first")
+	await create_timer(HOLDS).timeout
+	var reached: int = at.call()
+	is_true(reached >= 4, "%d steps while it's held" % reached)
+	_button(WHICH, JOY_BUTTON_DPAD_DOWN, false)
+	await create_timer(HOLDS).timeout
+	is_equal(at.call(), reached, "none after it")
+	_button(WHICH, JOY_BUTTON_DPAD_UP, true)
+	await create_timer(HOLDS).timeout
+	is_true(at.call() <= reached - 4, "and back up")
+	ui.chat._write({ text = "", closes = true })
+	await create_timer(HOLDS).timeout
+	ui.chat.open("/")
+	await create_timer(HOLDS).timeout
+	is_equal(at.call(), 0, "whoever still holds it when the chat opens again has to press it anew")
+	_button(WHICH, JOY_BUTTON_DPAD_UP, false)
+	ui.chat._write({ text = "", closes = true })
 	# With a keyboard on the screen, the stick goes through them as well
 	ui.chat.open("/help")
 	ui._pad._move(ui.chat, Vector2.DOWN)

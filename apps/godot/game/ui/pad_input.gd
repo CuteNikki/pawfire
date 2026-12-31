@@ -33,6 +33,8 @@ var _is_from_before := false
 # The buttons that did something while playing, to let go of
 var _down: Dictionary[StringName, StringName] = {}
 var _wheel_button := &""
+# The one that goes through what the chat suggests, for as long as it's held
+var _chat_button := &""
 
 func _ready() -> void: Input.joy_connection_changed.connect(_follow_connection)
 
@@ -68,6 +70,7 @@ func _hold(button: StringName, is_down: bool) -> void:
 	else: _lift(button)
 
 func _lift(button: StringName) -> void:
+	if button == _chat_button: _chat_button = &""
 	if button == _wheel_button:
 		_wheel_button = &""
 		if ui.hud.wheel(): ui.hud.wheel().let_go()
@@ -85,7 +88,9 @@ func _press(button: StringName) -> void:
 	var layer := ui.layer()
 	# Whoever writes doesn't jump behind it, but can still talk
 	if not layer and ui.chat.is_open and ACTIONS.get(button, &"") not in TALKS: layer = ui.chat
-	if layer == ui.chat and not ui.layer() and WAYS.has(button) and WAYS[button].y: ui.chat.goes_through(roundi(WAYS[button].y))
+	if layer == ui.chat and not ui.layer() and WAYS.has(button) and WAYS[button].y:
+		_chat_button = button if ui.chat.goes_through(roundi(WAYS[button].y)) else &""
+		_wait = FIRST
 	elif layer: _press_in(layer, button)
 	elif button == &"menu": ui.show_page(&"list")
 	elif button == &"south": Ui.game.jump()
@@ -208,6 +213,7 @@ func _process(seconds: float) -> void:
 	var layer := ui.layer()
 	var wheel := ui.hud.wheel()
 	Pad.mode = &"look" if ui.is_dressing() else &"menu" if layer or wheel else &"play"
+	if _chat_button: _go_on_in_chat(seconds)
 	if not Input.get_connected_joypads(): return
 	var rest: float = Settings.of(&"dead_zone") / 100.0
 	var axis := func(which: JoyAxis) -> float: return Input.get_joy_axis(_which, which)
@@ -220,6 +226,13 @@ func _process(seconds: float) -> void:
 	_hold(&"r2", axis.call(JOY_AXIS_TRIGGER_RIGHT) > Pad.PULLED)
 	# On the map the stick goes over that
 	_go(layer, _pointed() if layer and not wheel and not (layer == ui.menu and ui.menu.page == &"map") else Vector2.ZERO, seconds)
+
+# As in a menu, while the stick is still for walking
+func _go_on_in_chat(seconds: float) -> void:
+	_wait -= seconds
+	if _wait > 0: return
+	_wait = NEXT
+	if ui.layer() or not ui.chat.is_open or not ui.chat.goes_through(roundi(WAYS[_chat_button].y)): _chat_button = &""
 
 func _go(layer: Control, way: Vector2, seconds: float) -> void:
 	var before := _way
