@@ -1,6 +1,8 @@
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
+import { FINE_PHONES } from '@/lib/pictures';
+
 import { Scene } from '../media/scene';
 import { SceneFilm } from '../media/scene-film';
 import { Hills } from './hills';
@@ -25,7 +27,7 @@ export const PageHeader = ({ title, picture, isCloser, children }: Props) => (
     <Scene
       name={`page-${picture}`}
       alt=''
-      sizes='max(100vw, 65rem)'
+      sizes={`${FINE_PHONES} 40rem, max(100vw, 65rem)`}
       fetchPriority='high'
       className={cn(FILLS, isCloser && CLOSER)}
     />
