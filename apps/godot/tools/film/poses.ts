@@ -32,7 +32,9 @@ const files = readdirSync(folder)
   .filter((file) => file.endsWith('.txt'))
   .toSorted();
 const first = await read(files[0]!);
-console.log(`${files[0]}: ${first.size} poses to compare with, of ${[...first.values()][0]!.numbers.length} numbers each`);
+console.log(
+  `${files[0]}: ${first.size} poses to compare with, of ${[...first.values()][0]!.numbers.length} numbers each`,
+);
 const furthest = (some: number[], others: number[]) =>
   some.reduce((far, number, i) => Math.max(far, Math.abs(number - others[i]!)), 0);
 let isSame = true;
