@@ -225,3 +225,17 @@ html:has([data-night]) footer {
     transition: none !important;
   }
 }
+
+/* Where a system's own few colors take the place of all others, what's picked has the one for that */
+@media (forced-colors: active) {
+  label:has(:checked),
+  [role='tab'][aria-selected='true'],
+  nav [aria-current] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+    * {
+      color: inherit;
+    }
+  }
+}
