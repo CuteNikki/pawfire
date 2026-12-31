@@ -13,7 +13,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_apart, _words, _stays_in_order, _marked, _pill, _impostor, _in_menu, _player_list]:
+	for part: Callable in [_apart, _words, _stays_in_order, _marked, _pill, _impostor, _friend_is_away, _in_menu, _player_list]:
 		await _begin()
 		_games.append(Ui.game)
 		Ui.game = Points.new()
@@ -36,7 +36,7 @@ func _apart() -> void:
 	_bees()
 	await _types(chat, "/mute @")
 	is_equal(_ids(), ["b", "x", "c", "y"], "the friend is the first Bee, and Cat stays where she is")
-	is_equal(_lines(), [["@Bee", "80 steps away", "Friend"], ["@Bee", "Right next to you"], ["@Cat"], ["@bee", "12 steps away"]], "only those with the same name have more than that")
+	is_equal(_lines(), [["@Bee", "80 steps away", "Friend"], ["@Bee", "Right next to you", "Not your friend"], ["@Cat"], ["@bee", "12 steps away", "Not your friend"]], "only those with the same name have more than that")
 	await _types(chat, "/mute @C")
 	is_equal(_lines(), [["@Cat"]], "nobody else is called Cat")
 
@@ -51,7 +51,7 @@ func _words() -> void:
 	is_equal(WhoIsWho.words({ id = "m2", name = "Bee" }), "In your party", "and by the one in the party")
 	state.change({ &"players": state.players.merged({ b = _one("b", "Bee").merged({ isOwner = true }, true), c = _one("c", "Bee").merged({ role = "moderator", isCampModerator = true }, true) }, true), &"friends": _friend("b") })
 	is_equal(WhoIsWho.words({ id = "b", name = "Bee" }), "Friend, in your party, owns this camp", "all of it")
-	is_equal(WhoIsWho.words({ id = "c", name = "Bee" }), "Game moderator, camp moderator", "whoever looks after it")
+	is_equal(WhoIsWho.words({ id = "c", name = "Bee" }), "Not your friend, game moderator, camp moderator", "whoever looks after it")
 	var friends := _friend(null)
 	friends.friends[0].merge({ inMenu = false, camp = { name = "Cozy corner", code = "BCDFGH" }, invites = false }, true)
 	state.change({ &"friends": friends, &"party": {}, &"players": { me = _one("me", "Ada") } })
@@ -66,7 +66,7 @@ func _stays_in_order() -> void:
 	chat.rerender()
 	await process_frame
 	is_equal(_ids(), before, "they stay where they are while everyone walks around")
-	is_true(["@Bee", "120 steps away"] in _lines(), "how far away they are is new")
+	is_true(["@Bee", "120 steps away", "Not your friend"] in _lines(), "how far away they are is new")
 	UiState.the.change({ &"players": UiState.the.players.merged({ z = _one("z", "Bee") }) })
 	await process_frame
 	is_equal(_ids(), before + ["z"], "whoever comes is the last one")
@@ -113,6 +113,22 @@ func _impostor() -> void:
 	is_equal(_ids().slice(0, 2), ["b", "x"], "the friend comes first, whoever wrote last")
 	for row: Array in _lines(): is_equal(row[-1] == "Friend", "80 steps away" in row, "%s is what the server says" % [row])
 
+# A friend doesn't have to be there, nor online, for somebody else to look like them
+func _friend_is_away() -> void:
+	for is_online: bool in [true, false]:
+		await _begin()
+		UiState.the.change({ &"players": { me = _one("me", "Ada"), x = _one("x", "bee"), c = _one("c", "Cat") }, &"friends": _friend(null, is_online) })
+		Ui.game.there = { you = { x = 0.0, z = 0.0 }, others = { x = { x = 1.0, z = 0.0 }, c = { x = 3.0, z = 0.0 } } }
+		await _types(chat, "/mute @")
+		is_equal(_lines(), [["@bee", "Right next to you", "Not your friend"], ["@Cat"]], "it's said in the list")
+		await _types(chat, "")
+		UiState.the.write_to(ChatTalk.whispered("x", "bee"))
+		await process_frame
+		is_true(&"circle-question-mark" in _signs(), "and whoever writes to them sees it")
+		UiState.the.write_to(ChatTalk.whispered("c", "Cat"))
+		await process_frame
+		is_true(not &"circle-question-mark" in _signs(), "but not with Cat")
+
 func _in_menu() -> void:
 	var friends := _friend(null)
 	var other: Dictionary = friends.friends[0].duplicate()
@@ -133,6 +149,14 @@ func _player_list() -> void:
 	root.add_child(list)
 	await process_frame
 	var labels := list.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text.replace("\u00a0", " "))
-	for words: String in ["Friend, 80 steps away", "Right next to you", "12 steps away"]: is_equal(labels.count(words), 1, "'%s' is there once" % words)
+	for words: String in ["Friend, 80 steps away", "Not your friend, right next to you", "Not your friend, 12 steps away"]: is_equal(labels.count(words), 1, "'%s' is there once" % words)
 	is_true(not "4 steps away" in labels, "but not for Cat")
+	list.free()
+	UiState.the.change({ &"players": UiState.the.players.keys().filter(func(id: String) -> bool: return id in ["me", "x"]).reduce(func(all: Dictionary, id: String) -> Dictionary: return all.merged({ id: UiState.the.players[id] }), {}), &"friends": _friend(null, false) })
+	list = PlayerList.new()
+	list.props = { &"whisper": func(_id: String, _name: String) -> void: pass }
+	root.add_child(list)
+	await process_frame
+	labels = list.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text.replace("\u00a0", " "))
+	is_true("Not your friend, right next to you" in labels, "also if the friend is offline")
 	list.free()

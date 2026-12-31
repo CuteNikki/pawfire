@@ -271,10 +271,10 @@ func _in_order(found: Array[Dictionary]) -> Array[Dictionary]:
 	for one: Dictionary in _order: sorted.append_array(found.filter(func(way: Dictionary) -> bool: return is_someone.call(way) and Circle.same_person(way.someone, one)))
 	return sorted
 
-# Marks those in the list who have the same name as someone else in it
+# Marks those in the list who have the same name as someone else in it, or as a friend who isn't there
 static func _with_shared(found: Array[Dictionary]) -> Array[Dictionary]:
 	var names := found.map(func(one: Dictionary) -> String: return one.someone.name if one.has("someone") else "")
-	for one in found: if one.has("someone"): one.is_shared = WhoIsWho.is_shared(one.someone.name, names)
+	for one in found: if one.has("someone"): one.is_shared = WhoIsWho.is_shared(one.someone.name, names) or WhoIsWho.is_like_friend(one.someone)
 	return found
 
 # Has the world show which of several with the same name is highlighted, or nobody

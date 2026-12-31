@@ -15,10 +15,16 @@ static func _same(one: String, other: String) -> bool: return one.to_lower() == 
 # Whether several of them have the name of one of them
 static func is_shared(name: String, names: Array) -> bool: return names.filter(_same.bind(name)).size() > 1
 
-# Whether anyone else who can be written to is called the same
+# Whether they only have the name of a friend, who may not even be online
+static func is_like_friend(one: Dictionary) -> bool:
+	var known := _known(one)
+	var name: String = UiState.the.players.get(known.id, one).get("name", "")
+	return not known.friend and UiState.the.friends.get("friends", []).any(func(friend: Dictionary) -> bool: return _same(friend.name, name))
+
+# Whether anyone else who can be written to is called the same, or any friend
 static func has_double(one: Dictionary) -> bool:
 	var known := ChatTalk.circle()
-	return (known.here + known.elsewhere).any(func(other: Dictionary) -> bool: return _same(other.name, one.name) and not Circle.same_person(other, one)) or _same(UiState.the.players.get(UiState.the.you, {}).get("name", ""), one.name)
+	return (known.here + known.friends).any(func(other: Dictionary) -> bool: return _same(other.name, one.name) and not Circle.same_person(other, one)) or _same(UiState.the.players.get(UiState.the.you, {}).get("name", ""), one.name)
 
 # Someone as they are known, by any id they go by: { id: at the camp, or "", friend, member }
 static func _known(one: Dictionary) -> Dictionary:
@@ -41,6 +47,7 @@ static func words(one: Dictionary, has_signs := false, has_way := true) -> Strin
 	var known := _known(one)
 	var parts := PackedStringArray()
 	if known.friend: parts.append("Friend")
+	elif is_like_friend(one): parts.append("Not your friend")
 	if known.member: parts.append("in your party")
 	var there: Dictionary = UiState.the.players.get(known.id, {})
 	if there:
@@ -66,14 +73,14 @@ static func _how_far(id: String) -> String:
 	var steps := roundi(far / STEP)
 	return "%d steps away" % (steps if steps < MANY else snappedi(steps, ROUNDED))
 
-# The icon for the first of that, or nothing for those the player has nothing to do with
+# The icon for the first of that. Nothing for those the player has nothing to do with, unless they could be taken for a friend.
 static func sign_of(one: Dictionary) -> StringName:
 	var known := _known(one)
 	var there: Dictionary = UiState.the.players.get(known.id, {})
 	if known.friend: return &"users"
 	if known.member: return &"headset"
 	if there.get("role"): return People.ROLES[there.role].icon
-	return &"crown" if there.get("isOwner") else &"tent" if there.get("isCampModerator") else &""
+	return &"crown" if there.get("isOwner") else &"tent" if there.get("isCampModerator") else &"circle-question-mark" if is_like_friend(one) else &""
 
 # Which of those with the same name comes first: friends, then those in the party
 static func _closeness(one: Dictionary) -> int:

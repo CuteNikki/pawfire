@@ -61,7 +61,7 @@ func render() -> Variant:
 	var is_blocked := Ui.game.relation_to(id) == "blocked"
 	var has_voice: bool = not state.channels.near.is_empty()
 	var is_muted := state.muted.has(id)
-	var is_shared: bool = id != state.you and WhoIsWho.is_shared(name, state.players.values().map(func(one: Dictionary) -> String: return one.name))
+	var is_shared: bool = id != state.you and (WhoIsWho.is_shared(name, state.players.values().map(func(one: Dictionary) -> String: return one.name)) or WhoIsWho.is_like_friend(ChatTalk.whispered(id, name)))
 	const PICTURE := 48.0
 	return H.room(Vector4(6, 6, 6, 6), H.column([
 		H.row([
