@@ -29,8 +29,11 @@ without it.
   together. All models are made in code: the characters are sculpted from distance fields and painted by shaders. `tools/bakery` turns that
   into the files in `made`.
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
-- `apps/web`: the website, on its own.
+- `apps/web`: the website, on its own. The folders in `src/components/site` are named after the page that
+  shows something, but for `frame` (around every page), `media` (films and pictures) and `parts` (what several pages are made of).
 - `packages/shared`: what the game and its server need to agree on: the shape of the islands, how players move, and the messages.
+  Its folders are `land` (islands and what's on them), `sky`, `play` (moving, cooking, fishing, snowballs), `games` (at the tables), `people`,
+  `camps` and `math`.
 
 Players move on their own screen right away, and send their position 15 times a second. Others are shown 150 ms late, so
 there is always a next position to move towards. Those who are far away are heard of less often, shown a little later and

@@ -55,6 +55,11 @@ Many lists are there twice, once for the server and the website in `packages/sha
 are changed by hand, and `tests/looks.gd` and `tests/land.gd` compare them. The server gets anything new before the game does. `tests/complete.gd` says which
 names, icons, words and buttons are still missing in the game. Anything new to wear also needs a higher `LOOKS_VERSION`, see there.
 
+## Buttons
+
+Every button with words has an icon, and the same thing has the same one everywhere, such as the arrow on whatever goes back. `tests/button_icons.gd`
+finds those without.
+
 ## Shared by everyone
 
 - `Here.land` (`game/here.gd`) is the `Land` of the island the player is on.
