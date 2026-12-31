@@ -147,7 +147,7 @@ func _in_menu() -> void:
 func _probably_meant() -> void:
 	for one: Array in [
 		["/wether snow", "/weather"], ["/tiem", "/time"], ["/tmie night", "/time"], ["/wisper @Bee secret", "/whisper"], ["/whsiper @Bee secret", "/whisper"], ["/hlep", "/help"], ["/pary", "/party"],
-		["/emtoe wave", "/emote"], ["/daance", "/dance"], ["/lanten", "/lantern"], ["/VOLUM @Bee 5", "/volume"], ["/blcok @Bee", "/block"], ["/helicopter", ""], ["/x", ""], ["/123", ""], ["/", ""],
+		["/emtoe wave", "/emote"], ["/daance", "/dance"], ["/lanten", "/lantern"], ["/VOLUM @Bee 5", "/volume"], ["/blcok @Bee", "/block"], ["/leave", "/party leave"], ["/leav", "/party leave"], ["/add @Bee", "/friend add"], ["/wav", "/wave"], ["/helicopter", ""], ["/x", ""], ["/123", ""], ["/", ""],
 	]:
 		await _begin()
 		await _types(chat, one[0])

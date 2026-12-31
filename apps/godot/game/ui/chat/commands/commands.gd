@@ -116,8 +116,9 @@ static func _read_sub(command: Command, typed: String, who: Dictionary) -> Dicti
 	if who.inMenu and not sub.in_menu: return { error = AT_CAMP }
 	return _read(sub, sub.path if command.is_optional else "%s %s" % [command.path, word], rest, who)
 
-# The name that's most like one that isn't there, or "": one that it's the beginning of, or that a slip or two of the finger made it from,
-# which is a letter that's wrong, missing or too many, or two that changed places.
+# The command that's most like one that isn't there, without its slash, or "": one that it's the beginning of, or that a slip or
+# two of the finger made it from, which is a letter that's wrong, missing or too many, or two that changed places. It may also be a word that only
+# works after another one, such as the "leave" of /party.
 static func closest(typed: String, who: Dictionary) -> String:
 	const SHORT := 3
 	const LONG := 5
@@ -127,15 +128,27 @@ static func closest(typed: String, who: Dictionary) -> String:
 	var best := ""
 	# In short ones, two of them would make anything of it
 	var least := (2 if word.length() >= LONG else 1) + 1
-	for command in usable(who) + optional().filter(func(one: Command) -> bool: return one.is_offered(who)):
-		for name: String in [command.name] + command.also:
-			if name.begins_with(word): return name
-			if name.length() < SHORT or absi(name.length() - word.length()) >= least: continue
-			var slips := _slips(word, name)
-			if slips >= least: continue
-			least = slips
-			best = name
+	for one: Array in _known_words(who):
+		var name: String = one[0]
+		if name.begins_with(word): return one[1]
+		if name.length() < SHORT or absi(name.length() - word.length()) >= least: continue
+		var slips := _slips(word, name)
+		if slips >= least: continue
+		least = slips
+		best = one[1]
 	return best
+
+# All names of commands, and then the words that only work after one of them, each with what to write for it: [name, words]
+static func _known_words(who: Dictionary) -> Array:
+	var names := []
+	var parts := []
+	for command in usable(who) + optional().filter(func(one: Command) -> bool: return one.is_offered(who)):
+		for name: String in [command.name] + command.also: names.append([name, name])
+		if command.is_optional: continue
+		for part: Command in command.subs:
+			# Also if it doesn't work right now, as it says why
+			if part.is_for(who) and (part.in_menu or not who.inMenu): for name: String in [part.name] + part.also: parts.append([name, part.path.trim_prefix(SLASH)])
+	return names + parts
 
 # How many slips there are between two words
 static func _slips(one: String, other: String) -> int:
