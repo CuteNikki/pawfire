@@ -15,6 +15,11 @@ const HIGHEST := 464.0
 const ROOM := 6
 const ONE_LINE := 32
 const BORDER := 1
+# Between whom it's for, the field and the button, how much of the row the field gets at least, for a few words to be seen in it, and how long
+# the name of whoever it's for gets where there's room
+const GAP := 6
+const FIELD := 96.0
+const LONGEST := 130.0
 # For the bar of what scrolls, at the right
 const BAR := 12
 # How much of a phone its keyboard leaves free
@@ -519,7 +524,8 @@ func covers() -> Rect2:
 		all = all.merge(rect) if all else rect
 	return all
 
-func _reader() -> Dictionary:
+# `room` is how wide it can get
+func _reader(room: float) -> Dictionary:
 	var state := UiState.the
 	var whom: Dictionary = ChatTalk.answers if ChatTalk.answers else state.whisper_to
 	var kind := &"ReaderWhisper" if whom else &"ReaderParty" if state.to_party else &"Reader"
@@ -530,34 +536,38 @@ func _reader() -> Dictionary:
 	# While someone else has the same name, there's the sign of what this one is to the player
 	var is_shared: bool = whom and WhoIsWho.has_double(whom)
 	var sign: StringName = WhoIsWho.sign_of(whom) if is_shared else &""
-	const GAP := 5
-	const SIGN := 14
+	const BETWEEN := 5
+	const ICON := 14
+	const CLOSE := 30
+	var can_leave: bool = not ChatTalk.answers and (state.whisper_to or state.to_party)
 	# With a face, it's as wide as without
-	var longest: float = 130.0 - (ChatLinesView.FACE_SMALL + GAP if look else 0.0) - (SIGN + GAP if sign else 0.0)
+	var beside := (ChatLinesView.FACE_SMALL + BETWEEN if look else 0.0) + (ICON + BETWEEN if sign else 0)
+	var around := ICON + BETWEEN + (CLOSE + BETWEEN if can_leave else 0) + get_theme_stylebox(&"panel", kind).get_minimum_size().x
+	var longest := minf(LONGEST, room - around) - beside
 	var wide := minf(UiFonts.of(&"sans", 700).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.TEXT_SMALL).x + 1, longest)
 	return H.panel(kind, H.row([
 		face,
-		H.icon(&"lock" if whom else &"headset" if state.to_party else &"users-round", 14, ink),
+		H.icon(&"lock" if whom else &"headset" if state.to_party else &"users-round", ICON, ink),
 		H.label(words, &"SmallBold", { &"theme_override_colors/font_color": Ui.color(ink), &"custom_minimum_size": Vector2(wide, 0), &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS, &"tooltip_text": WhoIsWho.words(whom) if is_shared else "" }),
-		H.icon(sign, SIGN, ink) if sign else null,
+		H.icon(sign, ICON, ink) if sign else null,
 		H.button("", &"IconButton", _write_to_everyone, {
-			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
-			&"theme_override_constants/icon_max_width": 14,
-		}) if not ChatTalk.answers and (state.whisper_to or state.to_party) else null,
-	], GAP), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, ONE_LINE) })
+			&"icon": &"x", &"least": Vector2(CLOSE, CLOSE), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
+			&"theme_override_constants/icon_max_width": ICON,
+		}) if can_leave else null,
+	], BETWEEN), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, ONE_LINE) })
 
-func _form(is_alone: bool) -> Dictionary:
+func _form(is_alone: bool, wide: float) -> Dictionary:
 	var state := UiState.the
 	var needs := ChatTalk.needs_reader()
 	# There's no room for more words on phones
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
-		_reader() if not needs or ChatTalk.answers else null,
+		_reader(wide - (BORDER + ROOM + GAP) * 2 - ONE_LINE - FIELD) if not needs or ChatTalk.answers else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
 			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, ONE_LINE), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party or Ui.is_coarse or Ui.is_narrow() else "Say something, or / for more",
 		}, null, { &"typed": _hear_typed, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
 		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(ONE_LINE, ONE_LINE), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
-	], 6)))
+	], GAP)))
 
 func _in_panel(group: Dictionary, width: float) -> Dictionary:
 	var element := ChatLinesView.in_panel(group, width)
@@ -572,6 +582,8 @@ func render() -> Variant:
 	_tell_writing()
 	var edges: Vector4 = props.edges
 	var is_touch := Ui.device == &"touch"
+	# While it's open on a phone, it's on top of the party at the side
+	if is_open and is_touch: edges = Ui.safe + Vector4(8, 8, 8, 8)
 	var width := minf(WIDTH, Ui.size.x - edges.x - edges.z)
 	var lines := UiState.the.chat
 	if not is_open:
@@ -601,6 +613,6 @@ func render() -> Variant:
 	if not found: _point_out("")
 	var body: Variant = H.keyed(&"body", H.room(Vector4(ROOM, ROOM, BAR, ROOM) if found or hint else Vector4(ROOM, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
-	var most := Vector2(width, _most_high())
-	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },
-		H.made(H.panel(&"ChatPanel", H.column([_form(not body), body] if is_touch else [body, _form(not body)], 0)), func(panel: Control) -> void: _panel = panel)))
+	var form := _form(not body, width)
+	return H.keyed(&"open", H.of(UiSheet, { &"edges": edges, &"most": Vector2(width, _most_high()), &"place": Vector2(0.5, 0) if is_touch else props.place },
+		H.made(H.panel(&"ChatPanel", H.column([form, body] if is_touch else [body, form], 0)), func(panel: Control) -> void: _panel = panel)))

@@ -2,8 +2,13 @@ extends "res://tests/checks.gd"
 # What's shown on phones is as it's meant to be there: nothing stands outside of its panel or a few pixels further in than all the rest,
 # nothing is said twice, and an empty middle of a wheel closes it
 
+class Near:
+	extends UiExample
+	var there := {}
+	func whereabouts() -> Dictionary: return there if there else super()
+
 var ui := GameUi.new()
-var game := UiExample.new()
+var game := Near.new()
 
 func run() -> void:
 	Ui.game = game
@@ -14,6 +19,7 @@ func run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.add_child(ui)
 	await _suggestions()
+	await _long_names()
 	await _switches()
 	await _lost()
 	await _middle()
@@ -38,6 +44,27 @@ func _suggestions() -> void:
 			var bar := scroll.get_v_scroll_bar()
 			is_true(not bar.visible or ui.chat._panel.get_global_rect().encloses(bar.get_global_rect()), "%s, %s: the bar beside what to finish it with is in the panel" % [wide, text])
 			ui.chat.close()
+
+# Whom something is for never takes the room for what's written, nor the button's
+func _long_names() -> void:
+	var before := UiState.the.players
+	var usual: Dictionary = before.values()[0]
+	var someone := func(id: String, name: String) -> Dictionary: return usual.merged({ id = id, name = name }, true)
+	UiState.the.change({ &"you": "me", &"players": { me = someone.call("me", "Ada"), b = someone.call("b", "Juniper the old bear"), c = someone.call("c", "Juniper the old bear"), w = someone.call("w", "W".repeat(Protocol.MAX_NAME_LENGTH)) } })
+	for wide: Vector2i in [Vector2i(320, 568), Vector2i(360, 640), Vector2i(1280, 720)]:
+		await _start(wide, &"touch" if wide.x < 500 else &"keys")
+		for id: String in ["b", "w", ""]:
+			ui.chat.open()
+			if id: ChatTalk.pick({ id = id, name = UiState.the.players[id].name })
+			else: ChatTalk.write_to_everyone()
+			await _settle()
+			var panel := ui.chat._panel.get_global_rect()
+			var button: Control = ui.chat._panel.find_children("*", "UiButton", true, false).filter(func(one: UiButton) -> bool: return one.accessibility_name == "Send")[0]
+			is_true(Rect2(Vector2.ZERO, wide).encloses(panel) and panel.encloses(button.get_global_rect()), "%s: the chat is on the screen for '%s'" % [wide, id])
+			is_true(ui.chat._field.size.x >= ChatBox.FIELD, "%s: with room to write to '%s': %s of %s" % [wide, id, ui.chat._field.size.x, panel.size.x])
+	ChatTalk.write_to_everyone()
+	ui.chat.close()
+	UiState.the.change({ &"players": before })
 
 # Also once the window got that narrow, as browsers have it at first
 func _switches() -> void:
