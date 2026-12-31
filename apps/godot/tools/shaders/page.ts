@@ -107,6 +107,8 @@ declare global {
       onlyShows(isTrue: boolean): void;
       about(): { count: number; took: number; longest: number; unknown: number };
       late(): string[];
+      /** What's different about each of those that were never recorded. */
+      apart(): string[];
     };
   }
   interface WebGLProgram {
@@ -215,12 +217,35 @@ function hash(text: string) {
 const keyOf = (vertex: string, fragment: string, places: readonly Place[], hands: Hands | null) =>
   [hash(vertex), hash(fragment), JSON.stringify(places), JSON.stringify(hands)].join();
 
+/** All that makes one what it is. */
+interface Wants {
+  vertex: string;
+  fragment: string;
+  places: readonly Place[];
+  hands: Hands | null;
+}
+/** That many are looked at, and so much of a line is shown. */
+const [MOST_APART, SHOWN] = [16, 80];
+/** The first line in which two differ, and how many are the same until then. */
+function differenceOf(one: Wants, other: Wants) {
+  const linesOf = ({ vertex, fragment, places, hands }: Wants) => [
+    ...vertex.split('\n'),
+    ...fragment.split('\n'),
+    JSON.stringify(places),
+    JSON.stringify(hands),
+  ];
+  const [mine, theirs] = [linesOf(one), linesOf(other)];
+  const at = mine.findIndex((line, i) => line !== theirs[i]);
+  const show = (line = '') => `"${line.trim().slice(0, SHOWN)}"`;
+  return { same: at, what: `${show(mine[at])} instead of ${show(theirs[at])}, line ${at}` };
+}
+
 class Compiler {
   private readonly parallel;
   /** Those that nobody has asked for yet. */
   private readonly ready = new Map<string, WebGLProgram>();
   /** What the game had to make by itself, as it came before they were begun. */
-  readonly made = new Set<string>();
+  readonly made = new Map<string, Wants>();
   readonly late: string[] = [];
   /** Those that were begun, whether the game has them by now or not. */
   private readonly begun = new Set<string>();
@@ -343,7 +368,7 @@ class Compiler {
       ready.isTaken = true;
       return;
     }
-    this.made.add(key);
+    this.made.set(key, { vertex, fragment, places, hands });
     this.late.push(nameOf(`${vertex}\n${fragment}`));
     for (const shader of shaders) {
       own.shaderSource(shader, shader.text ?? '');
@@ -461,14 +486,33 @@ class Compiler {
     while (this.count() >= most) await pause(LOOKS);
   }
 
-  /** How many of those that the game had to make aren't among these. Takes a moment. */
+  /** Those that the game had to make and that aren't among these. Takes a moment. */
   unknown(programs: readonly Program[]) {
     const known = new Set(
       programs.map(({ vertex, fragment, places, hands }) =>
         keyOf(this.textOf(vertex), this.textOf(fragment), places, hands),
       ),
     );
-    return [...this.made].filter((key) => !known.has(key)).length;
+    return [...this.made].filter(([key]) => !known.has(key)).map(([, wants]) => wants);
+  }
+
+  /** What each of those has that the most similar one of these doesn't, for whoever has to find out why. Takes a moment. */
+  apart(programs: readonly Program[]) {
+    const unknown = this.unknown(programs).slice(0, MOST_APART);
+    if (!unknown.length) return [];
+    const named = new Map<string, Wants[]>();
+    for (const { vertex, fragment, places, hands } of programs) {
+      const texts = { vertex: this.textOf(vertex), fragment: this.textOf(fragment), places, hands };
+      const name = nameOf(`${texts.vertex}\n${texts.fragment}`);
+      named.set(name, [...(named.get(name) ?? []), texts]);
+    }
+    return unknown.map((one) => {
+      const name = nameOf(`${one.vertex}\n${one.fragment}`);
+      const [closest] = (named.get(name) ?? [])
+        .map((other) => differenceOf(one, other))
+        .sort((a, b) => b.same - a.same);
+      return `${name}: ${closest?.what ?? 'none has that name'}`;
+    });
   }
 
   private textOf(parts: number[]) {
@@ -756,6 +800,7 @@ window.pawfireShaders = {
   onlyShows: (isTrue) => void (finishedPicture.isOnlyShown = isTrue),
   about: () => ({ count: 0, took: 0, longest: 0, unknown: 0 }),
   late: () => [],
+  apart: () => [],
 };
 
 /** What someone holds in their hands, before the game says it. */
@@ -803,7 +848,8 @@ async function load() {
   compiler.lines = lines;
   compiler.ways = ways ?? [];
   window.pawfireShaders.made = () => compiler.made.size;
-  window.pawfireShaders.about = () => ({ ...compiler.about, unknown: compiler.unknown(programs) });
+  window.pawfireShaders.about = () => ({ ...compiler.about, unknown: compiler.unknown(programs).length });
+  window.pawfireShaders.apart = () => compiler.apart(programs);
   window.pawfireShaders.late = () => compiler.late.splice(0);
   return { compiler, programs };
 }

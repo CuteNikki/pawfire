@@ -20,7 +20,7 @@ const PAGE := "JSON.stringify((() => {
 	gl?.getExtension('WEBGL_lose_context')?.loseContext();
 	return about;
 })())"
-const SHADERS := "JSON.stringify({ ...window.pawfireShaders?.about(), made: window.pawfireShaders?.made() })"
+const SHADERS := "JSON.stringify({ ...window.pawfireShaders?.about(), made: window.pawfireShaders?.made(), apart: window.pawfireShaders?.apart() })"
 # Phones would turn the screen off, as nobody touches it
 const STAY_AWAKE := "navigator.wakeLock?.request('screen').then((lock) => { window.pawfireAwake = lock; }, () => {});"
 const MAY_SLEEP := "window.pawfireAwake?.release(); delete window.pawfireAwake;"

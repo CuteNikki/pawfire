@@ -120,6 +120,9 @@ func report() -> void:
 	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "once, for 240 ms at the beginning of \"Rain\""), "a change that takes long")
 	is_true(not "How the whole run went" in told, "nothing about the whole run")
 	is_true("computer: 8 threads, 8 GB or more, mouse, https\n" in told and "engine began after 900 ms" in told, "a browser")
+	var unknown := _report([_scene("Rain", smooth)])
+	unknown.machine.shaders = { unknown = 1, apart = ["sea: \"one\" instead of \"two\", line 3"] }
+	is_true("1 of those not known before\nnot known: sea: \"one\" instead of \"two\", line 3\n" in BenchmarkReport.text(unknown), "what's different about a shader that wasn't known")
 	var program := _report([_scene("Rain", smooth, { computer = { memory = 900.0, used = 11264.0, room = 31719.0 } })])
 	program.machine.merge({ is_page = false, processor = "A processor", memory = 32 }, true)
 	var says := BenchmarkReport.text(program)

@@ -320,6 +320,7 @@ static func text(report: Dictionary) -> String:
 		"used the graphics card too, on average: " + _shares(others_of(report)) if others_of(report) else null,
 		"loading: " + ("engine began after %s, island there after %s, %d files, %.1f MB loaded" % [_ms(loading.engine), _ms(loading.island), loading.files, loading.loaded] if machine.is_page else "island there after %s" % _ms(loading.island)),
 		"shaders: %d made beforehand in %s, the longest wait for one %s, %d only once they were needed, %d of those not known before" % [machine.shaders.get("count", 0), _ms(machine.shaders.get("took", 0)), _ms(machine.shaders.get("longest", 0)), machine.shaders.get("made", 0), machine.shaders.get("unknown", 0)] if machine.get("shaders") else null,
+		machine.shaders.get("apart", []).map(func(one: String) -> String: return "not known: " + one) if machine.get("shaders") else null,
 		"browser: " + ", ".join(report.device.keys().map(func(part: String) -> String: return "%s %s" % [part, report.device[part]])) if report.get("device") else null,
 		"memory for the game: %d MB in the end" % report.heap if report.get("heap") else null,
 		"game standing still: %.0f FPS, 1%% low %.0f, worst %s, %d hitches" % [report.empty.fps, report.empty.low, _ms(report.empty.slowest), report.empty.hitch_count] if report.empty else null,
