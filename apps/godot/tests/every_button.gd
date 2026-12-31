@@ -2,7 +2,7 @@ extends "res://tests/checks.gd"
 # The arrows get to every button of every question and of everything small that opens on a page, whatever is behind it
 
 const ARROWS: Array[Key] = [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
-const QUESTIONS: Array[String] = ["block", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator", "stop-helping", "report", "measure", "game-moderator"]
+const QUESTIONS: Array[String] = ["block", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator", "stop-helping", "new-code", "report", "measure", "game-moderator"]
 const BEHIND: Array[StringName] = [&"", &"list", &"camp", &"own-camp", &"friends", &"camps", &"party", &"settings", &"moderation"]
 # What opens something small, by the page it's on and what it's called or begins with
 const SMALL := { &"camps": "Map of", &"character": "Presets", &"settings": "Microphone:" }

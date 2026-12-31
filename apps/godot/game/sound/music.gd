@@ -83,8 +83,7 @@ func _process(seconds: float) -> void:
 	var session := _world.session
 	var now := Now.new()
 	if _world.player.is_playing and session.camp:
-		var about: Dictionary = session.camp.about
-		now.camp = [about.get("code"), about.get("name")]
+		now.camp = session.place
 		now.time = session.camp.time
 		now.weathers = session.camp.weather
 	# The benchmark is no place to be

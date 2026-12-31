@@ -163,6 +163,11 @@ export class Parties {
       if (!Bun.deepEquals(member.told, this.describe(group, member))) this.tell(member.account);
   }
 
+  /** A camp is joined with another code from now on, which those get who see someone of their party there. */
+  tellAgain() {
+    for (const group of this.groups) this.tellSeers(group);
+  }
+
   /** Those someone has invited hear by what id they see them now. */
   private tellInvited({ invited }: Group, account: string) {
     // If that's as before, they'd notice someone who comes or goes unseen
@@ -273,6 +278,12 @@ export class Parties {
       else if (isAsked) this.tell(account, { kind: 'called', ...faceOf(leader), camp: name });
     }
     return true;
+  }
+
+  /** Whoever was sent out of a camp was only called there until then. */
+  sentOut(account: string, camp: Camp) {
+    const me = this.groupOf(account)?.me;
+    if (me?.called === camp) me.called = null;
   }
 
   /** The party that an account leads, if it does. */

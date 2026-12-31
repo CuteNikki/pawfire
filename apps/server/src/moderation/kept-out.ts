@@ -11,6 +11,8 @@ import type { Moderation, Person } from './moderation';
 export class Doors {
   /** Guests, and those with an account who could come back as one, by the owner's account. */
   private passing: PassingBlocks;
+  /** Someone is about to be sent out of a camp. */
+  onSentOut: (account: string, camp: Camp) => void = () => {};
 
   constructor(
     private database: Database,
@@ -46,6 +48,7 @@ export class Doors {
     if (visit.visitor?.role) return 'staff';
     if (!mayAct(rank, camp.rankOf(account))) return 'team';
     const about = { account, name: visit.name, look: visit.look };
+    if (account !== null) this.onSentOut(account, camp);
     if (!stays) {
       // Whoever is out already hears nothing else, and tells by these very words that it was no game moderator
       visit.close(CLOSE_KICKED, 'The owner sent them out');

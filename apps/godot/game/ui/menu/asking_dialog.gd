@@ -17,6 +17,7 @@ const QUESTIONS := {
 	"keep-out": ["Keep out", "Keep out", &"door-closed", "Send {name} out of {camp} for good? You can let them in again under Camp > People. Guests stay out for a day."],
 	"camp-moderator": ["Camp moderator", "Make camp moderator", &"tent-tree", MAKE_CAMP_MODERATOR],
 	"drop-camp-moderator": ["Camp moderator", "Remove", &"user-minus", "Remove {name} as a camp moderator of {camp}? To pick them again, both of you have to be there."],
+	"new-code": ["New code", "Get new code", &"refresh-cw", "Get a new code for {name}? The old code and old invite links stop working. Whoever is at the camp stays."],
 	"stop-helping": ["Camp moderator", "Stop", &"user-minus", "Stop being a camp moderator of {name}? Only its owner can pick you again."],
 }
 
@@ -28,6 +29,8 @@ var _reason := "insults"
 var _note := ""
 var _hours: Variant = 24
 var _is_busy := false
+# What went wrong, if it can be tried again right here
+var _problem := ""
 # What whoever it's about looks like, also once they've left
 var _look := {}
 # The name of whoever is to look after the whole game, as they typed it
@@ -57,6 +60,7 @@ func _start(asking: Dictionary) -> void:
 	_note = ""
 	_hours = 24
 	_is_busy = false
+	_problem = ""
 	_typed = ""
 	var look: Variant = asking.get("look")
 	_look = look if look else People.look_of(asking.get("id", asking.get("target", {}).get("player", "")))
@@ -102,6 +106,7 @@ func _camp() -> String: return _asking.get("camp", UiState.the.about().get("name
 func _ask() -> void:
 	var asked := _asking
 	_is_busy = true
+	_problem = ""
 	rerender()
 	match _asking.about:
 		"report": Ui.game.report(_asking.id, _asking.name, _reason, _note)
@@ -112,6 +117,13 @@ func _ask() -> void:
 		# The list behind it is read again once it's gone, and has to know of it by then
 		"drop-camp-moderator": await Ui.game.drop_camp_moderator(_asking.id, _asking.name, _camp())
 		"stop-helping": await Ui.game.stop_helping(_asking.id)
+		"new-code":
+			var problem: String = await Ui.game.recode_camp({ code = _asking.id, name = _asking.name })
+			if problem and is_same(UiState.the.asking, asked):
+				_problem = problem
+				_is_busy = false
+				rerender()
+				return
 	_finish(asked)
 
 func _make_game_moderator() -> void:
@@ -195,7 +207,11 @@ func render() -> Variant:
 		icon = question[2]
 		# The narrowest phones have no room for it next to a face
 		if title == QUESTIONS["camp-moderator"][0] and not (_look and Ui.is_tiny()): mark = People.camp_badge()
-		content = [H.text(question[3].format({ name = name, camp = _camp() }))]
+		# What went wrong takes the place of the question, so that the buttons stay where they are
+		content = [H.of(MarginContainer, {}, [
+			H.text(question[3].format({ name = name, camp = _camp() }), &"", { &"self_modulate": Color.TRANSPARENT if _problem else Color.WHITE }),
+			H.text(_problem, &"Problem", { &"size_flags_vertical": 0 }) if _problem else null,
+		])]
 	var edge := 8.0 if Ui.is_small() else 24.0
 	return [
 		H.of(ColorRect, { &"color": Color(0, 0, 0, 0.5) }, null, { &"gui_input": func(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close() }),

@@ -84,6 +84,8 @@ export type Owner = { account: string } | 'nobody' | 'anyone';
 
 /** One island and the players on it. */
 export class Camp {
+  /** In the database, which stays the same whatever it's called or joined with. Null for everyone's. */
+  id: string | null = null;
   private crowd = new Crowd();
   private island: Land | null = null;
   /** One that's made already, for where it goes next. */
@@ -156,6 +158,17 @@ export class Camp {
       this.sky = changes.reduce((sky, change) => changeSky(sky, change, now, this.today()), this.sky);
       this.crowd.broadcast({ type: 'camp', ...this.skyParts });
     });
+  }
+
+  /** It's joined with another code from now on. Nothing else changes for those who are there. */
+  recode(code: string) {
+    this.about = { ...this.about, code };
+    this.crowd.broadcast({ type: 'about', about: this.about });
+  }
+
+  /** Whether someone is there with this browser. */
+  has(browser: string) {
+    return this.crowd.values().some((member) => member.browser === browser);
   }
 
   /** Changes something, and tells what is different then. */

@@ -30,6 +30,8 @@ func read_own_camp() -> Variant: return null
 func change_own_camp(_details: Dictionary, _changes: Array) -> bool: return true
 # Returns what it's listed as, or an empty one if it didn't work
 func make_camp(_details: Dictionary, _changes: Array) -> Dictionary: return {}
+# Gives the player's own camp, { code, name }, another code. Returns what went wrong, or "".
+func recode_camp(_own: Dictionary) -> String: return ""
 # The one they are at
 func change_details(_details: Dictionary) -> void: pass
 func change_sky(_change: Dictionary) -> void: pass

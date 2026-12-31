@@ -130,6 +130,13 @@ func read_own_camp() -> Variant:
 func change_own_camp(details: Dictionary, events: Array) -> bool:
 	print("asked: change own camp ", details, events)
 	return true
+func recode_camp(own: Dictionary) -> String:
+	print("asked: new code ", own)
+	var state := UiState.the
+	var code := { code = "WWXXZZ" }
+	state.change({ &"camps": state.camps.merged({ mine = state.camps.mine.merged(code, true) }, true) })
+	if state.about().get("code") == own.code: state.change({ &"camp": state.camp.merged({ about = state.about().merged(code, true) }, true) })
+	return ""
 func make_camp(details: Dictionary, events: Array) -> Dictionary:
 	print("asked: make camp ", details, events)
 	return camp("NNPPQQ", details.name)
@@ -149,6 +156,7 @@ func read_camp_history(_camp: String, before: String) -> Dictionary:
 	var biscuit := { name = "Biscuit", look = fox }
 	var events := [
 		{ action = "edit", by = biscuit, whom = null, edits = [{ what = "name", before = "Cozy corner", after = "Shot's camp" }, { what = "tags", before = [], after = ["chill", "fishing"] }, { what = "weather", before = "clear", after = "storm" }] },
+		{ action = "new-code", by = me, whom = null, edits = [] },
 		{ action = "keep-out", by = biscuit, whom = { name = "Grumble", look = bear, isGuest = true }, edits = [] },
 		{ action = "pick-camp-moderator", by = me, whom = { name = "Biscuit", look = fox, isGuest = false }, edits = [] },
 		{ action = "edit", by = me, whom = null, edits = [{ what = "isPublic", before = false, after = true }, { what = "size", before = 6.0, after = 12.0 }, { what = "zone", before = null, after = "America/New_York" }, { what = "seasonDays", before = 7.0, after = null }] },

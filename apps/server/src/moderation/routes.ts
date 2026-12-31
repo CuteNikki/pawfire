@@ -151,6 +151,16 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
         return result === 'too many' ? answer({ error: 'too often' }, 429) : answer({ result });
       }),
     },
+    '/api/camps/:code/code': {
+      POST: onlyFrom(
+        origin,
+        atCamp(async (account, place, _, { code: seen }) => {
+          const code = await team.recode(account, place, seen);
+          if (code === null) return answer({ error: 'only for its owner' }, 403);
+          return code === 'too often' ? answer({ error: code }, 429) : answer({ code });
+        }),
+      ),
+    },
     '/api/camps/:code/kept-out': {
       GET: safely(atCamp(async (_, place) => answer({ keptOut: await doors.list(place) }))),
       POST: onlyFrom(

@@ -176,6 +176,7 @@ func _hear_words(event: Dictionary) -> void:
 
 # The player is there now, maybe again
 func be_welcomed(event: Dictionary, arrived: float) -> void:
+	if session.camp.get("about", {}).get("code", "") != event.about.code: session.place += 1
 	if session.phase == "reconnecting": session.chat.add_line("", "Back online")
 	session.was_you = session.you
 	session.players = {}

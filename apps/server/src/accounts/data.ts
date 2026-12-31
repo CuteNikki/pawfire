@@ -80,7 +80,7 @@ export async function dataOf(sql: SQL, id: string) {
       sql`
       SELECT camps.name AS camp, action, edits, camp_history.created_at AS at,
         CASE WHEN owner_id = ${id} OR by_account = ${id} THEN coalesce(them.save->>'name', 'Someone') END AS by,
-        CASE WHEN action <> 'edit' THEN coalesce(guest_name, whom.save->>'name', 'Someone') END AS about
+        CASE WHEN action NOT IN ('edit', 'new-code') THEN coalesce(guest_name, whom.save->>'name', 'Someone') END AS about
       FROM camp_history JOIN camps ON camps.id = camp
       LEFT JOIN accounts them ON them.id = by_account
       LEFT JOIN accounts whom ON whom.id = account

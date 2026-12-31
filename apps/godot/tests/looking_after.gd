@@ -34,6 +34,12 @@ class Asked extends UiExample:
 	func stop_helping(camp: String) -> bool:
 		said.append("stop helping " + camp)
 		return true
+	# What goes wrong with a new code
+	var problem := ""
+	func recode_camp(own: Dictionary) -> String:
+		said.append("new code for %s, not %s" % [own.name, own.code])
+		if takes: await Engine.get_main_loop().create_timer(takes).timeout
+		return problem if problem else super(own)
 
 const Scene := preload("res://tests/scenes/ui.gd")
 var there: UiRoot
@@ -47,6 +53,7 @@ func run() -> void:
 	await change_the_hub()
 	await say_what_changed()
 	await ask_before_removing()
+	await get_a_new_code()
 	await know_old_servers()
 	await sign_out_meanwhile()
 	keep_words_apart()
@@ -83,11 +90,12 @@ func words() -> Array: return there.find_children("*", "Label", true, false).map
 func read_what_is_shown() -> void:
 	for page: Dictionary in [H.view(CampPage), H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass })]:
 		await show(page)
+		var repeats := there.find_children("*", "UiEvery", true, false).size()
 		is_equal(asked.said, [], "nobody reads a history that isn't shown")
 		await press("History")
 		is_equal(asked.said, ["read history"], "and it's read right when it is")
 		await press("Camp")
-		is_equal(there.find_children("*", "UiEvery", true, false).size(), 0, "and not anymore after that")
+		is_equal(there.find_children("*", "UiEvery", true, false).size(), repeats, "and not anymore after that")
 		await press("History")
 		is_equal(asked.said.size(), 2, "but again when it's shown again")
 
@@ -151,11 +159,11 @@ func show_whom_it_is_about() -> void:
 	var before := UiState.the.players
 	var two := { x = { name = "Hazel", look = UiExample.fox, role = null, afk = false }, y = { name = "Hazel", look = UiExample.bun, role = null, afk = false } }
 	UiState.the.change({ &"players": before.merged(two) })
-	for about: String in ["report", "measure", "block", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator", "stop-helping"]:
-		UiState.the.change({ &"asking": { about = "measure", target = { player = "y" }, name = "Hazel" } if about == "measure" else { about = about, id = "a camp" if about == "stop-helping" else "y", name = "Hazel" } })
+	for about: String in ["report", "measure", "block", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator", "stop-helping", "new-code"]:
+		UiState.the.change({ &"asking": { about = "measure", target = { player = "y" }, name = "Hazel" } if about == "measure" else { about = about, id = "a camp" if about in ["stop-helping", "new-code"] else "y", name = "Hazel" } })
 		await settle()
 		var looks := func() -> Array: return window().find_children("*", "LookPicture", true, false).map(func(one: LookPicture) -> Dictionary: return one.props.look)
-		var wanted := [] if about == "stop-helping" else [UiExample.bun]
+		var wanted := [] if about in ["stop-helping", "new-code"] else [UiExample.bun]
 		is_equal(looks.call(), wanted, about + " shows whom")
 		UiState.the.change({ &"players": before })
 		await settle()
@@ -237,6 +245,49 @@ func ask_before_removing() -> void:
 	is_true("Stop being a camp moderator of Mochi's camp? Only its owner can pick you again." in words(), "those who help are asked as well")
 	await press("Stop", window())
 	is_equal([asked.said, UiState.the.asking], [["stop helping BCDFGH"], {}], "before they stop")
+
+# Only its owner can, wherever they see its code
+func get_a_new_code() -> void:
+	const NEW := "New code"
+	var usual := root.size
+	# As large as a computer's, where the question is in the middle
+	root.size = Vector2i(1280, 720)
+	for page: Dictionary in [H.view(CampPage), H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass })]:
+		await show([page, H.view(AskingDialog)])
+		is_true("RRTTVV" in words(), "the code: %s" % [words()])
+		await press(NEW)
+		is_equal(asked.said, [], "one click changes nothing")
+		is_true("Get a new code for Shot's camp? The old code and old invite links stop working. Whoever is at the camp stays." in words(), "it says what will happen: %s" % [words()])
+		await press("Cancel")
+		is_equal([asked.said, UiState.the.asking], [[], {}], "nor does thinking better of it")
+		await press(NEW)
+		asked.problem = CampCalls.NO_NEW_CODE
+		asked.takes = 0.2
+		var at: Rect2 = Scene._find(window(), "Get new code").get_global_rect()
+		await press("Get new code", window())
+		is_equal(Scene._find(window(), "Get new code").disabled, true, "nobody asks twice while the server thinks")
+		await create_timer(0.4).timeout
+		is_equal(asked.said, ["new code for Shot's camp, not RRTTVV"], "it's asked for once")
+		is_equal([CampCalls.NO_NEW_CODE in words(), "RRTTVV" in words(), UiState.the.asking.about], [true, true, "new-code"], "what went wrong is right there")
+		is_equal(Scene._find(window(), "Get new code").get_global_rect(), at, "and no button moves for it")
+		asked.problem = ""
+		asked.takes = 0.0
+		await press("Get new code", window())
+		await settle()
+		is_equal([asked.said.size(), UiState.the.asking], [2, {}], "to be tried again")
+		is_equal(["WWXXZZ" in words(), "RRTTVV" in words()], [true, false], "the new one takes its place: %s" % [words()])
+		await press("History")
+		is_true("Gave the camp a new code" in words(), "and the history says so: %s" % [words()])
+	await show(H.view(CampPage))
+	var others := UiState.the.players.duplicate(true)
+	others[UiState.the.you].merge({ isOwner = false, isCampModerator = true }, true)
+	UiState.the.change({ &"players": others })
+	await settle()
+	is_equal(["RRTTVV" in words(), Scene._find(there, NEW)], [true, null], "camp moderators only see the code")
+	asked.go_to_hub()
+	await settle()
+	is_equal(Scene._find(there, NEW), null, "and everyone's camp has none")
+	root.size = usual
 
 # On a wheel, no name covers the number beside it, nor leaves its place, however long it is and wherever it lands
 func keep_words_apart() -> void:

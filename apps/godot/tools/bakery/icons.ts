@@ -7,7 +7,7 @@ const NAMES = `
   Circle CircleQuestionMark CloudRain Coins Copy Croissant Crown Dices Disc3 DoorClosed DoorOpen Download Ear Ellipsis ExternalLink Eye EyeOff
   Feather Fish Flag Flame FlameKindling Flower2 Footprints Gavel Grip Ham Hand HandHeart Headset Heart HeartPulse History Laugh Lock LogIn
   LogOut Map MapPin Menu MessageCircle MessageCircleOff Mic MicOff Minus Moon MoonStar MoveHorizontal Music Navigation PartyPopper Pause
-  Pencil PersonStanding Play Plus Pointer Power RotateCcw SendHorizontal Settings Shield ShieldCheck Shuffle Signal SignalHigh SignalLow SignalMedium
+  Pencil PersonStanding Play Plus Pointer Power RefreshCw RotateCcw SendHorizontal Settings Shield ShieldCheck Shuffle Signal SignalHigh SignalLow SignalMedium
   Signpost Smile Snowflake Sparkles Sprout Square Tent TentTree Theater TicTacToe Tornado Trash2 TreePalm Triangle TriangleAlert
   TriangleExclamationPoint Undo2 Unlink User UserMinus UserPlus UserRound Users UsersRound Utensils Volume2 VolumeX Wheat X Zap
 `;

@@ -11,6 +11,7 @@ import {
   type SkyChange,
 } from '@pawfire/shared';
 
+import { KEPT } from '../moderation/kept';
 import { Camp, type Editor } from './camp';
 import { CampKeeper } from './camp-keeper';
 import type { CampStore, StoredCamp } from './camp-store';
@@ -18,6 +19,12 @@ import { Islands, type MakeIsland } from './islands';
 
 /** How long a camp stays open after the last one has left, in ms, for someone who only lost their connection. */
 const LINGERS = 60_000;
+
+/**
+ * How someone's visit ended: the connection just broke, their game closed it, or they were sent out. A game closes it when someone leaves,
+ * but also when it has been silent for too long, and then comes back by itself.
+ */
+export type Ending = 'lost' | 'closed' | 'sent-out';
 
 interface OpenCamp {
   /** In the database. */
@@ -38,6 +45,13 @@ export class Camps {
   /** By their codes. */
   private open = new Map<string, OpenCamp>();
   private opening = new Map<string, Promise<OpenCamp | null>>();
+  /** The codes that camps had before, for as long as someone may come back with one, and what they have by now. */
+  private former = new Map<string, { id: string; code: string }>();
+  /**
+   * Who may be back at which camp in a moment, and since when, by their browsers. `player` is the id they have to say then, or null if they
+   * surely lost the connection. No longer than anything else is remembered of whoever left.
+   */
+  private lost = new Map<string, { id: string; player: string | null; at: number }>();
   private islands: Islands;
 
   /** Hears when a camp's owner has turned the voice chat there on. */
@@ -80,6 +94,42 @@ export class Camps {
     return found?.camp ?? null;
   }
 
+  /**
+   * The camp that had this code before, for whoever was there until a moment ago: their game may not have heard of the new one. Null for
+   * everyone else, as if there had never been such a code. `was` is the id they had there, which only games that come back by themselves say.
+   */
+  async findAgain(code: string, browser: string | null, was?: string): Promise<Camp | null> {
+    const now = this.former.get(code);
+    if (!now || browser === null) return null;
+    const lost = this.lost.get(browser);
+    const mayReturn = lost?.id === now.id && (lost.player === null || lost.player === was);
+    return mayReturn || this.open.get(now.code)?.camp.has(browser) ? this.find(now.code) : null;
+  }
+
+  /** Someone isn't at a camp anymore, where they were `player`. */
+  left({ id }: Camp, browser: string | null, player: string, ending: Ending) {
+    if (browser === null) return;
+    if (id === null || ending === 'sent-out') this.lost.delete(browser);
+    else this.lost.set(browser, { id, player: ending === 'lost' ? null : player, at: this.now() });
+  }
+
+  /** Gives a camp another code. Whoever is there stays. Null if it isn't in the database anymore. */
+  async recode(camp: Camp) {
+    const { id } = camp;
+    const before = camp.about.code;
+    const code = id === null ? null : ((await this.store?.recode(id)) ?? null);
+    if (id === null || before === null || code === null) return null;
+    const open = this.open.get(before);
+    if (open) {
+      this.open.delete(before);
+      this.open.set(code, open);
+    }
+    for (const one of this.former.values()) if (one.id === id) one.code = code;
+    this.former.set(before, { id, code });
+    camp.recode(code);
+    return code;
+  }
+
   /** Makes the island of a camp that has just opened, for whoever is on their way there. */
   async ready(camp: Camp) {
     const { unmade } = camp;
@@ -97,6 +147,7 @@ export class Camps {
 
   private openStored({ id, owner, campModerators, about, sky }: StoredCamp): OpenCamp {
     const camp = new Camp(undefined, undefined, undefined, about, { account: owner }, new Set(campModerators));
+    camp.id = id;
     camp.restoreSky(sky);
     // Once its owner's account is gone, there is nothing left to write it to
     camp.onEdit = (by, edits) => void (camp.ownedBy !== null && this.onEdit(id, by, edits));
@@ -212,6 +263,11 @@ export class Camps {
       void one.keeper.update();
       if (one.camp.size > 0 || this.islands.wantedAt(one.camp)) one.lastUsed = now;
       else if (now - one.lastUsed > LINGERS && one.keeper.isSaved) this.open.delete(code);
+    }
+    for (const [browser, { at }] of this.lost) if (now - at >= KEPT) this.lost.delete(browser);
+    for (const [before, { id, code }] of this.former) {
+      const isUsed = this.open.get(code)?.camp.size || this.lost.values().some((one) => one.id === id);
+      if (!isUsed) this.former.delete(before);
     }
   }
 }

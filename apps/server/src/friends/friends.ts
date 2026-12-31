@@ -262,6 +262,11 @@ export class Friends {
     for (const [who, where] of this.invites) if (who.startsWith(account) && where === camp) this.invites.delete(who);
   }
 
+  /** Whoever was sent out of a camp isn't invited there anymore, or they'd still see its code after the owner got a new one. */
+  sentOut(account: string, camp: Camp) {
+    for (const [who, where] of this.invites) if (who.endsWith(account) && where === camp) this.invites.delete(who);
+  }
+
   private befriend(account: string, other: string) {
     this.known.get(account)?.friends.add(other);
     this.known.get(other)?.friends.add(account);
@@ -359,6 +364,18 @@ export class Friends {
       else if (!isHidden) this.tell(other, news);
       else if (left && this.where(other)?.camp === left) this.tell(other, null);
     }
+  }
+
+  /** A camp is joined with another code from now on, which those who see a friend there get. Nobody else hears that anything happened. */
+  async tellAgain(camp: Camp) {
+    const there = new Set<string>();
+    for (const visit of this.visits.values())
+      if (visit.camp === camp && visit.account !== null) there.add(visit.account);
+    const seers = new Set<string>();
+    for (const account of there)
+      for (const { account: other, kind } of await this.store.of(account))
+        if (kind === 'friend' && this.campSeen(other, account) === camp) seers.add(other);
+    for (const other of seers) this.tell(other, null);
   }
 
   async of(account: string): Promise<FriendsAnswer> {

@@ -17,6 +17,7 @@ import {
   Land,
   landOf,
   newCode,
+  parseCode,
   randomLook,
   seatAt,
   SNOWBALL,
@@ -43,6 +44,7 @@ const HOMES = {
   busy: '192.0.2.3',
   guesser: '192.0.2.4',
   school: '192.0.2.5',
+  renamer: '192.0.2.6',
   // Two networks of one home, and what a proxy that hides everyone would say
   upstairs: '2001:db8:1:200::1',
   downstairs: '2001:db8:1:2ff::1',
@@ -50,7 +52,10 @@ const HOMES = {
 };
 
 /** With headers, which only Bun's own has. */
-const Connection = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
+const Connection = WebSocket as unknown as new (
+  url: string,
+  options: Bun.WebSocketOptions,
+) => WebSocket & { terminate(): void };
 
 /** The whole server, for what only happens where all of it is put together. */
 describe.skipIf(!url)('the server', () => {
@@ -154,8 +159,8 @@ describe.skipIf(!url)('the server', () => {
     });
     return { status: response.status, body: (await response.json()) as unknown };
   }
-  async function makeCamp(who: Someone) {
-    const details = { name: 'Cozy corner', isPublic: true, accountsOnly: false, voice: false, size: 8, tags: [] };
+  async function makeCamp(who: Someone, isPublic = true) {
+    const details = { name: 'Cozy corner', isPublic, accountsOnly: false, voice: false, size: 8, tags: [] };
     const made = await ask(who, 'POST', 'camps', { details: { ...details, island: 'medium', seed: 3 }, changes: [] });
     return (made.body as CampListing).code ?? '';
   }
@@ -185,7 +190,7 @@ describe.skipIf(!url)('the server', () => {
       await until(() => get('welcome').length > 0);
       return get('welcome')[0]?.you ?? '';
     };
-    return { seen, does, get, join, close: () => socket.close() };
+    return { seen, does, get, join, close: () => socket.close(), breakOff: () => socket.terminate() };
   }
 
   test('a connection from before someone stopped looking after the game is worth nothing', async () => {
@@ -306,6 +311,218 @@ describe.skipIf(!url)('the server', () => {
       await until(() => one.get('welcome').length > 0);
       one.close();
     }
+  });
+
+  test('a camp gets a new code: whoever is there stays or comes back, and the old one is worth nothing to anyone else', async () => {
+    const [anna, ben, cleo, dan] = [
+      await person('anna'),
+      await person('ben'),
+      await person('cleo'),
+      await person('dan'),
+    ];
+    for (const friend of [cleo, dan])
+      await sql`INSERT INTO friends (asked_by, asked, state) VALUES (${anna.id}, ${friend.id}, 'friends')`;
+    const details = { name: 'Cozy corner', isPublic: false, accountsOnly: false, voice: true, size: 8, tags: [] };
+    const made = { details: { ...details, island: 'medium', seed: 3 }, changes: [] };
+    const old = ((await ask(anna, 'POST', 'camps', made)).body as CampListing).code ?? '';
+    const come = async (camp: string, browser: string, who: Someone | null = null) => {
+      const one = await connect(who, 'elsewhere');
+      one.does({ type: 'join', name: who?.name ?? 'Guest', look: randomLook(), camp, browser });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return { ...one, isIn: one.get('welcome').length > 0, you: one.get('welcome')[0]?.you ?? '' };
+    };
+    const browserOf = (letter: string) => letter.repeat(32);
+    const roomsOf = ({ get }: Awaited<ReturnType<typeof connect>>) =>
+      get('voice').map(({ token }) => {
+        const { video } = JSON.parse(atob((token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/'))) as {
+          video: { room: string };
+        };
+        return video.room;
+      });
+    const annas = await come(old, browserOf('a'), anna);
+    const loses = await come(old, browserOf('b'));
+    const leaves = await come(old, browserOf('c'));
+    const kicked = await come(old, browserOf('d'));
+    const early = await come(old, browserOf('e'));
+    const [cleos, dans] = [await connect(cleo), await connect(dan)];
+    for (const one of [cleos, dans]) await one.join(null);
+    const listOf = async (who: Someone) =>
+      ((await ask(who, 'GET', 'friends')).body as { friends: { id: string; camp: { code: string } | null }[] }).friends;
+    const [tie]: { id: string }[] = await sql`SELECT id FROM friends WHERE asked = ${cleo.id}`;
+    expect((await ask(anna, 'POST', `friends/${tie?.id}/invite`)).status).toBe(200);
+    await Bun.sleep(MOMENT);
+    const news = [cleos, dans].map(({ get }) => get('friends').length);
+    // Right before
+    early.breakOff();
+    await Bun.sleep(MOMENT);
+
+    // Only the owner can, and only from the game itself
+    const seen = { code: old };
+    expect((await ask(null, 'POST', 'camps/mine/code', seen)).status).toBe(401);
+    expect((await ask(ben, 'POST', 'camps/mine/code', seen)).status).toBe(404);
+    expect((await ask(ben, 'POST', `camps/${old}/code`, seen)).status).toBe(404);
+    const answers = await Promise.all([1, 2].map(() => ask(anna, 'POST', 'camps/mine/code', seen)));
+    const { code } = (answers[0]?.body ?? {}) as { code: string };
+    expect(answers.map(({ status, body }) => [status, body])).toEqual([1, 2].map(() => [200, { code }]));
+    expect(parseCode(code)).toBe(code);
+    expect(code).not.toBe(old);
+    await Bun.sleep(MOMENT);
+    for (const { get, seen } of [annas, loses, leaves, kicked]) {
+      expect(get('about').map(({ about }) => about.code)).toEqual([code]);
+      expect(seen.closed).toBeNull();
+    }
+    // Whoever is invited still sees where to, and nobody else hears that anything happened
+    expect([cleos, dans].map(({ get }, i) => get('friends').length - (news[i] ?? 0))).toEqual([1, 0]);
+    expect((await listOf(cleo)).map(({ camp }) => camp?.code)).toEqual([code]);
+    expect((await listOf(dan)).map(({ camp }) => camp)).toEqual([null]);
+
+    expect((await ask(anna, 'POST', 'camps/mine/kept-out', { player: kicked.you, stays: false })).status).toBe(200);
+    loses.breakOff();
+    leaves.close();
+    await Bun.sleep(MOMENT);
+    const look = async (camp: string) => {
+      const { status, body } = await ask(null, 'GET', `camps/${camp}`, undefined, 'elsewhere');
+      return { status, body };
+    };
+    expect(await look(old)).toEqual(await look(newCode()));
+    const gone = [
+      await come(old, browserOf('c')),
+      await come(old, browserOf('d')),
+      await come(old, browserOf('f')),
+      await come(old, browserOf('f'), ben),
+    ];
+    expect(gone.map(({ seen, get }) => [seen.closed, get('about'), get('welcome')])).toEqual(
+      gone.map(() => [CLOSE_GONE, [], []]),
+    );
+    // With what a game says that has never heard of the new one
+    const back = [await come(old, browserOf('b')), await come(old, browserOf('e'))];
+    expect(back.map(({ get }) => get('welcome')[0]?.about.code)).toEqual([code, code]);
+    const late = await come(code, browserOf('g'));
+    await until(() => late.get('voice').length > 0 && back.every(({ get }) => get('voice').length > 0));
+    expect(new Set([annas, loses, late, ...back].flatMap(roomsOf)).size).toBe(1);
+    // Before the server knows that the connection is gone
+    const twice = await come(old, browserOf('b'));
+    expect(twice.isIn).toBe(true);
+    // They came in with the new one, and it works for whoever comes along
+    expect((await look(code)).status).toBe(200);
+    for (const { close } of [annas, cleos, dans, late, twice, ...back]) close();
+  });
+
+  test('a party whose leader called them to a camp hears of its new code', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const old = await makeCamp(anna);
+    const [before, bens] = [await connect(anna), await connect(ben)];
+    await before.join(null);
+    const you = await bens.join(null);
+    expect((await ask(anna, 'POST', 'party')).status).toBe(200);
+    await ask(anna, 'POST', 'party/invites', { who: you });
+    await until(() => bens.get('party').some(({ invites }) => invites.length > 0));
+    const invite = bens.get('party').at(-1)?.invites[0]?.id ?? '';
+    expect((await ask(ben, 'PUT', `parties/${invite}`)).status).toBe(200);
+    const annas = await connect(anna);
+    await annas.join(old);
+    const known = () =>
+      bens
+        .get('party')
+        .at(-1)
+        ?.party?.members.find(({ name }) => name === 'anna')?.camp?.code;
+    await until(() => known() === old);
+    const { code } = (await ask(anna, 'POST', 'camps/mine/code', { code: old })).body as { code: string };
+    await until(() => known() === code);
+    expect(known()).toBe(code);
+    for (const { close } of [before, bens, annas]) close();
+  });
+
+  test('whoever was sent out hears nothing of the new code, neither from a friend who had invited them nor from their party', async () => {
+    const [anna, ben, cleo] = [await person('anna'), await person('ben'), await person('cleo')];
+    const [tie]: { id: string }[] = await sql`
+      INSERT INTO friends (asked_by, asked, state) VALUES (${ben.id}, ${cleo.id}, 'friends') RETURNING id`;
+    const old = await makeCamp(anna, false);
+    const [bens, cleos, back] = [await connect(ben), await connect(cleo), await connect(cleo)];
+    await bens.join(old);
+    await cleos.join(null);
+    expect((await ask(ben, 'POST', 'party')).status).toBe(200);
+    expect((await ask(ben, 'POST', 'party/invites', { who: tie?.id })).status).toBe(200);
+    await until(() => cleos.get('party').some(({ invites }) => invites.length > 0));
+    const invite = cleos.get('party').at(-1)?.invites[0]?.id ?? '';
+    expect((await ask(cleo, 'PUT', `parties/${invite}`)).status).toBe(200);
+    expect((await ask(ben, 'POST', `friends/${tie?.id}/invite`)).status).toBe(200);
+    expect((await ask(ben, 'POST', 'party/call')).status).toBe(200);
+    const known = async ({ get } = cleos) => {
+      const { friends } = (await ask(cleo, 'GET', 'friends')).body as { friends: { camp: { code: string } | null }[] };
+      const { party } = get('party').at(-1) ?? {};
+      return [friends[0]?.camp?.code, party?.members.find(({ name }) => name === 'ben')?.camp?.code];
+    };
+    await until(
+      () =>
+        cleos
+          .get('party')
+          .at(-1)
+          ?.party?.members.some(({ camp }) => camp !== null) ?? false,
+    );
+    expect(await known()).toEqual([old, old]);
+
+    const there = await connect(cleo);
+    const you = await there.join(old);
+    expect((await ask(anna, 'POST', 'camps/mine/kept-out', { player: you, stays: false })).status).toBe(200);
+    await until(() => there.seen.closed !== null);
+    const { code } = (await ask(anna, 'POST', 'camps/mine/code', { code: old })).body as { code: string };
+    // Then they're in the menu again
+    await back.join(null);
+    await until(() => back.get('party').at(-1)?.party?.members.length === 2);
+    expect(await known(back)).toEqual([undefined, undefined]);
+    // Unless they are invited once more
+    expect((await ask(ben, 'POST', `friends/${tie?.id}/invite`)).status).toBe(200);
+    expect((await known(back))[0]).toBe(code);
+    for (const { close } of [bens, cleos, there, back]) close();
+  });
+
+  test('a game that gave up on a silent connection itself comes back with the old code, but nobody who left or was sent out', async () => {
+    const anna = await person('anna');
+    const old = await makeCamp(anna);
+    const come = async (browser: string, was?: string) => {
+      const one = await connect(null, 'elsewhere');
+      one.does({ type: 'join', name: 'Guest', look: randomLook(), camp: old, browser, ...(was && { was }) });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return { ...one, isIn: one.get('welcome').length > 0, you: one.get('welcome')[0]?.you ?? '' };
+    };
+    const [silent, leaver, sentOut] = ['a'.repeat(32), 'b'.repeat(32), 'c'.repeat(32)];
+    const [one, other, third] = [await come(silent), await come(leaver), await come(sentOut)];
+    const { code } = (await ask(anna, 'POST', 'camps/mine/code', { code: old })).body as { code: string };
+    expect((await ask(anna, 'POST', 'camps/mine/kept-out', { player: third.you, stays: false })).status).toBe(200);
+    // Just as whoever leaves, only that the game says who it was when it comes back
+    one.close();
+    other.close();
+    await Bun.sleep(MOMENT);
+    const back = await come(silent, one.you);
+    expect(back.get('welcome')[0]?.about.code).toBe(code);
+    const others = [await come(leaver), await come(leaver, one.you), await come(sentOut, third.you)];
+    expect(others.map(({ isIn, seen }) => [isIn, seen.closed])).toEqual(others.map(() => [false, CLOSE_GONE]));
+    back.close();
+  });
+
+  test('wrong codes count for the old one of a camp too, but not for whoever was there', async () => {
+    const anna = await person('anna');
+    const old = await makeCamp(anna);
+    const come = async (browser: string, camp = old) => {
+      const one = await connect(null, 'renamer');
+      one.does({ type: 'join', name: 'Guest', look: randomLook(), camp, browser });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return one;
+    };
+    const [mine, other] = ['a'.repeat(32), 'b'.repeat(32)];
+    const there = await come(mine);
+    expect((await ask(anna, 'POST', 'camps/mine/code', { code: old })).status).toBe(200);
+    const look = async (camp: string) => (await ask(null, 'GET', `camps/${camp}`, undefined, 'renamer')).status;
+    const tries: number[] = [await look(old)];
+    for (let i = 0; i < 9; i++) tries.push(await look(newCode()));
+    expect([...tries, await look(old)]).toEqual([...tries.map(() => 404), 429]);
+    there.breakOff();
+    await Bun.sleep(MOMENT);
+    expect((await come(other)).seen.closed).toBe(CLOSE_BANNED);
+    const back = await come(mine);
+    expect(back.get('welcome')).toHaveLength(1);
+    back.close();
   });
 
   test('guests from one place leave room for everyone else, and whoever has an account gets in with them', async () => {

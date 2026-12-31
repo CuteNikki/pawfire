@@ -203,6 +203,7 @@ func leave_account() -> void:
 	session.chat.clear()
 	session.voice_left.emit(&"party")
 	session.party_calls.run = ""
+	session.camp_calls.own_code = ""
 	_was_hidden = session.ghost.hidden
 	# Whoever looks after the game doesn't anymore. The server shows them to everyone again, and in the air they come down.
 	if session.ghost.flying: session.flying_wanted.emit(false)

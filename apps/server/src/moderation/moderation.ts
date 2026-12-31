@@ -356,8 +356,8 @@ export class Moderation {
   }
 
   /** Someone is unseen at a camp, `why` if that's to look into a report. */
-  private noteUnseen(by: Visitor, { about }: Camp, why: { whom: Whom; note: string } | null = null) {
-    const visit = `${by.id} ${about.code}`;
+  private noteUnseen(by: Visitor, { id, about }: Camp, why: { whom: Whom; note: string } | null = null) {
+    const visit = `${by.id} ${id}`;
     const isNew = !this.unseen.has(visit);
     this.unseen.set(visit, this.now());
     if (why) this.note(by, { action: 'look-into', camp: about.name, ...why });
