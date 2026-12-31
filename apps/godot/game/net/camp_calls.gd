@@ -11,6 +11,9 @@ const EVERYONES := "everyone"
 # What the server does with a link: it leads to the program if that's open, and else to the game's page with the parameter
 const LINK := "/join"
 const NO_SUCH_CAMP := "There's no camp with that code. Codes have six letters and numbers."
+# Why there's no new one. An older server can't make any.
+const NO_NEW_CODE := "That didn't work. Try again in a moment."
+const MANY_CODES := "Your camp just got a few new codes already. Try again in an hour."
 # Instead of an answer
 const UNREACHABLE := "unreachable"
 
@@ -19,6 +22,9 @@ var session: Session
 var is_invited := false
 # The code of the camp that they were at with an account they don't use anymore. While they are still there, it isn't the next one.
 var left_behind := ""
+# The code of the player's own camp, as the server said last, and how often it got another one from here
+var own_code := ""
+var _recoded := 0
 
 func _init(its_session: Session) -> void: session = its_session
 
@@ -95,14 +101,41 @@ func found(answer: Dictionary) -> Variant:
 	if answer.status == HTTPClient.RESPONSE_NOT_FOUND: return null
 	return answer.body if Api.is_fine(answer) and answer.body is Dictionary else UNREACHABLE
 
+# The player's own camp has this code by now. If it's where they go next, that's how they get there. They may have changed it elsewhere.
+func be_owned(own: Variant) -> void:
+	var code: String = own.code if own else ""
+	if own_code and code and code != own_code and session.target.get("code") == own_code: set_target({ code = code, name = own.name })
+	own_code = code
+
+# Has the player's own camp, { code, name }, get another code, and whoever has the one before can't come with it anymore. Returns what went
+# wrong, or "".
+func recode(own: Dictionary) -> String:
+	var answer := await session.api.ask("POST", OWN + "/code", { code = own.code })
+	if answer.status == HTTPClient.RESPONSE_TOO_MANY_REQUESTS: return MANY_CODES
+	var code := Camps.parse_code(answer.body.get("code")) if Api.is_fine(answer) and answer.body is Dictionary else ""
+	if not code: return NO_NEW_CODE
+	_recoded += 1
+	own_code = own.code
+	be_owned({ code = code, name = own.name })
+	return ""
+
+# What was asked for before the camp got another code may still have the one from before
+func _read(path: String) -> Variant:
+	var count := _recoded
+	var answer: Variant = found(await session.api.ask("GET", path))
+	return answer if count == _recoded else await _read(path)
+
 # The camp with this code, as it's listed, null if there's none, or UNREACHABLE
 func find(code: String) -> Variant: return found(await session.api.ask("GET", "%s/%s" % [ADDRESS, code]))
 
 # What there is to go to, or UNREACHABLE
-func list() -> Variant: return found(await session.api.ask("GET", ADDRESS))
+func list() -> Variant:
+	var answer: Variant = await _read(ADDRESS)
+	if answer is Dictionary: be_owned(answer.get("mine"))
+	return answer
 
 # The player's own camp, null if they have none, or UNREACHABLE
-func read_own() -> Variant: return found(await session.api.ask("GET", OWN))
+func read_own() -> Variant: return await _read(OWN)
 
 # Changes it, for those who are there as well. `changes` are events for the sky, see CampSky. Whether it worked.
 func change_own(details: Dictionary, changes: Array) -> bool:

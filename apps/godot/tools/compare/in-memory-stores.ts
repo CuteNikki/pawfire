@@ -278,6 +278,11 @@ Object.assign(CampStore.prototype, {
     const camp = camps.find((one) => one.id === id);
     if (camp) Object.assign(camp, { about: { ...about, code: camp.about.code }, sky });
   },
+  async recode(id: string) {
+    const camp = camps.find((one) => one.id === id);
+    if (camp) camp.about = { ...camp.about, code: newCode() };
+    return camp?.about.code ?? null;
+  },
 });
 
 Object.assign(CampHistory.prototype, {

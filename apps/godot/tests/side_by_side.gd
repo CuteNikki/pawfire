@@ -4,7 +4,7 @@ extends "res://tests/checks.gd"
 
 const SIZES: Array[Vector2i] = [Vector2i(320, 568), Vector2i(360, 740), Vector2i(390, 844)]
 const PAGES: Array[StringName] = [&"list", &"camps", &"new-camp", &"own-camp", &"camp", &"friends", &"party", &"catches", &"character", &"account", &"moderation", &"settings", &"map"]
-const QUESTIONS: Array[String] = ["block", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator", "stop-helping", "report", "measure", "game-moderator"]
+const QUESTIONS: Array[String] = ["block", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator", "stop-helping", "new-code", "report", "measure", "game-moderator"]
 # What opens something more on a page, by what it's called or begins with
 const OPENS: Array[String] = ["More about", "Remove friend", "Block", "Add a game moderator", "End party", "Delete", "Open"]
 

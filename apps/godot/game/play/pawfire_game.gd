@@ -57,6 +57,10 @@ func invite_to(code: String) -> String: return session.camp_calls.invite_to(code
 func read_own_camp() -> Variant: return await session.camp_calls.read_own()
 func change_own_camp(details: Dictionary, changes: Array) -> bool: return await session.camp_calls.change_own(details, changes)
 func make_camp(details: Dictionary, changes: Array) -> Dictionary: return await session.camp_calls.make(details, changes)
+func recode_camp(own: Dictionary) -> String:
+	var problem := await session.camp_calls.recode(own)
+	if not problem: await read_camps()
+	return problem
 func change_details(details: Dictionary) -> void: session.change_details(details)
 func change_sky(change: Dictionary) -> void: session.change_sky(change)
 func now() -> float: return session.now()

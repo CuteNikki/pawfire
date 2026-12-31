@@ -46,6 +46,7 @@ static func camp_event(event: Dictionary) -> String:
 	var name := _name_of(event.whom)
 	match event.action:
 		"edit": return "Changed the camp"
+		"new-code": return "Gave the camp a new code"
 		"send-out": return "Sent out " + name
 		"keep-out": return "Kept out " + name
 		"let-in": return "Let %s in again" % name

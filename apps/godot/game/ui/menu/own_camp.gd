@@ -23,6 +23,7 @@ func mounted() -> void:
 	watch(&"is_moving", &"phase", &"account", &"bad_name")
 	watch_screen()
 	_follow(UiState.the.changed, func(name: StringName) -> void:
+		if name == &"camps": _follow_code()
 		if name != &"account": return
 		# Somebody else's
 		_own = {}
@@ -46,6 +47,13 @@ func _read() -> void:
 		_own = answer
 		_ahead = answer.now - CampTime.calendar()
 	elif answer != null: _has_failed = true
+	rerender()
+
+# Its code may be another one by now, from here or from another device
+func _follow_code() -> void:
+	var mine: Variant = UiState.the.camps.get("mine")
+	if not mine or not _own or mine.code == _own.camp.code: return
+	_own = _own.merged({ camp = _own.camp.merged({ code = mine.code }, true) }, true)
 	rerender()
 
 func _send(details: Dictionary, events: Array) -> void:
@@ -83,13 +91,13 @@ func render() -> Variant:
 	var camp: Dictionary = _own.camp
 	# Older servers know neither camp moderators nor histories
 	var has_team: bool = _own.get("hasTeam", false)
-	return H.column([
+	return [H.column([
 		Tabs.of([
-			["Camp", [H.view(InviteRow, { &"code": camp.code }) if camp.code else null, CampDetails.rows(CampDetails.only(camp), _change)]],
+			["Camp", [H.view(InviteRow, { &"code": camp.code, &"own": camp.name }) if camp.code else null, CampDetails.rows(CampDetails.only(camp), _change)]],
 			["Island", H.keyed("%s %d" % [camp.island, camp.seed], H.view(IslandPicker, { &"island": camp.island, &"seed": camp.seed, &"is_new": false, &"change": _change }))],
 			["Time and weather", H.view(SkySettings, { &"sky": _own.sky, &"now": _now, &"is_patient": true, &"change": _change_sky, &"about": "This is for everyone at the camp, right away." })],
 			["People", [H.view(CampModerators, { &"camp": CampTeamCalls.OWN, &"name": camp.name, &"is_here": false }) if has_team else null, H.view(KeptOutList, { &"camp": CampTeamCalls.OWN })], 24],
 		] + ([["History", H.view(CampHistory, { &"camp": CampTeamCalls.OWN })]] if has_team else []), _tab, _pick),
 		problem,
 		H.button("Join " + camp.name, &"Primary", func() -> void: props.join.call(CampList.target_of(camp)), { &"icon": &"log-in", &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": UiState.the.is_busy() }),
-	], 16)
+	], 16), H.every(MenuLists.REFRESH, Ui.game.read_camps)]

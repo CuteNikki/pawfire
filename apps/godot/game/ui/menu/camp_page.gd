@@ -61,10 +61,10 @@ func render() -> Variant:
 	var camp := UiState.the.camp
 	if not camp: return null
 	var about: Dictionary = _about()
-	var invite: Variant = H.view(InviteRow, { &"code": about.code }) if about.code else null
 	var state := UiState.the
 	var rank := state.camp_rank()
 	var is_owner := rank == CampTeam.OWNER
+	var invite: Variant = H.view(InviteRow, { &"code": about.code, &"own": about.name if is_owner else "" }) if about.code else null
 	if not camp.mayChange and not rank: return UiScroll.around([invite, H.text(
 		"Bring your friends along with an invite. Only the owner and the camp moderators can change this camp, or its time and weather." if about.code
 		else "The big island belongs to everyone, so nobody can change it. To decide on the time, the weather and who can come, make a camp of your own in Menu > Other camps.",

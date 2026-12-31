@@ -35,6 +35,8 @@ func run() -> void:
 	await is_shown("have_a_camp")
 	await make_friends()
 	await is_shown("make_friends")
+	await get_a_new_code()
+	await is_shown("get_a_new_code")
 	await write_hateful_words()
 	await is_shown("write_hateful_words")
 	await have_a_party()
@@ -300,6 +302,39 @@ func make_friends() -> void:
 	await until(func() -> bool: return bee.friends.friends[0].invites, "which she sees")
 	bee.voices.set_volume(bee.friends.friends[0].id, 60)
 	is_equal(Storage.new("user://test-accounts/bee").read_part(Storage.VOLUMES).values(), [60], "how loud a friend is, is kept")
+
+# Bee is in the menu and invited, Cat is at the camp, and Ada also has the game open on her phone
+func get_a_new_code() -> void:
+	var own: Dictionary = ada.camp.about
+	var was := { code = own.code, name = own.name }
+	var phone := new_player("ada", "ada-phone")
+	await sign_in(phone, IDS.ada)
+	phone.camp_calls.set_target(was)
+	await phone.camp_calls.list()
+	is_equal([phone.target, bee.target.code], [was, was.code], "the old code leads there")
+	var before := [ada.you, cat.you, ada.place, cat.place]
+	is_equal(await game.recode_camp(was), "", "a new code")
+	var code: String = UiState.the.camps.mine.code
+	is_equal([Camps.parse_code(code), code != was.code], [code, true], "is another one")
+	await until(func() -> bool: return ada.camp.about.code == code and cat.camp.about.code == code, "everyone there has it")
+	is_equal([ada.phase, cat.phase, ada.target.code, cat.target.code], ["playing", "playing", code, code], "stays, and comes back with it")
+	is_equal([ada.you, cat.you, ada.place, cat.place], before, "nobody is anybody else, or anywhere else")
+	is_equal(await game.recode_camp(was), "", "asked for the same once more")
+	is_equal(UiState.the.camps.mine.code, code, "it's still that one")
+	is_equal([await bee.camp_calls.find(was.code), await bee.camp_calls.find("BBBBBB")], [null, null], "the old one is like one that never was")
+	cat.connection.line.close()
+	cat.connection.closed(-1)
+	is_equal(cat.phase, "reconnecting", "Cat loses the connection")
+	await until(func() -> bool: return cat.phase == "playing", "and is back")
+	is_equal([cat.camp.about.code, cat.place], [code, before[3]], "at the same camp")
+	await phone.camp_calls.list()
+	is_equal(phone.target, { code = code, name = was.name }, "her phone knows the way as well")
+	is_equal((await game.read_camp_history(CampTeamCalls.OWN, "")).events[0].action, "new-code", "the history has it")
+	is_equal(await phone.accounts.sign_out(), true, "signs out on the phone")
+	is_equal([await phone.camp_calls.recode(was), phone.camp_calls.own_code], [CampCalls.NO_NEW_CODE, ""], "who has no camp gets no code")
+	phone.queue_free()
+	# She was invited before that
+	await until(func() -> bool: return bee.friends.friends[0].camp.code == code, "a friend who may come hears it")
 
 # Which ones those are only the server knows. Bee is in the menu.
 func write_hateful_words() -> void:
