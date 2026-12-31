@@ -577,7 +577,9 @@ describe.skipIf(!url)('the server', () => {
     for (const text of ['n i g g a', 'nig', 'ger', 'sorry']) cleos.does({ type: 'chat', text });
     await until(() => annas.get('chat').length === 2);
     expect(annas.get('chat').map(({ text }) => text)).toEqual(['nig', 'sorry']);
-    expect(cleos.get('announcement').map(({ text }) => text)).toEqual([told, told]);
+    // It says so, as a real announcement sounds different
+    const refusal = { type: 'announcement' as const, text: told, failed: true as const };
+    expect(cleos.get('announcement')).toEqual([refusal, refusal]);
     expect(cleos.get('measure')).toEqual([]);
     // Also not from a developer, who may quote it but not to everyone
     const devs = await connect(dev);
@@ -1031,6 +1033,36 @@ describe.skipIf(!url)('the server', () => {
     // Nobody goes on being unseen who doesn't look after the game anymore
     expect(await passes(() => ask(dev, 'DELETE', `moderation/game-moderators/${mod.id}`))).toEqual([seen]);
     for (const { close } of [mods, annas]) close();
+  });
+
+  test('whoever lost the connection is back for the others, but nobody who was sent out', async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const annas = await connect(anna);
+    await annas.join(null);
+    const joins = { type: 'join' as const, name: 'ben', look: randomLook(), camp: null, browser: 'be'.repeat(16) };
+    /** Whether the others hear that he is back. */
+    const comes = async (was?: string) => {
+      const bens = await connect(ben);
+      const { length } = annas.get('joined');
+      bens.does({ ...joins, was });
+      await until(() => annas.get('joined').length > length);
+      const { player, isBack } = annas.get('joined')[length] ?? {};
+      return { bens, id: player?.id ?? '', isBack: isBack === true };
+    };
+    const first = await comes();
+    first.bens.close();
+    await until(() => annas.get('left').length === 1);
+    const second = await comes(first.id);
+    // Before the server has noticed that the other line is gone
+    const third = await comes(second.id);
+    expect([first.isBack, second.isBack, third.isBack]).toEqual([false, true, true]);
+    await Bun.sleep(MOMENT);
+    const kick = { player: third.id, measure: 'kick', reason: 'spam', note: '', hours: null };
+    expect((await ask(dev, 'POST', 'moderation/measures', kick)).body).toEqual({ result: 'done' });
+    await until(() => annas.get('left').some(({ id }) => id === third.id));
+    const fourth = await comes(third.id);
+    expect(fourth.isBack).toBe(false);
+    for (const { close } of [annas, fourth.bens]) close();
   });
 
   test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {

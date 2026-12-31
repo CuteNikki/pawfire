@@ -269,9 +269,10 @@ export type ServerEvent =
       /** What is going on at its tables. */
       tables: TableState[];
     }
-  /** The owner changed something about the camp. */
+  /** The owner changed something about the camp. If it's on another island now, a `table` follows for each of those there. */
   | { type: 'about'; about: CampAbout }
-  | { type: 'joined'; player: Player }
+  /** `isBack` is for someone who lost the connection a moment ago and still looks the same, so that nobody has to read about it. */
+  | { type: 'joined'; player: Player; isBack?: true }
   | { type: 'left'; id: string }
   /** How long it takes to each of them and back, in ms, for those where that's known. */
   | { type: 'pings'; pings: Record<string, number> }
@@ -383,8 +384,8 @@ export type ServerEvent =
   | ({ type: 'measure'; measure: Measure; until: number | null; lifted: boolean } & Because)
   /** For those who look after the game: how many reports there are to look at, and what the new one is. */
   | { type: 'reports'; open: number; news: { name: string; by: string; look: Look } | null }
-  /** From the developers to everyone. */
-  | { type: 'announcement'; text: string };
+  /** From the developers to everyone. Or it `failed`: what the player just did didn't work, and the text says why. */
+  | { type: 'announcement'; text: string; failed?: true };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 

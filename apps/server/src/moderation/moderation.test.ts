@@ -837,6 +837,12 @@ describe.skipIf(!url)('moderation', () => {
     moderation.handle('mod', { type: 'announce', text: 'hello' });
     expect(mod.heard.length).toBe(length);
 
+    // Nobody is brought to someone they don't see, and told by whom
+    moderation.handle('mod', { type: 'ghost', hidden: true });
+    const before = anna.heard.length;
+    moderation.handle('mod', { type: 'bring', who: 'anna' });
+    expect(anna.heard.length).toBe(before);
+
     moderation.handle('mod', { type: 'go-to', to: 'ben' });
     expect(mod.heard.at(-1)).toMatchObject({
       type: 'follow',

@@ -280,14 +280,14 @@ function tell(socket: Socket, event: ServerEvent) {
 
 const isHere = ({ readyState, data }: Socket) => readyState === WebSocket.OPEN && !data.isGone;
 
-/** Everything goes on without them. */
-function forget(data: SocketData) {
+/** Everything goes on without them. `isLost` is for whoever lost the connection and may be back in a moment. */
+function forget(data: SocketData, isLost: boolean) {
   if (data.isGone) return;
   data.isGone = true;
   // First, as the camp still knows whether anyone saw them there
   friends?.leave(data.id).catch(cantTell);
   moderation?.leave(data.id);
-  data.camp?.leave(data.id);
+  data.camp?.leave(data.id, isLost);
   sockets.delete(data.id);
   programs.close(data.id);
   void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
@@ -297,7 +297,8 @@ function forget(data: SocketData) {
 /** Sends someone away for good. They are gone at once, but only hear of it when they had the time to read why. */
 function sendAway(socket: Socket, code: number, reason: string) {
   if (socket.data.isGone) return;
-  forget(socket.data);
+  // Such as the line that broke, once they are here on another one
+  forget(socket.data, code === CLOSE_ELSEWHERE);
   const wait = socket.data.toldAt + READS - performance.now();
   if (wait > 0) setTimeout(() => socket.close(code, reason), wait);
   else socket.close(code, reason);
@@ -404,7 +405,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   sockets.set(id, socket);
   socket.data.ping = new Ping(() => void socket.ping(PING));
   camp.join(id, { ...event, name }, send, account, role, socket.data.ping);
-  if (name !== event.name) send({ type: 'announcement', text: NOT_NAMED });
+  if (name !== event.name) send({ type: 'announcement', text: NOT_NAMED, failed: true });
   socket.data.ping.measure();
   // They can already play while they get this
   void socket.data.visitor.then((visitor) => {
@@ -514,7 +515,7 @@ function isHateful(socket: Socket, event: Words) {
   if (!found) return false;
   // In the menu, games up to build 2518 don't show an announcement, but they do show what someone writes to the party
   if (data.waits) tell(socket, { type: 'party-chat', id: '', name: 'Pawfire', text: NOT_SENT });
-  else tell(socket, { type: 'announcement', text: NOT_SENT });
+  else tell(socket, { type: 'announcement', text: NOT_SENT, failed: true });
   if (found === 'clear') moderation?.silence(data.id, event.text);
   return true;
 }
@@ -645,7 +646,7 @@ const server = Bun.serve<SocketData>({
         const { camp } = data;
         if (event.type === 'details' && camp) {
           if ((event.changed?.includes('name') ?? true) && !isAllowed(event.details.name)) {
-            tell(socket, { type: 'announcement', text: CAMP_NOT_NAMED });
+            tell(socket, { type: 'announcement', text: CAMP_NOT_NAMED, failed: true });
             return;
           }
           whenSettled(data, (visitor) => void camps.changeFrom(camp, data.id, visitor?.id ?? null, event));
@@ -720,7 +721,7 @@ const server = Bun.serve<SocketData>({
     },
     close(socket) {
       lines.delete(socket);
-      forget(socket.data);
+      forget(socket.data, true);
     },
   },
 });

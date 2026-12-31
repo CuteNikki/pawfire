@@ -54,6 +54,8 @@ const FIELD_OF_VIEW := { "least": 40, "usual": 50, "most": 80, "step": 1 }
 const SPEED := { "least": 20, "usual": 100, "most": 300, "step": 10 }
 # In percent. They have to be found, still.
 const VISIBILITY := { "least": 20, "usual": 100, "most": 100, "step": 10 }
+# In tenths of a metre, as far as `OrbitCamera` goes
+const DISTANCE := { "least": 20, "usual": 52, "most": 120, "step": 1 }
 # In percent of all the way
 const DEAD_ZONE := { "least": 4, "usual": 18, "most": 50, "step": 2 }
 const PERCENT := { "least": 0, "usual": 100, "most": 100, "step": 1 }
@@ -118,6 +120,8 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"pad_sensitivity": SPEED,
 	# How far one step of the scroll wheel zooms, and everything else that does, in percent of the usual
 	&"zoom_speed": SPEED,
+	# How far away the camera is from the player, which nobody chooses but by zooming: see `MenuView`
+	&"distance": DISTANCE,
 	# Whether up looks down, and the other way around
 	&"reverse_look": TYPE_BOOL,
 	# How far a stick has to be pushed before it counts, in percent, as old ones never quite rest

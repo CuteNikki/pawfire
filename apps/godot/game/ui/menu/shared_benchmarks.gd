@@ -39,7 +39,8 @@ func _look_into(id: String) -> void:
 
 func _drop(id: String) -> void:
 	var worked: bool = await Ui.game.drop_benchmark(id)
-	_open = ""
+	# Unless they look at another one by then
+	if _open == id: _open = ""
 	await _read()
 	has_failed = has_failed or not worked
 	rerender()

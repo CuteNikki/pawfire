@@ -143,6 +143,9 @@ func has_account() -> bool:
 # Asks someone at the camp to be friends, or says yes if they had asked, and tells in the chat how it went
 func ask(player: String, called: String) -> void:
 	if not has_account(): return
+	if session.ghost.hidden:
+		session.chat.fail("You can't ask anyone to be friends while nobody can see you")
+		return
 	var relation := relation_to(player)
 	var who := session.chat.who_is(player, called)
 	var answer := await session.api.send("POST", ADDRESS, { player = player })

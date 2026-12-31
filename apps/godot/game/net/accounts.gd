@@ -39,6 +39,8 @@ var _is_in_doubt := false
 var _news := 0
 # What the player wants to do with the account, &"leave" or &"delete" it, also if nobody knows yet whether that worked
 var _wants := &""
+# Whether nobody saw them at the camp when they were signed out
+var _was_hidden := false
 
 func _init(its_session: Session) -> void:
 	session = its_session
@@ -157,7 +159,12 @@ func _be_out() -> void:
 	if leaves_it and not is_news(): _be_guest()
 	else: become_guest()
 
-func _come_again() -> void: if session.phase != "menu": session.come_again()
+# Whoever was there without anyone knowing goes back to where they were before that
+func _come_again() -> void:
+	if session.phase == "menu": return
+	if _was_hidden: session.move_to_camp(session.target)
+	else: session.come_again()
+	_was_hidden = false
 
 # Asks for something after which the server ends the connection to the camp. That isn't one that got lost, so until they come again it
 # counts as being on the way there. What the server said, or null when it didn't work.
@@ -196,6 +203,7 @@ func leave_account() -> void:
 	session.chat.clear()
 	session.voice_left.emit(&"party")
 	session.party_calls.run = ""
+	_was_hidden = session.ghost.hidden
 	# Whoever looks after the game doesn't anymore. The server shows them to everyone again, and in the air they come down.
 	if session.ghost.flying: session.flying_wanted.emit(false)
 	session.update({
@@ -209,6 +217,8 @@ func signed_in(answer: Dictionary) -> void:
 	# Someone else's, whose session ended
 	if copy and copy.id != answer.id: leave_account()
 	_news += 1
+	# The line to the camp is from before that
+	var was_guest := session.account == "guest"
 	var theirs := Saves.parse_save(answer.get("save"))
 	if copy:
 		# It goes on here. What reached the server is newer than what stayed behind on this device.
@@ -230,8 +240,10 @@ func signed_in(answer: Dictionary) -> void:
 		connected = answer.connected if answer.get("connected") is Dictionary else {},
 		account_role = answer.role if answer.get("role") else "",
 		privacy = Privacy.parse_privacy(answer.get("privacy")),
+		signing_in = {},
 	})
 	show(copy.mine)
+	if was_guest: _come_again()
 
 func check() -> void:
 	ask_at = 0
@@ -255,14 +267,13 @@ func check() -> void:
 			if copy: _be_out()
 			else: session.update({ account = "guest" })
 		null:
-			# It goes on with what's on this device
-			if not copy:
-				# Servers without accounts do answer
-				if answer.status < HTTPClient.RESPONSE_BAD_REQUEST or answer.status >= HTTPClient.RESPONSE_INTERNAL_SERVER_ERROR: ask_at = ServerClock.here() + RETRY
-				return
+			# Servers without accounts do answer
+			var is_unreached: bool = answer.status < HTTPClient.RESPONSE_BAD_REQUEST or answer.status >= HTTPClient.RESPONSE_INTERNAL_SERVER_ERROR
+			if is_unreached or _is_in_doubt: ask_at = ServerClock.here() + RETRY
+			# It goes on with what's on this device, but who they are there and what others see of them is only known once there's an answer
+			if not copy: return
 			session.update({ account = "signed-in" })
 			schedule(RETRY)
-			if _is_in_doubt: ask_at = ServerClock.here() + RETRY
 
 # Goes to Discord, which leads back here. The program stays, and has a browser do that.
 func sign_in() -> void:

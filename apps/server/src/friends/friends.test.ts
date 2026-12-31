@@ -594,6 +594,24 @@ describe.skipIf(!url)('friends', () => {
       expect(heard()).toEqual([1, 0]);
     });
 
+    test('someone whom nobody sees asks nobody to be friends, nor to come there', async () => {
+      const ghost = { hidden: false };
+      const [anna, cleo] = [await visit('anna', everyones), await visit('cleo', everyones)];
+      await visit('ben', everyones, 'ben', {}, () => ghost.hidden);
+      await befriend('anna', 'ben');
+      const id = await idOf('ben', 'friends');
+      ghost.hidden = true;
+      await friends.vanish('ben');
+      for (const { heard } of [anna, cleo]) heard.length = 0;
+      expect(await friends.ask(people.ben, 'cleo')).toBe('gone');
+      expect(await friends.invite(people.ben, id)).toBe(false);
+      expect([anna.heard, cleo.heard]).toEqual([[], []]);
+      ghost.hidden = false;
+      await friends.vanish('ben');
+      expect(await friends.ask(people.ben, 'cleo')).toBe('asked');
+      expect(await friends.invite(people.ben, id)).toBe(true);
+    });
+
     test('someone who is hidden looks just like someone who does not play', async () => {
       const ghost = { hidden: false };
       await visit('anna', everyones);

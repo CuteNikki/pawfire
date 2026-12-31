@@ -56,6 +56,7 @@ static func where_is(member: Dictionary) -> String:
 # Invites someone at the camp, or a friend by the id of the friendship
 func invite(id: String, called: String, look: Variant = null) -> bool:
 	var who := session.chat.who_is(id, called, look)
+	if session.ghost.hidden: return fail("You can't invite anyone to your party while nobody can see you")
 	if session.friend_calls.relation_to(id) == "blocked": return fail(BLOCKED, who)
 	var result: String = (await send("POST", ADDRESS + "/invites", { who = id })).get("result", "")
 	if result == "invited":
@@ -88,6 +89,7 @@ func join(id: String, called: String, look: Variant = null) -> bool:
 func join_party_of(id: String, called: String) -> bool:
 	if session.party_invites.any(func(one: Dictionary) -> bool: return one.id == id): return await join(id, called)
 	var who := session.chat.who_is(id, called)
+	if session.ghost.hidden: return fail("You can't join anyone's party while nobody can see you")
 	if session.friend_calls.relation_to(id) == "blocked": return fail(BLOCKED, who)
 	if has_member(id): return fail("You are in a party with {name} already", who)
 	return joined(who, await send("POST", PARTIES, { who = id }))

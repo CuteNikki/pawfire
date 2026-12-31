@@ -24,14 +24,13 @@ func fly(on: bool) -> void:
 	elif phase:
 		phase = &"landing"
 		_show()
-		# On from there no faster than anyone can be on foot, or the server would put them back once they're down
-		var slower := minf(1.0, Movement.RUN_SPEED / maxf(Vector2(_drift.x, _drift.z).length(), 0.001))
-		body.vx = _drift.x * slower
-		body.vz = _drift.z * slower
+		body.vx = _drift.x
+		body.vz = _drift.z
 		body.rise = _drift.y
-		body.pace = maxf(Movement.WALK_SPEED, Exact.hypot(body.vx, body.vz))
+		body.pace = clampf(_fast(), Movement.WALK_SPEED, Movement.RUN_SPEED)
 		if not Here.land.is_too_far(body.x, body.z): return
 		# There's nothing out there to land on
+		_slow_down(0.0)
 		var shore := Here.land.shore_near(body.x, body.z)
 		# Looking inland, with the camera out over the water: behind them there may be nothing but the bank
 		orbit.yaw = atan2(body.x - shore.x, body.z - shore.z)
@@ -44,7 +43,9 @@ func fly(on: bool) -> void:
 func be_ghost(hidden: bool, flying: bool) -> void:
 	player.is_hidden = hidden
 	# Until they are down, the server lets them fall from as high as they are
-	if not flying: phase = &""
+	if not flying:
+		if phase: _slow_down(0.0)
+		phase = &""
 	elif phase != &"landing":
 		# As fast as they are now, not as they were when they last flew. Even out of the water while they're going under.
 		if player.water.sinking >= 0: _drift = Vector3.ZERO
@@ -62,6 +63,14 @@ func _show() -> void:
 # They may still fall, but not go on to where they flew
 func stop_drifting() -> void: _drift = Vector3.ZERO
 
+func _fast() -> float: return Exact.hypot(body.vx, body.vz)
+
+# To no more than anyone can run, or to the `least` share of how fast they are if that's still faster
+func _slow_down(least: float) -> void:
+	var share := minf(1.0, maxf(least, Movement.RUN_SPEED / maxf(_fast(), 0.001)))
+	body.vx *= share
+	body.vz *= share
+
 # Whether they are up there in this frame, and not on their feet
 func go_on(seconds: float) -> bool:
 	if phase == &"up":
@@ -71,9 +80,12 @@ func go_on(seconds: float) -> bool:
 			session.get_up()
 		_soar(seconds)
 		return true
+	# They glide on for a moment, as when they stop up there
+	if phase == &"landing": _slow_down(exp(-FLIGHT_EASE * seconds))
 	# Down on a fire is down as well, though nobody gets to stand there: it sends them up again like everyone else
 	var is_down := body.grounded or (body.rise <= Movement.HOT_SPEED and Movement.is_in_fire(Here.land, body.place()))
-	if phase == &"landing" and is_down:
+	# Once the server hears of it, it puts back whoever is faster than anyone on foot
+	if phase == &"landing" and is_down and _fast() <= Movement.RUN_SPEED + 0.01:
 		phase = &""
 		player.tell()
 		session.set_flying(false)

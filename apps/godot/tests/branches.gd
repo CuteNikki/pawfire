@@ -89,7 +89,7 @@ func above() -> void:
 	var tree := branches.add(Vector3.ZERO, 1, Nature.TREES.oldTree.crown, 0.0, func(_gone: float) -> void: pass)
 	for away: float in [2.0, 3.0, 4.0, 5.0, 6.0, 7.0]:
 		var eyes := Vector3(0, 1.1, away)
-		for i in 30: branches.look(FRAME, _look_from(eyes + Vector3(0, sin(0.3), cos(0.3)) * MenuView.PLAY_DISTANCE, eyes))
+		for i in 30: branches.look(FRAME, _look_from(eyes + Vector3(0, sin(0.3), cos(0.3)) * MenuView.play_distance(), eyes))
 		is_equal(tree.gone, 0.0, "the old tree stays with someone %.0f m from it" % away)
 
 # What isn't all there has the material that knows about it, whichever way someone runs through the woods

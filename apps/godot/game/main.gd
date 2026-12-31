@@ -85,7 +85,7 @@ func _ready() -> void:
 	world.traveled.connect(tell)
 	session.start()
 	# What the menu shows, until the player goes somewhere else
-	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
+	await session.make_first_island()
 	world.traveled.disconnect(tell)
 	# Everything it takes to play, or it would still come while the player does already
 	await BrowserPage.prepare_shaders(world.season_seen(), &"usual")
@@ -96,6 +96,7 @@ func _ready() -> void:
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	ProgramStart.works()
+	LoadingScreen.has_arrived()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
 	# What few come by as well, while nothing moves before the first press. Whoever asks last takes over what's left.
 	BrowserPage.prepare_shaders(world.season_seen(), &"all")

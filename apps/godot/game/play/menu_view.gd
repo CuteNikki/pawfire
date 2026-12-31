@@ -20,7 +20,6 @@ const ZOOM_MOST := 1.7
 const FIELD_OF_VIEW := 50.0
 # How the camera looks at first once they play
 const PLAY_PITCH := 0.3
-const PLAY_DISTANCE := 5.2
 # The time of day for looking at characters and their colors
 const HOUR := 10.0
 const SHIFTS := 12.0
@@ -92,6 +91,10 @@ func set_posing(on: bool) -> void:
 	if on: _look_at_them()
 
 func forget() -> void: _posing = {}
+
+# How far away the camera is while they play, in metres: wherever the player last had it, also the next time and at another camp
+static func play_distance() -> float: return Settings.of(&"distance") / 10.0
+func keep_distance() -> void: if not is_posing(): Settings.change({ &"distance": roundi(world.orbit.distance * 10) })
 
 # Around to what the character has on its back, or to its front again, the short way
 func look_behind(on: bool) -> void:

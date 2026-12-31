@@ -58,6 +58,7 @@ func run() -> void:
 	down_and_up_again()
 	smoothly_up_and_down()
 	onto_a_fire()
+	glides_on()
 	far_out()
 	Ui.game = UiGame.new()
 	world.player.is_playing = true
@@ -142,6 +143,40 @@ func smoothly_up_and_down() -> void:
 			press())
 		is_smooth("%s, caught" % what, press)
 	hold(&"run", false)
+
+# From full speed they slow down as they do when they stop up there, high up and close to the ground, and the server only hears that they
+# are down once they are as slow as on foot
+func glides_on() -> void:
+	var player := world.player
+	for high: float in [HIGH, 0.5]:
+		answer(false, true)
+		player.move_to(Pose.at(Vector3(0, Here.land.floor_height(0, 20) + high, 20), 0.0))
+		player.flight._drift = Vector3(0, 0, -Movement.FLIGHT_FAST)
+		line.said.clear()
+		press()
+		var before := Movement.FLIGHT_FAST
+		var sudden := 0.0
+		# How fast they are as the server hears that they are down
+		var told := -1.0
+		for i in roundi(1.0 / FRAME):
+			player.walk(FRAME)
+			var fast := Vector2(player.body.vx, player.body.vz).length()
+			sudden = maxf(sudden, before - fast)
+			if line.said and told < 0: told = fast
+			before = fast
+		is_true(sudden < Movement.FLIGHT_FAST * InAir.FLIGHT_EASE * FRAME * 1.2, "from %.1f m, %.1f m/s less within a frame" % [high, sudden])
+		is_true(before <= Movement.RUN_SPEED + 0.01, "from %.1f m, as slow as on foot after a second" % high)
+		is_equal(line.said.is_empty(), high == HIGH, "from %.1f m, down after a second or not" % high)
+		is_true(told <= Movement.RUN_SPEED + 0.01, "from %.1f m, tells that they are down at %.1f m/s" % [high, told])
+		walk(FALLS)
+		answer(false, false)
+	# Nor is anyone fast whom the server doesn't let fly anymore
+	answer(false, true)
+	player.move_to(Pose.at(Vector3(0, HIGH, 20), 0.0))
+	player.flight._drift = Vector3(0, 0, -Movement.FLIGHT_FAST)
+	press()
+	answer(false, false)
+	is_true(Vector2(player.body.vx, player.body.vz).length() <= Movement.RUN_SPEED + 0.01, "not once the server says that they don't fly")
 
 # It sends them up again, as it does with everyone, and they don't hang in the flames
 func onto_a_fire() -> void:

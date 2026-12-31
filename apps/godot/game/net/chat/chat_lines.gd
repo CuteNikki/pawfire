@@ -7,6 +7,7 @@ extends RefCounted
 #   who: whom it's about, for the game to say so next to their face. The same, or empty.
 #   title: what goes above what the game says, or next to the name of whoever wrote it, such as "whispers to you"
 #   parts: see Mentions
+#   goes_along: whether it stays when the player goes somewhere else, for some
 #   at: when it was said, in what Time.get_ticks_msec() counts
 #   tone: "whisper", "party", "error", "news", "joined", "left", "dice", "coin", "action" for what
 #       someone does, where the parts begin with their name, "list" for one of several that the player asked for, or "" for everything else
@@ -26,6 +27,11 @@ func _init(its_session: Session) -> void: session = its_session
 func add_line(title: String, text: String, tone := "") -> void: add({}, title, tone, text)
 
 func fail(text: String) -> void: add_line("", text, "error")
+
+# A warning or a ban, or that one is over. It's about the player and not the camp, so it can still be read once they are somewhere else.
+func add_measure(event: Dictionary) -> void:
+	add_line("", ModerationCalls.describe_event(event), "news" if event.lifted else "error")
+	lines[-1].goes_along = true
 
 # Something that the game says about someone, next to their face. Their name goes where the text has `{name}`. Without that, it
 # isn't about them after all, and there's no face.
@@ -64,9 +70,9 @@ func clear() -> void:
 	lines = []
 	session.changed.emit(&"chat")
 
-# Only what a party and friends wrote goes along to somewhere else, as they do
+# Only what a party and friends wrote goes along to somewhere else, as they do, and what was done about the player
 func go_along() -> void:
-	lines = lines.filter(func(line: Dictionary) -> bool: return line.tone in ["party", "whisper"])
+	lines = lines.filter(func(line: Dictionary) -> bool: return line.tone in ["party", "whisper"] or line.get("goes_along", false))
 	session.changed.emit(&"chat")
 
 # Someone the player hears from or about, by their id at the camp, in the party, or that of a friendship or an invite. They may

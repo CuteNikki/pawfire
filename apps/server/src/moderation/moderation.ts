@@ -513,7 +513,7 @@ export class Moderation {
     const me = this.visits.get(player);
     if (!me || this.now() - me.toldWhyAt < TELLS) return;
     me.toldWhyAt = this.now();
-    me.send({ type: 'announcement', text: me.visitor ? TOO_MUCH.account : TOO_MUCH.guest });
+    me.send({ type: 'announcement', text: me.visitor ? TOO_MUCH.account : TOO_MUCH.guest, failed: true });
   }
 
   /** What someone at a camp is to the whole game right now. */
@@ -542,6 +542,8 @@ export class Moderation {
       }
       case 'bring': {
         const other = this.visits.get(event.who);
+        // They'd hear who brought them
+        if (visit.camp.isHidden(player)) return;
         if (other?.camp !== visit.camp || !outranks(role, other.visitor?.role ?? null)) return;
         visit.camp.putBeside(event.who, player, visit);
         return;

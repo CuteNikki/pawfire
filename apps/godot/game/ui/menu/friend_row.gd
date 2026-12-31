@@ -10,7 +10,7 @@ var _invited: Variant = false
 var _is_asked := false
 
 func mounted() -> void:
-	watch(&"phase", &"is_moving", &"camp")
+	watch(&"phase", &"is_moving", &"camp", &"ghost")
 	watch_screen()
 
 func _show(more: StringName) -> void:
@@ -46,11 +46,11 @@ func _buttons() -> Variant:
 		People.small(
 			&"tent",
 			"No camp invites" if not friend.takesCampInvites else "Invited" if is_same(_invited, here.code) else "Invite here", _invite.bind(here.code),
-			{ &"is_off": state.is_busy() or is_same(_invited, here.code) or not friend.takesCampInvites },
+			{ &"is_off": state.is_busy() or is_same(_invited, here.code) or not friend.takesCampInvites or state.ghost.hidden },
 		) if is_elsewhere and here else null,
 		People.small(
 			&"headset",
-			"Invited to party" if is_asked else "Invite to party" if friend.takesPartyInvites else "No party invites", _ask, { &"is_off": is_asked or not friend.takesPartyInvites },
+			"Invited to party" if is_asked else "Invite to party" if friend.takesPartyInvites else "No party invites", _ask, { &"is_off": is_asked or not friend.takesPartyInvites or state.ghost.hidden },
 		) if friend.isOnline and (not friend.inParty or is_asked) else null,
 	])
 
