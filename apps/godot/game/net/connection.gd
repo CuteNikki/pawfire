@@ -50,6 +50,8 @@ const SENT_OUT := "sent-out"
 const WRITTEN: Array[String] = ["chat", "friend-chat", "party-chat"]
 
 var address: String
+# The camp it leads to, { code, name }, or empty for everyone's
+var to := {}
 # What goes along when the connection begins, which only the program has to say itself: who is signed in, and where from
 var headers: PackedStringArray
 var line: Line

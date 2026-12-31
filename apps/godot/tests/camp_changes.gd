@@ -33,6 +33,7 @@ func run() -> void:
 	await _here()
 	await _together()
 	await _own()
+	await _recode()
 	ui.queue_free()
 	await process_frame
 
@@ -151,6 +152,18 @@ func _own() -> void:
 	await _settle()
 	is_equal([_says(NameCalls.PROBLEM), _says(OwnCamp.PROBLEM)], [false, false], "is over with the next change, and never was about the connection")
 	await create_timer(0.4).timeout
+
+# Everyone stays who they are there, and what they have open
+func _recode() -> void:
+	ui.show_page(&"camp")
+	await _settle()
+	game.news({ code = "WWXXZZ" })
+	await _settle()
+	is_equal([ui.menu.page, _says("WWXXZZ")], [&"camp", true], "a new code closes nothing")
+	UiState.the.change({ &"you": "p9", &"players": UiState.the.players.merged({ p9 = UiState.the.players.p1 }) })
+	game.news({ code = "BCDFGH" })
+	await _settle()
+	is_equal(ui.menu.page, &"", "another camp does")
 
 func _says(text: String) -> bool:
 	return ui.menu.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.replace(EvenLines.UNBROKEN, " ") == text and label.is_visible_in_tree())

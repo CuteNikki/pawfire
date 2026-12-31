@@ -26,6 +26,8 @@ var _players: UiPopover
 var _players_held_at := 0
 # Which camp they are at, which is null for everyone's camp and in the menu
 var _camp_code: Variant = null
+# Who the player is there
+var _you := ""
 var _offer := OfferButton.new()
 var _neighbor := NeighborButton.new()
 var _party_offer: PartyOffer
@@ -61,12 +63,14 @@ func _hear(name: StringName) -> void:
 	if name == &"offer": KeyTurns.offer.follow(OfferButton.asks())
 	if name in [&"neighbor", &"friends", &"party", &"party_invites"]: _follow_accept()
 
-# Another camp starts with nothing open, but for the chat, where they may be writing
+# Another camp starts with nothing open, but for the chat, where they may be writing. One that only got a new code is no other one: everyone
+# there is still who they were.
 func _follow_camp() -> void:
 	var code: Variant = UiState.the.about().get("code")
-	if _camp_code == code: return
+	var is_same_one: bool = _camp_code == code or _you == UiState.the.you
 	_camp_code = code
-	if not is_playing(): return
+	_you = UiState.the.you
+	if is_same_one or not is_playing(): return
 	close_all()
 	props.ui.menu.close()
 

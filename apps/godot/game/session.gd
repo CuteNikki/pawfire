@@ -126,6 +126,8 @@ var you := ""
 var was_you := ""
 # Where the others are, as RemoteMotion by id
 var motions := {}
+# Another number at each camp that they come to, whose code and name may change while they are there
+var place := 0
 # When those at everyone's camp came who did after the player, and who there is a friend or in the player's party, by their ids
 var arrivals := {}
 var close_here := {}
@@ -154,7 +156,7 @@ var bars := {}
 var ghost := { hidden = false, flying = false }
 var reports := 0
 # What the player is asked once more before it's done about someone: { about: "block", "send-out", "keep-out", "camp-moderator",
-# "game-moderator" or "report", id, name }, or { about: "measure", target: { player } or { report }, measure, name, reason? }
+# "game-moderator", "new-code" or "report", id, name }, or { about: "measure", target: { player } or { report }, measure, name, reason? }
 var asking := {}
 # Their party, and those who want them in theirs
 var party := {}
@@ -386,9 +388,12 @@ func is_at_hub() -> bool: return not camp.is_empty() and Camps.is_hub(camp.about
 static func anywhere(to: Dictionary) -> Dictionary: return { id = to.friend, name = to.name, friend = to.friend } if to.get("friend") else {}
 
 func connect_to(to: Dictionary, stays := false) -> Connection:
+	# Its own one, as the camp may have another code by the time it comes back
+	to = to.duplicate()
 	var line: Connection = stand_in if stand_in else new_line(hello.bind(to, stays))
 	# By its number, as a line that knows itself would never be freed
 	var id := line.get_instance_id()
+	line.to = to
 	line.heard.connect(take.bind(id))
 	line.lost.connect(lose.bind(id))
 	line.failed.connect(fail.bind(id))
@@ -565,6 +570,7 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 				if goes_on: go_on(me)
 				tell_followed()
 			camp_calls.be_at(event.about)
+			if event.about.code != null: connection.to.code = event.about.code
 			if not event.about.voice: voice_left.emit(&"near")
 	heard.emit(event, arrived)
 
