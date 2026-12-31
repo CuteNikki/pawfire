@@ -22,6 +22,8 @@ var place := Vector2(0.5, 0.5):
 	set(next):
 		place = next
 		queue_sort()
+# Whether there's a MenuList in it, which can be closer together
+var gets_tighter := false
 
 # Where the menu is now
 signal placed(rect: Rect2)
@@ -64,7 +66,7 @@ func _sort() -> void:
 		var height := minf(most.y, free.y)
 		# Text takes as many lines as it needs at this width, which it only knows once it has it
 		if child.size.x != width: child.size.x = width
-		if not is_tall: height = minf(height, child.get_combined_minimum_size().y + _scrolled(child))
+		if not is_tall: height = minf(height, _wanted(child, height) if gets_tighter else _needed(child))
 		var rect := Rect2(from + (free - Vector2(width, height)) * place, Vector2(width, height)).abs()
 		rect.position = rect.position.round()
 		fit_child_in_rect(child, rect)
@@ -72,6 +74,28 @@ func _sort() -> void:
 			_placed = rect
 			placed.emit(rect)
 			if not _fade or not _fade.is_running(): covers.emit(rect)
+
+static func _needed(child: Control) -> float: return child.get_combined_minimum_size().y + _scrolled(child)
+
+# Only as close together as it takes for all of it to be seen. If that isn't enough, it's as it always is, and scrolls.
+static func _wanted(child: Control, room: float) -> float:
+	var list := _list_in(child)
+	if not list: return _needed(child)
+	list.tighten(false)
+	var usual := _needed(child)
+	if usual <= room: return usual
+	list.tighten(true)
+	var tight := _needed(child)
+	if tight <= room: return tight
+	list.tighten(false)
+	return usual
+
+static func _list_in(node: Node) -> MenuList:
+	if node is MenuList: return node
+	for child in node.get_children():
+		var found := _list_in(child)
+		if found: return found
+	return null
 
 # How much more there is to see in what scrolls
 static func _scrolled(node: Node) -> float:
