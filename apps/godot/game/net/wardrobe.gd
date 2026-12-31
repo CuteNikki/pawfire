@@ -4,53 +4,67 @@ extends RefCounted
 
 # What's said about the first one of its kind
 const FIRST := "Your first!"
+# What there is in several kinds, and which parts of a look belong to each of those
+const PARTS := {
+	species = ["coat", "pattern", "mark", "nose", "beans"],
+	hat = ["hatColor", "hatPattern", "hatMark"],
+	glasses = ["glassesColor"],
+	face = ["faceColor"],
+	clothes = ["clothesColor", "clothesPattern", "clothesMark"],
+	back = ["backColor", "backPattern", "backMark"],
+}
+const USUAL := { species = Looks.SPECIES_COATS, hat = Looks.HAT_COLORS, glasses = Looks.GLASSES_COLORS, face = Looks.FACE_COLORS, clothes = Looks.CLOTHES_COLORS, back = Looks.BACK_COLORS }
 
 var session: Session
-# The fur the player had as each animal, and the colors of each hat and piece of clothing, to find them like that again
-var coats := Looks.SPECIES_COATS.duplicate()
-var hat_colors := Looks.HAT_COLORS.duplicate()
-var glasses_colors := Looks.GLASSES_COLORS.duplicate()
-var face_colors := Looks.FACE_COLORS.duplicate()
-var clothes_colors := Looks.CLOTHES_COLORS.duplicate()
-var back_colors := Looks.BACK_COLORS.duplicate()
+# The fur the player had as each animal, and the colors of each hat and whatever else there is to wear, to find them like that again.
+# It stays on this device, and only has what the player changed.
+var changed := {}
 
-func _init(its_session: Session) -> void: session = its_session
+func _init(its_session: Session) -> void:
+	session = its_session
+	changed = _parse(session.storage.read_part(Storage.COLORS))
+
+static func _parse(saved: Dictionary) -> Dictionary:
+	var known := {}
+	for part: String in PARTS:
+		known[part] = {}
+		if not saved.get(part) is Dictionary: continue
+		for kind: Variant in saved[part]:
+			var its: Variant = saved[part][kind]
+			if not its is Dictionary or not USUAL[part].has(kind): continue
+			var look := Looks.known_look(its)
+			var colors := {}
+			for one: String in PARTS[part]: colors[one] = look[one]
+			if colors == its: known[part][kind] = its
+	return known
+
+func _remember() -> void:
+	var before := changed.duplicate_deep()
+	for part: String in PARTS:
+		var kind: String = session.look[part]
+		if kind == "none": continue
+		var its := {}
+		for one: String in PARTS[part]: its[one] = session.look[one]
+		if its != colors_of(part, kind): changed[part][kind] = its
+	if changed != before: session.storage.write(Storage.COLORS, changed)
+
+# Another one, as it looked the last time. What it leaves no room for looks the same again later, too.
+func _pick(part: String, kind: String) -> Dictionary:
+	_remember()
+	return session.look.merged({ part: kind }.merged(colors_of(part, kind)), true)
+
+func colors_of(part: String, kind: String) -> Dictionary: return changed[part].get(kind, USUAL[part][kind])
 
 # Any parts of a look
 func change(parts: Dictionary) -> void: session.update({ look = session.look.merged(parts, true) })
 
-# The same for something to wear, which takes off what it has no room for
-func _put_on(part: String, parts: Dictionary) -> void: session.update({ look = Looks.fitting(session.look.merged(parts, true), part) })
-
-# Those parts of what the player looks like now
-func parts_of(wanted: Array[String]) -> Dictionary:
-	var parts := {}
-	for part in wanted: parts[part] = session.look[part]
-	return parts
-
-func set_species(species: String) -> void:
-	coats[session.look.species] = parts_of(["coat", "pattern", "mark", "nose", "beans"])
-	change({ species = species }.merged(coats[species]))
-
-func set_hat(hat: String) -> void:
-	if session.look.hat != "none": hat_colors[session.look.hat] = parts_of(["hatColor", "hatPattern", "hatMark"])
-	_put_on("hat", { hat = hat }.merged(hat_colors[hat]))
-
-func set_glasses(glasses: String) -> void:
-	if session.look.glasses != "none": glasses_colors[session.look.glasses] = parts_of(["glassesColor"])
-	_put_on("glasses", { glasses = glasses }.merged(glasses_colors[glasses]))
-
-func set_face(face: String) -> void:
-	if session.look.face != "none": face_colors[session.look.face] = parts_of(["faceColor"])
-	_put_on("face", { face = face }.merged(face_colors[face]))
-
-func set_clothes(clothes: String) -> void:
-	if session.look.clothes != "none": clothes_colors[session.look.clothes] = parts_of(["clothesColor", "clothesPattern", "clothesMark"])
-	change({ clothes = clothes }.merged(clothes_colors[clothes]))
-
-func set_back(back: String) -> void:
-	if session.look.back != "none": back_colors[session.look.back] = parts_of(["backColor", "backPattern", "backMark"])
-	change({ back = back }.merged(back_colors[back]))
+func set_species(species: String) -> void: session.update({ look = _pick("species", species) })
+# These take off what they have no room for
+func set_hat(hat: String) -> void: session.update({ look = Looks.fitting(_pick("hat", hat), "hat") })
+func set_glasses(glasses: String) -> void: session.update({ look = Looks.fitting(_pick("glasses", glasses), "glasses") })
+func set_face(face: String) -> void: session.update({ look = Looks.fitting(_pick("face", face), "face") })
+func set_clothes(clothes: String) -> void: session.update({ look = _pick("clothes", clothes) })
+func set_back(back: String) -> void: session.update({ look = _pick("back", back) })
 
 # Both eyes, as long as they are the same
 func set_eyes(color: String) -> void:

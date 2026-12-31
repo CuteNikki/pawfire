@@ -81,7 +81,7 @@ func render() -> Variant:
 		var does: Callable = Ui.game.delete_account if is_all else Ui.game.disconnect_from.bind(_asks)
 		return H.column([
 			H.text(delete_question() if is_all else DISCONNECT[_asks], &"Large"),
-			H.grid(2, [button.call(&"trash-2" if is_all else &"unlink", "Delete" if is_all else "Disconnect", &"Danger", _run.bind(does)), button.call(&"x", "Cancel", &"Outline", _ask.bind(""))]),
+			H.equal([button.call(&"trash-2" if is_all else &"unlink", "Delete" if is_all else "Disconnect", &"Danger", _run.bind(does)), button.call(&"x", "Cancel", &"Outline", _ask.bind(""))]),
 			problem,
 		], 16)
 	var name := name_of()
@@ -94,6 +94,6 @@ func render() -> Variant:
 		H.view(ConnectBox) if ConnectBox.lacks() else null,
 		# Never the only one that they can sign in with
 		H.column([button.call(&"unlink", "Disconnect Discord", &"Outline", _ask.bind("discord")), button.call(&"unlink", "Disconnect Steam", &"Outline", _ask.bind("steam"))], 8) if has_both() else null,
-		H.grid(2, [button.call(&"log-out", "Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call(&"trash-2", "Delete account", &"Danger", _ask.bind(DELETE))]),
+		H.equal([button.call(&"log-out", "Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call(&"trash-2", "Delete account", &"Danger", _ask.bind(DELETE))]),
 		problem,
 	], 16)

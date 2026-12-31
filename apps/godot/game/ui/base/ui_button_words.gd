@@ -21,7 +21,13 @@ func _init() -> void:
 	add_child(_icon)
 	add_child(_label)
 
-func _enter_tree() -> void: _follow()
+func _enter_tree() -> void:
+	# It may become another kind of button, which Godot only tells that one, and before it knows its new colors
+	get_parent().theme_changed.connect(_follow, CONNECT_DEFERRED)
+	_follow()
+
+func _exit_tree() -> void: get_parent().theme_changed.disconnect(_follow)
+
 func _notification(what: int) -> void: if what == NOTIFICATION_THEME_CHANGED and not _is_following: _follow()
 
 # What it sets on itself is a change of the theme, too

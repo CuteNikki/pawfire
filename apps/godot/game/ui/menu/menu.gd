@@ -22,8 +22,6 @@ const MOST_TALL := 760
 const CHARACTER_TALL := 688
 # The menu that the game opens with
 const HOME := Vector2(416, 736)
-# As high as its list gets where there's room, for whoever looks after the whole game to have all of it in sight
-const HOME_LIST := 832
 const GAP := 12
 # How much darker the world gets behind the menu while playing
 const SHADE := 0.15
@@ -175,11 +173,12 @@ func _frame(which: StringName, inner: Dictionary, set_on := {}, kind := &"MenuHo
 		&"edges": edges, &"most": most, &"place": Vector2(0, 1 if narrow else 0.5), &"is_tall": not narrow and (_is_tall(which) or which == &"character"),
 	}.merged(set_on, true), H.panel(kind, inner), { &"placed": _make_room, &"covers": _behind.cover }))
 
+# As high as its list needs, for whoever looks after the whole game to have all of it in sight
 func _home() -> Dictionary:
 	return _frame(&"", H.column([
 		H.of(TextureRect, { &"texture": UiIcon.logo(), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 40 if Ui.is_small() else 52 if Ui.is_short() else 70) }) if not Ui.is_narrow() else null,
 		UiScroll.beside_bar(H.view(HomeList, { &"open": show_page, &"join": join }, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })),
-	], _gap(&"")), {} if Ui.is_narrow() or Ui.is_flat() else { &"most": Vector2(HOME.x, HOME_LIST) })
+	], _gap(&"")), { &"gets_tighter": true }.merged({} if Ui.is_narrow() or Ui.is_flat() else { &"most": Vector2(HOME.x, 4096) }))
 
 # Between the title and what's below it
 func _gap(which: StringName) -> int:
@@ -203,7 +202,7 @@ func _sheet(which: StringName) -> Array:
 	if which == &"map": width = minf(width, Ui.room().y - 64)
 	return [
 		H.keyed(&"shade", H.of(ColorRect, { &"color": Color(0, 0, 0, SHADE) }, null, { &"gui_input": _close_beside })),
-		H.keyed(&"sheet", H.of(UiSheet, { &"edges": Ui.safe + Vector4(side, EDGE, side, EDGE), &"most": Vector2(width, MOST_TALL if _is_tall(which) and which != &"settings" else 4096), &"is_tall": _is_tall(which) }, H.panel(&"Menu" if which == &"list" else &"MenuPage", content), { &"covers": _behind.cover })),
+		H.keyed(&"sheet", H.of(UiSheet, { &"edges": Ui.safe + Vector4(side, EDGE, side, EDGE), &"most": Vector2(width, MOST_TALL if _is_tall(which) and which != &"settings" else 4096), &"is_tall": _is_tall(which), &"gets_tighter": which == &"list" }, H.panel(&"Menu" if which == &"list" else &"MenuPage", content), { &"covers": _behind.cover })),
 	]
 
 func _close_beside(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close()

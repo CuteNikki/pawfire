@@ -1,5 +1,5 @@
 class_name HomeList
-extends UiView
+extends MenuList
 # What the game opens with: where to go from here. Props: open(page), join(target).
 
 func mounted() -> void:
@@ -28,6 +28,6 @@ func render() -> Variant:
 			MenuEntries.entry(&"signpost", "Camps", MenuEntries.count(answer.camps.size(), "camp") + " to visit" if answer else "", props.open.bind(&"camps"), { &"mark": &"camps" }) if state.account else null,
 			MenuEntries.entry(&"tent", "Your camp", status, props.open.bind(&"own-camp"), { &"mark": &"own-camp" }) if state.account else null,
 			MenuLists.moderation(props.open),
-		] + MenuLists.own(props.open), MenuEntries.columns(true)),
+		] + MenuLists.own(props.open), MenuEntries.columns(true), is_tight),
 		MenuEntries.footer([MenuLists.account_and_quit(props.open)], true) if state.account or WindowMode.can_change() else null,
-	], 12 if Ui.is_small() else 16), MenuLists.refresh()]
+	], 12 if Ui.is_small() else 8 if is_tight else 16), MenuLists.refresh()]

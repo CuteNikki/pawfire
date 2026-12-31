@@ -7,6 +7,9 @@ const BEHIND: Array[StringName] = [&"", &"list", &"camp", &"own-camp", &"friends
 # What opens something small, by the page it's on and what it's called or begins with
 const SMALL := { &"camps": "Map of", &"character": "Presets", &"settings": "Microphone:" }
 
+# How often it takes the same arrow at most
+const READS := 4
+
 class Wired extends UiExample:
 	func microphones() -> Array: return ["Headset", "Webcam", "Desk"].map(func(name: String) -> Dictionary: return { id = name, name = name })
 
@@ -67,8 +70,12 @@ func _go_through(what: String) -> void:
 			one.grab_focus()
 			# Arrows go past a field, unless someone begins to type in it
 			if one is LineEdit: one.unedit()
-			await _press(key)
-			var on := root.gui_get_focus_owner()
+			var on := one
+			# It may be further away than all of a small list
+			for i in READS:
+				await _press(key)
+				on = root.gui_get_focus_owner()
+				if on != one: break
 			if not layer.is_ancestor_of(on): left = true
 			elif on not in reached: reached.append(on)
 	var missed := all.filter(func(one: Control) -> bool: return one not in reached).map(_name_of)

@@ -116,7 +116,7 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
         id: 'delete',
         question: 'How do I delete my account?',
         answer:
-          'In the game, press Escape, open your account and pick Delete account. In Settings > Privacy, you can download your data first.',
+          'In the game, press Escape, or tap the three lines on a phone. Then open your account and pick Delete account. In Settings > Privacy, you can download your data first.',
       },
     ],
   },
@@ -145,7 +145,8 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
       {
         id: 'stuck',
         question: "I'm stuck somewhere. How do I get out?",
-        answer: 'Press Escape and pick "Back to the fire", or type /respawn in the chat.',
+        answer:
+          'Press Escape, or tap the three lines on a phone, and pick "Back to the fire". Or type /respawn in the chat.',
       },
       {
         id: 'found-a-bug',

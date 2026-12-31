@@ -34,6 +34,9 @@ static func row(children: Variant, gap := 8, set_on := {}) -> Dictionary:
 static func grid(columns: int, children: Variant, gap := 8, set_on := {}) -> Dictionary:
 	return of(GridContainer, { &"columns": columns, &"theme_override_constants/h_separation": gap, &"theme_override_constants/v_separation": gap }.merged(set_on), children)
 
+# Buttons that are all as wide as each other, as many next to each other as there's room for
+static func equal(children: Variant, most := 2) -> Dictionary: return of(UiEqual, { &"most": most }, children)
+
 # A row or a column, which can become the other one without anything in it being made anew
 static func box(is_row: bool, children: Variant, gap := 8, set_on := {}) -> Dictionary:
 	return of(BoxContainer, { &"vertical": not is_row, &"theme_override_constants/separation": gap }.merged(set_on), children)

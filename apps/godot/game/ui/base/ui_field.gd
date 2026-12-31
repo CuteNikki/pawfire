@@ -33,6 +33,7 @@ func _init() -> void:
 	add_to_group(&"fields")
 	if OS.has_feature("web"): virtual_keyboard_enabled = false
 	select_all_on_focus = false
+	editing_toggled.connect(func(_is_on: bool) -> void: queue_redraw())
 	text_changed.connect(_tell)
 	# Letters are only told about with the next frame. When that takes a moment, Enter would be about what was there before them, so
 	# keys tell about those first. Nobody else has heard of the key by then, as this is the first to listen.
@@ -47,3 +48,6 @@ func _tell(newest: String) -> void:
 	if newest == shown: return
 	shown = newest
 	typed.emit(newest)
+
+# The field of the chat has no line around it, and no caret either while a controller only is at it
+func _draw() -> void: if has_theme_stylebox(&"waits") and has_focus(true) and not is_editing(): draw_style_box(get_theme_stylebox(&"waits"), Rect2(Vector2.ZERO, size))
