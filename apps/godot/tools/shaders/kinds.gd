@@ -29,6 +29,11 @@ func _write() -> void:
 	for emote in EMOTES:
 		world.player.emote(emote)
 		await _look()
+	# Those who make way for the camera
+	var figure := world.me.animal.figure
+	figure.fade(0.5)
+	for material: Material in [figure.paint, figure._fading_line]: kinds.add(material, figure.mesh)
+	figure.fade(0.0)
 	for season in Settings.SEASONS:
 		actor.set_sky({ &"season": season })
 		await _look()

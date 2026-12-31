@@ -250,7 +250,7 @@ func have_a_camp() -> void:
 	is_equal((await ada.camp_calls.read_own()).camp.name, "Cozier corner", "to that")
 	# The island is made before anything of the camp is shown, however long it takes
 	var order := []
-	ada.make_island = func(size: String, its_seed: int) -> void:
+	ada.make_island = func(size: String, its_seed: int, _is_wanted: Callable) -> void:
 		order.append([size, its_seed, ada.phase])
 		await create_timer(0.3).timeout
 		order.append("made")

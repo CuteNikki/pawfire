@@ -299,7 +299,7 @@ export class Friends {
     return account !== null && other !== null && this.known.get(account)?.muted.has(other) === true;
   }
 
-  /** Whether one of two players has blocked the other, so that they can't pat or hug each other. */
+  /** Whether one of two players has blocked the other, so that neither can do anything with the other. */
   areApart(player: string, to: string) {
     const [one, other] = [this.visits.get(player), this.visits.get(to)];
     return one !== undefined && other !== undefined && (this.hasBlocked(one, other) || this.hasBlocked(other, one));
@@ -411,7 +411,7 @@ export class Friends {
   async ask(account: string, player: string): Promise<AskResult> {
     const me = this.where(account);
     const other = this.neighbor(account, player);
-    if (!me?.camp || !other) return 'gone';
+    if (!me?.camp || !other || this.isUnseen(account)) return 'gone';
     if (other.account === null) return 'guest';
     // Themselves, in another window
     if (other.account === account) return 'already';
@@ -459,17 +459,22 @@ export class Friends {
     return ties.find((one) => one.account === other && one.kind === 'friend')?.id;
   }
 
+  /** Whether nobody sees someone where they are. What they ask the others for would tell that they are there. */
+  isUnseen(account: string) {
+    return this.where(account)?.isHidden?.() === true;
+  }
+
   /** Someone at the camp that `account` is at, by their id there. Whoever is unseen is as good as gone, also for those who met them before. */
   neighbor(account: string, player: string) {
     const other = this.visits.get(player);
     return other?.camp && other.camp === this.where(account)?.camp && !other.isHidden?.() ? other : null;
   }
 
-  /** Invites a friend to the camp someone is at. False if one of them isn't there anymore, or they don't want that. */
+  /** Invites a friend to the camp someone is at. False if one of them isn't there or seen anymore, or they don't want that. */
   async invite(account: string, id: string) {
     const me = this.where(account);
     const friend = await this.friendOf(account, id);
-    if (!me?.camp || !friend || !this.takes(account, friend).campInvites) return false;
+    if (!me?.camp || this.isUnseen(account) || !friend || !this.takes(account, friend).campInvites) return false;
     this.invites.set(account + friend, me.camp);
     this.tell(friend, { kind: 'invited', name: me.name, look: me.look, camp: me.camp.about.name });
     return true;

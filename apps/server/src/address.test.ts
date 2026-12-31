@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { addressOf } from './address';
+import { addressOf, networkOf, publicOnly } from './address';
 
 const from = (forwarded: string | null, direct: string, proxies: number) =>
   addressOf(
@@ -26,4 +26,22 @@ test('a home is one address', () => {
   expect(from(null, '2001:db8:1:2::1', 0)).toBe('2001:db8:1:0');
   expect(from(null, '2001:db8::1', 0)).toBe('2001:db8:0:0');
   expect(from(null, '2001:db8:1:1300::1', 0)).toBe('2001:db8:1:1300');
+});
+
+test('only a network of its own tells who plays together', () => {
+  const placeOf = (forwarded: string | null) =>
+    publicOnly(
+      networkOf(
+        new Request('http://game.test/ws', { headers: forwarded === null ? {} : { 'X-Forwarded-For': forwarded } }),
+        '172.18.0.2',
+        1,
+      ),
+    );
+  expect(placeOf('203.0.113.5')).toBe('203.0.113.5');
+  expect(placeOf('172.32.0.1')).toBe('172.32.0.1');
+  expect(placeOf('2001:db8:1:12ab:aaaa::1')).toBe('2001:db8:1:12ab');
+  expect(placeOf('2001:db8:1:12ac:aaaa::1')).toBe('2001:db8:1:12ac');
+  // Behind another proxy, everyone may come from there
+  for (const address of ['127.0.0.1', '10.0.0.2', '172.18.0.1', '192.168.1.5', '::1', 'fd00::1', 'fe80::1', null])
+    expect(placeOf(address)).toBeNull();
 });

@@ -11,9 +11,19 @@ import {
   CLOSE_FULL,
   CLOSE_GONE,
   CLOSE_KICKED,
+  EVERYONES_CAMP,
+  GAMES,
+  hasSnow,
+  Land,
+  landOf,
+  newCode,
   randomLook,
+  seatAt,
+  SNOWBALL,
+  tablesOn,
   type CampListing,
   type ClientEvent,
+  type Seat,
   type ServerEvent,
 } from '@campfire/shared';
 
@@ -27,7 +37,17 @@ const ORIGIN = 'http://game.test';
 const PATIENCE = 5000;
 const MOMENT = 200;
 /** Where players connect from. */
-const HOMES = { home: '192.0.2.1', elsewhere: '192.0.2.2' };
+const HOMES = {
+  home: '192.0.2.1',
+  elsewhere: '192.0.2.2',
+  busy: '192.0.2.3',
+  guesser: '192.0.2.4',
+  school: '192.0.2.5',
+  // Two networks of one home, and what a proxy that hides everyone would say
+  upstairs: '2001:db8:1:200::1',
+  downstairs: '2001:db8:1:2ff::1',
+  hidden: '172.18.0.1',
+};
 
 /** With headers, which only Bun's own has. */
 const Connection = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
@@ -60,6 +80,7 @@ describe.skipIf(!url)('the server', () => {
         DISCORD_CLIENT_SECRET: 'secret',
         DEVELOPERS: 'dev',
         SESSIONS_EVERY: String(MOMENT),
+        UNSURE_EVERY: String(MOMENT),
         LIVEKIT_URL: `ws://127.0.0.1:${voices.port}`,
         LIVEKIT_API_KEY: 'key',
         LIVEKIT_API_SECRET: 'a-secret-that-is-long-enough-for-it',
@@ -119,10 +140,16 @@ describe.skipIf(!url)('the server', () => {
     'X-Forwarded-For': HOMES[home],
     ...(who && { Cookie: `session=${who.session}` }),
   });
-  async function ask(who: Someone | null, method: string, path: string, body?: unknown) {
+  async function ask(
+    who: Someone | null,
+    method: string,
+    path: string,
+    body?: unknown,
+    home: keyof typeof HOMES = 'home',
+  ) {
     const response = await fetch(new URL(`/api/${path}`, address), {
       method,
-      headers: headersOf(who),
+      headers: headersOf(who, home),
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     return { status: response.status, body: (await response.json()) as unknown };
@@ -216,6 +243,131 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [there, inTheMenu]) close();
   });
 
+  test('whoever comes while the database is away is a guest until it is back, and then who they are', async () => {
+    const anna = await person('anna');
+    await sql`ALTER TABLE sessions RENAME TO away`;
+    const [early, guest] = [await connect(anna), await connect(null)];
+    try {
+      await early.join(null);
+      await guest.join(null);
+      // Sent back now, they would come again and again
+      await Bun.sleep(3 * MOMENT);
+      expect([early.seen.closed, guest.seen.closed]).toEqual([null, null]);
+    } finally {
+      await sql`ALTER TABLE away RENAME TO sessions`;
+    }
+    await until(() => early.seen.closed !== null);
+    expect([early.seen.closed, guest.seen.closed]).toEqual([CLOSE_AGAIN, null]);
+    const again = await connect(anna);
+    await again.join(null);
+    await Bun.sleep(3 * MOMENT);
+    expect(again.seen.closed).toBeNull();
+    for (const { close } of [guest, again]) close();
+  });
+
+  test('nobody finds a camp by trying codes, and whoever was at one gets back to it', async () => {
+    const code = await makeCamp(await person('anna'));
+    const joins = (camp: string | null, was?: string) =>
+      ({ type: 'join', name: 'Guest', look: randomLook(), camp, browser: null, ...(was && { was }) }) as const;
+    const look = async (camp: string, home: keyof typeof HOMES = 'guesser') =>
+      (await ask(null, 'GET', `camps/${camp}`, undefined, home)).status;
+    const there = await connect(null, 'guesser');
+    const player = await there.join(code);
+
+    // An old link is only one of them, however often it's followed, and what can't be a code is none
+    const old = newCode();
+    for (let i = 0; i < 20; i++) expect([await look(old), await look('nowhere')]).toEqual([404, 404]);
+    const wrong = await connect(null, 'guesser');
+    wrong.does(joins(newCode()));
+    await until(() => wrong.seen.closed !== null);
+    expect([wrong.seen.closed, wrong.get('measure')]).toEqual([CLOSE_GONE, []]);
+    // Also not with many at once
+    const answers = await Promise.all(Array.from({ length: 40 }, () => look(newCode())));
+    expect(answers.filter((status) => status === 404)).toHaveLength(8);
+    expect(answers.filter((status) => status === 429)).toHaveLength(32);
+
+    // Which one is right isn't told either
+    expect([await look(code), await look(code, 'elsewhere'), await look(newCode(), 'elsewhere')]).toEqual([
+      429, 200, 404,
+    ]);
+    for (const event of [joins(code), joins(newCode()), joins(newCode(), player)]) {
+      const one = await connect(null, 'guesser');
+      one.does(event);
+      await until(() => one.seen.closed !== null);
+      expect([one.seen.closed, one.get('welcome')]).toEqual([CLOSE_BANNED, []]);
+      expect(one.get('measure')[0]).toMatchObject({ measure: 'game', reason: 'other', lifted: false });
+      expect(one.get('measure')[0]?.note).toContain('camp codes');
+    }
+    // Before the server knows that they are gone, and after
+    there.close();
+    for (const event of [joins(code, player), joins(null)]) {
+      const one = await connect(null, 'guesser');
+      one.does(event);
+      await until(() => one.get('welcome').length > 0);
+      one.close();
+    }
+  });
+
+  test('guests from one place leave room for everyone else, and whoever has an account gets in with them', async () => {
+    const someone = () => crypto.randomUUID().replaceAll('-', '');
+    const browsers = Array.from({ length: 40 }, someone);
+    const come = async (browser: string, was?: string, home: keyof typeof HOMES = 'school', who?: Someone) => {
+      const one = await connect(who ?? null, home);
+      one.does({ type: 'join', name: 'Guest', look: randomLook(), camp: null, browser, ...(was && { was }) });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return { ...one, browser, you: one.get('welcome')[0]?.you };
+    };
+    // Also not all at once
+    const all = await Promise.all(browsers.map((browser) => come(browser)));
+    const [there, others] = [all.filter(({ you }) => you), all.filter(({ you }) => !you)];
+    expect(there).toHaveLength(20);
+    for (const { seen, get } of others) {
+      expect(seen.closed).toBe(CLOSE_BANNED);
+      expect(get('measure')[0]).toMatchObject({ measure: 'game', reason: 'other', lifted: false });
+      expect(get('measure')[0]?.note).toContain('Sign in');
+    }
+    const anna = await come(someone(), undefined, 'school', await person('anna'));
+    const guest = await come(someone(), undefined, 'elsewhere');
+    // Who lost the connection has their place, and only one
+    const [first] = there;
+    const back = await come(first?.browser ?? '', first?.you);
+    const late = await come(someone());
+    expect([anna, guest, back, late].map(({ you }) => Boolean(you))).toEqual([true, true, true, false]);
+    // They are all still welcome at another camp, and here once there's room
+    const own = await connect(null, 'school');
+    await own.join(await makeCamp(await person('ben')));
+    back.close();
+    await Bun.sleep(MOMENT);
+    const next = await come(someone());
+    expect(next.you).toBeString();
+    for (const { close } of [...there, anna, guest, own, next]) close();
+    await Bun.sleep(MOMENT);
+  });
+
+  test('all networks of a home share its places for guests, and nobody shares any where everyone may seem to be', async () => {
+    const come = async (home: keyof typeof HOMES) => {
+      const one = await connect(null, home);
+      const browser = crypto.randomUUID().replaceAll('-', '');
+      one.does({ type: 'join', name: 'Guest', look: randomLook(), camp: null, browser });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return { ...one, isIn: one.get('welcome').length > 0 };
+    };
+    const many = (home: keyof typeof HOMES, count: number) =>
+      Promise.all(Array.from({ length: count }, () => come(home)));
+    const family = [...(await many('upstairs', 15)), ...(await many('downstairs', 15))];
+    const hidden = await many('hidden', 25);
+    expect([family, hidden].map((all) => all.filter(({ isIn }) => isIn).length)).toEqual([20, 25]);
+    for (const { close } of [...family, ...hidden]) close();
+    await Bun.sleep(MOMENT);
+
+    // Nor does someone who tries codes there keep the others from their camps
+    const code = await makeCamp(await person('anna'));
+    const look = async (camp: string) => (await ask(null, 'GET', `camps/${camp}`, undefined, 'hidden')).status;
+    const answers = await Promise.all(Array.from({ length: 40 }, () => look(newCode())));
+    expect(answers.every((status) => status === 404)).toBe(true);
+    expect(await look(code)).toBe(200);
+  });
+
   test('what someone writes in the first moment counts like everything else', async () => {
     const [dev, anna, ben, cleo] = [
       await person('dev'),
@@ -252,6 +404,111 @@ describe.skipIf(!url)('the server', () => {
     // It's for this address too, and so for the guests of the other tests
     expect((await ask(dev, 'DELETE', `moderation/measures/${measures[0]?.id}`)).status).toBe(200);
     for (const { close } of [annas, again, cleos]) close();
+  });
+
+  test('whoever is blocked gets no seat across from those who blocked them, and no snowball of theirs hits', async () => {
+    const [dev, anna, ben, cleo] = [
+      await person('dev'),
+      await person('anna'),
+      await person('ben'),
+      await person('cleo'),
+    ];
+    const lines = [await connect(dev), await connect(anna), await connect(ben), await connect(cleo)] as const;
+    const [devs, annas, bens, cleos] = lines;
+    const land = new Land(landOf(EVERYONES_CAMP));
+    const table = tablesOn(land.props).findIndex(({ shape }) => GAMES[shape] === 'ticTacToe');
+    const poseAt = (x: number, z: number) => ({ x, y: land.floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true });
+    const bySeat = (seat: Seat) => {
+      const { x, z } = seatAt(tablesOn(land.props)[table]!, seat);
+      return poseAt(x, z);
+    };
+    const come = async ({ does, get }: (typeof lines)[number], name: string, at: ReturnType<typeof poseAt>) => {
+      does({ type: 'join', name, look: randomLook(), camp: null, browser: null, at });
+      await until(() => get('welcome').length > 0);
+      return get('welcome')[0]?.you ?? '';
+    };
+    await devs.join(null);
+    const she = await come(annas, 'anna', bySeat(0));
+    const he = await come(bens, 'ben', bySeat(1));
+    const other = await come(cleos, 'cleo', bySeat(1));
+    await Bun.sleep(MOMENT);
+    expect((await ask(anna, 'POST', 'blocks', { player: he })).status).toBe(200);
+
+    annas.does({ type: 'sit-down', table, seat: 0, game: 'ticTacToe' });
+    await until(() => bens.get('table').length > 0);
+    bens.does({ type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
+    // It tells him who sits there, so that his game doesn't believe that he does
+    await until(() => bens.get('table').length === 2);
+    expect(bens.get('table')[1]).toMatchObject({ table, state: { seats: [she, null], moves: null } });
+    expect(annas.get('table')).toHaveLength(1);
+    cleos.does({ type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
+    await until(() => annas.get('table').length === 2);
+    expect(annas.get('table')[1]).toMatchObject({ table, state: { seats: [she, other], moves: [] } });
+    // Nor the other way around
+    for (const { does } of [annas, cleos]) does({ type: 'get-up' });
+    bens.does({ type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
+    await until(() => annas.get('table').at(-1)?.state.seats[1] === he);
+    const [hers, his] = [annas.get('table').length, bens.get('table').length];
+    annas.does({ type: 'sit-down', table, seat: 0, game: 'ticTacToe' });
+    await until(() => annas.get('table').length > hers);
+    expect(annas.get('table').at(-1)?.state.seats).toEqual([null, he]);
+    expect(bens.get('table')).toHaveLength(his);
+    bens.does({ type: 'get-up' });
+
+    // The one who throws it says whom it hits, and everyone else sees it fly on if that's nobody
+    devs.does({ type: 'season', change: 'winter' });
+    const spots = Array.from({ length: 900 }, (_, i) => poseAt((i % 30) * 2 - 30, Math.floor(i / 30) * 2 - 30));
+    const snowy = spots.find((spot) => hasSnow(land, 'winter', spot) && land.near(spot.x, spot.z).length === 0)!;
+    const from = { x: snowy.x, y: snowy.y + SNOWBALL.high, z: snowy.z };
+    const velocity = { x: 0, y: 1, z: SNOWBALL.speed * 0.9 };
+    for (const { close } of [annas, bens, cleos]) close();
+    const [ben2, cleo2, anna2] = [await connect(ben), await connect(cleo), await connect(anna)];
+    await come(ben2, 'ben', snowy);
+    await come(cleo2, 'cleo', snowy);
+    const target = await come(anna2, 'anna', poseAt(snowy.x, snowy.z + 5));
+    await Bun.sleep(MOMENT);
+    for (const line of [ben2, cleo2]) {
+      line.does({ type: 'snowball' });
+      line.does({ type: 'throw', from, velocity });
+    }
+    await until(() => anna2.get('throw').length === 2);
+    await Bun.sleep(600);
+    for (const line of [ben2, cleo2]) line.does({ type: 'splat', to: target });
+    await until(() => anna2.get('splat').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(anna2.get('splat').map(({ id }) => id)).toEqual([cleo2.get('welcome')[0]?.you ?? '']);
+    devs.does({ type: 'season', change: 'go' });
+    await Bun.sleep(MOMENT);
+    for (const { close } of [devs, ben2, cleo2, anna2]) close();
+  }, 15_000);
+
+  test("whoever can't write can't roll a die or flip a coin either, and hears why", async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const [annas, bens] = [await connect(anna), await connect(ben)];
+    await annas.join(null);
+    const player = await bens.join(null);
+    await Bun.sleep(MOMENT);
+    bens.does({ type: 'roll', of: 'coin' });
+    await until(() => annas.get('roll').length === 1);
+    const ban = { player, measure: 'chat', reason: 'spam', note: '', hours: 1 };
+    expect((await ask(dev, 'POST', 'moderation/measures', ban)).body).toEqual({ result: 'done' });
+    await until(() => bens.get('measure').length === 1);
+    for (const of of ['dice', 'coin', 'dice'] as const) bens.does({ type: 'roll', of });
+    await until(() => bens.get('measure').length === 2);
+    expect(bens.get('measure')[1]).toMatchObject({ measure: 'chat', reason: 'spam', lifted: false });
+    // Nor before it's clear who they are
+    bens.close();
+    const again = await connect(ben);
+    again.does({ type: 'join', name: 'ben', look: randomLook(), camp: null, browser: null });
+    again.does({ type: 'roll', of: 'dice' });
+    annas.does({ type: 'roll', of: 'dice' });
+    await until(() => annas.get('roll').length > 1 && again.get('measure').length > 0);
+    await Bun.sleep(MOMENT);
+    expect(annas.get('roll').map(({ name }) => name)).toEqual(['ben', 'anna']);
+    expect(bens.get('measure')).toHaveLength(2);
+    const { measures } = (await ask(dev, 'GET', 'moderation')).body as { measures: { id: string }[] };
+    expect((await ask(dev, 'DELETE', `moderation/measures/${measures[0]?.id}`)).status).toBe(200);
+    for (const { close } of [annas, again]) close();
   });
 
   test('nobody gets a line with a hateful word, wherever it was written, and whoever wrote it hears why', async () => {
@@ -320,7 +577,9 @@ describe.skipIf(!url)('the server', () => {
     for (const text of ['n i g g a', 'nig', 'ger', 'sorry']) cleos.does({ type: 'chat', text });
     await until(() => annas.get('chat').length === 2);
     expect(annas.get('chat').map(({ text }) => text)).toEqual(['nig', 'sorry']);
-    expect(cleos.get('announcement').map(({ text }) => text)).toEqual([told, told]);
+    // It says so, as a real announcement sounds different
+    const refusal = { type: 'announcement' as const, text: told, failed: true as const };
+    expect(cleos.get('announcement')).toEqual([refusal, refusal]);
     expect(cleos.get('measure')).toEqual([]);
     // Also not from a developer, who may quote it but not to everyone
     const devs = await connect(dev);
@@ -403,9 +662,9 @@ describe.skipIf(!url)('the server', () => {
       guest.close();
     };
     // Until nobody hears them anymore, which must happen
-    for (let round = 0, before = -1; round < 80 && annas.get('chat').length > before; round++) {
+    for (let round = 0, before = -1; round < 320 && annas.get('chat').length > before; round++) {
       before = annas.get('chat').length;
-      await Promise.all(Array.from({ length: 40 }, again));
+      await Promise.all(Array.from({ length: 10 }, again));
     }
     // Whoever is stopped is told, and nobody else is stopped, also not at the same address
     const [guest, bens, other] = [
@@ -456,6 +715,33 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(MOMENT);
     expect(bens.get('whisper-gone')).toHaveLength(6);
     for (const { close } of [annas, bens]) close();
+  });
+
+  test('nobody sends so much that the server only has time for them, and no player gets near that', async () => {
+    const one = await connect(null, 'busy');
+    await one.join(null);
+    // All of what a game sends in half a minute, when its line was stuck
+    for (let i = 0; i < 600; i++) one.does({ type: 'ping' });
+    await until(() => one.get('pong').length === 600);
+    for (let i = 0; i < 5000; i++) one.does({ type: 'ping' });
+    await Bun.sleep(MOMENT * 5);
+    // Those that are earned back meanwhile count as well
+    expect(one.get('pong').length).toBeLessThan(2500);
+
+    const other = await connect(null, 'busy');
+    await other.join(null);
+    for (let i = 0; i < 300; i++) other.does({ type: 'chat', text: 'n i g g a' });
+    other.does({ type: 'ping' });
+    await until(() => other.get('pong').length === 1);
+    // Each one that was looked through is answered
+    expect(other.get('announcement').length).toBeGreaterThanOrEqual(40);
+    expect(other.get('announcement').length).toBeLessThan(60);
+    // They are still there, and heard again after a moment
+    await Bun.sleep(1000);
+    other.does({ type: 'chat', text: 'sorry' });
+    await until(() => other.get('chat').length === 1);
+    expect([one.seen.closed, other.seen.closed]).toEqual([null, null]);
+    for (const { close } of [one, other]) close();
   });
 
   test('whoever signs out is a guest from then on, also on the connection that they had', async () => {
@@ -747,6 +1033,36 @@ describe.skipIf(!url)('the server', () => {
     // Nobody goes on being unseen who doesn't look after the game anymore
     expect(await passes(() => ask(dev, 'DELETE', `moderation/game-moderators/${mod.id}`))).toEqual([seen]);
     for (const { close } of [mods, annas]) close();
+  });
+
+  test('whoever lost the connection is back for the others, but nobody who was sent out', async () => {
+    const [dev, anna, ben] = [await person('dev'), await person('anna'), await person('ben')];
+    const annas = await connect(anna);
+    await annas.join(null);
+    const joins = { type: 'join' as const, name: 'ben', look: randomLook(), camp: null, browser: 'be'.repeat(16) };
+    /** Whether the others hear that he is back. */
+    const comes = async (was?: string) => {
+      const bens = await connect(ben);
+      const { length } = annas.get('joined');
+      bens.does({ ...joins, was });
+      await until(() => annas.get('joined').length > length);
+      const { player, isBack } = annas.get('joined')[length] ?? {};
+      return { bens, id: player?.id ?? '', isBack: isBack === true };
+    };
+    const first = await comes();
+    first.bens.close();
+    await until(() => annas.get('left').length === 1);
+    const second = await comes(first.id);
+    // Before the server has noticed that the other line is gone
+    const third = await comes(second.id);
+    expect([first.isBack, second.isBack, third.isBack]).toEqual([false, true, true]);
+    await Bun.sleep(MOMENT);
+    const kick = { player: third.id, measure: 'kick', reason: 'spam', note: '', hours: null };
+    expect((await ask(dev, 'POST', 'moderation/measures', kick)).body).toEqual({ result: 'done' });
+    await until(() => annas.get('left').some(({ id }) => id === third.id));
+    const fourth = await comes(third.id);
+    expect(fourth.isBack).toBe(false);
+    for (const { close } of [annas, fourth.bens]) close();
   });
 
   test('whoever is sent out has the time to read why, and is gone for everyone at once', async () => {

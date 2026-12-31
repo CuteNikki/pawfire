@@ -4,7 +4,7 @@ extends UiView
 
 var _is_open := false
 
-func mounted() -> void: watch(&"players", &"pings", &"friends", &"party", &"channels", &"muted", &"account", &"volumes")
+func mounted() -> void: watch(&"players", &"pings", &"friends", &"party", &"channels", &"muted", &"account", &"volumes", &"ghost")
 
 func _open(on: bool) -> void:
 	_is_open = on
@@ -22,6 +22,8 @@ func _actions(id: String, name: String) -> Variant:
 	var state := UiState.the
 	var relation := Ui.game.relation_to(id)
 	var asked := Wheels.party_ask(id)
+	# They'd learn from it that the player is there
+	var is_unseen: bool = state.ghost.hidden
 	var theirs: Variant = state.players[id].role
 	var mine: Variant = state.my_role() if state.my_role() else null
 	var rank := state.camp_rank()
@@ -31,8 +33,8 @@ func _actions(id: String, name: String) -> Variant:
 	var may_pick := rank == CampTeam.OWNER and is_helping != null
 	return H.column([
 		People.buttons([
-			People.small(&"user-plus", Wheels.RELATIONS[relation][0], _does.bind(Ui.game.ask_player.bind(id, name)), { &"is_off": Wheels.RELATIONS[relation][1] }),
-			People.small(&"headset", asked if asked else "Invite to party", _does.bind(Ui.game.invite_to_party.bind(id, name)), { &"is_off": asked != "" or relation == "blocked" }),
+			People.small(&"user-plus", Wheels.RELATIONS[relation][0], _does.bind(Ui.game.ask_player.bind(id, name)), { &"is_off": Wheels.RELATIONS[relation][1] or is_unseen }),
+			People.small(&"headset", asked if asked else "Invite to party", _does.bind(Ui.game.invite_to_party.bind(id, name)), { &"is_off": asked != "" or relation == "blocked" or is_unseen }),
 			People.small(&"undo-2", "Unblock", _does.bind(Ui.game.unblock_player.bind(id, name))) if relation == "blocked" else null if theirs else People.small(&"ban", "Block", _asks("block", id, name)),
 			People.small(&"flag", "Report", _asks("report", id, name)),
 			People.small(&"door-open", "Send out", _asks("send-out", id, name)) if may_send else null,

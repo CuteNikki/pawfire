@@ -29,7 +29,7 @@ instance uniform vec3 right_elbow : instance_index(11);
 instance uniform vec3 right_paw : instance_index(12);
 // The middle of a short tail below a cape, and how thick it is. All 0 for a long one, which gets out of the way by itself.
 instance uniform vec4 short_tail : instance_index(13);
-// How far the legs have moved from how they were made, from 0 to 1: see `outline.gdshader`
+// How far the legs have moved from how they were made, from 0 to 1: see `outline.gdshaderinc`
 instance uniform float legs_moved : instance_index(14);
 
 // Where an end begins below the knot, and where it's all loose

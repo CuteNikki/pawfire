@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
 // The water all around the island and in its river, which are both as high: sea.ts of Pawfire
 #include "res://game/island/water.gdshaderinc"
+#include "res://game/sky/lamplight.gdshaderinc"
 
 // So deep that no waves break there, in metres
 const float CALM = 3.0;
@@ -85,6 +86,8 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.05, 0.09, depth + (ripple - 1.0) * 0.07);
 	float white = max(line * 0.75, edge);
 	color = mix(under_clouds(color), FOAM, white) * daylight;
+	// Its corners are much too far apart for this, so it's only worked out where there's foam
+	if (white > 0.0) color += FOAM * lamplight_in_water(vec3(spot.x, 0.0, spot.y)) * white;
 	color += aurora_in(vec3(spot.x, 0.0, spot.y), CAMERA_POSITION_WORLD) * (1.0 - white);
 
 	ALBEDO = over_all(color, away);

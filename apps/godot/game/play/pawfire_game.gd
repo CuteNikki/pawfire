@@ -11,6 +11,8 @@ const BUZZ := 180
 const DELAY_EVERY := 2000
 # How long a picture from Discord may take, in seconds
 const TIMEOUT := 20.0
+# And when to ask for it again if nobody answered
+const PICTURE_AGAIN := 15.0
 const UNHEARD := "This may not have arrived: \"%s\""
 const UNHEARD_BY := "This may not have reached %s: \"%s\""
 const TOO_QUICK := "That's a lot at once. Try again in a moment."
@@ -22,6 +24,8 @@ var world: Object
 var _asked_delay_at := -DELAY_EVERY
 # By their addresses, null while they are on their way or if there are none
 var _pictures := {}
+# Who wants to hear once one is there, by the same
+var _waits_for := {}
 
 func _init(its_session: Session, its_world: Object = null) -> void:
 	session = its_session
@@ -97,26 +101,36 @@ func download_data() -> String: return await session.accounts.download_data()
 func change_privacy(changes: Dictionary) -> bool: return await session.accounts.change_privacy(changes)
 
 func picture_at(address: String, then: Callable) -> Texture2D:
-	if _pictures.has(address): return _pictures[address]
-	_pictures[address] = null
-	_fetch_picture(address, then)
+	if _pictures.get(address): return _pictures[address]
+	var all: Array = _waits_for.get_or_add(address, [])
+	if then not in all: all.append(then)
+	if not _pictures.has(address):
+		_pictures[address] = null
+		_fetch_picture(address)
 	return null
 
 # Not with the session's own `Api`, as nobody else gets to see who is signed in here
-func _fetch_picture(address: String, then: Callable) -> void:
+func _fetch_picture(address: String) -> void:
 	var request := HTTPRequest.new()
 	# The browser has unpacked what comes already
 	request.accept_gzip = not OS.has_feature("web")
 	request.timeout = TIMEOUT
 	session.add_child(request)
-	if request.request(address) == OK:
-		var answer: Array = await request.request_completed
-		var image := Image.new()
-		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == HTTPClient.RESPONSE_OK and image.load_png_from_buffer(answer[3]) == OK:
-			image.generate_mipmaps()
-			_pictures[address] = ImageTexture.create_from_image(image)
-			if then.is_valid(): then.call()
+	var answer: Array = [HTTPRequest.RESULT_CANT_CONNECT]
+	if request.request(address) == OK: answer = await request.request_completed
 	request.queue_free()
+	if answer[0] == HTTPRequest.RESULT_SUCCESS:
+		var image := Image.new()
+		if answer[1] != HTTPClient.RESPONSE_OK or image.load_png_from_buffer(answer[3]) != OK: return
+		image.generate_mipmaps()
+		_pictures[address] = ImageTexture.create_from_image(image)
+	else:
+		# Nobody answered, such as right after the computer woke up. Whoever still shows it asks once more.
+		await session.get_tree().create_timer(PICTURE_AGAIN).timeout
+		_pictures.erase(address)
+	var all: Array = _waits_for[address]
+	_waits_for.erase(address)
+	for then: Callable in all: if then.is_valid(): then.call()
 
 # --- Friends
 func read_friends() -> void: session.friend_calls.read()

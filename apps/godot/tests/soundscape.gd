@@ -24,10 +24,10 @@ func run() -> void:
 	is_equal(heard, [&"whisper"], "what someone offers to the player")
 	heard.clear()
 	session.sounds.play_for({ type = "camp-moderator", id = "ben", on = true })
-	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = false, camp = "Cozy" })
-	is_equal(heard, [], "someone else helps the owner, or the player doesn't anymore")
+	is_equal(heard, [], "someone else helps the owner")
 	session.sounds.play_for({ type = "camp-moderator", id = "ada", on = true, camp = "Cozy" })
 	is_equal(heard, [&"friendly"], "the player does")
+	await _hears_the_game(session)
 	Settings.change({ &"menu_volume": 40, &"hears_until": 30, &"silenced": [&"rain"] })
 	await process_frame
 	is_equal([Sounds.the().settings.menu_volume, soundscape.voice._settings.hears_until, Sounds.the().is_silenced(&"rain")], [40, 30, true], "settings")
@@ -38,6 +38,23 @@ func run() -> void:
 	_next_game(session)
 	_hug(session)
 	session.free()
+
+# What the game itself says sounds like what others want or do, and only what the player has to notice
+func _hears_the_game(session: Session) -> void:
+	var news := { name = "Cat", by = "Bee", look = session.look }
+	for one: Array in [
+		[{ type = "reports", open = 1, news = news }, &"asked"], [{ type = "reports", open = 1, news = null }, &""],
+		[{ type = "announcement", text = "Good evening" }, &"asked"], [{ type = "announcement", text = "That message wasn't sent", failed = true }, &"wrong"],
+		[{ type = "role", id = "ada", role = "moderator", isNew = true }, &"friendly"], [{ type = "role", id = "ada", role = null, isNew = true }, &"left"],
+		[{ type = "role", id = "ben", role = "moderator" }, &""], [{ type = "camp-moderator", id = "ada", on = false, camp = "Cozy" }, &"left"],
+		[{ type = "game-moderator", on = true }, &"friendly"], [{ type = "game-moderator", on = false }, &"left"],
+		[{ type = "measure", measure = "chat", lifted = true }, &"friendly"], [{ type = "measure", measure = "chat", lifted = false }, &""],
+	]:
+		await create_timer(0.1).timeout
+		heard.clear()
+		session.sounds.play_for(one[0])
+		is_equal(heard, [one[1]] if one[1] else [], "%s" % one[0])
+	heard.clear()
 
 # Open arms are heard once, whether the "Hug?" that goes with them gets there or not
 func _hug(session: Session) -> void:
@@ -74,8 +91,8 @@ func _company(session: Session) -> void:
 		session.sounds.play_for(event)
 		session.updates.apply(event)
 		return sounds.duplicate()
-	var comes := func(id: String, number: int) -> Array[StringName]:
-		return hear.call({ type = "joined", player = { id = id, number = number, name = id, look = { species = "cat" }, pose = { x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, speed = 0.0, grounded = true, low = 0 } } })
+	var comes := func(id: String, number: int, is_back := false) -> Array[StringName]:
+		return hear.call({ type = "joined", isBack = is_back, player = { id = id, number = number, name = id, look = { species = "cat" }, pose = { x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, speed = 0.0, grounded = true, low = 0 } } })
 	is_equal(comes.call("ben", 1), [], "a stranger comes")
 	is_equal(hear.call({ type = "left", id = "ben" }), [], "and leaves")
 	is_equal(comes.call("cleo", 2), [], "someone else comes")
@@ -84,7 +101,12 @@ func _company(session: Session) -> void:
 	session.update({ friends = { friends = [{ id = "f", player = "cleo", isOnline = true }] } })
 	is_equal(sounds, [&"joined"], "which is only heard once")
 	session.update({ friends = { friends = [{ id = "f", player = null }] } })
-	is_equal(hear.call({ type = "left", id = "cleo" }), [&"left"], "and leaves, also if that's known already")
+	var stays_away := func() -> Array[StringName]:
+		sounds.clear()
+		session.comings.step(ServerClock.here() + Comings.BACK_WITHIN)
+		return sounds.duplicate()
+	hear.call({ type = "left", id = "cleo" })
+	is_equal(stays_away.call(), [&"left"], "and leaves, also if that's known already")
 	session.update({ party = { members = [{ id = "m", player = "dan" }] } })
 	is_equal(comes.call("dan", 3), [&"joined"], "someone of the party")
 	session.arrivals = {}
@@ -94,6 +116,30 @@ func _company(session: Session) -> void:
 	is_equal(sounds, [], "whoever was there before the player")
 	session.camp = { about = { code = "abc" } }
 	is_equal(comes.call("eve", 4), [&"joined"], "anyone at a camp of one's own")
+	var lines := func() -> Array: return session.chat.lines.slice(-2).map(func(line: Dictionary) -> String: return line.tone)
+	is_equal(lines.call()[-1], "joined", "with a line")
+	session.chat.clear()
+	# A bad connection
+	var all: Array[StringName] = []
+	for i in 14:
+		all += hear.call({ type = "left", id = "eve" })
+		session.comings.step(ServerClock.here() + Comings.BACK_WITHIN / 2)
+		all += comes.call("eve", 4, true)
+	is_equal([all, stays_away.call(), lines.call()], [[], [], []], "but nobody hears or reads of a moment away")
+	is_equal(hear.call({ type = "left", id = "eve" }), [], "nor right away that they left")
+	is_equal([stays_away.call(), lines.call()], [[&"left"], ["left"]], "only once they stay away")
+	is_equal([comes.call("eve", 4), lines.call()], [[&"joined"], ["left", "joined"]], "and after that, they come anew")
+	# Sent out and back at once, or as someone who looks like them, or with an older server
+	session.chat.clear()
+	hear.call({ type = "left", id = "eve" })
+	is_equal([comes.call("eve", 4), lines.call()], [[&"left", &"joined"], ["left", "joined"]], "whoever didn't lose the connection comes anew, in that order")
+	# With another name, and whoever stays is never the one who left last
+	session.chat.clear()
+	hear.call({ type = "left", id = "eve" })
+	is_equal([comes.call("flo", 5, true), lines.call(), stays_away.call()], [[&"left", &"joined"], ["left", "joined"], []], "nobody left after someone came")
+	hear.call({ type = "left", id = "flo" })
+	session.clear_camp()
+	is_equal(stays_away.call(), [], "at another camp, nobody hears of it")
 
 func interface() -> void:
 	var after := func(names: Array) -> Array[StringName]:

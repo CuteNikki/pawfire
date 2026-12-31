@@ -56,6 +56,8 @@ const FAR := Sea.ENDS
 
 # The sideways part of a drag goes here instead, in radians, to turn something else than the camera
 signal spun(angle: float)
+# The player came closer or went further away
+signal zoomed
 
 var camera := Camera3D.new()
 var yaw := 0.0
@@ -218,6 +220,7 @@ func zoom(factor: float) -> void:
 	was_zoomed = true
 	_goes.z = 0.0
 	distance = clampf(distance * pow(factor, 1.0 if spins else zoom_speed), closest, furthest)
+	zoomed.emit()
 
 # Goes straight to where it is headed, without the glide
 func snap(target: Vector3) -> void:

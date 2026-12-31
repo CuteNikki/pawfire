@@ -54,6 +54,8 @@ var address: String
 var headers: PackedStringArray
 var line: Line
 var tries := 0
+# Whether it has ended, and isn't tried again
+var is_over := false
 # When to try again, or 0
 var retry_at := 0.0
 var was_welcomed := false
@@ -109,6 +111,7 @@ func delay() -> float: return line.delay() if line else -1.0
 func close() -> void:
 	retry_at = 0
 	patience_ends_at = 0
+	is_over = true
 	if line: line.close()
 	line = null
 	_tell_unheard()
@@ -122,6 +125,7 @@ func _tell_unheard() -> void:
 
 func open() -> void:
 	retry_at = 0
+	is_over = false
 	has_greeted = false
 	line = Line.new()
 	signs = 0

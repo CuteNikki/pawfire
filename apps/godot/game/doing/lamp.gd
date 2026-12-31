@@ -154,7 +154,7 @@ func reach(seconds: float, has_no_paws := false) -> void:
 
 # After the animal has moved
 func update(seconds: float) -> void:
-	visible = _drawn > 0.1 and _animal.is_visible_in_tree()
+	visible = _drawn > 0.1 and _animal.is_in_sight()
 	light.glow = Poses.smooth(LIGHTS_UP, 1.0, _drawn)
 	if _drawn == 0.0:
 		_before = Vector3.INF

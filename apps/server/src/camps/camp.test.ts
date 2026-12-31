@@ -223,6 +223,21 @@ test('another island takes everyone back to the fire', () => {
   expect([owned.land.size, owned.land.seed]).toEqual(['small', 77]);
 });
 
+test('on another island, those who are there hear what is at its tables', () => {
+  const about = { ...EVERYONES_CAMP, code: 'ABC', island: 'small' as const, seed: 77 };
+  const owned = new Camp(() => 0, undefined, undefined, about, { account: 'mia' });
+  const inbox: ServerEvent[] = [];
+  const send = (event: ServerEvent) => void inbox.push(structuredClone(event));
+  owned.join('mia', { type: 'join', name: 'mia', look: randomLook(), camp: 'ABC', browser: null }, send, 'mia');
+  expect(inbox).toMatchObject([{ type: 'welcome', tables: [] }]);
+  const { code: _, ...details } = { ...EVERYONES_CAMP, size: 4 as const };
+  owned.handle('mia', { type: 'details', details });
+  const seats = [null, null];
+  const heard = tablesOn(land.props).map((_prop, table) => ({ type: 'table', table, state: { seats, moves: null } }));
+  expect(heard.length).toBeGreaterThan(0);
+  expect(inbox.slice(1)).toMatchObject([{ type: 'about', about: { seed: land.seed } }, ...heard, { type: 'correct' }]);
+});
+
 test('a teleport is undone and nobody else sees it', () => {
   const { camp, clock, join } = setup();
   const anna = join('anna');
@@ -612,6 +627,43 @@ describe('at a table', () => {
     // The board is empty again once nobody is there
     camp.handle('anna', { type: 'get-up' });
     expect(cleo.at(-1)).toMatchObject({ state: emptyTable('ticTacToe') });
+  });
+
+  test('only someone who lost the connection is back, and only as who they were', () => {
+    const { camp, clock, join } = setup();
+    const anna = join('anna');
+    const look = randomLook();
+    let count = 0;
+    /** Ben goes, and comes as another one. Whether the others hear that he is back. */
+    const isBack = (isLost: boolean, more = {}, after = 1000) => {
+      const was = `ben${count++}`;
+      const event = { type: 'join' as const, name: 'ben', look, camp: null, browser: 'browser of ben' };
+      camp.join(was, event, () => {});
+      camp.leave(was, isLost);
+      clock.now += after;
+      camp.join(`ben${count}`, { ...event, was, ...more }, () => {});
+      const last = anna.at(-1);
+      camp.leave(`ben${count++}`);
+      return last?.type === 'joined' && last.isBack === true;
+    };
+    expect(isBack(true)).toBe(true);
+    // Sent out
+    expect(isBack(false)).toBe(false);
+    expect(isBack(true, {}, 60_000)).toBe(false);
+    // Nobody hears who that was
+    expect(isBack(true, { name: 'bert' })).toBe(false);
+    expect(isBack(true, { look: { ...look, fur: '#123456' } })).toBe(false);
+    // Everyone knows his id, but not his browser's
+    expect(isBack(true, { browser: 'browser of eve' })).toBe(false);
+    expect(isBack(true, { browser: null })).toBe(false);
+    expect(isBack(true, { was: undefined })).toBe(false);
+    // Lost once and sent out after that
+    camp.join('b', { type: 'join', name: 'ben', look, camp: null, browser: 'browser of ben' }, () => {});
+    camp.leave('b', true);
+    camp.join('c', { type: 'join', name: 'ben', look, camp: null, browser: 'browser of ben' }, () => {});
+    camp.leave('c');
+    camp.join('d', { type: 'join', name: 'ben', look, camp: null, browser: 'browser of ben', was: 'b' }, () => {});
+    expect(anna.at(-1)).toEqual({ type: 'joined', player: expect.objectContaining({ id: 'd' }) });
   });
 
   test('someone who lost the connection can go on, but only for a while', () => {
@@ -1241,7 +1293,7 @@ describe('those who look after the game', () => {
     const [dev] = [join('dev', 'developer'), join('mod', 'moderator'), join('anna')];
     const edits: CampEdit[] = [];
     camp.onEdit = (_by, all) => void edits.push(...all);
-    const { code: _, ...details } = EVERYONES_CAMP;
+    const { code: _, ...details } = { ...EVERYONES_CAMP, size: 4 as const };
     const wanted = {
       ...details,
       name: 'The big fire',

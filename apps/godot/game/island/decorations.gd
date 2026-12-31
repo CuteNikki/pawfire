@@ -64,6 +64,8 @@ class Party:
 	# For the tree, which bends in the wind, and goes while the camera is in it
 	var of_tree: ThingPaints.Pair
 	var face: Node3D
+	# The light that falls out of its mouth
+	var spill: MeshInstance3D
 	var giving_way := GivingWay.new()
 	var moving: Array[Moving] = []
 
@@ -207,7 +209,8 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 			for prop in props: if prop.kind == &"eggTree": made.moving.append(HangingEggs.new(prop, shelf, made.paints.whole))
 		&"halloween":
 			made.face = FestiveSpots.grin(made, props, shelf)
-			made.add_child(FestiveSpots.spill(land, props))
+			made.spill = FestiveSpots.spill(land, props, &"grinningTree")
+			for one: MeshInstance3D in [FestiveSpots.spill(land, props, &"pumpkins"), made.spill]: if one: made.add_child(one)
 			var ghosts := Ghosts.new()
 			made.moving.append(ghosts)
 			await ghosts.make(land, props, shelf, pause)
@@ -222,6 +225,7 @@ static func _fade_tree(gone: float, made: Party, lights: FairyLights, first: int
 	made.of_tree.clear.set_shader_parameter(&"left_out", gone)
 	if count: lights.fade(first, count, 1.0 - gone)
 	if made.face: made.face.visible = gone < 0.5
+	if made.spill: (made.spill.material_override as ShaderMaterial).set_shader_parameter(&"left", 1.0 - gone)
 	for one in made.moving: if one is HangingEggs: one.is_gone = gone > 0.5
 
 

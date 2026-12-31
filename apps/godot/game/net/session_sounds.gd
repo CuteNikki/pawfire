@@ -1,6 +1,8 @@
 class_name SessionSounds
 extends RefCounted
-# When there is something to hear about what others do: a message, or someone who comes, goes or asks for something
+# When there is something to hear about what others do: a message, or someone who asks for something. `Comings` has who comes and goes. What the game says
+# itself sounds the same as that: `asked` when it wants something from the player, `friendly` for good news, `left` when something is over.
+# What didn't work is `wrong`, as with every line that says so.
 
 const FRIEND_SOUNDS := { asked = &"asked", invited = &"asked", accepted = &"friendly", online = &"friendly" }
 const PARTY_SOUNDS := { invited = &"asked", called = &"asked", joined = &"friendly", promoted = &"friendly", left = &"left", declined = &"left", removed = &"left", ended = &"left" }
@@ -13,7 +15,7 @@ var _hug := HugRequest.new()
 
 func _init(its_session: Session) -> void: session = its_session
 
-# What someone wrote, who came and went, and what friends and the party want, before that has changed anything
+# What someone wrote, and what friends and the party want, before that has changed anything
 func play_for(event: Dictionary) -> void:
 	var sound: Variant = null
 	var pitch := 1.0
@@ -26,9 +28,6 @@ func play_for(event: Dictionary) -> void:
 				if event.has("to") and _hug.has_words(event.id): return
 				sound = &"party_message" if event.type == "party-chat" else (&"message" if event.type in ["chat", "roll"] and not event.has("to") else &"whisper")
 				pitch = voice_of(event.name)
-		"joined", "left":
-			# There it's only about friends and the party, and nobody else is told apart
-			if not session.is_at_hub() or (event.type == "left" and session.close_here.has(event.id)): sound = StringName(event.type)
 		# Also without a whisper, as not everyone takes them
 		"emote": if event.get("to") == session.you and event.emote == "openArms" and session.friend_calls.relation_to(event.id) != "blocked":
 			_hug.opened(event.id)
@@ -46,7 +45,12 @@ func play_for(event: Dictionary) -> void:
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)
 		"party": if event.news: sound = PARTY_SOUNDS.get(event.news.kind)
 		# Only who it is about hears what the camp is called
-		"camp-moderator": if event.on and event.has("camp"): sound = &"friendly"
+		"camp-moderator": if event.has("camp"): sound = &"friendly" if event.on else &"left"
+		"role": if event.get("isNew"): sound = &"friendly" if event.role else &"left"
+		"game-moderator": sound = &"friendly" if event.on else &"left"
+		"reports": if event.news: sound = &"asked"
+		"announcement": sound = &"wrong" if event.get("failed") else &"asked"
+		"measure": if event.lifted: sound = &"friendly"
 	if sound != null: session.sound_wanted.emit(sound, pitch)
 
 # Everyone's notes are a little higher or lower than those of others, and always the same

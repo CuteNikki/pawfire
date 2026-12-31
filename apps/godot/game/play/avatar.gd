@@ -166,6 +166,7 @@ func _burn() -> void:
 		_tail_fire.light()
 	if not _tail_fire: return
 	_tail_fire.global_position = animal.tail_tip()
+	_tail_fire.layers = 1 if animal.is_in_sight() else 0
 	if _tail_fire.visible: return
 	_tail_fire.queue_free()
 	_tail_fire = null
@@ -243,7 +244,8 @@ func fade_label(away: float, is_crowded: bool, has_bubbles: bool) -> bool:
 	var names: Array = NAMES_CROWDED if is_crowded and not talks else NAMES
 	# Whoever can be heard has a name
 	var until: float = maxf(names[0], hears_until) if talks else names[0]
-	var shown := roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
+	# A name goes along with who it belongs to, but what they say stays
+	var shown := roundf(clampf((until - away) / names[1], 0.0, 1.0) * (1.0 - animal.figure.gone) * PALER) / PALER
 	if shown != _name_shown:
 		_name_shown = shown
 		tag.name_shown = shown
@@ -401,6 +403,8 @@ func _look_around(to: Pose) -> void:
 	if _is_in_fire: animal.burn()
 	# Once they are, they come up a little now and then, but not out of the water
 	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.SWIM_DEPTH - 0.005)
+	# Whoever swam a moment ago goes under right away, or they would be neither in that moment, with a paw for their torch
+	if _state.swims and to.y <= -Movement.SWIM_DEPTH: is_low = true
 	var is_sinking := not to.grounded and is_low and land.is_deep(to.x, to.z, to.y)
 	var is_floating := animal.has_floatie and to.y <= -Movement.FLOAT_DEPTH and land.terrain_height(to.x, to.z) < -Movement.FLOAT_DEPTH
 	_state.is_deep = not animal.has_floatie and land.is_deep(to.x, to.z, to.y)

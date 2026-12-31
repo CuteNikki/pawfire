@@ -1,5 +1,5 @@
 import { SQL } from 'bun';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 
 import {
   CLOSE_AGAIN,
@@ -293,6 +293,57 @@ describe.skipIf(!url)('moderation', () => {
     await moderation.lift(visitorOf('mod'), last?.id ?? '');
     expect(mayWrite()).toEqual([true, true, true]);
     expect(await list()).toHaveLength(5);
+  });
+
+  test('whoever comes back with another browser again and again only has the last bans, and holds up nobody', async () => {
+    const all = Array.from({ length: 60 }, (_, i) => `guest ${i}`);
+    const there = all.map((one) => visit('guest', hub, { player: one, browser: one, address: '1.2.3.4' }));
+    visit('guest', hub, { player: 'neighbor', browser: 'neighbor', address: '1.2.3.4' });
+    for (const one of all) {
+      moderation.silence(one, `from ${one}`);
+      clock.now += 1000;
+    }
+    const barred = () => all.filter((one) => !moderation.mayWrite(one));
+    // The first one is the one in the list, for all of them
+    expect(barred()).toEqual(['guest 0', ...all.slice(-19)]);
+    expect(moderation.mayWrite('neighbor')).toBe(true);
+    // Whoever is still there hears that theirs is over
+    expect(there[1]?.heard.at(-2)).toMatchObject({ type: 'measure', measure: 'chat', lifted: true });
+    await Bun.sleep(50);
+    const [listed, ...others] = (await moderation.answer(visitorOf('mod'))).measures;
+    expect([listed?.tried, others]).toEqual(['from guest 0', []]);
+    // As long as any other, and then another one is in the list
+    clock.now += HOUR - 60_000;
+    moderation.goOn();
+    expect(barred()).toEqual(all.slice(-19));
+    clock.now += 60_000;
+    moderation.goOn();
+    expect(barred()).toEqual([]);
+    await Bun.sleep(50);
+    expect((await moderation.answer(visitorOf('mod'))).measures).toHaveLength(2);
+  });
+
+  test('whether someone may write takes as long with many bans of others as with none', () => {
+    let asked = 0;
+    const busy = new Moderation(store, new Set(), () => (asked++, clock.now));
+    const come = (player: string, address: string) =>
+      busy.wait({ ...person('guest', { player, browser: player, address }), send: () => {}, close: () => {} });
+    come('me', '1.2.3.4');
+    const looks = () => {
+      const before = asked;
+      expect(busy.mayWrite('me')).toBe(true);
+      return asked - before;
+    };
+    const alone = looks();
+    // Nothing gets to the database here
+    spyOn(store, 'add').mockResolvedValue({ discordId: null, steamId: null });
+    for (let i = 0; i < 500; i++) {
+      come(`${i}`, `1.2.${i}.0`);
+      busy.silence(`${i}`, 'what a word');
+      expect(busy.mayWrite(`${i}`)).toBe(false);
+    }
+    // It asks what time it is for each ban that it looks at
+    expect(looks()).toBe(alone);
   });
 
   test('someone hears what still keeps them from writing when something else is over', async () => {
@@ -726,6 +777,35 @@ describe.skipIf(!url)('moderation', () => {
     expect(await report()).toBe('done');
   });
 
+  test('guests at one address cannot bury the reports of others', async () => {
+    const mod = visit('mod');
+    visit('anna', hub, { address: '1.2.3.4' });
+    for (let i = 0; i < 30; i++) visit('guest', hub, { player: `them ${i}`, browser: `them ${i}`, address: '5.6.7.8' });
+    const report = (from: string, player: number) =>
+      moderation.report(from, `them ${player}`, { reason: 'insults', note: '' });
+    const reportsFrom = async (address: string | null, from: number) => {
+      const results: string[] = [];
+      for (let i = from; i < from + 7; i++) {
+        visit('guest', hub, { player: `guest ${i}`, browser: `guest ${i}`, address });
+        results.push(await report(`guest ${i}`, i));
+      }
+      return results;
+    };
+    const five = Array.from({ length: 5 }, () => 'done');
+    expect(await reportsFrom('1.2.3.4', 0)).toEqual([...five, 'too many', 'too many']);
+    expect(mod.heard.filter(({ type, ...event }) => type === 'reports' && 'news' in event && event.news)).toHaveLength(
+      5,
+    );
+    // Whoever has an account, or is somewhere else, still can. Without an address, nobody knows who belongs together.
+    expect(await report(people.anna, 0)).toBe('done');
+    expect(await reportsFrom('10.0.0.2', 10)).toEqual([...five, 'done', 'done']);
+    expect(await reportsFrom(null, 20)).toEqual([...five, 'done', 'done']);
+    expect(await report('guest 6', 6)).toBe('too many');
+    clock.now += KEPT + 1;
+    moderation.goOn();
+    expect(await report('guest 6', 6)).toBe('done');
+  });
+
   test('what is over is deleted after a year, without a restart', async () => {
     visit('mod');
     visit('ben');
@@ -756,6 +836,12 @@ describe.skipIf(!url)('moderation', () => {
     moderation.handle('anna', { type: 'go-to', to: 'mod' });
     moderation.handle('mod', { type: 'announce', text: 'hello' });
     expect(mod.heard.length).toBe(length);
+
+    // Nobody is brought to someone they don't see, and told by whom
+    moderation.handle('mod', { type: 'ghost', hidden: true });
+    const before = anna.heard.length;
+    moderation.handle('mod', { type: 'bring', who: 'anna' });
+    expect(anna.heard.length).toBe(before);
 
     moderation.handle('mod', { type: 'go-to', to: 'ben' });
     expect(mod.heard.at(-1)).toMatchObject({

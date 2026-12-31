@@ -18,6 +18,7 @@ func run() -> void:
 	_looks()
 	_jumps()
 	_soaks()
+	_goes_under()
 
 # How far they stay from where the camp believes nobody, who only hears of millimetres
 const ROOM := 0.005
@@ -185,3 +186,34 @@ func _soaks_at_the_edge() -> void:
 		is_near((middle - spot).normalized().dot(Vector2(sin(place.yaw), cos(place.yaw))), 1.0, "looks at the water", 0.001)
 		for other in others: is_true(Vector2(other.x, other.z).distance_to(spot) >= Soaking.ROOM, "has room")
 		others.append(Vector3(spot.x, 0, spot.y))
+
+# A torch is away from the first stroke until someone is out of the water again, also in the moment they go under: it would be heard to
+# catch fire and go out
+func _goes_under() -> void:
+	for rate in RATES: _goes_under_at(1.0 / rate)
+
+func _goes_under_at(frame: float) -> void:
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	var at := Vector2.ZERO
+	while Here.land.terrain_height(at.x, at.y) > -1.5: at.x += 0.5
+	var one := Avatar.new(Looks.random_look(PawRandom.new(3).next).merged({ light = "torch" }, true))
+	root.add_child(one)
+	var body := Body.new(at.x, -Movement.SWIM_DEPTH, at.y)
+	body.grounded = true
+	var intent := Intent.new()
+	intent.swims = true
+	var moment := 0.0
+	var shown := 0
+	var under := 0
+	for i in ceili(1.0 / frame):
+		intent.swims = i * frame < 0.5
+		Movement.step(Here.land, body, intent, frame)
+		var pose := Pose.at(body.place(), 0.0)
+		pose.grounded = body.grounded
+		moment += frame * 1000.0
+		one.update(pose, frame, moment, 0.0)
+		under += int(one.animal.sinking() > 0.0)
+		if i > 0 and not one.has_no_paws(): shown += 1
+	is_true(under * frame > 0.3, "they go under")
+	is_equal(shown, 0, "and in no frame of that they have a paw for a torch, with %.0f in a second" % (1.0 / frame))
+	one.queue_free()

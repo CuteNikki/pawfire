@@ -16,7 +16,7 @@ import {
 
 import { readDevelopers, setUpAccounts } from './accounts';
 import type { Visitor } from './accounts/accounts';
-import { addressOf } from './address';
+import { addressOf, publicOnly } from './address';
 import { BenchmarkStore } from './benchmarks/benchmark-store';
 import { benchmarkRoutes } from './benchmarks/routes';
 import type { Camp } from './camps/camp';
@@ -26,6 +26,7 @@ import { Camps } from './camps/camps';
 import { IslandMaker } from './camps/island-maker';
 import { campRoutes } from './camps/routes';
 import { Team } from './camps/team';
+import { WrongCodes } from './camps/wrong-codes';
 import { openDatabase } from './database';
 import { openFiles } from './files';
 import { FriendStore } from './friends/friend-store';
@@ -57,10 +58,16 @@ interface SocketData {
   whoIs: () => Promise<Visitor | null>;
   /** The answer to that from when they said why they are here, and null until then. */
   visitor: Promise<Visitor | null>;
+  /** Whether that couldn't be found out, as the database was away. They play as a guest until it can. */
+  isUnsure: boolean;
+  /** Whether they have no account, as far as it's known. Not if it can't be told right now. */
+  isGuest: boolean;
   /** The id that their browser made up for itself, once they have asked to join. */
   browser: string | null;
   /** Where they connect from, if that can be told. */
   address: string | null;
+  /** The same if nobody else can seem to be there. Everyone at that home shares the places for guests at a camp. */
+  home: string | null;
   /** Has them hear those at their camp, and talk to them, once it's clear how. */
   giveVoice: (() => void) | null;
   /** How they were there when they last got a pass for that. */
@@ -73,6 +80,9 @@ interface SocketData {
   /** For those in the menu: how often they can change who they are, and whether they have been let in there. */
   menu: RateLimit | null;
   waits: boolean;
+  /** How much they can send, of anything and of what has words in it. */
+  messages: RateLimit;
+  words: RateLimit;
   /** What they wrote last. */
   talk: Talk;
   /** How much of what they sent waits until it's clear who they are. */
@@ -87,12 +97,23 @@ type Socket = Bun.ServerWebSocket<SocketData>;
 /** How often someone in the menu can change who they are, and in how many ms. */
 const MENU_CHANGES = [10, 5000] as const;
 
+/**
+ * How many messages can come from one connection, and in how many ms it gets as many again. Any more aren't even read. A game sends about
+ * 15 in a second, and 23 in its busiest one. When its line was stuck for half a minute, all of them come at once.
+ */
+const MESSAGES = [1500, 15_000] as const;
+/** The same for what is looked through for hateful words, which takes much longer than anything else. A camp takes a line a second. */
+const WORDS = [40, 10_000] as const;
+const HAS_WORDS: readonly ClientEvent['type'][] = ['chat', 'party-chat', 'friend-chat', 'announce', 'details'];
+
 /** What pings of our own say, as Bun sends others by itself. */
 const PING = 'ping';
 /** How often it looks how good the connections are, in ms. */
 const PING_EVERY = 3000;
 /** How often it looks which sessions are over that someone is connected with, in ms. Less in a test. */
 const SESSIONS_EVERY = Number(Bun.env.SESSIONS_EVERY ?? 10 * 60_000);
+/** How often it asks again who someone is, if the database was away, in ms. Less in a test. */
+const UNSURE_EVERY = Number(Bun.env.UNSURE_EVERY ?? 10_000);
 
 /** How much waits at once until it's clear who sent it. Nobody writes more in that moment, and it would all stay in memory. */
 const MOST_UNSETTLED = 5;
@@ -104,6 +125,16 @@ const READS = 1000;
 const NOT_SENT = "That message wasn't sent, as it has a word that isn't allowed here.";
 const NOT_NAMED = "Your name has a word that isn't allowed here, so the others see you as Someone. Pick another one.";
 const CAMP_NOT_NAMED = "The camp can't be called that, as it has a word that isn't allowed here.";
+
+/**
+ * How many guests can be at one camp from the same network, such as at a school. More of them would only have to sign in, and nobody can
+ * take everyone's place with nothing but connections.
+ */
+const MOST_GUESTS = 20;
+/** Why someone can't join right now, after "You can't play until ... Reason:", and in how many ms to try again. */
+const TOO_MANY_CODES = "too many wrong camp codes from your network. Everyone's camp is open.";
+const TOO_MANY_GUESTS = 'too many guests from your network are at this camp. Sign in, or pick another one.';
+const TRY_AGAIN = 60_000;
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
@@ -179,6 +210,18 @@ async function endOldLines() {
   );
   if (sessions.size) endLines((await visitors?.ended([...sessions])) ?? []);
 }
+/**
+ * Whoever came while the database was away may have an account, and with it a ban. Then they come back as who they are, but not before it's
+ * there again: their game would only try over and over.
+ */
+async function askAgain() {
+  for (const socket of lines) {
+    if (!socket.data.isUnsure || socket.data.isGone) continue;
+    const visitor = await socket.data.whoIs();
+    if (socket.data.isUnsure) return;
+    if (visitor) sendAway(socket, CLOSE_AGAIN, 'It is clear now who they are');
+  }
+}
 /** An account is gone, and whoever plays with it is a guest. */
 function forgetAccount(account: string) {
   team?.forgetAccount(account);
@@ -187,6 +230,7 @@ function forgetAccount(account: string) {
 }
 
 const programs = new Programs();
+const wrongCodes = new WrongCodes();
 
 /** Everyone at a camp, by their ids. */
 const sockets = new Map<string, Socket>();
@@ -236,14 +280,14 @@ function tell(socket: Socket, event: ServerEvent) {
 
 const isHere = ({ readyState, data }: Socket) => readyState === WebSocket.OPEN && !data.isGone;
 
-/** Everything goes on without them. */
-function forget(data: SocketData) {
+/** Everything goes on without them. `isLost` is for whoever lost the connection and may be back in a moment. */
+function forget(data: SocketData, isLost: boolean) {
   if (data.isGone) return;
   data.isGone = true;
   // First, as the camp still knows whether anyone saw them there
   friends?.leave(data.id).catch(cantTell);
   moderation?.leave(data.id);
-  data.camp?.leave(data.id);
+  data.camp?.leave(data.id, isLost);
   sockets.delete(data.id);
   programs.close(data.id);
   void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
@@ -253,11 +297,36 @@ function forget(data: SocketData) {
 /** Sends someone away for good. They are gone at once, but only hear of it when they had the time to read why. */
 function sendAway(socket: Socket, code: number, reason: string) {
   if (socket.data.isGone) return;
-  forget(socket.data);
+  // Such as the line that broke, once they are here on another one
+  forget(socket.data, code === CLOSE_ELSEWHERE);
   const wait = socket.data.toldAt + READS - performance.now();
   if (wait > 0) setTimeout(() => socket.close(code, reason), wait);
   else socket.close(code, reason);
 }
+
+/** Doesn't let someone in for now. What a ban says is all that every game shows, whatever the reason is. */
+function turnAway(socket: Socket, note: string) {
+  tell(socket, {
+    type: 'measure',
+    measure: 'game',
+    reason: 'other',
+    note,
+    until: Date.now() + TRY_AGAIN,
+    lifted: false,
+  });
+  sendAway(socket, CLOSE_BANNED, 'Not right now');
+}
+
+/** Whether as many guests as can be there are at a camp from the same home. */
+function isCrowded(camp: Camp, home: string | null) {
+  if (home === null) return false;
+  const guests = sockets.values().filter(({ data }) => data.camp === camp && data.home === home && data.isGuest);
+  return guests.reduce((sum) => sum + 1, 0) >= MOST_GUESTS;
+}
+
+/** Whether someone was at a camp a moment ago and comes back, by the id they had there. */
+const comesBack = (was: string | undefined, camp: Camp) =>
+  was !== undefined && (sockets.get(was)?.data.camp === camp || moderation?.hasLeft(was, camp) === true);
 
 /** Does something once it's clear who they are. What's too much until then is left out, and nobody is told. */
 function whenSettled(data: SocketData, act: (visitor: Visitor | null) => unknown) {
@@ -270,12 +339,18 @@ function whenSettled(data: SocketData, act: (visitor: Visitor | null) => unknown
 }
 
 async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }>) {
-  const camp = await camps.find(event.camp);
+  const { camp: code } = event;
+  const camp = await camps.find(code);
+  const { id, address } = socket.data;
+  if (code !== null && wrongCodes.isOver(address) && !(camp && comesBack(event.was, camp))) {
+    turnAway(socket, TOO_MANY_CODES);
+    return;
+  }
   if (!camp) {
+    if (code !== null) wrongCodes.add(address, code);
     sendAway(socket, CLOSE_GONE, 'There is no such camp');
     return;
   }
-  const { id, address } = socket.data;
   const { look, browser, was } = event;
   const name = nameIn(event.name);
   const guest: Person = { player: id, visitor: null, name, look, browser, address };
@@ -304,6 +379,8 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     return;
   }
   await camps.ready(camp);
+  // For guests it's too much then, but not for anyone else
+  if (isCrowded(camp, socket.data.home)) await socket.data.visitor;
   // They may have left while this took its time
   if (!isHere(socket)) return;
   // Whoever lost the connection may be back before that one is closed, and isn't there twice
@@ -311,6 +388,10 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   if (lost && browser !== null && lost.data.browser === browser) sendAway(lost, CLOSE_ELSEWHERE, 'They came back');
   if (!role && !camp.hasRoomFor(account)) {
     sendAway(socket, CLOSE_FULL, 'The camp is full');
+    return;
+  }
+  if (socket.data.isGuest && isCrowded(camp, socket.data.home)) {
+    turnAway(socket, TOO_MANY_GUESTS);
     return;
   }
   const close = (code: number, reason: string) => sendAway(socket, code, reason);
@@ -324,7 +405,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   sockets.set(id, socket);
   socket.data.ping = new Ping(() => void socket.ping(PING));
   camp.join(id, { ...event, name }, send, account, role, socket.data.ping);
-  if (name !== event.name) send({ type: 'announcement', text: NOT_NAMED });
+  if (name !== event.name) send({ type: 'announcement', text: NOT_NAMED, failed: true });
   socket.data.ping.measure();
   // They can already play while they get this
   void socket.data.visitor.then((visitor) => {
@@ -408,6 +489,22 @@ async function wait(socket: Socket, { name: called, look, program }: Extract<Cli
   if (partyOf) parties?.wait(partyOf);
 }
 
+/** With whom someone does something, which can't be if one of them has blocked the other. */
+function whomFor(event: ClientEvent, camp: Camp | null) {
+  switch (event.type) {
+    case 'touch':
+    case 'offer':
+    case 'splat':
+      return event.to;
+    case 'accept':
+      return event.from;
+    case 'sit-down':
+      return camp?.across(event) ?? null;
+    default:
+      return null;
+  }
+}
+
 type Words = Extract<ClientEvent, { type: 'chat' | 'party-chat' | 'friend-chat' | 'announce' }>;
 
 /** Whether nobody gets what someone writes, as it has a hateful word. They hear why, and can't write for a while if it's one for sure. */
@@ -418,7 +515,7 @@ function isHateful(socket: Socket, event: Words) {
   if (!found) return false;
   // In the menu, games up to build 2518 don't show an announcement, but they do show what someone writes to the party
   if (data.waits) tell(socket, { type: 'party-chat', id: '', name: 'Pawfire', text: NOT_SENT });
-  else tell(socket, { type: 'announcement', text: NOT_SENT });
+  else tell(socket, { type: 'announcement', text: NOT_SENT, failed: true });
   if (found === 'clear') moderation?.silence(data.id, event.text);
   return true;
 }
@@ -441,9 +538,9 @@ const server = Bun.serve<SocketData>({
   port: Number(Bun.env.PORT ?? 3002),
   routes: {
     ...routes,
-    ...campRoutes(camps, visitors),
+    ...campRoutes(camps, visitors, PROXIES, wrongCodes),
     ...nameRoutes(PROXIES),
-    ...joinRoutes(camps, programs, visitors, PROXIES),
+    ...joinRoutes(camps, programs, visitors, PROXIES, wrongCodes),
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
     ...(moderation && doors && team && visitors && moderationRoutes(moderation, doors, team, visitors)),
@@ -459,19 +556,25 @@ const server = Bun.serve<SocketData>({
       // Another website that someone has open can't act as them
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
       const whoIs = async () => {
-        const visitor = isFromHere ? await visitors.visitorOf(request).catch(() => null) : null;
+        const visitor = isFromHere ? await visitors.visitorOf(request).catch(() => undefined) : null;
+        data.isUnsure = visitor === undefined;
+        data.isGuest = visitor === null;
+        if (visitor === undefined) return null;
         // The program sends what it began with whenever it comes back, also when that's over. Then they are a guest, who can stay.
         if (!visitor) data.session = null;
         return visitor;
       };
-      const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
+      const from = [request, self.requestIP(request)?.address, PROXIES] as const;
       const data: SocketData = {
         id: crypto.randomUUID(),
         session: isFromHere ? visitors.sessionOf(request) : null,
         whoIs,
         visitor: Promise.resolve(null),
+        isUnsure: false,
+        isGuest: true,
         browser: null,
-        address,
+        address: addressOf(...from),
+        home: publicOnly(addressOf(...from)),
         joining: false,
         camp: null,
         ping: null,
@@ -479,6 +582,8 @@ const server = Bun.serve<SocketData>({
         passedAs: null,
         menu: null,
         waits: false,
+        messages: new RateLimit(...MESSAGES, performance.now()),
+        words: new RateLimit(...WORDS, performance.now()),
         talk: new Talk(),
         unsettled: 0,
         toldAt: -Infinity,
@@ -486,7 +591,7 @@ const server = Bun.serve<SocketData>({
       };
       if (self.upgrade(request, { data })) return;
     }
-    return files?.(request) ?? new Response('Not found', { status: 404 });
+    return files?.(request, self) ?? new Response('Not found', { status: 404 });
   },
   websocket: {
     // Bun pings by itself. A browser that stops answering is gone after this many seconds.
@@ -496,7 +601,7 @@ const server = Bun.serve<SocketData>({
       lines.add(socket);
     },
     message(socket, message) {
-      if (socket.data.isGone) return;
+      if (socket.data.isGone || !socket.data.messages.take(performance.now())) return;
       const event = parseClientEvent(String(message));
       if (!event) {
         const code = socket.data.joining ? null : refuseJoin(String(message));
@@ -509,6 +614,7 @@ const server = Bun.serve<SocketData>({
         return;
       }
       const { data } = socket;
+      if (HAS_WORDS.includes(event.type) && !data.words.take(performance.now())) return;
       const failed = (error: unknown) => {
         console.error('Letting someone in:', error);
         sendAway(socket, CLOSE_ERROR, 'Try again later');
@@ -540,7 +646,7 @@ const server = Bun.serve<SocketData>({
         const { camp } = data;
         if (event.type === 'details' && camp) {
           if ((event.changed?.includes('name') ?? true) && !isAllowed(event.details.name)) {
-            tell(socket, { type: 'announcement', text: CAMP_NOT_NAMED });
+            tell(socket, { type: 'announcement', text: CAMP_NOT_NAMED, failed: true });
             return;
           }
           whenSettled(data, (visitor) => void camps.changeFrom(camp, data.id, visitor?.id ?? null, event));
@@ -554,7 +660,13 @@ const server = Bun.serve<SocketData>({
           return;
         }
         const writes = event.type === 'chat' || event.type === 'party-chat' || event.type === 'friend-chat';
+        // It's a line in everyone's chat as well, only without any words of their own
+        const rolls = event.type === 'roll';
         const act = () => {
+          if (rolls && moderation?.mayWrite(data.id) === false) {
+            moderation.tellSilenced(data.id);
+            return;
+          }
           // They know, as the game tells them when they try
           if (writes && moderation?.mayWrite(data.id) === false) return;
           if (writes && isHateful(socket, event)) return;
@@ -567,8 +679,12 @@ const server = Bun.serve<SocketData>({
             write(data, event);
             return;
           }
-          // Nobody is told that it did nothing
-          if ((event.type === 'touch' || event.type === 'offer') && friends?.areApart(data.id, event.to)) return;
+          const whom = whomFor(event, data.camp);
+          if (whom !== null && friends?.areApart(data.id, whom)) {
+            // Nobody is told that it did nothing. A seat just looks taken.
+            if (event.type === 'sit-down') data.camp?.showTable(data.id, event.table);
+            return;
+          }
           const whispersTo = event.type === 'chat' ? event.to : undefined;
           // Whoever comes back has another id. Those that nobody sees must sound just like those who left. Older games don't know this
           // one, and would send the next line to everyone after `whisper-closed`.
@@ -588,7 +704,7 @@ const server = Bun.serve<SocketData>({
           data.camp?.handle(data.id, event);
         };
         // Before it's clear who they are, nobody knows whether they may write. They are let in first once it is.
-        if (writes && moderation?.isHere(data.id) === false)
+        if ((writes || rolls) && moderation?.isHere(data.id) === false)
           whenSettled(data, () => !data.isGone && moderation.isHere(data.id) && act());
         else act();
         return;
@@ -605,7 +721,7 @@ const server = Bun.serve<SocketData>({
     },
     close(socket) {
       lines.delete(socket);
-      forget(socket.data);
+      forget(socket.data, true);
     },
   },
 });
@@ -615,6 +731,9 @@ setInterval(() => camps.tellPings(), PING_EVERY);
 setInterval(() => {
   endOldLines().catch((error: unknown) => console.error('Looking for sessions that are over:', error));
 }, SESSIONS_EVERY);
+setInterval(() => {
+  askAgain().catch((error: unknown) => console.error('Asking again who someone is:', error));
+}, UNSURE_EVERY);
 camps.goOn();
 moderation?.goOn();
 setInterval(() => {

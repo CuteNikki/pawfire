@@ -54,7 +54,7 @@ void vertex() {
 
 // 1 where value is above the edge, softened by a pixel
 float above(float edge, float value) {
-	float soft = fwidth(value);
+	float soft = max(fwidth(value), 1e-4);
 	return smoothstep(edge - soft, edge + soft, value);
 }
 

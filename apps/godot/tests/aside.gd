@@ -21,6 +21,7 @@ func run() -> void:
 	_from_docks(orbit)
 	_where_they_begin(orbit)
 	_with_the_fire(orbit)
+	_past_what_is_wide(orbit)
 	_past_a_friend(orbit)
 	_over_a_rise(orbit)
 	orbit.queue_free()
@@ -145,7 +146,7 @@ func _at_every_fire(orbit: OrbitCamera) -> void:
 				var eyes := Vector3(x, height, z) + EYES
 				orbit.yaw = way
 				orbit.pitch = MenuView.PLAY_PITCH
-				orbit.distance = MenuView.PLAY_DISTANCE
+				orbit.distance = MenuView.play_distance()
 				var to: Variant = ViewAside.found(orbit, eyes, ViewAside.over_fire(fire, height), ViewAside.MOST, none)
 				if to == null: continue
 				goes += 1
@@ -199,7 +200,7 @@ func _where_they_begin(orbit: OrbitCamera) -> void:
 	var hidden := 0
 	root.size = Vector2i(1280, 720)
 	orbit.pitch = MenuView.PLAY_PITCH
-	orbit.distance = MenuView.PLAY_DISTANCE
+	orbit.distance = MenuView.play_distance()
 	for i in 72:
 		for out: float in [5.0, 8.0, 11.1]:
 			var way := i * TAU / 72
@@ -216,11 +217,28 @@ func _where_they_begin(orbit: OrbitCamera) -> void:
 	var behind := atan2(tent.x, tent.z)
 	is_true(ViewAside.on_arrival(orbit, tent, behind, none) != behind, "past the tent that was all over the first picture")
 
+# Next to a shelter, its roof was over half of the picture, as none of a few thin lines went through it
+func _past_what_is_wide(orbit: OrbitCamera) -> void:
+	root.size = Vector2i(1280, 720)
+	orbit.pitch = MenuView.PLAY_PITCH
+	orbit.distance = MenuView.play_distance()
+	for one: Array in [[1000, &"winter", Vector2(-4.26, -1.56)], [48514, &"christmas", Vector2(-4.69, 1.94)], [96028, &"easter", Vector2(2.31, 4.56)]]:
+		var land := Land.new(&"small", one[0])
+		Here.settle(land)
+		var others := Extras.new(land).in_season(one[1])
+		var eyes := Vector3(one[2].x, land.floor_height(one[2].x, one[2].y), one[2].y) + EYES
+		var behind := atan2(eyes.x, eyes.z)
+		var yaw := ViewAside.on_arrival(orbit, eyes, behind, others)
+		var side := _covered(orbit.place_at(eyes, yaw), eyes, others, true)
+		is_true(side < MOSTLY_FREE, "island %d: %.2f of one half of the first picture is covered, and from right behind %.2f" % [one[0], side, _covered(orbit.place_at(eyes, behind), eyes, others, true)])
+		is_true(_is_seen(orbit, eyes, yaw, ViewAside.over_fire(land.fires[0], land.floor_height(0, 0))), "island %d: the fire is in it" % one[0])
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+
 # On every shape of screen: whoever would see the fire from straight behind does so, whatever else is covered then
 func _with_the_fire(orbit: OrbitCamera) -> void:
 	var none: Array[Prop] = []
 	orbit.pitch = MenuView.PLAY_PITCH
-	orbit.distance = MenuView.PLAY_DISTANCE
+	orbit.distance = MenuView.play_distance()
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(390, 844)]:
 		root.size = size
 		var turned := 0
@@ -256,24 +274,26 @@ func _is_seen(orbit: OrbitCamera, eyes: Vector3, yaw: float, spot: Vector3) -> b
 	var none: Array[Prop] = []
 	return orbit.camera.is_position_in_frustum(spot) and ViewAside._sees(at, spot, none, none)
 
-# The share of the picture with something else in front of it than the ground, up to about where the player is
-func _covered(at: Vector3, eyes: Vector3) -> float:
+# The share of the picture with something else in front of it than the ground, up to about where the player is, or of its worse half
+func _covered(at: Vector3, eyes: Vector3, others: Array[Prop] = [], of_half := false) -> float:
 	var ahead := at.direction_to(eyes)
 	var right := ahead.cross(Vector3.UP).normalized() * WIDE
 	var up := right.cross(ahead) / WIDE * HIGH
 	var none: Array[Prop] = []
 	var hits := 0
+	var left := 0
 	for x in range(-9, 10): for y in range(-9, 6):
-		var to := at + (ahead + right * x / 10.0 + up * y / 10.0) * MenuView.PLAY_DISTANCE * 0.85
+		var to := at + (ahead + right * x / 10.0 + up * y / 10.0) * MenuView.play_distance() * 0.85
 		var before := at
 		for step in range(1, 17):
 			var spot := at.lerp(to, step / 16.0)
 			if spot.y < Here.land.terrain_height(spot.x, spot.z) + 0.05: break
-			if SnowballLanding.is_in_the_way(Here.land, before, spot, none, none):
+			if SnowballLanding.is_in_the_way(Here.land, before, spot, others, none):
 				hits += 1
+				left += int(x < 0)
 				break
 			before = spot
-	return hits / 285.0
+	return maxi(left, hits - left) / 142.5 if of_half else hits / 285.0
 
 # From all over every dock: whatever the bobber is thrown past, no post is in front of it then
 func _from_docks(orbit: OrbitCamera) -> void:
@@ -293,7 +313,7 @@ func _from_docks(orbit: OrbitCamera) -> void:
 					var spot := Vector3(at.x + sin(way) * 5.0, 0.0, at.z + cos(way) * 5.0)
 					orbit.yaw = way + PI
 					orbit.pitch = MenuView.PLAY_PITCH
-					orbit.distance = MenuView.PLAY_DISTANCE
+					orbit.distance = MenuView.play_distance()
 					var to: Variant = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none)
 					if to == null: continue
 					goes += 1
@@ -321,7 +341,7 @@ func _past_a_friend(orbit: OrbitCamera) -> void:
 				var head := Vector3(fire.x + sin(way + side) * AtFire.COOK_AT, eyes.y, fire.z + cos(way + side) * AtFire.COOK_AT)
 				orbit.yaw = way
 				orbit.pitch = MenuView.PLAY_PITCH
-				orbit.distance = MenuView.PLAY_DISTANCE
+				orbit.distance = MenuView.play_distance()
 				var spot := ViewAside.over_fire(fire, eyes.y - EYES.y)
 				var to: Variant = ViewAside.found(orbit, eyes, spot, ViewAside.MOST, none, true, PackedVector3Array([head]))
 				is_true(to != null, "goes aside with a friend there, too")
@@ -340,7 +360,7 @@ func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 			orbit.follow(at, STEP)
 	orbit.yaw = 0.0
 	orbit.pitch = MenuView.PLAY_PITCH
-	orbit.distance = MenuView.PLAY_DISTANCE
+	orbit.distance = MenuView.play_distance()
 	go.call(&"roast", eyes, 2.5)
 	is_true(absf(orbit.yaw) > 0.5, "aside while they roast")
 	go.call(&"", eyes, 1.0)
@@ -363,18 +383,18 @@ func _follows(orbit: OrbitCamera, eyes: Vector3) -> void:
 	go.call(&"", eyes, 1.0)
 	# Somewhere it has to come closer for it
 	for zooms: bool in [false, true]:
-		orbit.distance = MenuView.PLAY_DISTANCE
+		orbit.distance = MenuView.play_distance()
 		orbit.pitch = MenuView.PLAY_PITCH
 		orbit.yaw = 0.0
 		go.call(&"roast", eyes, 0.1)
 		orbit.glide_to(0.8, 0.6, 3.0)
-		aside._before = Vector2(MenuView.PLAY_PITCH, MenuView.PLAY_DISTANCE)
+		aside._before = Vector2(MenuView.PLAY_PITCH, MenuView.play_distance())
 		go.call(&"roast", eyes, 2.0)
 		is_near(orbit.distance, 3.0, "closer", 0.001)
 		if zooms: orbit.zoom(0.9)
 		var was := orbit.distance
 		go.call(&"", eyes, 2.0)
-		is_near(orbit.distance, was if zooms else MenuView.PLAY_DISTANCE, "as far away as the player had it", 0.001)
+		is_near(orbit.distance, was if zooms else MenuView.play_distance(), "as far away as the player had it", 0.001)
 		is_near(orbit.pitch, MenuView.PLAY_PITCH, "and as high up", 0.001)
 		is_near(orbit.yaw, 0.8, "but still from that side", 0.001)
 
@@ -391,7 +411,7 @@ func _over_a_rise(orbit: OrbitCamera) -> void:
 		var at := Vector3(random.randf_range(-45, 45), 0, random.randf_range(-45, 45))
 		at.y = land.terrain_height(at.x, at.z)
 		if at.y < 0: continue
-		orbit.distance = OrbitCamera.FURTHEST if i % 2 else MenuView.PLAY_DISTANCE
+		orbit.distance = OrbitCamera.FURTHEST if i % 2 else MenuView.play_distance()
 		orbit.yaw = 0.0
 		orbit.snap(at + EYES)
 		orbit.follow(at + EYES, STEP)

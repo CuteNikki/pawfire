@@ -14,6 +14,7 @@ import {
   Land,
   landOf,
   openSky,
+  otherSeat,
   partsOf,
   shiftSky,
   tablesOn,
@@ -32,6 +33,7 @@ import {
   type Player,
   type Pose,
   type Role,
+  type Seat,
   type ServerEvent,
   type Sky,
   type SkyChange,
@@ -68,6 +70,8 @@ const SNOW = { most: 8, window: 5000 };
  * once both close their arms on the way.
  */
 const HUG_WAITS = 2000;
+/** How long someone who lost the connection is still the same one to the others, in ms. */
+const COMES_BACK = 10_000;
 
 /** Who changes something: a player who is there, or its owner from somewhere else. */
 export interface Editor {
@@ -90,6 +94,8 @@ export class Camp {
   private fishing: Fishing;
   private meals: Meals;
   private talk: Talk;
+  /** Those who lost the connection just now, by their browsers. Nobody who was sent out is among them. */
+  private lost = new Map<string, { id: string; name: string; look: Look; at: number }>();
   /** Counts how often positions were sent. */
   private turn = 1;
   /** What time, weather and season it is. */
@@ -210,7 +216,9 @@ export class Camp {
     }
     this.crowd.broadcast({ type: 'about', about: this.about });
     if (this.about.voice && !voice) this.onVoice();
-    if (!isMoved) return;
+    if (!isMoved || !this.crowd.size) return;
+    // Other tables stand there, and nobody sits at them yet
+    for (const [table, state] of this.tables.states.entries()) this.crowd.broadcast({ type: 'table', table, state });
     const taken: Pose[] = [];
     for (const member of this.crowd.values()) {
       this.putAt(member, spawnPose(this.land, taken, this.random));
@@ -330,7 +338,7 @@ export class Camp {
     };
     const now = this.now();
 
-    if (!hidden) this.crowd.broadcast({ type: 'joined', player });
+    if (!hidden) this.crowd.broadcast({ type: 'joined', player, ...(this.isBack(event) && { isBack: true }) });
     this.crowd.set(id, {
       player,
       account,
@@ -375,12 +383,28 @@ export class Camp {
     if (hidden) send({ type: 'ghost', hidden, flying: false });
   }
 
-  leave(id: string) {
+  /** `isLost` is for whoever only lost the connection, and wasn't sent away. */
+  leave(id: string, isLost = false) {
     const member = this.crowd.get(id);
     if (!member) return;
+    const { browser, player, hidden } = member;
+    if (browser !== null) this.lost.delete(browser);
+    if (browser !== null && isLost && !hidden)
+      this.lost.set(browser, { id, name: player.name, look: player.look, at: this.now() });
     this.crowd.delete(id);
     for (const { heard } of this.crowd.values()) heard.delete(id);
     if (!member.hidden) this.part(member);
+  }
+
+  /**
+   * Whether someone just lost the connection. Whoever has another name or look by now is new to the others, as they'd learn who that was
+   * otherwise.
+   */
+  private isBack({ browser, was, name, look }: Extract<ClientEvent, { type: 'join' }>) {
+    const before = browser === null ? undefined : this.lost.get(browser);
+    if (browser === null || !before || before.id !== was) return false;
+    this.lost.delete(browser);
+    return this.now() - before.at <= COMES_BACK && before.name === name && Bun.deepEquals(before.look, look);
   }
 
   /** The others don't see someone anymore, who left or vanished. It's the same for both, so that nobody can tell which it was. */
@@ -655,6 +679,7 @@ export class Camp {
   goOn() {
     this.fires.burnDown();
     this.findAway();
+    for (const [browser, { at }] of this.lost) if (this.now() - at > COMES_BACK) this.lost.delete(browser);
     this.games?.goOn();
     const { time, season } = this.sky;
     this.sky = turnSeason(correctSky(this.sky, this.time, this.today()), this.time, this.today());
@@ -703,8 +728,18 @@ export class Camp {
       return;
     }
     // Someone else was faster
+    this.showTable(player.id, table);
+  }
+
+  /** Tells someone who sits at a table, which they may have thought is different. */
+  showTable(id: string, table: number) {
     const state = this.tables.states[table];
-    if (state) member.send({ type: 'table', table, state });
+    if (state) this.crowd.get(id)?.send({ type: 'table', table, state });
+  }
+
+  /** Who sits across from a seat. */
+  across({ table, seat }: { table: number; seat: Seat }) {
+    return this.tables.states[table]?.seats[otherSeat(seat)] ?? null;
   }
 
   /** Tells everyone who moved since they last heard of them, less often for those who are far away. */
