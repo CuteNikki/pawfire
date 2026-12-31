@@ -101,16 +101,17 @@ static func grin(made: Node3D, props: Array[Prop], shelf: ThingShelf) -> MeshIns
 	return null
 
 
-# Light on the ground ahead of every pumpkin
-static func spill(land: Land, props: Array[Prop]) -> MeshInstance3D:
+# Light on the ground ahead of everything of a kind: pumpkins, or the grinning tree
+static func spill(land: Land, props: Array[Prop], kind: StringName) -> MeshInstance3D:
 	var places := PackedVector3Array()
 	var ways := PackedVector2Array()
 	var index := PackedInt32Array()
 	for prop in props:
+		if prop.kind != kind: continue
 		var spots: Array[Vector4] = []
-		if prop.kind == &"pumpkins":
+		if kind == &"pumpkins":
 			for one in PILE: spots.append(Vector4(one.x, one.y, one.z * SPILLS, one.w))
-		elif prop.kind == &"grinningTree": spots = [Vector4(0, 0, TREE_SPILLS, 0)]
+		else: spots = [Vector4(0, 0, TREE_SPILLS, 0)]
 		var at := Things.place_of(prop)
 		for one in spots:
 			for row in 7:
@@ -122,6 +123,7 @@ static func spill(land: Land, props: Array[Prop]) -> MeshInstance3D:
 					if row == 0 or i == 0: continue
 					var last := places.size() - 1
 					index.append_array([last - 14, last - 13, last - 1, last - 13, last, last - 1])
+	if not places: return null
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = places

@@ -97,7 +97,7 @@ func update(seconds: float, has_no_paws := false) -> void:
 	# Above a swim ring, if there's one around whoever throws it
 	var paw := _paw + Vector3.UP * _animal.over_ring(_paw)
 	var grown := Poses.smooth(SCOOPED * 0.4, 1.0, part) if phase == &"scoop" else 1.0
-	_ball.visible = grown > 0.0 and (phase != &"throw" or time < leaves) and _animal.is_visible_in_tree()
+	_ball.visible = grown > 0.0 and (phase != &"throw" or time < leaves) and _animal.is_in_sight()
 	if _ball.visible:
 		var at := Vector3(0.0, paw.y, paw.z) if helps else paw + Vector3.UP * IN_PAW
 		_ball.global_transform = _animal.chest_place() * Transform3D(Basis.from_scale(Vector3.ONE * grown), at)

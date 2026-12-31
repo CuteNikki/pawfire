@@ -14,6 +14,7 @@ import {
   Land,
   landOf,
   openSky,
+  otherSeat,
   partsOf,
   shiftSky,
   tablesOn,
@@ -32,6 +33,7 @@ import {
   type Player,
   type Pose,
   type Role,
+  type Seat,
   type ServerEvent,
   type Sky,
   type SkyChange,
@@ -703,8 +705,18 @@ export class Camp {
       return;
     }
     // Someone else was faster
+    this.showTable(player.id, table);
+  }
+
+  /** Tells someone who sits at a table, which they may have thought is different. */
+  showTable(id: string, table: number) {
     const state = this.tables.states[table];
-    if (state) member.send({ type: 'table', table, state });
+    if (state) this.crowd.get(id)?.send({ type: 'table', table, state });
+  }
+
+  /** Who sits across from a seat. */
+  across({ table, seat }: { table: number; seat: Seat }) {
+    return this.tables.states[table]?.seats[otherSeat(seat)] ?? null;
   }
 
   /** Tells everyone who moved since they last heard of them, less often for those who are far away. */

@@ -106,6 +106,9 @@ const LEGS_PUSH := Vector2(0.5, 1.4)
 const RING_FILLS := 0.4
 const RING_EMPTIES := 0.22
 
+## From when on what it wears around it, what it holds and what floats above it is gone as well, while it fades.
+const HALF_GONE := 0.5
+
 ## What began this close to each other is the same, in seconds.
 const SAME_TAKE := 0.05
 ## How long it takes to change from one way to walk into another, in seconds, and how quickly feet get into step.
@@ -564,6 +567,24 @@ func set_distance(distance: float, crowded: bool) -> void:
 	right_arm.is_far = is_far
 
 
+## Leaves out this much of it, from 0 to 1, while the camera is about to be in it. What it has around it goes halfway through that.
+func fade(to: float) -> void:
+	var was_there := figure.gone < HALF_GONE
+	figure.fade(to)
+	if was_there != (to < HALF_GONE): _show_around()
+
+
+func _show_around() -> void:
+	var is_there := figure.gone < HALF_GONE
+	for one: GeometryInstance3D in [_floatie, snow.root]:
+		if one: one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_there else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for one: Floating in [_hearts, _snores]: if one: one.visible = is_there
+
+
+## Whether what it holds can be seen, as far as that depends on who holds it.
+func is_in_sight() -> bool: return figure.gone < HALF_GONE and is_visible_in_tree()
+
+
 # What it's told
 
 ## Who it is, for it to do the same on every screen.
@@ -664,6 +685,7 @@ func _show_floatie() -> void:
 		_floatie = MeshInstance3D.new()
 		_floatie.mesh = SwimRing.shape()
 		add_child(_floatie)
+		_show_around()
 		_let_light_through()
 		_color_floatie()
 		_floatie.visible = false
@@ -1920,13 +1942,17 @@ func _float_up(state: State, seconds: float) -> void:
 	if loved and not _hearts:
 		_hearts = Floating.new(true)
 		add_child(_hearts)
+		_show_around()
 	if asleep and not _snores:
 		_snores = Floating.new(false)
 		add_child(_snores)
+		_show_around()
 	if _hearts: _hearts.update(loved, self, state.view, seconds)
 	if _snores: _snores.update(asleep, self, state.view, seconds)
 	if not snow.is_there and not (snow.root and snow.root.visible): return
-	if not snow.root: add_child(snow.make())
+	if not snow.root:
+		add_child(snow.make())
+		_show_around()
 	snow.place(trunk.head, CharacterShapes.on_head(Vector3.UP, trunk.hat) + Vector3.UP * float(SNOW_OVER.get(look.hat, WOOL_HIGH if look.species == "sheep" and look.hat == "none" else 0.0)))
 
 

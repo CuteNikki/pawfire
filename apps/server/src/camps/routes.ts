@@ -10,9 +10,11 @@ import {
 } from '@campfire/shared';
 
 import type { Visitors } from '../accounts/routes';
+import { addressOf } from '../address';
 import { answer, onlyFrom, parseJson, safely, type Routes } from '../http';
 import { isAllowed } from '../words/names';
 import type { Camps } from './camps';
+import { WrongCodes } from './wrong-codes';
 
 /** The most a new camp can be, in bytes, and how many changes to its sky are looked at. */
 const LARGEST = 16_384;
@@ -22,7 +24,12 @@ const isSkyChange = (event: ReturnType<typeof readClientEvent>): event is SkyCha
   event !== null && ['time', 'weather', 'season', 'rule'].includes(event.type);
 
 /** What there is to join, and making one's own for those with an account. */
-export function campRoutes(camps: Camps, visitors: Visitors | null): Routes {
+export function campRoutes(
+  camps: Camps,
+  visitors: Visitors | null,
+  proxies = 0,
+  wrongCodes = new WrongCodes(),
+): Routes {
   const routes: Routes = {
     '/api/camps': {
       GET: safely(async (request) => {
@@ -32,10 +39,15 @@ export function campRoutes(camps: Camps, visitors: Visitors | null): Routes {
       }),
     },
     '/api/camps/:code': {
-      GET: safely(async (request) => {
+      GET: safely(async (request, server) => {
         const code = parseCode((request as BunRequest<'/api/camps/:code'>).params.code);
-        const camp = code && (await camps.look(code));
-        return camp ? answer(camp) : answer({ error: 'no such camp' }, 404);
+        if (!code) return answer({ error: 'no such camp' }, 404);
+        const address = addressOf(request, server.requestIP(request)?.address, proxies);
+        const camp = wrongCodes.isOver(address) ? null : await camps.look(code);
+        if (wrongCodes.isOver(address)) return answer({ error: 'too often' }, 429);
+        if (camp) return answer(camp);
+        wrongCodes.add(address, code);
+        return answer({ error: 'no such camp' }, 404);
       }),
     },
   };

@@ -5,9 +5,9 @@ extends Resource
 
 var positions: PackedVector3Array
 var normals: PackedVector3Array
-## What only its paint knows: see `character.gdshader`.
+## What only its paint knows: see `character.gdshaderinc`.
 var own: PackedByteArray
-## How round it is at each corner, for the line around it: see `outline.gdshader`. Four numbers each: that, how much it's knitted, how far strips of ink are brought forward, and how far down it hangs.
+## How round it is at each corner, for the line around it: see `outline.gdshaderinc`. Four numbers each: that, how much it's knitted, how far strips of ink are brought forward, and how far down it hangs.
 var rounds: PackedByteArray
 ## Four joints for each corner, and how much each of them has to say.
 var joints: PackedInt32Array

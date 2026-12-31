@@ -16,7 +16,7 @@ func _way() -> Variant:
 	# Both where everyone is and in what this player sees, which they can choose
 	for season: String in [session.season(), world.season_seen()]:
 		if not Here.land.has_snow(season, body.place()): return null
-	var way := Footing.way_to_snow(Here.land, body.x, body.z, player.yaw)
+	var way := Footing.way_to_snow(Here.land, body.x, body.z, player.yaw, heaven.weather_now.snow_blown)
 	return null if is_nan(way) else way
 
 # Now and then, as nobody has to know right away
