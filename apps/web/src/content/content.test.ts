@@ -128,7 +128,7 @@ test('the pages are as long as they should be', () => {
   isWithin(CHAPTERS.length, 6, 8);
   for (const { points } of CHAPTERS) isWithin(points.length, 3, 6);
   isWithin(guide.FIRST_STEPS.length, 5, 6);
-  isWithin(QUESTIONS.length, 16, 24);
+  isWithin(QUESTIONS.length, 16, 26);
   isWithin(rules.RULES.length, 6, 9);
   isWithin(news.NEWS.length, 6, 10);
 });

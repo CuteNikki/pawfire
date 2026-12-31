@@ -14,7 +14,7 @@ import { RULES_PAGE } from '@/lib/site';
 export const metadata: Metadata = {
   title: 'The game',
   description:
-    'What there is to do on the islands: fishing, cooking, dancing, hugs, camps of your own, and nothing at all.',
+    'What there is to do on the islands: talking by the fire, fishing, cooking, dancing, hugs, camps of your own, and nothing at all.',
   alternates: { canonical: '/game' },
 };
 

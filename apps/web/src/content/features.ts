@@ -58,6 +58,22 @@ export const CHAPTERS: readonly Chapter[] = [
     film: 'hug',
   },
   {
+    id: 'talking',
+    title: 'Talk out loud',
+    icon: 'Mic',
+    text: 'Hold a key and talk with your voice. It works like outside: whoever sits next to you hears you well, and the further away someone is, the quieter you get.',
+    points: [
+      { title: 'Voice', text: 'You need an account to talk, but anyone can listen.' },
+      {
+        title: 'Parties',
+        text: `Up to ${LIMITS.party} friends who go from camp to camp together and hear each other everywhere.`,
+      },
+      { title: 'Chat', text: 'Rather not talk? What you write shows up above your head.' },
+      { title: 'Whispers', text: 'Messages that only one person can read.' },
+    ],
+    film: 'talking',
+  },
+  {
     id: 'things-to-do',
     title: 'Things to do',
     icon: 'FishSymbol',
@@ -111,22 +127,6 @@ export const CHAPTERS: readonly Chapter[] = [
       { title: 'It stays', text: "Your camp waits for you, and friends can visit while you're away." },
     ],
     film: 'islands',
-  },
-  {
-    id: 'talking',
-    title: 'Talking',
-    icon: 'MessageCircle',
-    text: 'Write in the chat, or talk with your voice. Voices work like they do outside: whoever is close hears you well, and further away you get quieter.',
-    points: [
-      { title: 'Chat', text: 'What you write shows up above your head, for everyone at the camp.' },
-      { title: 'Whispers', text: 'Messages that only one person can read.' },
-      { title: 'Voice', text: 'Hold a key to talk. You need an account for it, but anyone can listen.' },
-      {
-        title: 'Parties',
-        text: `Up to ${LIMITS.party} friends who move from camp to camp together and hear each other everywhere.`,
-      },
-    ],
-    film: 'cooking',
   },
   {
     id: 'safe',

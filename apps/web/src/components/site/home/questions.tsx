@@ -5,7 +5,7 @@ import { Arrives } from '../parts/arrives';
 import { SectionTitle } from '../parts/section';
 
 /** What most want to know before they play. */
-const FIRST = ['account-needed', 'cost', 'devices', 'how-many', 'mean'];
+const FIRST = ['account-needed', 'cost', 'devices', 'voice-chat', 'how-many', 'mean'];
 const QUESTIONS = QUESTION_GROUPS.flatMap(({ questions }) => questions).filter(({ id }) => FIRST.includes(id));
 
 export const Questions = () => (

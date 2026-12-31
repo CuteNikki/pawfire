@@ -43,6 +43,15 @@ export const Together = () => (
     />
     <div className='grid grid-cols-1 gap-4 lg:grid-cols-12'>
       <Card
+        width='full'
+        turn={1}
+        title='Talk by the fire'
+        about='Hold a key and talk with your voice. Whoever sits next to you hears you best, just like outside.'
+      >
+        {/* As wide as it is on phones, for nobody to be cut off */}
+        <Clip name='talking' className={cn(PICTURE, 'aspect-video lg:h-112')} />
+      </Card>
+      <Card
         width='wide'
         turn={1}
         title='Dance in step'

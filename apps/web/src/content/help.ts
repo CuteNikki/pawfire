@@ -67,6 +67,12 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
         answer: `Up to ${LIMITS.campTo} at your own camp, you included. You choose how many. A party has room for ${LIMITS.party}, and the big island for ${LIMITS.bigIsland}.`,
       },
       {
+        id: 'voice-chat',
+        question: 'Is there voice chat?',
+        answer:
+          'Yes. Hold V and talk, or tap the microphone on a phone. Whoever is close to you hears you, and with B only your party does, wherever they are. You need an account to talk, but not to listen.',
+      },
+      {
         id: 'who-can-come',
         question: 'Can strangers come to my camp?',
         answer:
