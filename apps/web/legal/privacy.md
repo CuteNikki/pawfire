@@ -1,12 +1,12 @@
 # Privacy
 
-_Last updated: December 31, 2026_
+_Last updated: January 1, 2027_
 
 What the game Pawfire and this website store about you, why, on what legal basis and for how long, as required by the General Data Protection Regulation (GDPR).
 
 ## In short
 
-You can play without an account, and then nothing about you is stored on our server for longer than 3 minutes after you leave, unless you share a benchmark, something goes wrong, you report someone, you or someone at your IP address is blocked or reported, you write a hateful word, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. How well the game runs on your device is only sent to us if you press a button for it. There are no ads, no analytics and no trackers, and nothing is sold.
+You can play without an account, and then nothing about you is stored on our server for longer than 3 minutes after you leave, unless you share a benchmark, something goes wrong, you report someone, you or someone at your IP address is blocked or reported, you're sent out of a camp, you write a hateful word, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. How well the game runs on your device is only sent to us if you press a button for it. There are no ads, no analytics and no trackers, and nothing is sold.
 
 ## Who is responsible
 
@@ -124,7 +124,7 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 
 ## How long it's kept
 
-- Your account and all that's in it, until you delete it in the game under Escape > your account > Delete account, or under Settings > Privacy. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
+- Your account and all that's in it, until you delete it in the game under Escape (on a phone, the three lines) > your account > Delete account, or under Settings > Privacy. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
 - Your session, until you sign out or 90 days after your last visit.
 - What you say in the voice chat, for 60 seconds. With a report about it, until a game moderator is done with that, for 14 days at most.
 - The history of a camp, for 90 days, or until the camp is deleted. When you delete your account, your name and character go from the history of other camps right away.

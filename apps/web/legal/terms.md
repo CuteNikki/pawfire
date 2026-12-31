@@ -1,6 +1,6 @@
 # Terms
 
-_Last updated: December 31, 2026_
+_Last updated: January 1, 2027_
 
 What you agree to when you sign in to Pawfire. The game is free, and you can play it without an account.
 
@@ -14,7 +14,7 @@ Email: [{email}](mailto:{email})
 
 You sign in with Discord, so you need an account there, and to be as old as Discord wants you to be. If you're younger than 16, ask your parents first: they have to agree to these terms as well.
 
-You can delete your account at any time in the game, under Escape > your account > Delete account.
+You can delete your account at any time in the game, under Escape (on a phone, the three lines) > your account > Delete account.
 
 ## Be kind
 
