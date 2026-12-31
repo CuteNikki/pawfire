@@ -128,6 +128,8 @@ func leaves() -> void:
 	session.players[ANN] = { id = ANN, look = Looks.random_look(PawRandom.new(7).next), pose = pose_at(world.player.body.place()), emote = null, fishing = null, carries = null, snack = null }
 	world.news._be_welcomed({ players = [], tables = [] })
 	world.listening.update(1.0)
+	# A new character has either of the two
+	world.me.lamp.kind = &"lantern"
 	world.me.lamp.on = true
 	world.me.angler.phase = &"wait"
 	world.me.animal.has_floatie = true
