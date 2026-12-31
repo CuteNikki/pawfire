@@ -6,6 +6,7 @@ const PAGES: Array[StringName] = [&"", &"list", &"catches", &"camps", &"own-camp
 const SIZES: Array[Vector2i] = [Vector2i(1280, 800), Vector2i(640, 400)]
 # More presses than any page needs
 const MOST := 150
+const READS := 6
 
 var ui: GameUi
 
@@ -30,7 +31,9 @@ func run() -> void:
 				for i in maxi(tabs.size(), 1):
 					if tabs: _tabs()[i].pressed.emit()
 					await _settle()
-					await _all_of("%s, %s, %s %s" % [size, phase, page, _tabs()[i].text if tabs else ""])
+					var where := "%s, %s, %s %s" % [size, phase, page, _tabs()[i].text if tabs else ""]
+					await _all_of(where)
+					if tabs: await _to_open_tab(where)
 			ui.free()
 	await _controls()
 
@@ -72,6 +75,19 @@ func _all_of(where: String) -> void:
 		# From each row there's one they were at
 		var skipped := PadInput.controls_in(ui.menu).filter(func(one: Control) -> bool: return not passed.any(func(other: Control) -> bool: return _is_beside(one, other)))
 		is_equal(skipped.map(_name), [], how + ": every row is stopped at")
+
+# From the page of an open tab, up goes to that one, whichever is right above
+func _to_open_tab(where: String) -> void:
+	var row: Tabs = _tabs()[0].get_parent()
+	var below := PadInput.controls_in(ui.menu).filter(func(one: Control) -> bool: return one.global_position.y >= row.get_global_rect().end.y - 1)
+	if not below: return
+	below[0].grab_focus()
+	# There may be something to read above it
+	for i in READS:
+		ui._pad._move(ui.menu, Vector2.UP)
+		await process_frame
+		if PadInput._focused(ui.menu) != below[0]: break
+	is_equal(_name(PadInput._focused(ui.menu)), _name(row.open_one()), where + ": up from its first row goes to the open tab")
 
 func _is_beside(one: Control, other: Control) -> bool:
 	var box := one.get_global_rect()
