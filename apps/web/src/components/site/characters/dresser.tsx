@@ -45,6 +45,8 @@ function Choice({
 }
 
 const SIZES = `(min-width: 48rem) ${rems(23)}, 18rem`;
+/** For the pictures to pick from, which are the widest on tablets. */
+const OUTFIT_SIZES = `(min-width: 64rem) ${rems(6.5)}, (min-width: 48rem) ${rems(8.25)}, ${rems(6.5)}`;
 
 /** Someone who's dressed. The next one steps in where the last one stood, once the picture is there. */
 function Friend({ animal, outfit }: Who) {
@@ -60,7 +62,8 @@ function Friend({ animal, outfit }: Who) {
         key={`${shown.animal}-${shown.outfit}`}
         className={cn('relative', hasChanged && 'motion-safe:animate-[arrive_0.5s_var(--ease-settle)]')}
       >
-        <Moving {...shown} sizes={SIZES} />
+        {/* The first one is further down the page: what's at the top of it goes first */}
+        <Moving {...shown} sizes={SIZES} loading={hasChanged ? 'eager' : 'lazy'} />
       </div>
       {isNext && (
         <Image
@@ -110,7 +113,7 @@ export function Dresser() {
                 <Image
                   {...pictureOf(one, 0)}
                   alt=''
-                  sizes={rems(6)}
+                  sizes={rems(5.25)}
                   className='mt-[-19%] ml-[-11%] w-[122%] max-w-none'
                 />
               </Choice>
@@ -134,7 +137,7 @@ export function Dresser() {
                 <Image
                   {...pictureOf(animal, one)}
                   alt=''
-                  sizes={rems(9)}
+                  sizes={OUTFIT_SIZES}
                   className='mt-[-4%] ml-[-13.5%] w-[125%] max-w-none'
                 />
               </Choice>

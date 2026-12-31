@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider attribute='class' defaultTheme='system' enableSystem disableTransitionOnChange>
           <a
             href='#content'
-            className='fixed top-2 left-2 z-20 translate-y-[-200%] rounded-lg bg-foreground px-4 py-2.5 text-background focus:translate-y-0'
+            className='fixed top-2 left-2 z-20 translate-y-[-200%] rounded-lg bg-foreground px-4 py-2.5 text-background focus:translate-y-0 print:hidden'
           >
             Skip to the content
           </a>

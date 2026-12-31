@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { Suspense } from 'react';
 
 import { TextPage } from '@/components/site/parts/text-page';
 import { legalText } from '@/lib/texts';
@@ -11,16 +10,11 @@ export const metadata: Metadata = {
   alternates: { canonical: '/terms' },
 };
 
-async function Text() {
+/** All of it at once, for those without scripts as well: nothing is there yet that could be shown before. */
+export const instant = false;
+
+export default async function Page() {
   // Whoever runs the site is only known once it runs. Links to here fetch this ahead, unlike after connection()
   await headers();
   return <TextPage text={await legalText('terms')} />;
-}
-
-export default function Page() {
-  return (
-    <Suspense fallback={<div className='h-svh' />}>
-      <Text />
-    </Suspense>
-  );
 }

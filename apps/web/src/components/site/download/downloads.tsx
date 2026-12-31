@@ -11,9 +11,10 @@ import { SystemIcon } from './system-icon';
 type Way = 'browser' | System;
 
 type Look = ComponentProps<typeof Button>['variant'];
-const Get = ({ href, variant }: { href: string; variant: Look }) => (
+const Get = ({ href, system, variant }: { href: string; system: string; variant: Look }) => (
   <Button variant={variant} asChild>
-    <a href={href}>
+    {/* There are several of them, which a list of all links doesn't tell apart otherwise */}
+    <a href={href} aria-label={`Download for ${system}`}>
       <Download aria-hidden />
       Download
     </a>
@@ -93,7 +94,7 @@ function Best({ way }: { way: Way }) {
         <span className='[&>svg]:size-11'>{icon}</span>
         <h2 className='text-title leading-tight tracking-tight'>{mine}</h2>
         <p className='max-w-md text-muted-foreground'>{about}</p>
-        {file ? <Get href={file} variant='default' /> : <Play variant='default' />}
+        {file ? <Get href={file} system={title} variant='default' /> : <Play variant='default' />}
       </div>
       {isProgram && (
         <ol className='grid gap-3.5 max-lg:border-t max-lg:pt-6'>
@@ -133,7 +134,11 @@ export async function Downloads() {
               <h3 className='text-[1.4rem] leading-tight'>{WAYS[way].title}</h3>
               <p className='text-base leading-normal text-muted-foreground'>{WAYS[way].about}</p>
               <div className='mt-3'>
-                {WAYS[way].file ? <Get href={WAYS[way].file} variant='outline' /> : <Play variant='outline' />}
+                {WAYS[way].file ? (
+                  <Get href={WAYS[way].file} system={WAYS[way].title} variant='outline' />
+                ) : (
+                  <Play variant='outline' />
+                )}
               </div>
             </li>
           ))}

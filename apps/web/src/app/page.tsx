@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
 
 import { Animals } from '@/components/site/home/animals';
@@ -8,6 +9,8 @@ import { Questions } from '@/components/site/home/questions';
 import { Together } from '@/components/site/home/together';
 import { Ending } from '@/components/site/parts/ending';
 import { seasonOf } from '@/lib/seasons';
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default async function HomePage() {
   'use cache';

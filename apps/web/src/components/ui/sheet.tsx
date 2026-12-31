@@ -22,7 +22,7 @@ export function SheetContent({ className, children, ...props }: ComponentProps<t
         aria-describedby={undefined}
         className={cn(
           'fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col overflow-y-auto bg-background outline-none',
-          'data-[state=closed]:animate-[slide_0.2s_ease-in_reverse_both] data-[state=open]:animate-[slide_0.35s_var(--ease-settle)]',
+          'motion-safe:data-[state=closed]:animate-[slide_0.2s_ease-in_reverse_both] motion-safe:data-[state=open]:animate-[slide_0.35s_var(--ease-settle)]',
           className,
         )}
         {...props}

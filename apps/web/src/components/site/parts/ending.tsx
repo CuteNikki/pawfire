@@ -1,6 +1,7 @@
 import { cn } from 'cn';
 
 import { Button } from '@/components/ui/button';
+import { FINE_PHONES } from '@/lib/pictures';
 import { GAME_URL } from '@/lib/site';
 
 import { Clip } from '../media/clip';
@@ -39,6 +40,7 @@ export const Ending = () => (
   <section data-night className='relative grid overflow-clip bg-night text-center text-night-foreground'>
     <Clip
       name='pier'
+      sizes={`${FINE_PHONES} 40rem, max(100vw, 70rem)`}
       // On phones it's as high as it has to be, with much of it cut off
       className='h-[clamp(29rem,41.8vw,55rem)] w-full object-cover object-bottom'
     />

@@ -35,7 +35,7 @@ export function WithContents({ parts, children }: { parts: Part[]; children: Rea
   const reading = useReading(parts);
   return (
     <div className='shell grid grid-cols-1 gap-x-16 gap-y-10 pt-10 pb-24 lg:grid-cols-[13rem_1fr] lg:pt-14'>
-      <nav aria-label='On this page'>
+      <nav aria-label='On this page' className='print:hidden'>
         <ul className='flex flex-wrap gap-2 lg:sticky lg:top-[calc(var(--header)+3rem)] lg:grid lg:gap-0.5'>
           {parts.map(({ id, title }) => (
             <li key={id}>

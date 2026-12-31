@@ -58,22 +58,25 @@
 }
 
 .dark {
-  color-scheme: dark;
-
-  --background: #211826;
-  --foreground: #f3ebe2;
-  --card: #2b2030;
-  --muted-foreground: #bdaebb;
-  --accent: #3b2d42;
-  --bar: #392b41;
-  --bar-edge: #57455f;
-  --border: #40324a;
-  --ember: #f59a72;
-  --mark-blue: oklch(0.82 0.08 240);
-  --mark-green: oklch(0.84 0.09 165);
-
   --sky-foreground: #fff6ea;
   --sky-behind: #2f2a4d;
+
+  /* Paper is light */
+  @media screen {
+    color-scheme: dark;
+
+    --background: #211826;
+    --foreground: #f3ebe2;
+    --card: #2b2030;
+    --muted-foreground: #bdaebb;
+    --accent: #3b2d42;
+    --bar: #392b41;
+    --bar-edge: #57455f;
+    --border: #40324a;
+    --ember: #f59a72;
+    --mark-blue: oklch(0.82 0.08 240);
+    --mark-green: oklch(0.84 0.09 165);
+  }
 }
 
 /* Waves cut off the water above it */
@@ -173,7 +176,7 @@ html:has([data-night]) footer {
   }
 }
 @layer components {
-  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
     .greets > * {
       animation: arrive 0.9s var(--ease-settle) backwards;
     }
@@ -216,6 +219,14 @@ html:has([data-night]) footer {
     height: auto;
     opacity: 1;
   }
+  /* Nobody can open them on paper */
+  @media print {
+    .answer::details-content {
+      height: auto;
+      opacity: 1;
+      content-visibility: visible;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -223,5 +234,19 @@ html:has([data-night]) footer {
   ::before,
   ::details-content {
     transition: none !important;
+  }
+}
+
+/* Where a system's own few colors take the place of all others, what's picked has the one for that */
+@media (forced-colors: active) {
+  label:has(:checked),
+  [role='tab'][aria-selected='true'],
+  nav [aria-current] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+    * {
+      color: inherit;
+    }
   }
 }
