@@ -20,6 +20,12 @@ import { Islands, type MakeIsland } from './islands';
 /** How long a camp stays open after the last one has left, in ms, for someone who only lost their connection. */
 const LINGERS = 60_000;
 
+/**
+ * How someone's visit ended: the connection just broke, their game closed it, or they were sent out. A game closes it when someone leaves,
+ * but also when it has been silent for too long, and then comes back by itself.
+ */
+export type Ending = 'lost' | 'closed' | 'sent-out';
+
 interface OpenCamp {
   /** In the database. */
   id: string;
@@ -41,8 +47,11 @@ export class Camps {
   private opening = new Map<string, Promise<OpenCamp | null>>();
   /** The codes that camps had before, for as long as someone may come back with one, and what they have by now. */
   private former = new Map<string, { id: string; code: string }>();
-  /** Who lost the connection at which camp, and when, by their browsers. No longer than anything else is remembered of whoever left. */
-  private lost = new Map<string, { id: string; at: number }>();
+  /**
+   * Who may be back at which camp in a moment, and since when, by their browsers. `player` is the id they have to say then, or null if they
+   * surely lost the connection. No longer than anything else is remembered of whoever left.
+   */
+  private lost = new Map<string, { id: string; player: string | null; at: number }>();
   private islands: Islands;
 
   /** Hears when a camp's owner has turned the voice chat there on. */
@@ -87,20 +96,21 @@ export class Camps {
 
   /**
    * The camp that had this code before, for whoever was there until a moment ago: their game may not have heard of the new one. Null for
-   * everyone else, as if there had never been such a code.
+   * everyone else, as if there had never been such a code. `was` is the id they had there, which only games that come back by themselves say.
    */
-  async findAgain(code: string, browser: string | null): Promise<Camp | null> {
+  async findAgain(code: string, browser: string | null, was?: string): Promise<Camp | null> {
     const now = this.former.get(code);
     if (!now || browser === null) return null;
-    const wasThere = this.lost.get(browser)?.id === now.id || this.open.get(now.code)?.camp.has(browser);
-    return wasThere ? this.find(now.code) : null;
+    const lost = this.lost.get(browser);
+    const mayReturn = lost?.id === now.id && (lost.player === null || lost.player === was);
+    return mayReturn || this.open.get(now.code)?.camp.has(browser) ? this.find(now.code) : null;
   }
 
-  /** Someone isn't at a camp anymore. `isLost` is for whoever may be back in a moment, and neither left nor was sent out. */
-  left({ id }: Camp, browser: string | null, isLost: boolean) {
+  /** Someone isn't at a camp anymore, where they were `player`. */
+  left({ id }: Camp, browser: string | null, player: string, ending: Ending) {
     if (browser === null) return;
-    if (id !== null && isLost) this.lost.set(browser, { id, at: this.now() });
-    else this.lost.delete(browser);
+    if (id === null || ending === 'sent-out') this.lost.delete(browser);
+    else this.lost.set(browser, { id, player: ending === 'lost' ? null : player, at: this.now() });
   }
 
   /** Gives a camp another code. Whoever is there stays. Null if it isn't in the database anymore. */

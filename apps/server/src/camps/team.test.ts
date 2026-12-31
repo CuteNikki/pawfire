@@ -322,7 +322,7 @@ describe.skipIf(!url)('those who look after a camp', () => {
     expect(await some.findAgain(code, 'g')).toBe(camp);
     expect(await some.findAgain(code, 'x')).toBeNull();
     camp.leave('guest', true);
-    some.left(camp, 'g', true);
+    some.left(camp, 'g', 'guest', 'lost');
     const left = now;
     // The camp has closed meanwhile, as nobody was there
     for (; now < left + 170_000; now += 10_000) {

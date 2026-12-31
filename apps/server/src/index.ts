@@ -22,7 +22,7 @@ import { benchmarkRoutes } from './benchmarks/routes';
 import type { Camp } from './camps/camp';
 import { CampHistory } from './camps/camp-history';
 import { CampStore } from './camps/camp-store';
-import { Camps } from './camps/camps';
+import { Camps, type Ending } from './camps/camps';
 import { IslandMaker } from './camps/island-maker';
 import { campRoutes } from './camps/routes';
 import { Team } from './camps/team';
@@ -136,7 +136,7 @@ const TOO_MANY_CODES = "too many wrong camp codes from your network. Everyone's 
 const TOO_MANY_GUESTS = 'too many guests from your network are at this camp. Sign in, or pick another one.';
 const TRY_AGAIN = 60_000;
 
-/** What it's called when a connection ends without anyone having closed it. A game that leaves says so. */
+/** What it's called when a connection ends without anyone having closed it. */
 const CLOSE_LOST = 1006;
 /** Those of our own after which a game comes back to the same camp right away. */
 const COMES_BACK = [CLOSE_ELSEWHERE, CLOSE_AGAIN];
@@ -291,16 +291,16 @@ const isHere = ({ readyState, data }: Socket) => readyState === WebSocket.OPEN &
 
 /**
  * Everything goes on without them. `isLost` is for whoever lost the connection and may be back in a moment, also if it looks as if they
- * left. `mayReturn` is for whom the camp still opens with the code it had when they came.
+ * left. `ending` says whether the camp still opens for them with the code it had when they came.
  */
-function forget(data: SocketData, isLost: boolean, mayReturn: boolean) {
+function forget(data: SocketData, isLost: boolean, ending: Ending) {
   if (data.isGone) return;
   data.isGone = true;
   // First, as the camp still knows whether anyone saw them there
   friends?.leave(data.id).catch(cantTell);
   moderation?.leave(data.id);
   data.camp?.leave(data.id, isLost);
-  if (data.camp) camps.left(data.camp, data.browser, mayReturn);
+  if (data.camp) camps.left(data.camp, data.browser, data.id, ending);
   sockets.delete(data.id);
   programs.close(data.id);
   void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
@@ -311,7 +311,7 @@ function forget(data: SocketData, isLost: boolean, mayReturn: boolean) {
 function sendAway(socket: Socket, code: number, reason: string) {
   if (socket.data.isGone) return;
   // Such as the line that broke, once they are here on another one
-  forget(socket.data, code === CLOSE_ELSEWHERE, COMES_BACK.includes(code));
+  forget(socket.data, code === CLOSE_ELSEWHERE, COMES_BACK.includes(code) ? 'lost' : 'sent-out');
   const wait = socket.data.toldAt + READS - performance.now();
   if (wait > 0) setTimeout(() => socket.close(code, reason), wait);
   else socket.close(code, reason);
@@ -355,7 +355,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   const { camp: code } = event;
   const found = await camps.find(code);
   // It may have another one since they came
-  const again = found || code === null ? null : await camps.findAgain(code, event.browser);
+  const again = found || code === null ? null : await camps.findAgain(code, event.browser, event.was);
   const camp = found ?? again;
   const { id, address } = socket.data;
   if (code !== null && wrongCodes.isOver(address) && !again && !(camp && comesBack(event.was, camp))) {
@@ -737,7 +737,7 @@ const server = Bun.serve<SocketData>({
     },
     close(socket, code) {
       lines.delete(socket);
-      forget(socket.data, true, code === CLOSE_LOST);
+      forget(socket.data, true, code === CLOSE_LOST ? 'lost' : 'closed');
     },
   },
 });

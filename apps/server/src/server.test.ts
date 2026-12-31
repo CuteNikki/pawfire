@@ -433,6 +433,30 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [before, bens, annas]) close();
   });
 
+  test('a game that gave up on a silent connection itself comes back with the old code, but nobody who left or was sent out', async () => {
+    const anna = await person('anna');
+    const old = await makeCamp(anna);
+    const come = async (browser: string, was?: string) => {
+      const one = await connect(null, 'elsewhere');
+      one.does({ type: 'join', name: 'Guest', look: randomLook(), camp: old, browser, ...(was && { was }) });
+      await until(() => one.get('welcome').length > 0 || one.seen.closed !== null);
+      return { ...one, isIn: one.get('welcome').length > 0, you: one.get('welcome')[0]?.you ?? '' };
+    };
+    const [silent, leaver, sentOut] = ['a'.repeat(32), 'b'.repeat(32), 'c'.repeat(32)];
+    const [one, other, third] = [await come(silent), await come(leaver), await come(sentOut)];
+    const { code } = (await ask(anna, 'POST', 'camps/mine/code', { code: old })).body as { code: string };
+    expect((await ask(anna, 'POST', 'camps/mine/kept-out', { player: third.you, stays: false })).status).toBe(200);
+    // Just as whoever leaves, only that the game says who it was when it comes back
+    one.close();
+    other.close();
+    await Bun.sleep(MOMENT);
+    const back = await come(silent, one.you);
+    expect(back.get('welcome')[0]?.about.code).toBe(code);
+    const others = [await come(leaver), await come(leaver, one.you), await come(sentOut, third.you)];
+    expect(others.map(({ isIn, seen }) => [isIn, seen.closed])).toEqual(others.map(() => [false, CLOSE_GONE]));
+    back.close();
+  });
+
   test('wrong codes count for the old one of a camp too, but not for whoever was there', async () => {
     const anna = await person('anna');
     const old = await makeCamp(anna);
