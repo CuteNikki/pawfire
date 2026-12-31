@@ -221,7 +221,7 @@ func _where_they_begin(orbit: OrbitCamera) -> void:
 func _past_what_is_wide(orbit: OrbitCamera) -> void:
 	root.size = Vector2i(1280, 720)
 	orbit.pitch = MenuView.PLAY_PITCH
-	orbit.distance = MenuView.PLAY_DISTANCE
+	orbit.distance = MenuView.play_distance()
 	for one: Array in [[1000, &"winter", Vector2(-4.26, -1.56)], [48514, &"christmas", Vector2(-4.69, 1.94)], [96028, &"easter", Vector2(2.31, 4.56)]]:
 		var land := Land.new(&"small", one[0])
 		Here.settle(land)
