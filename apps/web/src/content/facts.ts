@@ -29,6 +29,8 @@ export const FILMS = {
   islands: 'Islands from above, one after the other, from a small one to a huge one',
   fishing: 'An axolotl on the dock pulling a fish out of the water, next to a cat and a mouse',
   cooking: 'A raccoon at the campfire handing a golden marshmallow to a red panda, who eats it',
+  talking:
+    'An otter, a cat, a bear and a red panda sitting by the campfire and talking, each with a microphone next to their name',
   christmas: 'Three friends in winter clothes waving in front of the Christmas tree while it snows',
   crowd: 'Many animals around a big campfire, sitting on logs, dancing and waving',
   dock: 'A cat with a lantern and a fox sitting at the end of the dock under the northern lights',

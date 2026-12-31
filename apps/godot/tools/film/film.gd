@@ -138,7 +138,7 @@ func _make() -> void:
 	session.stand_in = null
 	if not film.has("plays"): root.add_child(Last.new(_aim))
 	await _until(func() -> bool: return session.phase == "playing" and world.others.size() >= film.guests.size() and world.scene.nature.is_made, "everyone")
-	if not film.has("plays"): for one: CanvasLayer in root.find_children("*", "CanvasLayer", true, false): one.visible = false
+	if not film.has("plays"): for one: CanvasLayer in root.find_children("*", "CanvasLayer", true, false): one.visible = film.has("voices") and one == world.above.get_parent()
 	if film.get("wordless"):
 		for things: Things in root.find_children("*", "Things", true, false):
 			for one: MeshInstance3D in things.find_children("*", "MeshInstance3D", true, false):
@@ -231,12 +231,23 @@ func _aim() -> void:
 	heaven.dome.set_shader_parameter("time", _short + swing)
 	heaven.clouds.material.set_shader_parameter("time", _slow + swing)
 	heaven.clouds.rotation.y = fposmod((_slow + swing) * Clouds.DRIFT, TAU)
+	_talk(along)
 	var faces: Array = film.get("faces", [])
 	for i in faces.size(): (world.others[FilmStage.id_of(i)] as Avatar).animal._face.wear(StringName(faces[i][0]), StringName(faces[i][1]))
 	# So that nobody blinks in the picture that's there before it moves
 	if film.has("cutouts") and _step < AWAKE: (world.others[FilmStage.id_of(0)] as Avatar).animal._face.wear(&"open", &"smile")
 	_come_back()
 	_step += 1
+
+# Everyone with a voice has their microphone on, and is as loud as syllables come and go while it's their turn. Before the film nobody talks.
+func _talk(along: float) -> void:
+	var voices: Array = film.get("voices", [])
+	for i in voices.size():
+		var loud := 0.0
+		for turn: Array in voices[i]:
+			var part := clampf((along - turn[0]) * 6.0, 0.0, 1.0) * clampf((turn[1] - along) * 6.0, 0.0, 1.0)
+			loud = maxf(loud, part * (0.5 + 0.28 * sin(along * 17.0 + i) + 0.2 * sin(along * 7.3 + i * 2.0)))
+		(world.others[FilmStage.id_of(i)] as Avatar).show_voice(loud, loud > 0.0)
 
 # A picture that fades into the first one shows heads and tails twice, so everyone is on their way back before it ends: they glide into
 # what they did right before the beginning, and then do that again.

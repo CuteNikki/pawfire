@@ -110,6 +110,8 @@ interface Film {
   cues?: Cue[];
   /** Whose food stays as it is, so that it looks the same in the end, and for how many seconds it has been over the fire. */
   still?: Record<number, number>;
+  /** When each guest talks, from and until, in seconds: with their names and microphones above their heads. */
+  voices?: [from: number, until: number][][];
   /** Without the signs, for pictures that mustn't have any words in them. */
   wordless?: boolean;
   /** What's set another way than for the other films. */
@@ -618,6 +620,41 @@ const SCENES: Record<string, () => Film> = {
         snack(2.7, 1, 'get', golden, 0),
         snack(4.3, 1, 'eat', null),
         snack(next, 0, 'cook', { ...golden, age: 0, isOver: true }),
+      ],
+    };
+  },
+  /** Friends who sit by the fire at dusk and talk, one after the other. */
+  talking() {
+    const { fire, about } = openIsland(null);
+    const friends = [
+      ['otter/River otter', 'Pebble', -1.78],
+      ['cat/Calico', 'Mochi', -2.42],
+      ['bear/Teddy', 'Bruno', 2.42],
+      ['redPanda/Red panda', 'Juniper', 1.78],
+    ] as const;
+    return {
+      size: [2160, 1216],
+      island: about,
+      sky: { season: 'summer', hour: 20 },
+      guests: friends.map(([look, name, turn]) => ({
+        look,
+        name,
+        emote: 'sit',
+        ...pose(fire, sin(turn) * 1.95, cos(turn) * 1.95, turn + PI + Math.sign(turn) * 0.6),
+      })),
+      me: beside(fire, fire.rotation, 5.4, 0),
+      view: viewOf(fire, [0, 1.2, 4.7], [0, 0.8, 0], { fov: 36 }),
+      settings: { interface_size: '280' },
+      waits: 2.5,
+      seconds: 11,
+      voices: [
+        [
+          [0.4, 2.3],
+          [8.6, 10.2],
+        ],
+        [[2.7, 4.9]],
+        [[7, 8.4]],
+        [[5.2, 6.8]],
       ],
     };
   },
