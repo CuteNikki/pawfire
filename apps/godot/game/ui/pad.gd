@@ -7,6 +7,7 @@ const BUTTONS: Dictionary[int, StringName] = {
 	JOY_BUTTON_RIGHT_STICK: &"r3", JOY_BUTTON_DPAD_UP: &"up", JOY_BUTTON_DPAD_DOWN: &"down", JOY_BUTTON_DPAD_LEFT: &"left",
 	JOY_BUTTON_DPAD_RIGHT: &"right",
 }
+const WAYS: Dictionary[StringName, Vector2] = { &"up": Vector2.UP, &"down": Vector2.DOWN, &"left": Vector2.LEFT, &"right": Vector2.RIGHT }
 # Sticks don't all reach the edge
 const EDGE := 0.94
 # How far a trigger has to be pulled to count
@@ -28,6 +29,8 @@ static var _connected: Dictionary[int, bool] = {}
 static var held: Dictionary[StringName, bool] = {}
 # Those of them that were pressed for a menu, a wheel or the chat, which nothing else goes by until they are pressed anew
 static var taken: Array[StringName] = []
+# The directions that were pressed to go over a board, which do nothing else then
+static var steers: Array[StringName] = []
 # What it does right now: &"play", only &"look" at the cat next to a menu, or go through a &"menu"
 static var mode := &"play"
 
@@ -61,6 +64,9 @@ static func meet(device: int) -> void:
 static func is_one(device: int) -> bool: return Input.is_joy_known(device) or not Input.get_joy_name(device)
 
 static func is_connected_now() -> bool: return which in _connected
+
+# Which way they go over a board: x to the right, y towards the player
+static func way_on_board() -> Vector2: return steers.reduce(func(way: Vector2, button: StringName) -> Vector2: return way + WAYS[button], Vector2.ZERO)
 
 # Whether a button is held for playing
 static func plays(button: StringName) -> bool: return held.get(button, false) and not button in taken

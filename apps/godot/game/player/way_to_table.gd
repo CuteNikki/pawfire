@@ -45,7 +45,8 @@ func stay(seconds: float) -> void:
 	controls.take_sink()
 	player.leave_plans()
 	player.speed = 0.0
-	var kept := table.keep(body, player.yaw, seconds, controls.take_jump(), player.direction())
+	var on_board := Pad.way_on_board()
+	var kept := table.keep(body, player.yaw, seconds, controls.take_jump(), on_board if on_board else player.direction())
 	player.yaw = kept.yaw
 	if not body.grounded: me.animal.stop_looping()
 	# The camera is behind them when they look up from the board

@@ -86,6 +86,17 @@ func _holds_pad() -> void:
 			_button(button, true)
 			is_equal(does.call(button), [0.0, false, 0.0], "but %d not while the chat is open with '%s'" % [button, text])
 			ui.chat._write({ text = "", closes = true })
+	# Over a board they go from field to field, and that's all they do then
+	UiState.the.change({ &"board": { looks = "board" } })
+	for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN]:
+		_button(button, true)
+		is_equal(Pad.way_on_board(), Pad.WAYS[Pad.BUTTONS[button]], "%d goes over the board" % button)
+		is_equal(does.call(button), [0.0, false, 0.0], "and %d moves no camera then" % button)
+		is_equal(Pad.way_on_board(), Vector2.ZERO, "until %d is let go of" % button)
+	UiState.the.change({ &"board": { looks = "around" } })
+	_button(JOY_BUTTON_DPAD_UP, true)
+	is_equal([Pad.way_on_board(), does.call(JOY_BUTTON_DPAD_UP)], [Vector2.ZERO, playing[JOY_BUTTON_DPAD_UP]], "but not for who looks around")
+	UiState.the.change({ &"board": {} })
 	ui.chat.open()
 	_button(JOY_BUTTON_B, true)
 	is_equal([ui.chat.is_open, does.call(JOY_BUTTON_B)], [false, [0.0, false, 0.0]], "whoever closes the chat doesn't fly down with that")

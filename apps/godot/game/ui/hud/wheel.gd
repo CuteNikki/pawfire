@@ -220,7 +220,7 @@ func _process(_seconds: float) -> void:
 	if way.length() > POINTED: _point(_slice_at(way))
 
 func press_pad(button: StringName) -> void:
-	if PadInput.WAYS.has(button): _step(PadInput.WAYS[button])
+	if Pad.WAYS.has(button): _step(Pad.WAYS[button])
 	elif button == &"south": _pick(_pointed)
 	elif button == &"east": _step_back()
 	elif button == &"menu": close()

@@ -10,7 +10,6 @@ const ACTIONS: Dictionary[StringName, StringName] = {
 const TALKS: Array[StringName] = [&"talk", &"party"]
 # Those that open a wheel, and can close it again
 const WHEELS: Array[StringName] = [&"l1", &"north", &"west"]
-const WAYS: Dictionary[StringName, Vector2] = { &"up": Vector2.UP, &"down": Vector2.DOWN, &"left": Vector2.LEFT, &"right": Vector2.RIGHT }
 # How long a direction has to be held to go on by itself, and then between two steps, in seconds
 const FIRST := 0.38
 const NEXT := 0.12
@@ -73,6 +72,7 @@ func _hold(button: StringName, is_down: bool) -> void:
 
 func _lift(button: StringName) -> void:
 	Pad.taken.erase(button)
+	Pad.steers.erase(button)
 	if button == _chat_button: _chat_button = &""
 	if button == _wheel_button:
 		_wheel_button = &""
@@ -93,11 +93,15 @@ func _press(button: StringName) -> void:
 	# Whoever writes doesn't jump behind it, but can still talk
 	if not layer and ui.chat.is_open and ACTIONS.get(button, &"") not in TALKS: layer = ui.chat
 	if layer: Pad.taken.append(button)
-	if layer == ui.chat and not ui.layer() and WAYS.has(button) and WAYS[button].y:
-		_chat_button = button if ui.chat.goes_through(roundi(WAYS[button].y)) else &""
+	if layer == ui.chat and not ui.layer() and Pad.WAYS.has(button) and Pad.WAYS[button].y:
+		_chat_button = button if ui.chat.goes_through(roundi(Pad.WAYS[button].y)) else &""
 		_wait = FIRST
 	elif layer: _press_in(layer, button)
 	elif button == &"menu": ui.show_page(&"list")
+	# Who looks at a board goes over it with these, as with the stick
+	elif Pad.WAYS.has(button) and UiState.the.board.get("looks") == "board":
+		Pad.taken.append(button)
+		Pad.steers.append(button)
 	elif button == &"south": Ui.game.jump()
 	elif button == &"right": Ui.game.snowball()
 	elif ACTIONS.has(button):
@@ -355,7 +359,7 @@ func _go_on_in_chat(seconds: float) -> void:
 	_wait -= seconds
 	if _wait > 0: return
 	_wait = NEXT
-	if ui.layer() or not ui.chat.is_open or not ui.chat.goes_through(roundi(WAYS[_chat_button].y)): _chat_button = &""
+	if ui.layer() or not ui.chat.is_open or not ui.chat.goes_through(roundi(Pad.WAYS[_chat_button].y)): _chat_button = &""
 
 func _go(layer: Control, way: Vector2, seconds: float) -> void:
 	var before := _way
@@ -371,6 +375,6 @@ func _go(layer: Control, way: Vector2, seconds: float) -> void:
 	_move(layer, _way, _way == before)
 
 func _pointed() -> Vector2:
-	for button in WAYS: if Pad.held.get(button, false): return WAYS[button]
+	for button in Pad.WAYS: if Pad.held.get(button, false): return Pad.WAYS[button]
 	if Pad.walk.length() < PUSHED: return Vector2.ZERO
 	return Vector2(signf(Pad.walk.x), 0) if absf(Pad.walk.x) > absf(Pad.walk.y) else Vector2(0, signf(Pad.walk.y))
