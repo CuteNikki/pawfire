@@ -62,6 +62,7 @@ func _way(way: Dictionary, typed: String, who: Dictionary) -> Dictionary:
 
 func run() -> void:
 	own_ones()
+	documented()
 	var wanted: Dictionary = kept("commands")
 	for one: Dictionary in wanted.told: for circle_number: int in one.circles:
 		if one.line.to_lower().get_slice(" ", 0) == HELP: continue
@@ -289,6 +290,22 @@ func one_of_them_asked() -> void:
 	is_equal(_people("/party join @", [other], asked.merged({ elsewhere = [{ id = "f1", name = "Bee", friend = "f1" }] }, true)), [invite, other], "also from elsewhere")
 	# Older servers only say what they are called
 	is_equal(_people("/party join @", [asker], asked.merged({ invites = [{ id = "a party", name = "Bee" }] }, true)).size(), 1, "nor twice with an older server")
+
+# What docs/development.md says a new command looks like is one that works
+func documented() -> void:
+	const DOCS := "res://../../docs/development.md"
+	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path(DOCS))
+	var example := text.get_slice("## Commands in the chat", 1).get_slice("```gdscript\n", 1).get_slice("```", 0).strip_edges().trim_suffix(",")
+	is_true(example.begins_with("Command.new("), "the example is there")
+	var script := GDScript.new()
+	script.source_code = "extends RefCounted\nstatic func _tell_volume(_asked: Dictionary) -> void: pass\nstatic func _set_volume(_asked: Dictionary) -> void: pass\nstatic func made() -> Command: return " + example
+	is_equal(script.reload(), OK, "it's right as it stands there")
+	var command: Command = script.call("made")
+	var who := _who([{ id = "b", name = "Bee" }], Circle.NOBODY)
+	var ways := [["@Bee 50", 50, false], ["@Bee", null, true]]
+	for way: Array in ways:
+		var asked := Commands._read(command, command.path, way[0], who)
+		is_equal([asked.get("error"), asked.get("to", {}).get("id"), asked.get("percent"), asked.get("is_question")], [null, "b", way[1], way[2]], "'%s %s' does something" % [command.path, way[0]])
 
 func _people(typed: String, others: Array, circle: Dictionary) -> Array: return _ways(typed, others, circle).map(func(way: Dictionary) -> Dictionary: return way.someone)
 

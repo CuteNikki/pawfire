@@ -121,7 +121,7 @@ Everything the game knows about a command is in its entry, in one of the files i
 
 ```gdscript
 Command.new("volume", ["vol"], "How loud you hear them", {
-	options = [PersonOption.new(), NumberOption.new(&"percent", "Volume", 0, 200, { is_optional = true })],
+	options = [PersonOption.new({ goes_on = true }), NumberOption.new(&"percent", "Volume", 0, 200, { is_optional = true })],
 	ask = _tell_volume, run = _set_volume,
 }),
 ```
@@ -130,6 +130,8 @@ Command.new("volume", ["vol"], "How loud you hear them", {
 - Then comes its name, other names that it has, and what it does, in a few words without a full stop.
 - `options` are what comes after it: someone (`PersonOption`), one of some words (`WordOption`), a number, a time, a message and others. Each
   reads what's typed, suggests how it could go on and says what to write. `run` gets their values by their names, such as `asked.to` and `asked.percent`.
+- A `PersonOption` with something after it needs `goes_on = true`. Without that, whatever comes after the name is a mistake, as it may belong to
+  the longer name of someone who isn't there.
 - `subs` is for one that does several things, such as `/party`: commands of their own again.
 - `ask` is what it tells if its last option is left out. What else there is to set is explained at the top of
   [command.gd](../apps/godot/game/ui/chat/commands/command.gd), such as who may use it (`rank`), and whether it works in the menu (`in_menu`).

@@ -81,6 +81,7 @@ func _init(its_name: String, others: Array, what: String, more := {}) -> void:
 	for key: String in more:
 		assert(key in self, "/%s has no '%s'" % [name, key])
 		set(key, more[key])
+	for option: CommandOption in options.slice(0, -1): assert(not option is PersonOption or option.goes_on, "/%s has something after a name, which needs goes_on" % name)
 	path = "/" + name
 	if not example: example = " ".join(PackedStringArray(options.map(func(option: CommandOption) -> String: return option.example).filter(func(text: String) -> bool: return text != "")))
 	for sub: Command in subs:
