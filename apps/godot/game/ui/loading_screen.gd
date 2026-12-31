@@ -22,6 +22,8 @@ const INK: Array[Color] = [Color("#4a3527"), Color("#f6e9dc")]
 const BACK: Array[Color] = [Color(0.996, 0.971, 0.928), Color("#2b2030")]
 # The paw that Godot begins with the next time
 const FIRST := "user://first-paw.png"
+# Which build got as far as the menu the last time, among what the program begins with
+const ARRIVED := "pawfire/arrived"
 # How quickly the light follows. Nothing is drawn while a shader is prepared or a piece of the island made, so it goes on after that as
 # if no more time than this had passed, in seconds, rather than jump.
 const RISES := 6.0
@@ -31,8 +33,9 @@ const TURNS := 0.3
 # How far it is once the game itself is loaded, which start.gd does
 const LOADED := 0.35
 
-# Whether it says that it takes longer
-var is_first := false
+# Whether it says that it takes longer. Macs draw with Metal, for which the shaders are only made there. All others have them with the
+# program, or `ShaderTour` makes them.
+var is_first := OS.has_feature("macos") and is_new()
 var doing := "Starting the game"
 # How far it is, from 0 to 1, and the light on its way there. The game's own screen goes on where that of start.gd was.
 static var part := 0.0
@@ -59,6 +62,10 @@ static func keep_look(is_dark: bool, density := 1.0) -> void:
 	ProgramStart.keep({
 		"application/boot_splash/bg_color": BACK[int(is_dark)], "application/boot_splash/image": FIRST, "display/window/stretch/scale": density,
 	})
+
+# Whether this build was never started here before, and that it was
+static func is_new() -> bool: return ProgramStart.kept(ARRIVED, "") != Build.title()
+static func has_arrived() -> void: ProgramStart.keep({ ARRIVED: Build.title() })
 
 func _init() -> void:
 	# Nobody can press what they can't see yet
