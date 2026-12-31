@@ -1199,7 +1199,18 @@ async function encode(name: string, input: string[]) {
   await convert(...input, ...picture, '-c:v', 'libsvtav1', '-crf', '33', '-preset', '4', `${OUT}${name}.av1.mp4`);
   // Safari takes these for the seasons, and starts them anywhere: without a whole picture each second, it has to go through all before it
   const whole = name.startsWith('hero-') ? ['-g', String(FPS), '-keyint_min', String(FPS), '-sc_threshold', '0'] : [];
-  await convert(...input, ...picture, '-c:v', 'libx264', '-crf', '22', '-preset', 'slow', ...whole, `${OUT}${name}.mp4`);
+  await convert(
+    ...input,
+    ...picture,
+    '-c:v',
+    'libx264',
+    '-crf',
+    '22',
+    '-preset',
+    'slow',
+    ...whole,
+    `${OUT}${name}.mp4`,
+  );
 }
 /** Colors the way every browser expects them in a film. */
 const looks = (width: number) => `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`;
