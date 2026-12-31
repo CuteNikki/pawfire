@@ -1,6 +1,6 @@
 extends "res://tests/checks.gd"
 # On the narrowest phones, no page is wider than the screen, buttons next to each other are equally wide, and none of their words are cut
-# off: on every page, all of its tabs, everything that opens on it, and in every question
+# off or hard to read: on every page, all of its tabs, everything that opens on it, and in every question
 
 const SIZES: Array[Vector2i] = [Vector2i(320, 568), Vector2i(360, 740), Vector2i(390, 844)]
 const PAGES: Array[StringName] = [&"list", &"camps", &"new-camp", &"own-camp", &"camp", &"friends", &"party", &"catches", &"character", &"account", &"moderation", &"settings", &"map"]
@@ -105,6 +105,7 @@ func _look(on: Control, what: String) -> void:
 		is_true(rect.position.x >= 0 and rect.end.x <= screen.end.x, "%s: %s is on the screen, %s" % [what, one.accessibility_name, rect])
 		var words := one.find_children("*", "UiButtonWords", true, false)
 		if not words: continue
+		is_equal(words[0]._label.get_theme_color(&"font_color"), one.get_theme_color(&"font_color"), "%s: %s can be read on it" % [what, one.accessibility_name])
 		var inside: Vector2 = words[0].get_combined_minimum_size()
 		if not words[0].is_cut: is_true(rect.size.x >= inside.x, "%s: all of %s is on it, %s of %s" % [what, one.accessibility_name, rect.size.x, inside.x])
 		if one.size_flags_horizontal != Control.SIZE_EXPAND_FILL: continue
