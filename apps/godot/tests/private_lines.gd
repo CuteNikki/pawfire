@@ -329,6 +329,15 @@ func _not_kept() -> void:
 		is_equal(_read(), [[], {}, {}, []], "J: '%s' isn't sent" % line)
 		await _types(chat, "")
 		is_equal(await _goes([KEY_UP]), "", "J: '%s' isn't kept" % line)
+	# Nor what's left of a line that's sent before anybody is picked
+	for line: String in ["/w @Bee /wisper secret", "/pc /wisper secret"]:
+		await _begin()
+		UiState.the.change({ &"party": _party("p") })
+		chat._text = line
+		chat._submit()
+		is_equal([_read(), chat._text], [[[], {}, {}, []], "/wisper secret"], "J: only the wrong one of '%s' stays" % line)
+		await _types(chat, "")
+		is_equal(await _goes([KEY_UP]), "", "J: which isn't kept either")
 
 # What everyone reads isn't there while only someone can read what's written
 func _not_offered() -> void:
