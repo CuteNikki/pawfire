@@ -21,7 +21,7 @@ func run() -> void:
 	for argument in OS.get_cmdline_user_args(): if argument.begins_with("--spots="): spots = JSON.parse_string(argument.trim_prefix("--spots="))
 	ada = new_player("ada")
 	bee = new_player("bee")
-	await until(func() -> bool: return ada.phase == "playing" and bee.phase == "playing", "both are at the camp")
+	await until(func() -> bool: return ada.phase == "playing" and bee.phase == "playing" and ada.players.size() == 2 and bee.players.size() == 2, "both are at the camp")
 	is_equal(ada.account, "", "a server without accounts")
 	is_equal([ada.players.size(), bee.players.size()], [2, 2], "they see each other")
 	is_equal([ada.motions.keys(), bee.motions.keys()], [[bee.you], [ada.you]], "where the other one is")
