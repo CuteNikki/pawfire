@@ -189,6 +189,11 @@ if (friends && team) {
     team.forget(account, other).catch((error: unknown) => console.error('Doing without someone:', error));
   };
 }
+if (doors)
+  doors.onSentOut = (account, camp) => {
+    friends?.sentOut(account, camp);
+    parties?.sentOut(account, camp);
+  };
 if (team)
   team.onRecoded = (camp) => {
     friends?.tellAgain(camp).catch(cantTell);

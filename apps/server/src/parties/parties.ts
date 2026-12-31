@@ -280,6 +280,12 @@ export class Parties {
     return true;
   }
 
+  /** Whoever was sent out of a camp was only called there until then. */
+  sentOut(account: string, camp: Camp) {
+    const me = this.groupOf(account)?.me;
+    if (me?.called === camp) me.called = null;
+  }
+
   /** The party that an account leads, if it does. */
   private ledBy(account: string) {
     const group = this.groupOf(account)?.group;

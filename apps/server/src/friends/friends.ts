@@ -262,6 +262,11 @@ export class Friends {
     for (const [who, where] of this.invites) if (who.startsWith(account) && where === camp) this.invites.delete(who);
   }
 
+  /** Whoever was sent out of a camp isn't invited there anymore, or they'd still see its code after the owner got a new one. */
+  sentOut(account: string, camp: Camp) {
+    for (const [who, where] of this.invites) if (who.endsWith(account) && where === camp) this.invites.delete(who);
+  }
+
   private befriend(account: string, other: string) {
     this.known.get(account)?.friends.add(other);
     this.known.get(other)?.friends.add(account);
