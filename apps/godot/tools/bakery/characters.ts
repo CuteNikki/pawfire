@@ -95,7 +95,7 @@ const LOOSER: Record<string, number[]> = {
   raincoat: [0, -0.003, -0.002],
 };
 
-/** The number of a piece for a hat that lies so close to the head that its line would sink into it: see outline.gdshader. */
+/** The number of a piece for a hat that lies so close to the head that its line would sink into it: see outline.gdshaderinc. */
 const CLOSE_HAT = 9;
 const CLOSE_HATS = ['hat-ribbon', 'hat-headphones', 'hat-earmuffs'];
 /** That of masks and the like. */

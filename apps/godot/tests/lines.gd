@@ -1,9 +1,9 @@
 extends "res://tests/checks.gd"
 # Whether the drawn line stays whole around legs that swing, spread and are lifted, with everyone. It's made thinner in folds, which are
 # worked out once, for legs that hang down: so wherever one of those is open it has to be there again, and that of a sole may not come
-# through its foot. That's done where it's drawn, so this does the same as outline.gdshader, with the numbers from there.
+# through its foot. That's done where it's drawn, so this does the same as outline.gdshaderinc, with the numbers from there.
 
-const SHADER := "res://game/characters/outline.gdshader"
+const SHADER := "res://game/characters/outline.gdshaderinc"
 const JOINTS := 4
 const LEVEL := 1
 # With their feet

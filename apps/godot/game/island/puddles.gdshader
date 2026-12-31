@@ -3,6 +3,7 @@ render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, ambient_lig
 // Water that stays on the ground when it pours, which looks like that of the sea and the hot springs, only shallower. UV says where in its puddle a corner is, and CUSTOM0 what
 // kind of puddle it is: two numbers for its bays, and how late it fills up.
 #include "res://game/island/water.gdshaderinc"
+#include "res://game/sky/lamplight.gdshaderinc"
 
 global uniform float puddles;
 global uniform float snow_cover;
@@ -23,11 +24,14 @@ const float FILLS = 0.5;
 varying vec2 at;
 varying vec3 bays;
 varying vec3 place;
+// What fires and lamps add to what's white on it
+varying vec3 lit;
 
 void vertex() {
 	at = UV;
 	bays = CUSTOM0.xyz;
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lit = lamplight_in_water(place);
 	// Over the ground, however far away
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION.z += 0.00004 * 0.5 * (1.0 - CLIP_SPACE_FAR) * POSITION.w;
@@ -87,7 +91,7 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.04 - soft, 0.04 + soft, ends);
 	float white = edge;
 	if (rain > 0.0) white = max(white, min(1.0, rings(place.xz * 2.1, 0.0, ring_soft * 2.1) + rings(place.xz * 3.1 + 17.0, 3.0, ring_soft * 3.1)) * 0.8);
-	color = mix(under_clouds(color), FOAM, white) * daylight;
+	color = mix(under_clouds(color), FOAM, white) * daylight + FOAM * lit * white;
 	color += aurora_in(place, CAMERA_POSITION_WORLD) * (1.0 - white);
 	float thick = max(white, smoothstep(0.0, 0.35, under) * 0.3 + 0.5);
 	// Water bends what's in it, more the deeper it is, and everything wavers in the rain

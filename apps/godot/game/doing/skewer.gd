@@ -291,7 +291,7 @@ func update(seconds: float, now: float, has_no_paws := false, others: Array[Anim
 	if is_eaten and _drawn > 0.0: _drop()
 	var out := phase and not has_no_paws and not is_eaten
 	_drawn = clampf(_drawn + (seconds / DRAW_OUT if out else -seconds / DRAW_AWAY), 0.0, 1.0)
-	_stick.visible = _drawn > 0.1 and _animal.is_visible_in_tree()
+	_stick.visible = _drawn > 0.1 and _animal.is_in_sight()
 	_animal.snacking = null
 	if _drawn == 0.0:
 		if not phase: _drop_morsel()

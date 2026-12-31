@@ -64,6 +64,9 @@ static var fineness := 1.0
 ## Whether there are lines around everything.
 static var has_lines := true
 
+const PAINT := preload("res://game/characters/character.gdshader")
+const PAINT_FADING := preload("res://game/characters/character_clear.gdshader")
+
 static var _line: ShaderMaterial
 
 var skeleton := Skeleton3D.new()
@@ -78,6 +81,9 @@ var level := 0
 ## Whether it's so far away that `FarShadows` has its shadow, and whether it has no lines there.
 var is_far := false
 var is_plain := false
+## How much of it is left out, from 0 to 1, as the camera is about to be in it, and the line it has meanwhile.
+var gone := 0.0
+var _fading_line: ShaderMaterial
 ## What it wears, as in `Looks`.
 var look: Dictionary = {}
 ## How far its legs have moved from how they were made, from 0 to 1, and what the lines know of that.
@@ -100,10 +106,10 @@ var _tail_shown := Vector4.ZERO
 
 
 func _init() -> void:
-	paint.shader = preload("res://game/characters/character.gdshader")
+	paint.shader = PAINT
 	paint.set_shader_parameter(&"bell_middle", Bell.MIDDLE)
 	paint.set_shader_parameter(&"soles", CharacterShapes.info.soles)
-	paint.next_pass = line() if has_lines else null
+	_draw_lines()
 	mesh.material_override = paint
 	for one in both:
 		one.layers = IS_ONE
@@ -119,6 +125,26 @@ static func line() -> ShaderMaterial:
 		_line = ShaderMaterial.new()
 		_line.shader = preload("res://game/characters/outline.gdshader")
 	return _line
+
+
+func _draw_lines() -> void:
+	if is_plain or not has_lines: paint.next_pass = null
+	else: paint.next_pass = _fading_line if gone > 0.0 else line()
+
+
+## Leaves out this much of it, from 0 to 1. Its shadow stays.
+func fade(to: float) -> void:
+	if to == gone: return
+	gone = to
+	if to > 0.0 and not _fading_line:
+		_fading_line = ShaderMaterial.new()
+		_fading_line.shader = preload("res://game/characters/outline_clear.gdshader")
+	var shader := PAINT_FADING if to > 0.0 else PAINT
+	if paint.shader != shader:
+		paint.shader = shader
+		_draw_lines()
+	if to > 0.0: for one: ShaderMaterial in [paint, _fading_line]: one.set_shader_parameter(&"left_out", to)
+	_cast()
 
 
 ## For pictures in the `Studio`, which has a light of its own.
@@ -297,7 +323,7 @@ func set_distance(distance: float, crowded: bool) -> void:
 		is_far = far
 		_want_shapes()
 		_cast()
-	paint.next_pass = line() if has_lines and not is_plain else null
+	_draw_lines()
 	if _key != _wanted_key or _caster_key != _wanted_caster: _show_shape(false, away)
 
 
@@ -331,7 +357,11 @@ func _show_shape(now: bool, away := 0.0) -> void:
 
 ## Its own shape is good enough until there's one for its shadow.
 func _cast() -> void:
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_far or _caster_key else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var casts := not is_far and not _caster_key
+	# Once all of it is left out, only its shadow is still drawn
+	mesh.visible = casts or gone < 1.0
+	if not casts: mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else: mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if gone < 1.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 ## Returns the key of the shape it has from now on.

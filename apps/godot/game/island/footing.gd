@@ -23,6 +23,18 @@ const MELTED := 2.3
 # How far away the snow can be that someone reaches for, and in how many ways around them to look
 const SNOW_REACH := 0.7
 const WAYS := 12
+# Where everyone walks, only patches of snow are left. All of this is as in terrain.gdshader: how much lies there, how much less where they
+# walk, and once a blizzard has blown over that, and from where to where on next to the grass it's one of these. And how much there has to be
+# for a paw, as the very edge of a patch is none.
+const LIES := 1.06
+const TRODDEN := 0.8
+const BLOWN_OVER := 0.22
+const TRODDEN_FROM := 0.45
+const TRODDEN_ALL := -0.55
+const FOR_A_PAW := 0.03
+
+# The numbers of game/noise.gdshaderinc
+static var _corners: Image
 
 # Whether someone with their feet at `at` stands on the ground itself, instead of on something above it
 static func is_on_ground(land: Land, at: Vector3) -> bool: return at.y <= land.terrain_height(at.x, at.z) + ABOVE
@@ -98,18 +110,38 @@ static func _is_bare(land: Land, x: float, z: float, margin := 0.0) -> bool:
 		if sqrt((x - spring.x) ** 2 + (z - spring.z) ** 2) < Spot.SPRING.radius + Terrain.SPRING_MELTS + margin: return true
 	return Roofs.keeps_bare(land, x, z, margin)
 
-# Whether snow stays on the ground at a spot, unlike near a fire or a hot spring, below a roof, where everyone walks, where the
-# waves get to, and on a step
-static func keeps_snow(land: Land, x: float, z: float) -> bool:
-	if _is_by_fire(x, z, SNOW_REACH) or _is_bare(land, x, z, SNOW_REACH) or not ground_at(land, x, z) in [&"grass", &"sand"]: return false
+# The same as `noise_at` there, from 0 to 1
+static func _noise_at(at: Vector2) -> float:
+	if not _corners: _corners = (load("res://made/noise.res") as Texture2D).get_image()
+	var cell := at.floor()
+	var part := at - cell
+	part = part * part * (Vector2(3, 3) - 2 * part)
+	var any := _corners.get_pixel(posmod(int(cell.x), _corners.get_width()), posmod(int(cell.y), _corners.get_height()))
+	return lerpf(lerpf(any.r, any.g, part.x), lerpf(any.b, any.a, part.x), part.y)
+
+# Whether one of the patches that are left where everyone walks is at a spot, as `painted` in terrain.gdshader has it
+static func _is_in_patch(land: Land, at: Vector2, snow_blown: float) -> bool:
+	var turned := Vector2(at.x * 0.8 - at.y * 0.6, at.x * 0.6 + at.y * 0.8)
+	var bits := _noise_at(turned * 0.7) * 0.5 + _noise_at(Vector2(turned.y, turned.x) * 1.9) * 0.35 + _noise_at(turned * 5.0) * 0.15
+	var trodden := 1.0 - smoothstep(TRODDEN_ALL, TRODDEN_FROM, land.bare_distance(at.x, at.y) + (bits - 0.5) * 1.3)
+	var drift := _noise_at(at * 0.45) * 0.6 + _noise_at(at * 1.7) * 0.28 + _noise_at(at * 7.0) * 0.12
+	return LIES - lerpf(drift, bits, trodden) - trodden * lerpf(TRODDEN, BLOWN_OVER, snow_blown) > FOR_A_PAW
+
+# Whether snow stays on the ground at a spot, unlike near a fire or a hot spring, below a roof, between the patches of it where everyone
+# walks, where the waves get to, and on a step
+static func keeps_snow(land: Land, x: float, z: float, snow_blown := 0.0) -> bool:
+	if _is_by_fire(x, z, SNOW_REACH) or _is_bare(land, x, z, SNOW_REACH): return false
+	var on := ground_at(land, x, z)
+	if on != &"grass" and on != &"sand" and not (on == &"dirt" and _is_in_patch(land, Vector2(x, z), snow_blown)): return false
 	var below := Surfaces.surface_at(land, x, z, land.terrain_height(x, z), ABOVE).prop
 	return not (below and below.kind == &"shelter")
 
 # The closest way to where there's snow in winter, in radians around y, or NAN if there's none within reach. Right here is `yaw`.
-static func way_to_snow(land: Land, x: float, z: float, yaw: float) -> float:
-	if keeps_snow(land, x, z): return yaw
+static func way_to_snow(land: Land, x: float, z: float, yaw: float, snow_blown := 0.0) -> float:
+	if keeps_snow(land, x, z, snow_blown): return yaw
 	# Straight ahead first, and then further and further to both sides
 	for i in WAYS:
 		var way := yaw + ceilf(i / 2.0) * (1 if i % 2 else -1) * TAU / WAYS
-		if keeps_snow(land, x + sin(way) * SNOW_REACH, z + cos(way) * SNOW_REACH): return way
+		# A patch may be smaller than that is far
+		for far: float in [SNOW_REACH, SNOW_REACH / 2]: if keeps_snow(land, x + sin(way) * far, z + cos(way) * far, snow_blown): return way
 	return NAN

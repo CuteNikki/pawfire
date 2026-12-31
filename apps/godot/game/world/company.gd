@@ -16,6 +16,19 @@ const PLANE_LEFT := 2
 const PLANE_TOP := 3
 const PLANE_RIGHT := 4
 const PLANE_BOTTOM := 5
+# Whoever the camera is about to be in would hide the player, and be cut open. So they fade within so many metres of it, or such a share of
+# how far away from the player it is, as those next to the player are close to it as well once it is. Next to a board it's only so many: the
+# one on the other side of it belongs in the picture. They come back once it's so much further away again. It's measured from around the
+# line between their hips and their head, both as high up, and so far around it.
+const BY_CAMERA := 1.2
+const BY_CAMERA_SHARE := 0.24
+const BY_BOARD := 0.3
+const FURTHER := 0.25
+const HIPS := Vector3(0.0, 0.25, 0.0)
+const HEAD := Vector3(0.0, 0.85, 0.0)
+const WIDE := 0.3
+# How long that takes, in seconds, like for trees
+const FADES := OutOfBranches.FADES
 # After a pat, the other one bows down for so long, in seconds, and a hug waits so long for the other one to join in
 const BOWS := 2.75
 const HUG_PATIENCE := 1.0
@@ -147,6 +160,7 @@ func show(now: float, seconds: float) -> void:
 	var hides_most := names == &"friends"
 	var time := session.clock.time(now)
 	var is_dressing := world.view.is_dressing()
+	var fades_within := BY_BOARD if orbit.gets_closer else minf(BY_CAMERA, player.eyes().distance_to(from) * BY_CAMERA_SHARE)
 	moved = [me]
 	for id in others:
 		var other := others[id]
@@ -156,7 +170,11 @@ func show(now: float, seconds: float) -> void:
 		var is_nameless: bool = hides_all or (hides_most and not session.friend_calls.is_close(id))
 		var tag := other.tag
 		if tag.is_nameless != is_nameless: tag.is_nameless = is_nameless
-		var has_label := other.show_at(time, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
+		var distance := at.distance_to(from)
+		if distance < BY_CAMERA + FURTHER + WIDE + HEAD.y or other.animal.figure.gone > 0.0:
+			var closest := Geometry3D.get_closest_point_to_segment(from, at + HIPS, at + HEAD)
+			other.make_way(closest.distance_to(from) - WIDE, fades_within, seconds)
+		var has_label := other.show_at(time, now, seconds, orbit.yaw, distance, at.distance_to(here), outside <= BODY, outside <= AROUND, crowded)
 		if has_label or tag.slot: above.place(tag, other.label_spot())
 		else: above.hide_label(tag)
 		if not other.rests: moved.append(other)

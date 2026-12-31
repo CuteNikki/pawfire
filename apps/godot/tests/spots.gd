@@ -13,6 +13,7 @@ func run() -> void:
 	_shelters()
 	_ground_below()
 	_ground_pieces()
+	_patches()
 
 # There's snow on the roof of a shelter, but none on the floor, the steps and the benches below it
 func _shelters() -> void:
@@ -104,3 +105,29 @@ func _ground_pieces() -> void:
 		for one in terrain.sheltered: for i: int in one.near:
 			if i < land.fires.size(): is_true(one.material.get_shader_parameter("fires").has(terrain.warm[i]), "and that it went out")
 		terrain.free()
+
+# On the ways and around the fires people get snow where they see a patch of it, and nowhere else
+func _patches() -> void:
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	var land := Here.land
+	# As it's seen in the picture from above: next to a patch
+	is_equal(Footing.ground_at(land, -8.7, -6.8), &"dirt", "someone stands on bare ground")
+	is_true(not Footing.keeps_snow(land, -8.7, -6.8), "with none below their feet")
+	is_true(Footing.keeps_snow(land, -9.13, -7.6), "there's a patch right in front of them")
+	is_true(not is_nan(Footing.way_to_snow(land, -8.7, -6.8, 0.0)), "which is within reach")
+	var spots := [0, 0, 0]
+	for x in range(-60, 60):
+		for z in range(-60, 60):
+			var at := Vector2(x, z) * 0.2
+			if Footing.ground_at(land, at.x, at.y) != &"dirt": continue
+			spots[0] += 1
+			spots[1] += int(Footing.keeps_snow(land, at.x, at.y))
+			spots[2] += int(Footing.keeps_snow(land, at.x, at.y, 1.0))
+	is_true(spots[1] > 0 and spots[1] < spots[0] * 0.1, "only patches are left where everyone walks: %d of %d" % [spots[1], spots[0]])
+	is_true(spots[2] > spots[0] * 0.3, "after a blizzard there's a lot more: %d" % spots[2])
+	var shader := FileAccess.get_file_as_string("res://game/island/terrain.gdshader")
+	for part: String in [
+		"const float TRODDEN = %s;" % Footing.TRODDEN, "const float BLOWN_OVER = %s;" % Footing.BLOWN_OVER,
+		"smoothstep(%s, %s, edge" % [Footing.TRODDEN_ALL, Footing.TRODDEN_FROM], "snow_cover * 1.12 - 0.06 -",
+	]: is_true(part in shader, "the ground is painted with the same numbers: %s" % part)
+	is_near(Footing.LIES, 1.12 - 0.06, "and there's as much snow", 1e-6)
