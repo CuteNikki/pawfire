@@ -27,7 +27,7 @@ const COLUMNS = [
 ];
 
 export const Footer = () => (
-  <footer className='border-t bg-card text-foreground'>
+  <footer className='border-t bg-card text-foreground print:hidden'>
     <div className='shell grid grid-cols-2 gap-x-8 gap-y-9 py-12 sm:grid-cols-4 lg:grid-cols-[1fr_repeat(4,auto)] lg:gap-x-16'>
       <div className='col-span-full grid content-start justify-items-start gap-3.5 lg:col-span-1'>
         <Link href='/' className='rounded-lg'>

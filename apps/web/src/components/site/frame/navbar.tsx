@@ -48,7 +48,7 @@ export function Navbar() {
       <div ref={start} aria-hidden className='absolute top-0 h-8 w-px' />
       <header
         className={cn(
-          'fixed inset-x-0 top-2 z-10 mx-auto flex h-(--header) w-[calc(100%-1rem)] max-w-308 items-center gap-2.5 px-3 transition-colors duration-400 ease-out lg:gap-5',
+          'fixed inset-x-0 top-2 z-10 mx-auto flex h-(--header) w-[calc(100%-1rem)] max-w-308 items-center gap-2.5 px-3 transition-colors duration-400 ease-out lg:gap-5 print:hidden',
           'before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-bar before:shadow-float before:transition-opacity before:duration-350 before:ease-out',
           // Ends as far behind the button as above and below it
           'lg:before:right-[calc(--spacing(3)-(var(--header)-(--spacing(9)))/2)]',
