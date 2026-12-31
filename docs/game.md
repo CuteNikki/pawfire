@@ -63,7 +63,8 @@ Whoever signs in can make one camp of their own under Camps: its
 name, how many fit in, whether it's on the list or only for those with an invite, and what the time and weather are like.
 The list says whether there's voice chat and how big the island is, and shows its map.
 Friends get there with its code of six letters and numbers or the link from Escape > Camp, also without an account unless the
-owner only lets in players who have one.
+owner only lets in players who have one. The owner can get a new code right there: the old one is then like one that never was, while
+whoever is at the camp stays, and gets back in after losing the connection.
 
 Only its owner can change a camp: there, in the menu or with the commands above, or from anywhere under Your camp in the menu that
 the game opens with. Going to another camp works from Escape > Other

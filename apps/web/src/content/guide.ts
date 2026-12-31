@@ -210,7 +210,7 @@ export const SECTIONS: readonly Section[] = [
       `Give it a name, and choose who can come and for how many there is room. Up to ${LIMITS.campTo} fit in.`,
       'Pick an island, and the time and weather if you like.',
       'Press "Make camp and join".',
-      `Open the menu with Escape, or with the three lines on a phone, and press Camp > Copy invite. Send that to your friends. They can also type the code with ${LIMITS.codeLetters} letters and numbers under Camps > Join with a code.`,
+      `Open the menu with Escape, or with the three lines on a phone, and press Camp > Copy invite. Send that to your friends. They can also type the code with ${LIMITS.codeLetters} letters and numbers under Camps > Join with a code. If the code got around too far, get a new one right below it.`,
     ],
   },
   {
