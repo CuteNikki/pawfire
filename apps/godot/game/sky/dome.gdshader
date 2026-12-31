@@ -25,6 +25,8 @@ uniform vec3 bow;
 // How far it is from the middle of the rainbow to its outer edge, and how wide it is, in radians
 const float REACH = 0.5;
 const float WIDE = 0.1;
+// Up to here the sun and the moon are lost in the haze above the sea. The sea is as hazy below the horizon, and has no glow.
+const float HAZY = 0.06;
 // Its colors from the outside to the inside
 const vec3 COLORS[6] = {
 	vec3(0.9, 0.12, 0.14), vec3(1.0, 0.42, 0.08), vec3(1.0, 0.8, 0.12), vec3(0.2, 0.72, 0.25), vec3(0.12, 0.42, 0.95), vec3(0.45, 0.2, 0.8)
@@ -80,11 +82,12 @@ void fragment() {
 	// Barely there at night
 	vec3 veil = mix(mix(vec3(1.0), glow, 0.35), horizon, smoothstep(0.4, 1.0, darkness));
 	color = mix(color, veil, wisps(look) * mix(0.5, 0.3, darkness));
+	float above = smoothstep(0.0, HAZY, look.y);
 	float near = max(dot(look, sun), 0.0);
 	vec3 bright = mix(glow, vec3(1.0, 0.95, 0.8), 0.6);
-	color = mix(color, bright, (smoothstep(0.9975, 0.998, near) + pow(near, 24.0) * 0.35) * (1.0 - smoothstep(0.7, 1.0, darkness)));
+	color = mix(color, bright, (smoothstep(0.9975, 0.998, near) + pow(near, 24.0) * 0.35) * above * (1.0 - smoothstep(0.7, 1.0, darkness)));
 
-	float night = smoothstep(0.35, 1.0, darkness);
+	float night = smoothstep(0.35, 1.0, darkness) * above;
 	if (night > 0.0) {
 		float beside = max(dot(look, moon), 0.0);
 		color += pow(beside, 60.0) * 0.16 * night * vec3(0.75, 0.85, 1.0);
