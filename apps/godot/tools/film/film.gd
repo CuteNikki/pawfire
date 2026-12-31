@@ -1,6 +1,7 @@
 extends SceneTree
 # FILM=<what film.ts has written> godot --fixed-fps 60 --resolution 2560x1600 --path . --script tools/film/film.gd: films the real game, with a
-# pretend camp. Its clock waits for every picture, so films are smooth however long those take.
+# pretend camp. Its clock waits for every picture, so films are smooth however long those take. With POSES=<some folder> it also writes down there
+# what everyone looks like in each picture, for poses.ts to compare films.
 
 const FilmStage := preload("res://tools/film/film_stage.gd")
 const FINEST := {
@@ -18,6 +19,8 @@ const AWAKE := 12
 # How long everything may take to be there, in steps
 const PATIENCE := 60 * STEPS
 const SECOND := 1000.0
+# How long before a film everyone begins to do the same as in the others, in seconds
+const SETTLES := 4.0
 
 # Comes after everything else in the game, right before the picture is drawn
 class Last extends Node:
@@ -35,6 +38,16 @@ class OneThing extends Takes:
 		var all := Poses.ways_of(action)
 		style = maxi(0, all.find_custom(func(way: Callable) -> bool: return way.get_method() == does))
 		since = maxf(0.0, seconds.call())
+
+# What it's like at the camp for those who are there, whatever the film shows: they do other things in each season, and by day and night
+class FeltCamp extends CampNow:
+	var felt := {}
+	func follow(sky: Dictionary, now: float, seconds: float) -> bool:
+		var its := {
+			time = sky.time.merged({ hour = felt.hour }, true), season = sky.season.merged({ season = felt.season }, true),
+			weather = sky.weather.merged({ auroras = "never" }, true),
+		}
+		return super(its, now, seconds)
 
 var film: Dictionary
 var world: World
@@ -115,6 +128,10 @@ func _make() -> void:
 		await world.travel(about.island, int(about.seed))
 		session.settle(about)
 	if film.has("plays"): session.update({ look = FilmStage.look_of(film.plays), kept = film.get("kept", []).map(FilmStage.look_of) })
+	if film.has("alike"):
+		# It stays the same object, which is known in several places
+		world.camp_now.set_script(FeltCamp)
+		world.camp_now.set("felt", film.alike)
 	stage = FilmStage.new(film, about, session.look)
 	session.stand_in = stage
 	session.join({})
@@ -144,6 +161,7 @@ func _make() -> void:
 	# On the beat, if there is one, with all that comes before the beginning
 	var beat: float = film.get("beat", 0.0)
 	if beat: await _until(func() -> bool: return fposmod(world.session.now() / SECOND - film.begins / film.fps, beat) < 1.0 / STEPS, "the beat")
+	if film.has("alike"): await _get_alike(film.alike.at)
 	print("SIZE ", root.size)
 	if film.has("cutouts"): await _cut_out()
 	else:
@@ -153,6 +171,22 @@ func _make() -> void:
 	if film.has("heard"): await _wait(STEPS)
 	# Nothing has to be put away, and quitting takes a while
 	OS.kill(OS.get_process_id())
+
+# Waits until so many seconds after everyone came, on the camp's clock, which all movements and faces go by, however long loading took. Until then
+# they get rid of all that's up to chance.
+func _get_alike(at: float) -> void:
+	var is_at := func(moment: float) -> bool: return world.session.now() > CLOCK + moment * SECOND - SECOND / STEPS / 2.0
+	if is_at.call(at - SETTLES):
+		printerr("ERROR: Everything was only there after %.1f s, too late to begin after %.1f s" % [(world.session.now() - CLOCK) / SECOND, at])
+		OS.kill(OS.get_process_id())
+	await _until(is_at.bind(at - SETTLES), "the moment to settle")
+	# They look around every so often, all at the same time from now on
+	world.awareness._looked = 0.0
+	world.causes._owed = 0.0
+	world.camp_now._owed = 0.0
+	# Those further away wait until enough of them has moved to be seen, which is another moment on each screen
+	for one: RemoteAvatar in world.others.values(): one._patience = 0.0
+	await _until(is_at.bind(at), "the moment to begin")
 
 # Holds the camera, and hides whoever holds it. The sky never comes back in time for a film to start over, so it goes back and forth
 # instead, once for every round.
@@ -265,6 +299,13 @@ func _all_poses() -> Dictionary:
 		all[id] = one
 	return all
 
+# One line for each of them: which picture, who, their face, and where all of them is
+func _write_down(to: FileAccess) -> void:
+	var all := _all_poses()
+	for id: String in all:
+		var one: Dictionary = all[id]
+		to.store_line("%d %s %s %s" % [_at, id, " ".join(one.face), var_to_str([one.bones, one.nodes.values(), one.shapes.values()]).remove_chars("\n")])
+
 func _shoot() -> void:
 	var skips := _steps_each()
 	# The frame that this is in counts as well, and is over before the first picture
@@ -273,7 +314,9 @@ func _shoot() -> void:
 	var cues: Array = film.get("cues", [])
 	var clicks: Array = film.get("clicks", [])
 	var keys: Array = film.get("keys", [])
-	print("BEGINS ", Engine.get_process_frames())
+	print("BEGINS ", Engine.get_process_frames(), " after ", (world.session.now() - CLOCK) / SECOND)
+	var poses: FileAccess = null
+	if OS.has_environment("POSES"): poses = FileAccess.open(OS.get_environment("POSES").path_join(film.name + ".txt"), FileAccess.WRITE)
 	var ffmpeg := OS.execute_with_pipe("ffmpeg", film.ffmpeg) if film.has("ffmpeg") else {}
 	for i in range(int(film.get("begins", 0)), int(film.ends)):
 		_at = i
@@ -284,10 +327,12 @@ func _shoot() -> void:
 			for finger: int in film.get("fingers", []).size(): _touch(finger, i / float(film.fps) + k / float(STEPS))
 			await process_frame
 		await RenderingServer.frame_post_draw
+		if poses: _write_down(poses)
 		var picture := root.get_texture().get_image()
 		picture.convert(Image.FORMAT_RGB8)
 		if ffmpeg: ffmpeg.stdio.store_buffer(picture.get_data())
 		else: picture.save_png(film.picture)
+	if poses: poses.close()
 	if ffmpeg:
 		ffmpeg.stdio.close()
 		while OS.is_process_running(ffmpeg.pid): await create_timer(0.05).timeout
