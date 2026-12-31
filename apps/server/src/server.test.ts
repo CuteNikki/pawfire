@@ -408,6 +408,31 @@ describe.skipIf(!url)('the server', () => {
     for (const { close } of [annas, cleos, dans, late, twice, ...back]) close();
   });
 
+  test('a party whose leader called them to a camp hears of its new code', async () => {
+    const [anna, ben] = [await person('anna'), await person('ben')];
+    const old = await makeCamp(anna);
+    const [before, bens] = [await connect(anna), await connect(ben)];
+    await before.join(null);
+    const you = await bens.join(null);
+    expect((await ask(anna, 'POST', 'party')).status).toBe(200);
+    await ask(anna, 'POST', 'party/invites', { who: you });
+    await until(() => bens.get('party').some(({ invites }) => invites.length > 0));
+    const invite = bens.get('party').at(-1)?.invites[0]?.id ?? '';
+    expect((await ask(ben, 'PUT', `parties/${invite}`)).status).toBe(200);
+    const annas = await connect(anna);
+    await annas.join(old);
+    const known = () =>
+      bens
+        .get('party')
+        .at(-1)
+        ?.party?.members.find(({ name }) => name === 'anna')?.camp?.code;
+    await until(() => known() === old);
+    const { code } = (await ask(anna, 'POST', 'camps/mine/code', { code: old })).body as { code: string };
+    await until(() => known() === code);
+    expect(known()).toBe(code);
+    for (const { close } of [before, bens, annas]) close();
+  });
+
   test('wrong codes count for the old one of a camp too, but not for whoever was there', async () => {
     const anna = await person('anna');
     const old = await makeCamp(anna);
