@@ -417,6 +417,19 @@ func _undone() -> void:
 		await process_frame
 		is_equal(chat._field.text, "", "nothing comes back for %s" % _reader())
 		await tells_nobody.call("after another one was picked")
+	# The field outlives a chat that's closed and opened again before the next frame
+	for picks: Callable in [ChatTalk.write_to_everyone, UiState.the.write_to.bind(CAT)]:
+		await _begin()
+		await _letters("/w @Bee secret")
+		await erase.call()
+		chat.close()
+		picks.call()
+		chat.open()
+		await process_frame
+		_with_ctrl(KEY_Z)
+		await process_frame
+		is_equal(chat._field.text, "", "nothing comes back for %s in a chat that was just closed" % _reader())
+		await tells_nobody.call("after the chat was closed for a moment")
 	# As long as it's for the same one, it's undone as everywhere else
 	for start: String in ["", "/w @Bee "]:
 		await _begin()

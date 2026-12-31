@@ -176,7 +176,7 @@ func _tell_writing() -> void:
 	_told = news
 	Ui.game.write(seen.on, seen.to)
 
-func _forget_steps() -> void: if is_open and is_instance_valid(_field): _field.forget_steps()
+func _forget_steps() -> void: if is_instance_valid(_field): _field.forget_steps()
 
 func _type(text: String) -> void:
 	if text != _text:
