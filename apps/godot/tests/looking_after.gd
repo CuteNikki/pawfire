@@ -249,6 +249,9 @@ func ask_before_removing() -> void:
 # Only its owner can, wherever they see its code
 func get_a_new_code() -> void:
 	const NEW := "New code"
+	var usual := root.size
+	# As large as a computer's, where the question is in the middle
+	root.size = Vector2i(1280, 720)
 	for page: Dictionary in [H.view(CampPage), H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass })]:
 		await show([page, H.view(AskingDialog)])
 		is_true("RRTTVV" in words(), "the code: %s" % [words()])
@@ -260,11 +263,13 @@ func get_a_new_code() -> void:
 		await press(NEW)
 		asked.problem = CampCalls.NO_NEW_CODE
 		asked.takes = 0.2
+		var at: Rect2 = Scene._find(window(), "Get new code").get_global_rect()
 		await press("Get new code", window())
 		is_equal(Scene._find(window(), "Get new code").disabled, true, "nobody asks twice while the server thinks")
 		await create_timer(0.4).timeout
 		is_equal(asked.said, ["new code for Shot's camp, not RRTTVV"], "it's asked for once")
 		is_equal([CampCalls.NO_NEW_CODE in words(), "RRTTVV" in words(), UiState.the.asking.about], [true, true, "new-code"], "what went wrong is right there")
+		is_equal(Scene._find(window(), "Get new code").get_global_rect(), at, "and no button moves for it")
 		asked.problem = ""
 		asked.takes = 0.0
 		await press("Get new code", window())
@@ -282,6 +287,7 @@ func get_a_new_code() -> void:
 	asked.go_to_hub()
 	await settle()
 	is_equal(Scene._find(there, NEW), null, "and everyone's camp has none")
+	root.size = usual
 
 # On a wheel, no name covers the number beside it, nor leaves its place, however long it is and wherever it lands
 func keep_words_apart() -> void:

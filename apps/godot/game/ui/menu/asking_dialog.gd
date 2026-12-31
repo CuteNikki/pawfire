@@ -207,7 +207,11 @@ func render() -> Variant:
 		icon = question[2]
 		# The narrowest phones have no room for it next to a face
 		if title == QUESTIONS["camp-moderator"][0] and not (_look and Ui.is_tiny()): mark = People.camp_badge()
-		content = [H.text(question[3].format({ name = name, camp = _camp() })), H.text(_problem, &"Problem") if _problem else null]
+		# What went wrong takes the place of the question, so that the buttons stay where they are
+		content = [H.of(MarginContainer, {}, [
+			H.text(question[3].format({ name = name, camp = _camp() }), &"", { &"self_modulate": Color.TRANSPARENT if _problem else Color.WHITE }),
+			H.text(_problem, &"Problem", { &"size_flags_vertical": 0 }) if _problem else null,
+		])]
 	var edge := 8.0 if Ui.is_small() else 24.0
 	return [
 		H.of(ColorRect, { &"color": Color(0, 0, 0, 0.5) }, null, { &"gui_input": func(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close() }),
