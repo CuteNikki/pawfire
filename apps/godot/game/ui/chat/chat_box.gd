@@ -73,6 +73,8 @@ func mounted() -> void:
 func _hear(name: StringName) -> void:
 	ChatTalk.keep_up(name)
 	if name in [&"players", &"friends", &"party"]: _sent.keep_up(ChatTalk.found_again)
+	# Whatever was in the field before that was for somebody else, and undoing doesn't know that
+	if name in [&"whisper_to", &"to_party"]: _forget_steps()
 	# The player picked someone just now, whom what's there already is for as well
 	if name == &"chat_opened":
 		ChatTalk.has_picked()
@@ -169,12 +171,16 @@ func _tell_writing() -> void:
 	_told = news
 	Ui.game.write(seen.on, seen.to)
 
+func _forget_steps() -> void: if is_open and is_instance_valid(_field): _field.forget_steps()
+
 func _type(text: String) -> void:
 	if text != _text:
 		# As long as their name is there, it's about the same one
 		var is_other := text.get_slice(" ", 0) != _text.get_slice(" ", 0)
-		var meant := {} if is_other else _meant()
-		if not Mentions.is_in(text, meant): meant = {}
+		var before := _meant()
+		var meant := {} if is_other or not Mentions.is_in(text, before) else before
+		# A command that's undone wouldn't know anymore whom it was about
+		if Commands.is_command(_text) and (before and not meant or is_other and _is_for_someone(_text)): _forget_steps()
 		if is_other: _seen.clear()
 		_text = text
 		_forget()
@@ -354,8 +360,12 @@ func _submit() -> void:
 # field, to be corrected.
 func _has_failed_in_private(line: String, message: String, left: String) -> bool:
 	if not left in [line, message]: return false
+	return _is_for_someone(line) or ChatTalk.is_private() and (Commands.is_public(line, ChatTalk.circle()) or not Commands.is_command(line))
+
+# Whether there's a command in it that is, or could be, for someone
+func _is_for_someone(line: String) -> bool:
 	var who := ChatTalk.circle()
-	return Commands.is_private(line, who) or Commands.is_lost(line, who) or ChatTalk.is_private() and (Commands.is_public(line, who) or not Commands.is_command(line))
+	return Commands.is_private(line, who) or Commands.is_lost(line, who)
 
 func _complete(picked: Dictionary) -> void:
 	_list = -1

@@ -22,10 +22,22 @@ var shown := "":
 		if next == shown or _is_typing(next): return
 		shown = next
 		# Whatever the player is typing comes back from the state the same
-		if text != next: text = next
+		if text != next: _put(next)
 
 # Whether what's shown now can wait until they are done with the field
 func _is_typing(next: String) -> bool: return has_focus() and text != next and cleans.call(text) == next
+
+# What can be undone in it is only about this text from now on, not about any before it
+func forget_steps() -> void: _put(text)
+
+# The field keeps those steps when it gets another text, so it would bring back what was meant for something else
+func _put(next: String) -> void:
+	var at := caret_column
+	set_block_signals(true)
+	clear()
+	set_block_signals(false)
+	text = next
+	caret_column = at
 
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 36)

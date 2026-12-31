@@ -33,7 +33,7 @@ func run() -> void:
 	root.add_child(ui)
 	await process_frame
 	chat = ui.chat
-	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _new_line_for_new_party, _replaced_at_once, _wide_slash, _not_kept, _not_offered, _at_the_next_camp, _in_any_order]:
+	for part: Callable in [_a, _b, _c, _d, _e, _f, _public_ones, _low, _to_the_menu, _hidden_letters, _picked_from_the_list, _forgotten, _longer_name, _another_cat, _name_anew, _joined_since, _new_line_for_new_party, _replaced_at_once, _wide_slash, _not_kept, _not_offered, _at_the_next_camp, _undone, _in_any_order]:
 		await _begin()
 		await part.call()
 	ui.free()
@@ -366,6 +366,76 @@ func _at_the_next_camp() -> void:
 	await process_frame
 	is_equal([await _goes([KEY_DOWN]), _reader()], ["", "n"], "Bee is picked again, as they are known now")
 
+# --- Undone, and done again
+
+func _with_ctrl(key: Key, has_shift := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.ctrl_pressed = true
+	event.shift_pressed = has_shift
+	event.pressed = true
+	root.push_input(event)
+
+func _undoes() -> void: for i in _chance.randi_range(1, 3): _with_ctrl(KEY_Z)
+func _does_again() -> void: for i in _chance.randi_range(1, 3): _with_ctrl(KEY_Y if _chance.randf() < 0.5 else KEY_Z, true) if i else _with_ctrl(KEY_Y)
+
+# The field undoes what was typed, and doesn't know for whom that was
+func _undone() -> void:
+	var tells_nobody := func(how: String) -> void:
+		for key: Array in [[KEY_Z, false], [KEY_Z, true], [KEY_Y, false], [KEY_Z, false], [KEY_Z, false]]:
+			_with_ctrl(key[0], key[1])
+			await process_frame
+			is_true(not "secret" in chat._field.text or _reader() != "everyone", "undoing: '%s' for %s %s" % (_now() + [how]))
+		await _enter()
+		is_true(not Ui.game.said.any(func(line: String) -> bool: return "secret" in line), "nobody else reads it " + how)
+	var erase := func() -> void:
+		chat._field.select_all()
+		_press(KEY_BACKSPACE)
+		await process_frame
+	await _sends("/w @Bee secret")
+	ChatTalk.write_to_everyone()
+	await _sends("hello all")
+	await _goes([KEY_UP, KEY_UP, KEY_DOWN])
+	await tells_nobody.call("after a whisper from before")
+	await _begin()
+	UiState.the.change({ &"party": _party("p") })
+	await _sends("/pc secret")
+	ChatTalk.write_to_everyone()
+	await _letters("hey")
+	await _goes([KEY_UP, KEY_DOWN])
+	is_equal(_now(), ["hey", "everyone"], "what they were typing")
+	await tells_nobody.call("after a line for the party")
+	# Whoever is picked, and however
+	for picks: Callable in [chat._write_to_everyone, ChatTalk.write_to_everyone, UiState.the.change.bind({ &"whisper_to": {} }), ChatTalk.pick.bind(CAT), UiState.the.write_to.bind(CAT)]:
+		await _begin()
+		await _letters("/w @Bee secret")
+		await erase.call()
+		picks.call()
+		await process_frame
+		_with_ctrl(KEY_Z)
+		await process_frame
+		is_equal(chat._field.text, "", "nothing comes back for %s" % _reader())
+		await tells_nobody.call("after another one was picked")
+	# As long as it's for the same one, it's undone as everywhere else
+	for start: String in ["", "/w @Bee "]:
+		await _begin()
+		await _letters(start + "hello")
+		await erase.call()
+		is_equal(chat._field.text, "", "it's gone")
+		_with_ctrl(KEY_Z)
+		await process_frame
+		is_equal(_now(), ["hello", "b" if start else "everyone"], "and back")
+	# A command in which nobody was found could be about somebody else by now
+	await _begin()
+	UiState.the.change({ &"players": { me = _one("me", "Ada") } })
+	await _letters("/w @Bee secret")
+	await erase.call()
+	UiState.the.change({ &"players": { me = _one("me", "Ada"), x = _one("x", "Bee") } })
+	_with_ctrl(KEY_Z)
+	await process_frame
+	is_equal(_now(), ["", "everyone"], "it doesn't come back for another Bee")
+
 # --- In any order
 
 var _chance := RandomNumberGenerator.new()
@@ -387,7 +457,7 @@ func _in_any_order() -> void:
 	_set_camp()
 	var ways := {
 		_types_secret: 8, _types_whisper: 6, _types_for_party: 4, _types_loud: 5, _types_over: 3, _types_begun: 3, _looks_back: 9, _looks_on: 6, _presses_enter: 12, _erases: 3, _replaces_all: 3, _escapes: 4,
-		_picks_everyone: 3, _picks_someone: 4, _picks_the_party: 3, _picks_from_list: 3, _goes_on_to_camp: 3, _changes_party: 3, _to_and_from_menu: 2, _opens_with_slash: 1,
+		_picks_everyone: 3, _picks_someone: 4, _picks_the_party: 3, _picks_from_list: 3, _goes_on_to_camp: 3, _changes_party: 3, _to_and_from_menu: 2, _opens_with_slash: 1, _undoes: 6, _does_again: 3,
 	}
 	var all: Array[Callable] = []
 	for way: Callable in ways: for i: int in ways[way]: all.append(way)
