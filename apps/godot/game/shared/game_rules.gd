@@ -1,5 +1,5 @@
 class_name GameRules
-# packages/shared/src/rules.ts: how a camp goes on by itself, and how fast. The rules have the names of RULE_NAMES, and a
+# packages/shared/src/camps/rules.ts: how a camp goes on by itself, and how fast. The rules have the names of RULE_NAMES, and a
 # change is { rule, value }.
 #   timeCycle, weatherCycle, seasonCycle: whether that changes by itself
 #   dayMinutes: how long a day and a night take together

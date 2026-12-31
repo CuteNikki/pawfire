@@ -16,7 +16,7 @@ const { Plants } = await import(`${G}/plants.ts`);
 const { makePines, makeOaks, makeBirches, makeOldTrees } = await import(`${G}/trees.ts`);
 const { joinCorners } = await import(`${G}/join-corners.ts`);
 const { rounded } = await import(`${G}/settled.ts`);
-const { ROCKS } = await import(`${PAWFIRE}/packages/shared/src/rock.ts`);
+const { ROCKS } = await import(`${PAWFIRE}/packages/shared/src/land/rock.ts`);
 await MeshoptSimplifier.ready;
 
 /** How far off a shape may be with fewer triangles, in metres, and how far off normals and colors count as: as in detail.ts. */

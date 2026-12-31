@@ -1,5 +1,5 @@
 class_name Collection
-# packages/shared/src/collection.ts: what someone has caught. A collection has for each find that's in it:
+# packages/shared/src/play/collection.ts: what someone has caught. A collection has for each find that's in it:
 #   counts: how many, by counter. Every device counts for itself and only ever up, so two saves can be brought together any
 #           number of times without counting anything twice.
 #   smallest, biggest: in centimetres

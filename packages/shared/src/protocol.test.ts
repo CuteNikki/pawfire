@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { randomLook } from './looks';
-import { isNameOf } from './moderation';
+import { randomLook } from './people/looks';
+import { isNameOf } from './people/moderation';
 import { CLOSE_FULL, CLOSE_GONE, MAX_CHAT_LENGTH, MAX_NAME_LENGTH, parseClientEvent, refuseJoin } from './protocol';
 import { cleanText, shorten } from './text';
 

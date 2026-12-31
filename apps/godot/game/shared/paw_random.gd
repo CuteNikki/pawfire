@@ -1,6 +1,6 @@
 class_name PawRandom
 extends RefCounted
-# packages/shared/src/random.ts: a repeatable random number generator (mulberry32). The same seed gives everyone the same.
+# packages/shared/src/math/random.ts: a repeatable random number generator (mulberry32). The same seed gives everyone the same.
 
 const BITS := 0xffffffff
 

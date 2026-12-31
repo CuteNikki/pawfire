@@ -1,5 +1,5 @@
 class_name Looks
-# packages/shared/src/looks.ts: everything a player can pick for their character, and the emotes.
+# packages/shared/src/people/looks.ts: everything a player can pick for their character, and the emotes.
 # A look is a dictionary with one of the options for every part, by the names in OPTIONS, as it's sent and saved.
 
 ## Which looks this game knows, sent along with everything that's saved: `LOOKS_VERSION` there. The server keeps what older games can't know.

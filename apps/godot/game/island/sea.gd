@@ -109,7 +109,7 @@ func _lies(maps: GroundMaps, pause: Pause) -> void:
 	material.set_shader_parameter("lies", ImageTexture.create_from_image(image))
 	material.set_shader_parameter("lie_wide", size * LIES.every)
 
-# The noise of packages/shared/src/noise.ts
+# The noise of packages/shared/src/math/noise.ts
 static func _hash(seed: int, x: int, z: int) -> float:
 	var h := ((x * 0x27d4eb2d) ^ (z * 0x165667b1) ^ seed) & 0xffffffff
 	h = ((h ^ (h >> 15)) * 0x2c1b3c6d) & 0xffffffff

@@ -290,7 +290,7 @@ describe('hateful words', () => {
   test('are in none of the texts of the game and the website', async () => {
     const root = new URL('../../../../', import.meta.url).pathname;
     const files = new Bun.Glob(
-      '{apps/godot/game/**/*.gd,apps/web/{legal,src/content}/*,packages/shared/src/*.ts}',
+      '{apps/godot/game/**/*.gd,apps/web/{legal,src/content}/*,packages/shared/src/**/*.ts}',
     ).scan(root);
     const found: string[] = [];
     for await (const file of files) {

@@ -1,5 +1,5 @@
 class_name Privacy
-# packages/shared/src/privacy.ts: what others can see of someone and ask of them, as { seen, whispers, partyInvites,
+# packages/shared/src/people/privacy.ts: what others can see of someone and ask of them, as { seen, whispers, partyInvites,
 # friendRequests, campInvites }
 
 # What friends and those in the same party get to see: the camp someone is at, only that they are online, or nothing. Those at

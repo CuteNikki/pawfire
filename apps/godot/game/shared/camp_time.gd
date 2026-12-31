@@ -1,5 +1,5 @@
 class_name CampTime
-# packages/shared/src/time.ts. The time at a camp is a dictionary, as the server sends it:
+# packages/shared/src/sky/time.ts. The time at a camp is a dictionary, as the server sends it:
 #   hour: hours since the midnight before the camp opened, at the moment `since`
 #   since: on the server's clock, in ms
 #   moves: whether it goes on from there, or stays what it is

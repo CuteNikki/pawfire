@@ -39,7 +39,7 @@ have voices there, see [PLAN.md](../apps/godot/PLAN.md).
 ## What to keep in mind until then
 
 - Rules belong in `packages/shared` and on the server, not into what's drawn.
-- Islands only use the exact math in [exact.ts](../packages/shared/src/exact.ts), so that any language gets the same island from the same seed.
+- Islands only use the exact math in [exact.ts](../packages/shared/src/math/exact.ts), so that any language gets the same island from the same seed.
 - Everything has to work with a controller, and nothing may depend on hovering with a mouse.
 - Accounts shouldn't be tied to Discord more than they are.
 - Nothing may need a browser's window, such as pop-ups or links that leave the game.

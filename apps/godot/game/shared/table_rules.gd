@@ -1,5 +1,5 @@
 class_name TableRules
-# packages/shared/src/tables.ts. What's going on at a table is
+# packages/shared/src/play/tables.ts. What's going on at a table is
 #   game: the one that's played, or was played there last
 #   seats: the ids of those who sit there, or null
 #   first: which seat began

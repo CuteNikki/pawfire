@@ -1,5 +1,5 @@
 class_name Moderation
-# packages/shared/src/moderation.ts: who looks after the whole game, and what they can do.
+# packages/shared/src/people/moderation.ts: who looks after the whole game, and what they can do.
 # Why something was done is { reason, note: in someone's own words, may be empty }. What someone can't do right now is that with
 # `until`, in ms on the calendar's clock or null if it's for good, and `bars` has one of those for each of BANS that is on.
 # What the server says to those who look after the game:

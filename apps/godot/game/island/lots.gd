@@ -1,6 +1,6 @@
 class_name Lots
 extends RefCounted
-# The random numbers of packages/shared/src/random.ts: the same seed always gives the same ones, one after the other
+# The random numbers of packages/shared/src/math/random.ts: the same seed always gives the same ones, one after the other
 
 const WHOLE := 0xffffffff
 const STEP := 0x6d2b79f5

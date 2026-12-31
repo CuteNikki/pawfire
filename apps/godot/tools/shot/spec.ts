@@ -10,7 +10,7 @@ export interface Spec {
   season?: string;
   /** Where the player stands, on the ground unless there's a `y`. Everyone's camp has its fire at 0, 0. */
   me?: { x: number; y?: number; z: number; yaw: number };
-  /** What the player looks like, as in packages/shared/src/looks.ts. A plain cat without it. */
+  /** What the player looks like, as in packages/shared/src/people/looks.ts. A plain cat without it. */
   look?: Record<string, string>;
   /** What the player does. */
   emote?: string;

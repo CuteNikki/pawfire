@@ -7,22 +7,22 @@ import {
   type CampAbout,
   type CampDetail,
   type CampDetails,
-} from './camps';
-import { isFood, type Food, type Snack } from './cooking';
-import type { Catch } from './fish';
-import type { FriendNews } from './friends';
+} from './camps/camps';
+import { parseRule, type RuleChange } from './camps/rules';
 import { isGame, PROMOTIONS, type GameName, type Move } from './games';
-import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
-import type { Bars, Because, Measure, Role } from './moderation';
-import type { Party, PartyInvite, PartyNews } from './parties';
-import type { Point } from './props';
-import { parseRule, type RuleChange } from './rules';
-import { isSeason, type CampSeason, type Season } from './season';
-import type { Place, Throw } from './snowballs';
-import type { Seat, TableState } from './tables';
+import type { Point } from './land/props';
+import type { FriendNews } from './people/friends';
+import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './people/looks';
+import type { Bars, Because, Measure, Role } from './people/moderation';
+import type { Party, PartyInvite, PartyNews } from './people/parties';
+import { isFood, type Food, type Snack } from './play/cooking';
+import type { Catch } from './play/fish';
+import type { Place, Throw } from './play/snowballs';
+import type { Seat, TableState } from './play/tables';
+import { isSeason, type CampSeason, type Season } from './sky/season';
+import { isZone, type CampTime, type TimeChange } from './sky/time';
+import { isWeather, type CampWeather, type WeatherChange } from './sky/weather';
 import { cleanText } from './text';
-import { isZone, type CampTime, type TimeChange } from './time';
-import { isWeather, type CampWeather, type WeatherChange } from './weather';
 
 export const MAX_NAME_LENGTH = 20;
 export const MAX_CHAT_LENGTH = 160;

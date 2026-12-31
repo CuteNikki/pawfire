@@ -1,5 +1,5 @@
 class_name Season
-# packages/shared/src/season.ts. A season is its name, such as "spring". The season at a camp is a dictionary, as the server
+# packages/shared/src/sky/season.ts. A season is its name, such as "spring". The season at a camp is a dictionary, as the server
 # sends it: { season, moves: whether another one comes after it, days: how many of the camp's days it has, or null to follow
 # the calendar }.
 

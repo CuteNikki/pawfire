@@ -83,8 +83,8 @@ a hot spring to sit in, a field of flowers, a grove of birches, a stranded boat 
 them with a fire and one of those places, which only those with a floatie get to.
 
 Nothing of an island is stored or sent but its size and its seed. The server and every game grow it by themselves, from
-[land.ts](../packages/shared/src/land.ts) and [land.gd](../apps/godot/game/shared/land.gd), with math that has the same result everywhere
-([exact.ts](../packages/shared/src/exact.ts)).
+[land.ts](../packages/shared/src/land/land.ts) and [land.gd](../apps/godot/game/shared/land.gd), with math that has the same result everywhere
+([exact.ts](../packages/shared/src/math/exact.ts)).
 
 ## Friends
 

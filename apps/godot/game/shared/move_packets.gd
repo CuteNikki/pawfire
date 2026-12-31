@@ -1,5 +1,5 @@
 class_name MovePackets
-# packages/shared/src/moves.ts: where everyone is, which is sent most by far, so it takes up as little as possible
+# packages/shared/src/play/moves.ts: where everyone is, which is sent most by far, so it takes up as little as possible
 
 # How far away, in metres, others move as smoothly as they can, or a little less so, and how many turns the rest waits
 const EVERY := [[34.0, 1], [75.0, 4], [INF, Protocol.SEND_RATE]]

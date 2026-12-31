@@ -1,5 +1,5 @@
 class_name CampTeam
-# packages/shared/src/camp-team.ts: whom the owner of a camp picks to help with it, which has nothing to do with Moderation, as
+# packages/shared/src/camps/camp-team.ts: whom the owner of a camp picks to help with it, which has nothing to do with Moderation, as
 # that is about the whole game. What someone is at a camp is one of RANKS, or "" for those who only visit.
 # What the server says about a camp to its owner and its camp moderators:
 #   campModerators: [{ id, name, look }]

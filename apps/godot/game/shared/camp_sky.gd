@@ -1,5 +1,5 @@
 class_name CampSky
-# packages/shared/src/sky.ts: what time, weather and season it is at a camp, and how they go on. Never changed, only replaced:
+# packages/shared/src/sky/sky.ts: what time, weather and season it is at a camp, and how they go on. Never changed, only replaced:
 # { time, weather, season, seasonStart: which of the camp's days the season began on }.
 # `now` is the camp's clock in ms, and `today` the calendar's.
 

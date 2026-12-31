@@ -1,5 +1,5 @@
 class_name Parties
-# packages/shared/src/parties.ts. A party is
+# packages/shared/src/people/parties.ts. A party is
 #   id
 #   you, leader: which of the members this is for, and who takes the others along
 #   members: [{ id: only of this party, name, look, player: their id at the camp or null, isOnline, inMenu, camp: { code, name } }]

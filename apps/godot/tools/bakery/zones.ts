@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const PAWFIRE = `${import.meta.dir}/../../../..`;
-const { placeOf } = await import(`${PAWFIRE}/packages/shared/src/time.ts`);
+const { placeOf } = await import(`${PAWFIRE}/packages/shared/src/sky/time.ts`);
 /** As long as it takes for all days of the week to come around again. */
 const [FROM, UNTIL] = [Date.UTC(2024, 0, 1), Date.UTC(2052, 0, 1)];
 const WEEK = 7 * 24 * 60 * 60_000;

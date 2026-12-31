@@ -1,5 +1,5 @@
 class_name Camps
-# packages/shared/src/camps.ts. What a camp is like is a dictionary, as the server sends it:
+# packages/shared/src/camps/camps.ts. What a camp is like is a dictionary, as the server sends it:
 #   code: what others join it with. Null for the camp that belongs to nobody, which is always there.
 #   name
 #   isPublic: whether it's on the list for everyone, or only for those who have its code

@@ -1,5 +1,5 @@
 class_name Fish
-# packages/shared/src/fish.ts. Something that was pulled out of the water is { kind, size: its length in centimetres,
+# packages/shared/src/play/fish.ts. Something that was pulled out of the water is { kind, size: its length in centimetres,
 # style: which color and style it comes in, below STYLES }.
 
 const CATCHES: Array[String] = ["minnow", "perch", "mackerel", "clownfish", "pufferfish", "starfish", "boot", "tuna", "goldfish", "blahaj"]

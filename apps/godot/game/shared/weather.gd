@@ -1,5 +1,5 @@
 class_name Weather
-# packages/shared/src/weather.ts. The weather at a camp is a dictionary, as the server sends it:
+# packages/shared/src/sky/weather.ts. The weather at a camp is a dictionary, as the server sends it:
 #   picked: what it stays, or null while it changes by itself
 #   seed: any number, for each camp to get its own
 #   length: how long each spell of it is, in ms

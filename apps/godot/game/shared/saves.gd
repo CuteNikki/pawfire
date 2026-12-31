@@ -1,5 +1,5 @@
 class_name Saves
-# packages/shared/src/saves.ts. What a player has made theirs is { name, look, kept: the characters they saved, to go back to,
+# packages/shared/src/people/saves.ts. What a player has made theirs is { name, look, kept: the characters they saved, to go back to,
 # catches: a Collection }, kept with their account or on their device.
 
 # How many characters a player can save

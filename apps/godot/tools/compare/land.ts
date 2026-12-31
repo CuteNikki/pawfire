@@ -6,16 +6,16 @@
  */
 import { join } from 'node:path';
 
-import * as exact from '../../../../packages/shared/src/exact';
-import { Extras } from '../../../../packages/shared/src/extras';
-import { hasFish } from '../../../../packages/shared/src/fish';
-import { Land } from '../../../../packages/shared/src/land';
-import { canFlyTo, isInFlight, isReachable, STANDING, step } from '../../../../packages/shared/src/movement';
-import { SEASONAL_KINDS } from '../../../../packages/shared/src/props';
-import { createRandom } from '../../../../packages/shared/src/random';
-import { ROCKS } from '../../../../packages/shared/src/rock';
-import { hasSnow, landingOf, SNOWBALL } from '../../../../packages/shared/src/snowballs';
-import * as surfaces from '../../../../packages/shared/src/surfaces';
+import { Extras } from '../../../../packages/shared/src/land/extras';
+import { Land } from '../../../../packages/shared/src/land/land';
+import { SEASONAL_KINDS } from '../../../../packages/shared/src/land/props';
+import { ROCKS } from '../../../../packages/shared/src/land/rock';
+import * as surfaces from '../../../../packages/shared/src/land/surfaces';
+import * as exact from '../../../../packages/shared/src/math/exact';
+import { createRandom } from '../../../../packages/shared/src/math/random';
+import { hasFish } from '../../../../packages/shared/src/play/fish';
+import { canFlyTo, isInFlight, isReachable, STANDING, step } from '../../../../packages/shared/src/play/movement';
+import { hasSnow, landingOf, SNOWBALL } from '../../../../packages/shared/src/play/snowballs';
 
 type Prop = Land['props'][number];
 

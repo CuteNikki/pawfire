@@ -1,5 +1,5 @@
 class_name Friends
-# packages/shared/src/friends.ts. Someone with an account, as others know them by the character they last played, is
+# packages/shared/src/people/friends.ts. Someone with an account, as others know them by the character they last played, is
 #   id: of the two of them, not of the other's account
 #   name, look: null before they have saved a character
 #   player: their id at the camp, while whoever asks is there too

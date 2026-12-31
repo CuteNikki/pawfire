@@ -1,5 +1,5 @@
 class_name Cooking
-# packages/shared/src/cooking.ts. Something on a stick is { food: one of FOODS or something they caught, since: when it went
+# packages/shared/src/play/cooking.ts. Something on a stick is { food: one of FOODS or something they caught, since: when it went
 # over the fire, taken: when it was taken off or null, on the server's clock in ms }.
 
 # What there is to put on a stick, for everyone and as often as they like

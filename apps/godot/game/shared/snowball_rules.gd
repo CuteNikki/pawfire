@@ -1,5 +1,5 @@
 class_name SnowballRules
-# packages/shared/src/snowballs.ts: how snowballs fly. What one hits on its way is up to SnowballLanding, which needs the land.
+# packages/shared/src/play/snowballs.ts: how snowballs fly. What one hits on its way is up to SnowballLanding, which needs the land.
 
 # How fast they are thrown and pulled down, in m/s and m/s^2: 27 metres far at most where it's flat
 const SPEED := 17.0
