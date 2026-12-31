@@ -78,6 +78,9 @@ func _first_of(node: Node) -> Control:
 		if found: return found
 	return null
 
+# Whether it lies over something, or a part of that
+func covers(what: Control) -> bool: return _panel.get_global_rect().intersects(what.get_global_rect())
+
 # Has it show what's new
 func refresh() -> void:
 	var room := _room()
