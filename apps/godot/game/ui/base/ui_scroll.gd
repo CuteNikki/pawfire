@@ -54,7 +54,7 @@ func _show_bar() -> void:
 # Not from under the mouse, nor while it's held
 func _let_bar_go() -> void:
 	var bar := get_v_scroll_bar()
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or bar.is_visible_in_tree() and Ui.root.has_mouse and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and Rect2(Vector2.ZERO, bar.size).has_point(bar.get_local_mouse_position()):
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or bar.is_visible_in_tree() and Ui.root and Ui.root.has_mouse and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and Rect2(Vector2.ZERO, bar.size).has_point(bar.get_local_mouse_position()):
 		_show_bar()
 		return
 	_bar_goes = create_tween()
