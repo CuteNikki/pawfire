@@ -7,8 +7,8 @@ const LASTS = 24 * 60 * 60;
 /** The same for those who listen without being seen. */
 const LASTS_UNSEEN = 60 * 60;
 
-/** What the voice chats are called at the voice server: that of a camp, by its code, and that of a party. */
-export const campRoom = (code: string | null) => code ?? 'everyone';
+/** What the voice chats are called at the voice server: that of a camp, by its id as its code can change, and that of a party. */
+export const campRoom = (id: string | null) => id ?? 'everyone';
 export const partyRoom = (party: string) => `party-${party}`;
 
 /** Lets players talk at a LiveKit server, which passes on their voices. Null without one. */

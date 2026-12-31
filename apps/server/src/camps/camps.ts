@@ -97,6 +97,7 @@ export class Camps {
 
   private openStored({ id, owner, campModerators, about, sky }: StoredCamp): OpenCamp {
     const camp = new Camp(undefined, undefined, undefined, about, { account: owner }, new Set(campModerators));
+    camp.id = id;
     camp.restoreSky(sky);
     // Once its owner's account is gone, there is nothing left to write it to
     camp.onEdit = (by, edits) => void (camp.ownedBy !== null && this.onEdit(id, by, edits));

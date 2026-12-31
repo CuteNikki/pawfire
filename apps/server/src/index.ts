@@ -250,7 +250,7 @@ if (moderation && voice) {
     // Only what whoever reported them could hear as well
     const shared = them && me ? parties?.sharedWith(them, me) : null;
     recorder.keep(report, [
-      { room: campRoom(about.camp.about.code), identity: about.player },
+      { room: campRoom(about.camp.id), identity: about.player },
       ...(shared ? [{ room: partyRoom(shared.party), identity: shared.member }] : []),
     ]);
   };
@@ -431,7 +431,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
         unseen: presence === 'listening',
         hidden: presence !== 'seen',
       };
-      void voice?.passFor(id, campRoom(event.camp), allowed).then((pass) => {
+      void voice?.passFor(id, campRoom(camp.id), allowed).then((pass) => {
         if (isHere(socket) && camp.about.voice) send({ type: 'voice', ...pass });
       });
     };

@@ -84,6 +84,8 @@ export type Owner = { account: string } | 'nobody' | 'anyone';
 
 /** One island and the players on it. */
 export class Camp {
+  /** In the database, which stays the same whatever it's called or joined with. Null for everyone's. */
+  id: string | null = null;
   private crowd = new Crowd();
   private island: Land | null = null;
   /** One that's made already, for where it goes next. */
