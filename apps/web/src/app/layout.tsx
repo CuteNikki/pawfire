@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { Fredoka, Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
 
-import { Footer } from '@/components/site/footer';
-import { Navbar } from '@/components/site/navbar';
+import { Footer } from '@/components/site/frame/footer';
+import { Navbar } from '@/components/site/frame/navbar';
 import { ThemeProvider } from '@/components/theme/provider';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
 

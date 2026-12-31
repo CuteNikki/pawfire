@@ -8,8 +8,8 @@ import { newest } from '@/lib/pictures';
 import { SEASON_NAMES, SEASONS, type Season } from '@/lib/seasons';
 import { useTime, type Time } from '@/lib/use-time';
 
-import { Film } from './film';
-import { Hills } from './hills';
+import { Film } from '../media/film';
+import { Hills } from '../parts/hills';
 
 const file = (season: Season, time: Time, shape: 'wide' | 'tall') => `/pictures/hero-${season}-${time}-${shape}`;
 

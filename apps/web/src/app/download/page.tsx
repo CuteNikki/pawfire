@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
-import { Answers } from '@/components/site/answers';
-import { Downloads } from '@/components/site/downloads';
-import { PageHeader } from '@/components/site/page-header';
+import { Downloads } from '@/components/site/download/downloads';
+import { Answers } from '@/components/site/parts/answers';
+import { PageHeader } from '@/components/site/parts/page-header';
 
 export const metadata: Metadata = {
   title: 'Download',

@@ -1,9 +1,9 @@
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
+import { Scene } from '../media/scene';
+import { SceneFilm } from '../media/scene-film';
 import { Hills } from './hills';
-import { Scene } from './scene';
-import { SceneFilm } from './scene-film';
 
 // The films for phones are cut to this as well: film.ts
 const FILLS = 'absolute inset-0 size-full object-cover object-[71%_75%]';

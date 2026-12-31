@@ -4,8 +4,8 @@ import { Fragment, type ReactNode } from 'react';
 import { TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CONTROLS, type ButtonRow, type ControlRow, type TouchRow } from '@/content/guide';
 
+import { Icon } from '../parts/icon';
 import { DeviceTabs } from './device-tabs';
-import { Icon } from './icon';
 import { ButtonIcon, CONTROLLERS, GestureIcon, Key, TouchButton } from './prompt';
 
 const SHORT = { keyboard: 'Keyboard', controller: 'Controller', phone: 'Phone' };

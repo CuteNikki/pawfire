@@ -1,12 +1,12 @@
 import { cn } from 'cn';
 import type { Metadata } from 'next';
 
-import { Commands } from '@/components/site/commands';
-import { WithContents } from '@/components/site/contents';
-import { Controls } from '@/components/site/controls';
-import { Icon } from '@/components/site/icon';
-import { More } from '@/components/site/more';
-import { PageHeader } from '@/components/site/page-header';
+import { Commands } from '@/components/site/guide/commands';
+import { Controls } from '@/components/site/guide/controls';
+import { WithContents } from '@/components/site/parts/contents';
+import { Icon } from '@/components/site/parts/icon';
+import { More } from '@/components/site/parts/more';
+import { PageHeader } from '@/components/site/parts/page-header';
 import { FIRST_STEPS, MARKS, SECTIONS, TIPS } from '@/content/guide';
 
 export const metadata: Metadata = {

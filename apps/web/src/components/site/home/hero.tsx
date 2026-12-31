@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import type { Season } from '@/lib/seasons';
 import { DOWNLOAD_PAGE, GAME_URL, SITE_ABOUT } from '@/lib/site';
 
-import { HERO_BUTTONS } from './navbar';
+import { HERO_BUTTONS } from '../frame/navbar';
 import { SeasonScene } from './season-scene';
 
 export function Hero({ season }: { season: Season }) {

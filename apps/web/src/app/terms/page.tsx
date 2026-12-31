@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Suspense } from 'react';
 
-import { TextPage } from '@/components/site/text-page';
+import { TextPage } from '@/components/site/parts/text-page';
 import { legalText } from '@/lib/texts';
 
 export const metadata: Metadata = {

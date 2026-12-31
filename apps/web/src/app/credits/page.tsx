@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Metadata } from 'next';
 
-import { TextPage } from '@/components/site/text-page';
+import { TextPage } from '@/components/site/parts/text-page';
 
 export const metadata: Metadata = {
   title: 'Credits',

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
-import { WithContents } from '@/components/site/contents';
-import { Fact } from '@/components/site/fact';
-import { More } from '@/components/site/more';
-import { PageHeader } from '@/components/site/page-header';
+import { WithContents } from '@/components/site/parts/contents';
+import { Fact } from '@/components/site/parts/fact';
+import { More } from '@/components/site/parts/more';
+import { PageHeader } from '@/components/site/parts/page-header';
 import {
   AUTOMATIC,
   BAN_LENGTHS,

@@ -1,9 +1,9 @@
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
-import { Arrives } from './arrives';
-import { Clip } from './clip';
-import { SectionTitle } from './section';
+import { Clip } from '../media/clip';
+import { Arrives } from '../parts/arrives';
+import { SectionTitle } from '../parts/section';
 
 const PICTURE = 'aspect-4/3 w-full object-cover md:aspect-auto md:h-88';
 /** How much of a row a card takes, out of 12 columns. */

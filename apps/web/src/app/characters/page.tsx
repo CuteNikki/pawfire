@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 
-import { Arrives } from '@/components/site/arrives';
-import { Dresser } from '@/components/site/dresser';
-import { Fact } from '@/components/site/fact';
-import { MovingInTurn } from '@/components/site/moving';
-import { PageHeader } from '@/components/site/page-header';
-import { SectionTitle } from '@/components/site/section';
+import { Dresser } from '@/components/site/characters/dresser';
+import { MovingInTurn } from '@/components/site/characters/moving';
+import { Arrives } from '@/components/site/parts/arrives';
+import { Fact } from '@/components/site/parts/fact';
+import { PageHeader } from '@/components/site/parts/page-header';
+import { SectionTitle } from '@/components/site/parts/section';
 import { Button } from '@/components/ui/button';
 import { CHAPTERS } from '@/content/features';
 import { ANIMALS, nameOf, type Animal } from '@/lib/animals';

@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { rems } from '@/lib/pictures';
 import type { Place } from '@/lib/places';
 
-import { Scene } from './scene';
-import { SceneFilm } from './scene-film';
+import { Scene } from '../media/scene';
+import { SceneFilm } from '../media/scene-film';
 
 /** Whoever stands there is at the bottom, however high it is. */
 const FILLS = 'absolute inset-0 size-full object-cover object-bottom';

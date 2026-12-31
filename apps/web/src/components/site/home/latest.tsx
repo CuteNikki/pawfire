@@ -2,9 +2,9 @@ import Link from 'next/link';
 
 import { NEWS } from '@/content/news';
 
-import { Arrives } from './arrives';
-import { DateOf } from './date';
-import { SectionTitle } from './section';
+import { Arrives } from '../parts/arrives';
+import { DateOf } from '../parts/date';
+import { SectionTitle } from '../parts/section';
 
 /** The newest things players got. */
 export const Latest = () => (

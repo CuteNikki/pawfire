@@ -1,4 +1,4 @@
-import type { Button, Gesture } from '@/components/site/prompt';
+import type { Button, Gesture } from '@/components/site/guide/prompt';
 
 import { LIMITS } from './facts';
 import type { Icon } from './facts';

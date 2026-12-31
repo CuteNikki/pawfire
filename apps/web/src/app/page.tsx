@@ -1,12 +1,12 @@
 import { cacheLife } from 'next/cache';
 
-import { Animals } from '@/components/site/animals';
-import { Devices } from '@/components/site/devices';
-import { Ending } from '@/components/site/ending';
-import { Hero } from '@/components/site/hero';
-import { Latest } from '@/components/site/latest';
-import { Questions } from '@/components/site/questions';
-import { Together } from '@/components/site/together';
+import { Animals } from '@/components/site/home/animals';
+import { Devices } from '@/components/site/home/devices';
+import { Hero } from '@/components/site/home/hero';
+import { Latest } from '@/components/site/home/latest';
+import { Questions } from '@/components/site/home/questions';
+import { Together } from '@/components/site/home/together';
+import { Ending } from '@/components/site/parts/ending';
 import { seasonOf } from '@/lib/seasons';
 
 export default async function HomePage() {

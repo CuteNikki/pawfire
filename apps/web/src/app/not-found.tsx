@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { CutOut } from '@/components/site/moving';
+import { CutOut } from '@/components/site/characters/moving';
 import { Button } from '@/components/ui/button';
 import { LOST } from '@/lib/animals';
 

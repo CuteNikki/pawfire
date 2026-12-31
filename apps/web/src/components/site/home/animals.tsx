@@ -1,6 +1,6 @@
-import { Arrives } from './arrives';
-import { Dresser } from './dresser';
-import { SectionTitle } from './section';
+import { Dresser } from '../characters/dresser';
+import { Arrives } from '../parts/arrives';
+import { SectionTitle } from '../parts/section';
 
 export const Animals = () => (
   <section className='shell part'>

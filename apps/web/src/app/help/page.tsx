@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
-import { Answers } from '@/components/site/answers';
-import { WithContents } from '@/components/site/contents';
-import { More } from '@/components/site/more';
-import { PageHeader } from '@/components/site/page-header';
+import { Answers } from '@/components/site/parts/answers';
+import { WithContents } from '@/components/site/parts/contents';
+import { More } from '@/components/site/parts/more';
+import { PageHeader } from '@/components/site/parts/page-header';
 import { Button } from '@/components/ui/button';
 import { CONTACT } from '@/content/facts';
 import { QUESTION_GROUPS } from '@/content/help';

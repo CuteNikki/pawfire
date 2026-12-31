@@ -1,12 +1,12 @@
 import { cn } from 'cn';
 import type { Metadata } from 'next';
 
-import { Arrives } from '@/components/site/arrives';
-import { Clip } from '@/components/site/clip';
-import { Ending } from '@/components/site/ending';
-import { More } from '@/components/site/more';
-import { PageHeader } from '@/components/site/page-header';
-import { Scene } from '@/components/site/scene';
+import { Clip } from '@/components/site/media/clip';
+import { Scene } from '@/components/site/media/scene';
+import { Arrives } from '@/components/site/parts/arrives';
+import { Ending } from '@/components/site/parts/ending';
+import { More } from '@/components/site/parts/more';
+import { PageHeader } from '@/components/site/parts/page-header';
 import { CHAPTERS, type Chapter } from '@/content/features';
 import { rems } from '@/lib/pictures';
 import { RULES_PAGE } from '@/lib/site';

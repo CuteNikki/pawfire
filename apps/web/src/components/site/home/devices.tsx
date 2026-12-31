@@ -2,10 +2,10 @@ import { Gamepad2, Monitor, Smartphone } from 'lucide-react';
 
 import { DOWNLOAD_PAGE } from '@/lib/site';
 
-import { Arrives } from './arrives';
-import { Clip } from './clip';
-import { More } from './more';
-import { SectionTitle } from './section';
+import { Clip } from '../media/clip';
+import { Arrives } from '../parts/arrives';
+import { More } from '../parts/more';
+import { SectionTitle } from '../parts/section';
 
 const DEVICES = [
   { icon: Monitor, title: 'Computer', about: 'Runs best as a program of its own, or right in your browser' },

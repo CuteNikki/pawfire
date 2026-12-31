@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
-import { Arrives } from '@/components/site/arrives';
-import { Clip } from '@/components/site/clip';
-import { DateOf } from '@/components/site/date';
-import { PageHeader } from '@/components/site/page-header';
+import { Clip } from '@/components/site/media/clip';
+import { Arrives } from '@/components/site/parts/arrives';
+import { DateOf } from '@/components/site/parts/date';
+import { PageHeader } from '@/components/site/parts/page-header';
 import { NEWS } from '@/content/news';
 
 export const metadata: Metadata = {

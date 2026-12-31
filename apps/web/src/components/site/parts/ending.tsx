@@ -3,8 +3,8 @@ import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { GAME_URL } from '@/lib/site';
 
+import { Clip } from '../media/clip';
 import { Arrives } from './arrives';
-import { Clip } from './clip';
 import { Hills } from './hills';
 
 /** The edge of a wave, twice next to each other, for it to go on and on. */

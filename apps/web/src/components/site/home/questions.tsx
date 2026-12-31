@@ -1,8 +1,8 @@
 import { QUESTION_GROUPS } from '@/content/help';
 
-import { Answers } from './answers';
-import { Arrives } from './arrives';
-import { SectionTitle } from './section';
+import { Answers } from '../parts/answers';
+import { Arrives } from '../parts/arrives';
+import { SectionTitle } from '../parts/section';
 
 /** What most want to know before they play. */
 const FIRST = ['account-needed', 'cost', 'devices', 'how-many', 'mean'];
