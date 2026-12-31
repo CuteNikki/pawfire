@@ -41,7 +41,7 @@ func _buttons() -> Variant:
 	var here := state.about()
 	var is_asked: bool = _is_asked and friend.inParty
 	return People.buttons([
-		People.small(&"log-in", "Join", func() -> void: props.join.call(CampList.target_of(friend.camp)), { &"kind": &"Primary", &"is_off": state.is_busy() }) if is_elsewhere and friend.camp else null,
+		People.small(&"log-in", "Join", func() -> void: props.join.call(CampList.target_of(friend.camp)), { &"kind": &"Primary", &"is_off": state.is_busy(), &"is_rash": not state.is_in_menu() }) if is_elsewhere and friend.camp else null,
 		People.small(&"message-circle" if friend.takesWhispers else &"message-circle-off", "Message" if friend.takesWhispers else "No whispers", _write, { &"is_off": not friend.takesWhispers }) if state.phase != &"reconnecting" and friend.isOnline else null,
 		People.small(
 			&"tent",

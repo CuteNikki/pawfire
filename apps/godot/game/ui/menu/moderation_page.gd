@@ -65,13 +65,13 @@ func _report(report: Dictionary) -> Dictionary:
 	if not report.player: facts += " Not playing right now."
 	return H.keyed(report.id, People.row(report, {
 		&"status": "%sReported by %s, %s" % ["Guest. " if report.isGuest else "", report.by, ModerationCalls.moment_of(report.at)],
-		&"buttons": People.short(&"check", "Done", _does.bind(Ui.game.close_report.bind(report.id))),
+		&"buttons": People.short(&"check", "Done", _does.bind(Ui.game.close_report.bind(report.id)), false, "Done with the report about " + report.name, true),
 		&"below": [
 			H.panel(&"MutedBox", H.column([
 				H.text(_reason(report), &"Bold"), H.text(facts, &"Muted"), report.lines.map(func(line: String) -> Dictionary: return H.text('"%s"' % line)), ReportSound.of(report),
 			], 4)),
 			People.buttons([
-				People.small(&"eye-off", "Join unseen", _look_into.bind(report.id)) if report.player and _is_at_camp() else null,
+				People.small(&"eye-off", "Join unseen", _look_into.bind(report.id), { &"is_rash": true }) if report.player and _is_at_camp() else null,
 				People.small(&"gavel", "Do something", _ask.bind({ report = report.id }, report.name, { reason = report.reason, look = report.look })),
 			]),
 		],
@@ -87,8 +87,8 @@ func _playing(one: Dictionary) -> Dictionary:
 	return H.keyed(one.player, People.row(one, {
 		&"mark": People.role_badge(one.role), &"status": ", ".join(facts),
 		&"below": People.buttons([
-			People.small(&"navigation", "Go to", _go_to.bind(one.player)) if _is_at_camp() else null,
-			People.small(&"hand", "Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player) }) if _is_at_camp() else null,
+			People.small(&"navigation", "Go to", _go_to.bind(one.player), { &"is_rash": true }) if _is_at_camp() else null,
+			People.small(&"hand", "Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player), &"is_rash": true }) if _is_at_camp() else null,
 			People.small(&"gavel", "Warn or ban", _ask.bind({ player = one.player }, one.name, { look = one.look }), { &"is_off": not is_below }),
 		], 3) if one.player != state.you else null,
 	}))
@@ -107,14 +107,14 @@ func _measure(taken: Dictionary) -> Dictionary:
 	var what: Array[String] = [ModerationCalls.MEASURE_NAMES[taken.measure] + (" " + ModerationCalls.describe_until(taken.until) if taken.isOn else "")]
 	if taken.isGuest: what.append("guest")
 	if taken.liftedBy: what.append("ended by " + taken.liftedBy)
-	return People.row(taken, {
-		&"status": ", ".join(what), &"buttons": People.short(&"undo-2", "End it", _does.bind(Ui.game.lift_measure.bind(taken.id))) if taken.isOn else null,
+	return H.keyed(taken.id, People.row(taken, {
+		&"status": ", ".join(what), &"buttons": People.short(&"undo-2", "End it", _does.bind(Ui.game.lift_measure.bind(taken.id)), false, "End it for " + taken.name, true) if taken.isOn else null,
 		&"below": H.column([
 			H.text("%s. By %s, %s" % [_reason(taken), taken.by, ModerationCalls.moment_of(taken.at)], &"Muted"),
 			# What got them an automatic ban
 			H.text('"%s"' % taken.tried) if taken.get("tried") else null,
 		], 4),
-	})
+	}))
 
 func _measures() -> Array:
 	if not _found.measures: return [Rows.group("", [People.nobody("Nobody had to be warned, kicked or banned yet.")])]
@@ -147,7 +147,7 @@ func _pick_game_moderator() -> Dictionary:
 	], 12)
 
 func _game_moderator(one: Dictionary) -> Dictionary:
-	return People.row(one, { &"mark": People.role_badge("moderator"), &"buttons": People.short(&"user-minus", "Remove", _does.bind(Ui.game.drop_game_moderator.bind(one.id)), false, "Remove %s as a game moderator" % one.name) })
+	return H.keyed(one.id, People.row(one, { &"mark": People.role_badge("moderator"), &"buttons": People.short(&"user-minus", "Remove", _does.bind(Ui.game.drop_game_moderator.bind(one.id)), false, "Remove %s as a game moderator" % one.name, true) }))
 
 func _announce() -> void:
 	var words := Texts.clean_text(_announced, Protocol.MAX_CHAT_LENGTH)

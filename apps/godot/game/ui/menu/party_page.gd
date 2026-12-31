@@ -57,9 +57,9 @@ func _own() -> Array:
 
 func _none() -> Array:
 	var rows: Array = [People.nobody("Looking for some..." if _public == null else "There are none right now.")]
-	if _public: rows = _public.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
+	if _public: rows = _public.map(func(one: Dictionary) -> Dictionary: return H.keyed(one.id, People.row(one, {
 		&"status": "%d of %d" % [one.size, Parties.PARTY_SIZE], &"buttons": People.short(&"headset", "Join party", run.bind(Ui.game.join_party.bind(one.id, one.name, one.look)), false, "Join party", true),
-	}))
+	})))
 	return [
 		H.column([H.text(STAY, &"Large"), H.button("Create a party", &"Primary", run.bind(Ui.game.create_party), { &"icon": &"plus", &"least": Vector2(0, 40) })], 16),
 		Rows.group("Public parties", rows),

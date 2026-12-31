@@ -68,7 +68,7 @@ static func section(title: String, rows: Array) -> Variant: return Rows.group(ti
 
 # Asks once more, in place of what was clicked, which it's usually higher than
 static func sure(question: String, icon: StringName, action: String, on_yes: Callable, on_no: Callable) -> Dictionary:
-	return H.made(H.column([H.text(question), buttons([small(&"x", "Cancel", on_no), small(icon, action, on_yes, { &"kind": &"Danger" })])]), _show_all)
+	return H.made(H.column([H.text(question), buttons([small(&"x", "Cancel", on_no), small(icon, action, on_yes, { &"kind": &"Danger", &"is_rash": true })])]), _show_all)
 
 # Scrolls to all of it, and goes on with its first button for whoever has no mouse
 static func _show_all(asked: Control) -> void:

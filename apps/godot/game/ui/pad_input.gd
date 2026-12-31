@@ -295,8 +295,9 @@ func _keep_focus(layer: Control) -> void:
 	# What a page begins with, if that doesn't take them away from what they see
 	var first := Menu.first_in(layer)
 	if not first: return
-	# The same one may be elsewhere now, in a window that got another size
-	var same := controls_in(layer).filter(func(one: Control) -> bool: return _was_named != "" and one.accessibility_name == _was_named)
+	# The same one may be elsewhere now, in a window that got another size. One that does something at once is someone else's, whose turn
+	# comes after a press of the same button otherwise.
+	var same := controls_in(layer).filter(func(one: Control) -> bool: return _was_named != "" and one.accessibility_name == _was_named and not (one is UiButton and one.is_rash))
 	var next: Control = same[0] if same else first if _list_of(first) != _was_in or is_in_sight(first) else _closest()
 	_went_on = Time.get_ticks_msec()
 	Ui.is_quiet = true
