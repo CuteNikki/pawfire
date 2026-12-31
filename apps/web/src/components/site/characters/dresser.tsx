@@ -62,7 +62,8 @@ function Friend({ animal, outfit }: Who) {
         key={`${shown.animal}-${shown.outfit}`}
         className={cn('relative', hasChanged && 'motion-safe:animate-[arrive_0.5s_var(--ease-settle)]')}
       >
-        <Moving {...shown} sizes={SIZES} />
+        {/* The first one is further down the page: what's at the top of it goes first */}
+        <Moving {...shown} sizes={SIZES} loading={hasChanged ? 'eager' : 'lazy'} />
       </div>
       {isNext && (
         <Image
