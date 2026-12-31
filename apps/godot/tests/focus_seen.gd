@@ -44,10 +44,13 @@ func _round(there: UiRoot, is_picked: bool) -> void:
 	there.add_child(one)
 	one.size = Vector2(34, 34)
 	one.is_picked = is_picked
-	is_true(one.has_line() and one.reach_of_line() == 17, "its line is around it")
+	is_true(one.has_line() and one.reach_of_line() - one.line() == 17, "its line is around it")
+	var before := one.reach()
 	one.grab_focus()
 	await process_frame
-	is_true(not one.has_line() or one.reach_of_line() + UiRound.PICKED_LINE <= 17, "picked %s: with the focus nothing is drawn over the line for that" % is_picked)
+	is_true(not one.has_line() or one.reach_of_line() < 17, "picked %s: with the focus nothing is drawn over the line for that" % is_picked)
+	is_true(before - one.reach() <= UiTheme.RING, "picked %s: and what's in it gets smaller by no more than that is wide, %s of %s" % [is_picked, one.reach(), before])
+	is_true(not one.has_line() or one.reach() < one.reach_of_line() - one.line(), "picked %s: with something between it and its own line" % is_picked)
 	is_equal(one.has_line(), is_picked, "and what's picked still shows that")
 	one.free()
 

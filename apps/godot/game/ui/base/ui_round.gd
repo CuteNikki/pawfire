@@ -33,25 +33,26 @@ func _init() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and custom_minimum_size.y != size.x: set_deferred(&"custom_minimum_size", Vector2(0, size.x))
 
-# The line is around it, in the gap to the next one. With the focus there's the one for that instead, see UiTheme, and what's in it is
-# smaller: a wider gap tells it from what's picked, which has its own line in there.
-func reach_of_line() -> float: return minf(size.x, size.y) / 2 - (0.0 if not has_focus(true) else LINE + PICKED_LINE if is_picked else LINE)
+# The line is around it, in the gap to the next one. With the focus there's the one for that instead, see UiTheme. What's picked has a
+# thin one of its own inside of that then, for which the color doesn't get any smaller.
+const BETWEEN := 1.0
+func reach() -> float: return minf(size.x, size.y) / 2 - LINE - (LINE if has_focus(true) else 0.0)
 func has_line() -> bool: return is_picked or not has_focus(true)
+func line() -> float: return PICKED_LINE if is_picked and not has_focus(true) else LINE
+func reach_of_line() -> float: return reach() + (BETWEEN if has_focus(true) else LINE) + line()
 
 func _draw() -> void:
 	var middle := size / 2
-	var reach := reach_of_line()
-	var line := PICKED_LINE if is_picked else LINE
 	var around := Ui.color(&"primary") if is_picked else Ui.color(&"ring" if is_hovered() else &"input")
-	var inner := reach - LINE
+	var inner := reach()
 	if not look:
 		material = _color_paint()
-		if has_line(): _draw_color(middle, reach + line, around, 6 if is_picked else 4)
+		if has_line(): _draw_color(middle, reach_of_line(), around, 6 if line() == PICKED_LINE else 4)
 		if paint == Color.TRANSPARENT: _draw_empty(middle, inner)
 		else: _draw_color(middle, inner, paint, 2)
 		return
 	if material == _colors: material = null
-	if has_line(): draw_circle(middle, reach + line / 2, around, false, line, true)
+	if has_line(): draw_circle(middle, reach_of_line() - line() / 2, around, false, line(), true)
 	draw_circle(middle, inner, Ui.color(&"accent"), true, -1, true)
 	var picture := Ui.game.picture_of(look, queue_redraw)
 	if picture: draw_round(self, picture, middle, inner)
