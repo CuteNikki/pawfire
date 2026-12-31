@@ -1,5 +1,5 @@
-import { createContext, runInContext } from 'node:vm';
 import { expect, test } from 'bun:test';
+import { createContext, runInContext } from 'node:vm';
 
 /** What the page runs before anything else, with a browser that has this instead of its place to keep things. */
 async function begin(browsers: PropertyDescriptor) {
