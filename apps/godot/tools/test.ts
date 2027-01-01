@@ -19,6 +19,9 @@ const ALONE = ['computer'];
 /** One writes down what is said to a server, for another one to read, and the other goes along with `accounts`. */
 const PART_OF_ANOTHER = ['messages', 'steam_accounts'];
 
+/** What they compare with was written down in this time zone, and computers elsewhere have another one. */
+process.env.TZ = 'Europe/Berlin';
+
 const options = process.argv.slice(2);
 const names = options.filter((one) => !one.startsWith('--'));
 const [part = 1, parts = 1] = (options.find((one) => one.startsWith('--part='))?.slice('--part='.length) ?? '')
