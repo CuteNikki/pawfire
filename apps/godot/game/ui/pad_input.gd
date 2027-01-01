@@ -341,7 +341,7 @@ func _process(seconds: float) -> void:
 	var wheel := ui.hud.wheel()
 	Pad.mode = &"look" if ui.is_dressing() else &"menu" if layer or wheel else &"play"
 	if _chat_button: _go_on_in_chat(seconds)
-	if not Input.get_connected_joypads(): return
+	if not Pad.is_connected_now(): return
 	var rest: float = Settings.of(&"dead_zone") / 100.0
 	var axis := func(which: JoyAxis) -> float: return Input.get_joy_axis(_which, which)
 	var left := Pad.stick(Vector2(axis.call(JOY_AXIS_LEFT_X), axis.call(JOY_AXIS_LEFT_Y)), rest)
