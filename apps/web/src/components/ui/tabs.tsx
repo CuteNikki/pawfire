@@ -18,7 +18,7 @@ export const TabsTrigger = ({ className, ...props }: ComponentProps<typeof Primi
   <Primitive.Trigger
     data-slot='tabs-trigger'
     className={cn(
-      "inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 leading-snug font-bold text-muted-foreground transition-colors duration-200 hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm [&_svg:not([class*='size-'])]:size-4.5",
+      "inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 leading-snug font-bold text-muted-foreground transition-colors duration-200 ease-out hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm [&_svg:not([class*='size-'])]:size-4.5",
       className,
     )}
     {...props}

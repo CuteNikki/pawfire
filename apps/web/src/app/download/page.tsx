@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 
 import { Downloads } from '@/components/site/download/downloads';
 import { Answers } from '@/components/site/parts/answers';
+import { Arrives } from '@/components/site/parts/arrives';
 import { PageHeader } from '@/components/site/parts/page-header';
+import { PartTitle } from '@/components/site/parts/part-title';
 
 export const metadata: Metadata = {
   title: 'Download',
@@ -48,9 +50,11 @@ export default function Page() {
       </PageHeader>
       <div className='shell grid gap-16 pt-10 pb-24'>
         <Downloads />
-        <section>
-          <h2 className='mb-2 text-[1.75rem] leading-tight tracking-tight'>Good to know</h2>
-          <Answers questions={QUESTIONS} name='downloads' />
+        <section className='grid gap-2'>
+          <PartTitle title='Good to know' />
+          <Arrives turn={1}>
+            <Answers questions={QUESTIONS} name='downloads' />
+          </Arrives>
         </section>
       </div>
     </>

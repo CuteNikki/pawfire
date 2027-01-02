@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { GAME_URL } from '@/lib/site';
 import { PROGRAMS, systemOf, type System } from '@/lib/systems';
 
+import { Arrives } from '../parts/arrives';
+import { PartTitle } from '../parts/part-title';
 import { SystemIcon } from './system-icon';
 
 type Way = 'browser' | System;
@@ -86,7 +88,8 @@ function Best({ way }: { way: Way }) {
   const { title, mine = `Pawfire for ${title}`, about, icon, steps, file } = WAYS[way];
   const isProgram = Boolean(steps);
   return (
-    <section
+    <Arrives
+      as='section'
       aria-label='For you'
       className='grid gap-x-12 gap-y-7 rounded-xl border bg-card p-6 md:p-9 lg:min-h-72 lg:grid-cols-2 lg:items-center'
     >
@@ -111,7 +114,7 @@ function Best({ way }: { way: Way }) {
           ))}
         </ol>
       )}
-    </section>
+    </Arrives>
   );
 }
 
@@ -122,12 +125,14 @@ export async function Downloads() {
   return (
     <div className='grid gap-12'>
       <Best way={best} />
-      <section>
-        <h2 className='mb-5 text-[1.75rem] leading-tight tracking-tight'>Other ways to play</h2>
+      <section className='grid gap-5'>
+        <PartTitle title='Other ways to play' />
         <ul className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-          {ORDER.filter((way) => way !== best).map((way) => (
-            <li
+          {ORDER.filter((way) => way !== best).map((way, i) => (
+            <Arrives
+              as='li'
               key={way}
+              turn={i + 1}
               className='grid grid-rows-[auto_auto_1fr_auto] justify-items-start gap-2 rounded-xl border bg-card p-6'
             >
               <span className='mb-1 [&>svg]:size-8'>{WAYS[way].icon}</span>
@@ -140,7 +145,7 @@ export async function Downloads() {
                   <Play variant='outline' />
                 )}
               </div>
-            </li>
+            </Arrives>
           ))}
         </ul>
       </section>

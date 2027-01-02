@@ -1,5 +1,6 @@
 import { idOf, titlesOf } from '@/lib/headings';
 
+import { Arrives } from './arrives';
 import { WithContents } from './contents';
 import { Prose } from './prose';
 
@@ -7,9 +8,9 @@ import { Prose } from './prose';
 export const TextPage = ({ text }: { text: string }) => (
   <div className='pt-(--header)'>
     <WithContents parts={titlesOf(text).map((title) => ({ id: idOf(title), title }))}>
-      <article className='max-w-3xl'>
+      <Arrives as='article' turn={1} className='max-w-3xl'>
         <Prose text={text} />
-      </article>
+      </Arrives>
     </WithContents>
   </div>
 );

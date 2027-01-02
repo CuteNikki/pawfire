@@ -1,24 +1,24 @@
-// The pictures that links to the website show, one for each page, out of its films: bun share.ts [FOLDER]. `bun run films share` runs it, too.
-// It puts them where Next finds them, next to each page.
+// The pictures that links to the website show, one for each page and each article of the news, out of its films: bun share.ts [FOLDER].
+// `bun run films share` runs it, too. It puts them where Next finds them, next to each page, and those of the news in public/pictures/news.
 import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { chromium } from 'playwright';
 
+import { NEWS } from '../../apps/web/src/content/news';
 import { CREAM, INK } from './marks';
 import { FONT } from './names';
 
 const WEB = new URL('../../apps/web/', import.meta.url).pathname;
-const PICTURES = `${WEB}public/pictures/`;
+/** As in apps/godot/tools/film/film.ts, which puts them there. */
+const PICTURES = process.env.PICTURES ?? `${WEB}public/pictures/`;
 const TO = process.argv[2];
 const [WIDTH, HEIGHT] = [1200, 630];
 
 const inline = async (path: string, type: string) =>
   `data:${type};base64,${Buffer.from(await Bun.file(path).bytes()).toString('base64')}`;
 const picture = (name: string) => inline(`${PICTURES}${name}.webp`, 'image/webp');
-/** A moment of a film, in seconds. Those that are cut out come as two, one of how see-through they are, after two for whoever can't play them. */
-async function moment(file: string, at: number, isCutOut = false) {
-  const filter = isCutOut
-    ? ['-filter_complex', '[0:2]format=gbrp[seen];[0:3]format=gray[alpha];[seen][alpha]alphamerge']
-    : [];
+/** A moment of a film, in seconds. */
+async function moment(file: string, at: number) {
   const run = Bun.spawn(
     [
       'ffmpeg',
@@ -26,7 +26,6 @@ async function moment(file: string, at: number, isCutOut = false) {
       'error',
       '-i',
       `${PICTURES}${file}`,
-      ...filter,
       '-ss',
       String(at),
       '-frames:v',
@@ -41,10 +40,6 @@ async function moment(file: string, at: number, isCutOut = false) {
   );
   return `data:image/png;base64,${Buffer.from(await new Response(run.stdout).bytes()).toString('base64')}`;
 }
-
-/** What fills all of it, `zoom` times as large as it has to be, around a spot in shares of it. */
-const behind = (src: string, zoom = 1, x = 50, y = 50) =>
-  `<img src="${src}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${x}% ${y}%;transform:scale(${zoom});transform-origin:${x}% ${y}%">`;
 
 /** How much room is between letters and how thick the line is, in shares of how high they are, and how much further that goes down. */
 const [GAP, EDGE, DEEP] = [0.06, 0.1, 0.06];
@@ -80,103 +75,143 @@ function areaOf(path: string) {
   }, 0);
 }
 const LOGO = `<img class="logo" src="${await inline(new URL('../logo.png', import.meta.url).pathname, 'image/png')}">`;
-/** Someone cut out, whose feet are at `bottom`. */
-const someone = (src: string, left: number, bottom: number, height: number, turn = 0) =>
-  `<img src="${src}" style="position:absolute;left:${left}px;bottom:${bottom}px;height:${height}px;transform:rotate(${turn}deg)">`;
-const snapshot = (src: string, left: number, top: number, turn: number, from = '50% 50%') =>
-  `<div class="snapshot" style="left:${left}px;top:${top}px;transform:rotate(${turn}deg)"><img src="${src}" style="object-position:${from}"></div>`;
-const bubble = (words: string, place: string, side: 'left' | 'right') =>
-  `<p class="bubble ${side}" style="${place}">${words}</p>`;
-const key = (letter: string, left: number, top: number, wide = 84) =>
-  `<kbd style="left:${left}px;top:${top}px;width:${wide}px">${letter}</kbd>`;
+const photoOf = (src: string, from = '50% 50%') => `<img class="photo" src="${src}" style="object-position:${from}">`;
+const photo = async (name: string, from?: string) => photoOf(await picture(name), from);
+const windowed = async (name: string) => `<i></i>${await photo(name, '50% 100%')}`;
 
-/** Each of these in its own clothes, from left to right, and the row behind them. */
-const FRONT = ['fox-8', 'mouse-10', 'cat-9', 'axolotl-8', 'raccoon-9', 'bunny-2', 'dog-2'];
-const BACK = ['deer-9', 'monkey-1', 'sheep-8', 'bear-5', 'redPanda-9', 'otter-1'];
-const row = async (who: string[], left: number, gap: number, bottom: number, height: number) =>
-  (await Promise.all(who.map((one) => picture(`animals/${one}`))))
-    .map((src, i) => someone(src, left + i * gap, bottom, height))
-    .join('');
+/**
+ * All but the first one are made the same way: the camp under a calm sky, for the title, a card that shows what it's about, and someone who
+ * stands next to it.
+ */
+interface Drawing {
+  season: 'spring' | 'summer' | 'fall' | 'winter';
+  who: string;
+  card: () => Promise<string>;
+}
+async function draw({ season, who, card }: Drawing) {
+  const camp = await picture(`news-${season}`);
+  return `<img class="camp" src="${camp}"><img class="camp calm" src="${camp}"><div class="card">${await card()}</div><img class="who" src="${await picture(`animals/${who}`)}">`;
+}
 
-const PAGES: Record<string, () => Promise<string>> = {
-  '': async () =>
-    behind(await picture('hero-winter-night-wide'), 1, 50, 100) +
-    LOGO.replace('class="logo"', 'class="logo" id="large"'),
-  game: async () =>
-    [
-      behind(await picture('place-camp-day')),
-      title('Fish. Cook. Dance.\nOr do nothing at all.', 54),
-      snapshot(await picture('fishing'), 40, 278, -5, '30% 50%'),
-      snapshot(await picture('dancing'), 776, 278, 5, '40% 50%'),
-      snapshot(await picture('cooking'), 408, 256, -1, '45% 50%'),
-    ].join(''),
-  characters: async () =>
-    [
-      '<div class="glow"></div>',
-      await row(BACK, 92, 158, 178, 300),
-      await row(FRONT, -22, 158, -34, 370),
-      title('Who will you be?'),
-    ].join(''),
-  guide: async () =>
-    [
-      behind(await picture('page-guide-day'), 1.5, 0, 92),
-      title('How to play'),
-      someone(await moment('animals/raccoon-9.avif', 1.2, true), 690, -70, 640),
-      key('W', 158, 262),
-      key('A', 64, 356),
-      key('S', 158, 356),
-      key('D', 252, 356),
-      key('Space', 392, 356, 220),
-    ].join(''),
-  news: async () => behind(await picture('dock')) + title("What's new?"),
-  help: async () =>
-    [
-      '<div class="glow"></div>',
-      someone(await moment('nothing-here.avif', 1.2, true), 366, -70, 640),
-      title('Any questions?'),
-      bubble('How do I meet my friends?', 'left:44px;top:226px', 'right'),
-      bubble('Do I need an account?', 'left:72px;top:374px', 'right'),
-      bubble('Is it free?', 'right:96px;top:206px', 'left'),
-      bubble("I'm stuck!", 'right:150px;top:330px', 'left'),
-      bubble('Is there a map?', 'right:80px;top:470px', 'left'),
-    ].join(''),
-  download: async () =>
-    [
-      behind(await picture('page-download-day'), 1.1, 0, 0),
-      title('Get the game'),
-      `<div class="window" style="left:400px;top:206px"><i></i><img src="${await picture('hero-summer-day-wide')}"></div>`,
-    ].join(''),
-  rules: async () => behind(await moment('hug.mp4', 4), 1.22, 0, 12) + title('Being kind', 44),
+const PAGES: Record<string, Drawing & { title: string }> = {
+  game: {
+    title: 'Fish. Cook. Dance.',
+    season: 'summer',
+    who: 'dog-0',
+    card: async () =>
+      `<div class="four">${(
+        await Promise.all([
+          photo('fishing', '30% 50%'),
+          photo('cooking', '45% 50%'),
+          photo('dancing', '40% 50%'),
+          photo('swimming-day'),
+        ])
+      ).join('')}</div>`,
+  },
+  characters: {
+    title: 'Who will you be?',
+    season: 'spring',
+    who: 'axolotl-9',
+    card: async () => {
+      const heads = ['sheep-3', 'monkey-9', 'mouse-10', 'deer-9', 'bear-5', 'bunny-11'].map(
+        async (one) => `<span><img src="${await picture(`animals/${one}`)}"></span>`,
+      );
+      return `<div class="heads">${(await Promise.all(heads)).join('')}</div>`;
+    },
+  },
+  guide: {
+    title: 'How to play',
+    season: 'fall',
+    who: 'raccoon-10',
+    card: async () =>
+      `<div class="keys">${['W', 'A', 'S', 'D', 'Space'].map((key) => `<kbd class="${key}">${key}</kbd>`).join('')}</div>`,
+  },
+  news: { title: "What's new?", season: 'winter', who: 'mouse-11', card: () => photo('sea-weather-day') },
+  help: {
+    title: 'Any questions?',
+    season: 'summer',
+    who: 'cat-10',
+    card: async () =>
+      `<div class="chat asks">${['How do I meet my friends?', 'Is it free?', 'Do I need an account?'].map((words) => `<p>${words}</p>`).join('')}</div>`,
+  },
+  download: { title: 'Get the game', season: 'spring', who: 'redPanda-6', card: () => windowed('hero-fall-day-wide') },
+  rules: { title: 'Being kind', season: 'fall', who: 'otter-1', card: async () => photoOf(await moment('hug.mp4', 4)) },
+};
+
+const ARTICLES: Record<string, Drawing> = {
+  'jump-in': { season: 'summer', who: 'otter-3', card: () => photo('river-day', '40% 50%') },
+  'easier-chat': {
+    season: 'spring',
+    who: 'monkey-9',
+    card: async () =>
+      `<div class="chat">${['/dnace', 'Did you mean <b>/dance</b>?', 'Yes, that one'].map((words) => `<p>${words}</p>`).join('')}</div>`,
+  },
+  'kinder-camps': { season: 'winter', who: 'sheep-1', card: () => photo('hug') },
+  program: { season: 'fall', who: 'raccoon-9', card: () => windowed('hero-summer-day-wide') },
+  rebuilt: { season: 'spring', who: 'dog-2', card: () => photo('fishing') },
+  wardrobe: { season: 'summer', who: 'bunny-5', card: () => photo('wardrobe', '50% 60%') },
+  sounds: { season: 'fall', who: 'fox-0', card: () => photo('cooking') },
+  'your-camp': { season: 'summer', who: 'bear-4', card: () => photo('islands') },
+  holidays: { season: 'winter', who: 'redPanda-9', card: () => photo('christmas', '50% 92%') },
+  'one-cat': { season: 'fall', who: 'cat-0', card: () => photo('dock', '50% 100%') },
+  online: { season: 'spring', who: 'deer-9', card: () => photo('crowd', '50% 70%') },
 };
 
 const STYLE = `
 @font-face { font-family: Fredoka; src: url(${await inline(new URL('fredoka.woff2', import.meta.url).pathname, 'font/woff2')}); font-weight: 300 700 }
 * { margin: 0; box-sizing: border-box }
 body { position: relative; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; font-family: Fredoka; color: #fff6e9 }
-.logo { position: absolute; right: 47px; top: 59px; width: 273px }
-#large { inset: 52px auto auto 50%; width: 644px; transform: translateX(-50%) }
-/* The middle of its first line is that of the logo */
+.logo { position: absolute; left: 50%; top: 52px; width: 644px; transform: translateX(-50%) }
 .title { position: absolute; left: 52px; top: 95px; overflow: visible }
-.glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 62%, #ffcf8a, #f29a52 48%, #c4481c) }
-.snapshot { position: absolute; padding: 12px 12px 34px; border-radius: 10px; background: #fff6e9; box-shadow: 0 14px 34px #2b213066 }
-.snapshot img { display: block; width: 360px; height: 236px; object-fit: cover; border-radius: 4px }
-.bubble { position: absolute; padding: 16px 28px 18px; border-radius: 30px; background: #fff6e9; color: ${INK}; font-size: 33px; font-weight: 500; white-space: nowrap; box-shadow: 0 8px 22px #2b213040 }
-.right { border-bottom-right-radius: 6px }
-.left { border-bottom-left-radius: 6px }
-kbd { position: absolute; display: grid; place-items: center; height: 84px; border-radius: 20px; border: 5px solid ${INK}; border-bottom-width: 13px; background: #fff6e9; color: ${INK}; font: 600 38px Fredoka }
-.window { position: absolute; width: 900px; border: 5px solid ${INK}; border-radius: 20px; background: ${INK}; overflow: hidden; box-shadow: 0 20px 50px #2b213080 }
-.window i { display: block; height: 34px; background: radial-gradient(circle at 20px 15px, #f07a4a 7px, transparent 8px), radial-gradient(circle at 44px 15px, #f6c667 7px, transparent 8px), radial-gradient(circle at 68px 15px, #8cc084 7px, transparent 8px) }
-.window img { display: block; width: 100%; height: 378px; object-fit: cover; object-position: 50% 96% }
+.camp { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover }
+/* Without the lines of the clouds, where the title is. Past the edges it would get darker, so it's larger than what's seen. */
+.calm { transform: scale(1.1); filter: blur(28px); mask: linear-gradient(#000 190px, transparent 290px) }
+.card { position: absolute; left: 52px; top: 190px; display: flex; flex-direction: column; width: 700px; height: 394px; padding: 12px; border-radius: 30px; background: #fff6e9; color: ${INK}; box-shadow: 0 18px 44px #2b213066 }
+.who { position: absolute; left: 772px; bottom: -36px; height: 520px }
+main .card { top: 92px; width: 740px; height: 446px }
+main .who { left: 790px; height: 560px }
+.photo { display: block; width: 100%; min-height: 0; flex: 1; object-fit: cover; border-radius: 20px }
+.card i { height: 32px; margin-top: -6px; background: linear-gradient(45deg, transparent 44%, ${INK} 44% 56%, transparent 56%) right 14px top 7px / 15px 15px no-repeat, linear-gradient(-45deg, transparent 44%, ${INK} 44% 56%, transparent 56%) right 14px top 7px / 15px 15px no-repeat, linear-gradient(${INK}, ${INK}) right 48px top 13px / 16px 3px no-repeat }
+.chat { display: grid; gap: 20px; margin: auto 28px; font-size: 42px; font-weight: 500 }
+.chat p { justify-self: end; padding: 14px 28px 16px; border-radius: 28px 28px 6px 28px; background: #ffd9a8 }
+.chat p:nth-child(2) { justify-self: start; border-radius: 28px 28px 28px 6px; background: #f3e3cf }
+.asks p:nth-child(odd) { justify-self: start; border-radius: 28px 28px 28px 6px }
+.asks p:nth-child(2) { justify-self: end; border-radius: 28px 28px 6px 28px }
+.four { display: grid; grid-template: 1fr 1fr / 1fr 1fr; flex: 1; gap: 12px; min-height: 0 }
+.four .photo { height: 100% }
+.heads { display: grid; grid-template: 1fr 1fr / repeat(3, 1fr); flex: 1; gap: 12px; min-height: 0 }
+.heads span { position: relative; overflow: hidden; border-radius: 20px; background: #ffd9a8 }
+.heads img { position: absolute; left: 50%; top: -34px; height: 330px; transform: translateX(-50%) }
+.keys { display: grid; grid-template-columns: repeat(3, 92px) 1fr; gap: 14px; align-items: center; margin: auto 44px }
+.keys .W { grid-column: 2 }
+.keys .A { grid-column: 1 }
+.keys .Space { margin-left: 22px }
+kbd { display: grid; place-items: center; height: 92px; border-radius: 20px; border: 5px solid ${INK}; border-bottom-width: 13px; background: #fff; font: 600 40px Fredoka }
 `;
 
 const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
-for (const [name, draw] of Object.entries(PAGES)) {
-  const has = await draw();
-  await page.setContent(`<style>${STYLE}</style>${has}${name ? LOGO : ''}`);
-  await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((one) => one.decode())]));
-  if (TO) mkdirSync(TO, { recursive: true });
-  const path = TO ? `${TO}/${name || 'home'}.jpg` : `${WEB}src/app/${name ? `${name}/` : ''}opengraph-image.jpg`;
-  await page.screenshot({ path, type: 'jpeg', quality: 90 });
+const tab = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+async function save(path: string, has: string) {
+  await tab.setContent(`<style>${STYLE}</style>${has}`);
+  await tab.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((one) => one.decode())]));
+  mkdirSync(dirname(path), { recursive: true });
+  await tab.screenshot({ path, type: 'jpeg', quality: 90 });
+}
+await save(
+  TO ? `${TO}/home.jpg` : `${WEB}src/app/opengraph-image.jpg`,
+  `<img class="camp" src="${await picture('hero-winter-night-wide')}" style="object-position:50% 100%">${LOGO}`,
+);
+// What shows a link says `Pawfire` next to it, so there's no logo on the others
+for (const [name, page] of Object.entries(PAGES))
+  await save(
+    TO ? `${TO}/${name}.jpg` : `${WEB}src/app/${name}/opengraph-image.jpg`,
+    (await draw(page)) + title(page.title, 54),
+  );
+for (const { id, title: words } of NEWS) {
+  const has = await draw(ARTICLES[id]!);
+  const path = `${TO ?? PICTURES}/news/${id}`;
+  await save(`${path}.jpg`, has + title(words, 54));
+  // On the website, the title is below it
+  await save(`${path}-plain.jpg`, `<main>${has}</main>`);
 }
 await browser.close();

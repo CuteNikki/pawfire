@@ -37,6 +37,16 @@ export const FILMS = {
   pier: 'A cat with a lantern and a fox sitting on the side of the dock, looking at northern lights over the sea',
   phone:
     'The game on a phone: a fox walks up to two friends at the campfire with the stick on the screen, and sits down with them',
+  valentines: 'A bunny and a bear in front of a large heart of balloons, with small hearts floating up around them',
+  easter: 'A bunny, a lamb and a mouse below a large pink tree full of painted eggs',
+  pride: 'Four friends by an arch of balloons in the colors of the rainbow, with a real one in the sky',
+  halloween: 'A fox in a witch hat, a black cat and a raccoon by a tree with a glowing grin, with ghosts around it',
+  newyear: 'Three friends at the end of the dock, seen from behind, looking up at fireworks over the sea',
+  wardrobe:
+    'Five friends in new clothes: a mouse in a dress, a fox in a festival robe, a bear in pajamas, a dog as a dragon and a bunny with wings',
 } as const;
 
 export type Film = keyof typeof FILMS;
+
+/** Those that are there twice, as `name-day` for light pages and as `name-night` for dark ones. */
+export const BY_DAY_AND_NIGHT: readonly Film[] = [];

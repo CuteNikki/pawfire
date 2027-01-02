@@ -144,6 +144,10 @@ html:has([data-night]) footer {
 @utility shell {
   @apply mx-auto w-full max-w-312 px-5;
 }
+/* A card that leads somewhere */
+@utility card-link {
+  @apply rounded-xl border bg-card transition-colors duration-200 ease-out hover:bg-accent;
+}
 @utility part {
   padding-block: clamp(3.5rem, 7vw, 6rem);
 }
@@ -185,6 +189,9 @@ html:has([data-night]) footer {
     }
     .greets > :nth-child(3) {
       animation-delay: 0.2s;
+    }
+    .greets > :nth-child(n + 4) {
+      animation-delay: 0.3s;
     }
     .arrives {
       transition:

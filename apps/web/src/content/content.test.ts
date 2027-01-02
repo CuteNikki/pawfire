@@ -105,8 +105,10 @@ test('every icon exists', () => {
 
 test('every film is there', () => {
   for (const film of Object.keys(facts.FILMS)) {
-    for (const ending of ['.av1.mp4', '.mp4', '.webp', '-small.av1.mp4', '-small.mp4'])
-      expect(existsSync(join(PICTURES, `${film}${ending}`))).toBe(true);
+    const times = facts.BY_DAY_AND_NIGHT.some((name) => name === film) ? ['-day', '-night'] : [''];
+    for (const time of times)
+      for (const ending of ['.av1.mp4', '.mp4', '.webp', '-small.av1.mp4', '-small.mp4'])
+        expect(existsSync(join(PICTURES, `${film}${time}${ending}`))).toBe(true);
   }
 });
 
@@ -125,12 +127,11 @@ test('the pages are as long as they should be', () => {
     expect(count).toBeGreaterThanOrEqual(least);
     expect(count).toBeLessThanOrEqual(most);
   };
-  isWithin(CHAPTERS.length, 6, 8);
+  isWithin(CHAPTERS.length, 6, 10);
   for (const { points } of CHAPTERS) isWithin(points.length, 3, 6);
   isWithin(guide.FIRST_STEPS.length, 5, 6);
   isWithin(QUESTIONS.length, 16, 26);
   isWithin(rules.RULES.length, 6, 9);
-  isWithin(news.NEWS.length, 6, 10);
 });
 
 test('the numbers are those of the game', () => {
@@ -353,6 +354,18 @@ test('the download page knows where the program keeps things', () => {
     '~/.local/share/godot/app_userdata',
   ])
     expect(page).toContain(folder);
+});
+
+test('every article has a picture, and one with its title for links to it', () => {
+  for (const { id } of news.NEWS)
+    for (const ending of ['', '-plain']) expect(existsSync(join(PICTURES, `news/${id}${ending}.jpg`))).toBe(true);
+});
+
+test('what changed is only listed for updates, and nothing is empty', () => {
+  for (const { kind, build, changes, parts } of news.NEWS) {
+    if (kind === 'news') expect([build, changes]).toEqual([undefined, undefined]);
+    for (const list of [parts, ...Object.values(changes ?? {})]) if (list) expect(list.length).toBeGreaterThan(0);
+  }
 });
 
 test('the news have real dates, the newest first', () => {

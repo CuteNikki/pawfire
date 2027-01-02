@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 
 import { COMMAND_GROUPS, type ChatCommand, type ChatWord, type CommandRank } from '@/content/guide';
 
+import { Arrives } from '../parts/arrives';
+
 /** Names stand below each other, whether they belong to a command or to one of its words. */
 const COLUMNS = 'grid items-baseline gap-x-5 px-5 sm:grid-cols-[17rem_1fr]';
 
@@ -94,7 +96,7 @@ function Command({ name, needs, about, also, rank, words, isOptional }: ChatComm
 export const Commands = () => (
   <div className='grid grid-cols-1 gap-8'>
     {COMMAND_GROUPS.map(({ id, title, text, commands }) => (
-      <div key={id} id={`commands-${id}`} className='grid grid-cols-1 gap-3'>
+      <Arrives key={id} id={`commands-${id}`} className='grid grid-cols-1 gap-3'>
         <h3 className='text-xl leading-snug'>{title}</h3>
         {text && <p className='max-w-2xl text-base leading-snug text-muted-foreground'>{text}</p>}
         <ul className='overflow-hidden rounded-xl border bg-card'>
@@ -102,7 +104,7 @@ export const Commands = () => (
             <Command key={command.name} {...command} />
           ))}
         </ul>
-      </div>
+      </Arrives>
     ))}
   </div>
 );

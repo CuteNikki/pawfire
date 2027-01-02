@@ -60,7 +60,12 @@ export function Navbar() {
         </Link>
         <nav aria-label='Main' className='flex gap-0.5 max-lg:hidden'>
           {PAGES.map(({ href, title }) => (
-            <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} className={cn(LINK, LINE)}>
+            <Link
+              key={href}
+              href={href}
+              aria-current={here === href ? 'page' : here.startsWith(`${href}/`) ? 'true' : undefined}
+              className={cn(LINK, LINE)}
+            >
               {title}
             </Link>
           ))}

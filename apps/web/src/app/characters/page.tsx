@@ -47,13 +47,13 @@ export default function Page() {
         <Arrives className='grid overflow-hidden rounded-xl border bg-card lg:grid-cols-[1fr_1.1fr]'>
           <Dresser />
         </Arrives>
-        <Arrives as='ul' turn={1} className='mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-          {POINTS.map(({ title, text }) => (
-            <Fact key={title} title={title}>
+        <ul className='mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+          {POINTS.map(({ title, text }, i) => (
+            <Fact key={title} title={title} turn={i + 1}>
               {text}
             </Fact>
           ))}
-        </Arrives>
+        </ul>
       </section>
       <section className='shell part pt-0'>
         <SectionTitle lines={['Meet everyone']} />

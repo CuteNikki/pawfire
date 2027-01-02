@@ -8,7 +8,7 @@ export const metadata = { title: 'Page not found' };
 
 export default function NotFound() {
   return (
-    <div className='shell grid justify-items-center gap-5 pt-[calc(var(--header)+4rem)] pb-24 text-center'>
+    <div className='greets shell grid justify-items-center gap-5 pt-[calc(var(--header)+4rem)] pb-24 text-center'>
       <div className='relative w-52'>
         <CutOut {...LOST} alt='A raccoon who shrugs' sizes='16rem' />
       </div>
