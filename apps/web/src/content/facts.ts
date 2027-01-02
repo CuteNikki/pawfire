@@ -37,6 +37,14 @@ export const FILMS = {
   pier: 'A cat with a lantern and a fox sitting on the side of the dock, looking at northern lights over the sea',
   phone:
     'The game on a phone: a fox walks up to two friends at the campfire with the stick on the screen, and sits down with them',
+  'sea-weather':
+    'A fox and a cat on the dock while the weather changes over the sea: clouds, rain, lightning, fog and snow, until the sun is back',
+  swimming:
+    'A dog jumping off the dock as a cannonball, a bear and a bunny holding up signs for it, an otter floating on its back and a red panda swimming',
+  'fishing-fight': 'A raccoon pulling on a bent fishing rod until a big tuna comes out of the water',
+  river: 'Ten friends with floaties in a long row, drifting down the river from under a bridge and waving',
+  'campfire-evening':
+    'Friends by the campfire in the evening: one blows on the embers until it burns, then they turn marshmallows over it and drink from mugs',
   valentines: 'A bunny and a bear in front of a large heart of balloons, with small hearts floating up around them',
   easter: 'A bunny, a lamb and a mouse below a large pink tree full of painted eggs',
   pride: 'Four friends by an arch of balloons in the colors of the rainbow, with a real one in the sky',
@@ -49,4 +57,4 @@ export const FILMS = {
 export type Film = keyof typeof FILMS;
 
 /** Those that are there twice, as `name-day` for light pages and as `name-night` for dark ones. */
-export const BY_DAY_AND_NIGHT: readonly Film[] = [];
+export const BY_DAY_AND_NIGHT: readonly Film[] = ['sea-weather', 'swimming', 'fishing-fight', 'river'];

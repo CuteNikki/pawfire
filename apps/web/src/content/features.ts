@@ -74,28 +74,60 @@ export const CHAPTERS: readonly Chapter[] = [
     film: 'talking',
   },
   {
-    id: 'things-to-do',
-    title: 'Things to do',
+    id: 'water',
+    title: 'In the water',
+    icon: 'WavesHorizontal',
+    text: 'The sea, the river and the docks are there for everyone. Swim out a little, or sit at the end of the dock and see who jumps in.',
+    points: [
+      {
+        title: 'Swimming',
+        text: "Float on your back, or swim a round. Without a floatie, you'll get tired and wash up on the beach.",
+      },
+      {
+        title: 'Cannonballs',
+        text: 'Run, jump and curl up. Your friends hold up signs with paw prints.',
+      },
+      {
+        title: 'Down the river',
+        text: 'Take a floatie from the rack and let the water carry you. Whoever comes up behind you holds on.',
+      },
+      { title: 'Hot springs', text: 'Sit in the warm water, best while it snows.' },
+    ],
+    film: 'swimming',
+  },
+  {
+    id: 'fishing',
+    title: 'Fishing',
     icon: 'FishSymbol',
+    text: `Cast your line and watch the water. A shadow swims up, looks at the bobber, and then it bites. There are ${LIMITS.catches} things to catch, some of them old shoes, and one is a secret.`,
+    points: [
+      { title: 'Big ones fight', text: "Let go when they swim off, and pull when they're tired." },
+      { title: 'Show it around', text: 'Carry your catch with you, roast it over the fire, or let it go again.' },
+      { title: 'Your collection', text: 'It remembers everything you ever caught, and your biggest of each.' },
+      { title: 'Different water', text: 'The river, the shore and the open sea each have their own fish.' },
+    ],
+    film: 'fishing-fight',
+  },
+  {
+    id: 'fire',
+    title: 'Around the fire',
+    icon: 'Flame',
     text: "There are no levels and no points. You do these things because they're nice, and nicer with someone next to you.",
     points: [
       {
-        title: 'Fishing',
-        text: `Wait for the bite, then be quick. There are ${LIMITS.catches} things to catch, some of them old shoes, and one is a secret.`,
+        title: 'Embers',
+        text: 'When one of the small fires is out, kneel down and blow on the embers until it burns.',
       },
       {
         title: 'Cooking',
-        text: 'Marshmallows, stick bread, corn, sausages, mushrooms or your own fish. Take it off before it burns, and share it.',
+        text: 'Marshmallows, stick bread, corn, sausages, mushrooms or your own fish. Turn it, and take it off before it burns.',
       },
-      {
-        title: 'Board games',
-        text: 'Tic-tac-toe, connect four, checkers and chess, at the tables on the big island.',
-      },
+      { title: 'Something warm', text: "Fill a mug from the pot. If there's soup, take a bowl." },
+      { title: 'Board games', text: 'Tic-tac-toe, connect four, checkers and chess, at the tables on the big island.' },
       { title: 'Snowballs', text: "When there's snow, you can throw it." },
-      { title: 'Swimming', text: "Take a floatie from the rack, or you'll get tired and wash up on the beach." },
-      { title: 'Hot springs', text: 'Sit in the warm water, best while it snows.' },
+      { title: 'A picture together', text: 'Everyone gets a few seconds to look at the camera.' },
     ],
-    film: 'fishing',
+    film: 'cooking',
   },
   {
     id: 'sky',
@@ -103,13 +135,16 @@ export const CHAPTERS: readonly Chapter[] = [
     icon: 'CloudSun',
     text: `A day on the island takes ${LIMITS.dayMinutes} minutes. The seasons go by the real calendar, so when it's winter in the game, there's snow on the trees.`,
     points: [
-      { title: 'Weather', text: 'Sun, clouds, fog, rain, thunderstorms, and snow in winter.' },
+      {
+        title: 'Weather',
+        text: 'Sun, clouds, fog, rain, thunderstorms, and snow in winter. You see it on the sea first.',
+      },
       { title: 'Nights', text: 'Take out your lantern. On some clear nights, there are northern lights.' },
       { title: 'Christmas', text: 'A big tree, lights, presents and a snowman, all through December.' },
       { title: 'More holidays', text: "New Year's fireworks, Valentine's Day, Easter, Pride and Halloween." },
       { title: 'Your own sky', text: 'Like it better at night? Pick a time and weather that only you see.' },
     ],
-    film: 'christmas',
+    film: 'sea-weather',
   },
   {
     id: 'camp',

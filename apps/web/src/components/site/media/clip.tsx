@@ -14,10 +14,12 @@ const FACES: Partial<Record<Name, string>> = {
   crowd: 'object-[50%_75%]',
   talking: 'object-[50%_40%]',
   cooking: 'object-[50%_60%]',
+  swimming: 'object-[50%_90%]',
+  'fishing-fight': 'object-[40%_50%]',
 };
 
 /** How wide the films get in a row, in `rem`, with what's cut off: these are wider than the others. */
-const WIDTHS: Partial<Record<Name, number>> = { talking: 76, dock: 68 };
+const WIDTHS: Partial<Record<Name, number>> = { 'sea-weather': 76, 'fishing-fight': 76, talking: 76, dock: 68 };
 
 /** Cut like the box around it. */
 const FILLS = 'absolute inset-0 size-full [object-fit:inherit] object-[inherit]';

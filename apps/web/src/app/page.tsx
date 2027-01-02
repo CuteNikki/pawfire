@@ -5,6 +5,7 @@ import { Animals } from '@/components/site/home/animals';
 import { Devices } from '@/components/site/home/devices';
 import { Hero } from '@/components/site/home/hero';
 import { Latest } from '@/components/site/home/latest';
+import { Outside } from '@/components/site/home/outside';
 import { Questions } from '@/components/site/home/questions';
 import { Together } from '@/components/site/home/together';
 import { Ending } from '@/components/site/parts/ending';
@@ -22,6 +23,7 @@ export default async function HomePage() {
       <Hero season={seasonOf(new Date())} />
       <Animals />
       <Together />
+      <Outside />
       <Devices />
       <Latest />
       <Questions />

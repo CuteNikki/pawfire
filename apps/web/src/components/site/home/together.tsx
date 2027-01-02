@@ -37,10 +37,10 @@ export const Together = () => (
       <Card
         width='wide'
         turn={2}
-        title='Roast a marshmallow'
-        about='Take it off the fire before it burns, and give it to whoever sits next to you.'
+        title='Keep the fire going'
+        about='Blow on the embers until it burns again. Then roast marshmallows, and hold something warm.'
       >
-        <Clip name='cooking' className={PICTURE} />
+        <Clip name='campfire-evening' className={cn(PICTURE, 'aspect-video')} />
       </Card>
       <Card
         width='wide'
